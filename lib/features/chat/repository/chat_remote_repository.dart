@@ -188,7 +188,7 @@ class ChatRemoteRepository {
     required String displayName,
     required String avatar,
     required ZenoraApiClient client,
-  }) async {
+  }) {
     final resolvedName = displayName.trim().isNotEmpty
         ? displayName.trim()
         : (username.isNotEmpty ? username : 'ZenoraChat user');
