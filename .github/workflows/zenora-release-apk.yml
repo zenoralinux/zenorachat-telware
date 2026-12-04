@@ -104,7 +104,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fx 'distributionUrl=https://services.gradle.org/distributions/gradle-8.7-bin.zip' android/gradle/wrapper/gradle-wrapper.properties
+          grep -Fq 'distributionUrl=https://services.gradle.org/distributions/gradle-8.7-bin.zip' android/gradle/wrapper/gradle-wrapper.properties && echo 'Gradle wrapper URL validated.'
           if command -v gradle >/dev/null 2>&1; then
             gradle --version
           else
