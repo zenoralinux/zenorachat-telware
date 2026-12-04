@@ -204,8 +204,9 @@ class AuthViewModel extends _$AuthViewModel {
       UserModel user = logInResponse.user;
       ref.read(authLocalRepositoryProvider).setToken(logInResponse.token);
       ref.read(tokenProvider.notifier).update((_) => logInResponse.token);
-      List<UserModel> blockedUsers = await getBlockedUsers();
-      user = user.copyWith(blockedUsers: blockedUsers);
+      // ZenoraChat phase 1 only needs profile identity and the dialog list.
+      // Keep the existing blocked-users UI/data slot intact for later phases.
+      user = user.copyWith(blockedUsers: const []);
       ref.read(authLocalRepositoryProvider).setUser(user);
       ref.read(userProvider.notifier).update((_) => user);
 
