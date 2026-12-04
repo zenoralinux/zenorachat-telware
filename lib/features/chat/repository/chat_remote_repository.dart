@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:telware_cross_platform/core/models/app_error.dart';
@@ -59,7 +61,7 @@ class ChatRemoteRepository {
         if (isDm && !isSaved) {
           final peerId = (row['other_user_id'] ?? '').toString();
           if (peerId.isNotEmpty && peerId != '0') {
-            users[peerId] = await _zenoraUser(
+            users[peerId] = _zenoraUser(
               id: peerId,
               username: (row['other_username'] ?? '').toString(),
               displayName: (row['contact_name'] ?? row['other_display_name'] ?? '').toString(),
@@ -72,7 +74,7 @@ class ChatRemoteRepository {
         final senderId = (row['last_message_sender_user_id'] ?? '').toString();
         if (senderId.isNotEmpty && senderId != '0' && senderId != currentUserId &&
             !users.containsKey(senderId)) {
-          users[senderId] = await _zenoraUser(
+          users[senderId] = _zenoraUser(
             id: senderId,
             username: (row['last_message_sender_username'] ?? '').toString(),
             displayName: (row['last_message_sender_display_name'] ?? '').toString(),
@@ -138,15 +140,10 @@ class ChatRemoteRepository {
           unreadMessagesCount: _asInt(row['unread_count']),
         );
 
-        if (avatarUrl.isNotEmpty) {
-          try {
-            chat.photoBytes = await downloadImage(avatarUrl);
-          } catch (error) {
-            debugPrint('Zenora chat avatar download failed: $error');
-          }
-        }
         rooms.add(chat);
       }
+
+      await _loadRoomListAvatars(rooms, users.values);
 
       return (
         chats: rooms,
@@ -187,7 +184,7 @@ class ChatRemoteRepository {
     }
   }
 
-  Future<UserModel> _zenoraUser({
+  UserModel _zenoraUser({
     required String id,
     required String username,
     required String displayName,
@@ -217,14 +214,44 @@ class ChatRemoteRepository {
       phone: '',
       isAdmin: false,
     );
-    if (photo.isNotEmpty) {
-      try {
-        user.photoBytes = await downloadImage(photo);
-      } catch (error) {
-        debugPrint('Zenora user avatar download failed: $error');
-      }
-    }
     return user;
+  }
+
+  Future<void> _loadRoomListAvatars(
+    List<ChatModel> chats,
+    Iterable<UserModel> users,
+  ) async {
+    final tasks = <Future<void>>[];
+
+    for (final chat in chats) {
+      final url = chat.photo ?? '';
+      if (url.isEmpty) continue;
+      tasks.add(() async {
+        try {
+          chat.photoBytes = await downloadImage(url);
+        } catch (error) {
+          debugPrint('Zenora chat avatar download failed: $error');
+        }
+      }());
+    }
+
+    for (final user in users) {
+      final url = user.photo ?? '';
+      if (url.isEmpty) continue;
+      tasks.add(() async {
+        try {
+          user.photoBytes = await downloadImage(url);
+        } catch (error) {
+          debugPrint('Zenora user avatar download failed: $error');
+        }
+      }());
+    }
+
+    // Bound parallel requests so large dialog lists do not create an
+    // unbounded burst of image downloads.
+    for (var index = 0; index < tasks.length; index += 8) {
+      await Future.wait(tasks.skip(index).take(8));
+    }
   }
 
   MessageModel? _zenoraLastMessage(
