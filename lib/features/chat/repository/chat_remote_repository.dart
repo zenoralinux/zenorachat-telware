@@ -4,6 +4,8 @@ import 'package:telware_cross_platform/core/models/app_error.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/features/stories/utils/utils_functions.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
@@ -22,172 +24,359 @@ class ChatRemoteRepository {
         Map<String, UserModel> users,
         List<Map<String, dynamic>> unreadMsgsQuery,
       })> getUserChats(String sessionId, String userID, bool isAdmin) async {
-    List<ChatModel> chats = [];
-    List<Map<String, dynamic>> unreadMsgsQuery = [];
-
-    if (isAdmin) {
-      return _getAllGroups(sessionId, userID);
-    }
-
+    // All account roles use the same user-scoped Zenora snapshot. The API
+    // itself applies room membership and admin visibility rules.
     try {
-      final response = await _dio.get(
-        '/chats',
-        options: Options(headers: {'X-Session-Token': sessionId}),
-      );
+      final client = ZenoraApiClient.instance;
+      final payload = await client.fetchRooms();
+      final me = _asMap(payload['me']);
+      final currentUserId = (me['id'] ?? userID).toString();
 
-      final chatData = response.data['data']['chats'] as List? ?? [];
-      final memberData = response.data['data']['members'] as List? ?? [];
-      final lastMessageData =
-          response.data['data']['lastMessages'] as List? ?? [];
-      final unreadMessages =
-          response.data['data']['unreadMessages'] as List? ?? [];
+      final users = <String, UserModel>{};
+      final rooms = <ChatModel>[];
+      final roomRows = <dynamic>[
+        ..._asList(payload['rooms']),
+        ..._asList(payload['dm_rooms']),
+      ];
 
-      Map<String, UserModel> userMap = {};
-      Map<String, Map> lastMessageMap = {};
-      Map<String, Map> unreadMessagesMap = {};
-      for (var member in memberData) {
-        userMap[member['id']] = UserModel(
-          id: member['id'],
-          username: member['username'],
-          screenFirstName: member['screenFirstName'],
-          screenLastName: member['screenLastName'],
-          phone: member['phoneNumber'],
-          photo: member['photo'],
-          status: member['status'],
-          bio: '',
-          maxFileSize: 0,
-          automaticDownloadEnable: false,
-          lastSeenPrivacy: '',
-          readReceiptsEnablePrivacy: false,
-          storiesPrivacy: '',
-          picturePrivacy: '',
-          invitePermissionsPrivacy: '',
-          photoBytes: null,
-          email: '',
+      for (final value in roomRows) {
+        final row = _asMap(value);
+        final id = (row['id'] ?? '').toString();
+        if (id.isEmpty || id == '0') continue;
+
+        final rawType = (row['type'] ?? '').toString().toLowerCase();
+        final isDm = _asList(payload['dm_rooms']).any(
+          (entry) => _asMap(entry)['id'].toString() == id,
         );
-      }
+        final isSaved = rawType == 'saved';
+        final chatType = isDm || isSaved
+            ? ChatType.private
+            : ChatType.getType(rawType);
 
-      for (var message in lastMessageData) {
-        final lastMessage = message['lastMessage'];
-        if (lastMessage is! Map || message['lastMessage'] == null) {
-          continue;
+        // A DM row includes the other account's identity. Group/channel rows
+        // include the identity of the last-message sender; that is enough to
+        // render the existing chat-list tile without calling Telware servers.
+        if (isDm && !isSaved) {
+          final peerId = (row['other_user_id'] ?? '').toString();
+          if (peerId.isNotEmpty && peerId != '0') {
+            users[peerId] = await _zenoraUser(
+              id: peerId,
+              username: (row['other_username'] ?? '').toString(),
+              displayName: (row['contact_name'] ?? row['other_display_name'] ?? '').toString(),
+              avatar: (row['avatar_url'] ?? row['other_avatar_path'] ?? '').toString(),
+              client: client,
+            );
+          }
         }
 
-        lastMessageMap[message['chatId']] = lastMessage;
-      }
-
-      for (var chatInfo in unreadMessages) {
-        unreadMessagesMap[chatInfo['chatId']] = chatInfo;
-      }
-
-      // Iterate through chats and map users
-      for (var chat in chatData) {
-        final chatID = chat['chat']['id'];
-
-        // todo(ahmed) make this list only for the normal members
-        final members = (chat['chat']['members'] as List)
-            .map((member) => member['user'] as String)
-            .toList();
-
-        final admins = (chat['chat']['members'] as List)
-            .where((member) => member['Role'] == 'admin')
-            .map((member) => member['user'] as String)
-            .toList();
-
-        final creators = (chat['chat']['members'] as List)
-            .where((member) => member['Role'] == 'creator')
-            .map((member) => member['user'] as String)
-            .toList();
-
-        // Create list of user IDs excluding current user
-        final otherUserIDs = members.where((id) => id != userID).toList();
-        final otherUsers = otherUserIDs.map((id) => userMap[id]).toList();
-        final List<MessageModel> messages = lastMessageMap[chatID] == null
-            ? []
-            : [
-                _createMsg(
-                  message: lastMessageMap[chatID]!,
-                  encryptionKey: chat['chat']['encryptionKey'],
-                  initializationVector: chat['chat']['initializationVector'],
-                  chatType: ChatType.getType(chat['chat']['type']),
-                  isFiltered: chat['chat']['type'] != 'private'
-                      ? chat['chat']['isFilterd']
-                      : false,
-                )
-              ];
-        String chatTitle = 'Invalid Chat';
-
-        bool messagingPermission = true;
-        if (chat['chat']['type'] == 'private') {
-          if (otherUsers.isEmpty) {
-            continue;
-          }
-
-          chatTitle =
-              '${otherUsers[0]?.screenFirstName} ${otherUsers[0]?.screenLastName}';
-          if (chatTitle.isEmpty) {
-            chatTitle = (otherUsers[0]?.username != null &&
-                    otherUsers[0]!.username.isNotEmpty)
-                ? otherUsers[0]!.username
-                : 'Private Chat';
-          }
-        } else if (chat['chat']['type'] == 'group') {
-          chatTitle = chat['chat']['name'] ?? 'Group Chat';
-          messagingPermission = chat['chat']['messagingPermission'];
-        } else if (chat['chat']['type'] == 'channel') {
-          chatTitle = chat['chat']['name'] ?? 'Channel';
-          messagingPermission = chat['chat']['messagingPermission'];
-        } else {
-          chatTitle = 'Error in chat';
+        final senderId = (row['last_message_sender_user_id'] ?? '').toString();
+        if (senderId.isNotEmpty && senderId != '0' && senderId != currentUserId &&
+            !users.containsKey(senderId)) {
+          users[senderId] = await _zenoraUser(
+            id: senderId,
+            username: (row['last_message_sender_username'] ?? '').toString(),
+            displayName: (row['last_message_sender_display_name'] ?? '').toString(),
+            avatar: (row['last_message_sender_avatar_url'] ??
+                    row['last_message_sender_avatar'] ??
+                    '').toString(),
+            client: client,
+          );
         }
 
-        // todo(ahmed): store the creators list as well as the isSeen, isDeleted attributes
-        // should it be sent in the first place if it is deleted?
-        final chatModel = ChatModel(
-          id: chatID,
-          title: chatTitle,
-          userIds: members,
-          admins: admins,
-          type: ChatType.getType(chat['chat']['type']),
-          messages: messages,
-          draft: chat['draft'],
-          isMuted: chat['isMuted'],
-          creators: creators,
-          messagingPermission: messagingPermission,
-          encryptionKey: chat['chat']['encryptionKey'],
-          initializationVector: chat['chat']['initializationVector'],
-          unreadMessagesCount:
-              unreadMessagesMap[chatID]?['unreadMessagesCount'] ?? 0,
-          isMentioned: unreadMessagesMap[chatID]?['isMentioned'] ?? false,
-          isFiltered: chat['chat']['type'] != 'private'
-              ? chat['chat']['isFilterd']
-              : false,
+        final peerId = (row['other_user_id'] ?? '').toString();
+        final List<String> userIds = isDm && !isSaved && peerId.isNotEmpty
+            ? <String>[currentUserId, peerId]
+            : <String>[currentUserId];
+
+        final name = isSaved
+            ? 'پیام های ذخیره شده'
+            : (row['name'] ?? '').toString().trim();
+        final title = name.isNotEmpty
+            ? name
+            : (row['other_display_name'] ?? row['other_username'] ?? 'Chat').toString();
+
+        final rawAvatar = (row['avatar_url'] ?? row['avatar_path'] ?? '').toString();
+        final avatarUrl = client.resolvePublicUrl(rawAvatar);
+        final lastMessage = _zenoraLastMessage(row, currentUserId, client);
+        final permissions = _asMap(row['chat_permissions']);
+        final myPermissions = _asMap(row['my_permissions']);
+        final muteUntilSeconds = _asInt(row['mute_until']);
+
+        final chat = ChatModel(
+          id: id,
+          title: title,
+          userIds: userIds,
+          admins: <String>[],
+          creators: <String>[],
+          photo: avatarUrl.isEmpty ? null : avatarUrl,
+          type: chatType,
+          description: (row['bio'] ?? row['room_bio'] ?? '').toString(),
+          lastMessageTimestamp: lastMessage?.timestamp,
+          isArchived: _asBool(row['is_archived']),
+          isMuted: _asBool(row['is_muted']),
+          draft: (row['draft'] ?? '').toString().isEmpty
+              ? null
+              : (row['draft'] ?? '').toString(),
+          isMentioned: _asInt(row['unread_mentions']) > 0 ||
+              _asInt(row['unread_replies']) > 0,
+          messages: lastMessage == null ? <MessageModel>[] : <MessageModel>[lastMessage],
+          muteUntil: muteUntilSeconds > 0
+              ? DateTime.fromMillisecondsSinceEpoch(muteUntilSeconds * 1000)
+              : null,
+          messagingPermission: _asBool(
+            row['allow_messages'] ?? permissions['allow_messages'],
+            fallback: true,
+          ),
+          encryptionKey: null,
+          initializationVector: null,
+          isFiltered: false,
+          downloadingPermission: _asBool(
+            myPermissions['can_download'],
+            fallback: true,
+          ),
+          createdAt: _asDate(row['created_at']),
+          unreadMessagesCount: _asInt(row['unread_count']),
         );
 
-        chats.add(chatModel);
-        unreadMsgsQuery.add({
-          'chatId': chatModel.id,
-          'count': chatModel.unreadMessagesCount,
-        });
+        if (avatarUrl.isNotEmpty) {
+          try {
+            chat.photoBytes = await downloadImage(avatarUrl);
+          } catch (error) {
+            debugPrint('Zenora chat avatar download failed: $error');
+          }
+        }
+        rooms.add(chat);
       }
 
       return (
-        chats: chats,
-        users: userMap,
+        chats: rooms,
+        users: users,
         appError: null,
-        unreadMsgsQuery: unreadMsgsQuery
+        // Message history is intentionally a later phase. Do not send unread
+        // room IDs to Telware's legacy message-history endpoint.
+        unreadMsgsQuery: <Map<String, dynamic>>[],
       );
-    } catch (e, stackTrace) {
-      debugPrint('!!! error in recieving the chats');
-      debugPrint(e.toString());
+    } on ZenoraApiException catch (error) {
+      return (
+        chats: <ChatModel>[],
+        users: <String, UserModel>{},
+        appError: AppError(error.message, code: error.statusCode),
+        unreadMsgsQuery: <Map<String, dynamic>>[],
+      );
+    } on DioException catch (error, stackTrace) {
+      debugPrint('Zenora rooms request failed: ${error.message}');
       debugPrint(stackTrace.toString());
       return (
         chats: <ChatModel>[],
         users: <String, UserModel>{},
-        appError: AppError('Failed to fetch chats', code: 500),
-        unreadMsgsQuery: <Map<String, dynamic>>[]
+        appError: AppError(
+          'Failed to load ZenoraChat conversations.',
+          code: error.response?.statusCode ?? 500,
+        ),
+        unreadMsgsQuery: <Map<String, dynamic>>[],
+      );
+    } catch (error, stackTrace) {
+      debugPrint('Zenora rooms mapping failed: $error');
+      debugPrint(stackTrace.toString());
+      return (
+        chats: <ChatModel>[],
+        users: <String, UserModel>{},
+        appError: AppError('Failed to map ZenoraChat conversations.', code: 500),
+        unreadMsgsQuery: <Map<String, dynamic>>[],
       );
     }
+  }
+
+  Future<UserModel> _zenoraUser({
+    required String id,
+    required String username,
+    required String displayName,
+    required String avatar,
+    required ZenoraApiClient client,
+  }) async {
+    final resolvedName = displayName.trim().isNotEmpty
+        ? displayName.trim()
+        : (username.isNotEmpty ? username : 'ZenoraChat user');
+    final photo = client.resolvePublicUrl(avatar);
+    final user = UserModel(
+      id: id,
+      username: username.isEmpty ? resolvedName : username,
+      screenFirstName: resolvedName,
+      screenLastName: '',
+      email: '',
+      photo: photo.isEmpty ? null : photo,
+      status: 'active',
+      bio: '',
+      maxFileSize: 0,
+      automaticDownloadEnable: false,
+      lastSeenPrivacy: '',
+      readReceiptsEnablePrivacy: false,
+      storiesPrivacy: '',
+      picturePrivacy: '',
+      invitePermissionsPrivacy: '',
+      phone: '',
+      isAdmin: false,
+    );
+    if (photo.isNotEmpty) {
+      try {
+        user.photoBytes = await downloadImage(photo);
+      } catch (error) {
+        debugPrint('Zenora user avatar download failed: $error');
+      }
+    }
+    return user;
+  }
+
+  MessageModel? _zenoraLastMessage(
+    Map<String, dynamic> row,
+    String currentUserId,
+    ZenoraApiClient client,
+  ) {
+    final messageId = _asInt(row['last_message_id']);
+    if (messageId <= 0) return null;
+
+    final senderId = (row['last_message_sender_user_id'] ?? currentUserId).toString();
+    final body = (row['last_message_body'] ?? '').toString();
+    final kind = (row['last_message_media_kind'] ?? 'text').toString().toLowerCase();
+    final preview = _asMap(row['last_message_preview']);
+    final rawMediaUrl = _firstNonEmpty(<dynamic>[
+      preview['chat_list_thumbnail_url'],
+      preview['chat_thumbnail_url'],
+      preview['preview_url'],
+      preview['thumbnail_url'],
+      preview['url'],
+      preview['media_url'],
+    ]);
+    final mediaUrl = client.resolvePublicUrl(rawMediaUrl);
+
+    String contentType;
+    switch (kind) {
+      case 'photo':
+      case 'image':
+        contentType = 'image';
+        break;
+      case 'gif':
+        contentType = 'GIF';
+        break;
+      case 'sticker':
+        contentType = 'sticker';
+        break;
+      case 'voice':
+      case 'music':
+      case 'audio':
+        contentType = 'audio';
+        break;
+      case 'video':
+      case 'video_note':
+        contentType = 'video';
+        break;
+      case 'document':
+      case 'file':
+        contentType = 'file';
+        break;
+      default:
+        contentType = 'text';
+    }
+
+    final displayBody = body.isNotEmpty
+        ? body
+        : switch (contentType) {
+            'image' => 'Photo',
+            'GIF' => 'GIF',
+            'sticker' => 'Sticker',
+            'audio' => kind == 'music' ? 'Music' : 'Voice message',
+            'video' => 'Video',
+            'file' => 'File',
+            _ => '',
+          };
+
+    final MessageContent content = switch (contentType) {
+      'image' => ImageContent(
+          mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
+          fileName: displayBody,
+          caption: displayBody,
+        ),
+      'GIF' => GIFContent(
+          mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
+          fileName: displayBody,
+        ),
+      'sticker' => StickerContent(
+          mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
+          fileName: displayBody,
+        ),
+      'audio' => AudioContent(
+          mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
+          fileName: displayBody,
+          isMusic: kind == 'music',
+        ),
+      'video' => VideoContent(
+          mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
+          fileName: displayBody,
+        ),
+      'file' => DocumentContent(
+          mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
+          fileName: displayBody,
+        ),
+      _ => TextContent(displayBody),
+    };
+
+    return MessageModel(
+      id: messageId.toString(),
+      senderId: senderId,
+      messageType: MessageType.normal,
+      messageContentType: MessageContentType.getType(contentType),
+      content: content,
+      timestamp: _asDate(row['last_message_time']) ?? DateTime.now(),
+      userStates: <String, MessageState>{},
+      isPinned: false,
+      parentMessage: null,
+      isForward: false,
+      isAnnouncement: false,
+      isEdited: false,
+    );
+  }
+
+  static Map<String, dynamic> _asMap(dynamic value) {
+    if (value is Map<String, dynamic>) return value;
+    if (value is Map) {
+      return value.map((key, item) => MapEntry(key.toString(), item));
+    }
+    return <String, dynamic>{};
+  }
+
+  static List<dynamic> _asList(dynamic value) =>
+      value is List ? value : <dynamic>[];
+
+  static int _asInt(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse((value ?? '').toString()) ?? 0;
+  }
+
+  static bool _asBool(dynamic value, {bool fallback = false}) {
+    if (value == null) return fallback;
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    final text = value.toString().toLowerCase();
+    if (text == '1' || text == 'true' || text == 'yes') return true;
+    if (text == '0' || text == 'false' || text == 'no' || text.isEmpty) return false;
+    return fallback;
+  }
+
+  static DateTime? _asDate(dynamic value) {
+    if (value == null || value.toString().isEmpty) return null;
+    if (value is num) {
+      return DateTime.fromMillisecondsSinceEpoch(value.toInt() * 1000);
+    }
+    return DateTime.tryParse(value.toString());
+  }
+
+  static String _firstNonEmpty(List<dynamic> values) {
+    for (final value in values) {
+      final text = (value ?? '').toString().trim();
+      if (text.isNotEmpty) return text;
+    }
+    return '';
   }
 
   Future<
