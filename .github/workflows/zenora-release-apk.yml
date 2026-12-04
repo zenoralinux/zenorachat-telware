@@ -25,36 +25,43 @@ jobs:
           ref: ${{ github.ref_name }}
           fetch-depth: 1
 
-      - name: Import complete upstream repository
+      - name: Import upstream source once
         id: import
         shell: bash
         run: |
           set -euo pipefail
 
-          # Preserve this workflow before replacing the destination worktree.
-          mkdir -p "$RUNNER_TEMP/telware-import"
-          cp .github/workflows/zenora-release-apk.yml "$RUNNER_TEMP/telware-import/zenora-release-apk.yml"
+          if [[ -f .zenora-telware-imported ]]; then
+            echo "Import marker found; preserving changes already made in this repository."
+          else
+            mkdir -p "$RUNNER_TEMP/telware-import"
+            cp .github/workflows/zenora-release-apk.yml "$RUNNER_TEMP/telware-import/zenora-release-apk.yml"
 
-          git clone --depth 1 --single-branch --branch main \
-            https://github.com/TelwareSW/telware_cross_platform.git \
-            "$RUNNER_TEMP/telware-import/source"
+            git clone --depth 1 --single-branch --branch main \
+              https://github.com/TelwareSW/telware_cross_platform.git \
+              "$RUNNER_TEMP/telware-import/source"
 
-          # Import all project files and binary assets. Keep workflow files out of
-          # this push because the runner token does not have the workflows scope.
-          rsync -a --delete --exclude='.git' --exclude='/.github/workflows/***' \
-            "$RUNNER_TEMP/telware-import/source/" "$GITHUB_WORKSPACE/"
+            # Keep all project files and binary assets. Workflow files are
+            # committed separately through the GitHub repository API.
+            rsync -a --delete --exclude='.git' --exclude='/.github/workflows/***' \
+              "$RUNNER_TEMP/telware-import/source/" "$GITHUB_WORKSPACE/"
 
-          mkdir -p .github/workflows
-          cp "$RUNNER_TEMP/telware-import/zenora-release-apk.yml" \
-            .github/workflows/zenora-release-apk.yml
+            mkdir -p .github/workflows
+            cp "$RUNNER_TEMP/telware-import/zenora-release-apk.yml" \
+              .github/workflows/zenora-release-apk.yml
 
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
+            printf '%s\n' \
+              'Imported from https://github.com/TelwareSW/telware_cross_platform (main).' \
+              > .zenora-telware-imported
 
-          if ! git diff --cached --quiet; then
-            git commit -m "chore: import complete Telware cross-platform source"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+
+            if ! git diff --cached --quiet; then
+              git commit -m "chore: import complete Telware cross-platform source"
+              git push origin "HEAD:${GITHUB_REF_NAME}"
+            fi
           fi
 
           echo "release_target=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
