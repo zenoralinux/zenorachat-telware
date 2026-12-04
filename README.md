@@ -38,7 +38,7 @@ For a detailed understanding of the project workflow, refer to [docs/PROJECT_FLO
 
 ### Prerequisites
 
-- **Flutter SDK**: Version `3.24.3` ([Installation Guide](https://docs.flutter.dev/get-started/install))
+- **Flutter SDK**: Version `3.29.3` ([Installation Guide](https://docs.flutter.dev/get-started/install))
 - **Dart SDK**: Bundled with Flutter
 - **Development Environment**:
   - Android Studio (for Android builds)
