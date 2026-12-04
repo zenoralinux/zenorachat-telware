@@ -47,7 +47,7 @@ class BottomActionButtonsEditTakenImage extends StatelessWidget {
             FocusScope.of(context).unfocus();
             File combinedImageFile = await saveAndPostStory();
             String storyCaption = captionController.text;
-            bool? uploadResult;
+            bool uploadResult = false;
             if(destination == 'story') {
               final contactViewModel = ref.read(
                   usersViewModelProvider.notifier);

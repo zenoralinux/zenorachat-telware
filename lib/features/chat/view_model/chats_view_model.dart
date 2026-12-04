@@ -360,13 +360,13 @@ class ChatsViewModel extends _$ChatsViewModel {
         (msg) => msg.localId == messageLocalId || msg.id == messageLocalId);
 
     if (msgIndex != -1) {
-      MessageModel? message = chat.messages[msgIndex];
+      final MessageModel message = chat.messages[msgIndex];
 
       debugPrint("Updating the file path to $filePath");
-      message = updateMessageIfFileMissing(message, filePath);
+      final updatedMessage = updateMessageIfFileMissing(message, filePath);
 
       chat.messages[msgIndex] =
-          chat.messages[msgIndex].copyWith(content: message.content);
+          chat.messages[msgIndex].copyWith(content: updatedMessage.content);
       debugPrint(
           "hmmmmmm  ${chat.messages[msgIndex].content?.toJson()["filePath"]}");
       state = List.from(state); // Update the state to trigger a rebuild
