@@ -153,6 +153,9 @@ class AuthRemoteRepository {
       return Left(AppError(error.message, code: error.statusCode));
     } on DioException catch (error) {
       final code = error.response?.statusCode;
+      if (code == 401) {
+        await ZenoraApiClient.instance.clearSession();
+      }
       return Left(AppError(
         code == 401
             ? 'Your ZenoraChat session has expired. Please sign in again.'
