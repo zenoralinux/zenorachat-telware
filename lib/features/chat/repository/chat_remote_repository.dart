@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:telware_cross_platform/core/models/app_error.dart';
@@ -262,7 +260,10 @@ class ChatRemoteRepository {
     final messageId = _asInt(row['last_message_id']);
     if (messageId <= 0) return null;
 
-    final senderId = (row['last_message_sender_user_id'] ?? currentUserId).toString();
+    final rawSenderId = (row['last_message_sender_user_id'] ?? '').toString();
+    final senderId = rawSenderId.isEmpty || rawSenderId == '0'
+        ? currentUserId
+        : rawSenderId;
     final body = (row['last_message_body'] ?? '').toString();
     final kind = (row['last_message_media_kind'] ?? 'text').toString().toLowerCase();
     final preview = _asMap(row['last_message_preview']);
