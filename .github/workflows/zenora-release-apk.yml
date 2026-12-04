@@ -3,7 +3,9 @@ name: Import Telware source and publish Android APK
 on:
   push:
     branches:
+      - main
       - import/telware-cross-platform-20261204
+  workflow_dispatch:
 
 permissions:
   contents: write
