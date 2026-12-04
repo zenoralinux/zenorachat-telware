@@ -31,7 +31,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Preserve this workflow while replacing the destination worktree.
+          # Preserve this workflow before replacing the destination worktree.
           mkdir -p "$RUNNER_TEMP/telware-import"
           cp .github/workflows/zenora-release-apk.yml "$RUNNER_TEMP/telware-import/zenora-release-apk.yml"
 
@@ -39,11 +39,11 @@ jobs:
             https://github.com/TelwareSW/telware_cross_platform.git \
             "$RUNNER_TEMP/telware-import/source"
 
-          # Copy the complete source tree, including hidden files and binary assets.
-          rsync -a --delete --exclude='.git' \
+          # Import all project files and binary assets. Keep workflow files out of
+          # this push because the runner token does not have the workflows scope.
+          rsync -a --delete --exclude='.git' --exclude='/.github/workflows/***' \
             "$RUNNER_TEMP/telware-import/source/" "$GITHUB_WORKSPACE/"
 
-          # Keep the Zenora release workflow alongside the original upstream workflows.
           mkdir -p .github/workflows
           cp "$RUNNER_TEMP/telware-import/zenora-release-apk.yml" \
             .github/workflows/zenora-release-apk.yml
