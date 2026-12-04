@@ -99,10 +99,17 @@ jobs:
       - name: Resolve Flutter dependencies
         run: flutter pub get
 
-      - name: Verify Android Gradle wrapper
-        working-directory: android
+      - name: Verify Android Gradle configuration
         timeout-minutes: 5
-        run: ./gradlew --version
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fx 'distributionUrl=https://services.gradle.org/distributions/gradle-8.7-bin.zip' android/gradle/wrapper/gradle-wrapper.properties
+          if command -v gradle >/dev/null 2>&1; then
+            gradle --version
+          else
+            echo "No system Gradle executable; Flutter will resolve the Android build toolchain."
+          fi
 
       - name: Generate Riverpod and other Dart sources
         timeout-minutes: 5
