@@ -133,7 +133,8 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
           durationCounter = 0;
           startTimer();
         }
-        await playerController.startPlayer(finishMode: FinishMode.pause);
+        await playerController.setFinishMode(finishMode: FinishMode.pause);
+        await playerController.startPlayer();
         controller.animateTo(controller.value + progressStep,
             duration: const Duration(milliseconds: 300));
         isPlaying = true;

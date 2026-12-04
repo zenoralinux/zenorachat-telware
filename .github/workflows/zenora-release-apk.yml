@@ -99,6 +99,9 @@ jobs:
       - name: Resolve Flutter dependencies
         run: flutter pub get
 
+      - name: Generate Riverpod and other Dart sources
+        run: dart run build_runner build --delete-conflicting-outputs
+
       - name: Build release APK
         id: apk
         shell: bash
