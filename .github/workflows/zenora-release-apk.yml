@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: telware-android-release-${{ github.ref }}
+  group: telware-android-release-${{ github.ref }}-${{ github.run_id }}
   cancel-in-progress: true
 
 jobs:
