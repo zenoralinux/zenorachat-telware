@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 /// Session-aware HTTP client for the ZenoraChat PHP API.
 ///
@@ -38,16 +39,13 @@ class ZenoraApiClient {
   Box<String> get _sessionBox => Hive.box<String>('zenora-session');
 
   String get webBaseUrl {
-    final configured = const String.fromEnvironment('ZENORA_WEB_URL');
-    final stored = _sessionBox.get('web_base_url');
-    final value = stored ?? (configured.isNotEmpty ? configured : _defaultWebBaseUrl);
-    return value.endsWith('/') ? value : '$value/';
+    final configured = dotenv.env['ZENORA_WEB_URL'] ?? _defaultWebBaseUrl;
+    return configured.endsWith('/') ? configured : '$configured/';
   }
 
   String get apiBaseUrl {
-    // The compile-time fallback keeps this class usable before dotenv has
-    // loaded; the runtime value is applied by the factory below when needed.
-    return _defaultApiBaseUrl;
+    final configured = dotenv.env['ZENORA_API_URL'] ?? _defaultApiBaseUrl;
+    return configured.endsWith('/') ? configured : '$configured/';
   }
 
   String get sessionToken =>
