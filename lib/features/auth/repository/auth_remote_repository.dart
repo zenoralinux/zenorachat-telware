@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/constants/server_constants.dart';
 import 'package:telware_cross_platform/core/models/app_error.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:telware_cross_platform/features/auth/models/auth_response_model.dart';
 
@@ -99,30 +100,68 @@ class AuthRemoteRepository {
     return null;
   }
 
+  UserModel _userFromZenora(Map<String, dynamic> data) {
+    final client = ZenoraApiClient.instance;
+    final id = (data['id'] ?? '').toString();
+    final username = (data['username'] ?? '').toString();
+    final displayName = (data['display_name'] ?? username).toString().trim();
+    final rawAvatar = (data['avatar_path'] ?? '').toString();
+    final photo = rawAvatar.isEmpty
+        ? null
+        : client.resolvePublicUrl(
+            rawAvatar.startsWith('/') || rawAvatar.startsWith('api/')
+                ? rawAvatar
+                : 'uploads/$rawAvatar',
+          );
+    final role = (data['role'] ?? 'user').toString();
+
+    return UserModel(
+      username: username,
+      screenFirstName: displayName.isEmpty ? username : displayName,
+      screenLastName: '',
+      email: '',
+      photo: photo,
+      status: role,
+      bio: (data['bio'] ?? '').toString(),
+      maxFileSize: 0,
+      automaticDownloadEnable: false,
+      lastSeenPrivacy: '',
+      readReceiptsEnablePrivacy: false,
+      storiesPrivacy: '',
+      picturePrivacy: '',
+      invitePermissionsPrivacy: '',
+      phone: '',
+      id: id,
+      isAdmin: role == 'admin' || role == 'admin_viewer',
+      accountStatus: 'active',
+    );
+  }
+
   Future<Either<AppError, UserModel>> getMe(String sessionId) async {
     try {
-      final response = await _dio.get(
-        '/users/me',
-        options: Options(
-          headers: {'X-Session-Token': sessionId},
-        ),
-      );
-
-      if (response.statusCode! >= 300 || response.statusCode! < 200) {
-        final message = response.data['message'];
-        return Left(AppError(message));
+      final payload = await ZenoraApiClient.instance.fetchRooms();
+      final me = payload['me'];
+      if (me is! Map) {
+        return Left(AppError('ZenoraChat did not return the account profile.', code: 502));
       }
-      debugPrint('Get me was successful');
-      UserModel user = await UserModel.fromMap(response.data['data']['user']);
-      List<UserModel> blockedUsers = await _handleGetBlockedUsers(sessionId);
-      user = user.copyWith(blockedUsers: blockedUsers);
+      final user = _userFromZenora(Map<String, dynamic>.from(me));
       return Right(user);
-    } on DioException catch (dioException) {
-      return Left(handleDioException(dioException));
+    } on ZenoraApiException catch (error) {
+      if (error.statusCode == 401) {
+        await ZenoraApiClient.instance.clearSession();
+      }
+      return Left(AppError(error.message, code: error.statusCode));
+    } on DioException catch (error) {
+      final code = error.response?.statusCode;
+      return Left(AppError(
+        code == 401
+            ? 'Your ZenoraChat session has expired. Please sign in again.'
+            : 'Could not connect to ZenoraChat. Check your internet connection.',
+        code: code,
+      ));
     } catch (error) {
-      debugPrint('Get user error:\n${error.toString()}');
-      return Left(
-          AppError('Failed to connect, check your internet connection.'));
+      debugPrint('Zenora getMe error: $error');
+      return Left(AppError('Could not load the ZenoraChat account.'));
     }
   }
 
@@ -131,24 +170,37 @@ class AuthRemoteRepository {
     required String password,
   }) async {
     try {
-      final response = await _dio.post(
-        '/auth/login',
-        data: {
-          "email": email,
-          "password": password,
-        },
+      final payload = await ZenoraApiClient.instance.login(
+        username: email,
+        password: password,
       );
+      final me = payload['me'];
+      if (me is! Map) {
+        return Left(AppError('ZenoraChat did not return the account profile.', code: 502));
+      }
 
-      // todo(ahmed): check response body from the back side
-      final AuthResponseModel logInResponse = await AuthResponseModel.fromMap(
-          (response.data['data']) as Map<String, dynamic>);
+      final token = ZenoraApiClient.instance.sessionToken;
+      if (token.isEmpty) {
+        return Left(AppError('The ZenoraChat login session could not be saved.', code: 502));
+      }
 
-      return Right(logInResponse);
-    } on DioException catch (dioException) {
-      return Left(handleDioException(dioException));
-    } catch (e) {
-      debugPrint('Log in error:\n${e.toString()}');
-      return Left(AppError('Couldn\'t log in now. Please, try again later.'));
+      return Right(AuthResponseModel(
+        user: _userFromZenora(Map<String, dynamic>.from(me)),
+        token: token,
+      ));
+    } on ZenoraApiException catch (error) {
+      return Left(AppError(error.message, code: error.statusCode));
+    } on DioException catch (error) {
+      final code = error.response?.statusCode;
+      final data = error.response?.data;
+      final errorCode = data is Map ? (data['error'] ?? '').toString() : '';
+      final message = errorCode == 'INVALID_CREDENTIALS'
+          ? 'Invalid username or password.'
+          : 'Could not sign in to ZenoraChat. Check your connection and try again.';
+      return Left(AppError(message, code: code));
+    } catch (error) {
+      debugPrint('Zenora login error: $error');
+      return Left(AppError('Could not sign in to ZenoraChat. Please try again.'));
     }
   }
 
