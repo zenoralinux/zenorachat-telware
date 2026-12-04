@@ -57,6 +57,7 @@ Future<void> init() async {
   await Hive.openBox<ContactModel>('contacts');
   await Hive.openBox<ContactModelBlock>('contacts-block');
   await Hive.openBox<String>('auth-token');
+  await Hive.openBox<String>('zenora-session');
   await Hive.openBox<UserModel>('auth-user');
   await Hive.openBox<List>('chats-box'); // List<ChatModel>
   await Hive.openBox<List>('chatting-events-box'); // List<MessageEvent>
