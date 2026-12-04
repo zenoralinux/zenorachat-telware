@@ -193,12 +193,7 @@ class ChattingController {
     } else {
       // descending sorting for the chats, based on last message
       response.chats.sort(
-        (a, b) {
-          if (a.messages.isEmpty || b.messages.isEmpty) {
-            return 0;
-          }
-          return b.messages[0].timestamp.compareTo(a.messages[0].timestamp);
-        },
+        (a, b) => _chatSortTimestamp(b).compareTo(_chatSortTimestamp(a)),
       );
 
       unreadMsgsQuery = response.unreadMsgsQuery;
