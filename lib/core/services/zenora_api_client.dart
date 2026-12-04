@@ -241,7 +241,7 @@ class _ZenoraCookieInterceptor extends Interceptor {
   final ZenoraApiClient owner;
 
   @override
-  Future<void> onRequest(
+  void onRequest(
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
@@ -252,7 +252,7 @@ class _ZenoraCookieInterceptor extends Interceptor {
   }
 
   @override
-  Future<void> onResponse(
+  void onResponse(
     Response response,
     ResponseInterceptorHandler handler,
   ) async {
@@ -261,7 +261,7 @@ class _ZenoraCookieInterceptor extends Interceptor {
   }
 
   @override
-  Future<void> onError(
+  void onError(
     DioException err,
     ErrorInterceptorHandler handler,
   ) async {
