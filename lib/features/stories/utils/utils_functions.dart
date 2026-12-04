@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:telware_cross_platform/core/constants/server_constants.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 
 Future<Uint8List?> downloadImage(String? url) async {
   if (url == null || url.isEmpty) {
@@ -13,7 +14,14 @@ Future<Uint8List?> downloadImage(String? url) async {
     url='$API_URL_PICTURES/$url';
   }
   try {
-    final response = await http.get(Uri.parse(url));
+    final uri = Uri.parse(url);
+    final zenoraClient = ZenoraApiClient.instance;
+    final zenoraOrigin = Uri.parse(zenoraClient.webBaseUrl).origin;
+    if (uri.hasScheme && uri.origin == zenoraOrigin) {
+      // avatar_thumbnail.php is session-protected; use the shared cookie client.
+      return await zenoraClient.downloadProtectedBytes(url);
+    }
+    final response = await http.get(uri);
     if (response.statusCode == 200) {
       return response.bodyBytes; // Return image as bytes
     } else {

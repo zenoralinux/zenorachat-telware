@@ -264,6 +264,7 @@ class ChattingController {
       chatType: (chat.type),
       count: count,
       isFiltered: chat.isFiltered,
+      pageMsgId: pageMsgId,
     );
 
     if (response.appError != null) {
@@ -271,6 +272,20 @@ class ChattingController {
       _ref
           .read(chatsViewModelProvider.notifier)
           .addOldMsgs(chatId, response.messages);
+      // The initial history page is loaded when a conversation is opened.
+      // Advance the read cursor only from messages actually returned by Zenora.
+      if (pageMsgId.trim().isEmpty && response.messages.isNotEmpty) {
+        final newestMessageId = int.tryParse(response.messages.last.id ?? '') ?? 0;
+        if (newestMessageId > 0) {
+          final readResult = await _remoteRepository.markRoomRead(
+            chatId: chatId,
+            lastReadId: newestMessageId,
+          );
+          if (readResult.appError != null) {
+            debugPrint('Zenora read cursor update failed: ${readResult.appError}');
+          }
+        }
+      }
       _localRepository.setChats(
           _ref.read(chatsViewModelProvider), _ref.read(userProvider)!.id!);
     }
@@ -356,6 +371,33 @@ class ChattingController {
       chatId: identifier.chatId,
       onEventComplete: (Map<String, dynamic> res) {},
     );
+
+    if (!USE_MOCK_DATA && msgType == MessageType.normal && content is TextContent) {
+      final sendResult = await _remoteRepository.sendTextMessage(
+        chatId: chatID!,
+        text: content.getContent(),
+        clientMessageId: identifier.msgLocalId,
+        replyToMessageId: parentMessgeId,
+      );
+      if (sendResult.appError != null || sendResult.message == null) {
+        // Keep the optimistic bubble pending; the stable client ID allows a
+        // later retry/reconciliation without creating a duplicate server post.
+        debugPrint('Zenora text send is pending: ${sendResult.appError}');
+        return;
+      }
+      final serverMessageId = (sendResult.message!['message_id'] ?? '').toString();
+      if (serverMessageId.isEmpty || serverMessageId == '0') {
+        debugPrint('Zenora accepted the send but did not return a message ID.');
+        return;
+      }
+      updateMessageId(
+        msgId: serverMessageId,
+        msgLocalId: identifier.msgLocalId,
+        chatId: chatID!,
+        isAppropriate: true,
+      );
+      return;
+    }
 
     _eventHandler.addEvent(msgEvent);
   }

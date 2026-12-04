@@ -6,6 +6,7 @@ on:
       - main
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
+      - feat/zenora-phase2-chat-history-send-sync-20261205
   workflow_dispatch:
 
 permissions:
@@ -152,12 +153,12 @@ jobs:
           APP_VERSION="${VERSION_RAW%%+*}"
           BUILD_NUMBER="$GITHUB_RUN_NUMBER"
 
-          flutter build apk --release --build-number "$BUILD_NUMBER" --verbose
+          flutter build apk --release --target-platform android-arm64 --build-number "$BUILD_NUMBER" --verbose
 
-          APK_SOURCE="build/app/outputs/flutter-apk/app-release.apk"
+          APK_SOURCE="build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
           test -s "$APK_SOURCE"
           mkdir -p dist
-          APK_NAME="zenorachat-telware-android-v${APP_VERSION}-build-${BUILD_NUMBER}.apk"
+          APK_NAME="zenorachat-telware-android-arm64-v${APP_VERSION}-build-${BUILD_NUMBER}.apk"
           cp "$APK_SOURCE" "dist/$APK_NAME"
           sha256sum "dist/$APK_NAME" > "dist/$APK_NAME.sha256"
 
@@ -191,4 +192,4 @@ jobs:
             "$APK_PATH" "$APK_PATH.sha256" \
             --target "$RELEASE_TARGET" \
             --title "ZenoraChat Telware Android v${APP_VERSION} (build ${BUILD_NUMBER})" \
-            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.29.3\n- Build: ${BUILD_NUMBER}\n- Artifact: universal release APK\n- SHA-256 checksum is attached."
+            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.29.3\n- Build: ${BUILD_NUMBER}\n- Artifact: Android arm64-v8a release APK\n- SHA-256 checksum is attached."

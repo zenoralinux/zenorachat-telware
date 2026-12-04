@@ -101,11 +101,19 @@ class ChatsViewModel extends _$ChatsViewModel {
 
   void addOldMsgs(String chatId, List<MessageModel> messages) {
     final chatIndex = getChatIndex(chatId);
+    if (chatIndex < 0) return;
     final chat = state[chatIndex];
+
+    if (messages.isEmpty) {
+      // Keep the current cursor: a short/empty page must not reset pagination
+      // back to the newest messages when the user reaches the history boundary.
+      state = [...state];
+      return;
+    }
 
     chat.messages =
         chat.nextPage == null ? messages : [...messages, ...chat.messages];
-    chat.nextPage = chat.messages[0].id;
+    chat.nextPage = chat.messages.isNotEmpty ? chat.messages.first.id : null;
 
     state = [...state];
   }

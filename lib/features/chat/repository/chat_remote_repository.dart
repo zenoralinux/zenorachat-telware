@@ -574,37 +574,115 @@ class ChatRemoteRepository {
     required bool isFiltered,
   }) async {
     try {
-      final response = await _dio.get(
-        '/chats/messages/$chatId?page=$pageMsgId&limit=$count',
-        options: Options(headers: {'X-Session-Token': sessionId}),
-      );
-
-      final messagesMaps = (response.data['data']['messages'] as List)
-          .map((map) => map as Map<String, dynamic>)
-          .toList();
-
-      final messages = messagesMaps
-          .map(
-            (map) => _createMsg(
-              message: map,
-              encryptionKey: encryptionKey,
-              initializationVector: initializationVector,
-              chatType: chatType,
-              isFiltered: isFiltered,
-            ),
-          )
-          .toList();
-
-      if (messages.isEmpty) {
-        print(response);
+      final roomId = int.tryParse(chatId);
+      if (roomId == null || roomId <= 0) {
+        throw const ZenoraApiException('Invalid Zenora conversation identifier.', 422);
       }
-      return (appError: null, messages: messages);
-    } catch (e) {
-      print(e);
-      return (
-        appError: AppError('Failed to fetch old messages', code: 500),
-        messages: <MessageModel>[]
+      final beforeMessageId = pageMsgId.trim().isEmpty ? null : int.tryParse(pageMsgId);
+      if (pageMsgId.trim().isNotEmpty && (beforeMessageId == null || beforeMessageId <= 0)) {
+        throw const ZenoraApiException('Invalid older-history cursor.', 422);
+      }
+
+      // Zenora's basic_text mode deliberately returns text messages only. This
+      // first connected phase keeps all existing media UI intact for later API work.
+      final payload = await ZenoraApiClient.instance.fetchTextMessages(
+        roomId: roomId,
+        limit: count,
+        beforeMessageId: beforeMessageId,
       );
+      final rows = payload['messages'] as List<dynamic>;
+      final messages = rows.map((value) {
+        final row = _asMap(value);
+        final messageId = _asInt(row['message_id']);
+        final senderId = _asInt(row['sender_id']);
+        final createdAt = _asDate(row['created_at']) ?? DateTime.now();
+        final replyToId = _asInt(row['reply_to_id']);
+        final text = (row['text'] ?? '').toString();
+        return MessageModel(
+          id: messageId > 0 ? messageId.toString() : null,
+          senderId: senderId.toString(),
+          messageType: MessageType.normal,
+          messageContentType: MessageContentType.text,
+          content: TextContent(text),
+          timestamp: createdAt,
+          userStates: <String, MessageState>{},
+          parentMessage: replyToId > 0 ? replyToId.toString() : null,
+          localId: (row['client_message_id'] ?? '').toString(),
+          isEdited: row['edited_at'] != null,
+        );
+      }).where((message) => message.id != null).toList();
+
+      return (appError: null, messages: messages);
+    } on ZenoraApiException catch (error) {
+      return (
+        appError: AppError(error.message, code: error.statusCode ?? 500),
+        messages: <MessageModel>[],
+      );
+    } on DioException catch (error) {
+      debugPrint('Zenora text history request failed: ${error.message}');
+      return (
+        appError: AppError('Failed to fetch ZenoraChat messages.', code: error.response?.statusCode ?? 500),
+        messages: <MessageModel>[],
+      );
+    } catch (error, stackTrace) {
+      debugPrint('Zenora text history mapping failed: $error');
+      debugPrint(stackTrace.toString());
+      return (
+        appError: AppError('Failed to fetch ZenoraChat messages.', code: 500),
+        messages: <MessageModel>[],
+      );
+    }
+  }
+
+  Future<({AppError? appError, Map<String, dynamic>? message})> sendTextMessage({
+    required String chatId,
+    required String text,
+    required String clientMessageId,
+    String? replyToMessageId,
+  }) async {
+    try {
+      final roomId = int.tryParse(chatId);
+      if (roomId == null || roomId <= 0) {
+        throw const ZenoraApiException('Invalid Zenora conversation identifier.', 422);
+      }
+      final replyToId = int.tryParse(replyToMessageId ?? '') ?? 0;
+      final payload = await ZenoraApiClient.instance.sendTextMessage(
+        roomId: roomId,
+        text: text,
+        clientMessageId: clientMessageId,
+        replyToId: replyToId,
+      );
+      return (appError: null, message: _asMap(payload['message']));
+    } on ZenoraApiException catch (error) {
+      return (appError: AppError(error.message, code: error.statusCode ?? 500), message: null);
+    } on DioException catch (error) {
+      debugPrint('Zenora text send failed: ${error.message}');
+      return (appError: AppError('Failed to send ZenoraChat message.', code: error.response?.statusCode ?? 500), message: null);
+    } catch (error, stackTrace) {
+      debugPrint('Zenora text send failed: $error');
+      debugPrint(stackTrace.toString());
+      return (appError: AppError('Failed to send ZenoraChat message.', code: 500), message: null);
+    }
+  }
+
+  Future<({AppError? appError})> markRoomRead({
+    required String chatId,
+    required int lastReadId,
+  }) async {
+    try {
+      final roomId = int.tryParse(chatId);
+      if (roomId == null || roomId <= 0) {
+        throw const ZenoraApiException('Invalid Zenora conversation identifier.', 422);
+      }
+      await ZenoraApiClient.instance.markRoomRead(roomId: roomId, lastReadId: lastReadId);
+      return (appError: null);
+    } on ZenoraApiException catch (error) {
+      return (appError: AppError(error.message, code: error.statusCode ?? 500));
+    } on DioException catch (error) {
+      return (appError: AppError('Failed to update read status.', code: error.response?.statusCode ?? 500));
+    } catch (error) {
+      debugPrint('Zenora read status update failed: $error');
+      return (appError: AppError('Failed to update read status.', code: 500));
     }
   }
 

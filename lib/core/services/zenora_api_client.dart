@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -184,6 +185,125 @@ class ZenoraApiClient {
       throw ZenoraApiException(
         'Login succeeded but the authenticated session cookie was not received.',
         502,
+      );
+    }
+    return payload;
+  }
+
+  /// Downloads a protected Zenora asset through the authenticated client.
+  /// Cookies are only attached to the configured Zenora origin.
+  Future<Uint8List?> downloadProtectedBytes(String url) async {
+    final uri = Uri.tryParse(url);
+    final apiOrigin = Uri.parse(apiBaseUrl).origin;
+    final webOrigin = Uri.parse(webBaseUrl).origin;
+    if (uri == null || !uri.hasScheme || uri.origin != apiOrigin || uri.origin != webOrigin) {
+      throw const ZenoraApiException('Refusing to send session cookies to an untrusted host.', 400);
+    }
+
+    final response = await dio.getUri<List<int>>(
+      uri,
+      options: Options(responseType: ResponseType.bytes),
+    );
+    final bytes = response.data;
+    if (response.statusCode == null || response.statusCode! < 200 || response.statusCode! >= 300 || bytes == null) {
+      return null;
+    }
+    return Uint8List.fromList(bytes);
+  }
+
+  /// Fetches the authenticated user's text-only history page from ZenoraChat.
+  Future<Map<String, dynamic>> fetchTextMessages({
+    required int roomId,
+    int limit = 50,
+    int? beforeMessageId,
+    int? afterMessageId,
+  }) async {
+    if (roomId <= 0) {
+      throw const ZenoraApiException('Invalid conversation identifier.', 422);
+    }
+    if (beforeMessageId != null && afterMessageId != null) {
+      throw const ZenoraApiException('Only one history cursor can be used at a time.', 422);
+    }
+
+    final response = await dio.get(
+      'messages_fetch.php',
+      queryParameters: <String, dynamic>{
+        'format': 'basic_text',
+        'room_id': roomId,
+        'limit': limit.clamp(1, 50).toInt(),
+        if (beforeMessageId != null) 'before_message_id': beforeMessageId,
+        if (afterMessageId != null) 'after_message_id': afterMessageId,
+      },
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true || payload['messages'] is! List) {
+      final error = (payload['error'] ?? 'TEXT_HISTORY_FETCH_FAILED').toString();
+      throw ZenoraApiException(error, response.statusCode ?? 502);
+    }
+    return payload;
+  }
+
+  /// Sends text using the same PHP cookie session and CSRF contract as login.
+  Future<Map<String, dynamic>> sendTextMessage({
+    required int roomId,
+    required String text,
+    required String clientMessageId,
+    int replyToId = 0,
+  }) async {
+    if (roomId <= 0 || text.trim().isEmpty) {
+      throw const ZenoraApiException('A conversation and non-empty message are required.', 422);
+    }
+    final csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) {
+      throw const ZenoraApiException('Your ZenoraChat session needs to be refreshed. Please sign in again.', 401);
+    }
+
+    final response = await dio.post(
+      'message_send.php',
+      data: FormData.fromMap(<String, dynamic>{
+        'room_id': roomId,
+        'body': text,
+        'client_message_id': clientMessageId,
+        'reply_to_id': replyToId,
+      }),
+      options: Options(
+        headers: {'X-CSRF-Token': csrf},
+        contentType: Headers.multipartFormDataContentType,
+      ),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true || payload['message'] is! Map) {
+      final error = (payload['error'] ?? 'MESSAGE_SEND_FAILED').toString();
+      throw ZenoraApiException(error, response.statusCode ?? 502);
+    }
+    return payload;
+  }
+
+  /// Advances this user's read cursor in the specified conversation.
+  Future<Map<String, dynamic>> markRoomRead({
+    required int roomId,
+    required int lastReadId,
+  }) async {
+    if (roomId <= 0 || lastReadId < 0) {
+      throw const ZenoraApiException('Invalid read cursor.', 422);
+    }
+    final csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) {
+      throw const ZenoraApiException('Your ZenoraChat session needs to be refreshed. Please sign in again.', 401);
+    }
+    final response = await dio.post(
+      'room_read.php',
+      data: FormData.fromMap({'room_id': roomId, 'last_read_id': lastReadId}),
+      options: Options(
+        headers: {'X-CSRF-Token': csrf},
+        contentType: Headers.multipartFormDataContentType,
+      ),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'ROOM_READ_UPDATE_FAILED').toString(),
+        response.statusCode ?? 502,
       );
     }
     return payload;
