@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - import/telware-cross-platform-20261204
+      - feat/zenora-auth-chatlist-phase1-20261205
   workflow_dispatch:
 
 permissions:
@@ -92,10 +93,20 @@ jobs:
           mkdir -p lib
           if [[ -n "${ENV_CONTENT:-}" ]]; then
             printf '%s' "$ENV_CONTENT" > lib/.env
-          elif [[ -f lib/.env.example ]]; then
-            cp lib/.env.example lib/.env
+          elif [[ -f lib/.env_example ]]; then
+            cp lib/.env_example lib/.env
           else
             printf '%s\n' '# Configure runtime values with the ENV_CONTENT Actions secret.' > lib/.env
+          fi
+
+          # Phase 1 always uses the live ZenoraChat API, not Telware mock data.
+          grep -q '^ZENORA_API_URL=' lib/.env || printf '%s\n' 'ZENORA_API_URL=https://miladalizadw.ir/telegram/api/' >> lib/.env
+          grep -q '^ZENORA_WEB_URL=' lib/.env || printf '%s\n' 'ZENORA_WEB_URL=https://miladalizadw.ir/telegram/' >> lib/.env
+          grep -q '^SOCKET_URL=' lib/.env || printf '%s\n' 'SOCKET_URL=https://miladalizadw.ir' >> lib/.env
+          if grep -q '^USE_MOCK_DATA=' lib/.env; then
+            sed -i 's/^USE_MOCK_DATA=.*/USE_MOCK_DATA=false/' lib/.env
+          else
+            printf '%s\n' 'USE_MOCK_DATA=false' >> lib/.env
           fi
 
       - name: Resolve Flutter dependencies
