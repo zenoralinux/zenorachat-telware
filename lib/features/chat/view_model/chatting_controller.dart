@@ -55,6 +55,7 @@ class ChattingController {
   final Ref _ref;
   List<Map<String, dynamic>> unreadMsgsQuery = [];
   bool isProcessingUnreadMsgs = false;
+  bool _didFetchZenoraRooms = false;
 
   ChattingController({
     required ChatRemoteRepository remoteRepository,
@@ -71,6 +72,12 @@ class ChattingController {
     _eventHandler = EventHandler.instance;
   }
 
+  DateTime _chatSortTimestamp(ChatModel chat) {
+    if (chat.lastMessageTimestamp != null) return chat.lastMessageTimestamp!;
+    if (chat.messages.isNotEmpty) return chat.messages.last.timestamp;
+    return chat.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
   Future<void> getUserChats() async {
     // todo: make use of the return of this
     final response = await _remoteRepository.getUserChats(
@@ -83,14 +90,8 @@ class ChattingController {
     } else {
       // descending sorting for the chats, based on last message
       response.chats.sort(
-        (a, b) {
-          if (a.messages.isEmpty || b.messages.isEmpty) {
-            return 0;
-          }
-          return b.messages[0].timestamp.compareTo(a.messages[0].timestamp);
-        },
+        (a, b) => _chatSortTimestamp(b).compareTo(_chatSortTimestamp(a)),
       );
-
       // update the local storage chat's info using the response but not override it
       final chats = _localRepository.getChats(userId);
       final updatedChats = response.chats.map((chat) {
@@ -111,6 +112,7 @@ class ChattingController {
 
       _localRepository.setChats(updatedChats, userId);
       _localRepository.setOtherUsers(response.users, userId);
+      _didFetchZenoraRooms = true;
       debugPrint('!!! ended the newLoginInit');
     }
   }
@@ -138,6 +140,19 @@ class ChattingController {
       userId: _ref.read(userProvider)!.id!,
       sessionId: _ref.read(tokenProvider)!,
     );
+
+    // A cold start restores the cached UI first, then refreshes it from Zenora.
+    // A failed request never overwrites a useful local snapshot with an empty list.
+    if (!_didFetchZenoraRooms) {
+      await getUserChats();
+      final userId = _ref.read(userProvider)!.id!;
+      _ref.read(chatsViewModelProvider.notifier).setChats(
+            _localRepository.getChats(userId),
+          );
+      _ref.read(chatsViewModelProvider.notifier).setOtherUsers(
+            _localRepository.getOtherUsers(userId),
+          );
+    }
   }
 
   Future<void> newLoginInit() async {
@@ -150,11 +165,8 @@ class ChattingController {
       // descending sorting for the chats, based on last message
 
       response.chats.sort(
-        (a, b) => b.messages[0].timestamp.compareTo(
-          a.messages[0].timestamp,
-        ),
+        (a, b) => _chatSortTimestamp(b).compareTo(_chatSortTimestamp(a)),
       );
-
       final otherUsersMap = <String, UserModel>{
         for (var user in response.users) user.id!: user
       };
@@ -194,6 +206,7 @@ class ChattingController {
       _localRepository.setChats(response.chats, _ref.read(userProvider)!.id!);
       _localRepository.setOtherUsers(
           response.users, _ref.read(userProvider)!.id!);
+      _didFetchZenoraRooms = true;
       debugPrint('!!! ended the newLoginInit');
     }
   }
