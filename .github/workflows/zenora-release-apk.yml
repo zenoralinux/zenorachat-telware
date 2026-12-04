@@ -115,6 +115,16 @@ jobs:
         timeout-minutes: 5
         run: dart run build_runner build --delete-conflicting-outputs
 
+      - name: Cache Android Gradle downloads and dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/settings.gradle', 'android/build.gradle') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
