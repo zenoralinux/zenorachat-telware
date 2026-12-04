@@ -17,6 +17,8 @@ concurrency:
 jobs:
   import-build-release:
     name: Import source, build APK and publish Release
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 90
 
@@ -131,7 +133,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VERSION_RAW="$(awk '/^version:[[:space:]]*/ {print $2; exit}' pubspec.yaml)"
+          VERSION_RAW="$(awk '/^version:[[:space:]]*/ {print $2; exit}' pubspec.yaml | tr -d '\r\n')"
           if [[ -z "$VERSION_RAW" ]]; then
             echo "Could not read the app version from pubspec.yaml" >&2
             exit 1
@@ -178,4 +180,4 @@ jobs:
             "$APK_PATH" "$APK_PATH.sha256" \
             --target "$RELEASE_TARGET" \
             --title "ZenoraChat Telware Android v${APP_VERSION} (build ${BUILD_NUMBER})" \
-            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.24.3\n- Build: ${BUILD_NUMBER}\n- Artifact: universal release APK\n- SHA-256 checksum is attached."
+            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.29.3\n- Build: ${BUILD_NUMBER}\n- Artifact: universal release APK\n- SHA-256 checksum is attached."
