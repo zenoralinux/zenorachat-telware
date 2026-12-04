@@ -1,0 +1,145 @@
+name: Import Telware source and publish Android APK
+
+on:
+  push:
+    branches:
+      - import/telware-cross-platform-20261204
+
+permissions:
+  contents: write
+
+concurrency:
+  group: telware-android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  import-build-release:
+    name: Import source, build APK and publish Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout destination branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 1
+
+      - name: Import complete upstream repository
+        id: import
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Preserve this workflow while replacing the destination worktree.
+          mkdir -p "$RUNNER_TEMP/telware-import"
+          cp .github/workflows/zenora-release-apk.yml "$RUNNER_TEMP/telware-import/zenora-release-apk.yml"
+
+          git clone --depth 1 --single-branch --branch main \
+            https://github.com/TelwareSW/telware_cross_platform.git \
+            "$RUNNER_TEMP/telware-import/source"
+
+          # Copy the complete source tree, including hidden files and binary assets.
+          rsync -a --delete --exclude='.git' \
+            "$RUNNER_TEMP/telware-import/source/" "$GITHUB_WORKSPACE/"
+
+          # Keep the Zenora release workflow alongside the original upstream workflows.
+          mkdir -p .github/workflows
+          cp "$RUNNER_TEMP/telware-import/zenora-release-apk.yml" \
+            .github/workflows/zenora-release-apk.yml
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: import complete Telware cross-platform source"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+          echo "release_target=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.3'
+          channel: stable
+          cache: true
+
+      - name: Prepare app environment
+        shell: bash
+        env:
+          ENV_CONTENT: ${{ secrets.ENV_CONTENT }}
+        run: |
+          set -euo pipefail
+          mkdir -p lib
+          if [[ -n "${ENV_CONTENT:-}" ]]; then
+            printf '%s' "$ENV_CONTENT" > lib/.env
+          elif [[ -f lib/.env.example ]]; then
+            cp lib/.env.example lib/.env
+          else
+            printf '%s\n' '# Configure runtime values with the ENV_CONTENT Actions secret.' > lib/.env
+          fi
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        id: apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_RAW="$(awk '/^version:[[:space:]]*/ {print $2; exit}' pubspec.yaml)"
+          if [[ -z "$VERSION_RAW" ]]; then
+            echo "Could not read the app version from pubspec.yaml" >&2
+            exit 1
+          fi
+          APP_VERSION="${VERSION_RAW%%+*}"
+          BUILD_NUMBER="$GITHUB_RUN_NUMBER"
+
+          flutter build apk --release --build-number "$BUILD_NUMBER"
+
+          APK_SOURCE="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$APK_SOURCE"
+          mkdir -p dist
+          APK_NAME="zenorachat-telware-android-v${APP_VERSION}-build-${BUILD_NUMBER}.apk"
+          cp "$APK_SOURCE" "dist/$APK_NAME"
+          sha256sum "dist/$APK_NAME" > "dist/$APK_NAME.sha256"
+
+          echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
+          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "apk_path=dist/$APK_NAME" >> "$GITHUB_OUTPUT"
+          echo "release_tag=android-v${VERSION_RAW//+/-}-build-${BUILD_NUMBER}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zenorachat-telware-android-apk
+          path: |
+            ${{ steps.apk.outputs.apk_path }}
+            ${{ steps.apk.outputs.apk_path }}.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish APK in GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.apk.outputs.release_tag }}
+          APP_VERSION: ${{ steps.apk.outputs.app_version }}
+          BUILD_NUMBER: ${{ steps.apk.outputs.build_number }}
+          APK_PATH: ${{ steps.apk.outputs.apk_path }}
+          RELEASE_TARGET: ${{ steps.import.outputs.release_target }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG" \
+            "$APK_PATH" "$APK_PATH.sha256" \
+            --target "$RELEASE_TARGET" \
+            --title "ZenoraChat Telware Android v${APP_VERSION} (build ${BUILD_NUMBER})" \
+            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.24.3\n- Build: ${BUILD_NUMBER}\n- Artifact: universal release APK\n- SHA-256 checksum is attached."
