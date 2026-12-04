@@ -171,7 +171,17 @@ class _LogInScreenState extends ConsumerState<LogInScreen> {
                           isFocused: isEmailFocused,
                           focusNode: emailFocusNode,
                           controller: emailController,
-                          validator: emailValidator,
+                          validator: (value) {
+                            final identifier = (value ?? '').trim();
+                            if (identifier.isEmpty) return null;
+                            if (identifier.length < 3) {
+                              return 'Enter a valid ZenoraChat username';
+                            }
+                            if (identifier.length > 64) {
+                              return 'Username is too long';
+                            }
+                            return null;
+                          },
                         ),
                         ShakeMyAuthInput(
                           name: 'Password',
