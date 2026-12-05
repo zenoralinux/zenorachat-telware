@@ -1020,6 +1020,7 @@ class ChattingController {
     final normalizedChatId = chatId.trim();
     if (normalizedChatId.isEmpty || filePath.trim().isEmpty) return false;
 
+    final normalizedCaption = caption.trim();
     final resolvedFileName = (fileName ?? '').trim().isNotEmpty
         ? fileName!.trim()
         : (Uri.file(filePath).pathSegments.isNotEmpty
@@ -1030,7 +1031,7 @@ class ChattingController {
       filePath: filePath,
       duration: durationSeconds > 0 ? durationSeconds : null,
       isVideoNote: true,
-      caption: caption.trim().isEmpty ? null : caption.trim(),
+      caption: normalizedCaption.isEmpty ? null : normalizedCaption,
     );
 
     if (USE_MOCK_DATA) {
@@ -1089,7 +1090,7 @@ class ChattingController {
         chatId: normalizedChatId,
         filePath: filePath,
         clientMessageId: operationLocalId,
-        caption: caption,
+        caption: normalizedCaption,
         durationSeconds: durationSeconds,
         thumbnailPath: thumbnailPath,
         replyToMessageId: replyToMessageId,
