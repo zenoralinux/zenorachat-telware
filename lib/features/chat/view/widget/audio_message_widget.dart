@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:audio_waveforms/audio_waveforms.dart';
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
@@ -45,6 +46,9 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
   StreamSubscription<int>? _durationSubscription;
   StreamSubscription<void>? _completionSubscription;
   bool _isPrepared = false;
+  bool _isPreparing = false;
+  bool _preparationFailed = false;
+  int _prepareGeneration = 0;
 
   @override
   void initState() {
@@ -93,21 +97,65 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
     if (oldWidget.filePath != widget.filePath ||
         oldWidget.url != widget.url ||
         oldWidget.fileName != widget.fileName) {
-      loadAudioFile();
+      unawaited(loadAudioFile());
     }
   }
 
+  String _fileExtension(String? value) {
+    final normalized = (value ?? '').trim().toLowerCase().replaceAll('\\', '/');
+    final name = normalized.split('/').last;
+    final dot = name.lastIndexOf('.');
+    return dot > 0 ? name.substring(dot) : '';
+  }
+
   Future<void> loadAudioFile() async {
-    final path = widget.filePath;
-    if (path == null || !doesFileExistSync(path)) {
+    final generation = ++_prepareGeneration;
+    final path = widget.filePath?.trim();
+    if (path == null || path.isEmpty || !doesFileExistSync(path)) {
       _isPrepared = false;
+      _isPreparing = false;
+      _preparationFailed = false;
+      isPlaying = false;
       currentDuration = widget.duration ?? 0;
       durationCounter = -1;
       if (mounted) setState(() {});
       return;
     }
+
+    if (mounted) {
+      setState(() {
+        _isPrepared = false;
+        _isPreparing = true;
+        _preparationFailed = false;
+        isPlaying = false;
+        durationCounter = -1;
+      });
+    }
+
     try {
-      _isPrepared = false;
+      final file = File(path);
+      if (await file.length() <= 0) {
+        throw StateError('The downloaded audio file is empty.');
+      }
+
+      // A stale cache entry with a misleading extension can make Android's
+      // native decoder reject otherwise valid audio bytes. Force a fresh
+      // authenticated download when its extension disagrees with the source.
+      final expectedExtension = _fileExtension(widget.fileName);
+      final localExtension = _fileExtension(path);
+      if (expectedExtension.isNotEmpty &&
+          localExtension.isNotEmpty &&
+          expectedExtension != localExtension) {
+        throw StateError(
+          'Audio cache extension mismatch: expected $expectedExtension, got $localExtension.',
+        );
+      }
+
+      try {
+        await playerController.stopPlayer();
+      } catch (_) {
+        // The player may not have been prepared yet.
+      }
       await playerController.preparePlayer(
         path: path,
         shouldExtractWaveform: true,
@@ -116,16 +164,24 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
       );
       final extractedDurationMs =
           await playerController.getDuration(DurationType.max);
+      if (generation != _prepareGeneration || !mounted) return;
+
       currentDuration = widget.duration != null && widget.duration! > 0
           ? widget.duration!
           : (extractedDurationMs > 0 ? extractedDurationMs ~/ 1000 : 0);
       durationCounter = -1;
-      _isPrepared = true;
-      if (mounted) setState(() {});
+      setState(() {
+        _isPrepared = true;
+        _isPreparing = false;
+        _preparationFailed = false;
+      });
     } catch (error) {
+      if (generation != _prepareGeneration || !mounted) return;
       _isPrepared = false;
-      debugPrint('Audio preparation failed: $error');
-      if (mounted) setState(() {});
+      _isPreparing = false;
+      _preparationFailed = true;
+      debugPrint('Audio preparation failed for $path: $error');
+      setState(() {});
     }
   }
 
@@ -137,7 +193,13 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
             duration: const Duration(milliseconds: 300));
         isPlaying = false;
       } else {
-        if (!_isPrepared) return;
+        if (!_isPrepared) {
+          await loadAudioFile();
+          if (!_isPrepared) {
+            showToastMessage('فایل صوتی آماده پخش نیست؛ دوباره دانلودش کنید.');
+            return;
+          }
+        }
         if (durationCounter < 0) durationCounter = 0;
         await playerController.setFinishMode(finishMode: FinishMode.pause);
         await playerController.startPlayer();
@@ -145,9 +207,13 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
             duration: const Duration(milliseconds: 300));
         isPlaying = true;
       }
-      setState(() {});
-    } catch (e) {
-      debugPrint(e.toString());
+      if (mounted) setState(() {});
+    } catch (error) {
+      debugPrint('Audio playback failed: $error');
+      _isPrepared = false;
+      _preparationFailed = true;
+      if (mounted) setState(() {});
+      showToastMessage('پخش ویس ناموفق بود؛ دوباره دانلودش کنید.');
     }
   }
 
@@ -257,7 +323,8 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
               ), // Set border radius
             ),
             child: widget.filePath == null ||
-                    !doesFileExistSync(widget.filePath!)
+                    !doesFileExistSync(widget.filePath!) ||
+                    _preparationFailed
                 ? DownloadWidget(
                     onTap: widget.onDownloadTap,
                     url: widget.url,
@@ -274,7 +341,15 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
                       );
                     },
                   )
-                : Align(
+                : _isPreparing
+                    ? const Center(
+                        child: SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : Align(
                     alignment: Alignment.center,
                     child: GestureDetector(
                       key:

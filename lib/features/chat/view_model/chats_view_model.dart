@@ -485,10 +485,13 @@ class ChatsViewModel extends _$ChatsViewModel {
       final MessageModel message = chat.messages[msgIndex];
 
       debugPrint("Updating the file path to $filePath");
-      final updatedMessage = updateMessageIfFileMissing(message, filePath);
+      final updatedContent = message.content is AudioContent
+          ? (message.content as AudioContent).copyWith(filePath: filePath)
+          : updateMessageIfFileMissing(message, filePath).content;
 
-      chat.messages[msgIndex] =
-          chat.messages[msgIndex].copyWith(content: updatedMessage.content);
+      // A recovered audio file may replace a stale but still-existing local
+      // cache entry. Always accept the newly downloaded path for voice/audio.
+      chat.messages[msgIndex] = message.copyWith(content: updatedContent);
       debugPrint(
           "hmmmmmm  ${chat.messages[msgIndex].content?.toJson()["filePath"]}");
       state = List.from(state); // Update the state to trigger a rebuild

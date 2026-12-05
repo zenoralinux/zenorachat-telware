@@ -742,13 +742,29 @@ class ChatRemoteRepository {
           case 'music':
           case 'audio':
             contentType = MessageContentType.audio;
+            final storedName = (row['stored_name'] ?? '').toString().trim();
+            final storedFileName = storedName.split('/').last;
+            final sourceFileName = rawFileName.trim().isNotEmpty
+                ? rawFileName.trim()
+                : storedFileName;
+            final voiceFileName = sourceFileName.isNotEmpty
+                ? sourceFileName
+                : 'voice-$messageId.m4a';
             content = AudioContent(
               mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
-              fileName: _firstNonEmpty(<dynamic>[
-                row['audio_title'],
-                rawFileName,
-                kind == 'music' ? 'Music' : 'Voice message',
-              ]),
+              // Audio downloads must use the authenticated media endpoint.
+              // Keep the true source filename so the local file retains its
+              // codec/container extension for Android's audio decoder.
+              downloadUrl: storedName.isEmpty
+                  ? null
+                  : client.mediaDownloadUrl(storedName),
+              fileName: kind == 'music'
+                  ? _firstNonEmpty(<dynamic>[
+                      row['audio_title'],
+                      voiceFileName,
+                      'Music',
+                    ])
+                  : voiceFileName,
               duration: duration > 0 ? duration : null,
               isMusic: kind == 'music',
             );

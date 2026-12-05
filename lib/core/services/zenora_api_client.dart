@@ -273,21 +273,34 @@ class ZenoraApiClient {
     final documents = await getApplicationDocumentsDirectory();
     final cacheDirectory = Directory('${documents.path}/zenora-voice-cache');
     await cacheDirectory.create(recursive: true);
-    final rawName = (fileName ?? '').trim().isNotEmpty
-        ? fileName!.trim()
-        : (uri.queryParameters['path'] ?? '').split('/').last;
+    final storedName = (uri.queryParameters['path'] ?? '')
+        .split('/')
+        .last
+        .trim();
+    final suppliedName = (fileName ?? '').trim();
+    final rawName = suppliedName.isNotEmpty
+        ? suppliedName
+        : (storedName.isNotEmpty ? storedName : 'voice-message');
     var safeName = rawName.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_');
     if (safeName.isEmpty || safeName == '.' || safeName == '..') {
-      safeName = 'voice-message.m4a';
+      safeName = 'voice-message';
     }
     final dot = safeName.lastIndexOf('.');
     final stem = dot > 0 ? safeName.substring(0, dot) : safeName;
-    final extension = dot > 0 ? safeName.substring(dot) : '.audio';
+    final suppliedExtension = dot > 0 ? safeName.substring(dot) : '';
+    final storedDot = storedName.lastIndexOf('.');
+    final storedExtension = storedDot > 0 ? storedName.substring(storedDot) : '';
+    // The stored upload extension is authoritative: a display title such as
+    // "Voice message" must never turn valid audio bytes into a ".audio" file.
+    final extension = storedExtension.isNotEmpty
+        ? storedExtension
+        : (suppliedExtension.isNotEmpty ? suppliedExtension : '.m4a');
     final nonce = List<String>.generate(
       6,
       (_) => math.Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
     ).join();
-    final savePath = '${cacheDirectory.path}/${stem}_$nonce$extension';
+    final safeStem = stem.isEmpty ? 'voice-message' : stem;
+    final savePath = '${cacheDirectory.path}/${safeStem}_$nonce$extension';
     await downloadProtectedFile(
       url: url,
       savePath: savePath,

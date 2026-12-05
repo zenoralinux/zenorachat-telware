@@ -332,6 +332,13 @@ List<ChatModel> updateMessagesFilePath(List<ChatModel> chats,
   }).toList();
 }
 
+String _mediaFileExtension(String? value) {
+  final normalized = (value ?? '').trim().toLowerCase().replaceAll('\\\\', '/');
+  final name = normalized.split('/').last;
+  final dot = name.lastIndexOf('.');
+  return dot > 0 ? name.substring(dot) : '';
+}
+
 MessageModel updateMessageIfFileMissing(
     MessageModel message, String? filePath) {
   final content = message.content;
@@ -349,8 +356,28 @@ MessageModel updateMessageIfFileMissing(
           message, content as VideoContent, fileExists, filePath);
 
     case MessageContentType.audio:
-      return updateContent<AudioContent>(
-          message, content as AudioContent, fileExists, filePath);
+      final audio = content as AudioContent;
+      final currentPath = audio.filePath;
+      final expectedExtension = _mediaFileExtension(audio.fileName);
+      final currentExtension = _mediaFileExtension(currentPath);
+      final extensionMatches = expectedExtension.isEmpty ||
+          currentExtension == expectedExtension;
+      if (!fileExists(currentPath) || !extensionMatches) {
+        // Clear legacy cache entries that were saved without the original
+        // container extension; the message will offer a fresh authenticated
+        // download instead of passing a misleading path to the native player.
+        return message.copyWith(
+          content: AudioContent(
+            mediaUrl: audio.mediaUrl,
+            downloadUrl: audio.downloadUrl,
+            duration: audio.duration,
+            isMusic: audio.isMusic,
+            fileName: audio.fileName,
+            filePath: extensionMatches ? filePath : null,
+          ),
+        );
+      }
+      return message;
 
     case MessageContentType.file:
       return updateContent<DocumentContent>(
