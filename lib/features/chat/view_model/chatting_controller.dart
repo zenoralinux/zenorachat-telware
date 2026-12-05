@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:dio/dio.dart';
@@ -7,6 +8,7 @@ import 'package:hive/hive.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:telware_cross_platform/core/mock/constants_mock.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
+import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/providers/token_provider.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
@@ -56,6 +58,10 @@ class ChattingController {
   List<Map<String, dynamic>> unreadMsgsQuery = [];
   bool isProcessingUnreadMsgs = false;
   bool _didFetchZenoraRooms = false;
+  bool _isFetchingRooms = false;
+  Timer? _roomsRefreshTimer;
+  int _roomsGeneration = 0;
+  static const Duration _roomsRefreshInterval = Duration(seconds: 4);
 
   ChattingController({
     required ChatRemoteRepository remoteRepository,
@@ -78,42 +84,117 @@ class ChattingController {
     return chat.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
   }
 
-  Future<void> getUserChats() async {
-    // todo: make use of the return of this
-    final response = await _remoteRepository.getUserChats(
-        _ref.read(tokenProvider)!,
-        _ref.read(userProvider)!.id!,
-        _ref.read(userProvider)!.isAdmin);
-    final String userId = _ref.read(userProvider)!.id!;
-    if (response.appError != null) {
-      // todo(ahmed): for the notifier provider, return a state of fail
-    } else {
-      // descending sorting for the chats, based on last message
-      response.chats.sort(
-        (a, b) => _chatSortTimestamp(b).compareTo(_chatSortTimestamp(a)),
-      );
-      // update the local storage chat's info using the response but not override it
-      final chats = _localRepository.getChats(userId);
-      final updatedChats = response.chats.map((chat) {
-        final ChatModel localChat = chats
-            .firstWhere((element) => element.id == chat.id, orElse: () => chat);
-        if (localChat.id == chat.id) {
-          return chat;
-        }
-        return localChat.copyWith(
-          userIds: chat.userIds,
-          photo: chat.photo,
-          admins: chat.admins,
-          description: chat.description,
-          isMuted: chat.isMuted,
-          muteUntil: chat.muteUntil,
-        );
-      }).toList();
+  int _compareChats(ChatModel a, ChatModel b) {
+    if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
+    if (a.isPinned && b.isPinned && a.pinOrder != b.pinOrder) {
+      if (a.pinOrder == 0) return 1;
+      if (b.pinOrder == 0) return -1;
+      return a.pinOrder.compareTo(b.pinOrder);
+    }
+    return _chatSortTimestamp(b).compareTo(_chatSortTimestamp(a));
+  }
 
-      _localRepository.setChats(updatedChats, userId);
-      _localRepository.setOtherUsers(response.users, userId);
+  List<MessageModel> _mergeCachedMessages(
+    List<MessageModel> cached,
+    List<MessageModel> latestPreview,
+  ) {
+    final merged = List<MessageModel>.from(cached);
+    for (final incoming in latestPreview) {
+      final index = merged.indexWhere((message) =>
+          (incoming.id != null && message.id == incoming.id) ||
+          (incoming.localId?.isNotEmpty == true &&
+              message.localId == incoming.localId));
+      if (index < 0) {
+        merged.add(incoming);
+      } else if (incoming.messageContentType == MessageContentType.text) {
+        // A text preview can carry the latest edited body; for media, keep the
+        // locally cached full-size/history model rather than downgrading it to
+        // the chat-list thumbnail-only preview.
+        merged[index] = incoming;
+      }
+    }
+    merged.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    return merged;
+  }
+
+  void _startRoomsRefresh() {
+    if (USE_MOCK_DATA || _ref.read(tokenProvider) == null) return;
+    _roomsRefreshTimer?.cancel();
+    _roomsRefreshTimer = Timer.periodic(_roomsRefreshInterval, (_) {
+      if (_isFetchingRooms || _ref.read(tokenProvider) == null) return;
+      unawaited(getUserChats());
+    });
+  }
+
+  Future<void> getUserChats() async {
+    if (USE_MOCK_DATA || _isFetchingRooms) return;
+    final token = _ref.read(tokenProvider);
+    final currentUser = _ref.read(userProvider);
+    if (token == null || currentUser?.id == null) return;
+
+    _isFetchingRooms = true;
+    final generation = _roomsGeneration;
+    try {
+      final response = await _remoteRepository.getUserChats(
+        token,
+        currentUser!.id!,
+        currentUser.isAdmin,
+      );
+      if (generation != _roomsGeneration) return;
+      if (response.appError != null) {
+        debugPrint('Zenora chat-list refresh failed: ${response.appError}');
+        if (response.appError!.code == 401) {
+          _roomsRefreshTimer?.cancel();
+          _roomsRefreshTimer = null;
+        }
+        // Never replace a complete cached snapshot with an empty error result.
+        return;
+      }
+
+      final userId = currentUser.id!;
+      final cachedChats = _localRepository.getChats(userId);
+      final cachedById = <String, ChatModel>{
+        for (final cached in cachedChats)
+          if (cached.id != null) cached.id!: cached,
+      };
+
+      final updatedChats = response.chats.map((remoteChat) {
+        final localChat = cachedById[remoteChat.id];
+        if (localChat == null) return remoteChat;
+
+        final mergedMessages =
+            _mergeCachedMessages(localChat.messages, remoteChat.messages);
+        return remoteChat.copyWith(
+          messages: mergedMessages,
+          photo: remoteChat.photo ?? localChat.photo,
+          photoBytes: remoteChat.photoBytes ?? localChat.photoBytes,
+          lastMessageTimestamp:
+              remoteChat.lastMessageTimestamp ?? localChat.lastMessageTimestamp,
+          draft: remoteChat.draft?.isNotEmpty == true
+              ? remoteChat.draft
+              : localChat.draft,
+          createdAt: remoteChat.createdAt ?? localChat.createdAt,
+        );
+      }).toList()
+        ..sort(_compareChats);
+
+      final mergedUsers = <String, UserModel>{
+        ..._localRepository.getOtherUsers(userId),
+        ...response.users,
+      };
+
+      unreadMsgsQuery = response.unreadMsgsQuery;
+      await _localRepository.setChats(updatedChats, userId);
+      await _localRepository.setOtherUsers(mergedUsers, userId);
+      if (generation != _roomsGeneration) return;
+      _ref.read(chatsViewModelProvider.notifier).setChats(updatedChats);
+      _ref.read(chatsViewModelProvider.notifier).setOtherUsers(mergedUsers);
       _didFetchZenoraRooms = true;
-      debugPrint('!!! ended the newLoginInit');
+    } catch (error, stackTrace) {
+      debugPrint('Zenora chat-list refresh failed: $error');
+      debugPrint(stackTrace.toString());
+    } finally {
+      _isFetchingRooms = false;
     }
   }
 
@@ -145,14 +226,8 @@ class ChattingController {
     // A failed request never overwrites a useful local snapshot with an empty list.
     if (!_didFetchZenoraRooms) {
       await getUserChats();
-      final userId = _ref.read(userProvider)!.id!;
-      _ref.read(chatsViewModelProvider.notifier).setChats(
-            _localRepository.getChats(userId),
-          );
-      _ref.read(chatsViewModelProvider.notifier).setOtherUsers(
-            _localRepository.getOtherUsers(userId),
-          );
     }
+    _startRoomsRefresh();
   }
 
   Future<void> newLoginInit() async {
@@ -183,30 +258,14 @@ class ChattingController {
       return;
     }
 
-    final response = await _remoteRepository.getUserChats(
-        _ref.read(tokenProvider)!,
-        _ref.read(userProvider)!.id!,
-        _ref.read(userProvider)!.isAdmin);
-
-    if (response.appError != null) {
-      // todo(ahmed): for the notifier provider, return a state of fail
-    } else {
-      // descending sorting for the chats, based on last message
-      response.chats.sort(
-        (a, b) => _chatSortTimestamp(b).compareTo(_chatSortTimestamp(a)),
-      );
-
-      unreadMsgsQuery = response.unreadMsgsQuery;
-
-      _localRepository.setChats(response.chats, _ref.read(userProvider)!.id!);
-      _localRepository.setOtherUsers(
-          response.users, _ref.read(userProvider)!.id!);
-      _didFetchZenoraRooms = true;
-      debugPrint('!!! ended the newLoginInit');
-    }
+    await getUserChats();
   }
 
   void clear() {
+    _roomsGeneration++;
+    _roomsRefreshTimer?.cancel();
+    _roomsRefreshTimer = null;
+    _didFetchZenoraRooms = false;
     _eventHandler.clear();
     final userId = (_ref.read(userProvider))?.id! ?? '';
     _localRepository.clearChats(userId);
