@@ -299,12 +299,8 @@ class AuthViewModel extends _$AuthViewModel {
   }
 
   Future<void> logOutAllOthers() async {
-    final token = ref.read(tokenProvider);
-
-    final appError = await ref
-        .read(authRemoteRepositoryProvider)
-        .logOut(token: token!, route: 'auth/logout-others');
-
+    final appError =
+        await ref.read(authRemoteRepositoryProvider).revokeOtherSessions();
     if (appError != null) {
       state = AuthState.fail(appError.error);
     }
@@ -312,12 +308,14 @@ class AuthViewModel extends _$AuthViewModel {
 
   Future<void> logOutAll() async {
     state = AuthState.loading;
-    final token = ref.read(tokenProvider);
-
-    await ref
-        .read(authRemoteRepositoryProvider)
-        .logOut(token: token!, route: 'auth/logout-all');
-
+    final repository = ref.read(authRemoteRepositoryProvider);
+    final otherSessionsError = await repository.revokeOtherSessions();
+    final currentSessionError = await repository.revokeCurrentSession();
+    if (otherSessionsError != null || currentSessionError != null) {
+      debugPrint(
+        'Zenora revoke-all warning: ${otherSessionsError?.error ?? currentSessionError?.error}',
+      );
+    }
     await _handleLogOutState();
   }
 
