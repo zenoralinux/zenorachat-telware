@@ -269,6 +269,30 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     bool? getRecordingPath,
     bool isMusic = false,
   }) async {
+    // Video notes use the dedicated Zenora upload_chunk.php + message_send.php
+    // path. Ordinary videos continue through their existing Telware widget and
+    // legacy message path; no composer UI is changed here.
+    if (contentType.trim().toLowerCase() == 'video_note') {
+      if (filePath == null || filePath.trim().isEmpty) {
+        showToastMessage("Media file is missing");
+        return;
+      }
+      final sent = await ref.read(chattingControllerProvider).sendVideoNote(
+            chatId: chatModel.id ?? '',
+            filePath: filePath,
+            fileName: fileName,
+            caption: caption ?? _messageController.text,
+            replyToMessageId: replyMessage?.id,
+          );
+      if (!sent) {
+        showToastMessage("Failed to send video note");
+        return;
+      }
+      _messageController.clear();
+      _updateDraft(true);
+      return;
+    }
+
     MessageContentType messageContentType =
         MessageContentType.getType(contentType);
     MessageContent content;
