@@ -63,6 +63,7 @@ class ChattingController {
   Timer? _roomsRefreshTimer;
   final Set<String> _historyFetchInProgress = <String>{};
   final Set<String> _textSendInProgress = <String>{};
+  final Set<String> _videoNoteSendInProgress = <String>{};
   final Set<String> _textEditInProgress = <String>{};
   final Map<String, int> _lastSyncedMessageIds = <String, int>{};
   int _roomsGeneration = 0;
@@ -163,6 +164,25 @@ class ChattingController {
             chatId: chatId,
             localMessageId: message.localId,
           );
+        } else if (message.id == null &&
+            message.localId.isNotEmpty &&
+            message.messageType == MessageType.normal &&
+            message.messageContentType == MessageContentType.video &&
+            message.content is VideoContent &&
+            (message.content as VideoContent).isVideoNote) {
+          final videoNote = message.content as VideoContent;
+          final localPath = (videoNote.filePath ?? '').trim();
+          if (localPath.isNotEmpty) {
+            await sendVideoNote(
+              chatId: chatId,
+              filePath: localPath,
+              fileName: videoNote.fileName,
+              caption: videoNote.caption ?? '',
+              durationSeconds: videoNote.duration ?? 0,
+              replyToMessageId: message.parentMessage,
+              localMessageId: message.localId,
+            );
+          }
         } else if (message.id != null && message.editPending) {
           await _sendPendingZenoraEdit(
             chatId: chatId,
@@ -985,7 +1005,8 @@ class ChattingController {
 
 
   /// Sends a native circular video note through Zenora's PHP media API.
-  /// The optimistic bubble is replaced with the server ID after the API ACK.
+  /// localMessageId is reused by the durable retry loop so a lost HTTP ACK
+  /// cannot create a second server message.
   Future<bool> sendVideoNote({
     required String chatId,
     required String filePath,
@@ -994,6 +1015,7 @@ class ChattingController {
     int durationSeconds = 0,
     String? thumbnailPath,
     String? replyToMessageId,
+    String? localMessageId,
   }) async {
     final normalizedChatId = chatId.trim();
     if (normalizedChatId.isEmpty || filePath.trim().isEmpty) return false;
@@ -1034,46 +1056,68 @@ class ChattingController {
         _ref.read(chatsViewModelProvider.notifier).getChatById(normalizedChatId);
     if (chat == null) return false;
 
-    final identifier = _ref.read(chatsViewModelProvider.notifier).addSentMessage(
-          content: content,
-          chatId: normalizedChatId,
-          msgType: MessageType.normal,
-          msgContentType: MessageContentType.video,
-          parentMessageId: replyToMessageId,
-          isForward: false,
-        );
-    await _persistCurrentZenoraChats();
-
-    final result = await _remoteRepository.sendVideoNote(
-      chatId: normalizedChatId,
-      filePath: filePath,
-      caption: caption,
-      durationSeconds: durationSeconds,
-      thumbnailPath: thumbnailPath,
-      replyToMessageId: replyToMessageId,
-    );
-    final message = result.message;
-    final serverMessageId =
-        (message?['message_id'] ?? message?['id'] ?? '').toString();
-    if (result.appError != null ||
-        serverMessageId.isEmpty ||
-        serverMessageId == '0') {
-      debugPrint('Zenora video note remains unsent: ' + result.appError.toString());
-      _ref.read(chatsViewModelProvider.notifier).deleteMessage(
-            identifier.msgLocalId,
-            normalizedChatId,
+    late final String operationLocalId;
+    if (localMessageId == null || localMessageId.trim().isEmpty) {
+      final identifier = _ref.read(chatsViewModelProvider.notifier).addSentMessage(
+            content: content,
+            chatId: normalizedChatId,
+            msgType: MessageType.normal,
+            msgContentType: MessageContentType.video,
+            parentMessageId: replyToMessageId,
+            isForward: false,
           );
-      await _persistCurrentZenoraChats();
-      return false;
+      operationLocalId = identifier.msgLocalId;
+    } else {
+      final pendingExists = chat.messages.any(
+        (candidate) =>
+            candidate.localId == localMessageId &&
+            candidate.id == null &&
+            candidate.content is VideoContent &&
+            (candidate.content as VideoContent).isVideoNote,
+      );
+      if (!pendingExists) return false;
+      operationLocalId = localMessageId;
     }
 
-    await updateMessageId(
-      msgId: serverMessageId,
-      msgLocalId: identifier.msgLocalId,
-      chatId: normalizedChatId,
-      isAppropriate: true,
-    );
-    return true;
+    final operationKey = '$normalizedChatId:$operationLocalId';
+    if (!_videoNoteSendInProgress.add(operationKey)) return false;
+
+    try {
+      await _persistCurrentZenoraChats();
+
+      final result = await _remoteRepository.sendVideoNote(
+        chatId: normalizedChatId,
+        filePath: filePath,
+        clientMessageId: operationLocalId,
+        caption: caption,
+        durationSeconds: durationSeconds,
+        thumbnailPath: thumbnailPath,
+        replyToMessageId: replyToMessageId,
+      );
+      final message = result.message;
+      final serverMessageId =
+          (message?['message_id'] ?? message?['id'] ?? '').toString();
+      if (result.appError != null ||
+          serverMessageId.isEmpty ||
+          serverMessageId == '0') {
+        // Keep the local file and stable operation ID. The room refresh retry
+        // loop will upload it again and let the server resolve an idempotent ACK.
+        debugPrint('Zenora video note remains pending: ' +
+            (result.appError?.toString() ?? 'missing server message id'));
+        await _persistCurrentZenoraChats();
+        return false;
+      }
+
+      await updateMessageId(
+        msgId: serverMessageId,
+        msgLocalId: operationLocalId,
+        chatId: normalizedChatId,
+        isAppropriate: true,
+      );
+      return true;
+    } finally {
+      _videoNoteSendInProgress.remove(operationKey);
+    }
   }
 
   Future<String?> uploadMedia(String filePath, String contentType) async {
