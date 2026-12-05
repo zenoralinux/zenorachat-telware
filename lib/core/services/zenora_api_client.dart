@@ -211,6 +211,50 @@ class ZenoraApiClient {
     return Uint8List.fromList(bytes);
   }
 
+  /// Builds the authenticated media endpoint URL from the server's stored upload name.
+  String mediaDownloadUrl(dynamic storedName) {
+    final name = (storedName ?? '').toString().trim();
+    if (name.isEmpty) return '';
+    final endpoint = Uri.parse(apiBaseUrl).resolve('media_download.php');
+    return endpoint.replace(queryParameters: {'path': name}).toString();
+  }
+
+  /// Streams a protected Zenora media file to disk using the persisted PHP cookie.
+  Future<Response<dynamic>> downloadProtectedFile({
+    required String url,
+    required String savePath,
+    CancelToken? cancelToken,
+    void Function(int received, int total)? onReceiveProgress,
+  }) async {
+    final uri = Uri.tryParse(url);
+    final apiOrigin = Uri.parse(apiBaseUrl).origin;
+    final webOrigin = Uri.parse(webBaseUrl).origin;
+    if (uri == null ||
+        !uri.hasScheme ||
+        uri.origin != apiOrigin ||
+        uri.origin != webOrigin ||
+        uri.path != Uri.parse(apiBaseUrl).resolve('media_download.php').path) {
+      throw const ZenoraApiException(
+        'Refusing to download media from an untrusted Zenora URL.',
+        400,
+      );
+    }
+    return dio.downloadUri(
+      uri,
+      savePath,
+      cancelToken: cancelToken,
+      onReceiveProgress: onReceiveProgress,
+      deleteOnError: true,
+      options: Options(
+        followRedirects: false,
+        receiveTimeout: const Duration(minutes: 15),
+        headers: const {'Accept': 'video/*,application/octet-stream'},
+        validateStatus: (status) =>
+            status != null && status >= 200 && status < 300,
+      ),
+    );
+  }
+
   /// Fetches a bounded full-message page, including media metadata.
   /// The API accepts cursor for older pages and after_id for live updates.
   Future<Map<String, dynamic>> fetchMessages({
