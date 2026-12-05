@@ -13,6 +13,7 @@ import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/services/encryption_service.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_media_kind.dart';
 
 class ChatRemoteRepository {
   final Dio _dio;
@@ -684,7 +685,7 @@ class ChatRemoteRepository {
           );
         }
 
-        final kind = (row['media_kind'] ?? 'text').toString().toLowerCase();
+        final kind = normalizeZenoraMediaKind(row);
         final rawBody = (row['body'] ?? '').toString();
         final rawFileName = (row['original_name'] ?? '').toString();
         final mediaUrl = client.resolvePublicUrl(row['file_url']);
@@ -702,8 +703,23 @@ class ChatRemoteRepository {
               caption: rawBody,
             );
             break;
-          case 'video':
           case 'video_note':
+            contentType = MessageContentType.video;
+            final posterUrl = client.resolvePublicUrl(_firstNonEmpty(<dynamic>[
+              row['message_thumbnail_url'],
+              row['thumbnail_url'],
+            ]));
+            content = VideoContent(
+              mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
+              downloadUrl: client.mediaDownloadUrl(row['stored_name']),
+              thumbnailUrl: posterUrl.isEmpty ? null : posterUrl,
+              fileName: rawFileName.isEmpty ? 'video-note.mp4' : rawFileName,
+              duration: duration > 0 ? duration : null,
+              isVideoNote: true,
+              caption: rawBody.trim().isEmpty ? null : rawBody,
+            );
+            break;
+          case 'video':
             contentType = MessageContentType.video;
             content = VideoContent(
               mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
