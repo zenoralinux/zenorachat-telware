@@ -129,7 +129,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                         const SizedBox(width: 10),
                       MessageTileWidget(
                         key: ValueKey(
-                            '${MessageKeys.messagePrefix}${item.localId.isNotEmpty ? item.localId : (item.id ?? 'message-$index')}'),
+                            '${MessageKeys.messagePrefix}${item.localId.isNotEmpty ? item.localId : (item.id ?? index.toString())}'),
                         messageModel: item,
                         chatId: widget.chatId ?? '',
                         isSentByMe: item.senderId == ref.read(userProvider)!.id,
