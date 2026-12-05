@@ -348,6 +348,17 @@ class ChattingController {
       }
 
       final viewModel = _ref.read(chatsViewModelProvider.notifier);
+      if (response.users.isNotEmpty) {
+        final mergedUsers = <String, UserModel>{
+          ...viewModel.getOtherUsers(),
+          ...response.users,
+        };
+        viewModel.setOtherUsers(mergedUsers);
+        await _localRepository.setOtherUsers(
+          mergedUsers,
+          _ref.read(userProvider)!.id!,
+        );
+      }
       if (afterMessageId != null) {
         viewModel.addNewMsgs(chatId, response.messages);
         var lastSyncedId = _lastSyncedMessageIds[chatId] ?? afterMessageId;
