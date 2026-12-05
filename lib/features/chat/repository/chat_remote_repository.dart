@@ -445,6 +445,12 @@ class ChatRemoteRepository {
     return int.tryParse((value ?? '').toString()) ?? 0;
   }
 
+  // MySQL DECIMAL media durations are often serialized as strings (e.g. "12.50").
+  static int _asDurationSeconds(dynamic value) {
+    if (value is num) return value.floor();
+    return double.tryParse((value ?? '').toString())?.floor() ?? 0;
+  }
+
   static bool _asBool(dynamic value, {bool fallback = false}) {
     if (value == null) return fallback;
     if (value is bool) return value;
@@ -689,7 +695,7 @@ class ChatRemoteRepository {
         final rawBody = (row['body'] ?? '').toString();
         final rawFileName = (row['original_name'] ?? '').toString();
         final mediaUrl = client.resolvePublicUrl(row['file_url']);
-        final duration = _asInt(row['media_duration'] ?? row['upload_media_duration']);
+        final duration = _asDurationSeconds(row['media_duration'] ?? row['upload_media_duration']);
         late MessageContentType contentType;
         late MessageContent content;
 
