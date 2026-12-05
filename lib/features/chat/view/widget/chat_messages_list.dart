@@ -60,7 +60,6 @@ class ChatMessagesList extends ConsumerStatefulWidget {
 }
 
 class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
-  var messagesIndex = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -130,7 +129,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                         const SizedBox(width: 10),
                       MessageTileWidget(
                         key: ValueKey(
-                            '${MessageKeys.messagePrefix}${messagesIndex++}'),
+                            '${MessageKeys.messagePrefix}${item.localId.isNotEmpty ? item.localId : (item.id ?? 'message-$index')}'),
                         messageModel: item,
                         chatId: widget.chatId ?? '',
                         isSentByMe: item.senderId == ref.read(userProvider)!.id,
