@@ -12,6 +12,9 @@ part 'chat_model.g.dart';
 
 @HiveType(typeId: 4)
 class ChatModel {
+  /// Stored in [nextPage] after the server confirms there are no older text messages.
+  static const String noMoreHistoryCursor = '__ZENORA_NO_MORE_HISTORY__';
+
   @HiveField(0)
   final String title;
   @HiveField(1)
