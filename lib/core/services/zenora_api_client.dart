@@ -416,8 +416,11 @@ class ZenoraApiClient {
   Future<void> clearSession() async {
     _cookies = <String, String>{};
     _cookiesLoaded = true;
-    await _sessionBox.delete('cookies');
-    await _sessionBox.delete('csrf');
+    // Unit tests and early startup paths may run before Hive is opened.
+    if (Hive.isBoxOpen('zenora-session')) {
+      await _sessionBox.delete('cookies');
+      await _sessionBox.delete('csrf');
+    }
   }
 
   static Map<String, dynamic> _asStringMap(dynamic value) {
