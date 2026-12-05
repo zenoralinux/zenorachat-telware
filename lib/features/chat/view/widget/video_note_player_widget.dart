@@ -223,7 +223,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
 
   double get _downloadProgress {
     if (_totalBytes <= 0) return 0;
-    return (_receivedBytes / _totalBytes).clamp(0.0, 1.0);
+    return (_receivedBytes / _totalBytes).clamp(0.0, 1.0).toDouble();
   }
 
   double get _playbackProgress {
@@ -231,7 +231,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
     if (controller == null || !controller.value.isInitialized) return 0;
     final total = controller.value.duration.inMilliseconds;
     if (total <= 0) return 0;
-    return (controller.value.position.inMilliseconds / total).clamp(0.0, 1.0);
+    return (controller.value.position.inMilliseconds / total).clamp(0.0, 1.0).toDouble();
   }
 
   Duration get _visibleDuration {
@@ -478,7 +478,7 @@ class _VideoNoteRingPainter extends CustomPainter {
       canvas.drawArc(
         bounds,
         -1.57079632679,
-        6.28318530718 * progress.clamp(0.0, 1.0),
+        6.28318530718 * progress.clamp(0.0, 1.0).toDouble(),
         false,
         foreground,
       );
