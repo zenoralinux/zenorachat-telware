@@ -152,7 +152,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                       ),
                     ],
                     )
-                  : SizedBox();
+                  : const SizedBox();
                 } else {
                   return const SizedBox.shrink();
                 }
