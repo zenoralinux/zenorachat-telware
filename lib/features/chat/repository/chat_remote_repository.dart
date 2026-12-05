@@ -715,12 +715,15 @@ class ChatRemoteRepository {
               row['message_thumbnail_url'],
               row['thumbnail_url'],
             ]));
+            final videoNoteDuration = _asDurationSeconds(
+              row['upload_media_duration'] ?? row['media_duration'],
+            );
             content = VideoContent(
               mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
               downloadUrl: client.mediaDownloadUrl(row['stored_name']),
               thumbnailUrl: posterUrl.isEmpty ? null : posterUrl,
               fileName: rawFileName.isEmpty ? 'video-note.mp4' : rawFileName,
-              duration: duration > 0 ? duration : null,
+              duration: videoNoteDuration > 0 ? videoNoteDuration : null,
               isVideoNote: true,
               caption: rawBody.trim().isEmpty ? null : rawBody,
             );
@@ -1035,6 +1038,58 @@ class ChatRemoteRepository {
       return (
         appError: AppError('Failed to create chat', code: 500),
         chat: null
+      );
+    }
+  }
+
+
+  Future<({AppError? appError, Map<String, dynamic>? message})> sendVideoNote({
+    required String chatId,
+    required String filePath,
+    String? caption,
+    int durationSeconds = 0,
+    String? thumbnailPath,
+    String? replyToMessageId,
+  }) async {
+    try {
+      final roomId = int.tryParse(chatId);
+      if (roomId == null || roomId <= 0) {
+        throw const ZenoraApiException('Invalid Zenora conversation identifier.', 422);
+      }
+      final replyToId = int.tryParse(replyToMessageId ?? '') ?? 0;
+      final payload = await ZenoraApiClient.instance.sendVideoNote(
+        roomId: roomId,
+        filePath: filePath,
+        caption: caption ?? '',
+        durationSeconds: durationSeconds,
+        replyToId: replyToId,
+        thumbnailPath: thumbnailPath,
+      );
+      final message = _asMap(payload['message']);
+      if (message.isEmpty) {
+        throw const ZenoraApiException('ZenoraChat did not return the sent video note.', 502);
+      }
+      return (appError: null, message: message);
+    } on ZenoraApiException catch (error) {
+      return (
+        appError: AppError(error.message, code: error.statusCode ?? 500),
+        message: null,
+      );
+    } on DioException catch (error) {
+      debugPrint('Zenora video note send failed: ' + error.message.toString());
+      return (
+        appError: AppError(
+          'Failed to send the video note.',
+          code: error.response?.statusCode ?? 500,
+        ),
+        message: null,
+      );
+    } catch (error, stackTrace) {
+      debugPrint('Zenora video note send failed: ' + error.toString());
+      debugPrint(stackTrace.toString());
+      return (
+        appError: AppError('Failed to send the video note.', code: 500),
+        message: null,
       );
     }
   }
