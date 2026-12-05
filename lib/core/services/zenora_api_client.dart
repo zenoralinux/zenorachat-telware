@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -286,6 +288,210 @@ class ZenoraApiClient {
       throw ZenoraApiException(error, response.statusCode ?? 502);
     }
     return payload;
+  }
+
+
+  /// Uploads a circular video note through Zenora's authenticated chunk API,
+  /// then links the completed upload to a message with the explicit video_note
+  /// semantic kind. The video bytes never pass through the legacy Telware API.
+  Future<Map<String, dynamic>> sendVideoNote({
+    required int roomId,
+    required String filePath,
+    String caption = '',
+    int durationSeconds = 0,
+    int replyToId = 0,
+    String? thumbnailPath,
+    CancelToken? cancelToken,
+    void Function(int sentBytes, int totalBytes)? onUploadProgress,
+  }) async {
+    if (roomId <= 0 || filePath.trim().isEmpty) {
+      throw const ZenoraApiException('A conversation and video file are required.', 422);
+    }
+
+    final file = File(filePath);
+    if (!await file.exists()) {
+      throw const ZenoraApiException('The video note file no longer exists.', 404);
+    }
+    final fileSize = await file.length();
+    if (fileSize <= 0) {
+      throw const ZenoraApiException('The video note file is empty.', 422);
+    }
+
+    final csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) {
+      throw const ZenoraApiException(
+        'Your ZenoraChat session needs to be refreshed. Please sign in again.',
+        401,
+      );
+    }
+
+    final random = math.Random.secure();
+    final uploadToken = List<String>.generate(
+      16,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+    var uploadSessionCreated = false;
+
+    Options csrfFormOptions() => Options(
+          headers: {'X-CSRF-Token': csrf},
+          contentType: Headers.multipartFormDataContentType,
+        );
+
+    try {
+      final fileName = file.uri.pathSegments.isNotEmpty
+          ? file.uri.pathSegments.last
+          : 'video-note.mp4';
+      final normalizedName = fileName.isEmpty ? 'video-note.mp4' : fileName;
+      final lowerName = normalizedName.toLowerCase();
+      final fileType = lowerName.endsWith('.webm')
+          ? 'video/webm'
+          : lowerName.endsWith('.mov')
+              ? 'video/quicktime'
+              : 'video/mp4';
+
+      final initResponse = await dio.post(
+        'upload_chunk.php',
+        data: FormData.fromMap(<String, dynamic>{
+          'op': 'init',
+          'token': uploadToken,
+          'room_id': roomId,
+          'file_name': normalizedName,
+          'file_type': fileType,
+          'file_size': fileSize,
+          'media_kind': 'video_note',
+        }),
+        options: csrfFormOptions(),
+        cancelToken: cancelToken,
+      );
+      final initPayload = _asStringMap(initResponse.data);
+      if (initPayload['ok'] != true) {
+        throw ZenoraApiException(
+          (initPayload['error'] ?? 'VIDEO_NOTE_UPLOAD_INIT_FAILED').toString(),
+          initResponse.statusCode ?? 502,
+        );
+      }
+      uploadSessionCreated = true;
+
+      final chunkSize =
+          int.tryParse((initPayload['chunk_size'] ?? '').toString()) ?? 0;
+      final chunkCount =
+          int.tryParse((initPayload['chunk_count'] ?? '').toString()) ?? 0;
+      if (chunkSize <= 0 || chunkCount <= 0 || chunkCount > 4096) {
+        throw const ZenoraApiException('The server returned an invalid upload plan.', 502);
+      }
+
+      var uploadedBytes = 0;
+      for (var index = 0; index < chunkCount; index++) {
+        cancelToken?.throwIfCancellationRequested();
+        final start = index * chunkSize;
+        final chunkLength = math.min(chunkSize, fileSize - start);
+        if (chunkLength <= 0) {
+          throw const ZenoraApiException('The server returned an invalid upload chunk.', 502);
+        }
+        final multipartChunk = await MultipartFile.fromStream(
+          () => file.openRead(start, start + chunkLength),
+          chunkLength,
+          filename: 'video-note-$index.part',
+        );
+        final chunkResponse = await dio.post(
+          'upload_chunk.php',
+          data: FormData.fromMap(<String, dynamic>{
+            'op': 'chunk',
+            'token': uploadToken,
+            'chunk_index': index,
+            'chunk': multipartChunk,
+          }),
+          options: csrfFormOptions(),
+          cancelToken: cancelToken,
+          onSendProgress: (sent, _) {
+            final currentChunkBytes = math.min(sent, chunkLength);
+            onUploadProgress?.call(
+              (uploadedBytes + currentChunkBytes).clamp(0, fileSize),
+              fileSize,
+            );
+          },
+        );
+        final chunkPayload = _asStringMap(chunkResponse.data);
+        if (chunkPayload['ok'] != true ||
+            (int.tryParse((chunkPayload['chunk_index'] ?? '-1').toString()) ?? -1) != index) {
+          throw ZenoraApiException(
+            (chunkPayload['error'] ?? 'VIDEO_NOTE_UPLOAD_CHUNK_FAILED').toString(),
+            chunkResponse.statusCode ?? 502,
+          );
+        }
+        uploadedBytes += chunkLength;
+        onUploadProgress?.call(uploadedBytes, fileSize);
+      }
+
+      final finishResponse = await dio.post(
+        'upload_chunk.php',
+        data: FormData.fromMap(<String, dynamic>{
+          'op': 'finish',
+          'token': uploadToken,
+        }),
+        options: csrfFormOptions(),
+        cancelToken: cancelToken,
+      );
+      final finishPayload = _asStringMap(finishResponse.data);
+      final uploadId =
+          int.tryParse((finishPayload['upload_id'] ?? '').toString()) ?? 0;
+      if (finishPayload['ok'] != true || uploadId <= 0) {
+        throw ZenoraApiException(
+          (finishPayload['error'] ?? 'VIDEO_NOTE_UPLOAD_FINISH_FAILED').toString(),
+          finishResponse.statusCode ?? 502,
+        );
+      }
+
+      final sendFields = <String, dynamic>{
+        'room_id': roomId,
+        'body': caption,
+        'upload_id': uploadId,
+        'media_kind': 'video_note',
+        'media_duration': durationSeconds.clamp(0, 86400),
+        'reply_to_id': replyToId,
+      };
+      final thumbnail = (thumbnailPath ?? '').trim();
+      if (thumbnail.isNotEmpty) {
+        final thumbnailFile = File(thumbnail);
+        if (await thumbnailFile.exists() && await thumbnailFile.length() > 0) {
+          sendFields['video_note_thumbnail'] =
+              await MultipartFile.fromFile(thumbnail);
+        }
+      }
+
+      final sendResponse = await dio.post(
+        'message_send.php',
+        data: FormData.fromMap(sendFields),
+        options: csrfFormOptions(),
+        cancelToken: cancelToken,
+      );
+      final sendPayload = _asStringMap(sendResponse.data);
+      if (sendPayload['ok'] != true || sendPayload['message'] is! Map) {
+        throw ZenoraApiException(
+          (sendPayload['error'] ?? 'VIDEO_NOTE_SEND_FAILED').toString(),
+          sendResponse.statusCode ?? 502,
+        );
+      }
+      return sendPayload;
+    } catch (error) {
+      // The server only deletes a finished upload when it has no message
+      // reference, so this is safe even if the send response was lost in flight.
+      if (uploadSessionCreated) {
+        try {
+          await dio.post(
+            'upload_chunk.php',
+            data: FormData.fromMap(<String, dynamic>{
+              'op': 'cancel',
+              'token': uploadToken,
+            }),
+            options: csrfFormOptions(),
+          );
+        } catch (_) {
+          // Preserve the original upload/send exception.
+        }
+      }
+      rethrow;
+    }
   }
 
   /// Legacy text-only history helper retained for callers that explicitly need it.
