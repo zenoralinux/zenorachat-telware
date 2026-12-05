@@ -130,14 +130,15 @@ class ChattingController {
     if (USE_MOCK_DATA || _isFetchingRooms) return;
     final token = _ref.read(tokenProvider);
     final currentUser = _ref.read(userProvider);
-    if (token == null || currentUser?.id == null) return;
+    final currentUserId = currentUser?.id;
+    if (token == null || currentUser == null || currentUserId == null) return;
 
     _isFetchingRooms = true;
     final generation = _roomsGeneration;
     try {
       final response = await _remoteRepository.getUserChats(
         token,
-        currentUser!.id!,
+        currentUserId,
         currentUser.isAdmin,
       );
       if (generation != _roomsGeneration) return;
@@ -164,10 +165,12 @@ class ChattingController {
 
         final mergedMessages =
             _mergeCachedMessages(localChat.messages, remoteChat.messages);
+        final isBlocked = remoteChat.blockedMe || remoteChat.blockedByMe;
         return remoteChat.copyWith(
           messages: mergedMessages,
-          photo: remoteChat.photo ?? localChat.photo,
-          photoBytes: remoteChat.photoBytes ?? localChat.photoBytes,
+          photo: isBlocked ? null : (remoteChat.photo ?? localChat.photo),
+          photoBytes:
+              isBlocked ? null : (remoteChat.photoBytes ?? localChat.photoBytes),
           lastMessageTimestamp:
               remoteChat.lastMessageTimestamp ?? localChat.lastMessageTimestamp,
           draft: remoteChat.draft?.isNotEmpty == true
@@ -184,7 +187,9 @@ class ChattingController {
       };
 
       unreadMsgsQuery = response.unreadMsgsQuery;
+      if (generation != _roomsGeneration) return;
       await _localRepository.setChats(updatedChats, userId);
+      if (generation != _roomsGeneration) return;
       await _localRepository.setOtherUsers(mergedUsers, userId);
       if (generation != _roomsGeneration) return;
       _ref.read(chatsViewModelProvider.notifier).setChats(updatedChats);
