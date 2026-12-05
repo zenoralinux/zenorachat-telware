@@ -61,6 +61,7 @@ class ChattingController {
   bool _isFetchingRooms = false;
   Timer? _roomsRefreshTimer;
   final Set<String> _historyFetchInProgress = <String>{};
+  final Map<String, int> _lastSyncedMessageIds = <String, int>{};
   int _roomsGeneration = 0;
   static const Duration _roomsRefreshInterval = Duration(seconds: 4);
 
@@ -272,6 +273,8 @@ class ChattingController {
     _roomsRefreshTimer?.cancel();
     _roomsRefreshTimer = null;
     _didFetchZenoraRooms = false;
+    _lastSyncedMessageIds.clear();
+    _historyFetchInProgress.clear();
     _eventHandler.clear();
     final userId = (_ref.read(userProvider))?.id! ?? '';
     _localRepository.clearChats(userId);
@@ -347,7 +350,19 @@ class ChattingController {
       final viewModel = _ref.read(chatsViewModelProvider.notifier);
       if (afterMessageId != null) {
         viewModel.addNewMsgs(chatId, response.messages);
+        var lastSyncedId = _lastSyncedMessageIds[chatId] ?? afterMessageId;
+        for (final message in response.messages) {
+          final id = int.tryParse(message.id ?? '') ?? 0;
+          if (id > lastSyncedId) lastSyncedId = id;
+        }
+        _lastSyncedMessageIds[chatId] = lastSyncedId;
       } else if (pageMsgId.trim().isEmpty) {
+        var initialCursor = chat.lastMessageId;
+        for (final message in response.messages) {
+          final id = int.tryParse(message.id ?? '') ?? 0;
+          if (id > initialCursor) initialCursor = id;
+        }
+        _lastSyncedMessageIds[chatId] = initialCursor;
         // Opening an existing chat loads the latest page automatically.
         // Merge it with cached previews and pending local messages.
         viewModel.setInitialMsgs(
@@ -402,10 +417,13 @@ class ChattingController {
     final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
     if (chat == null) return;
 
-    var newestKnownId = chat.lastMessageId;
-    for (final message in chat.messages) {
-      final id = int.tryParse(message.id ?? '') ?? 0;
-      if (id > newestKnownId) newestKnownId = id;
+    var newestKnownId = _lastSyncedMessageIds[chatId] ?? chat.lastMessageId;
+    if (!_lastSyncedMessageIds.containsKey(chatId)) {
+      for (final message in chat.messages) {
+        final id = int.tryParse(message.id ?? '') ?? 0;
+        if (id > newestKnownId) newestKnownId = id;
+      }
+      _lastSyncedMessageIds[chatId] = newestKnownId;
     }
 
     await loadOldMsgs(
