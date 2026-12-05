@@ -613,6 +613,7 @@ class ChatRemoteRepository {
       ({
         AppError? appError,
         List<MessageModel> messages,
+        Map<String, UserModel> users,
         bool hasMoreOlder,
         String? oldestMessageId,
       })> loadOldMsgs({
@@ -642,48 +643,149 @@ class ChatRemoteRepository {
         throw const ZenoraApiException('History cursors cannot be combined.', 422);
       }
 
-      // Zenora's basic_text mode deliberately returns text messages only. This
-      // first connected phase keeps all existing media UI intact for later API work.
-      final payload = await ZenoraApiClient.instance.fetchTextMessages(
+      final client = ZenoraApiClient.instance;
+      final payload = await client.fetchMessages(
         roomId: roomId,
         limit: count,
         beforeMessageId: beforeMessageId,
         afterMessageId: afterMessageId,
       );
       final rows = payload['messages'] as List<dynamic>;
-      final messages = rows.map((value) {
-        final row = _asMap(value);
-        final messageId = _asInt(row['message_id']);
-        final senderId = _asInt(row['sender_id']);
-        final createdAt = _asDate(row['created_at']) ?? DateTime.now();
-        final replyToId = _asInt(row['reply_to_id']);
-        final text = (row['text'] ?? '').toString();
-        return MessageModel(
-          id: messageId > 0 ? messageId.toString() : null,
-          senderId: senderId.toString(),
-          messageType: MessageType.normal,
-          messageContentType: MessageContentType.text,
-          content: TextContent(text),
-          timestamp: createdAt,
-          userStates: <String, MessageState>{},
-          parentMessage: replyToId > 0 ? replyToId.toString() : null,
-          localId: (row['client_message_id'] ?? '').toString(),
-          isEdited: row['edited_at'] != null,
-        );
-      }).where((message) => message.id != null).toList();
+      final senderUsers = <String, UserModel>{};
+      final messages = <MessageModel>[];
 
+      for (final value in rows) {
+        final row = _asMap(value);
+        final messageId = _asInt(row['id']);
+        if (messageId <= 0) continue;
+        final senderId = _asInt(row['user_id']);
+        final senderKey = senderId.toString();
+        if (senderId > 0 && senderKey != _asInt(payload['me_id']).toString()) {
+          senderUsers[senderKey] = _zenoraUser(
+            id: senderKey,
+            username: (row['username'] ?? '').toString(),
+            displayName: (row['display_name'] ?? '').toString(),
+            avatar: (row['avatar_path'] ?? '').toString(),
+            isOnline: false,
+            client: client,
+          );
+        }
+
+        final kind = (row['media_kind'] ?? 'text').toString().toLowerCase();
+        final rawBody = (row['body'] ?? '').toString();
+        final rawFileName = (row['original_name'] ?? '').toString();
+        final mediaUrl = client.resolvePublicUrl(row['file_url']);
+        final duration = _asInt(row['media_duration'] ?? row['upload_media_duration']);
+        late MessageContentType contentType;
+        late MessageContent content;
+
+        switch (kind) {
+          case 'photo':
+          case 'image':
+            contentType = MessageContentType.image;
+            content = ImageContent(
+              mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
+              fileName: rawFileName.isEmpty ? 'Photo' : rawFileName,
+              caption: rawBody,
+            );
+            break;
+          case 'video':
+          case 'video_note':
+            contentType = MessageContentType.video;
+            content = VideoContent(
+              mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
+              fileName: rawFileName.isEmpty ? 'Video' : rawFileName,
+              duration: duration > 0 ? duration : null,
+            );
+            break;
+          case 'voice':
+          case 'music':
+          case 'audio':
+            contentType = MessageContentType.audio;
+            content = AudioContent(
+              mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
+              fileName: _firstNonEmpty(<dynamic>[
+                row['audio_title'],
+                rawFileName,
+                kind == 'music' ? 'Music' : 'Voice message',
+              ]),
+              duration: duration > 0 ? duration : null,
+              isMusic: kind == 'music',
+            );
+            break;
+          case 'document':
+          case 'file':
+            contentType = MessageContentType.file;
+            content = DocumentContent(
+              mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
+              fileName: rawFileName.isEmpty ? 'Document' : rawFileName,
+            );
+            break;
+          case 'gif':
+            contentType = MessageContentType.GIF;
+            content = GIFContent(
+              mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
+              fileName: rawFileName.isEmpty ? 'GIF' : rawFileName,
+            );
+            break;
+          case 'sticker':
+            contentType = MessageContentType.sticker;
+            content = StickerContent(
+              mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
+              fileName: rawFileName.isEmpty ? rawBody : rawFileName,
+            );
+            break;
+          default:
+            contentType = MessageContentType.text;
+            content = TextContent(rawBody);
+        }
+
+        final forwardedFromId = _asInt(row['forwarded_from_message_id']);
+        final isSystem = _asBool(row['is_system']);
+        final userStates = <String, MessageState>{};
+        final rawUserStates = _asMap(row['user_states']);
+        for (final entry in rawUserStates.entries) {
+          userStates[entry.key] = MessageState.getType(entry.value.toString());
+        }
+
+        messages.add(MessageModel(
+          id: messageId.toString(),
+          senderId: senderKey,
+          messageType: forwardedFromId > 0
+              ? MessageType.forward
+              : isSystem
+                  ? MessageType.announcement
+                  : MessageType.normal,
+          messageContentType: contentType,
+          content: content,
+          timestamp: _asDate(row['created_at']) ?? DateTime.now(),
+          userStates: userStates,
+          parentMessage: _asInt(row['reply_to_id']) > 0
+              ? _asInt(row['reply_to_id']).toString()
+              : null,
+          isForward: forwardedFromId > 0,
+          isPinned: _asBool(row['is_pinned']),
+          isAnnouncement: isSystem,
+          isEdited: row['edited_at'] != null,
+          isAppropriate: _asBool(row['is_appropriate'], fallback: true),
+        ));
+      }
+
+      await _loadRoomListAvatars(<ChatModel>[], senderUsers.values);
       final pagination = _asMap(payload['pagination']);
-      final oldestId = _asInt(pagination['oldest_message_id']);
+      final oldestId = _asInt(pagination['oldest_id']);
       return (
         appError: null,
         messages: messages,
-        hasMoreOlder: _asBool(pagination['has_more_older']),
+        users: senderUsers,
+        hasMoreOlder: _asBool(pagination['has_older']),
         oldestMessageId: oldestId > 0 ? oldestId.toString() : null,
       );
     } on ZenoraApiException catch (error) {
       return (
         appError: AppError(error.message, code: error.statusCode ?? 500),
         messages: <MessageModel>[],
+        users: <String, UserModel>{},
         hasMoreOlder: false,
         oldestMessageId: null,
       );
@@ -692,6 +794,7 @@ class ChatRemoteRepository {
       return (
         appError: AppError('Failed to fetch ZenoraChat messages.', code: error.response?.statusCode ?? 500),
         messages: <MessageModel>[],
+        users: <String, UserModel>{},
         hasMoreOlder: false,
         oldestMessageId: null,
       );
@@ -701,6 +804,7 @@ class ChatRemoteRepository {
       return (
         appError: AppError('Failed to fetch ZenoraChat messages.', code: 500),
         messages: <MessageModel>[],
+        users: <String, UserModel>{},
         hasMoreOlder: false,
         oldestMessageId: null,
       );
