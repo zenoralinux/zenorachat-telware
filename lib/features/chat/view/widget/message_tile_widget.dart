@@ -22,6 +22,8 @@ import 'package:telware_cross_platform/features/chat/view/widget/parent_message.
 import 'package:telware_cross_platform/features/chat/view/widget/sender_name_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_player_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/video_note_player_widget.dart';
+import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 
 
 import '../../../../core/models/chat_model.dart';
@@ -134,10 +136,16 @@ class MessageTileWidget extends ConsumerWidget {
     Alignment messageAlignment =
         isSentByMe ? Alignment.centerRight : Alignment.centerLeft;
     IconData messageState = getMessageStateIcon(messageModel);
+    final videoContent = messageModel.content;
+    final bool isVideoNote =
+        messageModel.messageContentType == MessageContentType.video &&
+        videoContent is VideoContent &&
+        videoContent.isVideoNote;
     bool noBackGround =
         messageModel.messageContentType == MessageContentType.sticker ||
             messageModel.messageContentType == MessageContentType.GIF ||
-            messageModel.messageContentType == MessageContentType.emoji;
+            messageModel.messageContentType == MessageContentType.emoji ||
+            isVideoNote;
     bool mediaMessage =
         messageModel.messageContentType == MessageContentType.audio ||
             messageModel.messageContentType == MessageContentType.image ||
@@ -200,9 +208,11 @@ class MessageTileWidget extends ConsumerWidget {
               },
         child: Container(
           margin: const EdgeInsets.symmetric(vertical: 2),
-          padding: EdgeInsets.symmetric(
-              horizontal: mediaMessage ? 3 : 12,
-              vertical: mediaMessage ? 3 : 7),
+          padding: isVideoNote
+              ? EdgeInsets.zero
+              : EdgeInsets.symmetric(
+                  horizontal: mediaMessage ? 3 : 12,
+                  vertical: mediaMessage ? 3 : 7),
           constraints: BoxConstraints(
               maxWidth: MediaQuery.of(context).size.width * 0.75),
           decoration: BoxDecoration(
@@ -218,7 +228,7 @@ class MessageTileWidget extends ConsumerWidget {
                   )
                 : null,
             color: isSentByMe || noBackGround ? null : Palette.secondary,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: isVideoNote ? BorderRadius.zero : BorderRadius.circular(20),
           ),
           child: Stack(
             children: [
@@ -331,11 +341,23 @@ class MessageTileWidget extends ConsumerWidget {
           caption: messageModel.content?.toJson()["caption"],
         );
       case MessageContentType.video:
+        final content = messageModel.content;
+        if (content is VideoContent && content.isVideoNote) {
+          return VideoNotePlayerWidget(
+            filePath: content.filePath,
+            fileName: content.fileName,
+            downloadUrl: content.downloadUrl,
+            thumbnailUrl: content.thumbnailUrl,
+            duration: content.duration,
+            caption: content.caption,
+            onDownloadTap: onDownloadTap,
+          );
+        }
         return VideoPlayerWidget(
           onDownloadTap: onDownloadTap,
-          filePath: messageModel.content?.toJson()["filePath"],
-          fileName: messageModel.content?.toJson()["fileName"],
-          url: messageModel.content?.toJson()["videoUrl"],
+          filePath: content?.toJson()["filePath"],
+          fileName: content?.toJson()["fileName"],
+          url: content?.toJson()["videoUrl"],
         );
       case MessageContentType.audio:
         return AudioMessageWidget(
