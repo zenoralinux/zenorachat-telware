@@ -268,6 +268,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     String? filePath,
     bool? getRecordingPath,
     bool isMusic = false,
+    int? durationSeconds,
+    String? thumbnailPath,
   }) async {
     // Video notes use the dedicated Zenora upload_chunk.php + message_send.php
     // path. Ordinary videos continue through their existing Telware widget and
@@ -282,6 +284,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
             filePath: filePath,
             fileName: fileName,
             caption: caption ?? _messageController.text,
+            durationSeconds: durationSeconds ?? 0,
+            thumbnailPath: thumbnailPath,
             replyToMessageId: replyMessage?.id,
           );
       if (!sent) {
