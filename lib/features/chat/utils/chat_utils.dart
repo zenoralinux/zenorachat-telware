@@ -45,8 +45,9 @@ Future<String?> downloadAndSaveFile(
   // Resolve API-relative media paths while retaining the legacy public URL
   // fallback for Telware demo assets.
   if (!url.startsWith('http')) {
-    url = ZenoraApiClient.instance.resolvePublicUrl(url);
-    if (url.isEmpty) url = '$API_URL_PICTURES/${url ?? ''}';
+    final resolvedUrl = ZenoraApiClient.instance.resolvePublicUrl(url);
+    if (resolvedUrl.isEmpty) return null;
+    url = resolvedUrl;
   }
 
   try {
