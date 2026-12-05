@@ -38,6 +38,7 @@ UserModel _testUser({required bool isAdmin}) {
 Future<GoRouter> _pumpChatTile(
   WidgetTester tester, {
   required bool isAdmin,
+  void Function(ChatModel)? onChatSelected,
 }) async {
   final user = _testUser(isAdmin: isAdmin);
   final message = MessageModel(
@@ -68,7 +69,7 @@ Future<GoRouter> _pumpChatTile(
             displayMessage: message,
             sentByUser: false,
             senderID: user.id!,
-            onChatSelected: (_) {},
+            onChatSelected: onChatSelected ?? (_) {},
           ),
         ),
       ),
@@ -95,6 +96,13 @@ Future<GoRouter> _pumpChatTile(
 
 void _setPhoneViewport(WidgetTester tester) {
   tester.view.physicalSize = const Size(400, 800);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
+void _setTabletViewport(WidgetTester tester) {
+  tester.view.physicalSize = const Size(900, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -151,6 +159,25 @@ void main() {
 
       expect(find.text('Filter chat'), findsNothing);
       expect(find.text(_chatScreenMarker), findsNothing);
+    });
+
+    testWidgets('wide layout keeps the existing split-view selection',
+        (tester) async {
+      _setTabletViewport(tester);
+      ChatModel? selectedChat;
+      final router = await _pumpChatTile(
+        tester,
+        isAdmin: true,
+        onChatSelected: (chat) => selectedChat = chat,
+      );
+      addTearDown(router.dispose);
+
+      await tester.tap(find.byType(InkWell).first);
+      await tester.pumpAndSettle();
+
+      expect(selectedChat?.id, 'zenora-room-42');
+      expect(find.text(_chatScreenMarker), findsNothing);
+      expect(find.text('Filter chat'), findsNothing);
     });
   });
 }

@@ -21,7 +21,7 @@ jobs:
       - name: Install and set Flutter version
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.3'
+          flutter-version: '3.29.3'
 
       - name: Create .env file
         run: |
@@ -45,7 +45,7 @@ jobs:
       - name: Install and set Flutter version
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.3'
+          flutter-version: '3.29.3'
 
       - name: Install dependencies
         run: flutter pub get
