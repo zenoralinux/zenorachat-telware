@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:fvp/fvp.dart' as fvp;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -27,6 +28,9 @@ Future<void> main() async {
 
 Future<void> init() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Use FVP only on Android so animated WebM stickers retain their VP8/VP9 alpha channel.
+  // Existing VideoPlayer widgets keep their current UI and controller API.
+  fvp.registerWith(options: {'platforms': ['android']});
   // await Firebase.initializeApp();
   Hive.registerAdapter(UserModelAdapter());
   Hive.registerAdapter(ContactModelAdapter());
