@@ -983,6 +983,99 @@ class ChattingController {
     _localRepository.setOtherUsers(otherUsers, _ref.read(userProvider)!.id!);
   }
 
+
+  /// Sends a native circular video note through Zenora's PHP media API.
+  /// The optimistic bubble is replaced with the server ID after the API ACK.
+  Future<bool> sendVideoNote({
+    required String chatId,
+    required String filePath,
+    String? fileName,
+    String caption = '',
+    int durationSeconds = 0,
+    String? thumbnailPath,
+    String? replyToMessageId,
+  }) async {
+    final normalizedChatId = chatId.trim();
+    if (normalizedChatId.isEmpty || filePath.trim().isEmpty) return false;
+
+    final resolvedFileName = (fileName ?? '').trim().isNotEmpty
+        ? fileName!.trim()
+        : (Uri.file(filePath).pathSegments.isNotEmpty
+            ? Uri.file(filePath).pathSegments.last
+            : 'video-note.mp4');
+    final content = VideoContent(
+      fileName: resolvedFileName,
+      filePath: filePath,
+      duration: durationSeconds > 0 ? durationSeconds : null,
+      isVideoNote: true,
+      caption: caption.trim().isEmpty ? null : caption.trim(),
+    );
+
+    if (USE_MOCK_DATA) {
+      final localChat =
+          _ref.read(chatsViewModelProvider.notifier).getChatById(normalizedChatId);
+      if (localChat == null) return false;
+      await sendMsg(
+        content: content,
+        msgType: MessageType.normal,
+        contentType: MessageContentType.video,
+        chatType: localChat.type,
+        chatModel: localChat,
+        parentMessgeId: replyToMessageId,
+        encryptionKey: localChat.encryptionKey,
+        initializationVector: localChat.initializationVector,
+      );
+      return true;
+    }
+
+    final userId = _ref.read(userProvider)?.id;
+    if (userId == null) return false;
+    final chat =
+        _ref.read(chatsViewModelProvider.notifier).getChatById(normalizedChatId);
+    if (chat == null) return false;
+
+    final identifier = _ref.read(chatsViewModelProvider.notifier).addSentMessage(
+          content: content,
+          chatId: normalizedChatId,
+          msgType: MessageType.normal,
+          msgContentType: MessageContentType.video,
+          parentMessageId: replyToMessageId,
+          isForward: false,
+        );
+    await _persistCurrentZenoraChats();
+
+    final result = await _remoteRepository.sendVideoNote(
+      chatId: normalizedChatId,
+      filePath: filePath,
+      caption: caption,
+      durationSeconds: durationSeconds,
+      thumbnailPath: thumbnailPath,
+      replyToMessageId: replyToMessageId,
+    );
+    final message = result.message;
+    final serverMessageId =
+        (message?['message_id'] ?? message?['id'] ?? '').toString();
+    if (result.appError != null ||
+        serverMessageId.isEmpty ||
+        serverMessageId == '0') {
+      debugPrint('Zenora video note remains unsent: ' + result.appError.toString());
+      _ref.read(chatsViewModelProvider.notifier).deleteMessage(
+            identifier.msgLocalId,
+            normalizedChatId,
+          );
+      await _persistCurrentZenoraChats();
+      return false;
+    }
+
+    await updateMessageId(
+      msgId: serverMessageId,
+      msgLocalId: identifier.msgLocalId,
+      chatId: normalizedChatId,
+      isAppropriate: true,
+    );
+    return true;
+  }
+
   Future<String?> uploadMedia(String filePath, String contentType) async {
     if (USE_MOCK_DATA) {
       switch (contentType) {
