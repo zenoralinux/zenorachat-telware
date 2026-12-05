@@ -58,7 +58,7 @@ class DownloadWidgetState extends State<DownloadWidget> {
               if (!mounted) return;
               setState(() {
                 _downloadProgress = total > 0
-                    ? (received / total).clamp(0.0, 1.0)
+                    ? (received / total).clamp(0.0, 1.0).toDouble()
                     : null;
               });
             })

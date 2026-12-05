@@ -54,7 +54,7 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
     _durationSubscription =
         playerController.onCurrentDurationChanged.listen((durationMs) {
       if (!mounted) return;
-      final seconds = (durationMs ~/ 1000).clamp(0, currentDuration);
+      final seconds = (durationMs ~/ 1000).clamp(0, currentDuration).toInt();
       if (durationCounter != seconds) {
         setState(() => durationCounter = seconds);
       }
