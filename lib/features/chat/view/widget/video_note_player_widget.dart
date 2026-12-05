@@ -8,7 +8,7 @@ import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:video_player/video_player.dart';
 
 /// Native circular playback surface for Zenora Video Notes only.
-/// Other video/GIF/sticker widgets are deliberately untouched.
+/// Regular videos, GIFs and stickers deliberately keep their own widgets.
 class VideoNotePlayerWidget extends StatefulWidget {
   final String? filePath;
   final String? fileName;
@@ -35,6 +35,8 @@ class VideoNotePlayerWidget extends StatefulWidget {
 
 class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
   static const double _diameter = 192;
+  static const Duration _seekStep = Duration(seconds: 5);
+
   VideoPlayerController? _controller;
   CancelToken? _downloadCancelToken;
   bool _isDownloading = false;
@@ -42,7 +44,10 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
   int _receivedBytes = 0;
   int _totalBytes = 0;
   String? _errorMessage;
+  String? _loadedFilePath;
+  int _initializationGeneration = 0;
   bool _handledEnd = false;
+  Offset? _lastDoubleTapPosition;
 
   @override
   void initState() {
@@ -53,95 +58,135 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
   @override
   void didUpdateWidget(covariant VideoNotePlayerWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.filePath != widget.filePath) {
+    if (oldWidget.filePath != widget.filePath &&
+        widget.filePath != _loadedFilePath) {
       unawaited(_initializeLocalFile(widget.filePath));
     }
   }
 
-  Future<void> _initializeLocalFile(String? filePath) async {
+  Future<bool> _initializeLocalFile(
+    String? filePath, {
+    bool autoPlay = false,
+  }) async {
+    final generation = ++_initializationGeneration;
     final previous = _controller;
     _controller = null;
+    _loadedFilePath = null;
     previous?.removeListener(_handlePlayerChanged);
     await previous?.dispose();
 
-    if (filePath == null || filePath.trim().isEmpty) {
-      if (mounted) {
+    final normalizedPath = (filePath ?? '').trim();
+    if (normalizedPath.isEmpty) {
+      if (mounted && generation == _initializationGeneration) {
         setState(() {
           _isInitializing = false;
           _errorMessage = null;
         });
       }
-      return;
-    }
-    final file = File(filePath);
-    if (!await file.exists() || await file.length() <= 0) {
-      if (mounted) {
-        setState(() {
-          _isInitializing = false;
-          _errorMessage = null;
-        });
-      }
-      return;
+      return false;
     }
 
-    if (mounted) setState(() => _isInitializing = true);
+    final file = File(normalizedPath);
+    if (!await file.exists() || await file.length() <= 0) {
+      if (mounted && generation == _initializationGeneration) {
+        setState(() {
+          _isInitializing = false;
+          _errorMessage = null;
+        });
+      }
+      return false;
+    }
+
+    if (mounted) {
+      setState(() {
+        _isInitializing = true;
+        _errorMessage = null;
+      });
+    }
+
     final controller = VideoPlayerController.file(file);
     try {
       await controller.initialize();
       await controller.setLooping(false);
       await controller.setVolume(1);
-      if (!mounted) {
+
+      if (!mounted || generation != _initializationGeneration) {
         await controller.dispose();
-        return;
+        return false;
       }
+
       _controller = controller;
+      _loadedFilePath = file.path;
       controller.addListener(_handlePlayerChanged);
       setState(() {
         _isInitializing = false;
         _errorMessage = null;
         _handledEnd = false;
       });
-    } catch (_) {
+
+      if (autoPlay) {
+        await controller.play();
+      }
+      return true;
+    } catch (error) {
       await controller.dispose();
-      if (!mounted) return;
+      if (!mounted || generation != _initializationGeneration) return false;
       setState(() {
         _isInitializing = false;
         _errorMessage = 'ویدیو قابل پخش نیست';
       });
+      return false;
     }
   }
 
   void _handlePlayerChanged() {
     final controller = _controller;
     if (!mounted || controller == null) return;
+
     final value = controller.value;
     if (value.hasError) {
       setState(() => _errorMessage = 'خطا در پخش ویدیو');
       return;
     }
+
     if (value.isCompleted && !_handledEnd) {
       _handledEnd = true;
-      unawaited(controller.seekTo(Duration.zero));
+      unawaited(_rewindCompletedVideo(controller));
     } else if (!value.isCompleted) {
       _handledEnd = false;
     }
     setState(() {});
   }
 
-  Future<void> _downloadVideoNote() async {
+  Future<void> _rewindCompletedVideo(VideoPlayerController controller) async {
+    try {
+      await controller.seekTo(Duration.zero);
+    } catch (_) {
+      // The completed frame can disappear while a message is being recycled.
+    }
+    if (mounted && identical(controller, _controller)) {
+      setState(() => _handledEnd = false);
+    }
+  }
+
+  Future<void> _downloadVideoNote({bool playAfterDownload = true}) async {
     final url = (widget.downloadUrl ?? '').trim();
     if (url.isEmpty) {
-      setState(() => _errorMessage = 'مسیر دانلود ویدیو موجود نیست');
+      if (mounted) {
+        setState(() => _errorMessage = 'مسیر دانلود ویدیو موجود نیست');
+      }
       return;
     }
+    if (_isDownloading || _isInitializing) return;
+
     final token = CancelToken();
+    _downloadCancelToken = token;
     setState(() {
       _isDownloading = true;
       _receivedBytes = 0;
       _totalBytes = 0;
       _errorMessage = null;
     });
-    _downloadCancelToken = token;
 
     try {
       final savedPath = await downloadAndCacheVideoNote(
@@ -149,19 +194,29 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
         originalFileName: widget.fileName,
         cancelToken: token,
         onReceiveProgress: (received, total) {
-          if (!mounted) return;
+          if (!mounted || token.isCancelled) return;
           setState(() {
             _receivedBytes = received;
             _totalBytes = total;
           });
         },
       );
+
       if (!mounted || token.isCancelled) return;
       if (savedPath == null || savedPath.isEmpty) {
         throw StateError('The video message was not saved.');
       }
+
+      // Download and playback are one user action: start playback as soon as
+      // the verified file has been initialized, without requiring a second tap.
+      final initialized = await _initializeLocalFile(
+        savedPath,
+        autoPlay: playAfterDownload,
+      );
+      if (!initialized) {
+        throw StateError('The downloaded video could not be initialized.');
+      }
       widget.onDownloadTap(savedPath);
-      await _initializeLocalFile(savedPath);
     } on DioException catch (error) {
       if (!token.isCancelled && mounted) {
         setState(() {
@@ -175,7 +230,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
         setState(() => _errorMessage = 'دانلود ناموفق بود؛ دوباره تلاش کنید');
       }
     } finally {
-      if (mounted) {
+      if (mounted && identical(_downloadCancelToken, token)) {
         setState(() {
           _isDownloading = false;
           _downloadCancelToken = null;
@@ -195,19 +250,59 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
       _cancelDownload();
       return;
     }
+    if (_isInitializing) return;
+
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) {
-      await _downloadVideoNote();
+      final localPath = (widget.filePath ?? '').trim();
+      if (localPath.isNotEmpty) {
+        final initialized = await _initializeLocalFile(
+          localPath,
+          autoPlay: true,
+        );
+        if (!initialized && mounted) {
+          await _downloadVideoNote();
+        }
+      } else {
+        await _downloadVideoNote();
+      }
       return;
     }
+
     if (controller.value.isPlaying) {
       await controller.pause();
     } else {
       if (controller.value.isCompleted) {
         await controller.seekTo(Duration.zero);
       }
+      _handledEnd = false;
       await controller.play();
     }
+  }
+
+  void _handleDoubleTapDown(TapDownDetails details) {
+    _lastDoubleTapPosition = details.localPosition;
+  }
+
+  Future<void> _handleDoubleTap() async {
+    final controller = _controller;
+    final position = _lastDoubleTapPosition;
+    if (controller == null ||
+        !controller.value.isInitialized ||
+        position == null ||
+        _isDownloading) {
+      return;
+    }
+
+    final direction = position.dx < _diameter / 2 ? -1 : 1;
+    final target = controller.value.position + _seekStep * direction;
+    final duration = controller.value.duration;
+    final clamped = target < Duration.zero
+        ? Duration.zero
+        : target > duration
+            ? duration
+            : target;
+    await controller.seekTo(clamped);
   }
 
   String _formatDuration(Duration duration) {
@@ -231,21 +326,23 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
     if (controller == null || !controller.value.isInitialized) return 0;
     final total = controller.value.duration.inMilliseconds;
     if (total <= 0) return 0;
-    return (controller.value.position.inMilliseconds / total).clamp(0.0, 1.0).toDouble();
+    return (controller.value.position.inMilliseconds / total)
+        .clamp(0.0, 1.0)
+        .toDouble();
   }
 
   Duration get _visibleDuration {
     final controller = _controller;
     if (controller != null && controller.value.isInitialized) {
-      return controller.value.isPlaying
-          ? controller.value.position
-          : controller.value.duration;
+      final position = controller.value.position;
+      return position > Duration.zero ? position : controller.value.duration;
     }
     return Duration(seconds: widget.duration ?? 0);
   }
 
   @override
   void dispose() {
+    _initializationGeneration++;
     _downloadCancelToken?.cancel('Video Note widget disposed.');
     _controller?.removeListener(_handlePlayerChanged);
     _controller?.dispose();
@@ -257,8 +354,14 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
     final controller = _controller;
     final isReady = controller != null && controller.value.isInitialized;
     final isPlaying = isReady && controller.value.isPlaying;
+    final isBuffering = isReady && controller.value.isBuffering;
     final durationText = _formatDuration(_visibleDuration);
-    final progress = _isDownloading ? _downloadProgress : _playbackProgress;
+
+    final IconData centerIcon = _errorMessage != null
+        ? Icons.refresh_rounded
+        : isReady
+            ? Icons.play_arrow_rounded
+            : Icons.download_rounded;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -266,6 +369,8 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
       children: [
         GestureDetector(
           onTap: _handleSurfaceTap,
+          onDoubleTapDown: _handleDoubleTapDown,
+          onDoubleTap: _handleDoubleTap,
           child: SizedBox(
             width: _diameter,
             height: _diameter,
@@ -290,50 +395,22 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
                     )
                   else
                     const _VideoNoteBackdrop(),
-                  if (_isDownloading || _isInitializing)
-                    Container(color: Colors.black.withOpacity(0.28)),
+                  if (_isDownloading || _isInitializing || isBuffering)
+                    Container(color: Colors.black.withOpacity(0.24)),
                   if (_isDownloading)
-                    Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(
-                            width: 66,
-                            height: 66,
-                            child: CircularProgressIndicator(
-                              value: _totalBytes > 0 ? _downloadProgress : null,
-                              strokeWidth: 3.5,
-                              color: Colors.white,
-                              backgroundColor: Colors.white24,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'در حال دانلود',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          const Text(
-                            'برای لغو لمس کنید',
-                            style: TextStyle(color: Colors.white70, fontSize: 9),
-                          ),
-                        ],
-                      ),
+                    _CenterActionIcon(
+                      icon: Icons.close_rounded,
+                      showDownloadProgress: true,
+                      progress: _downloadProgress,
+                      indeterminate: _totalBytes <= 0,
                     )
-                  else if (_isInitializing)
-                    const Center(
-                      child: CircularProgressIndicator(color: Colors.white),
+                  else if (_isInitializing || isBuffering)
+                    const _CenterActionIcon(
+                      icon: Icons.play_arrow_rounded,
+                      showBusyIndicator: true,
                     )
                   else if (!isReady)
-                    _CenterActionIcon(
-                      icon: _errorMessage == null
-                          ? Icons.download_rounded
-                          : Icons.refresh_rounded,
-                    )
+                    _CenterActionIcon(icon: centerIcon)
                   else if (!isPlaying)
                     const _CenterActionIcon(icon: Icons.play_arrow_rounded),
                   if (_errorMessage != null && !_isDownloading)
@@ -352,13 +429,12 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
                         ),
                       ),
                     ),
-                  if (isReady || _isDownloading)
+                  if (isReady && !_isDownloading)
                     Positioned.fill(
                       child: IgnorePointer(
                         child: CustomPaint(
                           painter: _VideoNoteRingPainter(
-                            progress: progress,
-                            isIndeterminate: _isDownloading && _totalBytes <= 0,
+                            progress: _playbackProgress,
                           ),
                         ),
                       ),
@@ -413,21 +489,71 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
 }
 
 class _CenterActionIcon extends StatelessWidget {
-  const _CenterActionIcon({required this.icon});
+  const _CenterActionIcon({
+    required this.icon,
+    this.showDownloadProgress = false,
+    this.progress = 0,
+    this.indeterminate = false,
+    this.showBusyIndicator = false,
+  });
+
   final IconData icon;
+  final bool showDownloadProgress;
+  final double progress;
+  final bool indeterminate;
+  final bool showBusyIndicator;
 
   @override
   Widget build(BuildContext context) {
+    final button = Container(
+      key: const ValueKey<String>('video-note-center-action'),
+      width: 56,
+      height: 56,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.black.withOpacity(0.48),
+        border: Border.all(color: Colors.white54, width: 1),
+      ),
+      child: Center(
+        child: showBusyIndicator
+            ? const SizedBox(
+                width: 25,
+                height: 25,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: Colors.white,
+                ),
+              )
+            : Icon(icon, size: 31, color: Colors.white),
+      ),
+    );
+
+    if (!showDownloadProgress) {
+      return Center(child: button);
+    }
+
+    // One shared center and one fixed 64px box keep the download ring aligned
+    // around the exact same 56px action button in determinate and busy states.
     return Center(
-      child: Container(
-        width: 56,
-        height: 56,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Colors.black.withOpacity(0.48),
-          border: Border.all(color: Colors.white54, width: 1),
+      child: SizedBox(
+        width: 64,
+        height: 64,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            SizedBox(
+              width: 64,
+              height: 64,
+              child: CircularProgressIndicator(
+                value: indeterminate ? null : progress,
+                strokeWidth: 3.2,
+                color: Colors.white,
+                backgroundColor: Colors.white24,
+              ),
+            ),
+            button,
+          ],
         ),
-        child: Icon(icon, size: 31, color: Colors.white),
       ),
     );
   }
@@ -450,12 +576,9 @@ class _VideoNoteBackdrop extends StatelessWidget {
 }
 
 class _VideoNoteRingPainter extends CustomPainter {
-  const _VideoNoteRingPainter({
-    required this.progress,
-    required this.isIndeterminate,
-  });
+  const _VideoNoteRingPainter({required this.progress});
+
   final double progress;
-  final bool isIndeterminate;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -463,31 +586,27 @@ class _VideoNoteRingPainter extends CustomPainter {
     final radius = size.shortestSide / 2 - 3;
     final bounds = Rect.fromCircle(center: center, radius: radius);
     final track = Paint()
-      ..color = Colors.white.withOpacity(0.44)
+      ..color = Colors.white.withOpacity(0.32)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 3;
+      ..strokeWidth = 2.8;
     final foreground = Paint()
       ..color = const Color(0xFF9BE2FF)
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 3.2;
+
     canvas.drawCircle(center, radius, track);
-    if (isIndeterminate) {
-      canvas.drawArc(bounds, -1.3, 1.55, false, foreground);
-    } else {
-      canvas.drawArc(
-        bounds,
-        -1.57079632679,
-        6.28318530718 * progress.clamp(0.0, 1.0).toDouble(),
-        false,
-        foreground,
-      );
-    }
+    canvas.drawArc(
+      bounds,
+      -1.57079632679,
+      6.28318530718 * progress.clamp(0.0, 1.0).toDouble(),
+      false,
+      foreground,
+    );
   }
 
   @override
   bool shouldRepaint(covariant _VideoNoteRingPainter oldDelegate) {
-    return oldDelegate.progress != progress ||
-        oldDelegate.isIndeterminate != isIndeterminate;
+    return oldDelegate.progress != progress;
   }
 }
