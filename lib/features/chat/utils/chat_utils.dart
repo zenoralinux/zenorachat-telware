@@ -333,7 +333,7 @@ List<ChatModel> updateMessagesFilePath(List<ChatModel> chats,
 }
 
 String _mediaFileExtension(String? value) {
-  final normalized = (value ?? '').trim().toLowerCase().replaceAll('\\\\', '/');
+  final normalized = (value ?? '').trim().toLowerCase().replaceAll(String.fromCharCode(92), '/');
   final name = normalized.split('/').last;
   final dot = name.lastIndexOf('.');
   return dot > 0 ? name.substring(dot) : '';
