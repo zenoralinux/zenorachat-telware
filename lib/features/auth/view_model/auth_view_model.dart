@@ -11,6 +11,7 @@ import 'package:telware_cross_platform/core/models/signup_result.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/providers/token_provider.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/auth/repository/auth_local_repository.dart';
 import 'package:telware_cross_platform/features/auth/repository/auth_remote_repository.dart';
 import 'package:telware_cross_platform/features/auth/view_model/auth_state.dart';
@@ -34,7 +35,9 @@ class AuthViewModel extends _$AuthViewModel {
     ref.read(tokenProvider.notifier).update((_) => token);
 
     if (token == null) {
-      // no previously stored token
+      // Do not leave an orphaned PHP cookie behind when the app has no
+      // corresponding locally persisted authenticated account.
+      await ZenoraApiClient.instance.clearSession();
       state = AuthState.unauthenticated;
       return;
     }
@@ -285,18 +288,13 @@ class AuthViewModel extends _$AuthViewModel {
       return;
     }
 
-    final token = ref.read(tokenProvider);
-
-    //  started log out operation
-    debugPrint('===============================');
-    debugPrint('log out operation started');
-    debugPrint('token: $token');
-    final appError = await ref
-        .read(authRemoteRepositoryProvider)
-        .logOut(token: token!, route: '/auth/logout');
-    debugPrint('===============================');
-    debugPrint('log out operation ended');
-    debugPrint('Error: ${appError?.error}');
+    final appError =
+        await ref.read(authRemoteRepositoryProvider).revokeCurrentSession();
+    if (appError != null) {
+      debugPrint('Zenora server-side logout warning: ${appError.error}');
+    }
+    // Always clear the local credential and cookies so the user is signed out
+    // even when the server's optional active-session management is disabled.
     await _handleLogOutState();
   }
 
@@ -324,7 +322,11 @@ class AuthViewModel extends _$AuthViewModel {
   }
 
   Future<void> _handleLogOutState() async {
-    // successful log out operation
+    final currentUser = ref.read(userProvider);
+    if (currentUser?.id != null && ref.read(tokenProvider) != null) {
+      ref.read(chattingControllerProvider).clear();
+    }
+    await ZenoraApiClient.instance.clearSession();
     await ref.read(authLocalRepositoryProvider).deleteToken();
     ref.read(tokenProvider.notifier).update((_) => null);
 
