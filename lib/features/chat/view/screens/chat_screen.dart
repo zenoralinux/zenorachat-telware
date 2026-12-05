@@ -61,6 +61,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   List<dynamic> chatContent = [];
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  Timer? _messageSyncTimer;
   late String _chosenAnimation;
   MessageModel? replyMessage;
   MessageModel? editMessage;
@@ -101,14 +102,50 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       if (widget.forwardedMessages != null) {
         _sendForwardedMessages();
       }
+      final roomId = widget.chatModel?.id ?? widget.chatId;
+      if (roomId.isNotEmpty) {
+        final controller = ref.read(chattingControllerProvider);
+        // Initial history loading happens in the existing conversation view.
+        unawaited(controller.loadOldMsgs(chatId: roomId, pageMsgId: '').whenComplete(() {
+          if (mounted) _startChatMessagePolling(roomId);
+        }));
+      }
     });
     _chosenAnimation = utils.getRandomLottieAnimation();
     // Initialize the AudioRecorderService
     _audioRecorderService = AudioRecorderService(updateUI: setState);
   }
 
+  void _startChatMessagePolling(String roomId) {
+    _messageSyncTimer?.cancel();
+    _messageSyncTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (!mounted) return;
+      unawaited(
+        ref.read(chattingControllerProvider).syncNewMessages(chatId: roomId),
+      );
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    final roomId = widget.chatModel?.id ?? widget.chatId;
+    if (roomId.isEmpty) return;
+    if (state == AppLifecycleState.resumed) {
+      unawaited(ref.read(chattingControllerProvider).syncNewMessages(chatId: roomId));
+      _startChatMessagePolling(roomId);
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached) {
+      _messageSyncTimer?.cancel();
+      _messageSyncTimer = null;
+    }
+  }
+
   @override
   void dispose() {
+    _messageSyncTimer?.cancel();
+    _messageSyncTimer = null;
     _messageController.dispose();
     _scrollController.dispose();
     _audioRecorderService.dispose();
@@ -135,14 +172,22 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   List<dynamic> _generateChatContentWithDateLabels(
       List<MessageModel> messages) {
     List<dynamic> chatContent = [];
-    chatContent.add(
-      InkWell(
-        onTap: () {
-          ref.read(chattingControllerProvider).loadOldMsgs(chatId: chatModel.id!, pageMsgId: chatModel.nextPage ?? '');
-        },
-        child: const DateLabelWidget(label: "Load More Messages"),
-      )
-    );
+    if (chatModel.nextPage != ChatModel.noMoreHistoryCursor) {
+      chatContent.add(
+        InkWell(
+          onTap: () {
+            final cursor = chatModel.nextPage ?? '';
+            if (cursor != ChatModel.noMoreHistoryCursor) {
+              ref.read(chattingControllerProvider).loadOldMsgs(
+                    chatId: chatModel.id!,
+                    pageMsgId: cursor,
+                  );
+            }
+          },
+          child: const DateLabelWidget(label: "Load More Messages"),
+        ),
+      );
+    }
     for (int i = 0; i < messages.length; i++) {
       if (i == 0 ||
           !isSameDay(messages[i - 1].timestamp, messages[i].timestamp)) {
@@ -403,13 +448,22 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   @override
   Widget build(BuildContext context) {
     final chats = ref.watch(chatsViewModelProvider);
-    final index = chats.indexWhere((chat) => chat.id == widget.chatId);
-    final ChatModel? chat =
-        (index == -1) ? null : chats[index]; // Chat not found
-    chatModel = widget.chatModel ?? chat!;
+    final requestedChatId = widget.chatModel?.id ?? widget.chatId;
+    final index = chats.indexWhere((chat) => chat.id == requestedChatId);
+    final ChatModel? chat = (index == -1) ? null : chats[index];
+    if (chat == null && widget.chatModel == null) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    // Prefer the latest provider instance so polling and history updates
+    // are reflected in the already-open conversation.
+    chatModel = chat ?? widget.chatModel!;
     final type = chatModel.type;
     final String title = chatModel.title;
-    final membersNumber = chatModel.userIds.length;
+    final membersNumber = chatModel.memberCount > 0
+        ? chatModel.memberCount
+        : chatModel.userIds.length;
     final imageBytes = chatModel.photoBytes;
     final photo = chatModel.photo;
     final messages = chatModel.messages;
