@@ -77,8 +77,6 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   bool isLoading = true;
   bool isTextEmpty = true;
   bool showMuteOptions = false;
-  bool isAllowedToSend = true;
-
   // ignore: prefer_final_fields
   int _currentMatch = 1;
 
@@ -482,12 +480,6 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     pinnedMessages = messages.where((message) => message.isPinned).toList();
     // debugPrint('pinned Messages count after is : ${pinnedMessages.length}');
 
-    if (chatModel.messagingPermission == false) {
-      setState(() {
-        isAllowedToSend =
-            chatModel.admins!.contains(ref.read(userProvider)?.id);
-      });
-    }
     return GestureDetector(
       onTap: () {
         SystemChannels.textInput.invokeMethod('TextInput.hide');
@@ -752,9 +744,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             sendMessage: _sendMessage,
                             unreferenceMessages: _unreferenceMessages,
                             editMessage: _editMessage,
-                            notAllowedToSend: !isAllowedToSend ||
-                                (ref.read(userProvider)?.isAdmin == true) ||
-                                (chat?.type == ChatType.channel && chat!.admins!.contains(ref.read(userProvider)?.id)==false),
+                            notAllowedToSend: !chatModel.canSendMessages,
                           )
                         else
                           Container(

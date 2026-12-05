@@ -42,6 +42,14 @@ class MessageModel {
   final bool isEdited;
   @HiveField(15)
   final bool isAppropriate;
+  @HiveField(16)
+  final int editVersion;
+  @HiveField(17)
+  final bool editPending;
+  @HiveField(18)
+  final String? editOperationId;
+  @HiveField(19)
+  final String? editOriginalText;
 
 //<editor-fold desc="Data Methods">
   MessageModel({
@@ -60,6 +68,10 @@ class MessageModel {
     this.isForward = false,
     this.isAnnouncement = false,
     this.isAppropriate = true,
+    this.editVersion = 1,
+    this.editPending = false,
+    this.editOperationId,
+    this.editOriginalText,
     List<String>? threadMessages,
   }) : threadMessages = threadMessages ?? [];
 
@@ -89,6 +101,10 @@ class MessageModel {
         other.isForward == isForward &&
         other.isEdited == isEdited &&
         other.isAppropriate == isAppropriate &&
+        other.editVersion == editVersion &&
+        other.editPending == editPending &&
+        other.editOperationId == editOperationId &&
+        other.editOriginalText == editOriginalText &&
         other.userStates == userStates;
   }
 
@@ -108,6 +124,10 @@ class MessageModel {
         isForward.hashCode ^
         localId.hashCode ^
         isAppropriate.hashCode ^
+        editVersion.hashCode ^
+        editPending.hashCode ^
+        editOperationId.hashCode ^
+        editOriginalText.hashCode ^
         userStates.hashCode;
   }
 
@@ -152,6 +172,11 @@ class MessageModel {
     bool? isAppropriate,
     String? parentMessage,
     List<String>? threadMessages,
+    int? editVersion,
+    bool? editPending,
+    String? editOperationId,
+    String? editOriginalText,
+    bool clearEditOperation = false,
   }) {
     return MessageModel(
       senderId: senderId ?? this.senderId,
@@ -170,6 +195,14 @@ class MessageModel {
       parentMessage: parentMessage ?? this.parentMessage,
       isAppropriate: isAppropriate ?? this.isAppropriate,
       isEdited: isEdited ?? this.isEdited,
+      editVersion: editVersion ?? this.editVersion,
+      editPending: editPending ?? this.editPending,
+      editOperationId: clearEditOperation
+          ? null
+          : editOperationId ?? this.editOperationId,
+      editOriginalText: clearEditOperation
+          ? null
+          : editOriginalText ?? this.editOriginalText,
     );
   }
 
@@ -192,6 +225,10 @@ class MessageModel {
       'isEdited': isEdited,
       'isAnnouncement': isAnnouncement,
       'isAppropriate': isAppropriate,
+      'editVersion': editVersion,
+      'editPending': editPending,
+      'editOperationId': editOperationId,
+      'editOriginalText': editOriginalText,
       'threadMessages': threadMessages,
       'parentMessage': parentMessage,
     };
@@ -225,6 +262,10 @@ class MessageModel {
         isAnnouncement: map['isAnnouncement'] ?? false,
         isEdited: map['isEdited'] ?? false,
         isAppropriate: map['isAppropriate'] ?? true,
+        editVersion: (map['editVersion'] as num?)?.toInt() ?? 1,
+        editPending: map['editPending'] ?? false,
+        editOperationId: map['editOperationId'] as String?,
+        editOriginalText: map['editOriginalText'] as String?,
         parentMessage: map['parentMessageId'] ?? '');
   }
 

@@ -89,6 +89,8 @@ class ChatModel {
   final bool blockedByMe;
   @HiveField(36)
   final bool blockedMe;
+  @HiveField(37)
+  final bool canSendMessages;
 
 
 
@@ -130,6 +132,7 @@ class ChatModel {
     this.isVerified = false,
     this.blockedByMe = false,
     this.blockedMe = false,
+    this.canSendMessages = true,
   });
 
   Future<void> _setPhotoBytes() async {
@@ -190,7 +193,8 @@ class ChatModel {
         other.memberCount == memberCount &&
         other.isVerified == isVerified &&
         other.blockedByMe == blockedByMe &&
-        other.blockedMe == blockedMe
+        other.blockedMe == blockedMe &&
+        other.canSendMessages == canSendMessages
         ;
   }
 
@@ -230,7 +234,8 @@ class ChatModel {
         memberCount.hashCode ^
         isVerified.hashCode ^
         blockedByMe.hashCode ^
-        blockedMe.hashCode
+        blockedMe.hashCode ^
+        canSendMessages.hashCode
         ;
   }
 
@@ -304,6 +309,7 @@ class ChatModel {
       bool? isVerified,
       bool? blockedByMe,
       bool? blockedMe,
+      bool? canSendMessages,
       }) {
     return ChatModel(
         title: title ?? this.title,
@@ -345,7 +351,8 @@ class ChatModel {
         memberCount: memberCount ?? this.memberCount,
         isVerified: isVerified ?? this.isVerified,
         blockedByMe: blockedByMe ?? this.blockedByMe,
-        blockedMe: blockedMe ?? this.blockedMe
+        blockedMe: blockedMe ?? this.blockedMe,
+        canSendMessages: canSendMessages ?? this.canSendMessages
         );
   }
 
@@ -386,7 +393,8 @@ class ChatModel {
       'memberCount': memberCount,
       'isVerified': isVerified,
       'blockedByMe': blockedByMe,
-      'blockedMe': blockedMe
+      'blockedMe': blockedMe,
+      'canSendMessages': canSendMessages
     };
   }
 

@@ -312,6 +312,58 @@ class ZenoraApiClient {
     return payload;
   }
 
+  /// Edits an existing plain-text ZenoraChat message using optimistic-concurrency
+  /// and idempotency tokens. The operation ID is retained in the local message
+  /// until the server acknowledges the edit.
+  Future<Map<String, dynamic>> editTextMessage({
+    required int roomId,
+    required int messageId,
+    required String text,
+    required int expectedEditVersion,
+    required String operationId,
+  }) async {
+    if (roomId <= 0 ||
+        messageId <= 0 ||
+        expectedEditVersion <= 0 ||
+        text.trim().isEmpty ||
+        operationId.trim().isEmpty) {
+      throw const ZenoraApiException(
+        'A valid message, version and non-empty body are required.',
+        422,
+      );
+    }
+    final csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) {
+      throw const ZenoraApiException(
+        'Your ZenoraChat session needs to be refreshed. Please sign in again.',
+        401,
+      );
+    }
+
+    final response = await dio.post(
+      'message_edit.php',
+      data: FormData.fromMap(<String, dynamic>{
+        'id': messageId,
+        'room_id': roomId,
+        'body': text,
+        'expected_edit_version': expectedEditVersion,
+        'operation_id': operationId,
+      }),
+      options: Options(
+        headers: {'X-CSRF-Token': csrf},
+        contentType: Headers.multipartFormDataContentType,
+      ),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true || payload['message'] is! Map) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'MESSAGE_EDIT_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
   /// Advances this user's read cursor in the specified conversation.
   Future<Map<String, dynamic>> markRoomRead({
     required int roomId,

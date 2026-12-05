@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive/hive.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:uuid/uuid.dart';
 import 'package:telware_cross_platform/core/mock/constants_mock.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
@@ -61,6 +62,8 @@ class ChattingController {
   bool _isFetchingRooms = false;
   Timer? _roomsRefreshTimer;
   final Set<String> _historyFetchInProgress = <String>{};
+  final Set<String> _textSendInProgress = <String>{};
+  final Set<String> _textEditInProgress = <String>{};
   final Map<String, int> _lastSyncedMessageIds = <String, int>{};
   int _roomsGeneration = 0;
   static const Duration _roomsRefreshInterval = Duration(seconds: 4);
@@ -108,10 +111,10 @@ class ChattingController {
               message.localId == incoming.localId));
       if (index < 0) {
         merged.add(incoming);
-      } else if (incoming.messageContentType == MessageContentType.text) {
-        // A text preview can carry the latest edited body; for media, keep the
-        // locally cached full-size/history model rather than downgrading it to
-        // the chat-list thumbnail-only preview.
+      } else if (!merged[index].editPending &&
+          incoming.messageContentType == MessageContentType.text) {
+        // A text preview can carry the latest edited body; never overwrite a
+        // local edit that is still in the durable Zenora edit outbox.
         merged[index] = incoming;
       }
     }
@@ -126,6 +129,230 @@ class ChattingController {
       if (_isFetchingRooms || _ref.read(tokenProvider) == null) return;
       unawaited(getUserChats());
     });
+  }
+
+  Future<void> _persistCurrentZenoraChats() async {
+    final userId = _ref.read(userProvider)?.id;
+    if (userId == null) return;
+    await _localRepository.setChats(
+      _ref.read(chatsViewModelProvider),
+      userId,
+    );
+  }
+
+  /// Retries locally persisted optimistic sends and edits. The send local ID
+  /// and edit operation ID are stable, so retrying after a timeout/restart
+  /// cannot create a duplicate server post or apply the same edit twice.
+  Future<void> _syncPendingZenoraOperations() async {
+    if (USE_MOCK_DATA) return;
+    final currentUserId = _ref.read(userProvider)?.id;
+    if (currentUserId == null) return;
+
+    final chats = List<ChatModel>.from(_ref.read(chatsViewModelProvider));
+    for (final chat in chats) {
+      final chatId = chat.id;
+      if (chatId == null || chatId.isEmpty) continue;
+      for (final message in List<MessageModel>.from(chat.messages)) {
+        if (message.senderId != currentUserId) continue;
+        if (message.id == null &&
+            message.localId.isNotEmpty &&
+            message.messageType == MessageType.normal &&
+            message.messageContentType == MessageContentType.text &&
+            message.content is TextContent) {
+          await _sendPendingZenoraTextMessage(
+            chatId: chatId,
+            localMessageId: message.localId,
+          );
+        } else if (message.id != null && message.editPending) {
+          await _sendPendingZenoraEdit(
+            chatId: chatId,
+            messageId: message.id!,
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _sendPendingZenoraTextMessage({
+    required String chatId,
+    required String localMessageId,
+  }) async {
+    if (USE_MOCK_DATA) return;
+    final key = '$chatId:$localMessageId';
+    if (!_textSendInProgress.add(key)) return;
+    try {
+      final chat =
+          _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+      if (chat == null) return;
+      MessageModel? pendingMessage;
+      for (final candidate in chat.messages) {
+        if (candidate.localId == localMessageId) {
+          pendingMessage = candidate;
+          break;
+        }
+      }
+      if (pendingMessage == null ||
+          pendingMessage.id != null ||
+          pendingMessage.senderId != _ref.read(userProvider)?.id ||
+          pendingMessage.messageType != MessageType.normal ||
+          pendingMessage.messageContentType != MessageContentType.text ||
+          pendingMessage.content is! TextContent) {
+        return;
+      }
+
+      final sendResult = await _remoteRepository.sendTextMessage(
+        chatId: chatId,
+        text: pendingMessage.content!.getContent(),
+        clientMessageId: pendingMessage.localId,
+        replyToMessageId: pendingMessage.parentMessage,
+      );
+      if (sendResult.appError != null || sendResult.message == null) {
+        debugPrint('Zenora text send remains pending: ${sendResult.appError}');
+        return;
+      }
+      final serverMessageId =
+          (sendResult.message!['message_id'] ??
+                  sendResult.message!['id'] ??
+                  '')
+              .toString();
+      if (serverMessageId.isEmpty || serverMessageId == '0') {
+        debugPrint('Zenora accepted text send without a usable message ID.');
+        return;
+      }
+      await updateMessageId(
+        msgId: serverMessageId,
+        msgLocalId: localMessageId,
+        chatId: chatId,
+        isAppropriate: true,
+      );
+    } finally {
+      _textSendInProgress.remove(key);
+    }
+  }
+
+  Future<void> _sendPendingZenoraEdit({
+    required String chatId,
+    required String messageId,
+  }) async {
+    if (USE_MOCK_DATA) return;
+    final key = '$chatId:$messageId';
+    if (!_textEditInProgress.add(key)) return;
+    try {
+      final chat =
+          _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+      if (chat == null) return;
+      MessageModel? pendingMessage;
+      for (final candidate in chat.messages) {
+        if (candidate.id == messageId) {
+          pendingMessage = candidate;
+          break;
+        }
+      }
+      if (pendingMessage == null ||
+          !pendingMessage.editPending ||
+          pendingMessage.editOperationId == null ||
+          pendingMessage.content is! TextContent) {
+        return;
+      }
+
+      final editText = pendingMessage.content!.getContent();
+      final editResult = await _remoteRepository.editTextMessage(
+        chatId: chatId,
+        messageId: messageId,
+        text: editText,
+        expectedEditVersion: pendingMessage.editVersion,
+        operationId: pendingMessage.editOperationId!,
+      );
+      if (editResult.appError != null || editResult.message == null) {
+        final statusCode = editResult.appError?.code;
+        debugPrint('Zenora text edit remains pending: ${editResult.appError}');
+        if (statusCode == 409) {
+          await _reconcileZenoraEditConflict(chatId, pendingMessage);
+        } else if (statusCode != null &&
+            statusCode >= 400 &&
+            statusCode < 500) {
+          await _rollbackZenoraEdit(chatId, pendingMessage);
+        }
+        return;
+      }
+
+      final response = editResult.message!;
+      final acknowledged = pendingMessage.copyWith(
+        content: TextContent((response['text'] ?? editText).toString()),
+        isEdited: true,
+        editVersion: int.tryParse((response['edit_version'] ?? '').toString()) ??
+            pendingMessage.editVersion + 1,
+        editPending: false,
+        clearEditOperation: true,
+      );
+      _ref.read(chatsViewModelProvider.notifier).replaceMessage(
+            chatId: chatId,
+            message: acknowledged,
+          );
+      await _persistCurrentZenoraChats();
+    } finally {
+      _textEditInProgress.remove(key);
+    }
+  }
+
+  Future<void> _reconcileZenoraEditConflict(
+    String chatId,
+    MessageModel pendingMessage,
+  ) async {
+    final currentChat =
+        _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+    final sessionId = _ref.read(tokenProvider);
+    final messageId = int.tryParse(pendingMessage.id ?? '');
+    if (currentChat == null || sessionId == null || messageId == null) {
+      await _rollbackZenoraEdit(chatId, pendingMessage);
+      return;
+    }
+
+    final response = await _remoteRepository.loadOldMsgs(
+      sessionId: sessionId,
+      chatId: chatId,
+      encryptionKey: currentChat.encryptionKey ?? '',
+      initializationVector: currentChat.initializationVector ?? '',
+      chatType: currentChat.type,
+      count: 1,
+      pageMsgId: (messageId + 1).toString(),
+      isFiltered: currentChat.isFiltered,
+    );
+    MessageModel? canonicalMessage;
+    if (response.appError == null) {
+      for (final candidate in response.messages) {
+        if (candidate.id == pendingMessage.id) {
+          canonicalMessage = candidate;
+          break;
+        }
+      }
+    }
+    if (canonicalMessage != null) {
+      _ref.read(chatsViewModelProvider.notifier).replaceMessage(
+            chatId: chatId,
+            message: canonicalMessage,
+          );
+      await _persistCurrentZenoraChats();
+    } else {
+      await _rollbackZenoraEdit(chatId, pendingMessage);
+    }
+  }
+
+  Future<void> _rollbackZenoraEdit(
+    String chatId,
+    MessageModel pendingMessage,
+  ) async {
+    final restored = pendingMessage.copyWith(
+      content: TextContent(pendingMessage.editOriginalText ?? ''),
+      isEdited: pendingMessage.editVersion > 1,
+      editPending: false,
+      clearEditOperation: true,
+    );
+    _ref.read(chatsViewModelProvider.notifier).replaceMessage(
+          chatId: chatId,
+          message: restored,
+        );
+    await _persistCurrentZenoraChats();
   }
 
   Future<void> getUserChats() async {
@@ -197,6 +424,7 @@ class ChattingController {
       _ref.read(chatsViewModelProvider.notifier).setChats(updatedChats);
       _ref.read(chatsViewModelProvider.notifier).setOtherUsers(mergedUsers);
       _didFetchZenoraRooms = true;
+      unawaited(_syncPendingZenoraOperations());
     } catch (error, stackTrace) {
       debugPrint('Zenora chat-list refresh failed: $error');
       debugPrint(stackTrace.toString());
@@ -494,7 +722,7 @@ class ChattingController {
               isForward: msgType == MessageType.forward,
             );
 
-    _localRepository.setChats(
+    await _localRepository.setChats(
         _ref.read(chatsViewModelProvider), _ref.read(userProvider)!.id!);
 
     final encryptionService = EncryptionService.instance;
@@ -526,29 +754,12 @@ class ChattingController {
       onEventComplete: (Map<String, dynamic> res) {},
     );
 
-    if (!USE_MOCK_DATA && msgType == MessageType.normal && content is TextContent) {
-      final sendResult = await _remoteRepository.sendTextMessage(
+    if (!USE_MOCK_DATA &&
+        msgType == MessageType.normal &&
+        content is TextContent) {
+      await _sendPendingZenoraTextMessage(
         chatId: chatID!,
-        text: content.getContent(),
-        clientMessageId: identifier.msgLocalId,
-        replyToMessageId: parentMessgeId,
-      );
-      if (sendResult.appError != null || sendResult.message == null) {
-        // Keep the optimistic bubble pending; the stable client ID allows a
-        // later retry/reconciliation without creating a duplicate server post.
-        debugPrint('Zenora text send is pending: ${sendResult.appError}');
-        return;
-      }
-      final serverMessageId = (sendResult.message!['message_id'] ?? '').toString();
-      if (serverMessageId.isEmpty || serverMessageId == '0') {
-        debugPrint('Zenora accepted the send but did not return a message ID.');
-        return;
-      }
-      updateMessageId(
-        msgId: serverMessageId,
-        msgLocalId: identifier.msgLocalId,
-        chatId: chatID!,
-        isAppropriate: true,
+        localMessageId: identifier.msgLocalId,
       );
       return;
     }
@@ -629,48 +840,79 @@ class ChattingController {
         _ref.read(chatsViewModelProvider), _ref.read(userProvider)!.id!);
   }
 
-  // edit a message
-
-  void editMsg(
+  // Edit text locally first, persist the operation, then reconcile with Zenora.
+  Future<void> editMsg(
     String msgId,
     String chatId,
     String content, {
     required ChatType chatType,
     required String? encryptionKey,
     required String? initializationVector,
-  }) {
-    final encryptionService = EncryptionService.instance;
+  }) async {
+    if (content.trim().isEmpty) return;
 
-    final text = encryptionService.encrypt(
-      chatType: chatType,
-      msg: content,
-      encryptionKey: encryptionKey,
-      initializationVector: initializationVector,
+    if (USE_MOCK_DATA) {
+      final encryptionService = EncryptionService.instance;
+      final text = encryptionService.encrypt(
+        chatType: chatType,
+        msg: content,
+        encryptionKey: encryptionKey,
+        initializationVector: initializationVector,
+      );
+      final msgEvent = EditMessageEvent(
+        {
+          'chatId': chatId,
+          'senderId': _ref.read(userProvider)!.id,
+          'messageId': msgId,
+          'content': text
+        },
+        controller: this,
+        msgId: msgId,
+        chatId: chatId,
+        onEventComplete: (Map<String, dynamic> res) {},
+      );
+      _eventHandler.addEvent(msgEvent);
+      _ref.read(chatsViewModelProvider.notifier).editMessage(
+            msgId: msgId,
+            chatId: chatId,
+            content: content,
+          );
+      await _persistCurrentZenoraChats();
+      return;
+    }
+
+    final chat =
+        _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+    if (chat == null) return;
+    MessageModel? originalMessage;
+    for (final candidate in chat.messages) {
+      if (candidate.id == msgId) {
+        originalMessage = candidate;
+        break;
+      }
+    }
+    if (originalMessage == null ||
+        originalMessage.messageContentType != MessageContentType.text ||
+        originalMessage.content is! TextContent) {
+      return;
+    }
+
+    final originalText = originalMessage.content!.getContent();
+    if (originalText == content) return;
+    final pendingMessage = originalMessage.copyWith(
+      content:
+          (originalMessage.content as TextContent).copyWith(text: content),
+      isEdited: true,
+      editPending: true,
+      editOperationId: const Uuid().v4(),
+      editOriginalText: originalText,
     );
-
-    final msgEvent = EditMessageEvent(
-      {
-        'chatId': chatId,
-        'senderId': _ref.read(userProvider)!.id,
-        'messageId': msgId,
-        'content': text
-      },
-      controller: this,
-      msgId: msgId,
-      chatId: chatId,
-      onEventComplete: (Map<String, dynamic> res) {},
-    );
-
-    _eventHandler.addEvent(msgEvent);
-
-    _ref.read(chatsViewModelProvider.notifier).editMessage(
-          msgId: msgId,
+    _ref.read(chatsViewModelProvider.notifier).replaceMessage(
           chatId: chatId,
-          content: content,
+          message: pendingMessage,
         );
-
-    _localRepository.setChats(
-        _ref.read(chatsViewModelProvider), _ref.read(userProvider)!.id!);
+    await _persistCurrentZenoraChats();
+    await _sendPendingZenoraEdit(chatId: chatId, messageId: msgId);
   }
 
   // receive a message
@@ -836,19 +1078,19 @@ class ChattingController {
     }
   }
 
-  void updateMessageId(
-      {required String msgId,
-      required String msgLocalId,
-      required String chatId,
-      required bool isAppropriate}) {
+  Future<void> updateMessageId({
+    required String msgId,
+    required String msgLocalId,
+    required String chatId,
+    required bool isAppropriate,
+  }) async {
     _ref.read(chatsViewModelProvider.notifier).updateMsgId(
           newMsgId: msgId,
           msgLocalId: msgLocalId,
           chatId: chatId,
           isAppropriate: isAppropriate,
         );
-    _localRepository.setChats(
-        _ref.read(chatsViewModelProvider), _ref.read(userProvider)!.id!);
+    await _persistCurrentZenoraChats();
   }
 
   void editMessageIdAck({

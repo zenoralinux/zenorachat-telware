@@ -111,9 +111,9 @@ class ChatsViewModel extends _$ChatsViewModel {
               candidate.localId == message.localId));
       if (index < 0) {
         merged.add(message);
-      } else {
-        // Prefer authoritative server content over a cached preview or
-        // optimistic copy. It carries the final server ID and edited body.
+      } else if (!merged[index].editPending) {
+        // Prefer authoritative server content unless this local message has a
+        // durable edit operation waiting for its server acknowledgement.
         merged[index] = message;
       }
     }
@@ -302,6 +302,26 @@ class ChatsViewModel extends _$ChatsViewModel {
         ];
       }
     }
+  }
+
+  void replaceMessage({
+    required String chatId,
+    required MessageModel message,
+  }) {
+    final chatIndex = getChatIndex(chatId);
+    if (chatIndex < 0) return;
+    final chat = state[chatIndex];
+    final messageIndex = chat.messages.indexWhere((candidate) =>
+        (message.id != null && candidate.id == message.id) ||
+        (message.localId.isNotEmpty && candidate.localId == message.localId));
+    if (messageIndex < 0) return;
+    final updatedMessages = List<MessageModel>.from(chat.messages);
+    updatedMessages[messageIndex] = message;
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(messages: updatedMessages),
+      ...state.sublist(chatIndex + 1),
+    ];
   }
 
   Future<void> addReceivedMessage(Map<String, dynamic> response) async {

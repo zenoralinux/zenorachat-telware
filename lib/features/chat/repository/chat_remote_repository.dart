@@ -107,6 +107,21 @@ class ChatRemoteRepository {
         final lastMessage = _zenoraLastMessage(row, currentUserId, client);
         final permissions = _asMap(row['chat_permissions']);
         final myPermissions = _asMap(row['my_permissions']);
+        final allowMessages = _asBool(
+          row['allow_messages'] ?? permissions['allow_messages'],
+          fallback: true,
+        );
+        final isRoomSuper = _asBool(myPermissions['is_super']);
+        final isRoomAdmin = _asBool(myPermissions['is_room_admin']);
+        final canPostChannelMessages =
+            _asBool(myPermissions['can_post_messages']);
+        // Match message_send.php: channels require super/owner or explicit
+        // can_post_messages; groups may bypass allow_messages as room admins.
+        final canSendMessages = chatType == ChatType.channel
+            ? (isRoomSuper || canPostChannelMessages)
+            : chatType == ChatType.group
+                ? (allowMessages || isRoomSuper || isRoomAdmin)
+                : true;
         final muteUntilSeconds = _asInt(row['mute_until']);
 
         final chat = ChatModel(
@@ -130,10 +145,8 @@ class ChatRemoteRepository {
           muteUntil: muteUntilSeconds > 0
               ? DateTime.fromMillisecondsSinceEpoch(muteUntilSeconds * 1000)
               : null,
-          messagingPermission: _asBool(
-            row['allow_messages'] ?? permissions['allow_messages'],
-            fallback: true,
-          ),
+          messagingPermission: allowMessages,
+          canSendMessages: canSendMessages,
           encryptionKey: null,
           initializationVector: null,
           isFiltered: false,
@@ -768,6 +781,9 @@ class ChatRemoteRepository {
           isAnnouncement: isSystem,
           isEdited: row['edited_at'] != null,
           isAppropriate: _asBool(row['is_appropriate'], fallback: true),
+          editVersion: _asInt(row['edit_version']) > 0
+              ? _asInt(row['edit_version'])
+              : 1,
         ));
       }
 
@@ -839,6 +855,58 @@ class ChatRemoteRepository {
       debugPrint('Zenora text send failed: $error');
       debugPrint(stackTrace.toString());
       return (appError: AppError('Failed to send ZenoraChat message.', code: 500), message: null);
+    }
+  }
+
+  Future<({AppError? appError, Map<String, dynamic>? message})>
+      editTextMessage({
+    required String chatId,
+    required String messageId,
+    required String text,
+    required int expectedEditVersion,
+    required String operationId,
+  }) async {
+    try {
+      final roomId = int.tryParse(chatId);
+      final parsedMessageId = int.tryParse(messageId);
+      if (roomId == null ||
+          roomId <= 0 ||
+          parsedMessageId == null ||
+          parsedMessageId <= 0) {
+        throw const ZenoraApiException(
+          'Invalid Zenora message identifier.',
+          422,
+        );
+      }
+      final payload = await ZenoraApiClient.instance.editTextMessage(
+        roomId: roomId,
+        messageId: parsedMessageId,
+        text: text,
+        expectedEditVersion: expectedEditVersion,
+        operationId: operationId,
+      );
+      return (appError: null, message: _asMap(payload['message']));
+    } on ZenoraApiException catch (error) {
+      return (
+        appError: AppError(error.message, code: error.statusCode ?? 500),
+        message: null,
+      );
+    } on DioException catch (error) {
+      debugPrint('Zenora text edit failed: ${error.message}');
+      return (
+        appError: AppError(
+          'Failed to edit ZenoraChat message.',
+          code: error.response?.statusCode ?? 500,
+        ),
+        message: null,
+      );
+    } catch (error, stackTrace) {
+      debugPrint('Zenora text edit failed: $error');
+      debugPrint(stackTrace.toString());
+      return (
+        appError: AppError('Failed to edit ZenoraChat message.', code: 500),
+        message: null,
+      );
     }
   }
 
