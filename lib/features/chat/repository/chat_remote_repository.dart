@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:telware_cross_platform/core/models/app_error.dart';
@@ -14,6 +16,7 @@ import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 
 class ChatRemoteRepository {
   final Dio _dio;
+  final Map<String, Uint8List> _roomListAvatarCache = <String, Uint8List>{};
 
   ChatRemoteRepository({required Dio dio}) : _dio = dio;
 
@@ -34,9 +37,13 @@ class ChatRemoteRepository {
 
       final users = <String, UserModel>{};
       final rooms = <ChatModel>[];
+      final dmRoomRows = _asList(payload['dm_rooms']);
+      final dmRoomIds = dmRoomRows
+          .map((entry) => _asMap(entry)['id'].toString())
+          .toSet();
       final roomRows = <dynamic>[
         ..._asList(payload['rooms']),
-        ..._asList(payload['dm_rooms']),
+        ...dmRoomRows,
       ];
 
       for (final value in roomRows) {
@@ -45,9 +52,7 @@ class ChatRemoteRepository {
         if (id.isEmpty || id == '0') continue;
 
         final rawType = (row['type'] ?? '').toString().toLowerCase();
-        final isDm = _asList(payload['dm_rooms']).any(
-          (entry) => _asMap(entry)['id'].toString() == id,
-        );
+        final isDm = dmRoomIds.contains(id);
         final isSaved = rawType == 'saved';
         final chatType = isDm || isSaved
             ? ChatType.private
@@ -65,7 +70,6 @@ class ChatRemoteRepository {
               displayName: (row['contact_name'] ?? row['other_display_name'] ?? '').toString(),
               avatar: (row['avatar_url'] ?? row['other_avatar_path'] ?? '').toString(),
               isOnline: _asBool(row['is_online']),
-              lastSeenAt: (row['other_last_seen_at'] ?? '').toString(),
               client: client,
             );
           }
@@ -207,7 +211,6 @@ class ChatRemoteRepository {
     required String displayName,
     required String avatar,
     required bool isOnline,
-    String lastSeenAt = '',
     required ZenoraApiClient client,
   }) {
     final resolvedName = displayName.trim().isNotEmpty
@@ -222,7 +225,7 @@ class ChatRemoteRepository {
       email: '',
       photo: photo.isEmpty ? null : photo,
       status: isOnline ? 'online' : 'offline',
-      bio: lastSeenAt,
+      bio: '',
       maxFileSize: 0,
       automaticDownloadEnable: false,
       lastSeenPrivacy: '',
@@ -245,9 +248,18 @@ class ChatRemoteRepository {
     for (final chat in chats) {
       final url = chat.photo ?? '';
       if (url.isEmpty) continue;
+      final cachedBytes = _roomListAvatarCache[url];
+      if (cachedBytes != null) {
+        chat.photoBytes = cachedBytes;
+        continue;
+      }
       tasks.add(() async {
         try {
-          chat.photoBytes = await downloadImage(url);
+          final bytes = await downloadImage(url);
+          if (bytes != null) {
+            _roomListAvatarCache[url] = bytes;
+            chat.photoBytes = bytes;
+          }
         } catch (error) {
           debugPrint('Zenora chat avatar download failed: $error');
         }
@@ -257,9 +269,18 @@ class ChatRemoteRepository {
     for (final user in users) {
       final url = user.photo ?? '';
       if (url.isEmpty) continue;
+      final cachedBytes = _roomListAvatarCache[url];
+      if (cachedBytes != null) {
+        user.photoBytes = cachedBytes;
+        continue;
+      }
       tasks.add(() async {
         try {
-          user.photoBytes = await downloadImage(url);
+          final bytes = await downloadImage(url);
+          if (bytes != null) {
+            _roomListAvatarCache[url] = bytes;
+            user.photoBytes = bytes;
+          }
         } catch (error) {
           debugPrint('Zenora user avatar download failed: $error');
         }
