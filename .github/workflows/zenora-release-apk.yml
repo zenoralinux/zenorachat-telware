@@ -15,6 +15,7 @@ on:
       - fix/zenora-telware-animated-sticker-alpha-20261205
       - feat/zenora-telware-video-note-native-20261205
       - feat/zenora-telware-video-note-zenora-api-20261205
+      - feat/zenora-telware-video-note-telegram-parity-20261205
   workflow_dispatch:
 
 permissions:
