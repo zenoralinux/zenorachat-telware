@@ -17,7 +17,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: telware-android-release-${{ github.ref }}-${{ github.run_id }}
+  group: telware-android-release-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -157,7 +157,23 @@ jobs:
           APP_VERSION="${VERSION_RAW%%+*}"
           BUILD_NUMBER="$GITHUB_RUN_NUMBER"
 
-          flutter build apk --release --target-platform android-arm64 --split-per-abi --build-number "$BUILD_NUMBER" --verbose
+          BUILD_OK=0
+          for attempt in 1 2 3; do
+            echo "Android arm64 release build attempt $attempt/3"
+            if flutter build apk --release --target-platform android-arm64 --split-per-abi --build-number "$BUILD_NUMBER" --verbose; then
+              BUILD_OK=1
+              break
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              wait_seconds=$((attempt * 30))
+              echo "Build failed; waiting ${wait_seconds}s before retrying (transient Maven/Gradle throttling is possible)."
+              sleep "$wait_seconds"
+            fi
+          done
+          if [[ "$BUILD_OK" -ne 1 ]]; then
+            echo "Android arm64 release build failed after three attempts." >&2
+            exit 1
+          fi
 
           APK_SOURCE="build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
           test -s "$APK_SOURCE"
