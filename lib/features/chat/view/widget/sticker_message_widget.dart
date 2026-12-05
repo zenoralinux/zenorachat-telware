@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
+import 'package:video_player/video_player.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
+import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/download_widget.dart';
 
 class StickerMessageWidget extends StatefulWidget {
@@ -134,9 +136,13 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
   }
 
   Widget _buildSticker(String path) {
-    final normalizedPath = path.toLowerCase();
+    final extension = stickerExtensionFromPath(path);
 
-    if (normalizedPath.endsWith('.tgs')) {
+    if (extension == 'webm') {
+      return _StickerWebmPlayer(filePath: path);
+    }
+
+    if (extension == 'tgs') {
       return Lottie.file(
         File(path),
         width: 200,
@@ -146,7 +152,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
       );
     }
 
-    if (normalizedPath.endsWith('.json')) {
+    if (extension == 'json') {
       return Lottie.file(
         File(path),
         width: 200,
@@ -182,6 +188,132 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
     return ClipRRect(
       borderRadius: BorderRadius.circular(15),
       child: path == null ? _buildDownloadControl() : _buildSticker(path),
+    );
+  }
+}
+
+
+/// A silent, looping WebM renderer for Telegram-style animated stickers.
+/// FVP is registered as the Android video_player backend in main.dart; it
+/// preserves the VP8/VP9 alpha channel that Android's standard ExoPlayer
+/// texture path drops.
+class _StickerWebmPlayer extends StatefulWidget {
+  final String filePath;
+
+  const _StickerWebmPlayer({required this.filePath});
+
+  @override
+  State<_StickerWebmPlayer> createState() => _StickerWebmPlayerState();
+}
+
+class _StickerWebmPlayerState extends State<_StickerWebmPlayer> {
+  VideoPlayerController? _controller;
+  bool _isReady = false;
+  bool _hasError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialize();
+  }
+
+  @override
+  void didUpdateWidget(covariant _StickerWebmPlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.filePath != widget.filePath) {
+      _initialize();
+    }
+  }
+
+  Future<void> _initialize() async {
+    final previous = _controller;
+    _controller = null;
+    _isReady = false;
+    _hasError = false;
+    await previous?.dispose();
+
+    if (!mounted) return;
+
+    final next = VideoPlayerController.file(File(widget.filePath));
+    _controller = next;
+
+    try {
+      await next.initialize();
+      if (!mounted || !identical(_controller, next)) {
+        await next.dispose();
+        return;
+      }
+
+      await next.setLooping(true);
+      await next.setVolume(0);
+      await next.play();
+
+      if (!mounted || !identical(_controller, next)) {
+        await next.dispose();
+        return;
+      }
+
+      setState(() {
+        _isReady = true;
+      });
+    } catch (error) {
+      debugPrint('Animated WebM sticker initialization failed: $error');
+      if (mounted && identical(_controller, next)) {
+        setState(() {
+          _hasError = true;
+        });
+      }
+      await next.dispose();
+      if (identical(_controller, next)) {
+        _controller = null;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    final controller = _controller;
+    _controller = null;
+    if (controller != null) {
+      unawaited(controller.dispose());
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    if (_hasError) {
+      return const SizedBox(
+        width: 200,
+        height: 200,
+        child: Center(child: Icon(Icons.broken_image_outlined)),
+      );
+    }
+    if (!_isReady || controller == null || !controller.value.isInitialized) {
+      return const SizedBox(
+        width: 200,
+        height: 200,
+        child: Center(
+          child: SizedBox(
+            width: 28,
+            height: 28,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      );
+    }
+
+    final ratio = controller.value.aspectRatio;
+    return SizedBox(
+      width: 200,
+      height: 200,
+      child: Center(
+        child: AspectRatio(
+          aspectRatio: ratio.isFinite && ratio > 0 ? ratio : 1,
+          child: VideoPlayer(controller),
+        ),
+      ),
     );
   }
 }
