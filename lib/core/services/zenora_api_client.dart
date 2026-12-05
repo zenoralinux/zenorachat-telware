@@ -327,6 +327,59 @@ class ZenoraApiClient {
     return payload;
   }
 
+  /// Revokes the authenticated PHP session on the Zenora server.
+  /// The current session ID is resolved from the server, never inferred from
+  /// the PHPSESSID cookie (which is a different identifier).
+  Future<void> revokeCurrentSession() async {
+    var csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) {
+      final csrfResponse = await dio.get('csrf_token.php');
+      final csrfPayload = _asStringMap(csrfResponse.data);
+      csrf = (csrfPayload['csrf'] ?? '').toString();
+      if (csrfPayload['ok'] != true || csrf.isEmpty) {
+        throw ZenoraApiException(
+          (csrfPayload['error'] ?? 'CSRF_TOKEN_UNAVAILABLE').toString(),
+          csrfResponse.statusCode ?? 401,
+        );
+      }
+      await _saveCsrf(csrf);
+    }
+
+    final sessionsResponse = await dio.get('active_sessions_list.php');
+    final sessionsPayload = _asStringMap(sessionsResponse.data);
+    if (sessionsPayload['ok'] != true) {
+      throw ZenoraApiException(
+        (sessionsPayload['error'] ?? 'ACTIVE_SESSIONS_LIST_FAILED').toString(),
+        sessionsResponse.statusCode ?? 502,
+      );
+    }
+
+    final sessionId = int.tryParse(
+          (sessionsPayload['current_session_id'] ?? '').toString(),
+        ) ??
+        0;
+    if (sessionId <= 0) {
+      throw const ZenoraApiException('CURRENT_SESSION_NOT_FOUND', 401);
+    }
+
+    final revokeResponse = await dio.post(
+      'active_session_revoke.php',
+      data: FormData.fromMap({'session_id': sessionId}),
+      options: Options(
+        headers: {'X-CSRF-Token': csrf},
+        contentType: Headers.multipartFormDataContentType,
+      ),
+    );
+    final revokePayload = _asStringMap(revokeResponse.data);
+    if (revokePayload['ok'] != true ||
+        revokePayload['current_revoked'] != true) {
+      throw ZenoraApiException(
+        (revokePayload['error'] ?? 'SESSION_REVOKE_FAILED').toString(),
+        revokeResponse.statusCode ?? 502,
+      );
+    }
+  }
+
   Future<void> clearSession() async {
     _cookies = <String, String>{};
     _cookiesLoaded = true;
