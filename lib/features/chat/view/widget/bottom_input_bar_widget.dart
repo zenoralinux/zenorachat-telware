@@ -72,10 +72,12 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   bool _isVideoNoteMode = false;
   bool _isVideoNoteLocked = false;
   bool _isStartingVideoNote = false;
+  bool _videoNoteFingerReleased = false;
   Timer? _videoNoteTimer;
   int _videoNoteElapsedSeconds = 0;
 
-  bool get _isVideoNoteCaptureActive => _videoNoteRecorder.isRecording;
+  bool get _isVideoNoteCaptureActive =>
+      _videoNoteRecorder.isRecording || _isStartingVideoNote;
 
   Future<void> _toggleVideoNoteMode() async {
     if (widget.notAllowedToSend || _videoNoteRecorder.isRecording ||
@@ -94,7 +96,11 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         _videoNoteRecorder.isRecording || _isStartingVideoNote) {
       return;
     }
-    setState(() => _isStartingVideoNote = true);
+    _videoNoteFingerReleased = false;
+    setState(() {
+      _isStartingVideoNote = true;
+      _isVideoNoteLocked = false;
+    });
     try {
       await _videoNoteRecorder.startRecording();
       if (!mounted) {
@@ -104,7 +110,6 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       _videoNoteTimer?.cancel();
       setState(() {
         _isStartingVideoNote = false;
-        _isVideoNoteLocked = false;
         _videoNoteElapsedSeconds = 0;
       });
       _videoNoteTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -113,6 +118,11 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           _videoNoteElapsedSeconds = _videoNoteRecorder.elapsed.inSeconds;
         });
       });
+      // Camera initialization can take longer than the platform long-press
+      // callback. Honour a finger release that happened while it initialized.
+      if (_videoNoteFingerReleased && !_isVideoNoteLocked) {
+        unawaited(_stopAndSendVideoNote());
+      }
     } catch (error) {
       if (mounted) {
         setState(() {
@@ -221,9 +231,11 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                 ],
               ),
               Text(
-                _isVideoNoteLocked
-                    ? 'Video Note recording locked'
-                    : 'Swipe up to lock • release to send',
+                _isStartingVideoNote
+                    ? 'Opening camera…'
+                    : _isVideoNoteLocked
+                        ? 'Video Note recording locked'
+                        : 'Swipe up to lock • release to send',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -431,6 +443,10 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     if (widget.notAllowedToSend) return;
 
     if (_isVideoNoteMode) {
+      if (_isStartingVideoNote) {
+        _videoNoteFingerReleased = true;
+        return;
+      }
       if (_isVideoNoteLocked || !_videoNoteRecorder.isRecording) return;
       await _stopAndSendVideoNote();
       return;
@@ -451,8 +467,9 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   void _onLongPressMoveUpdate(LongPressMoveUpdateDetails details) {
     if (widget.notAllowedToSend) return;
 
-    if (_isVideoNoteMode && _videoNoteRecorder.isRecording) {
-      if (details.localPosition.dx.abs() > _cancelThreshold) {
+    if (_isVideoNoteMode) {
+      if (_videoNoteRecorder.isRecording &&
+          details.localPosition.dx.abs() > _cancelThreshold) {
         unawaited(_cancelVideoNoteRecording());
         return;
       }
