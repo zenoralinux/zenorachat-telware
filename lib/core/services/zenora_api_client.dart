@@ -387,7 +387,9 @@ class ZenoraApiClient {
 
       var uploadedBytes = 0;
       for (var index = 0; index < chunkCount; index++) {
-        cancelToken?.throwIfCancellationRequested();
+        if (cancelToken?.isCancelled == true) {
+          throw StateError('Video Note upload cancelled.');
+        }
         final start = index * chunkSize;
         final chunkLength = math.min(chunkSize, fileSize - start).toInt();
         if (chunkLength <= 0) {
