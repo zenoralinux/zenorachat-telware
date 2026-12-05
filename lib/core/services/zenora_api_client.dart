@@ -478,6 +478,19 @@ class ZenoraApiClient {
           sendResponse.statusCode ?? 502,
         );
       }
+      try {
+        await dio.post(
+          'upload_chunk.php',
+          data: FormData.fromMap(<String, dynamic>{
+            'op': 'consume',
+            'token': uploadToken,
+          }),
+          options: csrfFormOptions(),
+        );
+      } catch (_) {
+        // A successful message must not be reported as failed because staging
+        // metadata cleanup could not be completed.
+      }
       return sendPayload;
     } catch (error) {
       // The server only deletes a finished upload when it has no message
