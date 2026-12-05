@@ -59,7 +59,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   }
 
   Future<void> _refreshPage() async {
-    await ref.read(usersViewModelProvider.notifier).fetchContacts();
+    await Future.wait<void>([
+      ref.read(usersViewModelProvider.notifier).fetchContacts(),
+      ref.read(chattingControllerProvider).getUserChats(),
+    ]);
   }
 
   @override
