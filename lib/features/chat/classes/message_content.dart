@@ -196,13 +196,31 @@ class ImageContent extends MessageContent {
   }
 }
 
-// For Video Messages
+// For Video Messages and Telegram-style circular Video Notes.
 @HiveType(typeId: 19)
 class VideoContent extends MessageContent {
   @HiveField(3)
   final int? duration;
+  // Appended fields preserve compatibility with previously cached Hive records.
+  @HiveField(4)
+  final bool isVideoNote;
+  @HiveField(5)
+  final String? thumbnailUrl;
+  @HiveField(6)
+  final String? downloadUrl;
+  @HiveField(7)
+  final String? caption;
 
-  VideoContent({super.mediaUrl, this.duration, super.fileName, super.filePath});
+  VideoContent({
+    super.mediaUrl,
+    this.duration,
+    super.fileName,
+    super.filePath,
+    this.isVideoNote = false,
+    this.thumbnailUrl,
+    this.downloadUrl,
+    this.caption,
+  });
 
   @override
   Map<String, dynamic> toJson() => {
@@ -210,6 +228,10 @@ class VideoContent extends MessageContent {
         'duration': duration,
         'filePath': super.filePath,
         'fileName': super.fileName,
+        'isVideoNote': isVideoNote,
+        'thumbnailUrl': thumbnailUrl,
+        'downloadUrl': downloadUrl,
+        'caption': caption,
       };
 
   @override
@@ -218,18 +240,26 @@ class VideoContent extends MessageContent {
     int? duration,
     String? filePath,
     String? fileName,
+    bool? isVideoNote,
+    String? thumbnailUrl,
+    String? downloadUrl,
+    String? caption,
   }) {
     return VideoContent(
       mediaUrl: videoUrl ?? super.mediaUrl,
       duration: duration ?? this.duration,
       filePath: filePath ?? super.filePath,
       fileName: fileName ?? super.fileName,
+      isVideoNote: isVideoNote ?? this.isVideoNote,
+      thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
+      downloadUrl: downloadUrl ?? this.downloadUrl,
+      caption: caption ?? this.caption,
     );
   }
 
   @override
   String getContent() {
-    return fileName ?? '';
+    return caption?.isNotEmpty == true ? caption! : (fileName ?? '');
   }
 
   @override
