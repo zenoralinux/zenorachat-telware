@@ -330,6 +330,39 @@ class ZenoraApiClient {
   /// Revokes the authenticated PHP session on the Zenora server.
   /// The current session ID is resolved from the server, never inferred from
   /// the PHPSESSID cookie (which is a different identifier).
+  /// Revokes every other active Zenora session for the signed-in account.
+  Future<void> revokeOtherSessions() async {
+    var csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) {
+      final csrfResponse = await dio.get('csrf_token.php');
+      final csrfPayload = _asStringMap(csrfResponse.data);
+      csrf = (csrfPayload['csrf'] ?? '').toString();
+      if (csrfPayload['ok'] != true || csrf.isEmpty) {
+        throw ZenoraApiException(
+          (csrfPayload['error'] ?? 'CSRF_TOKEN_UNAVAILABLE').toString(),
+          csrfResponse.statusCode ?? 401,
+        );
+      }
+      await _saveCsrf(csrf);
+    }
+
+    final response = await dio.post(
+      'active_sessions_revoke_others.php',
+      data: FormData.fromMap(<String, dynamic>{}),
+      options: Options(
+        headers: {'X-CSRF-Token': csrf},
+        contentType: Headers.multipartFormDataContentType,
+      ),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'OTHER_SESSIONS_REVOKE_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+  }
+
   Future<void> revokeCurrentSession() async {
     var csrf = await _getSavedCsrf();
     if (csrf.isEmpty) {
