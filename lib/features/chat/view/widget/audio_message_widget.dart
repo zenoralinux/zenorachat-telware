@@ -1,8 +1,8 @@
 import 'dart:async';
+
 import 'package:audio_waveforms/audio_waveforms.dart';
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
-import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/download_widget.dart';
@@ -36,21 +36,31 @@ class AudioMessageWidget extends StatefulWidget {
 
 class AudioMessageWidgetState extends State<AudioMessageWidget>
     with TickerProviderStateMixin {
-  late PlayerController playerController;
+  late final PlayerController playerController;
+  late final AnimationController controller;
+
   bool isPlaying = false;
-  late AnimationController controller;
-  final progressStep = 0.15;
+  bool _isPrepared = false;
+  bool _isPreparing = false;
+  bool _isStarting = false;
+  bool _playWhenPrepared = false;
+  bool _hasPreparationError = false;
+
+  final double progressStep = 0.15;
   int durationCounter = -1;
   int currentDuration = 0;
+  int _loadGeneration = 0;
+
+  Future<void> _preparationQueue = Future<void>.value();
   StreamSubscription<int>? _durationSubscription;
   StreamSubscription<void>? _completionSubscription;
-  bool _isPrepared = false;
 
   @override
   void initState() {
     super.initState();
     playerController = PlayerController();
     controller = AnimationController(vsync: this);
+
     _durationSubscription =
         playerController.onCurrentDurationChanged.listen((durationMs) {
       if (!mounted) return;
@@ -59,27 +69,24 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
         setState(() => durationCounter = seconds);
       }
     });
+
     controller.addStatusListener((status) {
       if (status == AnimationStatus.completed) {
         controller.stop();
       }
     });
-    _completionSubscription = playerController.onCompletion.listen((_) async {
-      await playerController.seekTo(0);
-      if (mounted) {
-        durationCounter = -1;
-        setState(() {
-          isPlaying = false;
-          controller.animateTo(controller.value - progressStep,
-              duration: const Duration(milliseconds: 300));
-        });
-      }
+
+    _completionSubscription = playerController.onCompletion.listen((_) {
+      _handlePlaybackCompleted();
     });
-    loadAudioFile();
+
+    unawaited(loadAudioFile());
   }
 
   @override
   void dispose() {
+    // Invalidate any outstanding preparation before releasing native resources.
+    _loadGeneration++;
     _durationSubscription?.cancel();
     _completionSubscription?.cancel();
     controller.dispose();
@@ -93,61 +100,187 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
     if (oldWidget.filePath != widget.filePath ||
         oldWidget.url != widget.url ||
         oldWidget.fileName != widget.fileName) {
-      loadAudioFile();
+      unawaited(loadAudioFile());
     }
   }
 
-  Future<void> loadAudioFile() async {
-    final path = widget.filePath;
-    if (path == null || !doesFileExistSync(path)) {
+  Future<void> loadAudioFile() {
+    final generation = ++_loadGeneration;
+    final path = (widget.filePath ?? '').trim();
+
+    if (path.isEmpty || !doesFileExistSync(path)) {
       _isPrepared = false;
+      _isPreparing = false;
+      _isStarting = false;
+      _playWhenPrepared = false;
+      _hasPreparationError = false;
+      isPlaying = false;
       currentDuration = widget.duration ?? 0;
       durationCounter = -1;
       if (mounted) setState(() {});
-      return;
+      return Future<void>.value();
     }
+
+    _isPrepared = false;
+    _isPreparing = true;
+    _isStarting = false;
+    _hasPreparationError = false;
+    isPlaying = false;
+    durationCounter = -1;
+    if (mounted) setState(() {});
+
+    // PlayerController is a single native player. Serialize preparations so a
+    // stale path cannot finish after and overwrite a newer message's source.
+    final preparation =
+        _preparationQueue.then((_) => _prepareAudioFile(path, generation));
+    _preparationQueue = preparation.catchError((Object error) {
+      debugPrint('Queued audio preparation failed: $error');
+    });
+    return preparation;
+  }
+
+  Future<void> _prepareAudioFile(String path, int generation) async {
+    if (generation != _loadGeneration) return;
+
     try {
-      _isPrepared = false;
-      await playerController.preparePlayer(
-        path: path,
-        shouldExtractWaveform: true,
-        noOfSamples: 500,
-        volume: 1.0,
-      );
-      final extractedDurationMs =
-          await playerController.getDuration(DurationType.max);
+      try {
+        await playerController.preparePlayer(
+          path: path,
+          shouldExtractWaveform: true,
+          noOfSamples: 500,
+          volume: 1.0,
+        );
+      } catch (waveformError) {
+        // Waveform extraction is optional. Retry player setup without it so a
+        // decoder/extractor failure does not make an otherwise playable file
+        // permanently silent.
+        debugPrint('Audio waveform extraction failed; retrying playback setup: $waveformError');
+        if (generation != _loadGeneration) return;
+        await playerController.preparePlayer(
+          path: path,
+          shouldExtractWaveform: false,
+          volume: 1.0,
+        );
+      }
+
+      if (generation != _loadGeneration) return;
+
+      var extractedDurationMs = -1;
+      try {
+        extractedDurationMs =
+            await playerController.getDuration(DurationType.max);
+      } catch (durationError) {
+        debugPrint('Audio duration lookup failed: $durationError');
+      }
+
+      if (generation != _loadGeneration || !mounted) return;
+
       currentDuration = widget.duration != null && widget.duration! > 0
           ? widget.duration!
           : (extractedDurationMs > 0 ? extractedDurationMs ~/ 1000 : 0);
       durationCounter = -1;
       _isPrepared = true;
-      if (mounted) setState(() {});
-    } catch (error) {
+      _isPreparing = false;
+      _hasPreparationError = false;
+
+      final shouldStartAfterPreparation = _playWhenPrepared;
+      _playWhenPrepared = false;
+      setState(() {});
+
+      // A tap received while the file was being prepared is not discarded.
+      if (shouldStartAfterPreparation) {
+        await _startOrStopPlaying();
+      }
+    } catch (error, stackTrace) {
+      if (generation != _loadGeneration) return;
       _isPrepared = false;
+      _isPreparing = false;
+      _isStarting = false;
+      _playWhenPrepared = false;
+      _hasPreparationError = true;
+      isPlaying = false;
       debugPrint('Audio preparation failed: $error');
-      if (mounted) setState(() {});
+      debugPrint(stackTrace.toString());
+      if (mounted) {
+        setState(() {});
+        showToastMessage('Unable to prepare this audio. Tap to retry.');
+      }
     }
   }
 
-  void _startOrStopPlaying() async {
+  Future<void> _handlePlaybackCompleted() async {
+    try {
+      await playerController.seekTo(0);
+    } catch (error) {
+      debugPrint('Audio rewind after completion failed: $error');
+    }
+    if (!mounted) return;
+
+    durationCounter = -1;
+    isPlaying = false;
+    _isStarting = false;
+    final target = (controller.value - progressStep).clamp(0.0, 1.0).toDouble();
+    controller.animateTo(
+      target,
+      duration: const Duration(milliseconds: 300),
+    );
+    setState(() {});
+  }
+
+  Future<void> _startOrStopPlaying() async {
+    if (!mounted || _isStarting) return;
+
     try {
       if (isPlaying) {
         await playerController.pausePlayer();
-        controller.animateTo(controller.value - progressStep,
-            duration: const Duration(milliseconds: 300));
+        if (!mounted) return;
         isPlaying = false;
-      } else {
-        if (!_isPrepared) return;
-        if (durationCounter < 0) durationCounter = 0;
-        await playerController.setFinishMode(finishMode: FinishMode.pause);
-        await playerController.startPlayer();
-        controller.animateTo(controller.value + progressStep,
-            duration: const Duration(milliseconds: 300));
-        isPlaying = true;
+        final target =
+            (controller.value - progressStep).clamp(0.0, 1.0).toDouble();
+        controller.animateTo(
+          target,
+          duration: const Duration(milliseconds: 300),
+        );
+        setState(() {});
+        return;
       }
+
+      if (_isPreparing) {
+        _playWhenPrepared = true;
+        return;
+      }
+
+      final path = (widget.filePath ?? '').trim();
+      if (!_isPrepared || path.isEmpty || !doesFileExistSync(path)) {
+        _playWhenPrepared = true;
+        await loadAudioFile();
+        return;
+      }
+
+      _isStarting = true;
       setState(() {});
-    } catch (e) {
-      debugPrint(e.toString());
+      await playerController.setFinishMode(finishMode: FinishMode.pause);
+      await playerController.startPlayer();
+
+      if (!mounted) return;
+      _isStarting = false;
+      isPlaying = true;
+      if (durationCounter < 0) durationCounter = 0;
+      final target =
+          (controller.value + progressStep).clamp(0.0, 1.0).toDouble();
+      controller.animateTo(
+        target,
+        duration: const Duration(milliseconds: 300),
+      );
+      setState(() {});
+    } catch (error, stackTrace) {
+      debugPrint('Audio playback failed: $error');
+      debugPrint(stackTrace.toString());
+      if (!mounted) return;
+      _isStarting = false;
+      isPlaying = false;
+      setState(() {});
+      showToastMessage('Could not play this audio. Tap to retry.');
     }
   }
 
@@ -163,7 +296,6 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
 
   Widget audioWaveform(BuildContext context) {
     return AudioFileWaveforms(
-      key: GlobalKeyCategoryManager.addKey('audioWaveform'),
       size: Size(200.0, widget.isMessage ? 30 : 40.0),
       playerController: playerController,
       enableSeekGesture: true,
@@ -212,7 +344,7 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
                   : currentDuration),
               style: TextStyle(
                 color: Palette.primaryText,
-                fontSize: widget.isMessage ? 13 : 13,
+                fontSize: 13,
                 fontWeight: FontWeight.w400,
               ),
             ),
@@ -233,8 +365,43 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
     );
   }
 
+  Widget _buildPlaybackAction() {
+    if (_isPreparing || _isStarting) {
+      return const SizedBox(
+        width: 23,
+        height: 23,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          valueColor: AlwaysStoppedAnimation<Color>(Palette.primary),
+        ),
+      );
+    }
+
+    if (_hasPreparationError) {
+      return const Icon(
+        Icons.refresh_rounded,
+        size: 23,
+        color: Palette.primary,
+      );
+    }
+
+    return Lottie.asset(
+      "assets/json/play_pause${widget.isMessage ? '_message' : ''}.json",
+      controller: controller,
+      onLoaded: (composition) {
+        controller.duration = composition.duration;
+      },
+      width: widget.isMessage ? 23 : 20,
+      height: widget.isMessage ? 23 : 20,
+      decoder: LottieComposition.decodeGZip,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final filePath = (widget.filePath ?? '').trim();
+    final hasLocalFile = filePath.isNotEmpty && doesFileExistSync(filePath);
+
     return SizedBox(
       child: Row(
         children: [
@@ -248,16 +415,14 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
             ),
             decoration: BoxDecoration(
               color: widget.isMessage ? Colors.white : Palette.accent,
-              // Set the background color
               borderRadius: getBorderRadius(
                 topLeft: true,
                 bottomLeft: true,
                 topRight: widget.isMessage,
                 bottomRight: widget.isMessage,
-              ), // Set border radius
+              ),
             ),
-            child: widget.filePath == null ||
-                    !doesFileExistSync(widget.filePath!)
+            child: !hasLocalFile
                 ? DownloadWidget(
                     onTap: widget.onDownloadTap,
                     url: widget.url,
@@ -277,21 +442,8 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
                 : Align(
                     alignment: Alignment.center,
                     child: GestureDetector(
-                      key:
-                          GlobalKeyCategoryManager.addKey('audioMessageToggle'),
-                      onTap: () {
-                        _startOrStopPlaying();
-                      },
-                      child: Lottie.asset(
-                        "assets/json/play_pause${widget.isMessage ? '_message' : ''}.json",
-                        controller: controller,
-                        onLoaded: (composition) {
-                          controller.duration = composition.duration;
-                        },
-                        width: widget.isMessage ? 23 : 20,
-                        height: widget.isMessage ? 23 : 20,
-                        decoder: LottieComposition.decodeGZip,
-                      ),
+                      onTap: _startOrStopPlaying,
+                      child: _buildPlaybackAction(),
                     ),
                   ),
           ),

@@ -11,6 +11,8 @@ on:
       - fix/zenora-telware-sticker-render-sync-20261205
       - fix/zenora-telware-animated-sticker-alpha-20261205
       - feat/zenora-telware-video-note-native-20261205
+      - feat/zenora-telware-voice-message-api-20261206
+      - fix/zenora-telware-voice-playback-after-download-20261206
   pull_request:
     branches:
       - develop
@@ -65,3 +67,6 @@ jobs:
           lib/features/chat/view/widget/download_widget.dart
           lib/features/chat/view/widget/sticker_message_widget.dart
           lib/features/chat/view/widget/chat_messages_list.dart
+          lib/features/chat/view/widget/audio_message_widget.dart
+          lib/features/chat/view_model/chats_view_model.dart
+          lib/features/chat/repository/chat_remote_repository.dart

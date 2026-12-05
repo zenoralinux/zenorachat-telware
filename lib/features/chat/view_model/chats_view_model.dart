@@ -476,23 +476,34 @@ class ChatsViewModel extends _$ChatsViewModel {
   void updateMessageFilePath(
       String chatId, String messageLocalId, String filePath) {
     final chatIndex = getChatIndex(chatId);
-    final chat = state[chatIndex];
-    // Find the msg with the specified ID
-    final msgIndex = chat.messages.indexWhere(
-        (msg) => msg.localId == messageLocalId || msg.id == messageLocalId);
-
-    if (msgIndex != -1) {
-      final MessageModel message = chat.messages[msgIndex];
-
-      debugPrint("Updating the file path to $filePath");
-      final updatedMessage = updateMessageIfFileMissing(message, filePath);
-
-      chat.messages[msgIndex] =
-          chat.messages[msgIndex].copyWith(content: updatedMessage.content);
-      debugPrint(
-          "hmmmmmm  ${chat.messages[msgIndex].content?.toJson()["filePath"]}");
-      state = List.from(state); // Update the state to trigger a rebuild
+    if (chatIndex < 0 ||
+        chatIndex >= state.length ||
+        messageLocalId.trim().isEmpty ||
+        filePath.trim().isEmpty) {
+      debugPrint('Skipping media path update: chat/message/path is invalid.');
+      return;
     }
+
+    final chat = state[chatIndex];
+    final msgIndex = chat.messages.indexWhere(
+      (msg) => msg.localId == messageLocalId || msg.id == messageLocalId,
+    );
+    if (msgIndex < 0) {
+      debugPrint('Downloaded media does not match a message in chat $chatId.');
+      return;
+    }
+
+    final updatedMessage =
+        updateMessageIfFileMissing(chat.messages[msgIndex], filePath);
+    final updatedMessages = List<MessageModel>.from(chat.messages);
+    updatedMessages[msgIndex] =
+        updatedMessages[msgIndex].copyWith(content: updatedMessage.content);
+
+    final updatedChats = List<ChatModel>.from(state);
+    updatedChats[chatIndex] = chat.copyWith(messages: updatedMessages);
+    state = updatedChats;
+
+    debugPrint('Stored downloaded media path for message $messageLocalId.');
   }
 
   void muteChat(String chatId, int muteUntilSeconds) {

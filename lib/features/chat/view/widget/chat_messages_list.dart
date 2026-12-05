@@ -184,8 +184,10 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
     ref
         .read(chattingControllerProvider)
         .editMessageFilePath(chatId, messageId, filePath);
-    List<MessageModel> messages =
-        ref.watch(chatProvider(chatId))?.messages ?? [];
-    widget.updateChatMessages(messages);
+    // This callback runs outside build; read the provider's latest value
+    // instead of calling watch from an event callback.
+    final latestMessages = ref.read(chatProvider(chatId))?.messages ??
+        const <MessageModel>[];
+    widget.updateChatMessages(List<MessageModel>.of(latestMessages));
   }
 }
