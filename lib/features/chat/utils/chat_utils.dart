@@ -122,7 +122,7 @@ Future<String?> _downloadAndCacheVideoNoteFile(
   if (uri == null || !uri.hasScheme) return null;
 
   final supportDirectory = await getApplicationSupportDirectory();
-  final cacheDirectory = Directory(supportDirectory.path + '/zenora-video-notes');
+  final cacheDirectory = Directory('${supportDirectory.path}/zenora-video-notes');
   await cacheDirectory.create(recursive: true);
 
   final original = (originalFileName ?? '').trim();
@@ -134,17 +134,16 @@ Future<String?> _downloadAndCacheVideoNoteFile(
   };
   final extension =
       supportedExtensions.contains(rawExtension) ? rawExtension : '.mp4';
-  final cacheKey = _videoNoteCacheHash(url + '|' + original).toRadixString(16);
+  final cacheKey = _videoNoteCacheHash('$url|$original').toRadixString(16);
   final destination = File(
-    cacheDirectory.path + '/video_note_' + cacheKey + extension,
+    '${cacheDirectory.path}/video_note_${cacheKey}${extension}',
   );
   if (await destination.exists() && await destination.length() > 0) {
     return destination.path;
   }
 
   final temporary = File(
-    destination.path + '.' +
-        DateTime.now().microsecondsSinceEpoch.toString() + '.part',
+    '${destination.path}.${DateTime.now().microsecondsSinceEpoch}.part',
   );
   try {
     final response = await ZenoraApiClient.instance.downloadProtectedFile(
