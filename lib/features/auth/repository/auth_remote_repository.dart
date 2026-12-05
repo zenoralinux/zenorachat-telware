@@ -207,6 +207,26 @@ class AuthRemoteRepository {
     }
   }
 
+  Future<AppError?> revokeCurrentSession() async {
+    try {
+      await ZenoraApiClient.instance.revokeCurrentSession();
+      return null;
+    } on ZenoraApiException catch (error) {
+      return AppError(error.message, code: error.statusCode);
+    } on DioException catch (error) {
+      final code = error.response?.statusCode;
+      final data = error.response?.data;
+      final errorCode = data is Map ? (data['error'] ?? '').toString() : '';
+      final message = errorCode == 'ACTIVE_SESSIONS_DISABLED'
+          ? 'Server-side session revocation is disabled; the local session will still be cleared.'
+          : 'Could not revoke the ZenoraChat session on the server.';
+      return AppError(message, code: code);
+    } catch (error) {
+      debugPrint('Zenora logout failed: $error');
+      return AppError('Could not revoke the ZenoraChat session.');
+    }
+  }
+
   Future<AppError?> logOut(
       {required String token, required String route}) async {
     try {
