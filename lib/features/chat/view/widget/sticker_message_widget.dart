@@ -27,7 +27,6 @@ class StickerMessageWidget extends StatefulWidget {
 class _StickerMessageWidgetState extends State<StickerMessageWidget> {
   String? _filePath;
   bool _isDownloading = false;
-  bool _downloadFailed = false;
 
   String? _existingPath(String? path) {
     if (path == null || path.isEmpty) return null;
@@ -48,7 +47,6 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.filePath != widget.filePath || oldWidget.url != widget.url) {
       _filePath = _existingPath(widget.filePath);
-      _downloadFailed = false;
       if (_filePath == null && widget.url?.isNotEmpty == true) {
         _scheduleAutomaticDownload();
       }
@@ -68,7 +66,6 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
 
     setState(() {
       _isDownloading = true;
-      _downloadFailed = false;
     });
 
     try {
@@ -87,7 +84,6 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
       } else {
         setState(() {
           _isDownloading = false;
-          _downloadFailed = true;
         });
       }
     } catch (error) {
@@ -95,7 +91,6 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
       if (mounted) {
         setState(() {
           _isDownloading = false;
-          _downloadFailed = true;
         });
       }
     }
@@ -125,8 +120,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
             if (path != null && File(path).existsSync()) {
               setState(() {
                 _filePath = path;
-                _downloadFailed = false;
-              });
+                    });
             }
             widget.onDownloadTap(path);
           },
