@@ -6,6 +6,7 @@ import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/download_widget.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 
 import '../../utils/chat_utils.dart';
 
@@ -41,21 +42,29 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
   final progressStep = 0.15;
   int durationCounter = -1;
   int currentDuration = 0;
-  Timer? _timer;
-  List<double> waveformData = [];
+  StreamSubscription<int>? _durationSubscription;
+  StreamSubscription<void>? _completionSubscription;
+  bool _isPrepared = false;
 
   @override
   void initState() {
     super.initState();
     playerController = PlayerController();
-    loadDummyWaveform();
     controller = AnimationController(vsync: this);
+    _durationSubscription =
+        playerController.onCurrentDurationChanged.listen((durationMs) {
+      if (!mounted) return;
+      final seconds = (durationMs ~/ 1000).clamp(0, currentDuration);
+      if (durationCounter != seconds) {
+        setState(() => durationCounter = seconds);
+      }
+    });
     controller.addStatusListener((status) {
       if (status == AnimationStatus.completed) {
         controller.stop();
       }
     });
-    playerController.onCompletion.listen((_) async {
+    _completionSubscription = playerController.onCompletion.listen((_) async {
       await playerController.seekTo(0);
       if (mounted) {
         durationCounter = -1;
@@ -71,9 +80,10 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
 
   @override
   void dispose() {
+    _durationSubscription?.cancel();
+    _completionSubscription?.cancel();
     controller.dispose();
     playerController.dispose();
-    _timer?.cancel();
     super.dispose();
   }
 
@@ -87,38 +97,36 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
     }
   }
 
-  void startTimer() {
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (isPlaying) {
-        if (durationCounter < currentDuration) {
-          durationCounter++;
-          setState(() {});
-        } else {
-          timer.cancel();
-        }
-      }
-    });
-  }
-
   Future<void> loadAudioFile() async {
-    debugPrint('Loading audio file: test');
-    if (widget.filePath == null || !doesFileExistSync(widget.filePath!)) {
+    final path = widget.filePath;
+    if (path == null || !doesFileExistSync(path)) {
+      _isPrepared = false;
+      currentDuration = widget.duration ?? 0;
+      durationCounter = -1;
+      if (mounted) setState(() {});
       return;
     }
-    debugPrint('Loading audio file: ${widget.filePath}');
-    await playerController.preparePlayer(
-      path: widget.filePath!,
-      shouldExtractWaveform: false,
-      noOfSamples: 500,
-      volume: 1.0,
-    );
-    currentDuration = widget.duration ??
-        await playerController.getDuration(DurationType.max) ~/ 1000;
-
-    if (currentDuration < 0) {
-      currentDuration = 0;
+    try {
+      _isPrepared = false;
+      await playerController.preparePlayer(
+        path: path,
+        shouldExtractWaveform: true,
+        noOfSamples: 500,
+        volume: 1.0,
+      );
+      final extractedDurationMs =
+          await playerController.getDuration(DurationType.max);
+      currentDuration = widget.duration != null && widget.duration! > 0
+          ? widget.duration!
+          : (extractedDurationMs > 0 ? extractedDurationMs ~/ 1000 : 0);
+      durationCounter = -1;
+      _isPrepared = true;
+      if (mounted) setState(() {});
+    } catch (error) {
+      _isPrepared = false;
+      debugPrint('Audio preparation failed: $error');
+      if (mounted) setState(() {});
     }
-    setState(() {});
   }
 
   void _startOrStopPlaying() async {
@@ -129,10 +137,8 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
             duration: const Duration(milliseconds: 300));
         isPlaying = false;
       } else {
-        if (durationCounter == -1) {
-          durationCounter = 0;
-          startTimer();
-        }
+        if (!_isPrepared) return;
+        if (durationCounter < 0) durationCounter = 0;
         await playerController.setFinishMode(finishMode: FinishMode.pause);
         await playerController.startPlayer();
         controller.animateTo(controller.value + progressStep,
@@ -143,11 +149,6 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
     } catch (e) {
       debugPrint(e.toString());
     }
-  }
-
-  void loadDummyWaveform() {
-    waveformData = generateDummyWaveform(500); // Example for 500 samples
-    setState(() {});
   }
 
   BorderRadiusGeometry getBorderRadius(
@@ -181,7 +182,6 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
         borderRadius: BorderRadius.circular(0),
         color: widget.isMessage ? Colors.transparent : Palette.accent,
       ),
-      waveformData: waveformData,
     );
   }
 
@@ -262,6 +262,17 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
                     onTap: widget.onDownloadTap,
                     url: widget.url,
                     fileName: widget.fileName,
+                    downloadWithProgress: (url, fileName, onProgress) {
+                      final mediaUrl = (url ?? '').trim();
+                      if (!mediaUrl.contains('/api/media_download.php')) {
+                        return Future<String?>.value(null);
+                      }
+                      return ZenoraApiClient.instance.downloadProtectedMedia(
+                        url: mediaUrl,
+                        fileName: fileName,
+                        onReceiveProgress: onProgress,
+                      );
+                    },
                   )
                 : Align(
                     alignment: Alignment.center,

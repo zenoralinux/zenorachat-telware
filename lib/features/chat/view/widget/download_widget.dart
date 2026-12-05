@@ -11,6 +11,7 @@ class DownloadWidget extends StatefulWidget {
   final String? fileName;
   final Color? color;
   final Future<String?> Function(String?, String?)? downloadOverride;
+  final Future<String?> Function(String?, String?, void Function(int, int)? onProgress)? downloadWithProgress;
 
   const DownloadWidget({
     super.key,
@@ -19,6 +20,7 @@ class DownloadWidget extends StatefulWidget {
     this.color = Colors.transparent,
     this.fileName,
     this.downloadOverride,
+    this.downloadWithProgress,
   });
 
   @override
@@ -27,6 +29,7 @@ class DownloadWidget extends StatefulWidget {
 
 class DownloadWidgetState extends State<DownloadWidget> {
   bool _isDownloading = false;
+  double? _downloadProgress;
   @override
   void initState() {
     super.initState();
@@ -47,15 +50,32 @@ class DownloadWidgetState extends State<DownloadWidget> {
 
     setState(() => _isDownloading = true);
     try {
-      final downloader = widget.downloadOverride ?? downloadAndSaveFile;
-      final filePath = await downloader(widget.url, widget.fileName);
+      final progressDownloader = widget.downloadWithProgress;
+      final isProtectedZenoraMedia =
+          (widget.url ?? '').contains('/api/media_download.php');
+      final filePath = progressDownloader != null && isProtectedZenoraMedia
+          ? await progressDownloader(widget.url, widget.fileName, (received, total) {
+              if (!mounted) return;
+              setState(() {
+                _downloadProgress = total > 0
+                    ? (received / total).clamp(0.0, 1.0)
+                    : null;
+              });
+            })
+          : await (widget.downloadOverride ?? downloadAndSaveFile)(
+              widget.url, widget.fileName);
       if (!mounted) return;
       widget.onTap(filePath);
     } catch (error) {
       debugPrint('Media download failed: $error');
       if (mounted) showToastMessage('Download failed. Tap to retry.');
     } finally {
-      if (mounted) setState(() => _isDownloading = false);
+      if (mounted) {
+        setState(() {
+          _isDownloading = false;
+          _downloadProgress = null;
+        });
+      }
     }
   }
 
@@ -74,13 +94,24 @@ class DownloadWidgetState extends State<DownloadWidget> {
         child: Center(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(50.0),
-            child: LottieViewer(
-              path: 'assets/json/download.json',
-              width: 50,
-              height: 50,
-              onTap: _handelTap,
-              isLooping: true,
-            ),
+            child: _isDownloading
+                ? SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(
+                      value: _downloadProgress,
+                      strokeWidth: 3,
+                      backgroundColor: Colors.white24,
+                      valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  )
+                : LottieViewer(
+                    path: 'assets/json/download.json',
+                    width: 50,
+                    height: 50,
+                    onTap: _handelTap,
+                    isLooping: true,
+                  ),
           ),
         ),
       ),

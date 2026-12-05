@@ -71,9 +71,12 @@ class AudioContent extends MessageContent {
   final int? duration;
   @HiveField(4)
   final bool? isMusic;
+  @HiveField(5)
+  final String? downloadUrl;
 
   AudioContent({
     this.isMusic,
+    this.downloadUrl,
     super.mediaUrl,
     this.duration,
     super.filePath,
@@ -87,6 +90,7 @@ class AudioContent extends MessageContent {
         'filePath': super.filePath,
         'fileName': super.fileName,
         'isMusic': isMusic,
+        'downloadUrl': downloadUrl,
       };
 
   @override
@@ -96,6 +100,7 @@ class AudioContent extends MessageContent {
     String? filePath,
     String? fileName,
     bool? isMusic,
+    String? downloadUrl,
   }) {
     return AudioContent(
       mediaUrl: audioUrl ?? super.mediaUrl,
@@ -103,6 +108,7 @@ class AudioContent extends MessageContent {
       filePath: filePath ?? super.filePath,
       fileName: fileName ?? super.fileName,
       isMusic: isMusic ?? this.isMusic,
+      downloadUrl: downloadUrl ?? this.downloadUrl,
     );
   }
 
