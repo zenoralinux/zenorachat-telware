@@ -39,6 +39,7 @@ Future<GoRouter> _pumpChatTile(
   WidgetTester tester, {
   required bool isAdmin,
   void Function(ChatModel)? onChatSelected,
+  void Function(Object?)? onRouteExtra,
 }) async {
   final user = _testUser(isAdmin: isAdmin);
   final message = MessageModel(
@@ -75,9 +76,12 @@ Future<GoRouter> _pumpChatTile(
       ),
       GoRoute(
         path: Routes.chatScreen,
-        builder: (context, state) => const Scaffold(
-          body: Text(_chatScreenMarker),
-        ),
+        builder: (context, state) {
+          onRouteExtra?.call(state.extra);
+          return const Scaffold(
+            body: Text(_chatScreenMarker),
+          );
+        },
       ),
     ],
   );
@@ -112,13 +116,20 @@ void main() {
   group('Chat tile navigation', () {
     testWidgets('admin tap opens the existing chat screen', (tester) async {
       _setPhoneViewport(tester);
-      final router = await _pumpChatTile(tester, isAdmin: true);
+      Object? routeExtra;
+      final router = await _pumpChatTile(
+        tester,
+        isAdmin: true,
+        onRouteExtra: (extra) => routeExtra = extra,
+      );
       addTearDown(router.dispose);
 
       await tester.tap(find.byType(InkWell).first);
       await tester.pumpAndSettle();
 
       expect(find.text(_chatScreenMarker), findsOneWidget);
+      expect(routeExtra, isA<ChatModel>());
+      expect((routeExtra as ChatModel).id, 'zenora-room-42');
       expect(find.text('Filter chat'), findsNothing);
     });
 
