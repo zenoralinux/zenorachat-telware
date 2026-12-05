@@ -207,6 +207,26 @@ class AuthRemoteRepository {
     }
   }
 
+  Future<AppError?> revokeOtherSessions() async {
+    try {
+      await ZenoraApiClient.instance.revokeOtherSessions();
+      return null;
+    } on ZenoraApiException catch (error) {
+      return AppError(error.message, code: error.statusCode);
+    } on DioException catch (error) {
+      final code = error.response?.statusCode;
+      final data = error.response?.data;
+      final errorCode = data is Map ? (data['error'] ?? '').toString() : '';
+      final message = errorCode == 'ACTIVE_SESSIONS_DISABLED'
+          ? 'Server-side session management is disabled.'
+          : 'Could not revoke other ZenoraChat sessions.';
+      return AppError(message, code: code);
+    } catch (error) {
+      debugPrint('Zenora revoke-other-sessions failed: $error');
+      return AppError('Could not revoke other ZenoraChat sessions.');
+    }
+  }
+
   Future<AppError?> revokeCurrentSession() async {
     try {
       await ZenoraApiClient.instance.revokeCurrentSession();
