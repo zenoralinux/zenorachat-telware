@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -67,6 +66,22 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
     senderID = widget.senderID;
     sentByUser = widget.sentByUser;
     showDivider = widget.showDivider;
+  }
+
+  @override
+  void didUpdateWidget(covariant ChatTileWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.chatModel != widget.chatModel ||
+        oldWidget.displayMessage != widget.displayMessage ||
+        oldWidget.senderID != widget.senderID ||
+        oldWidget.sentByUser != widget.sentByUser ||
+        oldWidget.showDivider != widget.showDivider) {
+      chatModel = widget.chatModel;
+      displayMessage = widget.displayMessage;
+      senderID = widget.senderID;
+      sentByUser = widget.sentByUser;
+      showDivider = widget.showDivider;
+    }
   }
 
   String _getDisplayText(MessageContentType displayMessageContentType) {
@@ -439,10 +454,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
     );
   }
 
-  int _getUnreadMessageCount() {
-    final random = Random();
-    return random.nextInt(3); // Generate random number between 0 and 10
-  }
+  int _getUnreadMessageCount() => chatModel.unreadMessagesCount;
 
   void filterConfirmationDialog(String action, String chatName,
       {String? chatId}) {
