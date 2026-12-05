@@ -11,9 +11,11 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
+import 'package:camera/camera.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
 import 'package:telware_cross_platform/features/chat/services/audio_recording_service.dart';
+import 'package:telware_cross_platform/features/chat/services/video_note_recording_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/audio_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/emoji_picker_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/slide_to_cancel_widget.dart';
@@ -33,6 +35,8 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
     String? filePath,
     bool? getRecordingPath,
     bool isMusic,
+    int? durationSeconds,
+    String? thumbnailPath,
   }) sendMessage;
   final AudioRecorderService audioRecorderService;
 
@@ -63,6 +67,201 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   Timer? _timer;
   final FocusNode _textFieldFocusNode = FocusNode();
   bool _emojiShowing = false;
+  final VideoNoteRecordingService _videoNoteRecorder =
+      VideoNoteRecordingService();
+  bool _isVideoNoteMode = false;
+  bool _isVideoNoteLocked = false;
+  bool _isStartingVideoNote = false;
+  Timer? _videoNoteTimer;
+  int _videoNoteElapsedSeconds = 0;
+
+  bool get _isVideoNoteCaptureActive => _videoNoteRecorder.isRecording;
+
+  Future<void> _toggleVideoNoteMode() async {
+    if (widget.notAllowedToSend || _videoNoteRecorder.isRecording ||
+        _isStartingVideoNote) {
+      return;
+    }
+    final enableVideoMode = !_isVideoNoteMode;
+    setState(() => _isVideoNoteMode = enableVideoMode);
+    if (!enableVideoMode) {
+      await _videoNoteRecorder.dispose();
+    }
+  }
+
+  Future<void> _startVideoNoteRecording() async {
+    if (!_isVideoNoteMode || widget.notAllowedToSend ||
+        _videoNoteRecorder.isRecording || _isStartingVideoNote) {
+      return;
+    }
+    setState(() => _isStartingVideoNote = true);
+    try {
+      await _videoNoteRecorder.startRecording();
+      if (!mounted) {
+        await _videoNoteRecorder.cancelRecording();
+        return;
+      }
+      _videoNoteTimer?.cancel();
+      setState(() {
+        _isStartingVideoNote = false;
+        _isVideoNoteLocked = false;
+        _videoNoteElapsedSeconds = 0;
+      });
+      _videoNoteTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted || !_videoNoteRecorder.isRecording) return;
+        setState(() {
+          _videoNoteElapsedSeconds = _videoNoteRecorder.elapsed.inSeconds;
+        });
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _isStartingVideoNote = false;
+          _isVideoNoteMode = false;
+        });
+        showToastMessage('Camera recording could not start: $error');
+      }
+      await _videoNoteRecorder.dispose();
+    }
+  }
+
+  Future<void> _stopAndSendVideoNote() async {
+    if (!_videoNoteRecorder.isRecording) return;
+    _videoNoteTimer?.cancel();
+    _videoNoteTimer = null;
+    try {
+      final result = await _videoNoteRecorder.stopRecording();
+      if (result == null || result.filePath.isEmpty) {
+        throw StateError('The recorded video note is empty.');
+      }
+      if (!mounted) return;
+      setState(() {
+        _isVideoNoteLocked = false;
+        _videoNoteElapsedSeconds = result.durationSeconds;
+        _isVideoNoteMode = false;
+      });
+      widget.sendMessage(
+        ref: ref,
+        contentType: 'video_note',
+        filePath: result.filePath,
+        fileName: result.filePath.split('/').last,
+        durationSeconds: result.durationSeconds,
+      );
+      widget.unreferenceMessages();
+      await _videoNoteRecorder.dispose();
+    } catch (error) {
+      if (mounted) showToastMessage('Failed to finish Video Note: $error');
+      await _videoNoteRecorder.cancelRecording();
+      if (mounted) {
+        setState(() {
+          _isVideoNoteLocked = false;
+          _isVideoNoteMode = false;
+        });
+      }
+      await _videoNoteRecorder.dispose();
+    }
+  }
+
+  Future<void> _cancelVideoNoteRecording() async {
+    _videoNoteTimer?.cancel();
+    _videoNoteTimer = null;
+    await _videoNoteRecorder.cancelRecording();
+    if (!mounted) return;
+    setState(() {
+      _isVideoNoteLocked = false;
+      _videoNoteElapsedSeconds = 0;
+    });
+  }
+
+  Future<void> _toggleVideoNotePause() async {
+    try {
+      if (_videoNoteRecorder.isPaused) {
+        await _videoNoteRecorder.resumeRecording();
+      } else {
+        await _videoNoteRecorder.pauseRecording();
+      }
+      if (mounted) setState(() {});
+    } catch (error) {
+      if (mounted) showToastMessage('Could not pause/resume Video Note: $error');
+    }
+  }
+
+  Widget _buildVideoNoteCaptureRow() {
+    final camera = _videoNoteRecorder.controller;
+    final cameraReady = camera?.value.isInitialized == true;
+    return Row(
+      children: [
+        if (cameraReady)
+          SizedBox(
+            width: 48,
+            height: 48,
+            child: ClipOval(
+              child: CameraPreview(camera!),
+            ),
+          ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.fiber_manual_record,
+                      color: Palette.accent, size: 12),
+                  const SizedBox(width: 5),
+                  Text(
+                    formatTime(_videoNoteElapsedSeconds),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                _isVideoNoteLocked
+                    ? 'Video Note recording locked'
+                    : 'Swipe up to lock • release to send',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Palette.accentText,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (_isVideoNoteLocked) ...[
+          IconButton(
+            tooltip: _videoNoteRecorder.isPaused ? 'Resume' : 'Pause',
+            visualDensity: VisualDensity.compact,
+            onPressed: _toggleVideoNotePause,
+            icon: Icon(
+              _videoNoteRecorder.isPaused
+                  ? Icons.play_arrow_rounded
+                  : Icons.pause_rounded,
+              color: Colors.white,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Discard Video Note',
+            visualDensity: VisualDensity.compact,
+            onPressed: _cancelVideoNoteRecording,
+            icon: const Icon(Icons.delete_outline, color: Palette.accent),
+          ),
+          IconButton(
+            tooltip: 'Send Video Note',
+            visualDensity: VisualDensity.compact,
+            onPressed: _stopAndSendVideoNote,
+            icon: const Icon(Icons.send_rounded, color: Palette.accent),
+          ),
+        ],
+      ],
+    );
+  }
 
   @override
   void initState() {
@@ -91,6 +290,8 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   @override
   void dispose() {
     _timer?.cancel();
+    _videoNoteTimer?.cancel();
+    unawaited(_videoNoteRecorder.dispose());
     super.dispose();
   }
 
@@ -229,6 +430,12 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   void _onLongPressUp() async {
     if (widget.notAllowedToSend) return;
 
+    if (_isVideoNoteMode) {
+      if (_isVideoNoteLocked || !_videoNoteRecorder.isRecording) return;
+      await _stopAndSendVideoNote();
+      return;
+    }
+
     if (widget.audioRecorderService.isRecordingLocked || isCanceled) {
       return;
     }
@@ -243,6 +450,18 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
   void _onLongPressMoveUpdate(LongPressMoveUpdateDetails details) {
     if (widget.notAllowedToSend) return;
+
+    if (_isVideoNoteMode && _videoNoteRecorder.isRecording) {
+      if (details.localPosition.dx.abs() > _cancelThreshold) {
+        unawaited(_cancelVideoNoteRecording());
+        return;
+      }
+      if (!_isVideoNoteLocked &&
+          details.localPosition.dy < -_lockThreshold) {
+        setState(() => _isVideoNoteLocked = true);
+      }
+      return;
+    }
 
     if (details.localPosition.dx.abs() > _cancelThreshold) {
       isCanceled = true;
@@ -286,7 +505,9 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       color: Palette.trinary,
       child: Column(
         children: [
-          Row(
+          _isVideoNoteCaptureActive
+              ? _buildVideoNoteCaptureRow()
+              : Row(
             children: [
               widget.audioRecorderService.isRecording ||
                       widget.audioRecorderService.isRecordingCompleted
@@ -449,17 +670,32 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                 ],
                 if (!widget.audioRecorderService.isRecordingCompleted) ...[
                   GestureDetector(
+                    onTap: _toggleVideoNoteMode,
                     onLongPress: () {
                       if (widget.notAllowedToSend) return;
-                      widget.audioRecorderService.startRecording(context);
+                      if (_isVideoNoteMode) {
+                        unawaited(_startVideoNoteRecording());
+                      } else {
+                        widget.audioRecorderService.startRecording(context);
+                      }
                     },
                     onLongPressUp: _onLongPressUp,
                     onLongPressMoveUpdate: _onLongPressMoveUpdate,
-                    child: const LottieViewer(
-                      path: "assets/json/voice_to_video.json",
-                      width: 29,
-                      height: 29,
-                      isIcon: true,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 160),
+                      child: _isVideoNoteMode
+                          ? const Icon(
+                              Icons.videocam_rounded,
+                              key: ValueKey<String>('video-note-mode'),
+                              size: 29,
+                              color: Palette.accent,
+                            )
+                          : const LottieViewer(
+                              path: "assets/json/voice_to_video.json",
+                              width: 29,
+                              height: 29,
+                              isIcon: true,
+                            ),
                     ),
                   ),
                 ],
