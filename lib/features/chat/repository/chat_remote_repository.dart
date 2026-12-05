@@ -613,11 +613,14 @@ class ChatRemoteRepository {
       ({
         AppError? appError,
         List<MessageModel> messages,
+        bool hasMoreOlder,
+        String? oldestMessageId,
       })> loadOldMsgs({
     required String sessionId,
     required String chatId,
     int count = 20,
     String pageMsgId = '',
+    int? afterMessageId,
     required String encryptionKey,
     required String initializationVector,
     required ChatType chatType,
@@ -632,6 +635,12 @@ class ChatRemoteRepository {
       if (pageMsgId.trim().isNotEmpty && (beforeMessageId == null || beforeMessageId <= 0)) {
         throw const ZenoraApiException('Invalid older-history cursor.', 422);
       }
+      if (afterMessageId != null && afterMessageId < 0) {
+        throw const ZenoraApiException('Invalid newer-history cursor.', 422);
+      }
+      if (beforeMessageId != null && afterMessageId != null) {
+        throw const ZenoraApiException('History cursors cannot be combined.', 422);
+      }
 
       // Zenora's basic_text mode deliberately returns text messages only. This
       // first connected phase keeps all existing media UI intact for later API work.
@@ -639,6 +648,7 @@ class ChatRemoteRepository {
         roomId: roomId,
         limit: count,
         beforeMessageId: beforeMessageId,
+        afterMessageId: afterMessageId,
       );
       final rows = payload['messages'] as List<dynamic>;
       final messages = rows.map((value) {
@@ -662,17 +672,28 @@ class ChatRemoteRepository {
         );
       }).where((message) => message.id != null).toList();
 
-      return (appError: null, messages: messages);
+      final pagination = _asMap(payload['pagination']);
+      final oldestId = _asInt(pagination['oldest_message_id']);
+      return (
+        appError: null,
+        messages: messages,
+        hasMoreOlder: _asBool(pagination['has_more_older']),
+        oldestMessageId: oldestId > 0 ? oldestId.toString() : null,
+      );
     } on ZenoraApiException catch (error) {
       return (
         appError: AppError(error.message, code: error.statusCode ?? 500),
         messages: <MessageModel>[],
+        hasMoreOlder: false,
+        oldestMessageId: null,
       );
     } on DioException catch (error) {
       debugPrint('Zenora text history request failed: ${error.message}');
       return (
         appError: AppError('Failed to fetch ZenoraChat messages.', code: error.response?.statusCode ?? 500),
         messages: <MessageModel>[],
+        hasMoreOlder: false,
+        oldestMessageId: null,
       );
     } catch (error, stackTrace) {
       debugPrint('Zenora text history mapping failed: $error');
@@ -680,6 +701,8 @@ class ChatRemoteRepository {
       return (
         appError: AppError('Failed to fetch ZenoraChat messages.', code: 500),
         messages: <MessageModel>[],
+        hasMoreOlder: false,
+        oldestMessageId: null,
       );
     }
   }
