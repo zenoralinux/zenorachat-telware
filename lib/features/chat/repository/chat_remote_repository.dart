@@ -64,6 +64,8 @@ class ChatRemoteRepository {
               username: (row['other_username'] ?? '').toString(),
               displayName: (row['contact_name'] ?? row['other_display_name'] ?? '').toString(),
               avatar: (row['avatar_url'] ?? row['other_avatar_path'] ?? '').toString(),
+              isOnline: _asBool(row['is_online']),
+              lastSeenAt: (row['other_last_seen_at'] ?? '').toString(),
               client: client,
             );
           }
@@ -79,6 +81,7 @@ class ChatRemoteRepository {
             avatar: (row['last_message_sender_avatar_url'] ??
                     row['last_message_sender_avatar'] ??
                     '').toString(),
+            isOnline: false,
             client: client,
           );
         }
@@ -136,6 +139,22 @@ class ChatRemoteRepository {
           ),
           createdAt: _asDate(row['created_at']),
           unreadMessagesCount: _asInt(row['unread_count']),
+          isPinned: _asBool(row['is_pinned']),
+          pinOrder: _asInt(row['pin_order']),
+          isMarkedUnread: _asBool(row['is_marked_unread']),
+          isOnline: _asBool(row['is_online']),
+          lastSeenAt: _firstNonEmpty(<dynamic>[
+            row['other_last_seen_at'],
+            row['last_seen_at'],
+          ]),
+          onlineMemberCount: _asInt(row['online_member_count']),
+          typingText: (row['typing_text'] ?? '').toString(),
+          lastReadId: _asInt(row['last_read_id']),
+          lastMessageId: _asInt(row['last_message_id']),
+          memberCount: _asInt(row['member_count']),
+          isVerified: _asBool(row['is_verified']),
+          blockedByMe: _asBool(row['blocked_by_me']),
+          blockedMe: _asBool(row['blocked_me']),
         );
 
         rooms.add(chat);
@@ -187,6 +206,8 @@ class ChatRemoteRepository {
     required String username,
     required String displayName,
     required String avatar,
+    required bool isOnline,
+    String lastSeenAt = '',
     required ZenoraApiClient client,
   }) {
     final resolvedName = displayName.trim().isNotEmpty
@@ -200,8 +221,8 @@ class ChatRemoteRepository {
       screenLastName: '',
       email: '',
       photo: photo.isEmpty ? null : photo,
-      status: 'active',
-      bio: '',
+      status: isOnline ? 'online' : 'offline',
+      bio: lastSeenAt,
       maxFileSize: 0,
       automaticDownloadEnable: false,
       lastSeenPrivacy: '',
@@ -264,6 +285,14 @@ class ChatRemoteRepository {
     final senderId = rawSenderId.isEmpty || rawSenderId == '0'
         ? currentUserId
         : rawSenderId;
+    final peerId = (row['other_user_id'] ?? '').toString();
+    final otherLastReadId = _asInt(row['other_last_read_id']);
+    final userStates = <String, MessageState>{};
+    if (peerId.isNotEmpty && peerId != '0' && senderId == currentUserId) {
+      userStates[peerId] = otherLastReadId >= messageId
+          ? MessageState.read
+          : MessageState.sent;
+    }
     final body = (row['last_message_body'] ?? '').toString();
     final kind = (row['last_message_media_kind'] ?? 'text').toString().toLowerCase();
     final preview = _asMap(row['last_message_preview']);
@@ -355,8 +384,8 @@ class ChatRemoteRepository {
       messageContentType: MessageContentType.getType(contentType),
       content: content,
       timestamp: _asDate(row['last_message_time']) ?? DateTime.now(),
-      userStates: <String, MessageState>{},
-      isPinned: false,
+      userStates: userStates,
+      isPinned: _asBool(row['last_message_is_pinned']),
       parentMessage: null,
       isForward: false,
       isAnnouncement: false,
