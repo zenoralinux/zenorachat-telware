@@ -289,7 +289,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                     // Opening a conversation must not depend on the user's role.
                     context.push(
                       Routes.chatScreen,
-                      extra: chatModel.id ?? chatModel,
+                      extra: chatModel,
                     );
                   },
                   onLongPress: () {
