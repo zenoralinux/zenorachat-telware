@@ -232,7 +232,7 @@ class ZenoraApiClient {
         'room_id': roomId,
         'limit': limit.clamp(1, 50).toInt(),
         if (beforeMessageId != null) 'before_message_id': beforeMessageId,
-        if (afterMessageId != null) 'after_message_id': afterMessageId,
+        if (afterMessageId != null) 'after_id': afterMessageId,
       },
     );
     final payload = _asStringMap(response.data);
