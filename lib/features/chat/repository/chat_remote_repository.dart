@@ -1046,6 +1046,7 @@ class ChatRemoteRepository {
   Future<({AppError? appError, Map<String, dynamic>? message})> sendVideoNote({
     required String chatId,
     required String filePath,
+    required String clientMessageId,
     String? caption,
     int durationSeconds = 0,
     String? thumbnailPath,
@@ -1060,6 +1061,7 @@ class ChatRemoteRepository {
       final payload = await ZenoraApiClient.instance.sendVideoNote(
         roomId: roomId,
         filePath: filePath,
+        clientMessageId: clientMessageId,
         caption: caption ?? '',
         durationSeconds: durationSeconds,
         replyToId: replyToId,
