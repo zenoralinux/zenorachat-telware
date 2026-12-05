@@ -74,6 +74,109 @@ Future<String?> downloadAndSaveFile(
 }
 
 
+// Video Notes use a durable application-support cache and a disk-streamed
+// authenticated download. This avoids holding large recordings in RAM.
+final Map<String, Future<String?>> _videoNoteDownloadsInFlight =
+    <String, Future<String?>>{};
+
+int _videoNoteCacheHash(String value) {
+  var hash = 0x811c9dc5;
+  for (final unit in value.codeUnits) {
+    hash ^= unit;
+    hash = (hash * 0x01000193) & 0x7fffffff;
+  }
+  return hash;
+}
+
+Future<String?> downloadAndCacheVideoNote({
+  required String url,
+  required String? originalFileName,
+  required CancelToken cancelToken,
+  required void Function(int received, int total) onReceiveProgress,
+}) async {
+  final normalizedUrl = url.trim();
+  if (normalizedUrl.isEmpty) return null;
+  final existingTask = _videoNoteDownloadsInFlight[normalizedUrl];
+  if (existingTask != null) return existingTask;
+
+  final task = _downloadAndCacheVideoNoteFile(
+    normalizedUrl, originalFileName, cancelToken, onReceiveProgress,
+  );
+  _videoNoteDownloadsInFlight[normalizedUrl] = task;
+  try {
+    return await task;
+  } finally {
+    if (identical(_videoNoteDownloadsInFlight[normalizedUrl], task)) {
+      _videoNoteDownloadsInFlight.remove(normalizedUrl);
+    }
+  }
+}
+
+Future<String?> _downloadAndCacheVideoNoteFile(
+  String url,
+  String? originalFileName,
+  CancelToken cancelToken,
+  void Function(int received, int total) onReceiveProgress,
+) async {
+  final uri = Uri.tryParse(url);
+  if (uri == null || !uri.hasScheme) return null;
+
+  final supportDirectory = await getApplicationSupportDirectory();
+  final cacheDirectory = Directory(supportDirectory.path + '/zenora-video-notes');
+  await cacheDirectory.create(recursive: true);
+
+  final original = (originalFileName ?? '').trim();
+  final rawExtension = original.contains('.')
+      ? original.substring(original.lastIndexOf('.')).toLowerCase()
+      : '';
+  const supportedExtensions = <String>{
+    '.mp4', '.webm', '.mov', '.mkv', '.ogv', '.3gp', '.m4v',
+  };
+  final extension =
+      supportedExtensions.contains(rawExtension) ? rawExtension : '.mp4';
+  final cacheKey = _videoNoteCacheHash(url + '|' + original).toRadixString(16);
+  final destination = File(
+    cacheDirectory.path + '/video_note_' + cacheKey + extension,
+  );
+  if (await destination.exists() && await destination.length() > 0) {
+    return destination.path;
+  }
+
+  final temporary = File(
+    destination.path + '.' +
+        DateTime.now().microsecondsSinceEpoch.toString() + '.part',
+  );
+  try {
+    final response = await ZenoraApiClient.instance.downloadProtectedFile(
+      url: url,
+      savePath: temporary.path,
+      cancelToken: cancelToken,
+      onReceiveProgress: onReceiveProgress,
+    );
+    final contentType = (response.headers.value('content-type') ?? '')
+        .split(';').first.trim().toLowerCase();
+    if (contentType.isNotEmpty &&
+        !contentType.startsWith('video/') &&
+        contentType != 'application/octet-stream') {
+      throw const ZenoraApiException(
+        'The downloaded asset is not a video message.',
+        415,
+      );
+    }
+    if (!await temporary.exists() || await temporary.length() <= 0) {
+      throw const ZenoraApiException('The video message download is empty.', 502);
+    }
+    if (await destination.exists()) await destination.delete();
+    final saved = await temporary.rename(destination.path);
+    return saved.path;
+  } catch (_) {
+    if (await temporary.exists()) {
+      try { await temporary.delete(); } catch (_) {}
+    }
+    rethrow;
+  }
+}
+
 // Sticker payloads can be Telegram TGS (gzip-compressed Lottie), raw Lottie
 // JSON, or image formats. Keep a durable cache and never treat an HTTP error
 // page or an unsupported payload as a successfully downloaded sticker.
