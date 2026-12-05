@@ -14,6 +14,7 @@ on:
       - fix/zenora-telware-sticker-render-sync-20261205
       - fix/zenora-telware-animated-sticker-alpha-20261205
       - feat/zenora-telware-video-note-native-20261205
+      - feat/zenora-telware-video-note-zenora-api-20261205
   workflow_dispatch:
 
 permissions:
