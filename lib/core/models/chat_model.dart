@@ -60,6 +60,32 @@ class ChatModel {
   String? nextPage;
   @HiveField(23)
   int unreadMessagesCount;
+  @HiveField(24)
+  final bool isPinned;
+  @HiveField(25)
+  final int pinOrder;
+  @HiveField(26)
+  final bool isMarkedUnread;
+  @HiveField(27)
+  final bool isOnline;
+  @HiveField(28)
+  final String? lastSeenAt;
+  @HiveField(29)
+  final int onlineMemberCount;
+  @HiveField(30)
+  final String? typingText;
+  @HiveField(31)
+  final int lastReadId;
+  @HiveField(32)
+  final int lastMessageId;
+  @HiveField(33)
+  final int memberCount;
+  @HiveField(34)
+  final bool isVerified;
+  @HiveField(35)
+  final bool blockedByMe;
+  @HiveField(36)
+  final bool blockedMe;
 
 
 
@@ -87,7 +113,20 @@ class ChatModel {
     this.isFiltered = false,
     this.downloadingPermission = true,
     this.nextPage,
-    this.unreadMessagesCount = 0
+    this.unreadMessagesCount = 0,
+    this.isPinned = false,
+    this.pinOrder = 0,
+    this.isMarkedUnread = false,
+    this.isOnline = false,
+    this.lastSeenAt,
+    this.onlineMemberCount = 0,
+    this.typingText,
+    this.lastReadId = 0,
+    this.lastMessageId = 0,
+    this.memberCount = 0,
+    this.isVerified = false,
+    this.blockedByMe = false,
+    this.blockedMe = false,
   });
 
   Future<void> _setPhotoBytes() async {
@@ -135,7 +174,20 @@ class ChatModel {
         other.createdAt == createdAt &&
         other.initializationVector == initializationVector &&
         other.nextPage == nextPage &&
-        other.unreadMessagesCount == unreadMessagesCount
+        other.unreadMessagesCount == unreadMessagesCount &&
+        other.isPinned == isPinned &&
+        other.pinOrder == pinOrder &&
+        other.isMarkedUnread == isMarkedUnread &&
+        other.isOnline == isOnline &&
+        other.lastSeenAt == lastSeenAt &&
+        other.onlineMemberCount == onlineMemberCount &&
+        other.typingText == typingText &&
+        other.lastReadId == lastReadId &&
+        other.lastMessageId == lastMessageId &&
+        other.memberCount == memberCount &&
+        other.isVerified == isVerified &&
+        other.blockedByMe == blockedByMe &&
+        other.blockedMe == blockedMe
         ;
   }
 
@@ -162,7 +214,20 @@ class ChatModel {
         createdAt.hashCode ^
         initializationVector.hashCode ^
         nextPage.hashCode ^
-        unreadMessagesCount.hashCode
+        unreadMessagesCount.hashCode ^
+        isPinned.hashCode ^
+        pinOrder.hashCode ^
+        isMarkedUnread.hashCode ^
+        isOnline.hashCode ^
+        lastSeenAt.hashCode ^
+        onlineMemberCount.hashCode ^
+        typingText.hashCode ^
+        lastReadId.hashCode ^
+        lastMessageId.hashCode ^
+        memberCount.hashCode ^
+        isVerified.hashCode ^
+        blockedByMe.hashCode ^
+        blockedMe.hashCode
         ;
   }
 
@@ -190,7 +255,11 @@ class ChatModel {
         'createdAt: $createdAt,\n'
         'initializationVecot: $initializationVector,\n'
         'nextPage: $nextPage,\n'
-        'unreadMessagesCount: $unreadMessagesCount,\n' 
+        'unreadMessagesCount: $unreadMessagesCount,\n'
+        'isPinned: $isPinned, pinOrder: $pinOrder, isMarkedUnread: $isMarkedUnread,\n'
+        'isOnline: $isOnline, lastSeenAt: $lastSeenAt, onlineMemberCount: $onlineMemberCount,\n'
+        'typingText: $typingText, lastReadId: $lastReadId, lastMessageId: $lastMessageId,\n'
+        'memberCount: $memberCount, isVerified: $isVerified, blockedByMe: $blockedByMe, blockedMe: $blockedMe,\n'
         ')');
   }
 
@@ -219,6 +288,19 @@ class ChatModel {
       String? initializationVector,
       String? nextPage,
       int? unreadMessagesCount,
+      bool? isPinned,
+      int? pinOrder,
+      bool? isMarkedUnread,
+      bool? isOnline,
+      String? lastSeenAt,
+      int? onlineMemberCount,
+      String? typingText,
+      int? lastReadId,
+      int? lastMessageId,
+      int? memberCount,
+      bool? isVerified,
+      bool? blockedByMe,
+      bool? blockedMe,
       }) {
     return ChatModel(
         title: title ?? this.title,
@@ -247,7 +329,20 @@ class ChatModel {
         initializationVector:
             initializationVector ?? this.initializationVector,
         nextPage: nextPage ?? this.nextPage,
-        unreadMessagesCount: unreadMessagesCount ?? this.unreadMessagesCount
+        unreadMessagesCount: unreadMessagesCount ?? this.unreadMessagesCount,
+        isPinned: isPinned ?? this.isPinned,
+        pinOrder: pinOrder ?? this.pinOrder,
+        isMarkedUnread: isMarkedUnread ?? this.isMarkedUnread,
+        isOnline: isOnline ?? this.isOnline,
+        lastSeenAt: lastSeenAt ?? this.lastSeenAt,
+        onlineMemberCount: onlineMemberCount ?? this.onlineMemberCount,
+        typingText: typingText ?? this.typingText,
+        lastReadId: lastReadId ?? this.lastReadId,
+        lastMessageId: lastMessageId ?? this.lastMessageId,
+        memberCount: memberCount ?? this.memberCount,
+        isVerified: isVerified ?? this.isVerified,
+        blockedByMe: blockedByMe ?? this.blockedByMe,
+        blockedMe: blockedMe ?? this.blockedMe
         );
   }
 
@@ -275,7 +370,20 @@ class ChatModel {
       'createdAt': createdAt,
       'initializationVector': initializationVector,
       'nextPage': nextPage,
-      'unreadMessagesCount': unreadMessagesCount
+      'unreadMessagesCount': unreadMessagesCount,
+      'isPinned': isPinned,
+      'pinOrder': pinOrder,
+      'isMarkedUnread': isMarkedUnread,
+      'isOnline': isOnline,
+      'lastSeenAt': lastSeenAt,
+      'onlineMemberCount': onlineMemberCount,
+      'typingText': typingText,
+      'lastReadId': lastReadId,
+      'lastMessageId': lastMessageId,
+      'memberCount': memberCount,
+      'isVerified': isVerified,
+      'blockedByMe': blockedByMe,
+      'blockedMe': blockedMe
     };
   }
 
