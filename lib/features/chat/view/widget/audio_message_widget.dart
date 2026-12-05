@@ -342,7 +342,7 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
               formatTime(durationCounter != -1 && widget.isMessage
                   ? durationCounter
                   : currentDuration),
-              style: TextStyle(
+              style: const TextStyle(
                 color: Palette.primaryText,
                 fontSize: 13,
                 fontWeight: FontWeight.w400,
