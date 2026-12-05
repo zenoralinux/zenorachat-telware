@@ -136,7 +136,7 @@ Future<String?> _downloadAndCacheVideoNoteFile(
       supportedExtensions.contains(rawExtension) ? rawExtension : '.mp4';
   final cacheKey = _videoNoteCacheHash('$url|$original').toRadixString(16);
   final destination = File(
-    '${cacheDirectory.path}/video_note_${cacheKey}${extension}',
+    '${cacheDirectory.path}/video_note_$cacheKey$extension',
   );
   if (await destination.exists() && await destination.length() > 0) {
     return destination.path;
