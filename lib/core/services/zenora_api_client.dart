@@ -384,7 +384,7 @@ class ZenoraApiClient {
       for (var index = 0; index < chunkCount; index++) {
         cancelToken?.throwIfCancellationRequested();
         final start = index * chunkSize;
-        final chunkLength = math.min(chunkSize, fileSize - start);
+        final chunkLength = math.min(chunkSize, fileSize - start).toInt();
         if (chunkLength <= 0) {
           throw const ZenoraApiException('The server returned an invalid upload chunk.', 502);
         }
@@ -404,9 +404,9 @@ class ZenoraApiClient {
           options: csrfFormOptions(),
           cancelToken: cancelToken,
           onSendProgress: (sent, _) {
-            final currentChunkBytes = math.min(sent, chunkLength);
+            final currentChunkBytes = math.min(sent, chunkLength).toInt();
             onUploadProgress?.call(
-              (uploadedBytes + currentChunkBytes).clamp(0, fileSize),
+              (uploadedBytes + currentChunkBytes).clamp(0, fileSize).toInt(),
               fileSize,
             );
           },
