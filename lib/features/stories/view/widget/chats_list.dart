@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
@@ -47,8 +45,6 @@ class ChatsList extends ConsumerWidget {
 
   Widget _delegate(
       ValueKey listKey, ValueKey tileKey, ChatModel chat, String userID) {
-    final Random random = Random();
-    DateTime currentDate = DateTime.now().subtract(const Duration(days: 7));
     final MessageModel fakeMessage = MessageModel(
       senderId: userID,
       messageType: MessageType.normal,
@@ -56,10 +52,9 @@ class ChatsList extends ConsumerWidget {
       content: TextContent(chat.createdAt != null
           ? '${chat.type.type[0].toUpperCase()}${chat.type.type.substring(1)} created on ${chat.createdAt!.year}-${chat.createdAt!.month}-${chat.createdAt!.day}'
           : 'No messages yet'),
-      timestamp: currentDate.add(Duration(
-        hours: random.nextInt(24),
-        minutes: random.nextInt(60),
-      )),
+      timestamp: chat.lastMessageTimestamp ??
+          chat.createdAt ??
+          DateTime.fromMillisecondsSinceEpoch(0),
       userStates: {},
     );
     final message = chat.messages.isNotEmpty ? chat.messages.last : fakeMessage;
