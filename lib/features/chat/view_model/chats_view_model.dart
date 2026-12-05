@@ -270,7 +270,24 @@ class ChatsViewModel extends _$ChatsViewModel {
             .copyWith(id: newMsgId, isAppropriate: isAppropriate);
         chat.messages[msgIndex] = newMsg;
 
-        _moveChatToFront(chatIndex, chat);
+        // A send may have reached Zenora even when its HTTP acknowledgement
+        // was lost. The room preview/history can therefore already contain
+        // this server ID when the idempotent retry returns its acknowledgement.
+        // Keep the optimistic local object (reply/local metadata) and remove
+        // the duplicate server copy before rendering/persisting.
+        chat.messages.removeWhere((message) =>
+            message.id == newMsgId && message.localId != msgLocalId);
+
+        final serverId = int.tryParse(newMsgId) ?? 0;
+        _moveChatToFront(
+          chatIndex,
+          chat.copyWith(
+            lastMessageId: serverId > chat.lastMessageId
+                ? serverId
+                : chat.lastMessageId,
+            lastMessageTimestamp: newMsg.timestamp,
+          ),
+        );
       }
     }
   }
