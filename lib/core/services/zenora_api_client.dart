@@ -211,7 +211,40 @@ class ZenoraApiClient {
     return Uint8List.fromList(bytes);
   }
 
-  /// Fetches the authenticated user's text-only history page from ZenoraChat.
+  /// Fetches a bounded full-message page, including media metadata.
+  /// The API accepts cursor for older pages and after_id for live updates.
+  Future<Map<String, dynamic>> fetchMessages({
+    required int roomId,
+    int limit = 80,
+    int? beforeMessageId,
+    int? afterMessageId,
+  }) async {
+    if (roomId <= 0) {
+      throw const ZenoraApiException('Invalid conversation identifier.', 422);
+    }
+    if (beforeMessageId != null && afterMessageId != null) {
+      throw const ZenoraApiException('Only one history cursor can be used at a time.', 422);
+    }
+
+    final response = await dio.get(
+      'messages_fetch.php',
+      queryParameters: <String, dynamic>{
+        'room_id': roomId,
+        'direction': 'older',
+        'limit': limit.clamp(1, 200).toInt(),
+        if (beforeMessageId != null) 'cursor': beforeMessageId,
+        if (afterMessageId != null) 'after_id': afterMessageId,
+      },
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true || payload['messages'] is! List) {
+      final error = (payload['error'] ?? 'MESSAGE_HISTORY_FETCH_FAILED').toString();
+      throw ZenoraApiException(error, response.statusCode ?? 502);
+    }
+    return payload;
+  }
+
+  /// Legacy text-only history helper retained for callers that explicitly need it.
   Future<Map<String, dynamic>> fetchTextMessages({
     required int roomId,
     int limit = 50,
