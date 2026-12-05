@@ -194,7 +194,34 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     String? filePath,
     bool? getRecordingPath,
     bool isMusic = false,
+    int? durationSeconds,
+    String? thumbnailPath,
   }) async {
+    // Thread replies use the same Zenora Video Note endpoint as normal chats.
+    // The channel announcement remains the reply parent; regular videos and
+    // other media continue through the existing Telware send path.
+    if (contentType.trim().toLowerCase() == 'video_note') {
+      if (filePath == null || filePath.trim().isEmpty) {
+        showToastMessage("Media file is missing");
+        return;
+      }
+      final sent = await ref.read(chattingControllerProvider).sendVideoNote(
+            chatId: chatModel.id ?? widget.chatId,
+            filePath: filePath,
+            fileName: fileName,
+            caption: caption ?? _messageController.text,
+            durationSeconds: durationSeconds ?? 0,
+            thumbnailPath: thumbnailPath,
+            replyToMessageId: widget.announcement.id,
+          );
+      if (!sent) {
+        showToastMessage("Failed to send video note");
+        return;
+      }
+      _messageController.clear();
+      return;
+    }
+
     MessageContentType messageContentType =
         MessageContentType.getType(contentType);
     MessageContent content;
