@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../core/services/zenora_api_client.dart';
+import 'sticker_media_utils.dart';
 
 bool _isZenoraProtectedUrl(Uri uri) {
   final client = ZenoraApiClient.instance;
@@ -79,61 +80,6 @@ Future<String?> downloadAndSaveFile(
 final Map<String, Future<String?>> _stickerDownloadsInFlight =
     <String, Future<String?>>{};
 
-String? _detectStickerExtension(Uint8List bytes) {
-  if (bytes.length >= 2 && bytes[0] == 0x1f && bytes[1] == 0x8b) {
-    return 'tgs';
-  }
-
-  if (bytes.length >= 8 &&
-      bytes[0] == 0x89 &&
-      bytes[1] == 0x50 &&
-      bytes[2] == 0x4e &&
-      bytes[3] == 0x47 &&
-      bytes[4] == 0x0d &&
-      bytes[5] == 0x0a &&
-      bytes[6] == 0x1a &&
-      bytes[7] == 0x0a) {
-    return 'png';
-  }
-
-  if (bytes.length >= 12 &&
-      String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' &&
-      String.fromCharCodes(bytes.sublist(8, 12)) == 'WEBP') {
-    return 'webp';
-  }
-
-  if (bytes.length >= 6) {
-    final signature = String.fromCharCodes(bytes.sublist(0, 6));
-    if (signature == 'GIF87a' || signature == 'GIF89a') return 'gif';
-  }
-
-  if (bytes.length >= 3 &&
-      bytes[0] == 0xff &&
-      bytes[1] == 0xd8 &&
-      bytes[2] == 0xff) {
-    return 'jpg';
-  }
-
-  var firstNonWhitespace = 0;
-  while (firstNonWhitespace < bytes.length &&
-      (bytes[firstNonWhitespace] == 0x20 ||
-          bytes[firstNonWhitespace] == 0x09 ||
-          bytes[firstNonWhitespace] == 0x0a ||
-          bytes[firstNonWhitespace] == 0x0d)) {
-    firstNonWhitespace++;
-  }
-  if (firstNonWhitespace < bytes.length && bytes[firstNonWhitespace] == 0x7b) {
-    final previewEnd = (firstNonWhitespace + 4096).clamp(0, bytes.length).toInt();
-    final preview =
-        String.fromCharCodes(bytes.sublist(firstNonWhitespace, previewEnd));
-    if (preview.contains('"layers"') && preview.contains('"v"')) {
-      return 'json';
-    }
-  }
-
-  return null;
-}
-
 int _stableStickerHash(String value) {
   var hash = 0x811c9dc5;
   for (final unit in value.codeUnits) {
@@ -149,7 +95,7 @@ Future<String?> _downloadAndCacheSticker(String url, String? originalFileName) a
         .timeout(const Duration(seconds: 45));
     if (bytes == null || bytes.isEmpty) return null;
 
-    final extension = _detectStickerExtension(bytes);
+    final extension = detectStickerExtension(bytes);
     if (extension == null) {
       debugPrint('Unsupported or invalid sticker payload from $url');
       return null;
@@ -167,7 +113,7 @@ Future<String?> _downloadAndCacheSticker(String url, String? originalFileName) a
 
     if (await destination.exists()) {
       final existingBytes = await destination.readAsBytes();
-      if (_detectStickerExtension(existingBytes) == extension) {
+      if (detectStickerExtension(existingBytes) == extension) {
         return destination.path;
       }
     }
@@ -178,7 +124,7 @@ Future<String?> _downloadAndCacheSticker(String url, String? originalFileName) a
     await temporary.writeAsBytes(bytes, flush: true);
 
     final writtenBytes = await temporary.readAsBytes();
-    if (_detectStickerExtension(writtenBytes) != extension) {
+    if (detectStickerExtension(writtenBytes) != extension) {
       await temporary.delete();
       return null;
     }
