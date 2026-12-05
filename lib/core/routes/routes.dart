@@ -272,7 +272,6 @@ class Routes {
           GoRoute(
               path: Routes.chatScreen,
               builder: (context, state) {
-                print(state.extra.runtimeType);
                 if (state.extra is List) {
                   final chat = (state.extra as List)[0] as ChatModel;
                   final forwardedMessages = (state.extra != null &&
@@ -282,7 +281,15 @@ class Routes {
                       : null;
                   return ChatScreen(
                     chatModel: chat,
+                    chatId: chat.id ?? '',
                     forwardedMessages: forwardedMessages,
+                  );
+                }
+                if (state.extra is ChatModel) {
+                  final chat = state.extra as ChatModel;
+                  return ChatScreen(
+                    chatModel: chat,
+                    chatId: chat.id ?? '',
                   );
                 }
                 final String chatId = state.extra as String;
