@@ -239,7 +239,7 @@ void main() {
       );
       authViewModel = container.read(authViewModelProvider.notifier);
 
-      when(mockAuthRemoteRepository.logOut(token: 'test-token', route: '/auth/logout')).thenAnswer((_) async => Future.value());
+      when(mockAuthRemoteRepository.revokeCurrentSession()).thenAnswer((_) async => null);
       when(mockAuthLocalRepository.deleteToken()).thenAnswer((_) async => Future.value());
       when(mockAuthLocalRepository.deleteUser()).thenAnswer((_) async => Future.value());
 
@@ -260,15 +260,17 @@ void main() {
       );
       authViewModel = container.read(authViewModelProvider.notifier);
 
-      when(mockAuthRemoteRepository.logOut(token: 'test-token', route: '/auth/logout')).thenAnswer((_) async => Future.value(AppError('Log out failed')));
+      when(mockAuthRemoteRepository.revokeCurrentSession()).thenAnswer((_) async => AppError('Log out failed'));
       when(mockAuthLocalRepository.deleteToken()).thenAnswer((_) async => Future.value());
       when(mockAuthLocalRepository.deleteUser()).thenAnswer((_) async => Future.value());
 
       await authViewModel.logOut();
 
-      expect(container.read(authViewModelProvider).type, AuthStateType.fail);
-      verifyNever(mockAuthLocalRepository.deleteToken());
-      verifyNever(mockAuthLocalRepository.deleteUser());
+      // A server-side revoke failure must not trap the user in an authenticated
+      // local state; the cached cookie and local credentials are cleared.
+      expect(container.read(authViewModelProvider).type, AuthStateType.unauthenticated);
+      verify(mockAuthLocalRepository.deleteToken()).called(1);
+      verify(mockAuthLocalRepository.deleteUser()).called(1);
     });
 
     test('verifyEmail returns null on success', () async {
