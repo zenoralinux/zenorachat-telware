@@ -99,23 +99,100 @@ class ChatsViewModel extends _$ChatsViewModel {
     state = [chat, ...state];
   }
 
-  void addOldMsgs(String chatId, List<MessageModel> messages) {
+  List<MessageModel> _mergeZenoraMessages(
+    List<MessageModel> existing,
+    List<MessageModel> incoming,
+  ) {
+    final merged = List<MessageModel>.from(existing);
+    for (final message in incoming) {
+      final index = merged.indexWhere((candidate) =>
+          (message.id != null && candidate.id == message.id) ||
+          (message.localId?.isNotEmpty == true &&
+              candidate.localId == message.localId));
+      if (index < 0) {
+        merged.add(message);
+      } else {
+        // Prefer authoritative server content over a cached preview or
+        // optimistic copy. It carries the final server ID and edited body.
+        merged[index] = message;
+      }
+    }
+    merged.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    return merged;
+  }
+
+  void setInitialMsgs(
+    String chatId,
+    List<MessageModel> messages, {
+    required bool hasMoreOlder,
+    required String? oldestMessageId,
+  }) {
     final chatIndex = getChatIndex(chatId);
     if (chatIndex < 0) return;
     final chat = state[chatIndex];
+    final merged = _mergeZenoraMessages(chat.messages, messages);
+    final nextPage = hasMoreOlder && oldestMessageId != null
+        ? oldestMessageId
+        : ChatModel.noMoreHistoryCursor;
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(messages: merged, nextPage: nextPage),
+      ...state.sublist(chatIndex + 1),
+    ];
+  }
 
-    if (messages.isEmpty) {
-      // Keep the current cursor: a short/empty page must not reset pagination
-      // back to the newest messages when the user reaches the history boundary.
-      state = [...state];
-      return;
+  void addOldMsgs(
+    String chatId,
+    List<MessageModel> messages, {
+    required bool hasMoreOlder,
+    required String? oldestMessageId,
+  }) {
+    final chatIndex = getChatIndex(chatId);
+    if (chatIndex < 0) return;
+    final chat = state[chatIndex];
+    final merged = _mergeZenoraMessages(chat.messages, messages);
+    final nextPage = hasMoreOlder && oldestMessageId != null
+        ? oldestMessageId
+        : ChatModel.noMoreHistoryCursor;
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(messages: merged, nextPage: nextPage),
+      ...state.sublist(chatIndex + 1),
+    ];
+  }
+
+  void addNewMsgs(String chatId, List<MessageModel> messages) {
+    if (messages.isEmpty) return;
+    final chatIndex = getChatIndex(chatId);
+    if (chatIndex < 0) return;
+    final chat = state[chatIndex];
+    final merged = _mergeZenoraMessages(chat.messages, messages);
+    var newestId = chat.lastMessageId;
+    for (final message in messages) {
+      final id = int.tryParse(message.id ?? '') ?? 0;
+      if (id > newestId) newestId = id;
     }
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(
+        messages: merged,
+        lastMessageId: newestId,
+        lastMessageTimestamp: messages.last.timestamp,
+      ),
+      ...state.sublist(chatIndex + 1),
+    ];
+  }
 
-    chat.messages =
-        chat.nextPage == null ? messages : [...messages, ...chat.messages];
-    chat.nextPage = chat.messages.isNotEmpty ? chat.messages.first.id : null;
-
-    state = [...state];
+  void setRoomReadState(String chatId, int lastReadId) {
+    final chatIndex = getChatIndex(chatId);
+    if (chatIndex < 0) return;
+    final chat = state[chatIndex];
+    if (lastReadId <= chat.lastReadId && chat.unreadMessagesCount == 0) return;
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(lastReadId: lastReadId, unreadMessagesCount: 0),
+      ...state.sublist(chatIndex + 1),
+    ];
   }
 
   void addUnreadMsgs(List<Map<String, dynamic>> totalResponse) {
