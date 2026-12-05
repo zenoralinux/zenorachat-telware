@@ -11,40 +11,61 @@ import '../../../core/constants/server_constants.dart';
 import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 import 'package:permission_handler/permission_handler.dart';
+import '../../../core/services/zenora_api_client.dart';
+
+bool _isZenoraProtectedUrl(Uri uri) {
+  final client = ZenoraApiClient.instance;
+  final apiOrigin = Uri.parse(client.apiBaseUrl).origin;
+  final webOrigin = Uri.parse(client.webBaseUrl).origin;
+  return uri.hasScheme && uri.origin == apiOrigin && uri.origin == webOrigin;
+}
+
+Future<Uint8List?> _downloadMediaBytes(String url) async {
+  final uri = Uri.tryParse(url);
+  if (uri == null || !uri.hasScheme) return null;
+
+  if (_isZenoraProtectedUrl(uri)) {
+    // Zenora media endpoints can require the PHP session cookie. Never send
+    // that cookie to an arbitrary host; the client validates the exact origin.
+    return ZenoraApiClient.instance.downloadProtectedBytes(url);
+  }
+
+  final response = await http.get(uri);
+  if (response.statusCode != 200) {
+    debugPrint('Failed to download file. Status code: ${response.statusCode}');
+    return null;
+  }
+  return response.bodyBytes;
+}
 
 Future<String?> downloadAndSaveFile(
     String? url, String? originalFileName) async {
-  if (url == null || url.isEmpty) {
-    return null;
-  }
+  if (url == null || url.isEmpty) return null;
 
-  // Ensure URL is complete
-  if (!url.startsWith('https')) {
-    url = '$API_URL_PICTURES/$url';
+  // Resolve API-relative media paths while retaining the legacy public URL
+  // fallback for Telware demo assets.
+  if (!url.startsWith('http')) {
+    url = ZenoraApiClient.instance.resolvePublicUrl(url);
+    if (url.isEmpty) url = '$API_URL_PICTURES/${url ?? ''}';
   }
 
   try {
-    final response = await http.get(Uri.parse(url));
-    if (response.statusCode == 200) {
-      // Get the bytes from the response
-      Uint8List fileBytes = response.bodyBytes;
+    final fileBytes = await _downloadMediaBytes(url);
+    if (fileBytes == null || fileBytes.isEmpty) return null;
 
-      // Determine the local path to save the file
-      final Directory directory = await getTemporaryDirectory();
-      final String fileName = url.split('/').last; // Extract file name from URL
-      final String filePath = '${directory.path}/$fileName';
+    final Directory directory = await getTemporaryDirectory();
+    final parsed = Uri.parse(url);
+    final rawName = originalFileName?.trim().isNotEmpty == true
+        ? originalFileName!.trim()
+        : parsed.pathSegments.isNotEmpty
+            ? parsed.pathSegments.last
+            : 'zenora-media';
+    final safeName = rawName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    final filePath = '${directory.path}/$safeName';
+    await File(filePath).writeAsBytes(fileBytes, flush: true);
 
-      // Save the file locally
-      File file = File(filePath);
-      await file.writeAsBytes(fileBytes);
-
-      debugPrint('File saved at: $filePath');
-      return filePath; // Return the saved file path
-    } else {
-      debugPrint(
-          'Failed to download file. Status code: ${response.statusCode}');
-      return null;
-    }
+    debugPrint('File saved at: $filePath');
+    return filePath;
   } catch (e) {
     debugPrint('Error downloading file: $e');
     return null;
@@ -52,33 +73,42 @@ Future<String?> downloadAndSaveFile(
 }
 
 Future<void> downloadFile(String url, String fileName) async {
-  // Request storage permission
-  var status = await Permission.storage.request();
-  if (status.isGranted) {
-    try {
-      // Get device's download directory
-      Directory? directory = await getExternalStorageDirectory();
-      String filePath = '${directory!.path}/$fileName';
+  final status = await Permission.storage.request();
+  if (!status.isGranted) {
+    debugPrint('Permission denied');
+    return;
+  }
 
-      // Download the file using Dio
-      Dio dio = Dio();
+  try {
+    final Directory? directory = await getExternalStorageDirectory();
+    if (directory == null) {
+      debugPrint('Download directory is unavailable.');
+      return;
+    }
+    final filePath = '${directory.path}/$fileName';
+    final uri = Uri.tryParse(url);
+    if (uri != null && uri.hasScheme && _isZenoraProtectedUrl(uri)) {
+      final bytes = await ZenoraApiClient.instance.downloadProtectedBytes(url);
+      if (bytes == null || bytes.isEmpty) {
+        debugPrint('Authenticated Zenora media download failed.');
+        return;
+      }
+      await File(filePath).writeAsBytes(bytes, flush: true);
+    } else {
+      final dio = Dio();
       await dio.download(
         url,
         filePath,
         onReceiveProgress: (received, total) {
-          if (total != -1) {
-            debugPrint(
-                '${(received / total * 100).toStringAsFixed(0)}%'); // Progress percentage
+          if (total > 0) {
+            debugPrint('${(received / total * 100).toStringAsFixed(0)}%');
           }
         },
       );
-
-      debugPrint('File downloaded to: $filePath');
-    } catch (e) {
-      debugPrint('Download error: $e');
     }
-  } else {
-    debugPrint('Permission denied');
+    debugPrint('File downloaded to: $filePath');
+  } catch (e) {
+    debugPrint('Download error: $e');
   }
 }
 
