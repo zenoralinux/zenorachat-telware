@@ -76,8 +76,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   Timer? _videoNoteTimer;
   int _videoNoteElapsedSeconds = 0;
 
-  bool get _isVideoNoteCaptureActive =>
-      _videoNoteRecorder.isRecording || _isStartingVideoNote;
+  bool get _isVideoNoteCaptureActive => _videoNoteRecorder.isRecording;
 
   Future<void> _toggleVideoNoteMode() async {
     if (widget.notAllowedToSend || _videoNoteRecorder.isRecording ||
@@ -522,14 +521,14 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       color: Palette.trinary,
       child: Column(
         children: [
-          _isVideoNoteCaptureActive
-              ? _buildVideoNoteCaptureRow()
-              : Row(
+          Row(
             children: [
-              widget.audioRecorderService.isRecording ||
-                      widget.audioRecorderService.isRecordingCompleted
-                  ? const SizedBox.shrink()
-                  : Expanded(
+              _videoNoteRecorder.isRecording
+                  ? Expanded(child: _buildVideoNoteCaptureRow())
+                  : widget.audioRecorderService.isRecording ||
+                          widget.audioRecorderService.isRecordingCompleted
+                      ? const SizedBox.shrink()
+                      : Expanded(
                       child: Row(
                         children: [
                           isCanceled
@@ -677,12 +676,16 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                 ] else ...[
                   IconButton(
                     key: MessageKeys.messageAttachmentButton,
-                    icon: const Icon(Icons.attach_file_rounded),
+                    icon: _videoNoteRecorder.isRecording
+                        ? const SizedBox.shrink()
+                        : const Icon(Icons.attach_file_rounded),
                     color: Palette.accentText,
-                    onPressed: () {
-                      if (widget.notAllowedToSend) return;
-                      _loadMediaFiles();
-                    },
+                    onPressed: _videoNoteRecorder.isRecording
+                        ? null
+                        : () {
+                            if (widget.notAllowedToSend) return;
+                            _loadMediaFiles();
+                          },
                   ),
                 ],
                 if (!widget.audioRecorderService.isRecordingCompleted) ...[
@@ -700,14 +703,24 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                     onLongPressMoveUpdate: _onLongPressMoveUpdate,
                     child: AnimatedSwitcher(
                       duration: const Duration(milliseconds: 160),
-                      child: _isVideoNoteMode
-                          ? const Icon(
-                              Icons.videocam_rounded,
-                              key: ValueKey<String>('video-note-mode'),
-                              size: 29,
-                              color: Palette.accent,
+                      child: _isStartingVideoNote
+                          ? const SizedBox(
+                              key: ValueKey<String>('video-note-starting'),
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Palette.accent,
+                              ),
                             )
-                          : const LottieViewer(
+                          : _isVideoNoteMode
+                              ? const Icon(
+                                  Icons.videocam_rounded,
+                                  key: ValueKey<String>('video-note-mode'),
+                                  size: 29,
+                                  color: Palette.accent,
+                                )
+                              : const LottieViewer(
                               path: "assets/json/voice_to_video.json",
                               width: 29,
                               height: 29,
