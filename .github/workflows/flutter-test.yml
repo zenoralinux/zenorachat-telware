@@ -9,6 +9,7 @@ on:
       - feat/zenora-telware-chat-open-history-sync-20261205
       - feat/zenora-telware-send-edit-composer-fix-20261205
       - fix/zenora-telware-sticker-render-sync-20261205
+      - fix/zenora-telware-animated-sticker-alpha-20261205
   pull_request:
     branches:
       - develop
