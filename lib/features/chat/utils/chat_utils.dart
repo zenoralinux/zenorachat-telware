@@ -125,7 +125,7 @@ String? _detectStickerExtension(Uint8List bytes) {
     firstNonWhitespace++;
   }
   if (firstNonWhitespace < bytes.length && bytes[firstNonWhitespace] == 0x7b) {
-    final previewEnd = (firstNonWhitespace + 4096).clamp(0, bytes.length);
+    final previewEnd = (firstNonWhitespace + 4096).clamp(0, bytes.length).toInt();
     final preview =
         String.fromCharCodes(bytes.sublist(firstNonWhitespace, previewEnd));
     if (preview.contains('"layers"') && preview.contains('"v"')) {
