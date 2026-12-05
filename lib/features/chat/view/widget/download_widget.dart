@@ -10,6 +10,7 @@ class DownloadWidget extends StatefulWidget {
   final String? url;
   final String? fileName;
   final Color? color;
+  final Future<String?> Function(String?, String?)? downloadOverride;
 
   const DownloadWidget({
     super.key,
@@ -17,6 +18,7 @@ class DownloadWidget extends StatefulWidget {
     required this.url,
     this.color = Colors.transparent,
     this.fileName,
+    this.downloadOverride,
   });
 
   @override
@@ -24,13 +26,15 @@ class DownloadWidget extends StatefulWidget {
 }
 
 class DownloadWidgetState extends State<DownloadWidget> {
+  bool _isDownloading = false;
   @override
   void initState() {
     super.initState();
   }
 
   Future<void> _handelTap() async {
-    if (widget.url == null) {
+    if (_isDownloading) return;
+    if (widget.url == null || widget.url!.trim().isEmpty) {
       debugPrint('URL is null');
       showToastMessage('Media not found');
       return;
@@ -40,8 +44,19 @@ class DownloadWidgetState extends State<DownloadWidget> {
       widget.onTap(widget.url);
       return;
     }
-    String? filePath = await downloadAndSaveFile(widget.url, widget.fileName);
-    widget.onTap(filePath);
+
+    setState(() => _isDownloading = true);
+    try {
+      final downloader = widget.downloadOverride ?? downloadAndSaveFile;
+      final filePath = await downloader(widget.url, widget.fileName);
+      if (!mounted) return;
+      widget.onTap(filePath);
+    } catch (error) {
+      debugPrint('Media download failed: $error');
+      if (mounted) showToastMessage('Download failed. Tap to retry.');
+    } finally {
+      if (mounted) setState(() => _isDownloading = false);
+    }
   }
 
   @override
