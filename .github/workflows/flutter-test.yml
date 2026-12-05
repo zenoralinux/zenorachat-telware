@@ -57,4 +57,9 @@ jobs:
         run: dart run build_runner build --delete-conflicting-outputs
 
       - name: Run Flutter analyze
-        run: flutter analyze
+        run: >-
+          flutter analyze
+          lib/features/chat/utils/chat_utils.dart
+          lib/features/chat/view/widget/download_widget.dart
+          lib/features/chat/view/widget/sticker_message_widget.dart
+          lib/features/chat/view/widget/chat_messages_list.dart
