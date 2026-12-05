@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:math';
 import 'package:faker/faker.dart';
 import 'package:http/http.dart' as http;
@@ -72,6 +73,157 @@ Future<String?> downloadAndSaveFile(
     return null;
   }
 }
+
+
+// Sticker payloads can be Telegram TGS (gzip-compressed Lottie), raw Lottie
+// JSON, or image formats. Keep a durable cache and never treat an HTTP error
+// page or an unsupported payload as a successfully downloaded sticker.
+final Map<String, Future<String?>> _stickerDownloadsInFlight =
+    <String, Future<String?>>{};
+
+String? _detectStickerExtension(Uint8List bytes) {
+  if (bytes.length >= 2 && bytes[0] == 0x1f && bytes[1] == 0x8b) {
+    return 'tgs';
+  }
+
+  if (bytes.length >= 8 &&
+      bytes[0] == 0x89 &&
+      bytes[1] == 0x50 &&
+      bytes[2] == 0x4e &&
+      bytes[3] == 0x47 &&
+      bytes[4] == 0x0d &&
+      bytes[5] == 0x0a &&
+      bytes[6] == 0x1a &&
+      bytes[7] == 0x0a) {
+    return 'png';
+  }
+
+  if (bytes.length >= 12 &&
+      String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' &&
+      String.fromCharCodes(bytes.sublist(8, 12)) == 'WEBP') {
+    return 'webp';
+  }
+
+  if (bytes.length >= 6) {
+    final signature = String.fromCharCodes(bytes.sublist(0, 6));
+    if (signature == 'GIF87a' || signature == 'GIF89a') return 'gif';
+  }
+
+  if (bytes.length >= 3 &&
+      bytes[0] == 0xff &&
+      bytes[1] == 0xd8 &&
+      bytes[2] == 0xff) {
+    return 'jpg';
+  }
+
+  var firstNonWhitespace = 0;
+  while (firstNonWhitespace < bytes.length &&
+      (bytes[firstNonWhitespace] == 0x20 ||
+          bytes[firstNonWhitespace] == 0x09 ||
+          bytes[firstNonWhitespace] == 0x0a ||
+          bytes[firstNonWhitespace] == 0x0d)) {
+    firstNonWhitespace++;
+  }
+  if (firstNonWhitespace < bytes.length && bytes[firstNonWhitespace] == 0x7b) {
+    final previewEnd = (firstNonWhitespace + 4096).clamp(0, bytes.length);
+    final preview =
+        String.fromCharCodes(bytes.sublist(firstNonWhitespace, previewEnd));
+    if (preview.contains('"layers"') && preview.contains('"v"')) {
+      return 'json';
+    }
+  }
+
+  return null;
+}
+
+int _stableStickerHash(String value) {
+  var hash = 0x811c9dc5;
+  for (final unit in value.codeUnits) {
+    hash ^= unit;
+    hash = (hash * 0x01000193) & 0x7fffffff;
+  }
+  return hash;
+}
+
+Future<String?> _downloadAndCacheSticker(String url, String? originalFileName) async {
+  try {
+    final bytes = await _downloadMediaBytes(url)
+        .timeout(const Duration(seconds: 45));
+    if (bytes == null || bytes.isEmpty) return null;
+
+    final extension = _detectStickerExtension(bytes);
+    if (extension == null) {
+      debugPrint('Unsupported or invalid sticker payload from $url');
+      return null;
+    }
+
+    final directory = Directory(
+      '${(await getApplicationSupportDirectory()).path}/zenora-stickers',
+    );
+    await directory.create(recursive: true);
+
+    final cacheIdentity = '$url|${originalFileName?.trim() ?? ''}';
+    final cacheName =
+        'sticker_${_stableStickerHash(cacheIdentity).toRadixString(16)}.$extension';
+    final destination = File('${directory.path}/$cacheName');
+
+    if (await destination.exists()) {
+      final existingBytes = await destination.readAsBytes();
+      if (_detectStickerExtension(existingBytes) == extension) {
+        return destination.path;
+      }
+    }
+
+    final temporary = File(
+      '${destination.path}.${DateTime.now().microsecondsSinceEpoch}.part',
+    );
+    await temporary.writeAsBytes(bytes, flush: true);
+
+    final writtenBytes = await temporary.readAsBytes();
+    if (_detectStickerExtension(writtenBytes) != extension) {
+      await temporary.delete();
+      return null;
+    }
+
+    if (await destination.exists()) {
+      await destination.delete();
+    }
+    final savedFile = await temporary.rename(destination.path);
+    return savedFile.path;
+  } catch (error) {
+    debugPrint('Sticker download/cache failed: $error');
+    return null;
+  }
+}
+
+/// Downloads a sticker once per URL and stores it in application support
+/// storage so the cached file survives chat navigation and app restarts.
+Future<String?> downloadAndSaveStickerFile(
+  String? url,
+  String? originalFileName,
+) async {
+  if (url == null || url.trim().isEmpty) return null;
+
+  var resolvedUrl = url.trim();
+  if (!resolvedUrl.startsWith('http')) {
+    resolvedUrl = ZenoraApiClient.instance.resolvePublicUrl(resolvedUrl);
+    if (resolvedUrl.isEmpty) return null;
+  }
+
+  final existingTask = _stickerDownloadsInFlight[resolvedUrl];
+  if (existingTask != null) return existingTask;
+
+  final task = _downloadAndCacheSticker(resolvedUrl, originalFileName);
+  _stickerDownloadsInFlight[resolvedUrl] = task;
+  try {
+    return await task;
+  } finally {
+    if (identical(_stickerDownloadsInFlight[resolvedUrl], task)) {
+      _stickerDownloadsInFlight.remove(resolvedUrl);
+    }
+  }
+}
+
 
 Future<void> downloadFile(String url, String fileName) async {
   final status = await Permission.storage.request();
