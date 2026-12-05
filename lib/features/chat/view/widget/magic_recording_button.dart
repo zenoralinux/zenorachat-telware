@@ -9,6 +9,7 @@ class MagicRecordingButton extends StatelessWidget {
   final void Function({
     required String contentType,
     String? filePath,
+    int? durationSeconds,
   }) sendMessage;
 
   const MagicRecordingButton({
@@ -116,7 +117,12 @@ class MagicRecordingButton extends StatelessWidget {
                       if (audioRecorderService.isRecording) {
                         String? filePath = await audioRecorderService
                             .stopRecording(waitForSending: true);
-                        sendMessage(contentType: 'audio', filePath: filePath);
+                        final durationSeconds = audioRecorderService.getDuration();
+                        sendMessage(
+                          contentType: 'audio',
+                          filePath: filePath,
+                          durationSeconds: durationSeconds,
+                        );
                         audioRecorderService.cancelRecording();
                       }
                     },

@@ -398,7 +398,9 @@ class ChatRemoteRepository {
         ),
       'audio' => AudioContent(
           mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
+          downloadUrl: client.mediaDownloadUrl(row['stored_name']),
           fileName: displayBody,
+          duration: _asInt(row['media_duration'] ?? row['upload_media_duration']),
           isMusic: kind == 'music',
         ),
       'video' => VideoContent(
@@ -1091,6 +1093,54 @@ class ChatRemoteRepository {
       debugPrint(stackTrace.toString());
       return (
         appError: AppError('Failed to send the video note.', code: 500),
+        message: null,
+      );
+    }
+  }
+
+  Future<({AppError? appError, Map<String, dynamic>? message})> sendVoiceMessage({
+    required String chatId,
+    required String filePath,
+    required String clientMessageId,
+    int durationSeconds = 0,
+    String? replyToMessageId,
+  }) async {
+    try {
+      final roomId = int.tryParse(chatId);
+      if (roomId == null || roomId <= 0) {
+        throw const ZenoraApiException('Invalid Zenora conversation identifier.', 422);
+      }
+      final payload = await ZenoraApiClient.instance.sendVoiceMessage(
+        roomId: roomId,
+        filePath: filePath,
+        clientMessageId: clientMessageId,
+        durationSeconds: durationSeconds,
+        replyToId: int.tryParse(replyToMessageId ?? '') ?? 0,
+      );
+      final message = _asMap(payload['message']);
+      if (message.isEmpty) {
+        throw const ZenoraApiException('ZenoraChat did not return the sent voice message.', 502);
+      }
+      return (appError: null, message: message);
+    } on ZenoraApiException catch (error) {
+      return (
+        appError: AppError(error.message, code: error.statusCode ?? 500),
+        message: null,
+      );
+    } on DioException catch (error) {
+      debugPrint('Zenora voice message send failed: ' + error.message.toString());
+      return (
+        appError: AppError(
+          'Failed to send the voice message.',
+          code: error.response?.statusCode ?? 500,
+        ),
+        message: null,
+      );
+    } catch (error, stackTrace) {
+      debugPrint('Zenora voice message send failed: ' + error.toString());
+      debugPrint(stackTrace.toString());
+      return (
+        appError: AppError('Failed to send the voice message.', code: 500),
         message: null,
       );
     }

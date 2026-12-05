@@ -271,6 +271,39 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     int? durationSeconds,
     String? thumbnailPath,
   }) async {
+    // Route voice recordings through the authenticated Zenora chunk API.
+    // The existing recorder, composer, and audio message bubble remain unchanged.
+    if (contentType.trim().toLowerCase() == 'audio' && !isMusic) {
+      if (filePath == null || filePath.trim().isEmpty) {
+        showToastMessage("Media file is missing");
+        return;
+      }
+      final path = filePath.trim();
+      final voiceContent = AudioContent(
+        filePath: path,
+        fileName: (fileName ?? '').trim().isNotEmpty
+            ? fileName!.trim()
+            : path.split('/').last,
+        duration: durationSeconds != null && durationSeconds > 0
+            ? durationSeconds
+            : null,
+        isMusic: false,
+      );
+      await ref.read(chattingControllerProvider).sendMsg(
+            content: voiceContent,
+            msgType: MessageType.normal,
+            contentType: MessageContentType.audio,
+            chatType: ChatType.private,
+            chatModel: chatModel,
+            parentMessgeId: replyMessage?.id,
+            encryptionKey: chatModel.encryptionKey,
+            initializationVector: chatModel.initializationVector,
+          );
+      _messageController.clear();
+      _updateDraft(true);
+      return;
+    }
+
     // Video notes use the dedicated Zenora upload_chunk.php + message_send.php
     // path. Ordinary videos continue through their existing Telware widget and
     // legacy message path; no composer UI is changed here.
@@ -970,12 +1003,17 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                     ],
                     MagicRecordingButton(
                         audioRecorderService: _audioRecorderService,
-                        sendMessage: (
-                            {required String contentType, String? filePath}) {
+                        sendMessage: ({
+                          required String contentType,
+                          String? filePath,
+                          int? durationSeconds,
+                        }) {
                           _sendMessage(
-                              ref: ref,
-                              contentType: contentType,
-                              filePath: filePath);
+                            ref: ref,
+                            contentType: contentType,
+                            filePath: filePath,
+                            durationSeconds: durationSeconds,
+                          );
                         }),
                   ],
                 ),

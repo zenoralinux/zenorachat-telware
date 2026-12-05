@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// Session-aware HTTP client for the ZenoraChat PHP API.
 ///
@@ -250,11 +251,54 @@ class ZenoraApiClient {
       options: Options(
         followRedirects: false,
         receiveTimeout: const Duration(minutes: 15),
-        headers: const {'Accept': 'video/*,application/octet-stream'},
+        headers: const {'Accept': 'audio/*,video/*,application/octet-stream'},
         validateStatus: (status) =>
             status != null && status >= 200 && status < 300,
       ),
     );
+  }
+
+  /// Downloads a protected Zenora media file into the app's persistent cache.
+  /// The callback receives actual bytes transferred by Dio.
+  Future<String> downloadProtectedMedia({
+    required String url,
+    String? fileName,
+    CancelToken? cancelToken,
+    void Function(int received, int total)? onReceiveProgress,
+  }) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null || !uri.hasScheme) {
+      throw const ZenoraApiException('Invalid media download URL.', 400);
+    }
+    final documents = await getApplicationDocumentsDirectory();
+    final cacheDirectory = Directory('${documents.path}/zenora-voice-cache');
+    await cacheDirectory.create(recursive: true);
+    final rawName = (fileName ?? '').trim().isNotEmpty
+        ? fileName!.trim()
+        : (uri.queryParameters['path'] ?? '').split('/').last;
+    var safeName = rawName.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_');
+    if (safeName.isEmpty || safeName == '.' || safeName == '..') {
+      safeName = 'voice-message.m4a';
+    }
+    final dot = safeName.lastIndexOf('.');
+    final stem = dot > 0 ? safeName.substring(0, dot) : safeName;
+    final extension = dot > 0 ? safeName.substring(dot) : '.audio';
+    final nonce = List<String>.generate(
+      6,
+      (_) => math.Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+    final savePath = '${cacheDirectory.path}/${stem}_$nonce$extension';
+    await downloadProtectedFile(
+      url: url,
+      savePath: savePath,
+      cancelToken: cancelToken,
+      onReceiveProgress: onReceiveProgress,
+    );
+    final downloaded = File(savePath);
+    if (!await downloaded.exists() || await downloaded.length() <= 0) {
+      throw const ZenoraApiException('The downloaded media file is empty.', 502);
+    }
+    return savePath;
   }
 
   /// Fetches a bounded full-message page, including media metadata.
@@ -492,6 +536,229 @@ class ZenoraApiClient {
       } catch (_) {
         // A successful message must not be reported as failed because staging
         // metadata cleanup could not be completed.
+      }
+      return sendPayload;
+    } catch (error) {
+      // The server only deletes a finished upload when it has no message
+      // reference, so this is safe even if the send response was lost in flight.
+      if (uploadSessionCreated) {
+        try {
+          await dio.post(
+            'upload_chunk.php',
+            data: FormData.fromMap(<String, dynamic>{
+              'op': 'cancel',
+              'token': uploadToken,
+            }),
+            options: csrfFormOptions(),
+          );
+        } catch (_) {
+          // Preserve the original upload/send exception.
+        }
+      }
+      rethrow;
+    }
+  }
+
+  /// Uploads a voice recording in chunks and links it to an idempotent Zenora message.
+  /// Reusing clientMessageId protects against duplicate sends after lost ACKs.
+  Future<Map<String, dynamic>> sendVoiceMessage({
+    required int roomId,
+    required String filePath,
+    required String clientMessageId,
+    String caption = '',
+    int durationSeconds = 0,
+    int replyToId = 0,
+    CancelToken? cancelToken,
+    void Function(int sentBytes, int totalBytes)? onUploadProgress,
+  }) async {
+    if (roomId <= 0 || filePath.trim().isEmpty) {
+      throw const ZenoraApiException('A conversation and voice recording are required.', 422);
+    }
+
+    if (!RegExp(r'^[A-Za-z0-9._:-]{8,64}$').hasMatch(clientMessageId.trim())) {
+      throw const ZenoraApiException('A stable voice message operation ID is required.', 422);
+    }
+
+    final file = File(filePath);
+    if (!await file.exists()) {
+      throw const ZenoraApiException('The voice message file no longer exists.', 404);
+    }
+    final fileSize = await file.length();
+    if (fileSize <= 0) {
+      throw const ZenoraApiException('The voice message file is empty.', 422);
+    }
+
+    final csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) {
+      throw const ZenoraApiException(
+        'Your ZenoraChat session needs to be refreshed. Please sign in again.',
+        401,
+      );
+    }
+
+    final random = math.Random.secure();
+    final uploadToken = List<String>.generate(
+      16,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+    var uploadSessionCreated = false;
+
+    Options csrfFormOptions() => Options(
+          headers: {'X-CSRF-Token': csrf},
+          contentType: Headers.multipartFormDataContentType,
+        );
+
+    try {
+      final fileName = file.uri.pathSegments.isNotEmpty
+          ? file.uri.pathSegments.last
+          : 'voice-message.mp4';
+      final normalizedName = fileName.isEmpty ? 'voice-message.mp4' : fileName;
+      final lowerName = normalizedName.toLowerCase();
+      final fileType = lowerName.endsWith('.webm')
+          ? 'audio/webm'
+          : lowerName.endsWith('.ogg') || lowerName.endsWith('.opus')
+              ? 'audio/ogg'
+              : lowerName.endsWith('.mp3')
+                  ? 'audio/mpeg'
+                  : lowerName.endsWith('.wav')
+                      ? 'audio/wav'
+                      : lowerName.endsWith('.aac')
+                          ? 'audio/aac'
+                          : 'audio/mp4';
+
+      final initResponse = await dio.post(
+        'upload_chunk.php',
+        data: FormData.fromMap(<String, dynamic>{
+          'op': 'init',
+          'token': uploadToken,
+          'room_id': roomId,
+          'file_name': normalizedName,
+          'file_type': fileType,
+          'file_size': fileSize,
+          'media_kind': 'voice',
+        }),
+        options: csrfFormOptions(),
+        cancelToken: cancelToken,
+      );
+      final initPayload = _asStringMap(initResponse.data);
+      if (initPayload['ok'] != true) {
+        throw ZenoraApiException(
+          (initPayload['error'] ?? 'VOICE_UPLOAD_INIT_FAILED').toString(),
+          initResponse.statusCode ?? 502,
+        );
+      }
+      uploadSessionCreated = true;
+
+      final chunkSize =
+          int.tryParse((initPayload['chunk_size'] ?? '').toString()) ?? 0;
+      final chunkCount =
+          int.tryParse((initPayload['chunk_count'] ?? '').toString()) ?? 0;
+      if (chunkSize <= 0 || chunkCount <= 0 || chunkCount > 4096) {
+        throw const ZenoraApiException('The server returned an invalid upload plan.', 502);
+      }
+
+      var uploadedBytes = 0;
+      for (var index = 0; index < chunkCount; index++) {
+        if (cancelToken?.isCancelled == true) {
+          throw StateError('voice message upload cancelled.');
+        }
+        final start = index * chunkSize;
+        final chunkLength = math.min(chunkSize, fileSize - start).toInt();
+        if (chunkLength <= 0) {
+          throw const ZenoraApiException('The server returned an invalid upload chunk.', 502);
+        }
+        final multipartChunk = await MultipartFile.fromStream(
+          () => file.openRead(start, start + chunkLength),
+          chunkLength,
+          filename: 'voice-message-$index.part',
+        );
+        final chunkResponse = await dio.post(
+          'upload_chunk.php',
+          data: FormData.fromMap(<String, dynamic>{
+            'op': 'chunk',
+            'token': uploadToken,
+            'chunk_index': index,
+            'chunk': multipartChunk,
+          }),
+          options: csrfFormOptions(),
+          cancelToken: cancelToken,
+          onSendProgress: (sent, _) {
+            final currentChunkBytes = math.min(sent, chunkLength).toInt();
+            onUploadProgress?.call(
+              (uploadedBytes + currentChunkBytes).clamp(0, fileSize).toInt(),
+              fileSize,
+            );
+          },
+        );
+        final chunkPayload = _asStringMap(chunkResponse.data);
+        if (chunkPayload['ok'] != true ||
+            (int.tryParse((chunkPayload['chunk_index'] ?? '-1').toString()) ?? -1) != index) {
+          throw ZenoraApiException(
+            (chunkPayload['error'] ?? 'VOICE_UPLOAD_CHUNK_FAILED').toString(),
+            chunkResponse.statusCode ?? 502,
+          );
+        }
+        uploadedBytes += chunkLength;
+        onUploadProgress?.call(uploadedBytes, fileSize);
+      }
+
+      final finishResponse = await dio.post(
+        'upload_chunk.php',
+        data: FormData.fromMap(<String, dynamic>{
+          'op': 'finish',
+          'token': uploadToken,
+        }),
+        options: csrfFormOptions(),
+        cancelToken: cancelToken,
+      );
+      final finishPayload = _asStringMap(finishResponse.data);
+      final uploadId =
+          int.tryParse((finishPayload['upload_id'] ?? '').toString()) ?? 0;
+      if (finishPayload['ok'] != true || uploadId <= 0) {
+        throw ZenoraApiException(
+          (finishPayload['error'] ?? 'VOICE_UPLOAD_FINISH_FAILED').toString(),
+          finishResponse.statusCode ?? 502,
+        );
+      }
+
+      final sendFields = <String, dynamic>{
+        'room_id': roomId,
+        'body': caption,
+        'upload_id': uploadId,
+        'client_message_id': clientMessageId.trim(),
+        'media_kind': 'voice',
+        'voice_message': '1',
+        'media_duration': durationSeconds.clamp(0, 86400),
+        'reply_to_id': replyToId,
+      };
+
+      final sendResponse = await dio.post(
+        'message_send.php',
+        data: FormData.fromMap(sendFields),
+        options: csrfFormOptions(),
+        cancelToken: cancelToken,
+      );
+      final sendPayload = _asStringMap(sendResponse.data);
+      if (sendPayload['ok'] != true || sendPayload['message'] is! Map) {
+        throw ZenoraApiException(
+          (sendPayload['error'] ?? 'VOICE_SEND_FAILED').toString(),
+          sendResponse.statusCode ?? 502,
+        );
+      }
+      try {
+        // On idempotent replay, cancel deletes the newly uploaded orphan but
+        // preserves any upload already linked to the persisted message.
+        await dio.post(
+          'upload_chunk.php',
+          data: FormData.fromMap(<String, dynamic>{
+            'op': 'cancel',
+            'token': uploadToken,
+          }),
+          options: csrfFormOptions(),
+        );
+      } catch (_) {
+        // A successful send must not be reported as failed because cleanup
+        // could not be completed.
       }
       return sendPayload;
     } catch (error) {

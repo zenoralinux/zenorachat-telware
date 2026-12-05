@@ -364,7 +364,9 @@ class MessageTileWidget extends ConsumerWidget {
           duration: messageModel.content?.toJson()["duration"],
           filePath: messageModel.content?.toJson()["filePath"],
           fileName: messageModel.content?.toJson()["fileName"],
-          url: messageModel.content?.toJson()["audioUrl"],
+          url: (messageModel.content?.toJson()["downloadUrl"] ?? '').toString().isNotEmpty
+              ? messageModel.content?.toJson()["downloadUrl"]
+              : messageModel.content?.toJson()["audioUrl"],
           onDownloadTap: onDownloadTap,
         );
       case MessageContentType.file:

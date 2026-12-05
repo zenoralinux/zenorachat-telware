@@ -19,6 +19,7 @@ class AudioRecorderService {
   double lockRecordingDragPosition = 0;
   final lockPath = "assets/json/passcode_lock.json";
   String? recordingPath;
+  int _lastDurationSeconds = 0;
   late Directory appDirectory;
 
   final Function updateUI; // Function to update the chat screen
@@ -37,7 +38,7 @@ class AudioRecorderService {
   }
 
   int getDuration() {
-    if (recordingPath == null) return 0;
+    if (_lastDurationSeconds > 0) return _lastDurationSeconds;
     return _recorderController.recordedDuration.inSeconds;
   }
 
@@ -68,7 +69,8 @@ class AudioRecorderService {
   Future<String?> stopRecording({bool waitForSending = false}) async {
     try {
       recordingPath = await _recorderController.stop(false);
-      _recorderController.reset(); // TODO: Check if this is necessary
+      _lastDurationSeconds = _recorderController.recordedDuration.inSeconds;
+      _recorderController.reset();
 
       if (recordingPath != null) {
         if (waitForSending) return recordingPath;
@@ -95,6 +97,7 @@ class AudioRecorderService {
         isRecordingCompleted = false;
       });
     }
+    _lastDurationSeconds = 0;
 
     var status = await Permission.microphone.status;
     if (status.isGranted) {
@@ -144,6 +147,7 @@ class AudioRecorderService {
 
   String? resetRecording() {
     String? tempPath = recordingPath;
+    _lastDurationSeconds = 0;
     isRecording = false;
     isRecordingLocked = false;
     isRecordingPaused = false;

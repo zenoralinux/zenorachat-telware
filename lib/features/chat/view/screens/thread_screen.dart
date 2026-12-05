@@ -197,6 +197,36 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     int? durationSeconds,
     String? thumbnailPath,
   }) async {
+    // Send voice replies through the authenticated Zenora voice endpoint.
+    // Keep the existing thread composer and message presentation unchanged.
+    if (contentType.trim().toLowerCase() == 'audio' && !isMusic) {
+      if (filePath == null || filePath.trim().isEmpty) {
+        showToastMessage("Media file is missing");
+        return;
+      }
+      final path = filePath.trim();
+      final voiceContent = AudioContent(
+        filePath: path,
+        fileName: (fileName ?? '').trim().isNotEmpty
+            ? fileName!.trim()
+            : path.split('/').last,
+        duration: durationSeconds ?? 0,
+        isMusic: false,
+      );
+      await ref.read(chattingControllerProvider).sendMsg(
+            content: voiceContent,
+            msgType: MessageType.normal,
+            contentType: MessageContentType.audio,
+            chatType: ChatType.channel,
+            chatModel: chatModel,
+            parentMessgeId: widget.announcement.id,
+            isReply: true,
+            encryptionKey: chatModel.encryptionKey,
+            initializationVector: chatModel.initializationVector,
+          );
+      _messageController.clear();
+      return;
+    }
     // Thread replies use the same Zenora Video Note endpoint as normal chats.
     // The channel announcement remains the reply parent; regular videos and
     // other media continue through the existing Telware send path.
@@ -811,12 +841,17 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                     ],
                     MagicRecordingButton(
                         audioRecorderService: _audioRecorderService,
-                        sendMessage: (
-                            {required String contentType, String? filePath}) {
+                        sendMessage: ({
+                          required String contentType,
+                          String? filePath,
+                          int? durationSeconds,
+                        }) {
                           _sendMessage(
-                              ref: ref,
-                              contentType: contentType,
-                              filePath: filePath);
+                            ref: ref,
+                            contentType: contentType,
+                            filePath: filePath,
+                            durationSeconds: durationSeconds,
+                          );
                         }),
                   ],
                 ),

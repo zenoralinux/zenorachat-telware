@@ -64,6 +64,7 @@ class ChattingController {
   final Set<String> _historyFetchInProgress = <String>{};
   final Set<String> _textSendInProgress = <String>{};
   final Set<String> _videoNoteSendInProgress = <String>{};
+  final Set<String> _voiceSendInProgress = <String>{};
   final Set<String> _textEditInProgress = <String>{};
   final Map<String, int> _lastSyncedMessageIds = <String, int>{};
   int _roomsGeneration = 0;
@@ -180,6 +181,19 @@ class ChattingController {
               caption: videoNote.caption ?? '',
               durationSeconds: videoNote.duration ?? 0,
               replyToMessageId: message.parentMessage,
+              localMessageId: message.localId,
+            );
+          }
+        } else if (message.id == null &&
+            message.localId.isNotEmpty &&
+            message.messageType == MessageType.normal &&
+            message.messageContentType == MessageContentType.audio &&
+            message.content is AudioContent &&
+            (message.content as AudioContent).isMusic != true) {
+          final voice = message.content as AudioContent;
+          if ((voice.filePath ?? '').trim().isNotEmpty) {
+            await _sendPendingZenoraVoiceMessage(
+              chatId: chatId,
               localMessageId: message.localId,
             );
           }
@@ -781,6 +795,19 @@ class ChattingController {
 
     if (!USE_MOCK_DATA &&
         msgType == MessageType.normal &&
+        content is AudioContent &&
+        contentType == MessageContentType.audio &&
+        content.isMusic != true &&
+        (content.filePath ?? '').trim().isNotEmpty) {
+      await _sendPendingZenoraVoiceMessage(
+        chatId: chatID!,
+        localMessageId: identifier.msgLocalId,
+      );
+      return;
+    }
+
+    if (!USE_MOCK_DATA &&
+        msgType == MessageType.normal &&
         content is TextContent) {
       await _sendPendingZenoraTextMessage(
         chatId: chatID!,
@@ -1118,6 +1145,65 @@ class ChattingController {
       return true;
     } finally {
       _videoNoteSendInProgress.remove(operationKey);
+    }
+  }
+
+  Future<void> _sendPendingZenoraVoiceMessage({
+    required String chatId,
+    required String localMessageId,
+  }) async {
+    if (USE_MOCK_DATA) return;
+    final operationKey = '$chatId:$localMessageId';
+    if (!_voiceSendInProgress.add(operationKey)) return;
+    try {
+      final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+      if (chat == null) return;
+      MessageModel? pendingMessage;
+      for (final candidate in chat.messages) {
+        if (candidate.localId == localMessageId) {
+          pendingMessage = candidate;
+          break;
+        }
+      }
+      if (pendingMessage == null ||
+          pendingMessage.id != null ||
+          pendingMessage.senderId != _ref.read(userProvider)?.id ||
+          pendingMessage.messageType != MessageType.normal ||
+          pendingMessage.messageContentType != MessageContentType.audio ||
+          pendingMessage.content is! AudioContent ||
+          (pendingMessage.content as AudioContent).isMusic == true) {
+        return;
+      }
+      final voice = pendingMessage.content as AudioContent;
+      final filePath = (voice.filePath ?? '').trim();
+      if (filePath.isEmpty) return;
+      final result = await _remoteRepository.sendVoiceMessage(
+        chatId: chatId,
+        filePath: filePath,
+        clientMessageId: pendingMessage.localId,
+        durationSeconds: voice.duration ?? 0,
+        replyToMessageId: pendingMessage.parentMessage,
+      );
+      final responseMessage = result.message;
+      final serverMessageId =
+          (responseMessage?['message_id'] ?? responseMessage?['id'] ?? '').toString();
+      if (result.appError != null || serverMessageId.isEmpty || serverMessageId == '0') {
+        debugPrint('Zenora voice message remains pending: ${result.appError ?? 'missing server id'}');
+        await _persistCurrentZenoraChats();
+        return;
+      }
+      await updateMessageId(
+        msgId: serverMessageId,
+        msgLocalId: localMessageId,
+        chatId: chatId,
+        isAppropriate: true,
+      );
+    } catch (error, stackTrace) {
+      debugPrint('Zenora voice message send failed: $error');
+      debugPrint(stackTrace.toString());
+      await _persistCurrentZenoraChats();
+    } finally {
+      _voiceSendInProgress.remove(operationKey);
     }
   }
 

@@ -455,10 +455,12 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       return;
     }
     String? recordingPath = await widget.audioRecorderService.stopRecording();
+    final durationSeconds = widget.audioRecorderService.getDuration();
     widget.sendMessage(
       ref: ref,
       contentType: 'audio',
       filePath: recordingPath,
+      durationSeconds: durationSeconds,
     );
     widget.audioRecorderService.resetRecording();
   }
@@ -500,8 +502,14 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     if (widget.notAllowedToSend) return;
 
     if (widget.audioRecorderService.isRecordingCompleted) {
+      final durationSeconds = widget.audioRecorderService.getDuration();
       String? filePath = widget.audioRecorderService.resetRecording();
-      widget.sendMessage(ref: ref, contentType: 'audio', filePath: filePath);
+      widget.sendMessage(
+        ref: ref,
+        contentType: 'audio',
+        filePath: filePath,
+        durationSeconds: durationSeconds,
+      );
     } else {
       widget.isEditing
           ? widget.editMessage()
