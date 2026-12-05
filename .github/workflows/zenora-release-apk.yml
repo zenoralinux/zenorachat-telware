@@ -12,6 +12,7 @@ on:
       - feat/zenora-telware-chat-open-history-sync-20261205
       - feat/zenora-telware-send-edit-composer-fix-20261205
       - fix/zenora-telware-sticker-render-sync-20261205
+      - fix/zenora-telware-animated-sticker-alpha-20261205
   workflow_dispatch:
 
 permissions:
@@ -123,7 +124,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fq 'distributionUrl=https://services.gradle.org/distributions/gradle-8.7-bin.zip' android/gradle/wrapper/gradle-wrapper.properties && echo 'Gradle wrapper URL validated.'
+          grep -Fq 'distributionUrl=https://services.gradle.org/distributions/gradle-8.9-bin.zip' android/gradle/wrapper/gradle-wrapper.properties && echo 'Gradle wrapper URL validated.'
           if command -v gradle >/dev/null 2>&1; then
             gradle --version
           else
