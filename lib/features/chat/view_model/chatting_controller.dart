@@ -269,8 +269,13 @@ class ChattingController {
         if (statusCode == 409) {
           await _reconcileZenoraEditConflict(chatId, pendingMessage);
         } else if (statusCode != null &&
+            statusCode != 401 &&
+            statusCode != 408 &&
+            statusCode != 429 &&
             statusCode >= 400 &&
             statusCode < 500) {
+          // Keep the durable edit while authentication/network throttling is
+          // temporary; permanent permission/validation errors are rolled back.
           await _rollbackZenoraEdit(chatId, pendingMessage);
         }
         return;
