@@ -23,7 +23,13 @@ void main() {
     );
     expect(find.byType(VideoNotePlayerWidget), findsOneWidget);
     expect(find.byType(ClipOval), findsOneWidget);
+    expect(tester.getSize(find.byType(ClipOval)), const Size(192, 192));
     expect(find.byIcon(Icons.download_rounded), findsOneWidget);
+    expect(
+      tester.getSize(find.byKey(const ValueKey<String>('video-note-center-action'))),
+      const Size(56, 56),
+    );
+    expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('00:12'), findsOneWidget);
   });
 }
