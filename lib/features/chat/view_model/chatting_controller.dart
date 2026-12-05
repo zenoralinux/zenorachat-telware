@@ -60,6 +60,7 @@ class ChattingController {
   bool _didFetchZenoraRooms = false;
   bool _isFetchingRooms = false;
   Timer? _roomsRefreshTimer;
+  final Set<String> _historyFetchInProgress = <String>{};
   int _roomsGeneration = 0;
   static const Duration _roomsRefreshInterval = Duration(seconds: 4);
 
@@ -314,45 +315,105 @@ class ChattingController {
 
   Future<void> loadOldMsgs({
     required String chatId,
-    int count = 20,
+    int count = 50,
     required String pageMsgId,
+    int? afterMessageId,
   }) async {
-    final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
-    if (chat == null) return;
+    if (pageMsgId == ChatModel.noMoreHistoryCursor) return;
+    if (!_historyFetchInProgress.add(chatId)) return;
 
-    final response = await _remoteRepository.loadOldMsgs(
-      sessionId: _ref.read(tokenProvider)!,
-      chatId: chatId,
-      encryptionKey: (chat.encryptionKey) ?? '',
-      initializationVector: (chat.initializationVector) ?? '',
-      chatType: (chat.type),
-      count: count,
-      isFiltered: chat.isFiltered,
-      pageMsgId: pageMsgId,
-    );
+    try {
+      final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+      final sessionId = _ref.read(tokenProvider);
+      if (chat == null || sessionId == null) return;
 
-    if (response.appError != null) {
-    } else {
-      _ref
-          .read(chatsViewModelProvider.notifier)
-          .addOldMsgs(chatId, response.messages);
-      // The initial history page is loaded when a conversation is opened.
-      // Advance the read cursor only from messages actually returned by Zenora.
-      if (pageMsgId.trim().isEmpty && response.messages.isNotEmpty) {
-        final newestMessageId = int.tryParse(response.messages.last.id ?? '') ?? 0;
-        if (newestMessageId > 0) {
+      final response = await _remoteRepository.loadOldMsgs(
+        sessionId: sessionId,
+        chatId: chatId,
+        encryptionKey: chat.encryptionKey ?? '',
+        initializationVector: chat.initializationVector ?? '',
+        chatType: chat.type,
+        count: count,
+        isFiltered: chat.isFiltered,
+        pageMsgId: pageMsgId,
+        afterMessageId: afterMessageId,
+      );
+
+      if (response.appError != null) {
+        debugPrint('Zenora history fetch failed for room $chatId: ${response.appError}');
+        return;
+      }
+
+      final viewModel = _ref.read(chatsViewModelProvider.notifier);
+      if (afterMessageId != null) {
+        viewModel.addNewMsgs(chatId, response.messages);
+      } else if (pageMsgId.trim().isEmpty) {
+        // Opening an existing chat loads the latest page automatically.
+        // Merge it with cached previews and pending local messages.
+        viewModel.setInitialMsgs(
+          chatId,
+          response.messages,
+          hasMoreOlder: response.hasMoreOlder,
+          oldestMessageId: response.oldestMessageId,
+        );
+      } else {
+        viewModel.addOldMsgs(
+          chatId,
+          response.messages,
+          hasMoreOlder: response.hasMoreOlder,
+          oldestMessageId: response.oldestMessageId,
+        );
+      }
+
+      // Mark the active room read up to the latest known room message,
+      // including a latest media item not present in the basic_text response.
+      if (afterMessageId != null || pageMsgId.trim().isEmpty) {
+        var newestMessageId = chat.lastMessageId;
+        for (final message in response.messages) {
+          final id = int.tryParse(message.id ?? '') ?? 0;
+          if (id > newestMessageId) newestMessageId = id;
+        }
+        if (newestMessageId > chat.lastReadId && newestMessageId > 0) {
           final readResult = await _remoteRepository.markRoomRead(
             chatId: chatId,
             lastReadId: newestMessageId,
           );
-          if (readResult.appError != null) {
+          if (readResult.appError == null) {
+            viewModel.setRoomReadState(chatId, newestMessageId);
+          } else {
             debugPrint('Zenora read cursor update failed: ${readResult.appError}');
           }
         }
       }
-      _localRepository.setChats(
-          _ref.read(chatsViewModelProvider), _ref.read(userProvider)!.id!);
+
+      await _localRepository.setChats(
+        _ref.read(chatsViewModelProvider),
+        _ref.read(userProvider)!.id!,
+      );
+    } finally {
+      _historyFetchInProgress.remove(chatId);
     }
+  }
+
+  /// Pulls only messages newer than the greatest known server ID in the
+  /// open conversation. The endpoint returns ascending message IDs.
+  Future<void> syncNewMessages({required String chatId}) async {
+    if (USE_MOCK_DATA) return;
+    final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+    if (chat == null) return;
+
+    var newestKnownId = chat.lastMessageId;
+    for (final message in chat.messages) {
+      final id = int.tryParse(message.id ?? '') ?? 0;
+      if (id > newestKnownId) newestKnownId = id;
+    }
+
+    await loadOldMsgs(
+      chatId: chatId,
+      count: 50,
+      pageMsgId: '',
+      afterMessageId: newestKnownId,
+    );
   }
 
   /// Send a text message.
