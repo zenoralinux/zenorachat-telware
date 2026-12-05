@@ -5,6 +5,7 @@ on:
     branches:
       - develop
       - main
+      - fix/zenora-telware-chat-open-filter-gesture-20261205
   pull_request:
     branches:
       - develop

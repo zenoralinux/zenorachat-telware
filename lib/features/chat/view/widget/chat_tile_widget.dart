@@ -279,27 +279,29 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                 )
               : InkWell(
                   onTap: () {
-                    // Get the width of the screen
-                    double width = MediaQuery.of(context).size.width;
-
-                    // Check if the width is greater than 600
-                    if (width > 600) {
-                      // Handle wider screens (e.g., tablets or large phones in landscape mode)
+                    final screenWidth = MediaQuery.of(context).size.width;
+                    if (screenWidth > 600) {
+                      // Keep the existing split-view behavior on wider layouts.
                       widget.onChatSelected(chatModel);
-                    } else {
-                      // Handle smaller screens (e.g., phones in portrait or smaller landscape)
-
-                      if (ref.read(userProvider)?.isAdmin == true) {
-                        filterConfirmationDialog(
-                          chatModel.isFiltered ? 'UnFilter' : 'Filter',
-                          chatModel.title,
-                          chatId: chatModel.id,
-                        );
-                      } else {
-                        context.push(Routes.chatScreen,
-                            extra: chatModel.id ?? chatModel);
-                      }
+                      return;
                     }
+
+                    // Opening a conversation must not depend on the user's role.
+                    context.push(
+                      Routes.chatScreen,
+                      extra: chatModel.id ?? chatModel,
+                    );
+                  },
+                  onLongPress: () {
+                    // Keep the existing admin filter action available without
+                    // intercepting the normal tap-to-open gesture.
+                    if (ref.read(userProvider)?.isAdmin != true) return;
+
+                    filterConfirmationDialog(
+                      chatModel.isFiltered ? 'UnFilter' : 'Filter',
+                      chatModel.title,
+                      chatId: chatModel.id,
+                    );
                   },
                   child: _tileBody(
                     keyValue,

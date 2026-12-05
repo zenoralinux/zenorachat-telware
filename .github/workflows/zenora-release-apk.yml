@@ -8,6 +8,7 @@ on:
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
       - fix/zenora-telware-auth-chatlist-completion-20261205
+      - fix/zenora-telware-chat-open-filter-gesture-20261205
   workflow_dispatch:
 
 permissions:
