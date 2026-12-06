@@ -17,6 +17,7 @@ on:
       - feat/zenora-telware-video-note-zenora-api-20261205
       - feat/zenora-telware-video-note-telegram-parity-20261205
       - feat/zenora-telware-voice-message-api-20261206
+      - fix/zenora-voice-download-playback-telegram-parity-20261206
   workflow_dispatch:
 
 permissions:
