@@ -658,7 +658,23 @@ class ZenoraApiClient {
     }
     final rawName = file.uri.pathSegments.isNotEmpty ? file.uri.pathSegments.last : '';
     final fileName = rawName.isEmpty ? 'photo.jpg' : rawName;
-    final fileType = lookupMimeType(file.path) ?? 'application/octet-stream';
+    var fileType = lookupMimeType(file.path) ?? 'application/octet-stream';
+    if (mediaKind.trim().toLowerCase() == 'music') {
+      // fileinfo may label audio-only WebM/M4A as video containers. Send the
+      // canonical audio MIME so the server applies music permissions correctly.
+      const audioMimeByExtension = <String, String>{
+        'mp3': 'audio/mpeg', 'mp2': 'audio/mpeg', 'mp1': 'audio/mpeg',
+        'mpga': 'audio/mpeg', 'flac': 'audio/flac', 'm4a': 'audio/mp4',
+        'm4b': 'audio/mp4', 'mp4a': 'audio/mp4', 'mp4': 'audio/mp4',
+        'aac': 'audio/aac', 'wav': 'audio/wav', 'wave': 'audio/wav',
+        'ogg': 'audio/ogg', 'oga': 'audio/ogg', 'opus': 'audio/opus',
+        'webm': 'audio/webm', 'aiff': 'audio/aiff', 'aif': 'audio/aiff',
+        'wma': 'audio/x-ms-wma', 'ape': 'audio/ape', 'amr': 'audio/amr',
+        '3ga': 'audio/3gpp',
+      };
+      final extension = file.path.split('.').last.toLowerCase();
+      fileType = audioMimeByExtension[extension] ?? fileType;
+    }
     var uploadSessionCreated = false;
     final options = _zenoraCsrfFormOptions(csrf);
 
