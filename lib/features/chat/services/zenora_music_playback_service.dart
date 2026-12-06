@@ -407,8 +407,12 @@ class ZenoraMusicPlaybackService {
   }
 
   Future<void> _playQueueItem(ZenoraMusicTrack track) async {
-    final path = await downloadTrack(track);
-    await playTrack(track.copyWith(filePath: path), path);
+    try {
+      final path = await downloadTrack(track);
+      await playTrack(track.copyWith(filePath: path), path);
+    } catch (error) {
+      debugPrint('Zenora queued music track failed: $error');
+    }
   }
 
   bool toggleShuffle() {

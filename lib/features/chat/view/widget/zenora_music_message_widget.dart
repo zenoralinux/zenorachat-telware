@@ -1029,7 +1029,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                         child: Slider(
                           min: 0,
                           max: maximum,
-                          value: value.clamp(0.0, maximum),
+                          value: value.clamp(0.0, maximum).toDouble(),
                           onChanged: (next) => unawaited(
                             _service.seekTo(
                                 Duration(milliseconds: next.round())),
