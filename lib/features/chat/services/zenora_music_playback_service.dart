@@ -112,6 +112,16 @@ class ZenoraMusicTrack {
     final artwork = client.resolvePublicUrl(
       row['artwork_url'] ?? row['artwork_thumbnail_url'],
     );
+    final explicitDownloadUrl = (row['download_url'] ?? '').toString().trim();
+    final publicDownloadUrl = fileUrl.isEmpty
+        ? ''
+        : client.mediaDownloadUrlFromPublicUrl(fileUrl);
+    final storedName = (row['stored_name'] ?? '').toString().trim();
+    final resolvedDownloadUrl = explicitDownloadUrl.isNotEmpty
+        ? explicitDownloadUrl
+        : (publicDownloadUrl.isNotEmpty
+            ? publicDownloadUrl
+            : client.mediaDownloadUrl(storedName));
     final rawDuration = row['duration'];
     final duration = rawDuration is num
         ? rawDuration.floor()
@@ -126,7 +136,7 @@ class ZenoraMusicTrack {
       artist: (row['artist'] ?? '').toString(),
       album: (row['album'] ?? '').toString(),
       fileName: (row['file_name'] ?? 'music.audio').toString(),
-      downloadUrl: client.mediaDownloadUrlFromPublicUrl(fileUrl),
+      downloadUrl: resolvedDownloadUrl,
       artworkUrl: artwork,
       mime: (row['mime'] ?? 'audio/mpeg').toString(),
       sizeBytes: int.tryParse((row['size_bytes'] ?? 0).toString()) ?? 0,
