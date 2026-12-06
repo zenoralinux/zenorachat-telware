@@ -28,6 +28,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/bottom_input_ba
 import 'package:telware_cross_platform/features/chat/view/widget/call_overlay_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_header_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_messages_list.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_music_mini_player.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/date_label_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/magic_recording_button.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/new_chat_screen_sticker.dart';
@@ -311,6 +312,31 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       );
       if (!sent) {
         showToastMessage("Failed to send video. The pending send can be retried after reconnecting.");
+        return;
+      }
+      _messageController.clear();
+      _updateDraft(true);
+      _unreferenceMessages();
+      return;
+    }
+
+    // User-selected audio files are music, not voice recordings. Keep them
+    // on the dedicated idempotent music upload path.
+    if (contentType.trim().toLowerCase() == 'audio' && isMusic) {
+      if (filePath == null || filePath.trim().isEmpty) {
+        showToastMessage("Music file is missing");
+        return;
+      }
+      final sent = await ref.read(chattingControllerProvider).sendMusicMessage(
+        chatId: chatModel.id ?? '',
+        filePath: filePath,
+        fileName: fileName,
+        durationSeconds: durationSeconds ?? 0,
+        caption: caption ?? '',
+        replyToMessageId: replyMessage?.id,
+      );
+      if (!sent) {
+        showToastMessage("Music could not be sent yet. It remains pending for retry after reconnecting.");
         return;
       }
       _messageController.clear();
@@ -743,6 +769,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                     ),
                     Column(
                       children: [
+                        ZenoraMusicMiniPlayer(roomId: chatID),
                         Expanded(
                           child: isShowAsList
                               ? Container(
