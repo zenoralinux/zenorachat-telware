@@ -82,6 +82,7 @@ dependencies:
   flutter_sliding_up_panel: ^2.1.1
   flutter_cupertino_datetime_picker: ^3.0.0
   mime: ^1.0.0
+  vector_math: ^2.1.4
   just_audio: ^0.9.42
   open_file: ^3.5.10
   emoji_picker_flutter: ^3.1.0

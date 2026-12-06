@@ -11,6 +11,7 @@ on:
       - fix/zenora-telware-sticker-render-sync-20261205
       - fix/zenora-telware-animated-sticker-alpha-20261205
       - feat/zenora-telware-video-note-native-20261205
+      - feat/zenora-telware-photo-album-viewer-telegram-parity-20261206
   pull_request:
     branches:
       - develop

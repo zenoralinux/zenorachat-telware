@@ -38,12 +38,17 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
     int? durationSeconds,
     String? thumbnailPath,
   }) sendMessage;
+  final Future<void> Function({
+    required List<String> filePaths,
+    required WidgetRef ref,
+  }) sendAlbum;
   final AudioRecorderService audioRecorderService;
 
   const BottomInputBarWidget({
     super.key,
     this.chatID,
     required this.sendMessage,
+    required this.sendAlbum,
     required this.controller,
     required this.unreferenceMessages,
     required this.editMessage,
@@ -324,75 +329,109 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   List<String> mediaFiles = [];
 
   Future<void> _loadMediaFiles() async {
-    mediaFiles.clear(); // Clear previous files
-    const int maxFiles = MAX_SELECTED_FILES; // Maximum file count
+    if (widget.notAllowedToSend) return;
+    mediaFiles.clear();
+    const int maxFiles = MAX_SELECTED_FILES;
     const int maxSizeInBytes = MAX_FILE_SIZE;
 
     final List<XFile> media =
         await ImagePicker().pickMultipleMedia(limit: maxFiles);
-    if (media.length >= maxFiles) {
+    if (media.isEmpty) return;
+    if (media.length > maxFiles) {
       showToastMessage('You can only select up to $maxFiles files');
       return;
     }
-    final Directory appDir =
-        await getTemporaryDirectory(); // Local storage directory
 
-    for (var mediaFile in media) {
-      final File file = File(mediaFile.path);
-      if (await file.length() > maxSizeInBytes) {
+    final Directory appDir = await getTemporaryDirectory();
+    final selected = <Map<String, dynamic>>[];
+    for (final mediaFile in media) {
+      final file = File(mediaFile.path);
+      final size = await file.length();
+      if (size <= 0) continue;
+      if (size > maxSizeInBytes) {
         showToastMessage(
-            'File size exceeds the limit of ${maxSizeInBytes / 1024 / 1024} MB');
+          'File size exceeds the limit of ${(maxSizeInBytes / 1024 / 1024).toStringAsFixed(0)} MB',
+        );
         continue;
       }
-      if (await file.length() <= maxSizeInBytes &&
-          mediaFiles.length < maxFiles) {
-        // Get the filename and create a new file path in local storage
-        final String fileName = mediaFile.name; // Extract file name
-        final String localPath = '${appDir.path}/$fileName'; // Destination path
-        String? mimeType = lookupMimeType(file.path);
-        debugPrint('Local path: $localPath');
-        debugPrint('MIME type: $mimeType');
-        // Save the file locally
-        await file.copy(localPath);
-        // Determine the content type based on the MIME type
-        String contentType = 'unknown';
-        if (mimeType != null) {
-          if (mimeType.startsWith('image/')) {
-            contentType = 'image';
-          } else if (mimeType.startsWith('video/')) {
-            contentType = 'video';
-          } else if (mimeType.startsWith('audio/')) {
-            contentType = 'audio';
-          } else if (mimeType.startsWith('application/')) {
-            contentType = 'file';
-          }
-        }
 
-        if (contentType == 'image' && media.length == 1) {
-          if (mounted) {
-            Map<String, dynamic> extra = {
-              'filePath': localPath,
-              'sendCaptionMedia': _sendCaptionMedia
-            };
-            context.push(Routes.captionScreen, extra: extra);
-          }
-          return;
-        }
+      final fileName = mediaFile.name.isNotEmpty
+          ? mediaFile.name
+          : mediaFile.path.split('/').last;
+      final uniqueName =
+          '${DateTime.now().microsecondsSinceEpoch}_${selected.length}_$fileName';
+      final localPath = '${appDir.path}/$uniqueName';
+      await file.copy(localPath);
+      final mimeType = (lookupMimeType(file.path) ?? '').toLowerCase();
 
-        widget.sendMessage(
-          ref: ref,
-          contentType: contentType,
-          fileName: fileName,
-          filePath: localPath,
-          isMusic: true,
-        );
-
-        // Add to the mediaFiles list with the updated local path
-        mediaFiles.add(localPath);
+      String contentType = 'unknown';
+      if (mimeType == 'image/gif') {
+        // Animated GIF remains on its own legacy media path. Never treat it as a photo.
+        contentType = 'GIF';
+      } else if (mimeType.startsWith('image/')) {
+        contentType = 'image';
+      } else if (mimeType.startsWith('video/')) {
+        contentType = 'video';
+      } else if (mimeType.startsWith('audio/')) {
+        contentType = 'audio';
+      } else if (mimeType.startsWith('application/')) {
+        contentType = 'file';
       }
+
+      selected.add(<String, dynamic>{
+        'path': localPath,
+        'fileName': fileName,
+        'contentType': contentType,
+      });
     }
 
-    setState(() {});
+    if (selected.isEmpty) {
+      showToastMessage('No supported media was selected');
+      return;
+    }
+
+    final onlyStillPhotos =
+        selected.every((item) => item['contentType'] == 'image');
+
+    // Keep the existing caption composer for a single still photo.
+    if (selected.length == 1 &&
+        (onlyStillPhotos || selected.first['contentType'] == 'GIF')) {
+      final localPath = selected.first['path'] as String;
+      if (mounted) {
+        context.push(
+          Routes.captionScreen,
+          extra: {
+            'filePath': localPath,
+            'sendCaptionMedia': _sendCaptionMedia,
+          },
+        );
+      }
+      return;
+    }
+
+    // Web-compatible albums are one logical message containing ordered uploads.
+    // GIF, video, audio and document selections continue through their own paths.
+    if (selected.length >= 2 && onlyStillPhotos) {
+      final paths = selected.map((item) => item['path'] as String).toList();
+      await widget.sendAlbum(filePaths: paths, ref: ref);
+      mediaFiles.addAll(paths);
+      if (mounted) setState(() {});
+      return;
+    }
+
+    for (final item in selected) {
+      final localPath = item['path'] as String;
+      widget.sendMessage(
+        ref: ref,
+        contentType: item['contentType'] as String,
+        fileName: item['fileName'] as String,
+        filePath: localPath,
+        isMusic: true,
+      );
+      mediaFiles.add(localPath);
+    }
+
+    if (mounted) setState(() {});
   }
 
   // sends an image or video with a caption
@@ -400,12 +439,15 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     required String caption,
     required String filePath,
   }) {
+    final mimeType = (lookupMimeType(filePath) ?? '').toLowerCase();
+    final contentType = mimeType == 'image/gif' ? 'GIF' : 'image';
     widget.sendMessage(
       ref: ref,
-      contentType: 'image',
+      contentType: contentType,
       fileName: filePath.split('/').last,
       caption: caption,
       filePath: filePath,
+      isMusic: true,
     );
     setState(() {});
   }

@@ -1,0 +1,447 @@
+import 'dart:io';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/utils.dart';
+import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
+
+class ZenoraPhotoMessageWidget extends StatelessWidget {
+  final ImageContent content;
+  final String messageKey;
+  final String senderName;
+  final DateTime timestamp;
+  final void Function(String?) onDownloadTap;
+  final ZenoraPhotoDownloaded? onMediaItemDownloaded;
+  final VoidCallback? onForward;
+
+  const ZenoraPhotoMessageWidget({
+    super.key,
+    required this.content,
+    required this.messageKey,
+    required this.senderName,
+    required this.timestamp,
+    required this.onDownloadTap,
+    this.onMediaItemDownloaded,
+    this.onForward,
+  });
+
+  List<Map<String, dynamic>> _items() {
+    final raw = content.mediaItems;
+    if (raw != null && raw.isNotEmpty) {
+      final items = raw.map((item) => Map<String, dynamic>.from(item)).toList();
+      // Legacy and single-photo cache updates persist the local path on the
+      // ImageContent itself; mirror it into the one-item media contract.
+      final localPath = (content.filePath ?? '').trim();
+      if (items.length == 1 && localPath.isNotEmpty) {
+        items.first['filePath'] = localPath;
+      }
+      return items;
+    }
+    return <Map<String, dynamic>>[
+      <String, dynamic>{
+        'uploadId': content.uploadId ?? 0,
+        'fileName': content.fileName ?? 'photo.jpg',
+        'mime': content.mime ?? 'image/jpeg',
+        'sizeBytes': content.sizeBytes ?? 0,
+        'width': content.imageWidth ?? 0,
+        'height': content.imageHeight ?? 0,
+        'fileUrl': content.mediaUrl ?? '',
+        'thumbnailUrl': content.thumbnailUrl ?? '',
+        'downloadUrl': content.downloadUrl ?? '',
+        'filePath': content.filePath ?? '',
+      },
+    ];
+  }
+
+  double _aspectRatio(Map<String, dynamic> item) {
+    final width = double.tryParse((item['width'] ?? 0).toString()) ?? 0;
+    final height = double.tryParse((item['height'] ?? 0).toString()) ?? 0;
+    if (width <= 0 || height <= 0) return 1;
+    return (width / height).clamp(.58, 1.85).toDouble();
+  }
+
+  void _openViewer(BuildContext context, List<Map<String, dynamic>> items, int index) {
+    showZenoraMediaViewer(
+      context: context,
+      items: items,
+      initialIndex: index,
+      caption: content.caption ?? '',
+      senderName: senderName,
+      timestamp: timestamp,
+      messageKey: messageKey,
+      onForward: onForward,
+      onDownloaded: (uploadId, path) {
+        if (items.length == 1) {
+          onDownloadTap(path);
+        } else {
+          onMediaItemDownloaded?.call(uploadId, path);
+        }
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _items();
+    if (items.length <= 1) {
+      final item = items.first;
+      final ratio = _aspectRatio(item);
+      final width = (MediaQuery.sizeOf(context).width * .72).clamp(180.0, 310.0).toDouble();
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 310, maxHeight: 390),
+            child: SizedBox(
+              width: width,
+              child: AspectRatio(
+                aspectRatio: ratio,
+                child: _ZenoraPhotoTile(
+                  item: item,
+                  messageKey: messageKey,
+                  forceSquare: false,
+                  onOpen: () => _openViewer(context, items, 0),
+                  onDownloaded: (uploadId, path) => onDownloadTap(path),
+                ),
+              ),
+            ),
+          ),
+          if ((content.caption ?? '').trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 9, 8, 5),
+              child: Text(
+                content.caption!,
+                style: const TextStyle(color: Colors.white, fontSize: 14),
+              ),
+            ),
+        ],
+      );
+    }
+
+    final visibleCount = items.length > 4 ? 4 : items.length;
+    Widget tile(int index, {bool showRemainder = false}) {
+      return _ZenoraPhotoTile(
+        item: items[index],
+        messageKey: messageKey,
+        forceSquare: true,
+        remainderCount: showRemainder ? items.length - 4 : 0,
+        onOpen: () => _openViewer(context, items, index),
+        onDownloaded: (uploadId, path) => onMediaItemDownloaded?.call(uploadId, path),
+      );
+    }
+
+    final width = (MediaQuery.sizeOf(context).width * .72).clamp(180.0, 310.0).toDouble();
+    Widget albumGrid;
+    if (items.length == 3) {
+      albumGrid = SizedBox(
+        width: width,
+        height: 190,
+        child: Row(
+          children: [
+            Expanded(flex: 2, child: tile(0)),
+            const SizedBox(width: 2),
+            Expanded(
+              child: Column(
+                children: [
+                  Expanded(child: tile(1)),
+                  const SizedBox(height: 2),
+                  Expanded(child: tile(2)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      albumGrid = SizedBox(
+        width: width,
+        child: GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 2,
+          crossAxisSpacing: 2,
+          childAspectRatio: 1,
+          children: List<Widget>.generate(
+            visibleCount,
+            (index) => tile(index, showRemainder: items.length > 4 && index == 3),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: albumGrid,
+        ),
+        if ((content.caption ?? '').trim().isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 9, 8, 5),
+            child: Text(
+              content.caption!,
+              style: const TextStyle(color: Colors.white, fontSize: 14),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ZenoraPhotoTile extends StatefulWidget {
+  final Map<String, dynamic> item;
+  final String messageKey;
+  final bool forceSquare;
+  final int remainderCount;
+  final VoidCallback onOpen;
+  final ZenoraPhotoDownloaded onDownloaded;
+
+  const _ZenoraPhotoTile({
+    required this.item,
+    required this.messageKey,
+    required this.forceSquare,
+    required this.onOpen,
+    required this.onDownloaded,
+    this.remainderCount = 0,
+  });
+
+  @override
+  State<_ZenoraPhotoTile> createState() => _ZenoraPhotoTileState();
+}
+
+class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
+  bool _downloading = false;
+  bool _failed = false;
+  double? _progress;
+  String? _localPath;
+  CancelToken? _cancelToken;
+
+  int get _uploadId =>
+      int.tryParse((widget.item['uploadId'] ?? widget.item['upload_id'] ?? 0).toString()) ?? 0;
+
+  String get _fileName {
+    final name = (widget.item['fileName'] ?? widget.item['original_name'] ?? '').toString().trim();
+    return name.isEmpty ? 'photo.jpg' : name;
+  }
+
+  String get _thumbnailUrl => (
+        widget.item['thumbnailUrl'] ??
+        widget.item['thumbnail_url'] ??
+        widget.item['message_thumbnail_url'] ??
+        widget.item['chat_thumbnail_url'] ??
+        ''
+      ).toString().trim();
+
+  String get _downloadUrl => (
+        widget.item['downloadUrl'] ??
+        widget.item['download_url'] ??
+        widget.item['fileDownloadUrl'] ??
+        ''
+      ).toString().trim();
+
+  @override
+  void initState() {
+    super.initState();
+    _localPath = (widget.item['filePath'] ?? widget.item['file_path'] ?? '').toString();
+    if (_localPath!.isEmpty || !File(_localPath!).existsSync()) _localPath = null;
+  }
+
+  @override
+  void didUpdateWidget(covariant _ZenoraPhotoTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final path = (widget.item['filePath'] ?? widget.item['file_path'] ?? '').toString();
+    if (path.isNotEmpty && File(path).existsSync()) _localPath = path;
+  }
+
+  @override
+  void dispose() {
+    _cancelToken?.cancel('Photo tile disposed');
+    super.dispose();
+  }
+
+  Future<void> _downloadOrCancel() async {
+    if (_downloading) {
+      _cancelToken?.cancel('User cancelled photo download');
+      return;
+    }
+    if (_localPath != null && File(_localPath!).existsSync()) {
+      widget.onOpen();
+      return;
+    }
+    if (_downloadUrl.isEmpty) {
+      showToastMessage('Download link is unavailable');
+      return;
+    }
+
+    final token = CancelToken();
+    setState(() {
+      _downloading = true;
+      _failed = false;
+      _progress = null;
+      _cancelToken = token;
+    });
+    try {
+      final path = await ZenoraApiClient.instance.downloadProtectedMedia(
+        url: _downloadUrl,
+        fileName: _fileName,
+        cacheKey: 'photo_${widget.messageKey}_$_uploadId',
+        cancelToken: token,
+        onReceiveProgress: (received, total) {
+          if (!mounted || token.isCancelled) return;
+          setState(() {
+            _progress = total > 0
+                ? (received / total).clamp(0.0, 1.0).toDouble()
+                : null;
+          });
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        _localPath = path;
+        _downloading = false;
+        _progress = null;
+        _cancelToken = null;
+      });
+      widget.onDownloaded(_uploadId, path);
+    } catch (error) {
+      if (!mounted) return;
+      final cancelled = token.isCancelled;
+      setState(() {
+        _downloading = false;
+        _failed = !cancelled;
+        _progress = null;
+        _cancelToken = null;
+      });
+      if (!cancelled) {
+        debugPrint('Zenora photo download failed: $error');
+        showToastMessage('Download failed. Tap to retry.');
+      }
+    }
+  }
+
+  Widget _thumbnailFallback() {
+    if (_thumbnailUrl.isEmpty) {
+      return const ColoredBox(
+        color: Color(0xFF24262C),
+        child: Center(child: Icon(Icons.image_outlined, color: Colors.white38, size: 34)),
+      );
+    }
+    return Image.network(
+      _thumbnailUrl,
+      width: double.infinity,
+      height: double.infinity,
+      fit: widget.forceSquare ? BoxFit.cover : BoxFit.contain,
+      gaplessPlayback: true,
+      errorBuilder: (_, __, ___) => const ColoredBox(
+        color: Color(0xFF24262C),
+        child: Center(child: Icon(Icons.broken_image_outlined, color: Colors.white38, size: 34)),
+      ),
+    );
+  }
+
+  Widget _photo() {
+    final path = _localPath;
+    if (path != null && File(path).existsSync()) {
+      return Image.file(
+        File(path),
+        width: double.infinity,
+        height: double.infinity,
+        fit: widget.forceSquare ? BoxFit.cover : BoxFit.contain,
+        errorBuilder: (_, __, ___) => _thumbnailFallback(),
+      );
+    }
+    return _thumbnailFallback();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fileSize = int.tryParse((widget.item['sizeBytes'] ?? widget.item['size_bytes'] ?? 0).toString()) ?? 0;
+    final downloaded = _localPath != null && File(_localPath!).existsSync();
+    return Material(
+      color: const Color(0xFF202127),
+      child: InkWell(
+        onTap: widget.onOpen,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _photo(),
+            if (!downloaded)
+              Center(
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: _downloadOrCancel,
+                    child: Container(
+                      width: widget.forceSquare ? 46 : 58,
+                      height: widget.forceSquare ? 46 : 58,
+                      decoration: BoxDecoration(
+                        color: const Color(0x99050910),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white24, width: 1),
+                      ),
+                      child: Center(
+                        child: _downloading
+                            ? SizedBox(
+                                width: 27,
+                                height: 27,
+                                child: CircularProgressIndicator(
+                                  value: _progress,
+                                  strokeWidth: 2.4,
+                                  color: Colors.white,
+                                  backgroundColor: Colors.white24,
+                                ),
+                              )
+                            : Icon(
+                                _failed ? Icons.refresh : Icons.download_rounded,
+                                color: Colors.white,
+                                size: widget.forceSquare ? 23 : 27,
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (fileSize > 0 && !widget.forceSquare)
+              Positioned(
+                left: 7,
+                bottom: 7,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xAA05070B),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    _formatFileSize(fileSize),
+                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+            if (widget.remainderCount > 0)
+              Container(
+                color: const Color(0x99000000),
+                alignment: Alignment.center,
+                child: Text(
+                  '+${widget.remainderCount}',
+                  style: const TextStyle(color: Colors.white, fontSize: 29, fontWeight: FontWeight.w700),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _formatFileSize(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+}

@@ -704,9 +704,47 @@ class ChatRemoteRepository {
         switch (kind) {
           case 'photo':
           case 'image':
+          case 'album':
             contentType = MessageContentType.image;
+            final rawMediaItems = row['media_items'] is List
+                ? (row['media_items'] as List)
+                : <dynamic>[row];
+            final mediaItems = rawMediaItems.map((value) {
+              final item = _asMap(value);
+              final thumbnail = _firstNonEmpty(<dynamic>[
+                item['thumbnail_url'],
+                item['message_thumbnail_url'],
+                item['chat_thumbnail_url'],
+                item['preview_url'],
+              ]);
+              return <String, dynamic>{
+                'uploadId': _asInt(item['upload_id']),
+                'fileName': (item['original_name'] ?? 'Photo').toString(),
+                'mime': (item['mime'] ?? 'image/jpeg').toString(),
+                'sizeBytes': _asInt(item['size_bytes']),
+                'width': _asInt(item['image_width'] ?? item['media_width']),
+                'height': _asInt(item['image_height'] ?? item['media_height']),
+                'fileUrl': client.resolvePublicUrl(item['file_url']),
+                'thumbnailUrl': client.resolvePublicUrl(thumbnail),
+                'downloadUrl': client.mediaDownloadUrl(item['stored_name']),
+                'filePath': '',
+              };
+            }).toList();
+            final firstMedia = mediaItems.isNotEmpty ? mediaItems.first : <String, dynamic>{};
             content = ImageContent(
-              mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
+              mediaUrl: mediaUrl.isNotEmpty ? mediaUrl : (firstMedia['fileUrl'] as String?),
+              thumbnailUrl: (firstMedia['thumbnailUrl'] as String?)?.isNotEmpty == true
+                  ? firstMedia['thumbnailUrl'] as String
+                  : null,
+              downloadUrl: (firstMedia['downloadUrl'] as String?)?.isNotEmpty == true
+                  ? firstMedia['downloadUrl'] as String
+                  : client.mediaDownloadUrl(row['stored_name']),
+              uploadId: _asInt(firstMedia['uploadId'] ?? row['upload_id']),
+              mime: (firstMedia['mime'] ?? row['mime'] ?? 'image/jpeg').toString(),
+              sizeBytes: _asInt(firstMedia['sizeBytes'] ?? row['size_bytes']),
+              imageWidth: _asInt(firstMedia['width'] ?? row['media_width']),
+              imageHeight: _asInt(firstMedia['height'] ?? row['media_height']),
+              mediaItems: mediaItems,
               fileName: rawFileName.isEmpty ? 'Photo' : rawFileName,
               caption: rawBody,
             );
@@ -1045,6 +1083,79 @@ class ChatRemoteRepository {
     }
   }
 
+
+  Future<({AppError? appError, Map<String, dynamic>? message})> sendPhotoMessage({
+    required String chatId,
+    required String filePath,
+    required String clientMessageId,
+    String? caption,
+    String? replyToMessageId,
+    void Function(int sentBytes, int totalBytes)? onUploadProgress,
+  }) async {
+    try {
+      final roomId = int.tryParse(chatId);
+      if (roomId == null || roomId <= 0) {
+        throw const ZenoraApiException('Invalid Zenora conversation identifier.', 422);
+      }
+      final payload = await ZenoraApiClient.instance.sendPhotoMessage(
+        roomId: roomId,
+        filePath: filePath,
+        clientMessageId: clientMessageId,
+        caption: caption ?? '',
+        replyToId: int.tryParse(replyToMessageId ?? '') ?? 0,
+        onUploadProgress: onUploadProgress,
+      );
+      final message = _asMap(payload['message']);
+      if (message.isEmpty) {
+        throw const ZenoraApiException('ZenoraChat did not return the sent photo.', 502);
+      }
+      return (appError: null, message: message);
+    } on ZenoraApiException catch (error) {
+      return (appError: AppError(error.message, code: error.statusCode ?? 500), message: null);
+    } on DioException catch (error) {
+      debugPrint('Zenora photo send failed: ${error.message}');
+      return (appError: AppError('Failed to send the photo.', code: error.response?.statusCode ?? 500), message: null);
+    } catch (error, stackTrace) {
+      debugPrint('Zenora photo send failed: $error');
+      debugPrint(stackTrace.toString());
+      return (appError: AppError('Failed to send the photo.', code: 500), message: null);
+    }
+  }
+
+  Future<({AppError? appError, Map<String, dynamic>? message})> sendPhotoAlbum({
+    required String chatId,
+    required List<String> filePaths,
+    String? caption,
+    String? replyToMessageId,
+    void Function(int sentBytes, int totalBytes)? onUploadProgress,
+  }) async {
+    try {
+      final roomId = int.tryParse(chatId);
+      if (roomId == null || roomId <= 0) {
+        throw const ZenoraApiException('Invalid Zenora conversation identifier.', 422);
+      }
+      final payload = await ZenoraApiClient.instance.sendPhotoAlbum(
+        roomId: roomId,
+        filePaths: filePaths,
+        caption: caption ?? '',
+        replyToId: int.tryParse(replyToMessageId ?? '') ?? 0,
+        onUploadProgress: onUploadProgress,
+      );
+      if (payload['ok'] != true || (payload['id'] ?? 0).toString() == '0') {
+        throw const ZenoraApiException('ZenoraChat did not finalize the photo album.', 502);
+      }
+      return (appError: null, message: payload);
+    } on ZenoraApiException catch (error) {
+      return (appError: AppError(error.message, code: error.statusCode ?? 500), message: null);
+    } on DioException catch (error) {
+      debugPrint('Zenora photo album send failed: ${error.message}');
+      return (appError: AppError('Failed to send the photo album.', code: error.response?.statusCode ?? 500), message: null);
+    } catch (error, stackTrace) {
+      debugPrint('Zenora photo album send failed: $error');
+      debugPrint(stackTrace.toString());
+      return (appError: AppError('Failed to send the photo album.', code: 500), message: null);
+    }
+  }
 
   Future<({AppError? appError, Map<String, dynamic>? message})> sendVideoNote({
     required String chatId,

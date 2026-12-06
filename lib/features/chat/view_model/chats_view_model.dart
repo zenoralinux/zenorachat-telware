@@ -114,7 +114,47 @@ class ChatsViewModel extends _$ChatsViewModel {
       } else if (!merged[index].editPending) {
         // Prefer authoritative server content unless this local message has a
         // durable edit operation waiting for its server acknowledgement.
-        merged[index] = message;
+        // Keep local photo files across history refreshes; a server snapshot
+        // intentionally contains URLs/metadata but never device-local paths.
+        final existing = merged[index];
+        if (existing.content is ImageContent && message.content is ImageContent) {
+          final oldContent = existing.content as ImageContent;
+          final newContent = message.content as ImageContent;
+          final oldItems = oldContent.mediaItems ?? <Map<String, dynamic>>[];
+          final localPathsByUploadId = <String, String>{};
+          for (final item in oldItems) {
+            final uploadId = (item['uploadId'] ?? item['upload_id'] ?? '').toString();
+            final path = (item['filePath'] ?? item['file_path'] ?? '').toString();
+            if (uploadId.isNotEmpty && path.isNotEmpty) {
+              localPathsByUploadId[uploadId] = path;
+            }
+          }
+          final nextItems = (newContent.mediaItems ?? <Map<String, dynamic>>[])
+              .map((item) {
+            final next = Map<String, dynamic>.from(item);
+            final uploadId = (next['uploadId'] ?? next['upload_id'] ?? '').toString();
+            final currentPath = (next['filePath'] ?? next['file_path'] ?? '').toString();
+            if (currentPath.isEmpty && uploadId.isNotEmpty) {
+              final localPath = localPathsByUploadId[uploadId];
+              if (localPath != null && localPath.isNotEmpty) next['filePath'] = localPath;
+            }
+            return next;
+          }).toList();
+          if (nextItems.length == 1 && (nextItems.first['filePath'] ?? '').toString().isEmpty) {
+            final localPath = (oldContent.filePath ?? '').trim();
+            if (localPath.isNotEmpty) nextItems.first['filePath'] = localPath;
+          }
+          merged[index] = message.copyWith(
+            content: newContent.copyWith(
+              filePath: (oldContent.filePath ?? '').trim().isNotEmpty
+                  ? oldContent.filePath
+                  : newContent.filePath,
+              mediaItems: nextItems.isNotEmpty ? nextItems : newContent.mediaItems,
+            ),
+          );
+        } else {
+          merged[index] = message;
+        }
       }
     }
     merged.sort((a, b) => a.timestamp.compareTo(b.timestamp));
@@ -248,6 +288,14 @@ class ChatsViewModel extends _$ChatsViewModel {
     _moveChatToFront(chatIndex, chat);
 
     return (msgLocalId: msgLocalId, chatId: chatId);
+  }
+
+  void removeLocalMessage(String chatId, String localId) {
+    final chatIndex = getChatIndex(chatId);
+    if (chatIndex < 0) return;
+    final chat = state[chatIndex];
+    chat.messages.removeWhere((message) => message.localId == localId && message.id == null);
+    state = List<ChatModel>.from(state);
   }
 
   void updateMsgId({

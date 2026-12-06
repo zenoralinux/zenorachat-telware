@@ -21,6 +21,34 @@ void main() {
       }), 'video');
     });
 
+    test('recognizes a multi-attachment photo message as one album', () {
+      expect(normalizeZenoraMediaKind({
+        'media_kind': '',
+        'mime': 'image/jpeg',
+        'media_items': [
+          {'upload_id': 10, 'mime': 'image/jpeg'},
+          {'upload_id': 11, 'mime': 'image/png'},
+        ],
+      }), 'album');
+    });
+
+    test('preserves explicit album kind and does not infer one from a single attachment', () {
+      expect(normalizeZenoraMediaKind({
+        'media_kind': 'album',
+        'mime': 'image/jpeg',
+        'media_items': [
+          {'upload_id': 10, 'mime': 'image/jpeg'},
+        ],
+      }), 'album');
+      expect(normalizeZenoraMediaKind({
+        'media_kind': 'photo',
+        'mime': 'image/jpeg',
+        'media_items': [
+          {'upload_id': 10, 'mime': 'image/jpeg'},
+        ],
+      }), 'photo');
+    });
+
     test('keeps animated WebM stickers separate from videos', () {
       expect(normalizeZenoraMediaKind({
         'media_kind': 'sticker', 'mime': 'video/webm',

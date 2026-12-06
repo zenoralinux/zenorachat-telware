@@ -271,6 +271,30 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     int? durationSeconds,
     String? thumbnailPath,
   }) async {
+    // Still photos use Zenora's authenticated chunk API and idempotent photo message path.
+    // Animated GIFs are classified separately by the existing media picker and do not enter here.
+    if (contentType.trim().toLowerCase() == 'image') {
+      if (filePath == null || filePath.trim().isEmpty) {
+        showToastMessage("Media file is missing");
+        return;
+      }
+      final sent = await ref.read(chattingControllerProvider).sendPhotoMessage(
+        chatId: chatModel.id ?? '',
+        filePath: filePath,
+        fileName: fileName,
+        caption: caption ?? _messageController.text,
+        replyToMessageId: replyMessage?.id,
+      );
+      if (!sent) {
+        showToastMessage("Failed to send photo. The pending send can be retried after reconnecting.");
+        return;
+      }
+      _messageController.clear();
+      _updateDraft(true);
+      _unreferenceMessages();
+      return;
+    }
+
     // Route voice recordings through the authenticated Zenora chunk API.
     // The existing recorder, composer, and audio message bubble remain unchanged.
     if (contentType.trim().toLowerCase() == 'audio' && !isMusic) {
@@ -398,6 +422,25 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           initializationVector: chatModel.initializationVector,
 
         );
+  }
+
+  Future<void> _sendPhotoAlbum({
+    required List<String> filePaths,
+    required WidgetRef ref,
+  }) async {
+    final sent = await ref.read(chattingControllerProvider).sendPhotoAlbum(
+      chatId: chatModel.id ?? '',
+      filePaths: filePaths,
+      caption: _messageController.text,
+      replyToMessageId: replyMessage?.id,
+    );
+    if (!sent) {
+      showToastMessage("Failed to send photo album");
+      return;
+    }
+    _messageController.clear();
+    _updateDraft(true);
+    _unreferenceMessages();
   }
 
   void _editMessage() {
@@ -803,6 +846,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             audioRecorderService: _audioRecorderService,
                             chatID: chatID,
                             sendMessage: _sendMessage,
+                            sendAlbum: _sendPhotoAlbum,
                             unreferenceMessages: _unreferenceMessages,
                             editMessage: _editMessage,
                             notAllowedToSend: !chatModel.canSendMessages,

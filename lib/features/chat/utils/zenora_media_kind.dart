@@ -2,10 +2,15 @@
 /// An explicit API kind always wins. video/webm alone never defines GIF/sticker.
 String normalizeZenoraMediaKind(Map<String, dynamic> row) {
   const knownKinds = <String>{
-    'text', 'photo', 'image', 'video', 'video_note', 'gif', 'sticker',
+    'text', 'photo', 'image', 'album', 'video', 'video_note', 'gif', 'sticker',
     'voice', 'music', 'audio', 'document', 'file',
   };
   final explicit = (row['media_kind'] ?? '').toString().trim().toLowerCase();
+  final attachments = row['media_items'];
+  // Album identity comes from the ordered attachment contract, not MIME.
+  if (explicit == 'album' || (attachments is List && attachments.length > 1)) {
+    return 'album';
+  }
   if (knownKinds.contains(explicit)) return explicit;
 
   final uploadKind =

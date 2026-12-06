@@ -140,6 +140,14 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                           onMediaDownloaded(
                               filePath, item.id ?? item.localId, widget.chatId);
                         },
+                        onMediaItemDownloaded: (uploadId, filePath) {
+                          ref.read(chattingControllerProvider).updateMessageMediaItemFilePath(
+                            widget.chatId ?? '',
+                            item.id ?? item.localId,
+                            uploadId,
+                            filePath,
+                          );
+                        },
                         onReply: widget.onReply,
                         onEdit: widget.onEdit,
                         onPin: widget.onPin,

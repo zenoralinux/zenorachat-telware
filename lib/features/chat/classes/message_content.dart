@@ -164,15 +164,55 @@ class DocumentContent extends MessageContent {
 class ImageContent extends MessageContent {
   @HiveField(3)
   final String? caption;
+  // Additive fields keep existing Hive type IDs and old cached messages readable.
+  @HiveField(4)
+  final String? thumbnailUrl;
+  @HiveField(5)
+  final String? downloadUrl;
+  @HiveField(6)
+  final int? uploadId;
+  @HiveField(7)
+  final String? mime;
+  @HiveField(8)
+  final int? sizeBytes;
+  @HiveField(9)
+  final int? imageWidth;
+  @HiveField(10)
+  final int? imageHeight;
+  // Each album attachment is stored as a primitive map so no extra Hive
+  // adapter/type ID is required for media items.
+  @HiveField(11)
+  final List<Map<String, dynamic>>? mediaItems;
 
-  ImageContent({super.mediaUrl, super.filePath, super.fileName, this.caption});
+  ImageContent({
+    super.mediaUrl,
+    super.filePath,
+    super.fileName,
+    this.caption,
+    this.thumbnailUrl,
+    this.downloadUrl,
+    this.uploadId,
+    this.mime,
+    this.sizeBytes,
+    this.imageWidth,
+    this.imageHeight,
+    this.mediaItems,
+  });
 
   @override
   Map<String, dynamic> toJson() => {
         'imageUrl': super.mediaUrl,
-        "filePath": super.filePath,
-        "fileName": super.fileName,
-        "caption": caption
+        'filePath': super.filePath,
+        'fileName': super.fileName,
+        'caption': caption,
+        'thumbnailUrl': thumbnailUrl,
+        'downloadUrl': downloadUrl,
+        'uploadId': uploadId,
+        'mime': mime,
+        'sizeBytes': sizeBytes,
+        'imageWidth': imageWidth,
+        'imageHeight': imageHeight,
+        'mediaItems': mediaItems,
       };
 
   @override
@@ -182,12 +222,28 @@ class ImageContent extends MessageContent {
     String? filePath,
     String? fileName,
     String? caption,
+    String? thumbnailUrl,
+    String? downloadUrl,
+    int? uploadId,
+    String? mime,
+    int? sizeBytes,
+    int? imageWidth,
+    int? imageHeight,
+    List<Map<String, dynamic>>? mediaItems,
   }) {
     return ImageContent(
       mediaUrl: imageUrl ?? super.mediaUrl,
       filePath: filePath ?? super.filePath,
       fileName: fileName ?? super.fileName,
       caption: caption ?? this.caption,
+      thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
+      downloadUrl: downloadUrl ?? this.downloadUrl,
+      uploadId: uploadId ?? this.uploadId,
+      mime: mime ?? this.mime,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+      imageWidth: imageWidth ?? this.imageWidth,
+      imageHeight: imageHeight ?? this.imageHeight,
+      mediaItems: mediaItems ?? this.mediaItems,
     );
   }
 

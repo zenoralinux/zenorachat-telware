@@ -19,6 +19,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_voice_me
 import 'package:telware_cross_platform/features/chat/view/widget/delete_popup_menu.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/document_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/image_message_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_photo_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/parent_message.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sender_name_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_message_widget.dart';
@@ -42,6 +43,7 @@ class MessageTileWidget extends ConsumerWidget {
   final Color imageColor;
   final List<MapEntry<int, int>> highlights;
   final void Function(String?) onDownloadTap;
+  final void Function(int uploadId, String filePath)? onMediaItemDownloaded;
   final Function(MessageModel) onReply;
   final Function(MessageModel) onEdit;
   final Function(MessageModel) onLongPress;
@@ -62,6 +64,7 @@ class MessageTileWidget extends ConsumerWidget {
       this.imageColor = Palette.primary,
       this.highlights = const [],
       required this.onDownloadTap,
+      this.onMediaItemDownloaded,
       required this.onReply,
       required this.onEdit,
       required this.onLongPress,
@@ -257,6 +260,7 @@ class MessageTileWidget extends ConsumerWidget {
               Padding(
                 padding: EdgeInsets.only(top: isForwarded ? 25 : 0),
                 child: _createMessageTile(
+                  context,
                   messageModel.messageContentType,
                   keyValue,
                   ref,
@@ -325,7 +329,7 @@ class MessageTileWidget extends ConsumerWidget {
   }
 
   Widget _createMessageTile(
-      MessageContentType contentType, keyValue, ref, String text) {
+      BuildContext context, MessageContentType contentType, keyValue, ref, String text) {
     switch (contentType) {
       case MessageContentType.text || MessageContentType.link:
         return textMessage(
@@ -334,12 +338,28 @@ class MessageTileWidget extends ConsumerWidget {
           text,
         );
       case MessageContentType.image:
+        final imageContent = messageModel.content;
+        if (imageContent is ImageContent) {
+          return ZenoraPhotoMessageWidget(
+            content: imageContent,
+            messageKey: messageModel.id ?? messageModel.localId,
+            senderName: isSentByMe
+                ? 'You'
+                : messageModel.senderId,
+            timestamp: messageModel.timestamp,
+            onDownloadTap: onDownloadTap,
+            onMediaItemDownloaded: onMediaItemDownloaded,
+            onForward: () {
+              context.push(Routes.createChatScreen, extra: <MessageModel>[messageModel]);
+            },
+          );
+        }
         return ImageMessageWidget(
           onDownloadTap: onDownloadTap,
-          filePath: messageModel.content?.toJson()["filePath"],
-          fileName: messageModel.content?.toJson()["fileName"],
-          url: messageModel.content?.toJson()["imageUrl"],
-          caption: messageModel.content?.toJson()["caption"],
+          filePath: imageContent?.toJson()["filePath"],
+          fileName: imageContent?.toJson()["fileName"],
+          url: imageContent?.toJson()["imageUrl"],
+          caption: imageContent?.toJson()["caption"],
         );
       case MessageContentType.video:
         final content = messageModel.content;
