@@ -15,6 +15,7 @@ on:
       - feat/zenora-telware-native-video-album-unified-viewer-20261206
       - feat/zenora-telware-native-music-player-telegram-parity-20261206
       - fix/zenora-telware-music-classification-autoplay-20261206
+      - test/zenora-telware-music-ui-queue-web-parity-v2-20261207
   pull_request:
     branches:
       - develop
