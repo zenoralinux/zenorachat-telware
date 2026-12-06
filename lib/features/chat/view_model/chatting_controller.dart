@@ -1298,7 +1298,6 @@ class ChattingController {
       'aif', 'wma', 'ape', 'amr', '3ga',
     };
     if (!mime.startsWith('audio/') && !audioExtensions.contains(extension)) {
-      showToastMessage('The selected file is not a supported audio format.');
       return false;
     }
 
