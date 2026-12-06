@@ -17,6 +17,7 @@ ZenoraMusicTrack makeTrack({
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('Zenora room music queue store', () {
     test('keeps queue snapshots isolated per conversation', () {
       final store = ZenoraMusicRoomQueueStore();
