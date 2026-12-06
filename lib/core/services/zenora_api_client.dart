@@ -465,6 +465,7 @@ class ZenoraApiClient {
     required String csrf,
     CancelToken? cancelToken,
     void Function(int sentBytes, int totalBytes)? onProgress,
+    String mediaKind = '',
   }) async {
     final fileSize = await file.length();
     if (roomId <= 0 || fileSize <= 0) {
@@ -486,6 +487,7 @@ class ZenoraApiClient {
           'file_name': fileName,
           'file_type': fileType,
           'file_size': fileSize,
+          if (mediaKind.trim().isNotEmpty) 'media_kind': mediaKind.trim(),
         }),
         options: options,
         cancelToken: cancelToken,
@@ -626,6 +628,7 @@ class ZenoraApiClient {
       csrf: csrf,
       cancelToken: cancelToken,
       onProgress: onUploadProgress,
+      mediaKind: 'photo',
     );
 
     try {
@@ -668,29 +671,106 @@ class ZenoraApiClient {
     }
   }
 
-  /// Publishes 2–10 still photos as one ordered Zenora album message.
+
+  /// Sends an ordinary video through the authenticated chunk-upload API.
+  /// The message id is idempotent so retries after a lost ACK cannot duplicate it.
+  Future<Map<String, dynamic>> sendVideoMessage({
+    required int roomId,
+    required String filePath,
+    required String clientMessageId,
+    String caption = '',
+    int durationSeconds = 0,
+    int replyToId = 0,
+    CancelToken? cancelToken,
+    void Function(int sentBytes, int totalBytes)? onUploadProgress,
+  }) async {
+    if (roomId <= 0 || filePath.trim().isEmpty) {
+      throw const ZenoraApiException('A conversation and video file are required.', 422);
+    }
+    if (!_isStableZenoraClientId(clientMessageId.trim())) {
+      throw const ZenoraApiException('A stable video operation ID is required.', 422);
+    }
+    final file = File(filePath);
+    if (!await file.exists() || await file.length() <= 0) {
+      throw const ZenoraApiException('The selected video is missing or empty.', 404);
+    }
+    final mime = (lookupMimeType(file.path) ?? '').toLowerCase();
+    if (!mime.startsWith('video/')) {
+      throw const ZenoraApiException('Only video files can use the video message route.', 422);
+    }
+    final csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) {
+      throw const ZenoraApiException('Your ZenoraChat session needs to be refreshed. Please sign in again.', 401);
+    }
+    final token = _newZenoraUploadToken();
+    await _uploadZenoraChunkedMedia(
+      roomId: roomId,
+      file: file,
+      token: token,
+      csrf: csrf,
+      cancelToken: cancelToken,
+      onProgress: onUploadProgress,
+      mediaKind: 'video',
+    );
+    try {
+      final response = await dio.post(
+        'message_send.php',
+        data: FormData.fromMap(<String, dynamic>{
+          'room_id': roomId,
+          'body': caption,
+          'reply_to_id': replyToId,
+          'client_message_id': clientMessageId.trim(),
+          'upload_id': (await _uploadZenoraChunkedMedia(
+            roomId: roomId, file: file, token: token, csrf: csrf,
+            cancelToken: cancelToken, mediaKind: 'video',
+          ))['upload_id'],
+          'media_kind': 'video',
+          'media_duration': durationSeconds.clamp(0, 86400),
+        }),
+        options: _zenoraCsrfFormOptions(csrf),
+        cancelToken: cancelToken,
+      );
+      final payload = _asStringMap(response.data);
+      if (payload['ok'] != true || payload['message'] is! Map) {
+        throw ZenoraApiException(
+          (payload['error'] ?? 'VIDEO_SEND_FAILED').toString(),
+          response.statusCode ?? 502,
+        );
+      }
+      try { await _closeZenoraChunkSession(token, csrf, 'consume'); } catch (_) {}
+      return payload;
+    } catch (_) {
+      try { await _closeZenoraChunkSession(token, csrf, 'cancel'); } catch (_) {}
+      rethrow;
+    }
+  }
+
+  /// Publishes 2–10 ordered photos/videos as one mixed-media album message.
   Future<Map<String, dynamic>> sendPhotoAlbum({
     required int roomId,
     required List<String> filePaths,
     String caption = '',
     int replyToId = 0,
+    List<int> durationsSeconds = const <int>[],
     CancelToken? cancelToken,
     void Function(int sentBytes, int totalBytes)? onUploadProgress,
   }) async {
     if (roomId <= 0 || filePaths.length < 2 || filePaths.length > 10) {
-      throw const ZenoraApiException('A photo album must contain between 2 and 10 photos.', 422);
+      throw const ZenoraApiException('A media album must contain between 2 and 10 items.', 422);
     }
-
     final files = filePaths.map((path) => File(path)).toList();
+    final mediaKinds = <String>[];
     var totalBytes = 0;
     for (final file in files) {
       if (!await file.exists()) {
-        throw const ZenoraApiException('One of the selected album photos is missing.', 404);
+        throw const ZenoraApiException('One of the selected album media files is missing.', 404);
       }
       final mime = (lookupMimeType(file.path) ?? '').toLowerCase();
-      if (!mime.startsWith('image/') || mime == 'image/gif') {
-        throw const ZenoraApiException('Albums in this flow support still photos only.', 422);
+      if (mime == 'image/gif' ||
+          !(mime.startsWith('image/') || mime.startsWith('video/'))) {
+        throw const ZenoraApiException('Albums support still photos and videos only.', 422);
       }
+      mediaKinds.add(mime.startsWith('video/') ? 'video' : 'photo');
       final size = await file.length();
       if (size <= 0) {
         throw const ZenoraApiException('An album photo is empty.', 422);
@@ -709,7 +789,7 @@ class ZenoraApiClient {
     for (var index = 0; index < files.length; index++) {
       items.add(<String, dynamic>{
         'item_id': itemIds[index],
-        'mime': lookupMimeType(files[index].path) ?? 'image/jpeg',
+        'mime': lookupMimeType(files[index].path) ?? 'application/octet-stream',
         'size': await files[index].length(),
       });
     }
@@ -751,6 +831,7 @@ class ZenoraApiClient {
           onProgress: (sent, _) {
             onUploadProgress?.call(uploadedTotal + sent, totalBytes);
           },
+          mediaKind: mediaKinds[index],
         );
 
         final stageResponse = await dio.post(
@@ -763,6 +844,9 @@ class ZenoraApiClient {
             'batch_item_id': itemIds[index],
             'expected_count': '1',
             'staged_upload_id': uploaded['upload_id'],
+            'media_durations[0]': index < durationsSeconds.length
+                ? durationsSeconds[index].clamp(0, 3600)
+                : 0,
           }),
           options: options,
           cancelToken: cancelToken,
