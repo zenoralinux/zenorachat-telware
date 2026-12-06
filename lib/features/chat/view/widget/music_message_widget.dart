@@ -1,314 +1,208 @@
-import 'dart:async';
-import 'package:audio_waveforms/audio_waveforms.dart';
 import 'package:flutter/material.dart';
-import 'package:lottie/lottie.dart';
-import 'package:telware_cross_platform/core/constants/keys.dart';
-import 'package:telware_cross_platform/core/theme/palette.dart';
-import 'package:telware_cross_platform/core/utils.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/download_widget.dart';
-import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 
-import '../../utils/chat_utils.dart';
-
-/// Existing music renderer. Voice bubbles use ZenoraVoiceMessageWidget.
-class MusicMessageWidget extends StatefulWidget {
-  final String? filePath;
-  final String? fileName;
-  final String? url;
-  final int? duration;
-  final bool isMessage;
-  final double borderRadius;
-  final void Function(String?) onDownloadTap;
-
+/// Telegram-inspired music bubble backed by the app-wide Zenora music engine.
+class MusicMessageWidget extends StatelessWidget {
   const MusicMessageWidget({
     super.key,
-    this.borderRadius = 30,
-    this.duration,
-    this.filePath,
-    this.fileName,
-    required this.onDownloadTap,
-    this.url,
-    this.isMessage = true,
+    required this.roomId,
+    required this.messageId,
+    required this.messageKey,
+    required this.content,
   });
 
-  @override
-  MusicMessageWidgetState createState() => MusicMessageWidgetState();
-}
+  final String roomId;
+  final String messageId;
+  final String messageKey;
+  final AudioContent content;
 
-class MusicMessageWidgetState extends State<MusicMessageWidget>
-    with TickerProviderStateMixin {
-  late PlayerController playerController;
-  bool isPlaying = false;
-  late AnimationController controller;
-  final progressStep = 0.15;
-  int durationCounter = -1;
-  int currentDuration = 0;
-  StreamSubscription<int>? _durationSubscription;
-  StreamSubscription<void>? _completionSubscription;
-  bool _isPrepared = false;
-
-  @override
-  void initState() {
-    super.initState();
-    playerController = PlayerController();
-    controller = AnimationController(vsync: this);
-    _durationSubscription =
-        playerController.onCurrentDurationChanged.listen((durationMs) {
-      if (!mounted) return;
-      final seconds = (durationMs ~/ 1000).clamp(0, currentDuration).toInt();
-      if (durationCounter != seconds) {
-        setState(() => durationCounter = seconds);
-      }
-    });
-    controller.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        controller.stop();
-      }
-    });
-    _completionSubscription = playerController.onCompletion.listen((_) async {
-      await playerController.seekTo(0);
-      if (mounted) {
-        durationCounter = -1;
-        setState(() {
-          isPlaying = false;
-          controller.animateTo(controller.value - progressStep,
-              duration: const Duration(milliseconds: 300));
-        });
-      }
-    });
-    loadAudioFile();
-  }
-
-  @override
-  void dispose() {
-    _durationSubscription?.cancel();
-    _completionSubscription?.cancel();
-    controller.dispose();
-    playerController.dispose();
-    super.dispose();
-  }
-
-  @override
-  void didUpdateWidget(MusicMessageWidget oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.filePath != widget.filePath ||
-        oldWidget.url != widget.url ||
-        oldWidget.fileName != widget.fileName) {
-      loadAudioFile();
-    }
-  }
-
-  Future<void> loadAudioFile() async {
-    final path = widget.filePath;
-    if (path == null || !doesFileExistSync(path)) {
-      _isPrepared = false;
-      currentDuration = widget.duration ?? 0;
-      durationCounter = -1;
-      if (mounted) setState(() {});
-      return;
-    }
-    try {
-      _isPrepared = false;
-      await playerController.preparePlayer(
-        path: path,
-        shouldExtractWaveform: true,
-        noOfSamples: 500,
-        volume: 1.0,
-      );
-      final extractedDurationMs =
-          await playerController.getDuration(DurationType.max);
-      currentDuration = widget.duration != null && widget.duration! > 0
-          ? widget.duration!
-          : (extractedDurationMs > 0 ? extractedDurationMs ~/ 1000 : 0);
-      durationCounter = -1;
-      _isPrepared = true;
-      if (mounted) setState(() {});
-    } catch (error) {
-      _isPrepared = false;
-      debugPrint('Audio preparation failed: $error');
-      if (mounted) setState(() {});
-    }
-  }
-
-  void _startOrStopPlaying() async {
-    try {
-      if (isPlaying) {
-        await playerController.pausePlayer();
-        controller.animateTo(controller.value - progressStep,
-            duration: const Duration(milliseconds: 300));
-        isPlaying = false;
-      } else {
-        if (!_isPrepared) return;
-        if (durationCounter < 0) durationCounter = 0;
-        await playerController.setFinishMode(finishMode: FinishMode.pause);
-        await playerController.startPlayer();
-        controller.animateTo(controller.value + progressStep,
-            duration: const Duration(milliseconds: 300));
-        isPlaying = true;
-      }
-      setState(() {});
-    } catch (e) {
-      debugPrint(e.toString());
-    }
-  }
-
-  BorderRadiusGeometry getBorderRadius(
-      {topLeft, bottomLeft, topRight, bottomRight}) {
-    return BorderRadius.only(
-      topLeft: Radius.circular(topLeft ? widget.borderRadius : 0),
-      bottomLeft: Radius.circular(bottomLeft ? widget.borderRadius : 0),
-      topRight: Radius.circular(topRight ? widget.borderRadius : 0),
-      bottomRight: Radius.circular(bottomRight ? widget.borderRadius : 0),
-    );
-  }
-
-  Widget audioWaveform(BuildContext context) {
-    return AudioFileWaveforms(
-      key: GlobalKeyCategoryManager.addKey('audioWaveform'),
-      size: Size(200.0, widget.isMessage ? 30 : 40.0),
-      playerController: playerController,
-      enableSeekGesture: true,
-      continuousWaveform: false,
-      waveformType: WaveformType.fitWidth,
-      playerWaveStyle: PlayerWaveStyle(
-        fixedWaveColor: Colors.white38,
-        liveWaveColor: Colors.white,
-        showSeekLine: false,
-        spacing: 4,
-        waveThickness: 2,
-        scaleFactor: widget.isMessage ? 30 : 10,
-      ),
-      margin: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(0),
-        color: widget.isMessage ? Colors.transparent : Palette.accent,
-      ),
-    );
-  }
-
-  Widget audioDuration(BuildContext context) {
-    return Container(
-      width: widget.isMessage ? null : 60,
-      height: widget.isMessage ? null : 40,
-      margin: EdgeInsets.only(
-        bottom: widget.isMessage ? 15 : 0,
-      ),
-      decoration: BoxDecoration(
-        color: widget.isMessage ? Colors.transparent : Palette.accent,
-        borderRadius: getBorderRadius(
-          topRight: true,
-          topLeft: widget.isMessage,
-          bottomLeft: widget.isMessage,
-          bottomRight: true,
-        ),
-      ),
-      child: Center(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Text(
-              formatTime(durationCounter != -1 && widget.isMessage
-                  ? durationCounter
-                  : currentDuration),
-              style: TextStyle(
-                color: Palette.primaryText,
-                fontSize: widget.isMessage ? 13 : 13,
-                fontWeight: FontWeight.w400,
-              ),
-            ),
-            if (widget.isMessage) ...[
-              const SizedBox(width: 2),
-              Container(
-                padding: const EdgeInsets.only(top: 2),
-                child: const Icon(
-                  Icons.circle,
-                  color: Palette.primaryText,
-                  size: 9,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
+  String _formatTime(Duration value) {
+    final seconds = value.inSeconds < 0 ? 0 : value.inSeconds;
+    final minutes = seconds ~/ 60;
+    final remainder = seconds % 60;
+    return '$minutes:${remainder.toString().padLeft(2, '0')}';
   }
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      child: Row(
-        children: [
-          Container(
-            width: 50,
-            height: widget.isMessage ? 50 : 40,
-            margin: EdgeInsets.only(
-              right: widget.isMessage ? 10 : 0,
-              left: widget.isMessage ? 10 : 0,
-              bottom: widget.isMessage ? 10 : 0,
+    final engine = ZenoraMusicPlaybackService.instance;
+    return AnimatedBuilder(
+      animation: engine,
+      builder: (context, _) {
+        final active = engine.isCurrentMessage(roomId, messageKey, messageId);
+        final playing = active && engine.isPlaying;
+        final loading = active && engine.isLoading;
+        final total = active
+            ? (engine.duration ?? _durationFromContent())
+            : _durationFromContent();
+        final position = active ? engine.position : Duration.zero;
+        final totalMs = total.inMilliseconds;
+        final progress = totalMs > 0
+            ? (position.inMilliseconds / totalMs).clamp(0.0, 1.0).toDouble()
+            : 0.0;
+        final remaining = total > position ? total - position : Duration.zero;
+        final title = (content.fileName ?? '').trim().isNotEmpty
+            ? content.fileName!.trim()
+            : 'Music';
+        final artist = (content.artist ?? '').trim().isNotEmpty
+            ? content.artist!.trim()
+            : 'Unknown artist';
+        final colors = Theme.of(context).colorScheme;
+
+        return Container(
+          width: 292,
+          margin: const EdgeInsets.symmetric(vertical: 3),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerHighest.withValues(alpha: 0.82),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: active ? colors.primary.withValues(alpha: 0.55) : colors.outlineVariant.withValues(alpha: 0.45),
             ),
-            decoration: BoxDecoration(
-              color: widget.isMessage ? Colors.white : Palette.accent,
-              // Set the background color
-              borderRadius: getBorderRadius(
-                topLeft: true,
-                bottomLeft: true,
-                topRight: widget.isMessage,
-                bottomRight: widget.isMessage,
-              ), // Set border radius
-            ),
-            child: widget.filePath == null ||
-                    !doesFileExistSync(widget.filePath!)
-                ? DownloadWidget(
-                    onTap: widget.onDownloadTap,
-                    url: widget.url,
-                    fileName: widget.fileName,
-                    downloadWithProgress: (url, fileName, onProgress) {
-                      final mediaUrl = (url ?? '').trim();
-                      if (!mediaUrl.contains('/api/media_download.php')) {
-                        return Future<String?>.value(null);
-                      }
-                      return ZenoraApiClient.instance.downloadProtectedMedia(
-                        url: mediaUrl,
-                        fileName: fileName,
-                        onReceiveProgress: onProgress,
-                      );
-                    },
-                  )
-                : Align(
-                    alignment: Alignment.center,
-                    child: GestureDetector(
-                      key:
-                          GlobalKeyCategoryManager.addKey('audioMessageToggle'),
-                      onTap: () {
-                        _startOrStopPlaying();
-                      },
-                      child: Lottie.asset(
-                        "assets/json/play_pause${widget.isMessage ? '_message' : ''}.json",
-                        controller: controller,
-                        onLoaded: (composition) {
-                          controller.duration = composition.duration;
-                        },
-                        width: widget.isMessage ? 23 : 20,
-                        height: widget.isMessage ? 23 : 20,
-                        decoder: LottieComposition.decodeGZip,
-                      ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(11),
+                    child: SizedBox(
+                      width: 52,
+                      height: 52,
+                      child: (content.artworkUrl ?? '').trim().isNotEmpty
+                          ? Image.network(
+                              content.artworkUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => _coverFallback(colors),
+                            )
+                          : _coverFallback(colors),
                     ),
                   ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                        ),
+                        if ((content.album ?? '').trim().isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            content.album!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                  color: colors.onSurfaceVariant.withValues(alpha: 0.78),
+                                ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  IconButton.filled(
+                    tooltip: playing ? 'Pause' : 'Play',
+                    onPressed: loading
+                        ? null
+                        : () => engine.playMessage(
+                              roomId: roomId,
+                              messageId: messageId,
+                              messageKey: messageKey,
+                              content: content,
+                            ),
+                    icon: loading
+                        ? const SizedBox(
+                            width: 19,
+                            height: 19,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 5),
+              SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 3,
+                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
+                  overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
+                ),
+                child: Slider(
+                  min: 0,
+                  max: 1,
+                  value: progress,
+                  onChanged: active && totalMs > 0
+                      ? (value) => engine.seekFraction(value)
+                      : null,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 7),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      _formatTime(position),
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                    ),
+                    Text(
+                      active && totalMs > 0
+                          ? '-${_formatTime(remaining)}'
+                          : _formatTime(total),
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+              if (active && engine.errorMessage != null)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    engine.errorMessage!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: colors.error,
+                        ),
+                  ),
+                ),
+            ],
           ),
-          if (!widget.isMessage) ...[
-            audioWaveform(context),
-            audioDuration(context),
-          ] else
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                audioWaveform(context),
-                audioDuration(context),
-              ],
-            ),
-        ],
-      ),
+        );
+      },
+    );
+  }
+
+  Duration _durationFromContent() =>
+      Duration(seconds: (content.duration ?? 0).clamp(0, 86400));
+
+  Widget _coverFallback(ColorScheme colors) {
+    return Container(
+      color: colors.primaryContainer,
+      alignment: Alignment.center,
+      child: Icon(Icons.music_note_rounded, color: colors.onPrimaryContainer, size: 28),
     );
   }
 }
