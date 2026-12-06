@@ -302,7 +302,7 @@ class ZenoraApiClient {
     var extension = dot > 0 && dot < safeName.length - 1
         ? safeName.substring(dot).toLowerCase()
         : '.audio';
-    if (!RegExp(r'^\.[a-z0-9]{1,10}.hasMatch(extension)) {
+    if (!RegExp(r'^\.[a-z0-9]{1,10}$').hasMatch(extension)) {
       extension = '.audio';
     }
     final documents = await getApplicationDocumentsDirectory();
