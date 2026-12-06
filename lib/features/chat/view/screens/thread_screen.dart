@@ -197,6 +197,28 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     int? durationSeconds,
     String? thumbnailPath,
   }) async {
+    // Still-photo replies use the authenticated Zenora photo endpoint. Keep
+    // the announcement as the reply parent so the message remains in this thread.
+    if (contentType.trim().toLowerCase() == 'image') {
+      if (filePath == null || filePath.trim().isEmpty) {
+        showToastMessage("Media file is missing");
+        return;
+      }
+      final sent = await ref.read(chattingControllerProvider).sendPhotoMessage(
+        chatId: chatModel.id ?? widget.chatId,
+        filePath: filePath,
+        fileName: fileName,
+        caption: caption ?? _messageController.text,
+        replyToMessageId: widget.announcement.id,
+      );
+      if (!sent) {
+        showToastMessage("Failed to send photo");
+        return;
+      }
+      _messageController.clear();
+      return;
+    }
+
     // Send voice replies through the authenticated Zenora voice endpoint.
     // Keep the existing thread composer and message presentation unchanged.
     if (contentType.trim().toLowerCase() == 'audio' && !isMusic) {
@@ -319,6 +341,23 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         isReply: true,
         encryptionKey: chatModel.encryptionKey,
         initializationVector: chatModel.initializationVector);
+  }
+
+  Future<void> _sendPhotoAlbum({
+    required List<String> filePaths,
+    required WidgetRef ref,
+  }) async {
+    final sent = await ref.read(chattingControllerProvider).sendPhotoAlbum(
+      chatId: chatModel.id ?? widget.chatId,
+      filePaths: filePaths,
+      caption: _messageController.text,
+      replyToMessageId: widget.announcement.id,
+    );
+    if (!sent) {
+      showToastMessage("Failed to send photo album");
+      return;
+    }
+    _messageController.clear();
   }
 
   void _editMessage() {
@@ -719,6 +758,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                             audioRecorderService: _audioRecorderService,
                             chatID: chatID,
                             sendMessage: _sendMessage,
+                            sendAlbum: _sendPhotoAlbum,
                             unreferenceMessages: _unreferenceMessages,
                             editMessage: _editMessage,
                             notAllowedToSend: false,
