@@ -506,7 +506,6 @@ class ZenoraApiClient {
 
       var uploadedBytes = 0;
       for (var index = 0; index < chunkCount; index++) {
-        cancelToken?.throwIfCancellationRequested();
         final start = index * chunkSize;
         final chunkLength = math.min(chunkSize, fileSize - start).toInt();
         if (chunkLength <= 0) {
@@ -739,7 +738,6 @@ class ZenoraApiClient {
     var uploadedTotal = 0;
     try {
       for (var index = 0; index < files.length; index++) {
-        cancelToken?.throwIfCancellationRequested();
         final uploadToken = _newZenoraUploadToken();
         activeTokens.add(uploadToken);
 
