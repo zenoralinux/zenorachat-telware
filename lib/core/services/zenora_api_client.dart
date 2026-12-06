@@ -276,7 +276,8 @@ class ZenoraApiClient {
     // The display label ("Voice message") is not a filename. Prefer the
     // server's stored upload basename so the real media extension is retained.
     final storedPath = uri.queryParameters['path'] ?? '';
-    final storedName = storedPath.split('/').where((part) => part.isNotEmpty).lastOrNull ?? '';
+    final storedSegments = storedPath.split('/').where((part) => part.isNotEmpty).toList();
+    final storedName = storedSegments.isEmpty ? '' : storedSegments.last;
     final suppliedName = (fileName ?? '').trim();
     final suppliedHasExtension = RegExp(r'\\.[A-Za-z0-9]{2,8}
     await downloadProtectedFile(
