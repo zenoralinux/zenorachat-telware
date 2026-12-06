@@ -196,7 +196,7 @@ class MusicMessageWidget extends StatelessWidget {
   }
 
   Duration _durationFromContent() =>
-      Duration(seconds: (content.duration ?? 0).clamp(0, 86400));
+      Duration(seconds: (content.duration ?? 0).clamp(0, 86400).toInt());
 
   Widget _coverFallback(ColorScheme colors) {
     return Container(
