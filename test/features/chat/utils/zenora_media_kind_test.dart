@@ -2,6 +2,89 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_kind.dart';
 
 void main() {
+  group('normalizeZenoraMediaKind', () {
+    test('semantic music kind wins over generic metadata', () {
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'music',
+        'mime': 'application/octet-stream',
+        'original_name': 'track.bin',
+      }), 'music');
+    });
+
+    test('semantic voice kind is never promoted to music', () {
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'voice',
+        'mime': 'audio/mpeg',
+        'original_name': 'recording.mp3',
+      }), 'voice');
+    });
+
+    test('legacy document with audio MIME is classified as music', () {
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'document',
+        'mime': 'audio/mpeg',
+        'original_name': 'song.mp3',
+        'stored_name': 'music/song.mp3',
+        'upload_id': 12,
+      }), 'music');
+    });
+
+    test('legacy document with audio extension is classified as music', () {
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'document',
+        'mime': 'application/octet-stream',
+        'original_name': 'album-track.flac',
+        'upload_id': '13',
+      }), 'music');
+    });
+
+    test('application/ogg uploads are recognized as music', () {
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'file',
+        'mime': 'application/ogg',
+        'original_name': 'track.ogg',
+      }), 'music');
+    });
+
+    test('legacy voice filename remains a voice message', () {
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'document',
+        'mime': 'audio/webm',
+        'original_name': 'voice_173351_recording.webm',
+        'upload_id': 14,
+      }), 'voice');
+    });
+
+    test('generic audio kind is treated as music', () {
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'audio',
+        'mime': 'audio/mp4',
+        'original_name': 'track.m4a',
+      }), 'music');
+    });
+
+    test('ordinary PDF documents remain documents', () {
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'document',
+        'mime': 'application/pdf',
+        'original_name': 'notes.pdf',
+      }), 'document');
+    });
+
+    test('explicit image and video kinds are preserved', () {
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'photo',
+        'mime': 'application/octet-stream',
+        'original_name': 'image.bin',
+      }), 'photo');
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'video',
+        'mime': 'video/mp4',
+        'original_name': 'clip.mp4',
+      }), 'video');
+    });
+  });
+
   group('normalizeZenoraMediaItemKind', () {
     test('preserves explicit video kind', () {
       expect(normalizeZenoraMediaItemKind(<String, dynamic>{
