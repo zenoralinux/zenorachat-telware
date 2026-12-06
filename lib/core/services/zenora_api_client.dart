@@ -473,6 +473,172 @@ class ZenoraApiClient {
       options: _zenoraCsrfFormOptions(csrf),
     );
   }
+  
+  /// Uploads a music file with the same chunk protocol used by the web client,
+  /// then links it to an idempotent Zenora message as media_kind=music.
+  Future<Map<String, dynamic>> sendMusicMessage({
+    required int roomId,
+    required String filePath,
+    required String clientMessageId,
+    String caption = '',
+    int durationSeconds = 0,
+    int replyToId = 0,
+    CancelToken? cancelToken,
+    void Function(int sentBytes, int totalBytes)? onUploadProgress,
+  }) async {
+    if (roomId <= 0 || filePath.trim().isEmpty) {
+      throw const ZenoraApiException('A conversation and music file are required.', 422);
+    }
+    if (!_isStableZenoraClientId(clientMessageId.trim())) {
+      throw const ZenoraApiException('A stable music message operation ID is required.', 422);
+    }
+
+    final file = File(filePath);
+    if (!await file.exists()) {
+      throw const ZenoraApiException('The music file no longer exists.', 404);
+    }
+    final fileSize = await file.length();
+    if (fileSize <= 0) {
+      throw const ZenoraApiException('The music file is empty.', 422);
+    }
+
+    final csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) {
+      throw const ZenoraApiException(
+        'Your ZenoraChat session needs to be refreshed. Please sign in again.',
+        401,
+      );
+    }
+
+    final extension = file.path.split('.').last.toLowerCase();
+    const audioExtensions = <String>{
+      'mp3', 'mp2', 'mp1', 'mpga', 'flac', 'm4a', 'm4b', 'mp4a',
+      'aac', 'wav', 'wave', 'ogg', 'oga', 'opus', 'webm', 'aiff',
+      'aif', 'wma', 'ape', 'amr', '3ga',
+    };
+    final detectedMime = (lookupMimeType(file.path) ?? 'audio/mpeg').toLowerCase();
+    if (!detectedMime.startsWith('audio/') && !audioExtensions.contains(extension)) {
+      throw const ZenoraApiException('The selected file is not a supported audio format.', 415);
+    }
+
+    final random = math.Random.secure();
+    final uploadToken = List<String>.generate(
+      16,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+    var uploadFinished = false;
+
+    try {
+      final uploaded = await _uploadZenoraChunkedMedia(
+        roomId: roomId,
+        file: file,
+        token: uploadToken,
+        csrf: csrf,
+        cancelToken: cancelToken,
+        onProgress: onUploadProgress,
+        mediaKind: 'music',
+      );
+      uploadFinished = true;
+
+      final sendResponse = await dio.post(
+        'message_send.php',
+        data: FormData.fromMap(<String, dynamic>{
+          'room_id': roomId,
+          'body': caption,
+          'upload_id': uploaded['upload_id'],
+          'client_message_id': clientMessageId.trim(),
+          'media_kind': 'music',
+          'music_message': '1',
+          'media_duration': durationSeconds.clamp(0, 86400),
+          'reply_to_id': replyToId,
+        }),
+        options: _zenoraCsrfFormOptions(csrf),
+        cancelToken: cancelToken,
+      );
+      final payload = _asStringMap(sendResponse.data);
+      if (payload['ok'] != true || payload['message'] is! Map) {
+        throw ZenoraApiException(
+          (payload['error'] ?? 'MUSIC_SEND_FAILED').toString(),
+          sendResponse.statusCode ?? 502,
+        );
+      }
+      try {
+        await _closeZenoraChunkSession(uploadToken, csrf, 'cancel');
+      } catch (_) {
+        // A successful post remains successful if upload-session cleanup fails.
+      }
+      return payload;
+    } catch (_) {
+      if (uploadFinished) {
+        try {
+          await _closeZenoraChunkSession(uploadToken, csrf, 'cancel');
+        } catch (_) {
+          // Preserve the original upload/send exception.
+        }
+      }
+      rethrow;
+    }
+  }
+
+  /// Returns authenticated headers for the protected media stream.
+  /// Only the configured Zenora media_download.php endpoint is accepted.
+  Future<Map<String, String>> authenticatedMediaHeaders(String url) async {
+    await _ensureCookiesLoaded();
+    final uri = Uri.tryParse(url);
+    final apiUri = Uri.parse(apiBaseUrl);
+    final webUri = Uri.parse(webBaseUrl);
+    final expectedPath = apiUri.resolve('media_download.php').path;
+    if (uri == null ||
+        !uri.hasScheme ||
+        uri.origin != apiUri.origin ||
+        uri.origin != webUri.origin ||
+        uri.path != expectedPath) {
+      throw const ZenoraApiException(
+        'Refusing to stream media from an untrusted Zenora URL.',
+        400,
+      );
+    }
+    final cookie = _cookieHeader();
+    if (cookie.isEmpty || !hasAuthenticatedCookie) {
+      throw const ZenoraApiException('Your ZenoraChat session has expired.', 401);
+    }
+    return <String, String>{
+      'Cookie': cookie,
+      'Accept': 'audio/*,application/octet-stream;q=0.9,*/*;q=0.5',
+      'Cache-Control': 'no-cache',
+    };
+  }
+
+  /// Fetches the authenticated room music catalog with cursor pagination.
+  Future<Map<String, dynamic>> fetchMusicTracks({
+    required int roomId,
+    int limit = 200,
+    int beforeId = 0,
+  }) async {
+    if (roomId <= 0) {
+      throw const ZenoraApiException('Invalid Zenora conversation identifier.', 422);
+    }
+    final response = await dio.get(
+      'music_list.php',
+      queryParameters: <String, dynamic>{
+        'room_id': roomId,
+        'limit': limit.clamp(1, 200),
+        if (beforeId > 0) 'before_id': beforeId,
+      },
+      options: Options(
+        headers: const {'Cache-Control': 'no-cache, no-store'},
+        receiveTimeout: const Duration(seconds: 45),
+      ),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true || payload['tracks'] is! List) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'MUSIC_LIST_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
 
   /// Uploads one media file using the same authenticated chunk protocol as the web client.
   /// The returned upload row is still unlinked until message_send.php or the album staging API
