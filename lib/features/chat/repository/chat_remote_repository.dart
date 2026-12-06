@@ -814,6 +814,13 @@ class ChatRemoteRepository {
               ]),
               duration: duration > 0 ? duration : null,
               isMusic: kind == 'music',
+              artist: (row['audio_artist'] ?? '').toString(),
+              album: (row['audio_album'] ?? '').toString(),
+              artworkUrl: client.resolvePublicUrl(row['artwork_url']),
+              mime: (row['mime'] ?? 'audio/mpeg').toString(),
+              sizeBytes: _asInt(row['size_bytes']),
+              uploadId: _asInt(row['upload_id']),
+              storedName: (row['stored_name'] ?? '').toString(),
             );
             break;
           case 'document':
@@ -1322,6 +1329,49 @@ class ChatRemoteRepository {
         appError: AppError('Failed to send the voice message.', code: 500),
         message: null,
       );
+    }
+  }
+
+  Future<({AppError? appError, Map<String, dynamic>? message})> sendMusicMessage({
+    required String chatId,
+    required String filePath,
+    required String clientMessageId,
+    int durationSeconds = 0,
+    String? caption,
+    String? replyToMessageId,
+    void Function(int sentBytes, int totalBytes)? onUploadProgress,
+  }) async {
+    try {
+      final roomId = int.tryParse(chatId);
+      if (roomId == null || roomId <= 0) {
+        throw const ZenoraApiException('Invalid Zenora conversation identifier.', 422);
+      }
+      final payload = await ZenoraApiClient.instance.sendMusicMessage(
+        roomId: roomId,
+        filePath: filePath,
+        clientMessageId: clientMessageId,
+        caption: caption ?? '',
+        durationSeconds: durationSeconds,
+        replyToId: int.tryParse(replyToMessageId ?? '') ?? 0,
+        onUploadProgress: onUploadProgress,
+      );
+      final message = _asMap(payload['message']);
+      if (message.isEmpty) {
+        throw const ZenoraApiException('ZenoraChat did not return the sent music message.', 502);
+      }
+      return (appError: null, message: message);
+    } on ZenoraApiException catch (error) {
+      return (appError: AppError(error.message, code: error.statusCode ?? 500), message: null);
+    } on DioException catch (error) {
+      debugPrint('Zenora music send failed: ${error.message}');
+      return (
+        appError: AppError('Failed to send the music message.', code: error.response?.statusCode ?? 500),
+        message: null,
+      );
+    } catch (error, stackTrace) {
+      debugPrint('Zenora music send failed: $error');
+      debugPrint(stackTrace.toString());
+      return (appError: AppError('Failed to send the music message.', code: 500), message: null);
     }
   }
 
