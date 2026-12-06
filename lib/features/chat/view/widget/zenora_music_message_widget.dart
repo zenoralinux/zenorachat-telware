@@ -490,12 +490,13 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
 
   Future<void> _open(BuildContext context) async {
     if (roomId.trim().isEmpty) return;
-    unawaited(ZenoraMusicPlaybackService.instance
-        .loadRoomQueue(roomId)
-        .catchError((Object error) {
-      debugPrint('Zenora music queue load failed: $error');
-      return <ZenoraMusicTrack>[];
-    }));
+    unawaited(() async {
+      try {
+        await ZenoraMusicPlaybackService.instance.loadRoomQueue(roomId);
+      } catch (error) {
+        debugPrint('Zenora music queue load failed: $error');
+      }
+    }());
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -836,15 +837,18 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                         ? null
                         : () {
                             setState(() => _queueLoading = true);
-                            unawaited(
-                              _service
-                                  .loadRoomQueue(widget.roomId, force: true)
-                                  .whenComplete(() {
+                            unawaited(() async {
+                              try {
+                                await _service.loadRoomQueue(
+                                  widget.roomId,
+                                  force: true,
+                                );
+                              } finally {
                                 if (mounted) {
                                   setState(() => _queueLoading = false);
                                 }
-                              }),
-                            );
+                              }
+                            }());
                           },
                     icon: const Icon(Icons.refresh_rounded,
                         color: Palette.accentText, size: 19),
