@@ -73,10 +73,32 @@ class AudioContent extends MessageContent {
   final bool? isMusic;
   @HiveField(5)
   final String? downloadUrl;
+  // Additive metadata fields keep existing Hive type IDs and old cached messages readable.
+  @HiveField(6)
+  final String? artist;
+  @HiveField(7)
+  final String? album;
+  @HiveField(8)
+  final String? artworkUrl;
+  @HiveField(9)
+  final String? mime;
+  @HiveField(10)
+  final int? sizeBytes;
+  @HiveField(11)
+  final int? uploadId;
+  @HiveField(12)
+  final String? storedName;
 
   AudioContent({
     this.isMusic,
     this.downloadUrl,
+    this.artist,
+    this.album,
+    this.artworkUrl,
+    this.mime,
+    this.sizeBytes,
+    this.uploadId,
+    this.storedName,
     super.mediaUrl,
     this.duration,
     super.filePath,
@@ -91,6 +113,13 @@ class AudioContent extends MessageContent {
         'fileName': super.fileName,
         'isMusic': isMusic,
         'downloadUrl': downloadUrl,
+        'artist': artist,
+        'album': album,
+        'artworkUrl': artworkUrl,
+        'mime': mime,
+        'sizeBytes': sizeBytes,
+        'uploadId': uploadId,
+        'storedName': storedName,
       };
 
   @override
@@ -101,6 +130,13 @@ class AudioContent extends MessageContent {
     String? fileName,
     bool? isMusic,
     String? downloadUrl,
+    String? artist,
+    String? album,
+    String? artworkUrl,
+    String? mime,
+    int? sizeBytes,
+    int? uploadId,
+    String? storedName,
   }) {
     return AudioContent(
       mediaUrl: audioUrl ?? super.mediaUrl,
@@ -109,6 +145,13 @@ class AudioContent extends MessageContent {
       fileName: fileName ?? super.fileName,
       isMusic: isMusic ?? this.isMusic,
       downloadUrl: downloadUrl ?? this.downloadUrl,
+      artist: artist ?? this.artist,
+      album: album ?? this.album,
+      artworkUrl: artworkUrl ?? this.artworkUrl,
+      mime: mime ?? this.mime,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+      uploadId: uploadId ?? this.uploadId,
+      storedName: storedName ?? this.storedName,
     );
   }
 
