@@ -43,6 +43,23 @@ class ZenoraMusicTrack {
   final String? localPath;
   final int sizeBytes;
 
+  ZenoraMusicTrack copyWith({int? messageId}) => ZenoraMusicTrack(
+        id: id,
+        roomId: roomId,
+        messageId: messageId ?? this.messageId,
+        messageKey: messageKey,
+        title: title,
+        artist: artist,
+        album: album,
+        fileName: fileName,
+        artworkUrl: artworkUrl,
+        mime: mime,
+        duration: duration,
+        playbackUrl: playbackUrl,
+        localPath: localPath,
+        sizeBytes: sizeBytes,
+      );
+
   bool get hasLocalFile => (localPath ?? '').trim().isNotEmpty;
 }
 
@@ -125,7 +142,7 @@ class ZenoraMusicPlaybackService extends ChangeNotifier {
           : 'music.audio',
       artworkUrl: client.resolvePublicUrl(content.artworkUrl),
       mime: (content.mime ?? 'audio/mpeg').trim(),
-      duration: Duration(seconds: (content.duration ?? 0).clamp(0, 86400)),
+      duration: Duration(seconds: (content.duration ?? 0).clamp(0, 86400).toInt()),
       playbackUrl: playbackUrl,
       localPath: localPath,
       sizeBytes: content.sizeBytes ?? 0,
@@ -377,6 +394,34 @@ class ZenoraMusicPlaybackService extends ChangeNotifier {
     return queue.indexWhere((track) =>
         track.id == active.id ||
         (active.messageId > 0 && track.messageId == active.messageId));
+  }
+
+  /// Reconciles an optimistic local music card with the server message ID
+  /// without losing the currently loaded local playback source.
+  void reconcileMessageId({
+    required String roomId,
+    required String messageKey,
+    required String serverMessageId,
+  }) {
+    final parsed = int.tryParse(serverMessageId) ?? 0;
+    if (parsed <= 0) return;
+    final queue = _queuesByRoom[roomId];
+    if (queue != null) {
+      for (var index = 0; index < queue.length; index++) {
+        final item = queue[index];
+        if (item.messageKey == messageKey || item.id == '$roomId:$messageKey') {
+          queue[index] = item.copyWith(messageId: parsed);
+        }
+      }
+      queue.sort((a, b) => a.messageId.compareTo(b.messageId));
+    }
+    final active = currentTrack;
+    if (active != null &&
+        active.roomId == roomId &&
+        active.messageKey == messageKey) {
+      currentTrack = active.copyWith(messageId: parsed);
+    }
+    notifyListeners();
   }
 
   void toggleShuffle() {
