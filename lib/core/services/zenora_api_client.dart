@@ -703,7 +703,7 @@ class ZenoraApiClient {
       throw const ZenoraApiException('Your ZenoraChat session needs to be refreshed. Please sign in again.', 401);
     }
     final token = _newZenoraUploadToken();
-    await _uploadZenoraChunkedMedia(
+    final uploaded = await _uploadZenoraChunkedMedia(
       roomId: roomId,
       file: file,
       token: token,
@@ -720,10 +720,7 @@ class ZenoraApiClient {
           'body': caption,
           'reply_to_id': replyToId,
           'client_message_id': clientMessageId.trim(),
-          'upload_id': (await _uploadZenoraChunkedMedia(
-            roomId: roomId, file: file, token: token, csrf: csrf,
-            cancelToken: cancelToken, mediaKind: 'video',
-          ))['upload_id'],
+          'upload_id': uploaded['upload_id'],
           'media_kind': 'video',
           'media_duration': durationSeconds.clamp(0, 86400),
         }),

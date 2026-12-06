@@ -717,17 +717,13 @@ class ChatRemoteRepository {
                 item['chat_thumbnail_url'],
                 item['preview_url'],
               ]);
-              final itemMime = (item['mime'] ?? 'application/octet-stream').toString();
               return <String, dynamic>{
                 'uploadId': _asInt(item['upload_id']),
-                'fileName': (item['original_name'] ?? 'Media').toString(),
-                'mime': itemMime,
-                'mediaKind': normalizeZenoraMediaItemKind(item),
-                'duration': _asDurationSeconds(item['media_duration']),
+                'fileName': (item['original_name'] ?? 'Photo').toString(),
+                'mime': (item['mime'] ?? 'image/jpeg').toString(),
                 'sizeBytes': _asInt(item['size_bytes']),
                 'width': _asInt(item['image_width'] ?? item['media_width']),
                 'height': _asInt(item['image_height'] ?? item['media_height']),
-                'storedName': (item['stored_name'] ?? '').toString(),
                 'fileUrl': client.resolvePublicUrl(item['file_url']),
                 'thumbnailUrl': client.resolvePublicUrl(thumbnail),
                 'downloadUrl': client.mediaDownloadUrl(item['stored_name']),
@@ -770,34 +766,14 @@ class ChatRemoteRepository {
               duration: videoNoteDuration > 0 ? videoNoteDuration : null,
               isVideoNote: true,
               caption: rawBody.trim().isEmpty ? null : rawBody,
-              uploadId: _asInt(row['upload_id']),
-              mime: (row['mime'] ?? 'video/mp4').toString(),
-              sizeBytes: _asInt(row['size_bytes']),
-              videoWidth: _asInt(row['media_width']),
-              videoHeight: _asInt(row['media_height']),
-              storedName: (row['stored_name'] ?? '').toString(),
             );
             break;
           case 'video':
             contentType = MessageContentType.video;
-            final videoPoster = client.resolvePublicUrl(_firstNonEmpty(<dynamic>[
-              row['message_thumbnail_url'],
-              row['thumbnail_url'],
-              row['preview_url'],
-            ]));
             content = VideoContent(
               mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
-              downloadUrl: client.mediaDownloadUrl(row['stored_name']),
-              thumbnailUrl: videoPoster.isEmpty ? null : videoPoster,
-              fileName: rawFileName.isEmpty ? 'video.mp4' : rawFileName,
+              fileName: rawFileName.isEmpty ? 'Video' : rawFileName,
               duration: duration > 0 ? duration : null,
-              caption: rawBody.trim().isEmpty ? null : rawBody,
-              uploadId: _asInt(row['upload_id']),
-              mime: (row['mime'] ?? 'video/mp4').toString(),
-              sizeBytes: _asInt(row['size_bytes']),
-              videoWidth: _asInt(row['media_width']),
-              videoHeight: _asInt(row['media_height']),
-              storedName: (row['stored_name'] ?? '').toString(),
             );
             break;
           case 'voice':
@@ -1143,47 +1119,6 @@ class ChatRemoteRepository {
       debugPrint('Zenora photo send failed: $error');
       debugPrint(stackTrace.toString());
       return (appError: AppError('Failed to send the photo.', code: 500), message: null);
-    }
-  }
-
-
-  Future<({AppError? appError, Map<String, dynamic>? message})> sendVideoMessage({
-    required String chatId,
-    required String filePath,
-    required String clientMessageId,
-    String? caption,
-    int durationSeconds = 0,
-    String? replyToMessageId,
-    void Function(int sentBytes, int totalBytes)? onUploadProgress,
-  }) async {
-    try {
-      final roomId = int.tryParse(chatId);
-      if (roomId == null || roomId <= 0) {
-        throw const ZenoraApiException('Invalid Zenora conversation identifier.', 422);
-      }
-      final payload = await ZenoraApiClient.instance.sendVideoMessage(
-        roomId: roomId,
-        filePath: filePath,
-        clientMessageId: clientMessageId,
-        caption: caption ?? '',
-        durationSeconds: durationSeconds,
-        replyToId: int.tryParse(replyToMessageId ?? '') ?? 0,
-        onUploadProgress: onUploadProgress,
-      );
-      final message = _asMap(payload['message']);
-      if (message.isEmpty) {
-        throw const ZenoraApiException('ZenoraChat did not return the sent video.', 502);
-      }
-      return (appError: null, message: message);
-    } on ZenoraApiException catch (error) {
-      return (appError: AppError(error.message, code: error.statusCode ?? 500), message: null);
-    } on DioException catch (error) {
-      debugPrint('Zenora video send failed: ${error.message}');
-      return (appError: AppError('Failed to send the video.', code: error.response?.statusCode ?? 500), message: null);
-    } catch (error, stackTrace) {
-      debugPrint('Zenora video send failed: $error');
-      debugPrint(stackTrace.toString());
-      return (appError: AppError('Failed to send the video.', code: 500), message: null);
     }
   }
 

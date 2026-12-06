@@ -43,20 +43,3 @@ String normalizeZenoraMediaKind(Map<String, dynamic> row) {
   if (uploadId > 0 || storedName.isNotEmpty) return 'document';
   return 'text';
 }
-
-/// Normalize a single attachment in a mixed album. An attachment's kind must
-/// never be inferred from its siblings or from the album's logical message kind.
-String normalizeZenoraMediaItemKind(Map<String, dynamic> item) {
-  const knownKinds = <String>{
-    'photo', 'image', 'video', 'gif', 'sticker', 'document', 'file',
-  };
-  final explicit = (item['media_kind'] ?? item['mediaKind'] ?? '')
-      .toString().trim().toLowerCase();
-  if (knownKinds.contains(explicit)) return explicit;
-  final mime = (item['mime'] ?? item['mime_type'] ?? '')
-      .toString().split(';').first.trim().toLowerCase();
-  if (mime == 'image/gif') return 'gif';
-  if (mime.startsWith('image/')) return 'photo';
-  if (mime.startsWith('video/')) return 'video';
-  return 'document';
-}

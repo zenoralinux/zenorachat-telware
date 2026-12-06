@@ -258,12 +258,12 @@ class ImageContent extends MessageContent {
   }
 }
 
-// For ordinary videos and Telegram-style circular Video Notes.
+// For Video Messages and Telegram-style circular Video Notes.
 @HiveType(typeId: 19)
 class VideoContent extends MessageContent {
   @HiveField(3)
   final int? duration;
-  // Appended Hive fields preserve compatibility with previously cached records.
+  // Appended fields preserve compatibility with previously cached Hive records.
   @HiveField(4)
   final bool isVideoNote;
   @HiveField(5)
@@ -272,18 +272,6 @@ class VideoContent extends MessageContent {
   final String? downloadUrl;
   @HiveField(7)
   final String? caption;
-  @HiveField(8)
-  final int? uploadId;
-  @HiveField(9)
-  final String? mime;
-  @HiveField(10)
-  final int? sizeBytes;
-  @HiveField(11)
-  final int? videoWidth;
-  @HiveField(12)
-  final int? videoHeight;
-  @HiveField(13)
-  final String? storedName;
 
   VideoContent({
     super.mediaUrl,
@@ -294,12 +282,6 @@ class VideoContent extends MessageContent {
     this.thumbnailUrl,
     this.downloadUrl,
     this.caption,
-    this.uploadId,
-    this.mime,
-    this.sizeBytes,
-    this.videoWidth,
-    this.videoHeight,
-    this.storedName,
   });
 
   @override
@@ -312,12 +294,6 @@ class VideoContent extends MessageContent {
         'thumbnailUrl': thumbnailUrl,
         'downloadUrl': downloadUrl,
         'caption': caption,
-        'uploadId': uploadId,
-        'mime': mime,
-        'sizeBytes': sizeBytes,
-        'videoWidth': videoWidth,
-        'videoHeight': videoHeight,
-        'storedName': storedName,
       };
 
   @override
@@ -330,12 +306,6 @@ class VideoContent extends MessageContent {
     String? thumbnailUrl,
     String? downloadUrl,
     String? caption,
-    int? uploadId,
-    String? mime,
-    int? sizeBytes,
-    int? videoWidth,
-    int? videoHeight,
-    String? storedName,
   }) {
     return VideoContent(
       mediaUrl: videoUrl ?? super.mediaUrl,
@@ -346,12 +316,6 @@ class VideoContent extends MessageContent {
       thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
       downloadUrl: downloadUrl ?? this.downloadUrl,
       caption: caption ?? this.caption,
-      uploadId: uploadId ?? this.uploadId,
-      mime: mime ?? this.mime,
-      sizeBytes: sizeBytes ?? this.sizeBytes,
-      videoWidth: videoWidth ?? this.videoWidth,
-      videoHeight: videoHeight ?? this.videoHeight,
-      storedName: storedName ?? this.storedName,
     );
   }
 
