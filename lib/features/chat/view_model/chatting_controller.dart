@@ -5,7 +5,6 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mime/mime.dart';
 import 'package:hive/hive.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:uuid/uuid.dart';
@@ -67,7 +66,6 @@ class ChattingController {
   final Set<String> _historyFetchInProgress = <String>{};
   final Set<String> _textSendInProgress = <String>{};
   final Set<String> _videoNoteSendInProgress = <String>{};
-  final Set<String> _videoSendInProgress = <String>{};
   final Set<String> _voiceSendInProgress = <String>{};
   final Set<String> _photoSendInProgress = <String>{};
   final Set<String> _albumSendInProgress = <String>{};
@@ -187,19 +185,6 @@ class ChattingController {
               caption: videoNote.caption ?? '',
               durationSeconds: videoNote.duration ?? 0,
               replyToMessageId: message.parentMessage,
-              localMessageId: message.localId,
-            );
-          }
-        } else if (message.id == null &&
-            message.localId.isNotEmpty &&
-            message.messageType == MessageType.normal &&
-            message.messageContentType == MessageContentType.video &&
-            message.content is VideoContent &&
-            !(message.content as VideoContent).isVideoNote) {
-          final video = message.content as VideoContent;
-          if ((video.filePath ?? '').trim().isNotEmpty) {
-            await _sendPendingZenoraVideoMessage(
-              chatId: chatId,
               localMessageId: message.localId,
             );
           }
@@ -1255,187 +1240,6 @@ class ChattingController {
     }
   }
 
-
-  /// Adds an optimistic native video message and uploads it through Zenora.
-  /// The message local id doubles as client_message_id for safe retries.
-  Future<bool> sendVideoMessage({
-    required String chatId,
-    required String filePath,
-    String? fileName,
-    String caption = '',
-    int durationSeconds = 0,
-    String? replyToMessageId,
-    String? localMessageId,
-  }) async {
-    final normalizedChatId = chatId.trim();
-    final normalizedPath = filePath.trim();
-    if (normalizedChatId.isEmpty || normalizedPath.isEmpty) return false;
-    final file = File(normalizedPath);
-    if (!await file.exists()) return false;
-    final mime = (lookupMimeType(normalizedPath) ?? 'video/mp4').toLowerCase();
-    if (!mime.startsWith('video/')) return false;
-    final resolvedName = (fileName ?? '').trim().isNotEmpty
-        ? fileName!.trim()
-        : normalizedPath.split('/').last;
-    final content = VideoContent(
-      fileName: resolvedName,
-      filePath: normalizedPath,
-      duration: durationSeconds > 0 ? durationSeconds : null,
-      caption: caption.trim().isEmpty ? null : caption,
-      mime: mime,
-      sizeBytes: await file.length(),
-      isVideoNote: false,
-    );
-
-    if (USE_MOCK_DATA) {
-      final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(normalizedChatId);
-      if (chat == null) return false;
-      await sendMsg(
-        content: content,
-        msgType: MessageType.normal,
-        contentType: MessageContentType.video,
-        chatType: chat.type,
-        chatModel: chat,
-        parentMessgeId: replyToMessageId,
-        encryptionKey: chat.encryptionKey,
-        initializationVector: chat.initializationVector,
-      );
-      return true;
-    }
-
-    final currentUserId = _ref.read(userProvider)?.id;
-    final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(normalizedChatId);
-    if (currentUserId == null || chat == null) return false;
-
-    late final String operationLocalId;
-    if (localMessageId == null || localMessageId.trim().isEmpty) {
-      final identifier = _ref.read(chatsViewModelProvider.notifier).addSentMessage(
-        content: content,
-        chatId: normalizedChatId,
-        msgType: MessageType.normal,
-        msgContentType: MessageContentType.video,
-        parentMessageId: replyToMessageId,
-        isForward: false,
-      );
-      operationLocalId = identifier.msgLocalId;
-    } else {
-      final pending = chat.messages.any((candidate) =>
-          candidate.localId == localMessageId &&
-          candidate.id == null &&
-          candidate.messageContentType == MessageContentType.video &&
-          candidate.content is VideoContent &&
-          !(candidate.content as VideoContent).isVideoNote);
-      if (!pending) return false;
-      operationLocalId = localMessageId;
-    }
-
-    await _persistCurrentZenoraChats();
-    return _sendPendingZenoraVideoMessage(
-      chatId: normalizedChatId,
-      localMessageId: operationLocalId,
-    );
-  }
-
-  Future<bool> _sendPendingZenoraVideoMessage({
-    required String chatId,
-    required String localMessageId,
-  }) async {
-    if (USE_MOCK_DATA) return false;
-    final operationKey = '$chatId:$localMessageId';
-    if (!_videoSendInProgress.add(operationKey)) return false;
-    try {
-      final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
-      if (chat == null) return false;
-      MessageModel? pending;
-      for (final candidate in chat.messages) {
-        if (candidate.localId == localMessageId) {
-          pending = candidate;
-          break;
-        }
-      }
-      if (pending == null ||
-          pending.id != null ||
-          pending.senderId != _ref.read(userProvider)?.id ||
-          pending.messageContentType != MessageContentType.video ||
-          pending.content is! VideoContent ||
-          (pending.content as VideoContent).isVideoNote) {
-        return false;
-      }
-
-      final video = pending.content as VideoContent;
-      final filePath = (video.filePath ?? '').trim();
-      if (filePath.isEmpty || !await File(filePath).exists()) return false;
-      final result = await _remoteRepository.sendVideoMessage(
-        chatId: chatId,
-        filePath: filePath,
-        clientMessageId: pending.localId,
-        caption: video.caption ?? '',
-        durationSeconds: video.duration ?? 0,
-        replyToMessageId: pending.parentMessage,
-      );
-      final response = result.message;
-      final serverMessageId = (response?['message_id'] ?? response?['id'] ?? '').toString();
-      if (result.appError != null || response == null ||
-          serverMessageId.isEmpty || serverMessageId == '0') {
-        debugPrint('Zenora video remains pending: ${result.appError ?? 'missing server id'}');
-        await _persistCurrentZenoraChats();
-        return false;
-      }
-
-      await updateMessageId(
-        msgId: serverMessageId,
-        msgLocalId: localMessageId,
-        chatId: chatId,
-        isAppropriate: true,
-      );
-      final localUpdated = pending.copyWith(
-        id: serverMessageId,
-        content: video.copyWith(filePath: filePath),
-        isAppropriate: true,
-      );
-      _ref.read(chatsViewModelProvider.notifier).replaceMessage(
-        chatId: chatId,
-        message: localUpdated,
-      );
-
-      try {
-        final parsedId = int.tryParse(serverMessageId);
-        if (parsedId != null && parsedId > 0) {
-          final canonicalPage = await _remoteRepository.loadOldMsgs(
-            sessionId: _ref.read(tokenProvider) ?? '',
-            chatId: chatId,
-            count: 8,
-            pageMsgId: '',
-            afterMessageId: parsedId > 1 ? parsedId - 1 : 0,
-            encryptionKey: chat.encryptionKey ?? '',
-            initializationVector: chat.initializationVector ?? '',
-            chatType: chat.type,
-            isFiltered: chat.isFiltered,
-          );
-          final canonical = canonicalPage.messages.where((message) => message.id == serverMessageId);
-          if (canonical.isNotEmpty && canonical.first.content is VideoContent) {
-            final hydrated = (canonical.first.content as VideoContent).copyWith(filePath: filePath);
-            _ref.read(chatsViewModelProvider.notifier).replaceMessage(
-              chatId: chatId,
-              message: localUpdated.copyWith(content: hydrated),
-            );
-          }
-        }
-      } catch (error) {
-        debugPrint('Zenora video metadata hydration deferred: $error');
-      }
-      await _persistCurrentZenoraChats();
-      return true;
-    } catch (error, stackTrace) {
-      debugPrint('Zenora video send failed: $error');
-      debugPrint(stackTrace.toString());
-      await _persistCurrentZenoraChats();
-      return false;
-    } finally {
-      _videoSendInProgress.remove(operationKey);
-    }
-  }
-
   /// Adds an optimistic native photo bubble and sends it through Zenora's
   /// cookie + CSRF API. The local ID is reused as client_message_id on retries.
   Future<bool> sendPhotoMessage({
@@ -1624,7 +1428,6 @@ class ChattingController {
     required List<String> filePaths,
     String caption = '',
     String? replyToMessageId,
-    List<int> durationsSeconds = const <int>[],
   }) async {
     final normalizedChatId = chatId.trim();
     if (normalizedChatId.isEmpty || filePaths.length < 2 || filePaths.length > 10) {
@@ -1639,17 +1442,10 @@ class ChattingController {
     for (final path in filePaths) {
       final file = File(path);
       if (!await file.exists()) return false;
-      final mime = (lookupMimeType(path) ?? 'application/octet-stream').toLowerCase();
-      if (!(mime.startsWith('image/') || mime.startsWith('video/')) || mime == 'image/gif') {
-        return false;
-      }
-      final itemIndex = filePaths.indexOf(path);
       localItems.add(<String, dynamic>{
         'uploadId': 0,
         'fileName': path.split('/').last,
-        'mime': mime,
-        'mediaKind': mime.startsWith('video/') ? 'video' : 'photo',
-        'duration': itemIndex < durationsSeconds.length ? durationsSeconds[itemIndex] : 0,
+        'mime': 'image',
         'sizeBytes': await file.length(),
         'width': 0,
         'height': 0,
@@ -1681,7 +1477,6 @@ class ChattingController {
       filePaths: filePaths,
       caption: caption,
       replyToMessageId: replyToMessageId,
-      durationsSeconds: durationsSeconds,
     );
     final response = result.message;
     final serverMessageId = (response?['id'] ?? response?['message_id'] ?? '').toString();
@@ -1704,16 +1499,10 @@ class ChattingController {
       final serverItem = index < serverItems.length && serverItems[index] is Map
           ? Map<String, dynamic>.from(serverItems[index] as Map)
           : <String, dynamic>{};
-      final serverMime = (serverItem['mime'] ?? localItems[index]['mime']).toString();
-      final itemKind = (serverItem['media_kind'] ??
-          (serverMime.startsWith('video/') ? 'video' : 'photo')).toString();
       hydratedItems.add(<String, dynamic>{
         'uploadId': int.tryParse((serverItem['upload_id'] ?? '').toString()) ?? 0,
         'fileName': (serverItem['original_name'] ?? localItems[index]['fileName']).toString(),
-        'mime': serverMime,
-        'mediaKind': itemKind,
-        'duration': int.tryParse((serverItem['media_duration'] ?? localItems[index]['duration'] ?? 0).toString()) ?? 0,
-        'storedName': (serverItem['stored_name'] ?? '').toString(),
+        'mime': (serverItem['mime'] ?? 'image/jpeg').toString(),
         'sizeBytes': int.tryParse((serverItem['size_bytes'] ?? localItems[index]['sizeBytes']).toString()) ?? 0,
         'width': int.tryParse((serverItem['image_width'] ?? serverItem['media_width'] ?? '0').toString()) ?? 0,
         'height': int.tryParse((serverItem['image_height'] ?? serverItem['media_height'] ?? '0').toString()) ?? 0,
@@ -1767,22 +1556,8 @@ class ChattingController {
     final index = chat.messages.indexWhere(
       (message) => message.id == messageId || message.localId == messageId,
     );
-    if (index < 0) return;
-    final existingContent = chat.messages[index].content;
-    if (existingContent is VideoContent) {
-      if (existingContent.uploadId != null && existingContent.uploadId != uploadId) return;
-      final updated = chat.messages[index].copyWith(
-        content: existingContent.copyWith(filePath: filePath),
-      );
-      _ref.read(chatsViewModelProvider.notifier).replaceMessage(
-        chatId: chatId,
-        message: updated,
-      );
-      unawaited(_persistCurrentZenoraChats());
-      return;
-    }
-    if (existingContent is! ImageContent) return;
-    final current = existingContent;
+    if (index < 0 || chat.messages[index].content is! ImageContent) return;
+    final current = chat.messages[index].content as ImageContent;
     final items = (current.mediaItems ?? <Map<String, dynamic>>[])
         .map((item) => Map<String, dynamic>.from(item))
         .toList();

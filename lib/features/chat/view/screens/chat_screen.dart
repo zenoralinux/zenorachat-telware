@@ -295,30 +295,6 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       return;
     }
 
-
-    if (contentType.trim().toLowerCase() == 'video') {
-      if (filePath == null || filePath.trim().isEmpty) {
-        showToastMessage("Media file is missing");
-        return;
-      }
-      final sent = await ref.read(chattingControllerProvider).sendVideoMessage(
-        chatId: chatModel.id ?? '',
-        filePath: filePath,
-        fileName: fileName,
-        caption: caption ?? _messageController.text,
-        durationSeconds: durationSeconds ?? 0,
-        replyToMessageId: replyMessage?.id,
-      );
-      if (!sent) {
-        showToastMessage("Failed to send video. The pending send can be retried after reconnecting.");
-        return;
-      }
-      _messageController.clear();
-      _updateDraft(true);
-      _unreferenceMessages();
-      return;
-    }
-
     // Route voice recordings through the authenticated Zenora chunk API.
     // The existing recorder, composer, and audio message bubble remain unchanged.
     if (contentType.trim().toLowerCase() == 'audio' && !isMusic) {
@@ -450,7 +426,6 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
   Future<void> _sendPhotoAlbum({
     required List<String> filePaths,
-    required List<int> durationsSeconds,
     required WidgetRef ref,
   }) async {
     final sent = await ref.read(chattingControllerProvider).sendPhotoAlbum(
@@ -458,7 +433,6 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       filePaths: filePaths,
       caption: _messageController.text,
       replyToMessageId: replyMessage?.id,
-      durationsSeconds: durationsSeconds,
     );
     if (!sent) {
       showToastMessage("Failed to send photo album");

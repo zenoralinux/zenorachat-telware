@@ -12,6 +12,7 @@ on:
       - fix/zenora-telware-animated-sticker-alpha-20261205
       - feat/zenora-telware-video-note-native-20261205
       - feat/zenora-telware-photo-album-viewer-telegram-parity-20261206
+      - feat/zenora-telware-native-video-album-unified-viewer-20261206
   pull_request:
     branches:
       - develop
@@ -66,3 +67,12 @@ jobs:
           lib/features/chat/view/widget/download_widget.dart
           lib/features/chat/view/widget/sticker_message_widget.dart
           lib/features/chat/view/widget/chat_messages_list.dart
+          lib/features/chat/services/zenora_media_transfer_manager.dart
+          lib/features/chat/view/widget/zenora_media_viewer.dart
+          lib/features/chat/view/widget/zenora_photo_message_widget.dart
+          lib/features/chat/view/widget/zenora_video_message_widget.dart
+          lib/features/chat/view/widget/message_tile_widget.dart
+          lib/features/chat/view_model/chatting_controller.dart
+          lib/features/chat/repository/chat_remote_repository.dart
+          lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          lib/features/chat/view/screens/chat_screen.dart

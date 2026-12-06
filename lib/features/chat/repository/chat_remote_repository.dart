@@ -1127,7 +1127,6 @@ class ChatRemoteRepository {
     required List<String> filePaths,
     String? caption,
     String? replyToMessageId,
-    List<int> durationsSeconds = const <int>[],
     void Function(int sentBytes, int totalBytes)? onUploadProgress,
   }) async {
     try {
@@ -1140,7 +1139,6 @@ class ChatRemoteRepository {
         filePaths: filePaths,
         caption: caption ?? '',
         replyToId: int.tryParse(replyToMessageId ?? '') ?? 0,
-        durationsSeconds: durationsSeconds,
         onUploadProgress: onUploadProgress,
       );
       if (payload['ok'] != true || (payload['id'] ?? 0).toString() == '0') {
