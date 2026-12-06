@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
@@ -1301,13 +1302,6 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
         ],
       ),
     );
-  }
-
-  String _formatTime(Duration value) {
-    final seconds = value.inSeconds < 0 ? 0 : value.inSeconds;
-    final minutes = seconds ~/ 60;
-    final remainder = seconds % 60;
-    return '$minutes:${remainder.toString().padLeft(2, '0')}';
   }
 
   Widget _queueArtworkFallback() => Container(
