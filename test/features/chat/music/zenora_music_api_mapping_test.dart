@@ -1,8 +1,18 @@
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 
 void main() {
+  setUpAll(() {
+    dotenv.testLoad(
+      fileInput: '''
+ZENORA_WEB_URL=https://miladalizadw.ir/telegram/
+ZENORA_API_URL=https://miladalizadw.ir/telegram/api/
+''',
+    );
+  });
+
   group('Zenora music_list.php API mapping', () {
     test('maps the web API response into a playable room track', () {
       final client = ZenoraApiClient.instance;
