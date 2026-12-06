@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
-import 'package:telware_cross_platform/features/chat/services/zenora_media_transfer_manager.dart';
+import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_kind.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';

@@ -197,6 +197,27 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     int? durationSeconds,
     String? thumbnailPath,
   }) async {
+
+    if (contentType.trim().toLowerCase() == 'video') {
+      if (filePath == null || filePath.trim().isEmpty) {
+        showToastMessage("Media file is missing");
+        return;
+      }
+      final sent = await ref.read(chattingControllerProvider).sendVideoMessage(
+        chatId: chatModel.id ?? widget.chatId,
+        filePath: filePath,
+        fileName: fileName,
+        caption: caption ?? _messageController.text,
+        durationSeconds: durationSeconds ?? 0,
+        replyToMessageId: widget.announcement.id,
+      );
+      if (!sent) {
+        showToastMessage("Failed to send video in this thread");
+        return;
+      }
+      _messageController.clear();
+      return;
+    }
     // Still-photo replies use the authenticated Zenora photo endpoint. Keep
     // the announcement as the reply parent so the message remains in this thread.
     if (contentType.trim().toLowerCase() == 'image') {
@@ -345,6 +366,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
 
   Future<void> _sendPhotoAlbum({
     required List<String> filePaths,
+    required List<int> durationsSeconds,
     required WidgetRef ref,
   }) async {
     final sent = await ref.read(chattingControllerProvider).sendPhotoAlbum(
@@ -352,6 +374,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
       filePaths: filePaths,
       caption: _messageController.text,
       replyToMessageId: widget.announcement.id,
+      durationsSeconds: durationsSeconds,
     );
     if (!sent) {
       showToastMessage("Failed to send photo album");
