@@ -17,6 +17,7 @@ import 'package:telware_cross_platform/core/providers/token_provider.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/services/socket_service.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 
@@ -1397,6 +1398,11 @@ class ChattingController {
         msgLocalId: localMessageId,
         chatId: chatId,
         isAppropriate: true,
+      );
+      ZenoraMusicPlaybackService.instance.reconcileMessageId(
+        roomId: chatId,
+        messageKey: localMessageId,
+        serverMessageId: serverMessageId,
       );
       final acknowledged = pending.copyWith(
         id: serverMessageId,
