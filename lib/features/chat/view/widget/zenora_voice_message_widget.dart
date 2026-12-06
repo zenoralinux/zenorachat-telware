@@ -427,7 +427,6 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                             details.localPosition.dx,
                             constraints.maxWidth,
                           );
-                          setState(() => _seekPreview = next);
                           unawaited(_seekTo(next));
                         },
                         onHorizontalDragStart: (details) {
@@ -452,6 +451,9 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                           final next = _seekPreview;
                           setState(() => _seekPreview = null);
                           if (next != null) unawaited(_seekTo(next));
+                        },
+                        onHorizontalDragCancel: () {
+                          if (mounted) setState(() => _seekPreview = null);
                         },
                         child: CustomPaint(
                           size: Size(constraints.maxWidth, 34),
