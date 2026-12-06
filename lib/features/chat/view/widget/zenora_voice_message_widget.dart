@@ -56,6 +56,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
   CancelToken? _downloadToken;
 
   String? _localFilePath;
+  bool _localFileReady = false;
   bool _isDownloading = false;
   int _receivedBytes = 0;
   int _totalBytes = 0;
@@ -124,6 +125,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
         oldWidget.messageId != widget.messageId ||
         oldWidget.filePath != widget.filePath) {
       _localFilePath = widget.filePath;
+      _localFileReady = false;
       _errorMessage = null;
       unawaited(_restoreCachedFile());
     }
@@ -136,11 +138,20 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
       final suppliedFile = File(suppliedPath);
       if (await suppliedFile.exists() && await suppliedFile.length() > 0) {
         if (!mounted || generation != _restoreGeneration) return;
-        setState(() => _localFilePath = suppliedPath);
+        setState(() {
+          _localFilePath = suppliedPath;
+          _localFileReady = true;
+        });
         return;
       }
     }
 
+    if (mounted && generation == _restoreGeneration) {
+      setState(() {
+        _localFilePath = null;
+        _localFileReady = false;
+      });
+    }
     final url = (widget.url ?? '').trim();
     if (url.isEmpty) return;
     try {
@@ -155,6 +166,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
       }
       setState(() {
         _localFilePath = cachedPath;
+        _localFileReady = true;
         _errorMessage = null;
       });
       // Persist cache recovery through the existing chat message update callback.
@@ -175,6 +187,9 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
       final file = File(path);
       if (await file.exists() && await file.length() > 0) {
         try {
+          if (mounted && !_localFileReady) {
+            setState(() => _localFileReady = true);
+          }
           await _playback.togglePlay(messageKey: _messageKey, filePath: path);
           if (mounted) setState(() => _errorMessage = null);
           return;
@@ -186,7 +201,12 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
           return;
         }
       }
-      if (mounted) setState(() => _localFilePath = null);
+      if (mounted) {
+        setState(() {
+          _localFilePath = null;
+          _localFileReady = false;
+        });
+      }
     }
 
     await _downloadVoice();
@@ -232,6 +252,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
 
       setState(() {
         _localFilePath = savedPath;
+        _localFileReady = true;
         _errorMessage = null;
       });
       widget.onDownloadTap(savedPath);
@@ -274,7 +295,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
     if (path.isEmpty || !await File(path).exists()) return;
     final durationMs = _duration.inMilliseconds;
     if (durationMs <= 0) return;
-    final targetMs = (durationMs * progress).round().clamp(0, durationMs);
+    final targetMs = (durationMs * progress).round().clamp(0, durationMs).toInt();
     try {
       await _playback.seekTo(
         messageKey: _messageKey,
@@ -303,7 +324,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
   @override
   void dispose() {
     _restoreGeneration++;
-    _downloadToken?.cancel('Voice message bubble disposed.');
+    // Downloads continue into the stable cache if a message row is recycled.
     _playback.activeMessageKey.removeListener(_handlePlaybackChanged);
     _positionSubscription?.cancel();
     _durationSubscription?.cancel();
@@ -314,7 +335,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final hasLocalFile = (_localFilePath ?? '').trim().isNotEmpty;
+    final hasLocalFile = _localFileReady && (_localFilePath ?? '').trim().isNotEmpty;
     final isBuffering = _isActive &&
         (_playback.player.processingState == ProcessingState.loading ||
             _playback.player.processingState == ProcessingState.buffering);
