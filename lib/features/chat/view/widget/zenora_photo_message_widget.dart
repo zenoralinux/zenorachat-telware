@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_media_transfer_manager.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_media_kind.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
@@ -11,6 +13,8 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
   final ImageContent content;
   final String messageKey;
   final String senderName;
+  final int roomId;
+  final int messageId;
   final DateTime timestamp;
   final void Function(String?) onDownloadTap;
   final ZenoraPhotoDownloaded? onMediaItemDownloaded;
@@ -22,6 +26,8 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
     required this.messageKey,
     required this.senderName,
     required this.timestamp,
+    this.roomId = 0,
+    this.messageId = 0,
     required this.onDownloadTap,
     this.onMediaItemDownloaded,
     this.onForward,
@@ -71,6 +77,9 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
       senderName: senderName,
       timestamp: timestamp,
       messageKey: messageKey,
+      roomId: roomId,
+      messageId: messageId,
+      uploadId: int.tryParse((items[index]['uploadId'] ?? items[index]['upload_id'] ?? '0').toString()) ?? 0,
       onForward: onForward,
       onDownloaded: (uploadId, path) {
         if (items.length == 1) {
@@ -220,15 +229,21 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
   bool _failed = false;
   double? _progress;
   String? _localPath;
-  CancelToken? _cancelToken;
-
   int get _uploadId =>
       int.tryParse((widget.item['uploadId'] ?? widget.item['upload_id'] ?? 0).toString()) ?? 0;
 
   String get _fileName {
     final name = (widget.item['fileName'] ?? widget.item['original_name'] ?? '').toString().trim();
-    return name.isEmpty ? 'photo.jpg' : name;
+    return name.isEmpty ? (_isVideo ? 'video.mp4' : 'photo.jpg') : name;
   }
+
+  bool get _isVideo => normalizeZenoraMediaItemKind(widget.item) == 'video';
+
+  int get _durationSeconds => int.tryParse(
+        (widget.item['duration'] ?? widget.item['media_duration'] ?? 0).toString(),
+      ) ?? 0;
+
+  String get _cacheKey => '${_isVideo ? 'video' : 'photo'}_${widget.messageKey}_$_uploadId';
 
   String get _thumbnailUrl => (
         widget.item['thumbnailUrl'] ??
@@ -261,13 +276,12 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
 
   @override
   void dispose() {
-    _cancelToken?.cancel('Photo tile disposed');
     super.dispose();
   }
 
   Future<void> _downloadOrCancel() async {
     if (_downloading) {
-      _cancelToken?.cancel('User cancelled photo download');
+      ZenoraMediaTransferManager.instance.cancel(_cacheKey);
       return;
     }
     if (_localPath != null && File(_localPath!).existsSync()) {
@@ -279,21 +293,18 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
       return;
     }
 
-    final token = CancelToken();
     setState(() {
       _downloading = true;
       _failed = false;
       _progress = null;
-      _cancelToken = token;
     });
     try {
-      final path = await ZenoraApiClient.instance.downloadProtectedMedia(
+      final path = await ZenoraMediaTransferManager.instance.download(
         url: _downloadUrl,
         fileName: _fileName,
-        cacheKey: 'photo_${widget.messageKey}_$_uploadId',
-        cancelToken: token,
-        onReceiveProgress: (received, total) {
-          if (!mounted || token.isCancelled) return;
+        cacheKey: _cacheKey,
+        onProgress: (received, total) {
+          if (!mounted) return;
           setState(() {
             _progress = total > 0
                 ? (received / total).clamp(0.0, 1.0).toDouble()
@@ -306,17 +317,15 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
         _localPath = path;
         _downloading = false;
         _progress = null;
-        _cancelToken = null;
       });
       widget.onDownloaded(_uploadId, path);
     } catch (error) {
       if (!mounted) return;
-      final cancelled = token.isCancelled;
+      final cancelled = error is DioException && error.type == DioExceptionType.cancel;
       setState(() {
         _downloading = false;
         _failed = !cancelled;
         _progress = null;
-        _cancelToken = null;
       });
       if (!cancelled) {
         debugPrint('Zenora photo download failed: $error');
@@ -346,6 +355,8 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
   }
 
   Widget _photo() {
+    // A downloaded video is not a still image; keep its poster in the bubble.
+    if (_isVideo) return _thumbnailFallback();
     final path = _localPath;
     if (path != null && File(path).existsSync()) {
       return Image.file(
@@ -357,6 +368,12 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
       );
     }
     return _thumbnailFallback();
+  }
+
+  String _formatDuration(int seconds) {
+    final minutes = seconds ~/ 60;
+    final rest = seconds % 60;
+    return '${minutes.toString().padLeft(2, '0')}:${rest.toString().padLeft(2, '0')}';
   }
 
   @override
@@ -371,6 +388,30 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
           fit: StackFit.expand,
           children: [
             _photo(),
+            if (_isVideo)
+              Positioned(
+                right: 8,
+                bottom: 8,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(color: Color(0xB8000000), shape: BoxShape.circle),
+                  child: Padding(
+                    padding: EdgeInsets.all(5),
+                    child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 19),
+                  ),
+                ),
+              ),
+            if (_isVideo && _durationSeconds > 0)
+              Positioned(
+                left: 8,
+                bottom: 8,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(color: Color(0xB8000000), borderRadius: BorderRadius.circular(5)),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                    child: Text(_formatDuration(_durationSeconds), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+                  ),
+                ),
+              ),
             if (!downloaded)
               Center(
                 child: Material(
