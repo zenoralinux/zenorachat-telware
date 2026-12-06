@@ -69,6 +69,7 @@ class ChattingController {
   final Set<String> _videoNoteSendInProgress = <String>{};
   final Set<String> _videoSendInProgress = <String>{};
   final Set<String> _voiceSendInProgress = <String>{};
+  final Set<String> _musicSendInProgress = <String>{};
   final Set<String> _photoSendInProgress = <String>{};
   final Set<String> _albumSendInProgress = <String>{};
   final Set<String> _textEditInProgress = <String>{};
@@ -231,6 +232,19 @@ class ChattingController {
               message.localId,
             );
             await _persistCurrentZenoraChats();
+          }
+        } else if (message.id == null &&
+            message.localId.isNotEmpty &&
+            message.messageType == MessageType.normal &&
+            message.messageContentType == MessageContentType.audio &&
+            message.content is AudioContent &&
+            (message.content as AudioContent).isMusic == true) {
+          final music = message.content as AudioContent;
+          if ((music.filePath ?? '').trim().isNotEmpty) {
+            await _sendPendingZenoraMusicMessage(
+              chatId: chatId,
+              localMessageId: message.localId,
+            );
           }
         } else if (message.id == null &&
             message.localId.isNotEmpty &&
@@ -1255,6 +1269,155 @@ class ChattingController {
     }
   }
 
+
+  /// Adds an optimistic music message and uploads it through Zenora's
+  /// authenticated chunk API. The local ID is also the idempotency key.
+  Future<bool> sendMusicMessage({
+    required String chatId,
+    required String filePath,
+    String? fileName,
+    int durationSeconds = 0,
+    String? caption,
+    String? replyToMessageId,
+  }) async {
+    final normalizedChatId = chatId.trim();
+    final normalizedPath = filePath.trim();
+    if (normalizedChatId.isEmpty || normalizedPath.isEmpty) return false;
+    final file = File(normalizedPath);
+    if (!await file.exists() || await file.length() <= 0) return false;
+
+    final resolvedName = (fileName ?? '').trim().isNotEmpty
+        ? fileName!.trim()
+        : file.uri.pathSegments.last;
+    final mime = (lookupMimeType(normalizedPath) ?? 'audio/mpeg').toLowerCase();
+    final extension = normalizedPath.split('.').last.toLowerCase();
+    const audioExtensions = <String>{
+      'mp3', 'mp2', 'mp1', 'mpga', 'flac', 'm4a', 'm4b', 'mp4a',
+      'aac', 'wav', 'wave', 'ogg', 'oga', 'opus', 'webm', 'aiff',
+      'aif', 'wma', 'ape', 'amr', '3ga',
+    };
+    if (!mime.startsWith('audio/') && !audioExtensions.contains(extension)) {
+      showToastMessage('The selected file is not a supported audio format.');
+      return false;
+    }
+
+    final content = AudioContent(
+      fileName: resolvedName,
+      filePath: normalizedPath,
+      duration: durationSeconds > 0 ? durationSeconds : null,
+      isMusic: true,
+      mime: mime,
+      sizeBytes: await file.length(),
+    );
+
+    final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(normalizedChatId);
+    if (chat == null) return false;
+    if (USE_MOCK_DATA) {
+      await sendMsg(
+        content: content,
+        msgType: MessageType.normal,
+        contentType: MessageContentType.audio,
+        chatType: chat.type,
+        chatModel: chat,
+        parentMessgeId: replyToMessageId,
+        encryptionKey: chat.encryptionKey,
+        initializationVector: chat.initializationVector,
+      );
+      return true;
+    }
+
+    if (_ref.read(userProvider)?.id == null) return false;
+    final identifier = _ref.read(chatsViewModelProvider.notifier).addSentMessage(
+      content: content,
+      chatId: normalizedChatId,
+      msgType: MessageType.normal,
+      msgContentType: MessageContentType.audio,
+      parentMessageId: replyToMessageId,
+      isForward: false,
+    );
+    await _persistCurrentZenoraChats();
+    return _sendPendingZenoraMusicMessage(
+      chatId: normalizedChatId,
+      localMessageId: identifier.msgLocalId,
+    );
+  }
+
+  Future<bool> _sendPendingZenoraMusicMessage({
+    required String chatId,
+    required String localMessageId,
+  }) async {
+    if (USE_MOCK_DATA) return false;
+    final operationKey = '$chatId:$localMessageId';
+    if (!_musicSendInProgress.add(operationKey)) return false;
+    try {
+      final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+      if (chat == null) return false;
+      MessageModel? pending;
+      for (final candidate in chat.messages) {
+        if (candidate.localId == localMessageId) {
+          pending = candidate;
+          break;
+        }
+      }
+      if (pending == null ||
+          pending.id != null ||
+          pending.senderId != _ref.read(userProvider)?.id ||
+          pending.messageType != MessageType.normal ||
+          pending.messageContentType != MessageContentType.audio ||
+          pending.content is! AudioContent ||
+          (pending.content as AudioContent).isMusic != true) {
+        return false;
+      }
+
+      final music = pending.content as AudioContent;
+      final filePath = (music.filePath ?? '').trim();
+      if (filePath.isEmpty || !await File(filePath).exists()) return false;
+      final result = await _remoteRepository.sendMusicMessage(
+        chatId: chatId,
+        filePath: filePath,
+        clientMessageId: pending.localId,
+        durationSeconds: music.duration ?? 0,
+        caption: '',
+        replyToMessageId: pending.parentMessage,
+      );
+      final response = result.message;
+      final serverMessageId =
+          (response?['message_id'] ?? response?['id'] ?? '').toString();
+      if (result.appError != null ||
+          response == null ||
+          serverMessageId.isEmpty ||
+          serverMessageId == '0') {
+        debugPrint('Zenora music remains pending: ${result.appError ?? 'missing server id'}');
+        await _persistCurrentZenoraChats();
+        return false;
+      }
+
+      await updateMessageId(
+        msgId: serverMessageId,
+        msgLocalId: localMessageId,
+        chatId: chatId,
+        isAppropriate: true,
+      );
+      final acknowledged = pending.copyWith(
+        id: serverMessageId,
+        content: music.copyWith(filePath: filePath, isMusic: true),
+        isAppropriate: true,
+      );
+      _ref.read(chatsViewModelProvider.notifier).replaceMessage(
+        chatId: chatId,
+        message: acknowledged,
+      );
+      await _persistCurrentZenoraChats();
+      return true;
+    } catch (error, stackTrace) {
+      debugPrint('Zenora music send failed: $error');
+      debugPrint(stackTrace.toString());
+      await _persistCurrentZenoraChats();
+      return false;
+    } finally {
+      _musicSendInProgress.remove(operationKey);
+    }
+  }
 
   /// Adds an optimistic native video message and uploads it through Zenora.
   /// The message local id doubles as client_message_id for safe retries.
