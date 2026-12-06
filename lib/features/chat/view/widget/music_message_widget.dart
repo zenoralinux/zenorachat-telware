@@ -10,7 +10,8 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 
 import '../../utils/chat_utils.dart';
 
-class AudioMessageWidget extends StatefulWidget {
+/// Existing music renderer. Voice bubbles use ZenoraVoiceMessageWidget.
+class MusicMessageWidget extends StatefulWidget {
   final String? filePath;
   final String? fileName;
   final String? url;
@@ -19,7 +20,7 @@ class AudioMessageWidget extends StatefulWidget {
   final double borderRadius;
   final void Function(String?) onDownloadTap;
 
-  const AudioMessageWidget({
+  const MusicMessageWidget({
     super.key,
     this.borderRadius = 30,
     this.duration,
@@ -31,10 +32,10 @@ class AudioMessageWidget extends StatefulWidget {
   });
 
   @override
-  AudioMessageWidgetState createState() => AudioMessageWidgetState();
+  MusicMessageWidgetState createState() => MusicMessageWidgetState();
 }
 
-class AudioMessageWidgetState extends State<AudioMessageWidget>
+class MusicMessageWidgetState extends State<MusicMessageWidget>
     with TickerProviderStateMixin {
   late PlayerController playerController;
   bool isPlaying = false;
@@ -88,7 +89,7 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
   }
 
   @override
-  void didUpdateWidget(AudioMessageWidget oldWidget) {
+  void didUpdateWidget(MusicMessageWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.filePath != widget.filePath ||
         oldWidget.url != widget.url ||

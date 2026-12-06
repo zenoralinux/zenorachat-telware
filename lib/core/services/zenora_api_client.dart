@@ -258,11 +258,65 @@ class ZenoraApiClient {
     );
   }
 
-  /// Downloads a protected Zenora media file into the app's persistent cache.
-  /// The callback receives actual bytes transferred by Dio.
+  /// Returns a previously downloaded protected asset for a stable message key.
+  Future<String?> cachedProtectedMediaPath({
+    required String url,
+    required String cacheKey,
+    String? fileName,
+  }) async {
+    final uri = Uri.tryParse(url);
+    final apiOrigin = Uri.parse(apiBaseUrl).origin;
+    final webOrigin = Uri.parse(webBaseUrl).origin;
+    if (uri == null ||
+        !uri.hasScheme ||
+        uri.origin != apiOrigin ||
+        uri.origin != webOrigin ||
+        uri.path != Uri.parse(apiBaseUrl).resolve('media_download.php').path) {
+      return null;
+    }
+    final path = await _protectedMediaCachePath(
+      url: url,
+      cacheKey: cacheKey,
+      fileName: fileName,
+    );
+    final file = File(path);
+    if (!await file.exists() || await file.length() <= 0) return null;
+    return path;
+  }
+
+  Future<String> _protectedMediaCachePath({
+    required String url,
+    required String cacheKey,
+    String? fileName,
+  }) async {
+    final uri = Uri.parse(url);
+    final safeKey = cacheKey.trim().replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_');
+    if (safeKey.isEmpty || safeKey == '.' || safeKey == '..') {
+      throw const ZenoraApiException('Invalid voice cache key.', 422);
+    }
+    final rawName = (fileName ?? '').trim().isNotEmpty
+        ? fileName!.trim()
+        : (uri.queryParameters['path'] ?? '').split('/').last;
+    final safeName = rawName.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_');
+    final dot = safeName.lastIndexOf('.');
+    var extension = dot > 0 && dot < safeName.length - 1
+        ? safeName.substring(dot).toLowerCase()
+        : '.audio';
+    if (!RegExp(r'^\\.[a-z0-9]{1,10}$').hasMatch(extension)) {
+      extension = '.audio';
+    }
+    final documents = await getApplicationDocumentsDirectory();
+    final cacheDirectory = Directory(documents.path + '/zenora-voice-cache');
+    await cacheDirectory.create(recursive: true);
+    return cacheDirectory.path + '/' + safeKey + extension;
+  }
+
+  /// Downloads protected media to app storage. A cacheKey makes the final path
+  /// stable across chat rebuilds and application restarts.
   Future<String> downloadProtectedMedia({
     required String url,
     String? fileName,
+    String? cacheKey,
     CancelToken? cancelToken,
     void Function(int received, int total)? onReceiveProgress,
   }) async {
@@ -270,8 +324,45 @@ class ZenoraApiClient {
     if (uri == null || !uri.hasScheme) {
       throw const ZenoraApiException('Invalid media download URL.', 400);
     }
+
+    if (cacheKey != null && cacheKey.trim().isNotEmpty) {
+      final savePath = await _protectedMediaCachePath(
+        url: url,
+        cacheKey: cacheKey,
+        fileName: fileName,
+      );
+      final destination = File(savePath);
+      if (await destination.exists() && await destination.length() > 0) {
+        return savePath;
+      }
+
+      final temporaryPath = savePath + '.part';
+      try {
+        await downloadProtectedFile(
+          url: url,
+          savePath: temporaryPath,
+          cancelToken: cancelToken,
+          onReceiveProgress: onReceiveProgress,
+        );
+        final temporaryFile = File(temporaryPath);
+        if (!await temporaryFile.exists() || await temporaryFile.length() <= 0) {
+          throw const ZenoraApiException('The downloaded media file is empty.', 502);
+        }
+        if (await destination.exists()) await destination.delete();
+        await temporaryFile.rename(savePath);
+        return savePath;
+      } catch (_) {
+        final partial = File(temporaryPath);
+        if (await partial.exists()) {
+          try { await partial.delete(); } catch (_) {}
+        }
+        rethrow;
+      }
+    }
+
+    // Backward-compatible random cache path for existing non-voice callers.
     final documents = await getApplicationDocumentsDirectory();
-    final cacheDirectory = Directory('${documents.path}/zenora-voice-cache');
+    final cacheDirectory = Directory(documents.path + '/zenora-voice-cache');
     await cacheDirectory.create(recursive: true);
     final rawName = (fileName ?? '').trim().isNotEmpty
         ? fileName!.trim()
@@ -287,7 +378,7 @@ class ZenoraApiClient {
       6,
       (_) => math.Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
     ).join();
-    final savePath = '${cacheDirectory.path}/${stem}_$nonce$extension';
+    final savePath = cacheDirectory.path + '/' + stem + '_' + nonce + extension;
     await downloadProtectedFile(
       url: url,
       savePath: savePath,

@@ -14,7 +14,8 @@ import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/highlight_text_widget.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/audio_message_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/music_message_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_voice_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/delete_popup_menu.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/document_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/image_message_widget.dart';
@@ -360,13 +361,25 @@ class MessageTileWidget extends ConsumerWidget {
           url: content?.toJson()["videoUrl"],
         );
       case MessageContentType.audio:
-        return AudioMessageWidget(
-          duration: messageModel.content?.toJson()["duration"],
-          filePath: messageModel.content?.toJson()["filePath"],
-          fileName: messageModel.content?.toJson()["fileName"],
-          url: (messageModel.content?.toJson()["downloadUrl"] ?? '').toString().isNotEmpty
-              ? messageModel.content?.toJson()["downloadUrl"]
-              : messageModel.content?.toJson()["audioUrl"],
+        final audioContent = messageModel.content;
+        if (audioContent is AudioContent && audioContent.isMusic == true) {
+          return MusicMessageWidget(
+            duration: audioContent.duration,
+            filePath: audioContent.filePath,
+            fileName: audioContent.fileName,
+            url: (audioContent.downloadUrl ?? '').trim().isNotEmpty
+                ? audioContent.downloadUrl
+                : audioContent.mediaUrl,
+            onDownloadTap: onDownloadTap,
+          );
+        }
+        return ZenoraVoiceMessageWidget(
+          roomId: chatId,
+          messageId: messageModel.id ?? messageModel.localId ?? 'unknown',
+          duration: audioContent is AudioContent ? audioContent.duration : null,
+          filePath: audioContent?.toJson()["filePath"],
+          fileName: audioContent?.toJson()["fileName"],
+          url: audioContent is AudioContent ? audioContent.downloadUrl : null,
           onDownloadTap: onDownloadTap,
         );
       case MessageContentType.file:

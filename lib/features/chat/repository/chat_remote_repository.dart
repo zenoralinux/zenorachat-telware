@@ -744,6 +744,7 @@ class ChatRemoteRepository {
             contentType = MessageContentType.audio;
             content = AudioContent(
               mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
+              downloadUrl: client.mediaDownloadUrl(row['stored_name']),
               fileName: _firstNonEmpty(<dynamic>[
                 row['audio_title'],
                 rawFileName,
