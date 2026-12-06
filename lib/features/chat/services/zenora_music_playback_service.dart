@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -8,6 +9,15 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_playback_service.dart';
+
+/// API booleans can arrive as JSON booleans or scalar 1/0 values on older
+/// PHP deployments. Keep the queue parser tolerant without treating arbitrary
+/// non-empty strings as true.
+bool _zenoraApiFlag(dynamic value) {
+  if (value == true || value == 1) return true;
+  final normalized = (value ?? '').toString().trim().toLowerCase();
+  return normalized == '1' || normalized == 'true' || normalized == 'yes';
+}
 
 /// Immutable metadata for one Zenora music attachment.
 class ZenoraMusicTrack {
@@ -105,40 +115,51 @@ class ZenoraMusicTrack {
 
   factory ZenoraMusicTrack.fromApi(
     Map<String, dynamic> row,
-    ZenoraApiClient client,
-  ) {
-    final messageId = (row['message_id'] ?? '').toString();
+    ZenoraApiClient client, {
+    String fallbackRoomId = '',
+  }) {
+    final messageId = (row['message_id'] ?? '').toString().trim();
+    final apiRoomId = (row['room_id'] ?? '').toString().trim();
+    final roomId = apiRoomId.isNotEmpty ? apiRoomId : fallbackRoomId.trim();
     final fileUrl = client.resolvePublicUrl(row['file_url']);
-    final artwork = client.resolvePublicUrl(
-      row['artwork_url'] ?? row['artwork_thumbnail_url'],
-    );
+    final artworkCandidate = <dynamic>[
+      row['artwork_url'],
+      row['artwork_thumbnail_url'],
+    ].map((value) => (value ?? '').toString().trim()).firstWhere(
+          (value) => value.isNotEmpty,
+          orElse: () => '',
+        );
+    final artwork = client.resolvePublicUrl(artworkCandidate);
     final explicitDownloadUrl = (row['download_url'] ?? '').toString().trim();
     final publicDownloadUrl = fileUrl.isEmpty
         ? ''
         : client.mediaDownloadUrlFromPublicUrl(fileUrl);
     final storedName = (row['stored_name'] ?? '').toString().trim();
     final resolvedDownloadUrl = explicitDownloadUrl.isNotEmpty
-        ? explicitDownloadUrl
+        ? client.resolvePublicUrl(explicitDownloadUrl)
         : (publicDownloadUrl.isNotEmpty
             ? publicDownloadUrl
             : client.mediaDownloadUrl(storedName));
-    final rawDuration = row['duration'];
+    final rawDuration = row['duration'] ?? row['media_duration'];
     final duration = rawDuration is num
         ? rawDuration.floor()
         : (double.tryParse((rawDuration ?? '').toString()) ?? 0).floor();
+    final rawTitle = (row['title'] ?? '').toString().trim();
+    final rawFileName = (row['file_name'] ?? row['original_name'] ?? '')
+        .toString()
+        .trim();
+    final rawId = (row['id'] ?? row['music_id'] ?? '').toString().trim();
     return ZenoraMusicTrack(
-      id: (row['id'] ?? row['music_id'] ?? 'music-$messageId').toString(),
-      roomId: (row['room_id'] ?? '').toString(),
+      id: messageId.isNotEmpty ? 'music-$messageId' : rawId,
+      roomId: roomId,
       messageId: messageId,
-      title: (row['title'] ?? 'Music').toString().trim().isEmpty
-          ? 'Music'
-          : (row['title'] ?? 'Music').toString(),
-      artist: (row['artist'] ?? '').toString(),
-      album: (row['album'] ?? '').toString(),
-      fileName: (row['file_name'] ?? 'music.audio').toString(),
+      title: rawTitle.isNotEmpty ? rawTitle : 'Music',
+      artist: (row['artist'] ?? '').toString().trim(),
+      album: (row['album'] ?? '').toString().trim(),
+      fileName: rawFileName.isNotEmpty ? rawFileName : 'music.audio',
       downloadUrl: resolvedDownloadUrl,
       artworkUrl: artwork,
-      mime: (row['mime'] ?? 'audio/mpeg').toString(),
+      mime: (row['mime'] ?? 'audio/mpeg').toString().trim(),
       sizeBytes: int.tryParse((row['size_bytes'] ?? 0).toString()) ?? 0,
       durationSeconds: duration,
     );
@@ -198,6 +219,7 @@ class ZenoraMusicPlaybackService {
   final ValueNotifier<List<ZenoraMusicTrack>> queueNotifier =
       ValueNotifier<List<ZenoraMusicTrack>>(<ZenoraMusicTrack>[]);
   final ZenoraMusicRoomQueueStore _roomQueues = ZenoraMusicRoomQueueStore();
+  final Map<String, Future<List<ZenoraMusicTrack>>> _roomQueueLoads = {};
   StreamSubscription<ProcessingState>? _processingSubscription;
 
   String? _loadedPath;
@@ -307,6 +329,12 @@ class ZenoraMusicPlaybackService {
     if (roomNumber == null || roomNumber <= 0) {
       throw ArgumentError.value(roomId, 'roomId', 'Invalid Zenora room id.');
     }
+
+    // One in-flight catalog request per room prevents duplicate pagination
+    // loops when the sheet and the active bubble request the same queue.
+    final inFlight = _roomQueueLoads[normalizedRoomId];
+    if (inFlight != null) return inFlight;
+
     if (!force && _roomQueues.containsRoom(normalizedRoomId)) {
       final cached = _roomQueues.tracksFor(normalizedRoomId);
       if (_activeRoomId == normalizedRoomId ||
@@ -316,10 +344,29 @@ class ZenoraMusicPlaybackService {
       return cached;
     }
 
+    final request = _fetchRoomQueue(normalizedRoomId, roomNumber);
+    _roomQueueLoads[normalizedRoomId] = request;
+    try {
+      return await request;
+    } finally {
+      if (identical(_roomQueueLoads[normalizedRoomId], request)) {
+        _roomQueueLoads.remove(normalizedRoomId);
+      }
+    }
+  }
+
+  Future<List<ZenoraMusicTrack>> _fetchRoomQueue(
+    String roomId,
+    int roomNumber,
+  ) async {
     final client = ZenoraApiClient.instance;
     final collected = <String, ZenoraMusicTrack>{};
     var beforeId = 0;
-    for (var page = 0; page < 100; page++) {
+    var page = 0;
+    var reachedEnd = false;
+
+    while (page < 100) {
+      page++;
       final response = await client.dio.get(
         'music_list.php',
         queryParameters: <String, dynamic>{
@@ -327,35 +374,82 @@ class ZenoraMusicPlaybackService {
           'limit': 200,
           if (beforeId > 0) 'before_id': beforeId,
         },
+        options: Options(
+          headers: const {
+            'Accept': 'application/json',
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+          responseType: ResponseType.json,
+        ),
       );
-      final rawPayload = response.data;
-      if (rawPayload is! Map) {
-        throw StateError('Zenora music catalog returned an invalid response.');
+
+      dynamic rawPayload = response.data;
+      // Some shared-host/proxy configurations return JSON with a text content
+      // type. Decode that valid JSON instead of treating it as an empty queue.
+      if (rawPayload is String) {
+        try {
+          rawPayload = jsonDecode(rawPayload);
+        } on FormatException {
+          throw StateError(
+            'MUSIC_LIST_BAD_JSON: server did not return valid JSON.',
+          );
+        }
       }
-      final payload = Map<String, dynamic>.from(rawPayload);
-      if (payload['ok'] != true || payload['tracks'] is! List) {
+      if (rawPayload is! Map) {
         throw StateError(
-          (payload['error'] ?? 'MUSIC_LIST_FETCH_FAILED').toString(),
+          'MUSIC_LIST_INVALID_RESPONSE: music catalog response is not an object.',
         );
+      }
+
+      final payload = Map<String, dynamic>.from(rawPayload);
+      if (!_zenoraApiFlag(payload['ok']) || payload['tracks'] is! List) {
+        final code = (payload['error'] ?? 'MUSIC_LIST_FETCH_FAILED').toString();
+        throw StateError('MUSIC_LIST_API_ERROR: $code');
       }
 
       for (final value in payload['tracks'] as List) {
         if (value is! Map) continue;
         final row = Map<String, dynamic>.from(value);
-        final track = ZenoraMusicTrack.fromApi(row, client);
-        if (track.messageId.isNotEmpty && track.downloadUrl.isNotEmpty) {
-          collected[track.id] = track;
-        }
+        final track = ZenoraMusicTrack.fromApi(
+          row,
+          client,
+          fallbackRoomId: roomId,
+        );
+        final messageNumber = int.tryParse(track.messageId) ?? 0;
+        if (messageNumber <= 0 || track.downloadUrl.isEmpty) continue;
+        // Never allow a malformed response to contaminate another room's queue.
+        if (track.roomId.isNotEmpty && track.roomId != roomId) continue;
+        collected[track.messageId] = track;
       }
 
-      final pagination = payload['pagination'] is Map
-          ? Map<String, dynamic>.from(payload['pagination'] as Map)
-          : <String, dynamic>{};
-      final hasMore = pagination['has_more'] == true;
+      final paginationRaw = payload['pagination'];
+      if (paginationRaw is! Map) {
+        throw StateError(
+          'MUSIC_LIST_PAGINATION_MISSING: server omitted pagination metadata.',
+        );
+      }
+      final pagination = Map<String, dynamic>.from(paginationRaw);
+      final hasMore = _zenoraApiFlag(pagination['has_more']);
+      if (!hasMore) {
+        reachedEnd = true;
+        break;
+      }
+
       final nextCursor =
           int.tryParse((pagination['next_cursor'] ?? 0).toString()) ?? 0;
-      if (!hasMore || nextCursor <= 0 || nextCursor == beforeId) break;
+      if (nextCursor <= 0 || nextCursor == beforeId) {
+        throw StateError(
+          'MUSIC_LIST_PAGINATION_INVALID: server returned an invalid cursor.',
+        );
+      }
       beforeId = nextCursor;
+    }
+
+    if (!reachedEnd) {
+      throw StateError(
+        'MUSIC_LIST_PAGE_LIMIT_REACHED: queue exceeded the safe pagination limit.',
+      );
     }
 
     final queue = collected.values.toList()
@@ -364,10 +458,12 @@ class ZenoraMusicPlaybackService {
         final right = int.tryParse(b.messageId) ?? 0;
         return left.compareTo(right);
       });
-    _roomQueues.replace(normalizedRoomId, queue);
-    final roomQueue = _roomQueues.tracksFor(normalizedRoomId);
-    if (_activeRoomId == normalizedRoomId ||
-        currentTrackNotifier.value == null) {
+
+    // Publish only after every page has been fetched successfully. A failed
+    // refresh therefore leaves the last known-good queue visible.
+    _roomQueues.replace(roomId, queue);
+    final roomQueue = _roomQueues.tracksFor(roomId);
+    if (_activeRoomId == roomId || currentTrackNotifier.value == null) {
       queueNotifier.value = roomQueue;
     }
     return roomQueue;

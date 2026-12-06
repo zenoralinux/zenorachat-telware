@@ -25,6 +25,7 @@ class ZenoraMusicMessageWidget extends StatefulWidget {
     this.sizeBytes = 0,
     this.duration = 0,
     this.filePath,
+    this.isSentByMe = false,
   });
 
   final String roomId;
@@ -39,6 +40,7 @@ class ZenoraMusicMessageWidget extends StatefulWidget {
   final int sizeBytes;
   final int duration;
   final String? filePath;
+  final bool isSentByMe;
   final void Function(String?) onDownloadTap;
 
   @override
@@ -313,7 +315,11 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
         constraints: const BoxConstraints(maxWidth: 310),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         decoration: BoxDecoration(
-          color: Colors.transparent,
+          // Outgoing music cards get a subtle dark-glass tint so white metadata
+          // remains legible over the existing purple sent-message gradient.
+          color: widget.isSentByMe
+              ? const Color(0x5521163B)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: Palette.primaryText.withOpacity(0.10),
@@ -390,8 +396,10 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
                         widget.title.trim().isEmpty ? 'Music' : widget.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Palette.primaryText,
+                        style: TextStyle(
+                          color: widget.isSentByMe
+                              ? Colors.white
+                              : Palette.primaryText,
                           fontSize: 12,
                           height: 1.35,
                           fontWeight: FontWeight.w700,
@@ -404,8 +412,10 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
                             : widget.fileName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Palette.accentText,
+                        style: TextStyle(
+                          color: widget.isSentByMe
+                              ? const Color(0xFFE9E2FF)
+                              : Palette.accentText,
                           fontSize: 10,
                           height: 1.3,
                         ),
@@ -683,6 +693,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
   String? _loadingTrackId;
   double? _downloadProgress;
   bool _queueLoading = true;
+  String? _queueErrorMessage;
 
   late final ValueListenable<List<ZenoraMusicTrack>> _roomQueueListenable;
 
@@ -694,10 +705,36 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
   }
 
   Future<void> _loadQueue() async {
+    if (mounted) {
+      setState(() {
+        _queueLoading = true;
+        _queueErrorMessage = null;
+      });
+    }
     try {
       await _service.loadRoomQueue(widget.roomId, force: true);
     } catch (error) {
       debugPrint('Zenora music queue fetch failed: $error');
+      if (mounted) {
+        final errorText = error.toString();
+        setState(() {
+          if (errorText.contains('ROOM_NOT_FOUND') ||
+              errorText.contains('FORBIDDEN') ||
+              errorText.contains('ROOM_BLOCKED')) {
+            _queueErrorMessage = 'دسترسی به موسیقی این گفتگو تأیید نشد.';
+          } else if (errorText.contains('MEDIA_SCHEMA_UNAVAILABLE')) {
+            _queueErrorMessage = 'ساختار رسانه در سرور آماده نیست.';
+          } else if (errorText.contains('MUSIC_LIST_BAD_JSON') ||
+              errorText.contains('MUSIC_LIST_INVALID_RESPONSE')) {
+            _queueErrorMessage = 'پاسخ سرور برای فهرست موسیقی معتبر نیست.';
+          } else if (errorText.contains('PAGINATION')) {
+            _queueErrorMessage = 'دریافت کامل صف موسیقی از سرور ناموفق بود.';
+          } else {
+            _queueErrorMessage =
+                'دریافت صف موسیقی ناموفق بود؛ اتصال و دسترسی گفتگو را بررسی کنید.';
+          }
+        });
+      }
     } finally {
       if (mounted) setState(() => _queueLoading = false);
     }
@@ -705,7 +742,6 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
 
   Future<void> _refreshQueue() async {
     if (_queueLoading) return;
-    setState(() => _queueLoading = true);
     await _loadQueue();
   }
 
@@ -870,16 +906,93 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                           ],
                         ),
                       ),
+                      if (_queueErrorMessage != null && tracks.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 0, 14, 7),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.warning_amber_rounded,
+                                color: Palette.error,
+                                size: 15,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  _queueErrorMessage!,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Palette.error,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: _queueLoading
+                                    ? null
+                                    : () => unawaited(_refreshQueue()),
+                                child: const Text('تلاش مجدد'),
+                              ),
+                            ],
+                          ),
+                        ),
                       Expanded(
                         child: tracks.isEmpty
                             ? Center(
-                                child: Text(
-                                  _queueLoading
-                                      ? 'در حال دریافت فهرست موسیقی…'
-                                      : 'در این گفتگو آهنگی پیدا نشد',
-                                  style: TextStyle(
-                                    color: Palette.primaryText.withOpacity(0.65),
-                                    fontSize: 12,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(22),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (_queueLoading)
+                                        const SizedBox(
+                                          width: 22,
+                                          height: 22,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      else if (_queueErrorMessage != null)
+                                        const Icon(
+                                          Icons.cloud_off_rounded,
+                                          color: Palette.error,
+                                          size: 28,
+                                        )
+                                      else
+                                        const Icon(
+                                          Icons.queue_music_rounded,
+                                          color: Palette.accentText,
+                                          size: 28,
+                                        ),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        _queueLoading
+                                            ? 'در حال دریافت فهرست موسیقی…'
+                                            : (_queueErrorMessage ??
+                                                'در این گفتگو آهنگی پیدا نشد'),
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: _queueErrorMessage != null
+                                              ? Palette.error
+                                              : Palette.primaryText.withOpacity(0.65),
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                      if (!_queueLoading &&
+                                          _queueErrorMessage != null) ...[
+                                        const SizedBox(height: 8),
+                                        TextButton.icon(
+                                          onPressed: () =>
+                                              unawaited(_refreshQueue()),
+                                          icon: const Icon(
+                                            Icons.refresh_rounded,
+                                            size: 16,
+                                          ),
+                                          label: const Text('تلاش مجدد'),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ),
                               )

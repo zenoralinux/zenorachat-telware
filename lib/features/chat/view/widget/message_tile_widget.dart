@@ -405,6 +405,7 @@ class MessageTileWidget extends ConsumerWidget {
           return ZenoraMusicMessageWidget(
             roomId: chatId,
             messageId: messageModel.id ?? messageModel.localId,
+            isSentByMe: isSentByMe,
             title: audioContent.title ?? '',
             artist: audioContent.artist ?? '',
             album: audioContent.album ?? '',
