@@ -11,6 +11,7 @@ on:
       - fix/zenora-telware-sticker-render-sync-20261205
       - fix/zenora-telware-animated-sticker-alpha-20261205
       - feat/zenora-telware-video-note-native-20261205
+      - fix/zenora-telware-voice-playback-telegram-parity-20261206
   pull_request:
     branches:
       - develop
@@ -63,5 +64,9 @@ jobs:
           flutter analyze
           lib/features/chat/utils/chat_utils.dart
           lib/features/chat/view/widget/download_widget.dart
+          lib/features/chat/view/widget/audio_message_widget.dart
           lib/features/chat/view/widget/sticker_message_widget.dart
           lib/features/chat/view/widget/chat_messages_list.dart
+          lib/features/chat/repository/chat_remote_repository.dart
+          lib/features/chat/services/audio_recording_service.dart
+          lib/core/services/zenora_api_client.dart

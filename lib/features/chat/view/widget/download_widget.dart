@@ -65,6 +65,9 @@ class DownloadWidgetState extends State<DownloadWidget> {
           : await (widget.downloadOverride ?? downloadAndSaveFile)(
               widget.url, widget.fileName);
       if (!mounted) return;
+      if (filePath == null || filePath.trim().isEmpty) {
+        throw StateError('The media downloader returned an empty file path.');
+      }
       widget.onTap(filePath);
     } catch (error) {
       debugPrint('Media download failed: $error');

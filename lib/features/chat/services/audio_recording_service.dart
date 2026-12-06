@@ -25,10 +25,14 @@ class AudioRecorderService {
   final Function updateUI; // Function to update the chat screen
 
   // Constructor to receive setState
+  bool _startingRecording = false;
+
   AudioRecorderService({required this.updateUI})
       : _recorderController = RecorderController()
           ..androidEncoder = AndroidEncoder.aac
-          ..androidOutputFormat = AndroidOutputFormat.aac_adts
+          // The file is named .m4a and uploaded as audio/mp4. Use the matching
+          // MPEG-4 container instead of raw AAC-ADTS bytes.
+          ..androidOutputFormat = AndroidOutputFormat.mpeg4
           ..iosEncoder = IosEncoder.kAudioFormatMPEG4AAC
           ..bitRate = 128000
           ..sampleRate = 44100;
@@ -42,25 +46,38 @@ class AudioRecorderService {
     return _recorderController.recordedDuration.inSeconds;
   }
 
-  void getDir() async {
-    appDirectory = await getApplicationDocumentsDirectory();
-    recordingPath = "${appDirectory.path}/recording.m4a";
+  Future<String> _createRecordingPath() async {
+    appDirectory = await getApplicationSupportDirectory();
+    final recordingsDirectory =
+        Directory('${appDirectory.path}/zenora-voice-recordings');
+    await recordingsDirectory.create(recursive: true);
+    final uniqueName = 'voice_${DateTime.now().microsecondsSinceEpoch}.m4a';
+    return '${recordingsDirectory.path}/$uniqueName';
+  }
+
+  Future<void> getDir() async {
+    recordingPath ??= await _createRecordingPath();
+    if (isRecording || isRecordingCompleted) return;
     updateUI(() {});
   }
 
-  void _record() async {
+  Future<void> _record() async {
+    if (_startingRecording) return;
+    _startingRecording = true;
     try {
-      await _recorderController
-          .record(); // This will save the recording with a name of the current date and time
-      debugPrint("Recording started");
-    } catch (e) {
-      debugPrint(e.toString());
+      recordingPath ??= await _createRecordingPath();
+      await _recorderController.record(path: recordingPath);
+      isRecording = true;
+      debugPrint('Voice recording started: $recordingPath');
+      updateUI(() {});
+    } catch (error, stackTrace) {
+      debugPrint('Voice recording failed to start: $error');
+      debugPrint(stackTrace.toString());
+      recordingPath = null;
+      isRecording = false;
+      updateUI(() {});
     } finally {
-      if (!isRecording) {
-        updateUI(() {
-          isRecording = true;
-        });
-      }
+      _startingRecording = false;
     }
   }
 
@@ -89,10 +106,12 @@ class AudioRecorderService {
     return null;
   }
 
-  void startRecording(BuildContext context) async {
-    if (isRecording) return;
+  Future<void> startRecording(BuildContext context) async {
+    if (isRecording || _startingRecording) return;
 
     if (isRecordingCompleted) {
+      // Preserve the last sent file and allocate a different file next time.
+      recordingPath = null;
       updateUI(() {
         isRecordingCompleted = false;
       });
@@ -101,24 +120,33 @@ class AudioRecorderService {
 
     var status = await Permission.microphone.status;
     if (status.isGranted) {
-      _record();
-      vibrate();
-    } else if (status.isDenied || status.isRestricted) {
+      await _record();
+      if (isRecording) vibrate();
+      return;
+    }
+
+    if (status.isDenied || status.isRestricted) {
       status = await Permission.microphone.request();
-      if (!status.isGranted) {
-        // Handle denied permission scenario gracefully
+      if (status.isGranted) {
+        await _record();
+        if (isRecording) vibrate();
+      } else {
         showSnackBarMessage(
             context, 'Microphone permission is required to record audio.');
       }
-    } else if (status.isPermanentlyDenied) {
-      // If permanently denied, open app settings
-      SnackBarAction action = SnackBarAction(
+      return;
+    }
+
+    if (status.isPermanentlyDenied) {
+      final action = SnackBarAction(
         label: 'Open Settings',
         onPressed: () => openAppSettings(),
       );
-      showSnackBarMessage(context,
-          'Microphone permission is permanently denied. Please enable it in settings.',
-          action: action);
+      showSnackBarMessage(
+        context,
+        'Microphone permission is permanently denied. Please enable it in settings.',
+        action: action,
+      );
     }
   }
 
@@ -134,15 +162,21 @@ class AudioRecorderService {
     }
   }
 
-  void pauseRecording() async {
-    if (isRecordingPaused) {
-      _recorderController.record(path: recordingPath);
-    } else {
-      _recorderController.pause();
+  Future<void> pauseRecording() async {
+    try {
+      if (isRecordingPaused) {
+        await _recorderController.record(path: recordingPath);
+        isRecordingPaused = false;
+        debugPrint('Voice recording resumed');
+      } else {
+        await _recorderController.pause();
+        isRecordingPaused = true;
+        debugPrint('Voice recording paused');
+      }
+      updateUI(() {});
+    } catch (error) {
+      debugPrint('Voice recording pause/resume failed: $error');
     }
-    debugPrint("Recording paused");
-    isRecordingPaused = !isRecordingPaused;
-    updateUI(() {});
   }
 
   String? resetRecording() {

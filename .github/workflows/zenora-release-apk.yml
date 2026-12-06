@@ -17,6 +17,7 @@ on:
       - feat/zenora-telware-video-note-zenora-api-20261205
       - feat/zenora-telware-video-note-telegram-parity-20261205
       - feat/zenora-telware-voice-message-api-20261206
+      - fix/zenora-telware-voice-playback-telegram-parity-20261206
   workflow_dispatch:
 
 permissions:
@@ -138,6 +139,14 @@ jobs:
       - name: Generate Riverpod and other Dart sources
         timeout-minutes: 5
         run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Run media regression tests before publishing
+        timeout-minutes: 20
+        run: >-
+          flutter test --no-pub
+          test/features/chat/classes/audio_content_test.dart
+          test/features/chat/classes/video_content_test.dart
+          test/features/chat/widgets/video_note_player_widget_test.dart
 
       - name: Cache Android Gradle downloads and dependencies
         uses: actions/cache@v4
