@@ -294,15 +294,26 @@ class ZenoraApiClient {
     if (safeKey.isEmpty || safeKey == '.' || safeKey == '..') {
       throw const ZenoraApiException('Invalid voice cache key.', 422);
     }
+
     final rawName = (fileName ?? '').trim().isNotEmpty
         ? fileName!.trim()
         : (uri.queryParameters['path'] ?? '').split('/').last;
-    String? extensionFrom(String candidate) {
-      final safeName = candidate.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_');
-      final dot = safeName.lastIndexOf('.');
-      if (dot <= 0 || dot >= safeName.length - 1) return null;
-      final extension = safeName.substring(dot).toLowerCase();
-      return RegExp(r'^\.[a-z0-9]{1,10}
+    final storedName = (uri.queryParameters['path'] ?? '').split('/').last;
+
+    String? validExtension(String name) {
+      final dot = name.lastIndexOf('.');
+      if (dot <= 0 || dot >= name.length - 1) return null;
+      final candidate = name.substring(dot).toLowerCase();
+      final suffix = candidate.substring(1);
+      if (suffix.isEmpty || suffix.length > 10) return null;
+      if (!RegExp(r'^[a-z0-9]+$').hasMatch(suffix)) return null;
+      return candidate;
+    }
+
+    final extension = validExtension(rawName) ??
+        validExtension(storedName) ??
+        '.audio';
+
     final documents = await getApplicationDocumentsDirectory();
     final cacheDirectory = Directory(documents.path + '/zenora-voice-cache');
     await cacheDirectory.create(recursive: true);
