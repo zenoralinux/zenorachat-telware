@@ -45,6 +45,8 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
   StreamSubscription<int>? _durationSubscription;
   StreamSubscription<void>? _completionSubscription;
   bool _isPrepared = false;
+  bool _isPreparing = false;
+  String? _prepareError;
 
   @override
   void initState() {
@@ -107,7 +109,10 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
       return;
     }
     try {
+      _isPreparing = true;
       _isPrepared = false;
+      _prepareError = null;
+      if (mounted) setState(() {});
       await playerController.preparePlayer(
         path: path,
         shouldExtractWaveform: true,
@@ -121,10 +126,15 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
           : (extractedDurationMs > 0 ? extractedDurationMs ~/ 1000 : 0);
       durationCounter = -1;
       _isPrepared = true;
+      _prepareError = null;
       if (mounted) setState(() {});
     } catch (error) {
       _isPrepared = false;
+      _prepareError = error.toString();
       debugPrint('Audio preparation failed: $error');
+      if (mounted) setState(() {});
+    } finally {
+      _isPreparing = false;
       if (mounted) setState(() {});
     }
   }
@@ -137,7 +147,13 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
             duration: const Duration(milliseconds: 300));
         isPlaying = false;
       } else {
-        if (!_isPrepared) return;
+        if (!_isPrepared) {
+          if (!_isPreparing) await loadAudioFile();
+          if (!_isPrepared) {
+            showToastMessage('Audio could not be prepared. Tap the retry icon.');
+            return;
+          }
+        }
         if (durationCounter < 0) durationCounter = 0;
         await playerController.setFinishMode(finishMode: FinishMode.pause);
         await playerController.startPlayer();
@@ -276,23 +292,32 @@ class AudioMessageWidgetState extends State<AudioMessageWidget>
                   )
                 : Align(
                     alignment: Alignment.center,
-                    child: GestureDetector(
-                      key:
-                          GlobalKeyCategoryManager.addKey('audioMessageToggle'),
-                      onTap: () {
-                        _startOrStopPlaying();
-                      },
-                      child: Lottie.asset(
-                        "assets/json/play_pause${widget.isMessage ? '_message' : ''}.json",
-                        controller: controller,
-                        onLoaded: (composition) {
-                          controller.duration = composition.duration;
-                        },
-                        width: widget.isMessage ? 23 : 20,
-                        height: widget.isMessage ? 23 : 20,
-                        decoder: LottieComposition.decodeGZip,
-                      ),
-                    ),
+                    child: _isPrepared
+                        ? GestureDetector(
+                            key: GlobalKeyCategoryManager.addKey('audioMessageToggle'),
+                            onTap: _startOrStopPlaying,
+                            child: Lottie.asset(
+                              "assets/json/play_pause${widget.isMessage ? '_message' : ''}.json",
+                              controller: controller,
+                              onLoaded: (composition) {
+                                controller.duration = composition.duration;
+                              },
+                              width: widget.isMessage ? 23 : 20,
+                              height: widget.isMessage ? 23 : 20,
+                              decoder: LottieComposition.decodeGZip,
+                            ),
+                          )
+                        : IconButton(
+                            tooltip: _isPreparing ? 'Preparing audio' : 'Retry audio preparation',
+                            onPressed: _isPreparing ? null : loadAudioFile,
+                            icon: _isPreparing
+                                ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.refresh, color: Colors.black87),
+                          ),
                   ),
           ),
           if (!widget.isMessage) ...[
