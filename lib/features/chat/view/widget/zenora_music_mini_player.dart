@@ -27,88 +27,90 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
         return Material(
           color: colors.surfaceContainerHigh,
           elevation: 3,
-          child: InkWell(
-            onTap: () => _openPlayer(context),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(10, 7, 7, 7),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(9),
-                    child: SizedBox(
-                      width: 39,
-                      height: 39,
-                      child: track.artworkUrl.isNotEmpty
-                          ? Image.network(
-                              track.artworkUrl,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => _miniCover(colors),
-                            )
-                          : _miniCover(colors),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          track.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              InkWell(
+                onTap: () => _openPlayer(context),
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(10, 7, 7, 7),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(9),
+                        child: SizedBox(
+                          width: 39,
+                          height: 39,
+                          child: track.artworkUrl.isNotEmpty
+                              ? Image.network(
+                                  track.artworkUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => _miniCover(colors),
+                                )
+                              : _miniCover(colors),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          track.artist.isEmpty ? 'Unknown artist' : track.artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                color: colors.onSurfaceVariant,
-                              ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              track.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              track.artist.isEmpty ? 'Unknown artist' : track.artist,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                      IconButton(
+                        tooltip: engine.isPlaying ? 'Pause' : 'Play',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: engine.isLoading
+                            ? null
+                            : () => unawaited(engine.togglePlayback()),
+                        icon: engine.isLoading
+                            ? const SizedBox(
+                                width: 19,
+                                height: 19,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : Icon(
+                                engine.isPlaying
+                                    ? Icons.pause_rounded
+                                    : Icons.play_arrow_rounded,
+                                size: 27,
+                              ),
+                      ),
+                      IconButton(
+                        tooltip: 'Stop music',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => unawaited(engine.stop()),
+                        icon: const Icon(Icons.close_rounded, size: 21),
+                      ),
+                    ],
                   ),
-                  IconButton(
-                    tooltip: engine.isPlaying ? 'Pause' : 'Play',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: engine.isLoading
-                        ? null
-                        : () => unawaited(engine.togglePlayback()),
-                    icon: engine.isLoading
-                        ? const SizedBox(
-                            width: 19,
-                            height: 19,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Icon(
-                            engine.isPlaying
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
-                            size: 27,
-                          ),
-                  ),
-                  IconButton(
-                    tooltip: 'Stop music',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => unawaited(engine.stop()),
-                    icon: const Icon(Icons.close_rounded, size: 21),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(2),
-            child: LinearProgressIndicator(
-              minHeight: 2,
-              value: fraction,
-              backgroundColor: colors.surfaceContainerHighest,
-            ),
+              LinearProgressIndicator(
+                minHeight: 2,
+                value: fraction,
+                backgroundColor: colors.surfaceContainerHighest,
+              ),
+            ],
           ),
         );
       },
