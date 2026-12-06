@@ -25,6 +25,7 @@ on:
       - feat/zenora-telware-music-ui-queue-web-parity-20261207
       - fix/zenora-telware-music-queue-backend-parity-20261207
       - fix/zenora-telware-music-queue-room-sync-20261207
+      - perf/zenora-telware-fast-release-pipeline-20261207
   workflow_dispatch:
 
 permissions:
@@ -103,6 +104,18 @@ jobs:
           channel: stable
           cache: true
 
+      # Restore Gradle state before pub resolution/code generation so the
+      # cache is available for the expensive Android build immediately.
+      - name: Cache Android Gradle downloads and dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/settings.gradle', 'android/build.gradle', 'android/app/build.gradle', 'android/gradle.properties', 'pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
       - name: Prepare app environment
         shell: bash
         env:
@@ -136,26 +149,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fq 'distributionUrl=https://services.gradle.org/distributions/gradle-8.9-bin.zip' android/gradle/wrapper/gradle-wrapper.properties && echo 'Gradle wrapper URL validated.'
-          if command -v gradle >/dev/null 2>&1; then
-            gradle --version
-          else
-            echo "No system Gradle executable; Flutter will resolve the Android build toolchain."
-          fi
+          grep -Fq 'distributionUrl=https://services.gradle.org/distributions/gradle-8.9-bin.zip' android/gradle/wrapper/gradle-wrapper.properties
+          echo 'Gradle wrapper URL validated.'
 
       - name: Generate Riverpod and other Dart sources
         timeout-minutes: 5
         run: dart run build_runner build --delete-conflicting-outputs
-
-      - name: Cache Android Gradle downloads and dependencies
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/settings.gradle', 'android/build.gradle') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
 
       - name: Build release APK
         id: apk
@@ -172,25 +171,49 @@ jobs:
           BUILD_NUMBER="$GITHUB_RUN_NUMBER"
 
           BUILD_OK=0
-          for attempt in 1 2 3; do
-            echo "Android arm64 release build attempt $attempt/3"
-            if flutter build apk --release --target-platform android-arm64 --split-per-abi --build-number "$BUILD_NUMBER" --verbose; then
+          for attempt in 1 2; do
+            BUILD_LOG="$RUNNER_TEMP/flutter-arm64-build-$attempt.log"
+            echo "Android arm64 release build attempt $attempt/2"
+
+            if flutter build apk --release --target-platform android-arm64 \
+              --split-per-abi --no-pub --build-number "$BUILD_NUMBER" \
+              >"$BUILD_LOG" 2>&1; then
+              tail -n 60 "$BUILD_LOG"
               BUILD_OK=1
               break
-            fi
-            if [[ "$attempt" -lt 3 ]]; then
-              wait_seconds=$((attempt * 30))
-              echo "Build failed; waiting ${wait_seconds}s before retrying (transient Maven/Gradle throttling is possible)."
-              sleep "$wait_seconds"
+            else
+              BUILD_STATUS=$?
+              echo "Build attempt $attempt failed (exit $BUILD_STATUS). Last log lines:"
+              tail -n 100 "$BUILD_LOG" || true
+
+              # Retry only failures that look like transient repository/network
+              # problems. Source, Dart and Gradle configuration errors fail fast.
+              if ! grep -Eiq \
+                'Could not (GET|HEAD|POST)|Could not resolve|UnknownHostException|Temporary failure in name resolution|Connection reset|Connection refused|Read timed out|SocketTimeoutException|status code (429|500|502|503|504)|HTTP (429|500|502|503|504)' \
+                "$BUILD_LOG"; then
+                exit "$BUILD_STATUS"
+              fi
+
+              if [[ "$attempt" -lt 2 ]]; then
+                echo "Transient dependency/network failure detected; retrying once after 15 seconds."
+                sleep 15
+              fi
             fi
           done
+
           if [[ "$BUILD_OK" -ne 1 ]]; then
-            echo "Android arm64 release build failed after three attempts." >&2
+            echo "Android arm64 release build failed after the transient-error retry." >&2
             exit 1
           fi
 
           APK_SOURCE="build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
           test -s "$APK_SOURCE"
+          unzip -Z1 "$APK_SOURCE" | grep -q '^lib/arm64-v8a/'
+          if unzip -Z1 "$APK_SOURCE" | grep -Eq '^lib/(armeabi-v7a|x86|x86_64)/'; then
+            echo "Unexpected non-arm64 native libraries found in APK." >&2
+            exit 1
+          fi
+
           mkdir -p dist
           APK_NAME="zenorachat-telware-android-arm64-v${APP_VERSION}-build-${BUILD_NUMBER}.apk"
           cp "$APK_SOURCE" "dist/$APK_NAME"

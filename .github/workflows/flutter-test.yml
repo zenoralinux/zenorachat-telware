@@ -18,26 +18,44 @@ on:
       - feat/zenora-telware-music-ui-queue-web-parity-20261207
       - fix/zenora-telware-music-queue-backend-parity-20261207
       - fix/zenora-telware-music-queue-room-sync-20261207
+      - perf/zenora-telware-fast-release-pipeline-20261207
   pull_request:
     branches:
       - develop
       - main
+
+concurrency:
+  group: telware-flutter-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout the code
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
 
       - name: Install and set Flutter version
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.29.3'
+          channel: stable
+          cache: true
 
       - name: Create .env file
+        shell: bash
+        env:
+          ENV_CONTENT: ${{ secrets.ENV_CONTENT }}
         run: |
-          echo "${{ secrets.ENV_CONTENT }}" > lib/.env
+          set -euo pipefail
+          mkdir -p lib
+          if [[ -n "${ENV_CONTENT:-}" ]]; then
+            printf '%s' "$ENV_CONTENT" > lib/.env
+          elif [[ -f lib/.env_example ]]; then
+            cp lib/.env_example lib/.env
+          else
+            printf '%s\n' '# CI test environment' > lib/.env
+          fi
 
       - name: Install dependencies
         run: flutter pub get
@@ -46,20 +64,20 @@ jobs:
         run: dart run build_runner build --delete-conflicting-outputs
 
       - name: Run tests
-        run: |
-          flutter test --coverage
-          flutter test test/features/chat/utils/zenora_media_kind_test.dart
+        run: flutter test --no-pub
 
   analyze:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout the code
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
 
       - name: Install and set Flutter version
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.29.3'
+          channel: stable
+          cache: true
 
       - name: Install dependencies
         run: flutter pub get
@@ -69,7 +87,7 @@ jobs:
 
       - name: Run Flutter analyze
         run: >-
-          flutter analyze --no-fatal-warnings --no-fatal-infos
+          flutter analyze --no-pub --no-fatal-warnings --no-fatal-infos
           lib/features/chat/utils/chat_utils.dart
           lib/features/chat/view/widget/download_widget.dart
           lib/features/chat/view/widget/sticker_message_widget.dart
