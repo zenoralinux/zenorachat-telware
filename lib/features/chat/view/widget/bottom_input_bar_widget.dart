@@ -16,7 +16,7 @@ import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
 import 'package:telware_cross_platform/features/chat/services/audio_recording_service.dart';
 import 'package:telware_cross_platform/features/chat/services/video_note_recording_service.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/audio_message_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_voice_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/emoji_picker_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/slide_to_cancel_widget.dart';
 
@@ -648,10 +648,13 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                           },
                         ),
                       ),
-                      AudioMessageWidget(
+                      ZenoraVoiceMessageWidget(
+                        roomId: widget.chatID ?? 'voice-draft',
+                        messageId: 'draft-${widget.audioRecorderService.recordingPath!.hashCode}',
+                        duration: widget.audioRecorderService.getDuration(),
                         filePath: widget.audioRecorderService.recordingPath!,
+                        fileName: widget.audioRecorderService.recordingPath!.split('/').last,
                         onDownloadTap: (String? _) {},
-                        isMessage: false,
                       ),
                     ] else ...[
                       GestureDetector(
