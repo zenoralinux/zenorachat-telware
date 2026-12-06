@@ -104,6 +104,8 @@ jobs:
           channel: stable
           cache: true
 
+      # Keep this cache key tied to build inputs (not workflow YAML) so CI-only
+      # commits reuse the warmed Gradle and dependency cache on this branch.
       # Restore Gradle state before pub resolution/code generation so the
       # cache is available for the expensive Android build immediately.
       - name: Cache Android Gradle downloads and dependencies
