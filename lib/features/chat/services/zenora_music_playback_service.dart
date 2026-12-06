@@ -145,6 +145,40 @@ class ZenoraMusicTrack {
   }
 }
 
+
+/// Per-conversation queue storage with independent listenables.
+class ZenoraMusicRoomQueueStore {
+  final Map<String, List<ZenoraMusicTrack>> _tracksByRoom = {};
+  final Map<String, ValueNotifier<List<ZenoraMusicTrack>>> _notifiers = {};
+
+  String _key(String roomId) => roomId.trim();
+  bool containsRoom(String roomId) => _tracksByRoom.containsKey(_key(roomId));
+
+  List<ZenoraMusicTrack> tracksFor(String roomId) =>
+      _tracksByRoom[_key(roomId)] ?? const <ZenoraMusicTrack>[];
+
+  ValueListenable<List<ZenoraMusicTrack>> listenableForRoom(String roomId) {
+    final key = _key(roomId);
+    return _notifiers.putIfAbsent(
+      key,
+      () => ValueNotifier<List<ZenoraMusicTrack>>(tracksFor(key)),
+    );
+  }
+
+  void replace(String roomId, Iterable<ZenoraMusicTrack> tracks) {
+    final key = _key(roomId);
+    if (key.isEmpty) return;
+    final snapshot = List<ZenoraMusicTrack>.unmodifiable(tracks);
+    _tracksByRoom[key] = snapshot;
+    final notifier = _notifiers[key];
+    if (notifier != null) notifier.value = snapshot;
+  }
+}
+
+/// The mini-player belongs to the currently opened conversation only.
+bool zenoraMusicMiniPlayerShouldShow(String roomId, ZenoraMusicTrack? track) =>
+    track != null && roomId.trim().isNotEmpty && track.roomId == roomId.trim();
+
 /// One process-wide audio owner shared by message bubbles, mini-player and sheet.
 /// Music downloads use the same authenticated and deduplicated Zenora transfer
 /// manager as other protected media.
@@ -163,20 +197,21 @@ class ZenoraMusicPlaybackService {
       ValueNotifier<ZenoraMusicTrack?>(null);
   final ValueNotifier<List<ZenoraMusicTrack>> queueNotifier =
       ValueNotifier<List<ZenoraMusicTrack>>(<ZenoraMusicTrack>[]);
-  final Map<String, List<ZenoraMusicTrack>> _queuesByRoom =
-      <String, List<ZenoraMusicTrack>>{};
+  final ZenoraMusicRoomQueueStore _roomQueues = ZenoraMusicRoomQueueStore();
   StreamSubscription<ProcessingState>? _processingSubscription;
 
   String? _loadedPath;
   String _activeRoomId = '';
   String _repeatMode = 'off';
   bool _shuffleEnabled = false;
+  double _volume = 1.0;
 
   AudioPlayer get player => _player;
   Stream<Duration> get positionStream => _player.positionStream;
   Stream<Duration?> get durationStream => _player.durationStream;
   Stream<PlayerState> get playerStateStream => _player.playerStateStream;
   bool get isPlaying => _player.playing;
+  double get volume => _volume;
   String get repeatMode => _repeatMode;
   bool get shuffleEnabled => _shuffleEnabled;
   String get activeRoomId => _activeRoomId;
@@ -272,8 +307,8 @@ class ZenoraMusicPlaybackService {
     if (roomNumber == null || roomNumber <= 0) {
       throw ArgumentError.value(roomId, 'roomId', 'Invalid Zenora room id.');
     }
-    if (!force && _queuesByRoom.containsKey(normalizedRoomId)) {
-      final cached = _queuesByRoom[normalizedRoomId]!;
+    if (!force && _roomQueues.containsRoom(normalizedRoomId)) {
+      final cached = _roomQueues.tracksFor(normalizedRoomId);
       if (_activeRoomId == normalizedRoomId ||
           currentTrackNotifier.value == null) {
         queueNotifier.value = List<ZenoraMusicTrack>.unmodifiable(cached);
@@ -329,22 +364,24 @@ class ZenoraMusicPlaybackService {
         final right = int.tryParse(b.messageId) ?? 0;
         return left.compareTo(right);
       });
-    _queuesByRoom[normalizedRoomId] = queue;
+    _roomQueues.replace(normalizedRoomId, queue);
+    final roomQueue = _roomQueues.tracksFor(normalizedRoomId);
     if (_activeRoomId == normalizedRoomId ||
         currentTrackNotifier.value == null) {
-      queueNotifier.value = List<ZenoraMusicTrack>.unmodifiable(queue);
+      queueNotifier.value = roomQueue;
     }
-    return queue;
+    return roomQueue;
   }
 
   List<ZenoraMusicTrack> queueForRoom(String roomId) =>
-      List<ZenoraMusicTrack>.unmodifiable(
-        _queuesByRoom[roomId] ?? const <ZenoraMusicTrack>[],
-      );
+      _roomQueues.tracksFor(roomId);
+
+  ValueListenable<List<ZenoraMusicTrack>> queueListenableForRoom(String roomId) =>
+      _roomQueues.listenableForRoom(roomId);
 
   void _ensureTrackInQueue(ZenoraMusicTrack track) {
     final queue = List<ZenoraMusicTrack>.from(
-      _queuesByRoom[track.roomId] ?? const <ZenoraMusicTrack>[],
+      _roomQueues.tracksFor(track.roomId),
     );
     final index = queue.indexWhere((item) => item.id == track.id);
     if (index >= 0) {
@@ -357,11 +394,16 @@ class ZenoraMusicPlaybackService {
       final right = int.tryParse(b.messageId) ?? 0;
       return left.compareTo(right);
     });
-    _queuesByRoom[track.roomId] = queue;
+    _roomQueues.replace(track.roomId, queue);
     if (_activeRoomId == track.roomId ||
         currentTrackNotifier.value == null) {
-      queueNotifier.value = List<ZenoraMusicTrack>.unmodifiable(queue);
+      queueNotifier.value = _roomQueues.tracksFor(track.roomId);
     }
+  }
+
+  Future<void> setVolume(double value) async {
+    _volume = value.clamp(0.0, 1.0).toDouble();
+    await _player.setVolume(_volume);
   }
 
   Future<void> seekTo(Duration position) async {
@@ -379,7 +421,7 @@ class ZenoraMusicPlaybackService {
       await _player.seek(Duration.zero);
       return;
     }
-    final queue = _queuesByRoom[track.roomId] ?? <ZenoraMusicTrack>[];
+    final queue = _roomQueues.tracksFor(track.roomId);
     final index = queue.indexWhere((item) => item.id == track.id);
     if (index > 0) await _playQueueItem(queue[index - 1]);
     else await _player.seek(Duration.zero);
@@ -395,7 +437,7 @@ class ZenoraMusicPlaybackService {
       return;
     }
 
-    final queue = _queuesByRoom[track.roomId] ?? <ZenoraMusicTrack>[];
+    final queue = _roomQueues.tracksFor(track.roomId);
     if (queue.isEmpty) return;
     final index = queue.indexWhere((item) => item.id == track.id);
     var nextIndex = index + 1;
