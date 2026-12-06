@@ -749,7 +749,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
     final seconds = value.inSeconds < 0 ? 0 : value.inSeconds;
     final minutes = seconds ~/ 60;
     final remainder = seconds % 60;
-    return '$minutes:\${remainder.toString().padLeft(2, '0')}';
+    return '$minutes:${remainder.toString().padLeft(2, '0')}';
   }
 
   @override
@@ -836,7 +836,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                             const SizedBox(width: 7),
                             Expanded(
                               child: Text(
-                                'صف پخش همین گفتگو · \${tracks.length}',
+                                'صف پخش همین گفتگو · ${tracks.length}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -1307,7 +1307,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
     final seconds = value.inSeconds < 0 ? 0 : value.inSeconds;
     final minutes = seconds ~/ 60;
     final remainder = seconds % 60;
-    return '$minutes:\${remainder.toString().padLeft(2, '0')}';
+    return '$minutes:${remainder.toString().padLeft(2, '0')}';
   }
 
   Widget _queueArtworkFallback() => Container(
