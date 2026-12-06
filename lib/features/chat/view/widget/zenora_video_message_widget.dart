@@ -175,6 +175,11 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
     final item = <String, dynamic>{
       'upload_id': _uploadId,
       'uploadId': _uploadId,
+      'message_id': widget.messageId,
+      'room_id': widget.roomId,
+      'created_at': widget.timestamp.toIso8601String(),
+      'sender_display_name': widget.senderName,
+      'caption': widget.content.caption ?? '',
       'stored_name': widget.content.storedName ?? '',
       'original_name': _fileName,
       'fileName': _fileName,

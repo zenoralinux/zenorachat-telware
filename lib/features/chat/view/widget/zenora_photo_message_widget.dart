@@ -69,9 +69,17 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
   }
 
   void _openViewer(BuildContext context, List<Map<String, dynamic>> items, int index) {
+    final viewerItems = items.map((item) => <String, dynamic>{
+      ...item,
+      'message_id': messageId,
+      'room_id': roomId,
+      'created_at': timestamp.toIso8601String(),
+      'sender_display_name': senderName,
+      'caption': content.caption ?? '',
+    }).toList();
     showZenoraMediaViewer(
       context: context,
-      items: items,
+      items: viewerItems,
       initialIndex: index,
       caption: content.caption ?? '',
       senderName: senderName,

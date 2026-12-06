@@ -194,6 +194,25 @@ class ZenoraApiClient {
     return payload;
   }
 
+  /// Resolve an upload public URL returned by media_timeline.php to the
+  /// authenticated protected download endpoint. Only same-origin upload URLs
+  /// beneath the configured web base are accepted.
+  String mediaDownloadUrlFromPublicUrl(dynamic publicUrl) {
+    final resolved = resolvePublicUrl(publicUrl);
+    final uri = Uri.tryParse(resolved);
+    final webUri = Uri.parse(webBaseUrl);
+    if (uri == null || !uri.hasScheme || uri.origin != webUri.origin) return '';
+    final segments = uri.pathSegments;
+    final webSegments = webUri.pathSegments.where((part) => part.isNotEmpty).toList();
+    if (segments.length <= webSegments.length) return '';
+    for (var index = 0; index < webSegments.length; index++) {
+      if (segments[index] != webSegments[index]) return '';
+    }
+    final uploadIndex = segments.lastIndexOf('uploads');
+    if (uploadIndex < webSegments.length || uploadIndex + 1 >= segments.length) return '';
+    return mediaDownloadUrl(segments.skip(uploadIndex + 1).join('/'));
+  }
+
   /// Downloads a protected Zenora asset through the authenticated client.
   /// Cookies are only attached to the configured Zenora origin.
   Future<Uint8List?> downloadProtectedBytes(String url) async {

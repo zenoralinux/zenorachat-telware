@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -105,6 +106,12 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
   double _playbackSpeed = 1;
   bool _loopEnabled = false;
   BoxFit _videoFit = BoxFit.contain;
+  bool _timelineHasBefore = false;
+  bool _timelineHasAfter = false;
+  bool _timelineBusy = false;
+  bool _timelineLoaded = false;
+  int _timelineTotal = 0;
+  int _timelineStartPosition = 0;
 
   String _text(dynamic value) => (value ?? '').toString().trim();
   Map<String, dynamic> get _current => _items[_index];
@@ -144,8 +151,27 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
     return value.isEmpty ? (_isVideo(item) ? 'video.mp4' : 'photo.jpg') : value;
   }
 
-  String _cacheKey(Map<String, dynamic> item) =>
-      '${_isVideo(item) ? 'video' : 'photo'}_${widget.messageKey}_${_uploadId(item)}';
+  int _messageId(Map<String, dynamic> item) =>
+      int.tryParse(_text(item['message_id'] ?? item['messageId'])) ?? widget.messageId;
+
+  String _cacheKey(Map<String, dynamic> item) {
+    final id = _messageId(item);
+    final stableMessageKey = id > 0 ? id.toString() : widget.messageKey;
+    return '${_isVideo(item) ? 'video' : 'photo'}_${stableMessageKey}_${_uploadId(item)}';
+  }
+
+  String get _currentCaption =>
+      _current.containsKey('caption') ? _text(_current['caption']) : widget.caption;
+
+  String get _currentSenderName =>
+      _text(_current['sender_display_name']).isNotEmpty
+          ? _text(_current['sender_display_name'])
+          : (_text(_current['sender_username']).isNotEmpty
+              ? _text(_current['sender_username'])
+              : widget.senderName);
+
+  DateTime get _currentTimestamp =>
+      DateTime.tryParse(_text(_current['created_at'])) ?? widget.timestamp;
 
   @override
   void initState() {
@@ -153,7 +179,10 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
     _items = widget.items.map((item) => Map<String, dynamic>.from(item)).toList();
     _index = widget.initialIndex.clamp(0, _items.length - 1).toInt();
     _pageController = PageController(initialPage: _index);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _prepareCurrentVideo());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _prepareCurrentVideo();
+      unawaited(_loadInitialTimeline());
+    });
   }
 
   @override
@@ -244,9 +273,14 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
         },
       );
       if (!mounted) return;
-      final id = _uploadId(_current);
-      _items[_index] = Map<String, dynamic>.from(_current)..['filePath'] = path;
-      widget.onDownloaded?.call(id, path);
+      final downloadedItem = Map<String, dynamic>.from(_current)..['filePath'] = path;
+      _items[_index] = downloadedItem;
+      final itemMessageId = _messageId(downloadedItem);
+      if (itemMessageId <= 0 ||
+          widget.messageId <= 0 ||
+          itemMessageId == widget.messageId) {
+        widget.onDownloaded?.call(_uploadId(downloadedItem), path);
+      }
       setState(() {
         _downloading = false;
         _downloadProgress = null;
@@ -326,6 +360,160 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
       _draggingToClose = false;
     });
     _prepareCurrentVideo();
+    if (value <= 2 && _timelineHasBefore) unawaited(_extendTimeline('before'));
+    if (value >= _items.length - 3 && _timelineHasAfter) unawaited(_extendTimeline('after'));
+  }
+
+
+  Map<String, dynamic> _asMap(dynamic value) {
+    if (value is Map<String, dynamic>) return value;
+    if (value is Map) return value.map((key, item) => MapEntry(key.toString(), item));
+    return <String, dynamic>{};
+  }
+
+  Map<String, dynamic> _normalizeTimelineItem(dynamic raw) {
+    final row = _asMap(raw);
+    final client = ZenoraApiClient.instance;
+    final mime = _text(row['mime']).toLowerCase();
+    final isGif = row['is_gif'] == true || mime == 'image/gif';
+    final mediaKind = isGif ? 'gif' : (mime.startsWith('video/') ? 'video' : 'photo');
+    final uploadId = int.tryParse(_text(row['upload_id'])) ?? 0;
+    final previous = _items.where((item) => _uploadId(item) == uploadId).toList();
+    final localPath = previous.isEmpty ? '' : _localPath(previous.first);
+    final fileUrl = client.resolvePublicUrl(row['file_url']);
+    final thumbnail = client.resolvePublicUrl(row['thumbnail_url']);
+    return <String, dynamic>{
+      'message_id': int.tryParse(_text(row['message_id'])) ?? 0,
+      'room_id': int.tryParse(_text(row['room_id'])) ?? widget.roomId,
+      'sort_order': int.tryParse(_text(row['sort_order'])) ?? 0,
+      'upload_id': uploadId,
+      'uploadId': uploadId,
+      'original_name': _text(row['original_name']),
+      'fileName': _text(row['original_name']),
+      'mime': mime,
+      'media_kind': mediaKind,
+      'mediaKind': mediaKind,
+      'is_gif': isGif,
+      'size_bytes': int.tryParse(_text(row['size_bytes'])) ?? 0,
+      'sizeBytes': int.tryParse(_text(row['size_bytes'])) ?? 0,
+      'media_duration': (row['media_duration'] as num?)?.toDouble() ?? 0,
+      'duration': (row['media_duration'] as num?)?.toDouble() ?? 0,
+      'file_url': fileUrl,
+      'fileUrl': fileUrl,
+      'thumbnail_url': thumbnail,
+      'thumbnailUrl': thumbnail,
+      'download_url': client.mediaDownloadUrlFromPublicUrl(row['file_url']),
+      'downloadUrl': client.mediaDownloadUrlFromPublicUrl(row['file_url']),
+      'caption': _text(row['caption']),
+      'sender_username': _text(row['sender_username']),
+      'sender_display_name': _text(row['sender_display_name']),
+      'sender_avatar_path': client.resolvePublicUrl(row['sender_avatar_path']),
+      'created_at': _text(row['created_at']),
+      'filePath': localPath,
+    };
+  }
+
+  Future<void> _loadInitialTimeline() async {
+    if (_timelineLoaded || widget.roomId <= 0 || widget.messageId <= 0 || _uploadId(_current) <= 0) return;
+    try {
+      final anchorUploadId = _uploadId(_current);
+      final response = await ZenoraApiClient.instance.dio.get(
+        'media_timeline.php',
+        queryParameters: <String, dynamic>{
+          'room_id': widget.roomId,
+          'direction': 'around',
+          'message_id': widget.messageId,
+          'upload_id': anchorUploadId,
+          'limit': 60,
+        },
+      );
+      final payload = _asMap(response.data);
+      final rawItems = payload['items'];
+      if (payload['ok'] != true || rawItems is! List || rawItems.isEmpty) return;
+      final nextItems = rawItems.map(_normalizeTimelineItem).toList();
+      final target = nextItems.indexWhere((item) =>
+          _messageId(item) == widget.messageId && _uploadId(item) == anchorUploadId);
+      if (target < 0 || !mounted) return;
+      setState(() {
+        _items
+          ..clear()
+          ..addAll(nextItems);
+        _index = target;
+        _timelineHasBefore = payload['has_before'] == true;
+        _timelineHasAfter = payload['has_after'] == true;
+        _timelineTotal = int.tryParse(_text(payload['total'])) ?? _items.length;
+        _timelineStartPosition = int.tryParse(_text(payload['start_position'])) ?? 0;
+        _timelineLoaded = true;
+        _downloading = false;
+        _downloadProgress = null;
+      });
+      if (_pageController.hasClients) _pageController.jumpToPage(target);
+      await _prepareCurrentVideo();
+    } catch (error) {
+      debugPrint('Zenora media timeline unavailable; using current message media: $error');
+    }
+  }
+
+  Future<void> _extendTimeline(String direction) async {
+    if (_timelineBusy ||
+        !_timelineLoaded ||
+        (direction == 'before' && !_timelineHasBefore) ||
+        (direction == 'after' && !_timelineHasAfter) ||
+        _items.isEmpty) return;
+    final edge = direction == 'before' ? _items.first : _items.last;
+    final cursorMessageId = _messageId(edge);
+    final cursorUploadId = _uploadId(edge);
+    if (cursorMessageId <= 0 || cursorUploadId <= 0) return;
+    _timelineBusy = true;
+    try {
+      final response = await ZenoraApiClient.instance.dio.get(
+        'media_timeline.php',
+        queryParameters: <String, dynamic>{
+          'room_id': widget.roomId,
+          'direction': direction,
+          'cursor_message_id': cursorMessageId,
+          'cursor_sort_order': int.tryParse(_text(edge['sort_order'])) ?? 0,
+          'cursor_upload_id': cursorUploadId,
+          'limit': 40,
+        },
+      );
+      final payload = _asMap(response.data);
+      final rawItems = payload['items'];
+      if (payload['ok'] != true || rawItems is! List || rawItems.isEmpty) {
+        if (direction == 'before') _timelineHasBefore = false;
+        else _timelineHasAfter = false;
+        return;
+      }
+      final existing = _items.map((item) => '${_messageId(item)}:${_uploadId(item)}').toSet();
+      var incoming = rawItems
+          .map(_normalizeTimelineItem)
+          .where((item) => !existing.contains('${_messageId(item)}:${_uploadId(item)}'))
+          .toList();
+      if (direction == 'before') incoming = incoming.reversed.toList();
+      if (incoming.isNotEmpty && mounted) {
+        final previousIndex = _index;
+        setState(() {
+          if (direction == 'before') {
+            _items.insertAll(0, incoming);
+            _index += incoming.length;
+            _timelineStartPosition =
+                (_timelineStartPosition - incoming.length).clamp(0, 1 << 30).toInt();
+          } else {
+            _items.addAll(incoming);
+          }
+          _timelineTotal = int.tryParse(_text(payload['total'])) ?? _timelineTotal;
+        });
+        if (direction == 'before' && _pageController.hasClients) {
+          _pageController.jumpToPage(previousIndex + incoming.length);
+        }
+      }
+      if (direction == 'before') _timelineHasBefore = payload['has_before'] == true;
+      else _timelineHasAfter = payload['has_after'] == true;
+    } catch (error) {
+      debugPrint('Could not extend Zenora media timeline: $error');
+    } finally {
+      _timelineBusy = false;
+    }
   }
 
   Widget _buildCurrentMedia(int index) {
@@ -364,7 +552,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
 
   @override
   Widget build(BuildContext context) {
-    final dateText = DateFormat('d MMM yyyy, HH:mm').format(widget.timestamp);
+    final dateText = DateFormat('d MMM yyyy, HH:mm').format(_currentTimestamp);
     final opacity = (1 - (_dragOffset / 420)).clamp(.35, 1.0).toDouble();
     final videoReady = _isVideo(_current) &&
         _videoController != null && _videoController!.value.isInitialized;
@@ -430,7 +618,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        widget.senderName.isEmpty ? 'Media' : widget.senderName,
+                                        _currentSenderName.isEmpty ? 'Media' : _currentSenderName,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16),
@@ -503,7 +691,9 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                             decoration: BoxDecoration(color: const Color(0xB9323038), borderRadius: BorderRadius.circular(22)),
                             child: Text(
-                              '${_index + 1} of ${_items.length}',
+                              _timelineTotal > 0
+                                  ? '${_timelineStartPosition + _index + 1} of $_timelineTotal'
+                                  : '${_index + 1} of ${_items.length}',
                               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                             ),
                           ),
@@ -557,7 +747,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (widget.caption.trim().isNotEmpty)
+                            if (_currentCaption.trim().isNotEmpty)
                               Container(
                                 width: double.infinity,
                                 constraints: const BoxConstraints(maxHeight: 116),
@@ -565,7 +755,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
                                 margin: const EdgeInsets.only(bottom: 12),
                                 decoration: BoxDecoration(color: const Color(0x66000000), borderRadius: BorderRadius.circular(12)),
                                 child: SingleChildScrollView(
-                                  child: Text(widget.caption, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 14)),
+                                  child: Text(_currentCaption, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 14)),
                                 ),
                               ),
                             if (_isVideo(_current) && videoReady)

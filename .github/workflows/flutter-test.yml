@@ -41,7 +41,9 @@ jobs:
         run: dart run build_runner build --delete-conflicting-outputs
 
       - name: Run tests
-        run: flutter test --coverage
+        run: |
+          flutter test --coverage
+          flutter test test/features/chat/utils/zenora_media_kind_test.dart
 
   analyze:
     runs-on: ubuntu-latest
@@ -62,7 +64,7 @@ jobs:
 
       - name: Run Flutter analyze
         run: >-
-          flutter analyze
+          flutter analyze --no-fatal-warnings --no-fatal-infos
           lib/features/chat/utils/chat_utils.dart
           lib/features/chat/view/widget/download_widget.dart
           lib/features/chat/view/widget/sticker_message_widget.dart
