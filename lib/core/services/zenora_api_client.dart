@@ -273,9 +273,15 @@ class ZenoraApiClient {
     final documents = await getApplicationDocumentsDirectory();
     final cacheDirectory = Directory('${documents.path}/zenora-voice-cache');
     await cacheDirectory.create(recursive: true);
-    final rawName = (fileName ?? '').trim().isNotEmpty
-        ? fileName!.trim()
-        : (uri.queryParameters['path'] ?? '').split('/').last;
+    final requestedName = (fileName ?? '').trim();
+    final storedName = (uri.queryParameters['path'] ?? '').split('/').last;
+    // fileName can be an ID3 title without an extension. Prefer the stored
+    // upload name in that case so the media player can select the right decoder.
+    final requestedHasExtension = requestedName.lastIndexOf('.') > 0 &&
+        requestedName.lastIndexOf('.') < requestedName.length - 1;
+    final rawName = requestedHasExtension
+        ? requestedName
+        : (storedName.isNotEmpty ? storedName : requestedName);
     var safeName = rawName.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_');
     if (safeName.isEmpty || safeName == '.' || safeName == '..') {
       safeName = 'voice-message.m4a';

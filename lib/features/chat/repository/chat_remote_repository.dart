@@ -744,6 +744,9 @@ class ChatRemoteRepository {
             contentType = MessageContentType.audio;
             content = AudioContent(
               mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
+              // Download protected chat media through Zenora, not the public
+              // uploads path. This preserves PHP-session and room authorization.
+              downloadUrl: client.mediaDownloadUrl(row['stored_name']),
               fileName: _firstNonEmpty(<dynamic>[
                 row['audio_title'],
                 rawFileName,
