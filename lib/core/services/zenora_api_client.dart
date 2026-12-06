@@ -276,10 +276,29 @@ class ZenoraApiClient {
     // The display label ("Voice message") is not a filename. Prefer the
     // server's stored upload basename so the real media extension is retained.
     final storedPath = uri.queryParameters['path'] ?? '';
-    final storedSegments = storedPath.split('/').where((part) => part.isNotEmpty).toList();
+    final storedSegments = storedPath
+        .split('/')
+        .where((part) => part.isNotEmpty)
+        .toList();
     final storedName = storedSegments.isEmpty ? '' : storedSegments.last;
     final suppliedName = (fileName ?? '').trim();
-    final suppliedHasExtension = RegExp(r'\\.[A-Za-z0-9]{2,8}
+    final hasExtension = RegExp(r'\.[A-Za-z0-9]{2,8}$');
+    final suppliedHasExtension = hasExtension.hasMatch(suppliedName);
+    final storedHasExtension = hasExtension.hasMatch(storedName);
+    final preferredName = suppliedHasExtension
+        ? suppliedName
+        : storedHasExtension
+            ? storedName
+            : suppliedName;
+    final safeName = preferredName
+        .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')
+        .replaceAll(RegExp(r'^\.+'), '');
+    final resolvedName = safeName.isEmpty ? 'voice-message.m4a' : safeName;
+    final savePath = '${cacheDirectory.path}/$resolvedName';
+    final cachedFile = File(savePath);
+    if (await cachedFile.exists() && await cachedFile.length() > 0) {
+      return savePath;
+    }
     await downloadProtectedFile(
       url: url,
       savePath: savePath,
