@@ -234,6 +234,19 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
         _errorMessage = null;
       });
       widget.onDownloadTap(path);
+
+      // The first tap should both download and start playback. Keep the
+      // downloaded file cached even if the decoder/player rejects the media.
+      try {
+        await _playback.playTrack(_track, path);
+        if (mounted) setState(() => _errorMessage = null);
+      } catch (playbackError) {
+        debugPrint('Zenora music playback after download failed: $playbackError');
+        if (mounted) {
+          setState(() => _errorMessage =
+              'دانلود انجام شد، اما پخش موسیقی شروع نشد؛ دوباره تلاش کنید');
+        }
+      }
     } catch (error) {
       if (mounted) {
         debugPrint('Zenora music download failed: $error');
@@ -490,13 +503,6 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
 
   Future<void> _open(BuildContext context) async {
     if (roomId.trim().isEmpty) return;
-    unawaited(() async {
-      try {
-        await ZenoraMusicPlaybackService.instance.loadRoomQueue(roomId);
-      } catch (error) {
-        debugPrint('Zenora music queue load failed: $error');
-      }
-    }());
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -514,7 +520,59 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
       valueListenable: service.currentTrackNotifier,
       builder: (context, track, _) {
         if (track == null || track.roomId != roomId) {
-          return const SizedBox.shrink();
+          // Keep the conversation music queue discoverable before the first
+          // track is played. The full queue opens from this lightweight row.
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(9, 5, 9, 6),
+            child: Material(
+              color: Palette.secondary,
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => _open(context),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.queue_music_rounded,
+                        color: Palette.primaryText.withOpacity(0.75),
+                        size: 20,
+                      ),
+                      const SizedBox(width: 9),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'موسیقی گفتگو',
+                              style: TextStyle(
+                                color: Palette.primaryText,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              'مشاهده صف آهنگ‌ها و پخش موسیقی',
+                              style: TextStyle(
+                                color: Palette.icons,
+                                fontSize: 10,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: Palette.primaryText.withOpacity(0.55),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
         }
         return StreamBuilder<PlayerState>(
           stream: service.playerStateStream,
@@ -686,7 +744,9 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
 
   Future<void> _loadQueue() async {
     try {
-      await _service.loadRoomQueue(widget.roomId);
+      // Refresh each time the panel is opened so newly sent music and
+      // older back-catalog tracks appear without restarting the chat.
+      await _service.loadRoomQueue(widget.roomId, force: true);
     } catch (error) {
       debugPrint('Zenora music queue fetch failed: $error');
     } finally {
