@@ -42,6 +42,13 @@ class ZenoraVoicePlaybackService {
     _startPlayback();
   }
 
+  /// Stops voice playback when the shared music player takes audio focus.
+  Future<void> stop() async {
+    await _player.stop();
+    _loadedPath = null;
+    activeMessageKey.value = null;
+  }
+
   /// Seeking can initialize a paused source, but never starts playback.
   Future<void> seekTo({
     required String messageKey,
