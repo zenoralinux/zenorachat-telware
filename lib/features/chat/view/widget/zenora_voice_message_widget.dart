@@ -8,6 +8,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_playback_service.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 
 /// Telegram-like voice bubble backed only by ZenoraChat's authenticated media API.
 class ZenoraVoiceMessageWidget extends StatefulWidget {
@@ -191,6 +192,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
           if (mounted && !_localFileReady) {
             setState(() => _localFileReady = true);
           }
+          await ZenoraMusicPlaybackService.instance.pauseForVoice();
           await _playback.togglePlay(messageKey: _messageKey, filePath: path);
           if (mounted) setState(() => _errorMessage = null);
           return;
