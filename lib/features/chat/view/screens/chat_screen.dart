@@ -23,6 +23,7 @@ import 'package:telware_cross_platform/features/chat/classes/message_content.dar
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/services/audio_recording_service.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_music_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/bottom_input_bar_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/call_overlay_widget.dart';
@@ -743,6 +744,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                     ),
                     Column(
                       children: [
+                        if (!isSearching && selectedMessages.isEmpty)
+                          ZenoraMusicMiniPlayer(roomId: chatID ?? ''),
                         Expanded(
                           child: isShowAsList
                               ? Container(

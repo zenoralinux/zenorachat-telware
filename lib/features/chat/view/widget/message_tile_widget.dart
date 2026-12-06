@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
@@ -14,7 +15,7 @@ import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/highlight_text_widget.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/music_message_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_music_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_voice_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/delete_popup_menu.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/document_message_widget.dart';
@@ -401,13 +402,24 @@ class MessageTileWidget extends ConsumerWidget {
       case MessageContentType.audio:
         final audioContent = messageModel.content;
         if (audioContent is AudioContent && audioContent.isMusic == true) {
-          return MusicMessageWidget(
-            duration: audioContent.duration,
+          return ZenoraMusicMessageWidget(
+            roomId: chatId,
+            messageId: messageModel.id ?? messageModel.localId,
+            title: audioContent.title ?? '',
+            artist: audioContent.artist ?? '',
+            album: audioContent.album ?? '',
+            artworkUrl: audioContent.artworkUrl ?? '',
+            duration: audioContent.duration ?? 0,
             filePath: audioContent.filePath,
-            fileName: audioContent.fileName,
-            url: (audioContent.downloadUrl ?? '').trim().isNotEmpty
-                ? audioContent.downloadUrl
-                : audioContent.mediaUrl,
+            fileName: audioContent.fileName ?? 'music.audio',
+            downloadUrl: (audioContent.downloadUrl ?? '').trim().isNotEmpty
+                ? audioContent.downloadUrl!
+                : (audioContent.mediaUrl == null
+                    ? ''
+                    : ZenoraApiClient.instance.mediaDownloadUrlFromPublicUrl(
+                        audioContent.mediaUrl)),
+            mime: audioContent.mime ?? 'audio/mpeg',
+            sizeBytes: audioContent.sizeBytes ?? 0,
             onDownloadTap: onDownloadTap,
           );
         }

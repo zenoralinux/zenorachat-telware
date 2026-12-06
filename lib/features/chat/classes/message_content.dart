@@ -73,6 +73,23 @@ class AudioContent extends MessageContent {
   final bool? isMusic;
   @HiveField(5)
   final String? downloadUrl;
+  // Additive fields preserve compatibility with previously cached messages.
+  @HiveField(6)
+  final String? title;
+  @HiveField(7)
+  final String? artist;
+  @HiveField(8)
+  final String? album;
+  @HiveField(9)
+  final String? artworkUrl;
+  @HiveField(10)
+  final String? mime;
+  @HiveField(11)
+  final int? sizeBytes;
+  @HiveField(12)
+  final int? uploadId;
+  @HiveField(13)
+  final String? storedName;
 
   AudioContent({
     this.isMusic,
@@ -81,6 +98,14 @@ class AudioContent extends MessageContent {
     this.duration,
     super.filePath,
     super.fileName,
+    this.title,
+    this.artist,
+    this.album,
+    this.artworkUrl,
+    this.mime,
+    this.sizeBytes,
+    this.uploadId,
+    this.storedName,
   });
 
   @override
@@ -91,6 +116,14 @@ class AudioContent extends MessageContent {
         'fileName': super.fileName,
         'isMusic': isMusic,
         'downloadUrl': downloadUrl,
+        'title': title,
+        'artist': artist,
+        'album': album,
+        'artworkUrl': artworkUrl,
+        'mime': mime,
+        'sizeBytes': sizeBytes,
+        'uploadId': uploadId,
+        'storedName': storedName,
       };
 
   @override
@@ -101,6 +134,14 @@ class AudioContent extends MessageContent {
     String? fileName,
     bool? isMusic,
     String? downloadUrl,
+    String? title,
+    String? artist,
+    String? album,
+    String? artworkUrl,
+    String? mime,
+    int? sizeBytes,
+    int? uploadId,
+    String? storedName,
   }) {
     return AudioContent(
       mediaUrl: audioUrl ?? super.mediaUrl,
@@ -109,12 +150,21 @@ class AudioContent extends MessageContent {
       fileName: fileName ?? super.fileName,
       isMusic: isMusic ?? this.isMusic,
       downloadUrl: downloadUrl ?? this.downloadUrl,
+      title: title ?? this.title,
+      artist: artist ?? this.artist,
+      album: album ?? this.album,
+      artworkUrl: artworkUrl ?? this.artworkUrl,
+      mime: mime ?? this.mime,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+      uploadId: uploadId ?? this.uploadId,
+      storedName: storedName ?? this.storedName,
     );
   }
 
   @override
   String getContent() {
-    return fileName ?? '';
+    final musicTitle = (title ?? '').trim();
+    return musicTitle.isNotEmpty ? musicTitle : (fileName ?? '');
   }
 
   @override

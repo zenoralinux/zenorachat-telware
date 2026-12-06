@@ -807,13 +807,23 @@ class ChatRemoteRepository {
             content = AudioContent(
               mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
               downloadUrl: client.mediaDownloadUrl(row['stored_name']),
-              fileName: _firstNonEmpty(<dynamic>[
-                row['audio_title'],
-                rawFileName,
-                kind == 'music' ? 'Music' : 'Voice message',
-              ]),
+              fileName: rawFileName.isEmpty
+                  ? (kind == 'music' ? 'music.audio' : 'voice.audio')
+                  : rawFileName,
               duration: duration > 0 ? duration : null,
               isMusic: kind == 'music',
+              title: (row['audio_title'] ?? '').toString().trim().isEmpty
+                  ? null
+                  : row['audio_title'].toString(),
+              artist: (row['audio_artist'] ?? '').toString(),
+              album: (row['audio_album'] ?? '').toString(),
+              artworkUrl: client.resolvePublicUrl(row['artwork_url']).isEmpty
+                  ? null
+                  : client.resolvePublicUrl(row['artwork_url']),
+              mime: (row['mime'] ?? 'audio/mpeg').toString(),
+              sizeBytes: _asInt(row['size_bytes']),
+              uploadId: _asInt(row['upload_id']),
+              storedName: (row['stored_name'] ?? '').toString(),
             );
             break;
           case 'document':

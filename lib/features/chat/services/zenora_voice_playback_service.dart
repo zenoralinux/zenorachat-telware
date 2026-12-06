@@ -15,6 +15,9 @@ class ZenoraVoicePlaybackService {
   final ValueNotifier<String?> activeMessageKey = ValueNotifier<String?>(null);
   String? _loadedPath;
 
+  /// Called before a voice starts so voice and music never overlap.
+  Future<void> Function()? beforeVoicePlayback;
+
   AudioPlayer get player => _player;
   Stream<Duration> get positionStream => _player.positionStream;
   Stream<Duration?> get durationStream => _player.durationStream;
@@ -26,6 +29,9 @@ class ZenoraVoicePlaybackService {
     required String messageKey,
     required String filePath,
   }) async {
+    if (!(isActive(messageKey) && _player.playing)) {
+      await beforeVoicePlayback?.call();
+    }
     if (isActive(messageKey) && _loadedPath == filePath) {
       if (_player.playing) {
         await _player.pause();
@@ -40,6 +46,11 @@ class ZenoraVoicePlaybackService {
 
     await _loadSource(messageKey: messageKey, filePath: filePath);
     _startPlayback();
+  }
+
+  /// Pauses voice playback when a music track starts.
+  Future<void> pauseForMusic() async {
+    if (_player.playing) await _player.pause();
   }
 
   /// Seeking can initialize a paused source, but never starts playback.
