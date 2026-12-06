@@ -20,7 +20,6 @@ import 'package:telware_cross_platform/features/chat/view/widget/delete_popup_me
 import 'package:telware_cross_platform/features/chat/view/widget/document_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/image_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_photo_message_widget.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/zenora_video_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/parent_message.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sender_name_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_message_widget.dart';
@@ -348,8 +347,6 @@ class MessageTileWidget extends ConsumerWidget {
                 ? 'You'
                 : messageModel.senderId,
             timestamp: messageModel.timestamp,
-            roomId: int.tryParse(chatId) ?? 0,
-            messageId: int.tryParse(messageModel.id ?? '') ?? 0,
             onDownloadTap: onDownloadTap,
             onMediaItemDownloaded: onMediaItemDownloaded,
             onForward: () {
@@ -375,21 +372,6 @@ class MessageTileWidget extends ConsumerWidget {
             duration: content.duration,
             caption: content.caption,
             onDownloadTap: onDownloadTap,
-          );
-        }
-        if (content is VideoContent) {
-          return ZenoraVideoMessageWidget(
-            content: content,
-            messageKey: messageModel.id ?? messageModel.localId,
-            roomId: int.tryParse(chatId) ?? 0,
-            messageId: int.tryParse(messageModel.id ?? '') ?? 0,
-            senderName: isSentByMe ? 'You' : messageModel.senderId,
-            timestamp: messageModel.timestamp,
-            onDownloadTap: onDownloadTap,
-            onMediaDownloaded: onMediaItemDownloaded,
-            onForward: () {
-              context.push(Routes.createChatScreen, extra: <MessageModel>[messageModel]);
-            },
           );
         }
         return VideoPlayerWidget(

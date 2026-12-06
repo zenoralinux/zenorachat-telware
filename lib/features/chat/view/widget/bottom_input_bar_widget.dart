@@ -11,6 +11,7 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 import 'package:camera/camera.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
@@ -40,6 +41,7 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
   }) sendMessage;
   final Future<void> Function({
     required List<String> filePaths,
+    required List<int> durationsSeconds,
     required WidgetRef ref,
   }) sendAlbum;
   final AudioRecorderService audioRecorderService;
@@ -378,10 +380,24 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         contentType = 'file';
       }
 
+      var durationSeconds = 0;
+      if (contentType == 'video') {
+        VideoPlayerController? metadataController;
+        try {
+          metadataController = VideoPlayerController.file(File(localPath));
+          await metadataController.initialize();
+          durationSeconds = metadataController.value.duration.inSeconds;
+        } catch (error) {
+          debugPrint('Could not read selected video duration: $error');
+        } finally {
+          await metadataController?.dispose();
+        }
+      }
       selected.add(<String, dynamic>{
         'path': localPath,
         'fileName': fileName,
         'contentType': contentType,
+        'durationSeconds': durationSeconds,
       });
     }
 
@@ -392,6 +408,8 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
     final onlyStillPhotos =
         selected.every((item) => item['contentType'] == 'image');
+    final albumCapable = selected.every((item) =>
+        item['contentType'] == 'image' || item['contentType'] == 'video');
 
     // Keep the existing caption composer for a single still photo.
     if (selected.length == 1 &&
@@ -409,11 +427,12 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       return;
     }
 
-    // Web-compatible albums are one logical message containing ordered uploads.
-    // GIF, video, audio and document selections continue through their own paths.
-    if (selected.length >= 2 && onlyStillPhotos) {
+    // Ordered photos and videos publish as a single mixed-media album.
+    // GIF, audio and document selections keep their existing independent routes.
+    if (selected.length >= 2 && albumCapable) {
       final paths = selected.map((item) => item['path'] as String).toList();
-      await widget.sendAlbum(filePaths: paths, ref: ref);
+      final durations = selected.map((item) => (item['durationSeconds'] as int?) ?? 0).toList();
+      await widget.sendAlbum(filePaths: paths, durationsSeconds: durations, ref: ref);
       mediaFiles.addAll(paths);
       if (mounted) setState(() {});
       return;
@@ -426,6 +445,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         contentType: item['contentType'] as String,
         fileName: item['fileName'] as String,
         filePath: localPath,
+        durationSeconds: item['durationSeconds'] as int? ?? 0,
         isMusic: true,
       );
       mediaFiles.add(localPath);
