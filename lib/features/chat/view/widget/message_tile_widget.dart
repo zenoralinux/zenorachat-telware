@@ -402,13 +402,12 @@ class MessageTileWidget extends ConsumerWidget {
         final audioContent = messageModel.content;
         if (audioContent is AudioContent && audioContent.isMusic == true) {
           return MusicMessageWidget(
-            duration: audioContent.duration,
-            filePath: audioContent.filePath,
-            fileName: audioContent.fileName,
-            url: (audioContent.downloadUrl ?? '').trim().isNotEmpty
-                ? audioContent.downloadUrl
-                : audioContent.mediaUrl,
-            onDownloadTap: onDownloadTap,
+            roomId: chatId,
+            messageId: messageModel.id ?? '',
+            messageKey: messageModel.localId.isNotEmpty
+                ? messageModel.localId
+                : (messageModel.id ?? 'unknown'),
+            content: audioContent,
           );
         }
         return ZenoraVoiceMessageWidget(
