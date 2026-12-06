@@ -221,6 +221,7 @@ class ZenoraMusicPlaybackService {
       ValueNotifier<List<ZenoraMusicTrack>>(<ZenoraMusicTrack>[]);
   final ZenoraMusicRoomQueueStore _roomQueues = ZenoraMusicRoomQueueStore();
   final Map<String, Future<List<ZenoraMusicTrack>>> _roomQueueLoads = {};
+  final Set<String> _roomQueueCatalogLoaded = <String>{};
   StreamSubscription<ProcessingState>? _processingSubscription;
 
   String? _loadedPath;
@@ -336,7 +337,7 @@ class ZenoraMusicPlaybackService {
     final inFlight = _roomQueueLoads[normalizedRoomId];
     if (inFlight != null) return inFlight;
 
-    if (!force && _roomQueues.containsRoom(normalizedRoomId)) {
+    if (!force && _roomQueueCatalogLoaded.contains(normalizedRoomId)) {
       final cached = _roomQueues.tracksFor(normalizedRoomId);
       if (_activeRoomId == normalizedRoomId ||
           currentTrackNotifier.value == null) {
@@ -362,6 +363,8 @@ class ZenoraMusicPlaybackService {
   ) async {
     final client = ZenoraApiClient.instance;
     final collected = <String, ZenoraMusicTrack>{};
+    final seenCursors = <int>{};
+    const pageSize = 200;
     var beforeId = 0;
     var page = 0;
     var reachedEnd = false;
@@ -372,7 +375,7 @@ class ZenoraMusicPlaybackService {
         'music_list.php',
         queryParameters: <String, dynamic>{
           'room_id': roomNumber,
-          'limit': 200,
+          'limit': pageSize,
           if (beforeId > 0) 'before_id': beforeId,
         },
         options: Options(
@@ -386,8 +389,6 @@ class ZenoraMusicPlaybackService {
       );
 
       dynamic rawPayload = response.data;
-      // Some shared-host/proxy configurations return JSON with a text content
-      // type. Decode that valid JSON instead of treating it as an empty queue.
       if (rawPayload is String) {
         try {
           rawPayload = jsonDecode(rawPayload);
@@ -409,41 +410,87 @@ class ZenoraMusicPlaybackService {
         throw StateError('MUSIC_LIST_API_ERROR: $code');
       }
 
-      for (final value in payload['tracks'] as List) {
+      final rawTracks = payload['tracks'] as List;
+      var oldestScannedMessageId = 0;
+      var acceptedOnPage = 0;
+      for (final value in rawTracks) {
         if (value is! Map) continue;
         final row = Map<String, dynamic>.from(value);
+        final rawMessageId = int.tryParse(
+              (row['message_id'] ?? '').toString(),
+            ) ??
+            0;
+        if (rawMessageId > 0 &&
+            (oldestScannedMessageId == 0 ||
+                rawMessageId < oldestScannedMessageId)) {
+          oldestScannedMessageId = rawMessageId;
+        }
+
         final track = ZenoraMusicTrack.fromApi(
           row,
           client,
           fallbackRoomId: roomId,
         );
         final messageNumber = int.tryParse(track.messageId) ?? 0;
-        if (messageNumber <= 0 || track.downloadUrl.isEmpty) continue;
+        final hasLocalFile = (track.filePath ?? '').trim().isNotEmpty;
+        if (messageNumber <= 0 ||
+            (track.downloadUrl.isEmpty && !hasLocalFile)) {
+          continue;
+        }
         // Never allow a malformed response to contaminate another room's queue.
         if (track.roomId.isNotEmpty && track.roomId != roomId) continue;
         collected[track.messageId] = track;
+        acceptedOnPage++;
       }
 
+      // Publish every completed page. If a later page fails, users retain the
+      // tracks already fetched instead of seeing an empty queue.
+      _publishRoomQueue(roomId, collected.values, preserveExisting: true);
+      debugPrint(
+        'Zenora music catalog page $page: '
+        '${rawTracks.length} rows, $acceptedOnPage playable tracks, '
+        '${collected.length} catalog tracks.',
+      );
+
       final paginationRaw = payload['pagination'];
-      if (paginationRaw is! Map) {
-        throw StateError(
-          'MUSIC_LIST_PAGINATION_MISSING: server omitted pagination metadata.',
-        );
+      var hasMore = false;
+      var nextCursor = 0;
+      if (paginationRaw is Map) {
+        final pagination = Map<String, dynamic>.from(paginationRaw);
+        hasMore = _zenoraApiFlag(pagination['has_more']);
+        nextCursor =
+            int.tryParse((pagination['next_cursor'] ?? 0).toString()) ?? 0;
+      } else {
+        // Older deployed API copies may not include pagination metadata.
+        // Infer the next cursor from the oldest scanned row when a full page
+        // was returned; a short page is the end of the catalog.
+        hasMore = rawTracks.length >= pageSize;
+        nextCursor = oldestScannedMessageId;
       }
-      final pagination = Map<String, dynamic>.from(paginationRaw);
-      final hasMore = _zenoraApiFlag(pagination['has_more']);
+
       if (!hasMore) {
         reachedEnd = true;
         break;
       }
 
-      final nextCursor =
-          int.tryParse((pagination['next_cursor'] ?? 0).toString()) ?? 0;
-      if (nextCursor <= 0 || nextCursor == beforeId) {
+      // A malformed/legacy cursor must not stop paging while raw rows still
+      // provide a safe monotonically decreasing message ID.
+      if (nextCursor <= 0 ||
+          nextCursor == beforeId ||
+          seenCursors.contains(nextCursor) ||
+          (beforeId > 0 && nextCursor >= beforeId)) {
+        nextCursor = oldestScannedMessageId;
+      }
+      if (nextCursor <= 0 ||
+          nextCursor == beforeId ||
+          seenCursors.contains(nextCursor) ||
+          (beforeId > 0 && nextCursor >= beforeId)) {
         throw StateError(
-          'MUSIC_LIST_PAGINATION_INVALID: server returned an invalid cursor.',
+          'MUSIC_LIST_PAGINATION_INVALID: server returned no advancing cursor.',
         );
       }
+
+      seenCursors.add(nextCursor);
       beforeId = nextCursor;
     }
 
@@ -453,21 +500,30 @@ class ZenoraMusicPlaybackService {
       );
     }
 
-    final queue = collected.values.toList()
-      ..sort((a, b) {
-        final left = int.tryParse(a.messageId) ?? 0;
-        final right = int.tryParse(b.messageId) ?? 0;
-        return left.compareTo(right);
-      });
-
-    // Publish only after every page has been fetched successfully. A failed
-    // refresh therefore leaves the last known-good queue visible.
-    _roomQueues.replace(roomId, queue);
+    _roomQueueCatalogLoaded.add(roomId);
     final roomQueue = _roomQueues.tracksFor(roomId);
     if (_activeRoomId == roomId || currentTrackNotifier.value == null) {
       queueNotifier.value = roomQueue;
     }
+    debugPrint(
+      'Zenora music catalog loaded for room $roomId: ${roomQueue.length} tracks.',
+    );
     return roomQueue;
+  }
+
+  /// Registers a visible chat message in its conversation queue before playback.
+  /// This mirrors the web player, which discovers message cards independently
+  /// from the full server-side music catalog.
+  void registerMessageTrack(ZenoraMusicTrack track) {
+    final roomNumber = int.tryParse(track.roomId.trim()) ?? 0;
+    final messageNumber = int.tryParse(track.messageId.trim()) ?? 0;
+    final hasLocalFile = (track.filePath ?? '').trim().isNotEmpty;
+    if (roomNumber <= 0 ||
+        messageNumber <= 0 ||
+        (track.downloadUrl.trim().isEmpty && !hasLocalFile)) {
+      return;
+    }
+    _ensureTrackInQueue(track);
   }
 
   List<ZenoraMusicTrack> queueForRoom(String roomId) =>
@@ -476,26 +532,45 @@ class ZenoraMusicPlaybackService {
   ValueListenable<List<ZenoraMusicTrack>> queueListenableForRoom(String roomId) =>
       _roomQueues.listenableForRoom(roomId);
 
+  void _publishRoomQueue(
+    String roomId,
+    Iterable<ZenoraMusicTrack> incoming, {
+    bool preserveExisting = true,
+  }) {
+    final key = roomId.trim();
+    if (key.isEmpty) return;
+    final byId = <String, ZenoraMusicTrack>{};
+    if (preserveExisting) {
+      for (final track in _roomQueues.tracksFor(key)) {
+        if (track.id.isNotEmpty && track.roomId == key) {
+          byId[track.id] = track;
+        }
+      }
+    }
+    for (final track in incoming) {
+      if (track.id.isNotEmpty && track.roomId == key) {
+        byId[track.id] = track;
+      }
+    }
+
+    final queue = byId.values.toList()
+      ..sort((a, b) {
+        final left = int.tryParse(a.messageId) ?? 0;
+        final right = int.tryParse(b.messageId) ?? 0;
+        return left.compareTo(right);
+      });
+    _roomQueues.replace(key, queue);
+    if (_activeRoomId == key || currentTrackNotifier.value == null) {
+      queueNotifier.value = _roomQueues.tracksFor(key);
+    }
+  }
+
   void _ensureTrackInQueue(ZenoraMusicTrack track) {
-    final queue = List<ZenoraMusicTrack>.from(
-      _roomQueues.tracksFor(track.roomId),
+    _publishRoomQueue(
+      track.roomId,
+      <ZenoraMusicTrack>[track],
+      preserveExisting: true,
     );
-    final index = queue.indexWhere((item) => item.id == track.id);
-    if (index >= 0) {
-      queue[index] = track;
-    } else {
-      queue.add(track);
-    }
-    queue.sort((a, b) {
-      final left = int.tryParse(a.messageId) ?? 0;
-      final right = int.tryParse(b.messageId) ?? 0;
-      return left.compareTo(right);
-    });
-    _roomQueues.replace(track.roomId, queue);
-    if (_activeRoomId == track.roomId ||
-        currentTrackNotifier.value == null) {
-      queueNotifier.value = _roomQueues.tracksFor(track.roomId);
-    }
   }
 
   Future<void> setVolume(double value) async {
@@ -518,10 +593,25 @@ class ZenoraMusicPlaybackService {
       await _player.seek(Duration.zero);
       return;
     }
-    final queue = _roomQueues.tracksFor(track.roomId);
-    final index = queue.indexWhere((item) => item.id == track.id);
-    if (index > 0) await _playQueueItem(queue[index - 1]);
-    else await _player.seek(Duration.zero);
+
+    _ensureTrackInQueue(track);
+    var queue = _roomQueues.tracksFor(track.roomId);
+    var index = queue.indexWhere((item) => item.id == track.id);
+    if (index <= 0) {
+      try {
+        await loadRoomQueue(track.roomId, force: true);
+      } catch (error) {
+        debugPrint('Zenora previous-track queue refresh failed: $error');
+      }
+      queue = _roomQueues.tracksFor(track.roomId);
+      index = queue.indexWhere((item) => item.id == track.id);
+    }
+
+    if (index > 0) {
+      await _playQueueItem(queue[index - 1]);
+    } else {
+      await _player.seek(Duration.zero);
+    }
   }
 
   Future<void> nextTrack({bool automatic = false}) async {
@@ -534,9 +624,28 @@ class ZenoraMusicPlaybackService {
       return;
     }
 
-    final queue = _roomQueues.tracksFor(track.roomId);
-    if (queue.isEmpty) return;
-    final index = queue.indexWhere((item) => item.id == track.id);
+    _ensureTrackInQueue(track);
+    var queue = _roomQueues.tracksFor(track.roomId);
+    var index = queue.indexWhere((item) => item.id == track.id);
+
+    // Reaching the end of the in-memory snapshot is not proof that the
+    // conversation has no later songs. Refresh the server catalog before
+    // deciding that Next has nothing to play.
+    if (queue.isEmpty || index < 0 || index >= queue.length - 1) {
+      try {
+        await loadRoomQueue(track.roomId, force: true);
+      } catch (error) {
+        debugPrint('Zenora next-track queue refresh failed: $error');
+      }
+      queue = _roomQueues.tracksFor(track.roomId);
+      index = queue.indexWhere((item) => item.id == track.id);
+    }
+
+    if (queue.isEmpty || index < 0) {
+      if (automatic) await _player.pause();
+      return;
+    }
+
     var nextIndex = index + 1;
     if (_shuffleEnabled && queue.length > 1) {
       final candidates = List<int>.generate(queue.length, (i) => i)

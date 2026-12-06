@@ -108,6 +108,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
   void initState() {
     super.initState();
     _localFilePath = widget.filePath;
+    _playback.registerMessageTrack(_track);
     _playback.currentTrackNotifier.addListener(_handlePlaybackChanged);
     _positionSubscription = _playback.positionStream.listen((_) {
       if (mounted && _isCurrent) setState(() {});
@@ -132,6 +133,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
       _errorMessage = null;
       unawaited(_restoreCachedFile());
     }
+    _playback.registerMessageTrack(_track);
   }
 
   Future<void> _restoreCachedFile() async {
@@ -165,6 +167,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
         _localFilePath = cached;
         _errorMessage = null;
       });
+      _playback.registerMessageTrack(_track);
       widget.onDownloadTap(cached);
     } catch (error) {
       debugPrint('Zenora music cache restore failed: $error');
