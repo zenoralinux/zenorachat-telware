@@ -9,6 +9,8 @@ import 'package:hive/hive.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:mime/mime.dart';
+import 'package:uuid/uuid.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_forward_operation_id.dart';
 
 /// Session-aware HTTP client for the ZenoraChat PHP API.
 ///
@@ -1506,6 +1508,42 @@ class ZenoraApiClient {
       );
     }
     return payload;
+  }
+
+  /// Returns the same random operation ID until the entire logical
+  /// forwarding action is acknowledged and explicitly cleared by the caller.
+  Future<String> getOrCreateForwardOperationId({
+    required int sourceRoomId,
+    required int targetRoomId,
+    required List<int> messageIds,
+  }) async {
+    final storageKey = buildZenoraForwardOperationStorageKey(
+      sourceRoomId: sourceRoomId,
+      targetRoomId: targetRoomId,
+      messageIds: messageIds,
+    );
+    final existing = _sessionBox.get(storageKey);
+    if (existing != null && existing.trim().isNotEmpty) return existing;
+
+    final operationId = const Uuid().v4();
+    await _sessionBox.put(storageKey, operationId);
+    return operationId;
+  }
+
+  /// Clears a saved operation only after every request in the user's complete
+  /// forwarding action has succeeded. Failed/ambiguous requests keep their
+  /// keys so retrying the same selection safely replays server results.
+  Future<void> completeForwardOperation({
+    required int sourceRoomId,
+    required int targetRoomId,
+    required List<int> messageIds,
+  }) async {
+    final storageKey = buildZenoraForwardOperationStorageKey(
+      sourceRoomId: sourceRoomId,
+      targetRoomId: targetRoomId,
+      messageIds: messageIds,
+    );
+    await _sessionBox.delete(storageKey);
   }
 
   /// Forwards an existing message without uploading or re-sending its content.
