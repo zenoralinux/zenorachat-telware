@@ -411,12 +411,14 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                                           },
                                           onEdit: (_) {},
                                           onPin: _handlePinnedMessagePin,
-                                          onTapOverride: () {
-                                            final messageId = item.id;
-                                            if (messageId != null && messageId.isNotEmpty) {
-                                              Navigator.of(context).pop(messageId);
-                                            }
-                                          },
+                                          onTapOverride: selectedMessages.isEmpty
+                                              ? () {
+                                                  final messageId = item.id;
+                                                  if (messageId != null && messageId.isNotEmpty) {
+                                                    Navigator.of(context).pop(messageId);
+                                                  }
+                                                }
+                                              : null,
                                           onPress: selectedMessages.isEmpty
                                               ? null
                                               : () {},
