@@ -523,6 +523,30 @@ class ChattingController {
     }
   }
 
+  /// Loads destination search results through ChatRemoteRepository so the
+  /// existing UI never talks to the PHP API or the legacy Telware search API.
+  Future<({
+    List<ChatModel> chats,
+    List<ChatModel> rooms,
+    List<UserModel> users,
+  })> searchForwardDestinations({required String query}) async {
+    final currentUser = _ref.read(userProvider);
+    final currentUserId = currentUser?.id;
+    if (currentUser == null || currentUserId == null) {
+      return (
+        chats: <ChatModel>[],
+        rooms: <ChatModel>[],
+        users: <UserModel>[],
+      );
+    }
+    return _remoteRepository.searchForwardDestinations(
+      query: query,
+      currentUserId: currentUserId,
+      isAdmin: currentUser.isAdmin,
+      cachedChats: _ref.read(chatsViewModelProvider),
+    );
+  }
+
   Future<void> init() async {
     final chats = _localRepository.getChats(_ref.read(userProvider)!.id!);
     _ref.read(chatsViewModelProvider.notifier).setChats(chats);
