@@ -306,7 +306,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           ? result.forwardedCount.toString() + ' of ' +
               messages.length.toString() + ' messages were forwarded. '
           : '';
-      showToastMessage(partial + result.appError.toString());
+      showToastMessage(partial + result.appError.error);
       return;
     }
     showToastMessage(
