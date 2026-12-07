@@ -134,8 +134,9 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
     if (activeChatId.isEmpty || targetIds.isEmpty) return;
 
     final controller = ref.read(chattingControllerProvider);
-    var current = ref.read(chatProvider(activeChatId)) ?? widget.chatModel;
-    if (current == null) return;
+    final initialChat = ref.read(chatProvider(activeChatId)) ?? widget.chatModel;
+    if (initialChat == null) return;
+    var current = initialChat;
 
     if (current.messages.isEmpty) {
       await controller.loadOldMsgs(
