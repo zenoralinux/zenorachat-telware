@@ -72,6 +72,7 @@ class MessageTileWidget extends ConsumerWidget {
       required this.onEdit,
       required this.onLongPress,
       required this.onPress,
+      this.onTapOverride,
       required this.onPin,
       this.parentMessage,
       this.thread,
