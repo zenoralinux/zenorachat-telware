@@ -1725,6 +1725,65 @@ class ZenoraApiClient {
   }
 
 
+  /// Searches Zenora's account-scoped directory for forward destinations.
+  ///
+  /// This deliberately uses the authenticated PHP-cookie session and the
+  /// canonical search.php endpoint. It must not fall back to Telware's legacy
+  /// X-Session-Token search service.
+  Future<Map<String, dynamic>> searchDirectory({
+    required String query,
+    String scope = 'all',
+    int limit = 30,
+    int cursor = 0,
+  }) async {
+    final normalizedQuery = query.trim();
+    if (normalizedQuery.isEmpty) {
+      throw const ZenoraApiException('A search query is required.', 422);
+    }
+
+    const allowedScopes = <String>{
+      'all',
+      'chats',
+      'people',
+      'rooms',
+      'messages',
+      'media',
+      'links',
+      'files',
+      'music',
+      'voice',
+    };
+    if (!allowedScopes.contains(scope)) {
+      throw const ZenoraApiException('Unsupported search scope.', 422);
+    }
+
+    await _ensureCookiesLoaded();
+    final response = await dio.get(
+      'search.php',
+      queryParameters: <String, dynamic>{
+        'q': normalizedQuery,
+        'scope': scope,
+        'limit': limit.clamp(1, 30).toInt(),
+        'cursor': cursor < 0 ? 0 : cursor,
+      },
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'ZENORA_SEARCH_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+
+    final results = _asStringMap(payload['results']);
+    for (final key in const <String>['chats', 'users', 'rooms', 'messages']) {
+      if (results[key] is! List) results[key] = <dynamic>[];
+    }
+    payload['results'] = results;
+    return payload;
+  }
+
   /// Fetches the canonical pin list for a room from Zenora. This is the
   /// source of truth for both the active pin banner and the existing pin list.
   Future<Map<String, dynamic>> fetchPinnedMessages({required int roomId}) async {
