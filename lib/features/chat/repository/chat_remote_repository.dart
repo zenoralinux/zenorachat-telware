@@ -1016,7 +1016,8 @@ class ChatRemoteRepository {
         : (media['attachments'] is List ? media['attachments'] as List : const <dynamic>[]);
     final mediaItems = rawMediaItems.map((value) {
       final item = _asMap(value);
-      final itemKind = normalizeZenoraMediaKind(<String, dynamic>{
+      final itemAudio = _asMap(item['audio']);
+      final itemKind = normalizeZenoraMediaItemKind(<String, dynamic>{
         'media_kind': item['media_kind'] ?? item['kind'] ?? item['upload_media_kind'],
         'mime': item['mime'],
         'original_name': item['original_name'] ?? item['fileName'],
@@ -1024,19 +1025,22 @@ class ChatRemoteRepository {
       final storedName = _firstNonEmpty(<dynamic>[
         item['stored_name'],
         item['storedName'],
+        row['stored_name'],
       ]);
-      final itemFileUrl = client.resolvePublicUrl(item['file_url'] ?? item['fileUrl']);
+      final itemFileUrl = client.resolvePublicUrl(item['file_url'] ?? item['fileUrl'] ?? row['file_url']);
       final itemThumbnailUrl = client.resolvePublicUrl(_firstNonEmpty(<dynamic>[
         item['message_thumbnail_url'],
         item['thumbnail_url'],
         item['preview_url'],
         item['legacy_thumbnail_url'],
+        row['message_thumbnail_url'],
+        row['thumbnail_url'],
       ]));
       final chatListThumbnailUrl = client.resolvePublicUrl(_firstNonEmpty(<dynamic>[
         item['chat_list_thumbnail_url'],
         item['chat_thumbnail_url'],
       ]));
-      final artworkUrl = client.resolvePublicUrl(item['artwork_url'] ?? item['artworkUrl']);
+      final artworkUrl = client.resolvePublicUrl(item['artwork_url'] ?? item['artworkUrl'] ?? row['artwork_url']);
       return <String, dynamic>{
         'uploadId': _asInt(item['upload_id'] ?? item['uploadId']),
         'fileName': (item['original_name'] ?? item['fileName'] ?? 'Media').toString(),
@@ -1055,9 +1059,9 @@ class ChatRemoteRepository {
             ? client.mediaDownloadUrl(storedName)
             : client.mediaDownloadUrlFromPublicUrl(itemFileUrl),
         'artworkUrl': artworkUrl,
-        'audioTitle': (item['audio_title'] ?? item['audio']?['title'] ?? '').toString(),
-        'audioArtist': (item['audio_artist'] ?? item['audio']?['artist'] ?? '').toString(),
-        'audioAlbum': (item['audio_album'] ?? item['audio']?['album'] ?? '').toString(),
+        'audioTitle': (item['audio_title'] ?? itemAudio['title'] ?? '').toString(),
+        'audioArtist': (item['audio_artist'] ?? itemAudio['artist'] ?? '').toString(),
+        'audioAlbum': (item['audio_album'] ?? itemAudio['album'] ?? '').toString(),
         'filePath': '',
       };
     }).toList();
