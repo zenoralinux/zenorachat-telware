@@ -1371,7 +1371,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     if (content is AudioContent) {
       return content.artworkUrl;
     }
-    if (content is GIFContent || content is StickerContent) {
+    if (content is GIFContent) {
+      return content.mediaUrl;
+    }
+    if (content is StickerContent) {
       return content.mediaUrl;
     }
     return null;
