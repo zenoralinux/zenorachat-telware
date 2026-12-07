@@ -455,27 +455,38 @@ class ChatsViewModel extends _$ChatsViewModel {
     _moveChatToFront(chatIndex, chat);
   }
 
-  bool pinMessage(String msgId, String chatId) {
+  /// Applies the server-confirmed pin state. Unlike the legacy toggle this
+  /// operation is idempotent and safe when mutation events are replayed.
+  bool setMessagePinnedState(String msgId, String chatId, bool isPinned) {
     final chatIndex = getChatIndex(chatId);
     final chat = chatIndex >= 0 ? state[chatIndex] : null;
-
     if (chat == null) return false;
-    final msgIndex = chat.messages.indexWhere((msg) => msg.id == msgId);
+    final msgIndex = chat.messages.indexWhere(
+      (msg) => msg.id == msgId || msg.localId == msgId,
+    );
+    if (msgIndex < 0) return false;
+    if (chat.messages[msgIndex].isPinned == isPinned) return true;
+    chat.messages[msgIndex] = chat.messages[msgIndex].copyWith(isPinned: isPinned);
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(),
+      ...state.sublist(chatIndex + 1),
+    ];
+    return true;
+  }
 
-    if (msgIndex != -1) {
-      final newMsg = chat.messages[msgIndex]
-          .copyWith(isPinned: !(chat.messages[msgIndex].isPinned));
-      chat.messages[msgIndex] = newMsg;
-
-      state = [
-        ...state.sublist(0, chatIndex),
-        chat.copyWith(),
-        ...state.sublist(chatIndex + 1),
-      ];
-      return newMsg.isPinned;
-    }
-
-    return false;
+  /// Legacy compatibility wrapper. New Zenora pin writes must use the
+  /// server-confirmed setMessagePinnedState method instead of toggling.
+  bool pinMessage(String msgId, String chatId) {
+    final chat = getChatById(chatId);
+    final message = chat?.messages.firstWhere(
+      (item) => item.id == msgId,
+      orElse: () => chat.messages.first,
+    );
+    if (message == null || message.id != msgId) return false;
+    final nextState = !message.isPinned;
+    setMessagePinnedState(msgId, chatId, nextState);
+    return nextState;
   }
 
   void deleteMessage(String msgId, String chatId) {
