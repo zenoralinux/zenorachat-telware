@@ -36,6 +36,7 @@ class ChatMessagesList extends ConsumerStatefulWidget {
     this.showExtention = true,
     this.chat,
     this.alwaysShow=false,
+    this.messageAnchorKeys,
   });
 
   final ScrollController scrollController;
@@ -55,6 +56,7 @@ class ChatMessagesList extends ConsumerStatefulWidget {
   final bool showExtention;
   final ChatModel? chat;
   final bool alwaysShow;
+  final Map<String, GlobalKey>? messageAnchorKeys;
 
   @override
   ConsumerState<ConsumerStatefulWidget> createState() =>
@@ -104,8 +106,10 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                   item.senderId != currentUserId;
 
               final messageTile = MessageTileWidget(
-                key: ValueKey(
-                    '${MessageKeys.messagePrefix}${item.localId.isNotEmpty ? item.localId : (item.id ?? index.toString())}'),
+                key: widget.messageAnchorKeys?[item.id ?? item.localId] ??
+                    ValueKey(
+                      '${MessageKeys.messagePrefix}${item.localId.isNotEmpty ? item.localId : (item.id ?? index.toString())}',
+                    ),
                 messageModel: item,
                 chatId: widget.chatId ?? '',
                 isSentByMe: item.senderId == currentUserId,
