@@ -644,6 +644,7 @@ class ChatRemoteRepository {
     int count = 20,
     String pageMsgId = '',
     int? afterMessageId,
+    int? aroundMessageId,
     required String encryptionKey,
     required String initializationVector,
     required ChatType chatType,
@@ -661,7 +662,12 @@ class ChatRemoteRepository {
       if (afterMessageId != null && afterMessageId < 0) {
         throw const ZenoraApiException('Invalid newer-history cursor.', 422);
       }
-      if (beforeMessageId != null && afterMessageId != null) {
+      final cursorCount = <int?>[
+        beforeMessageId,
+        afterMessageId,
+        aroundMessageId,
+      ].where((value) => value != null).length;
+      if (cursorCount > 1 || (aroundMessageId != null && aroundMessageId <= 0)) {
         throw const ZenoraApiException('History cursors cannot be combined.', 422);
       }
 
@@ -671,6 +677,7 @@ class ChatRemoteRepository {
         limit: count,
         beforeMessageId: beforeMessageId,
         afterMessageId: afterMessageId,
+        aroundMessageId: aroundMessageId,
       );
       final rows = payload['messages'] as List<dynamic>;
       final senderUsers = <String, UserModel>{};
@@ -925,6 +932,234 @@ class ChatRemoteRepository {
         oldestMessageId: null,
       );
     }
+  }
+
+
+  /// Loads the authoritative pin list and maps each row into Telware's
+  /// existing message model so the existing widgets can render it unchanged.
+  Future<({
+    AppError? appError,
+    List<MessageModel> messages,
+    List<Map<String, dynamic>> items,
+    bool canManagePins,
+  })> loadPinnedMessages({required String chatId}) async {
+    try {
+      final roomId = int.tryParse(chatId);
+      if (roomId == null || roomId <= 0) {
+        throw const ZenoraApiException('Invalid Zenora conversation identifier.', 422);
+      }
+      final client = ZenoraApiClient.instance;
+      final payload = await client.fetchPinnedMessages(roomId: roomId);
+      final rawItems = payload['pinned_messages'] as List<dynamic>;
+      final items = <Map<String, dynamic>>[];
+      final messages = <MessageModel>[];
+      for (final value in rawItems) {
+        final row = _asMap(value);
+        final id = _asInt(row['message_id']);
+        if (id <= 0) continue;
+        items.add(row);
+        messages.add(_messageFromPinnedRow(row, client));
+      }
+      return (
+        appError: null,
+        messages: messages,
+        items: items,
+        canManagePins: payload['can_manage_pins'] == true,
+      );
+    } on ZenoraApiException catch (error) {
+      return (
+        appError: AppError(error.message, code: error.statusCode ?? 500),
+        messages: <MessageModel>[],
+        items: <Map<String, dynamic>>[],
+        canManagePins: false,
+      );
+    } on DioException catch (error) {
+      return (
+        appError: AppError('Failed to fetch pinned messages.', code: error.response?.statusCode ?? 500),
+        messages: <MessageModel>[],
+        items: <Map<String, dynamic>>[],
+        canManagePins: false,
+      );
+    } catch (error, stackTrace) {
+      debugPrint('Zenora pinned-message mapping failed: $error');
+      debugPrint(stackTrace.toString());
+      return (
+        appError: AppError('Failed to map pinned messages.', code: 500),
+        messages: <MessageModel>[],
+        items: <Map<String, dynamic>>[],
+        canManagePins: false,
+      );
+    }
+  }
+
+  MessageModel _messageFromPinnedRow(
+    Map<String, dynamic> row,
+    ZenoraApiClient client,
+  ) {
+    final messageId = _asInt(row['message_id']);
+    final senderId = _asInt(row['user_id']).toString();
+    final body = (row['body'] ?? '').toString();
+    final rawName = (row['original_name'] ?? '').toString();
+    final fileUrl = client.resolvePublicUrl(row['file_url']);
+    final thumbnailUrl = client.resolvePublicUrl(row['thumbnail_url']);
+    final downloadUrl = client.mediaDownloadUrl(row['stored_name']);
+    final kind = (row['media_kind'] ?? 'text').toString().toLowerCase();
+    final duration = _asDurationSeconds(row['duration']);
+    late final MessageContentType contentType;
+    late final MessageContent content;
+
+    switch (kind) {
+      case 'photo':
+      case 'image':
+      case 'album':
+        contentType = MessageContentType.image;
+        content = ImageContent(
+          mediaUrl: fileUrl.isEmpty ? null : fileUrl,
+          thumbnailUrl: thumbnailUrl.isEmpty ? null : thumbnailUrl,
+          downloadUrl: downloadUrl.isEmpty ? null : downloadUrl,
+          fileName: rawName.isEmpty ? 'Photo' : rawName,
+          caption: body,
+          mime: (row['mime'] ?? 'image/jpeg').toString(),
+          sizeBytes: _asInt(row['size_bytes']),
+          uploadId: _asInt(row['upload_id']),
+        );
+        break;
+      case 'video':
+      case 'video_note':
+        contentType = MessageContentType.video;
+        content = VideoContent(
+          mediaUrl: fileUrl.isEmpty ? null : fileUrl,
+          thumbnailUrl: thumbnailUrl.isEmpty ? null : thumbnailUrl,
+          downloadUrl: downloadUrl.isEmpty ? null : downloadUrl,
+          fileName: rawName.isEmpty ? 'video.mp4' : rawName,
+          duration: duration > 0 ? duration : null,
+          isVideoNote: kind == 'video_note',
+          caption: body,
+          mime: (row['mime'] ?? 'video/mp4').toString(),
+          sizeBytes: _asInt(row['size_bytes']),
+          uploadId: _asInt(row['upload_id']),
+          storedName: (row['stored_name'] ?? '').toString(),
+        );
+        break;
+      case 'voice':
+      case 'music':
+      case 'audio':
+        contentType = MessageContentType.audio;
+        final artworkUrl = client.resolvePublicUrl(row['artwork_url']);
+        content = AudioContent(
+          mediaUrl: fileUrl.isEmpty ? null : fileUrl,
+          downloadUrl: downloadUrl.isEmpty ? null : downloadUrl,
+          fileName: rawName.isEmpty ? (kind == 'music' ? 'music.audio' : 'voice.audio') : rawName,
+          duration: duration > 0 ? duration : null,
+          isMusic: kind == 'music',
+          title: (row['audio_title'] ?? '').toString(),
+          artist: (row['audio_artist'] ?? '').toString(),
+          artworkUrl: artworkUrl.isEmpty ? null : artworkUrl,
+          mime: (row['mime'] ?? 'audio/mpeg').toString(),
+          sizeBytes: _asInt(row['size_bytes']),
+          uploadId: _asInt(row['upload_id']),
+          storedName: (row['stored_name'] ?? '').toString(),
+        );
+        break;
+      case 'document':
+      case 'file':
+        contentType = MessageContentType.file;
+        content = DocumentContent(
+          mediaUrl: fileUrl.isEmpty ? null : fileUrl,
+          fileName: rawName.isEmpty ? 'Document' : rawName,
+        );
+        break;
+      case 'gif':
+        contentType = MessageContentType.GIF;
+        content = GIFContent(
+          mediaUrl: fileUrl.isEmpty ? null : fileUrl,
+          fileName: rawName.isEmpty ? 'GIF' : rawName,
+        );
+        break;
+      case 'sticker':
+        contentType = MessageContentType.sticker;
+        content = StickerContent(
+          mediaUrl: fileUrl.isEmpty ? null : fileUrl,
+          fileName: rawName.isEmpty ? body : rawName,
+        );
+        break;
+      default:
+        contentType = MessageContentType.text;
+        content = TextContent(body);
+    }
+
+    return MessageModel(
+      id: messageId.toString(),
+      senderId: senderId,
+      messageType: MessageType.normal,
+      messageContentType: contentType,
+      content: content,
+      timestamp: _asDate(row['created_at']) ?? DateTime.now(),
+      userStates: <String, MessageState>{},
+      parentMessage: _asInt(row['reply_to_id']) > 0
+          ? _asInt(row['reply_to_id']).toString()
+          : null,
+      isPinned: true,
+    );
+  }
+
+  Future<Map<String, dynamic>> fetchMessagePinContext({
+    required String messageId,
+  }) async {
+    final id = int.tryParse(messageId);
+    if (id == null || id <= 0) {
+      throw const ZenoraApiException('Invalid message identifier.', 422);
+    }
+    return ZenoraApiClient.instance.fetchMessagePinContext(messageId: id);
+  }
+
+  Future<Map<String, dynamic>> pinMessage({
+    required String messageId,
+    required String scope,
+    bool notifyMembers = true,
+  }) async {
+    final id = int.tryParse(messageId);
+    if (id == null || id <= 0) {
+      throw const ZenoraApiException('Message is not synchronized with Zenora yet.', 422);
+    }
+    final context = await ZenoraApiClient.instance.fetchMessagePinContext(messageId: id);
+    if (context['can_pin'] != true ||
+        !(context['allowed_scopes'] is List) ||
+        !(context['allowed_scopes'] as List).contains(scope)) {
+      throw const ZenoraApiException('You do not have permission to pin this message.', 403);
+    }
+    return ZenoraApiClient.instance.pinMessage(
+      messageId: id,
+      scope: scope,
+      notifyMembers: notifyMembers,
+    );
+  }
+
+  Future<Map<String, dynamic>> unpinMessage({
+    required int pinId,
+    required String chatId,
+  }) async {
+    final roomId = int.tryParse(chatId);
+    if (roomId == null || roomId <= 0) {
+      throw const ZenoraApiException('Invalid Zenora conversation identifier.', 422);
+    }
+    return ZenoraApiClient.instance.unpinMessage(pinId: pinId, roomId: roomId);
+  }
+
+  Future<Map<String, dynamic>> fetchMessageMutationEvents({
+    required String chatId,
+    int afterEventId = 0,
+    int limit = 50,
+  }) async {
+    final roomId = int.tryParse(chatId);
+    if (roomId == null || roomId <= 0) {
+      throw const ZenoraApiException('Invalid Zenora conversation identifier.', 422);
+    }
+    return ZenoraApiClient.instance.fetchMessageMutationEvents(
+      roomId: roomId,
+      afterEventId: afterEventId,
+      limit: limit,
+    );
   }
 
   Future<({AppError? appError, Map<String, dynamic>? message})> sendTextMessage({
