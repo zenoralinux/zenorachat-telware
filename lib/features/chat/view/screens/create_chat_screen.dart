@@ -294,7 +294,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
             child: FutureBuilder<List<UserModel>>(
               future: _usersFuture,
               builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
+                if (snapshot.connectionState == ConnectionState.waiting && !_isForwarding) {
                   return const Center(
                     child:
                         CircularProgressIndicator(), // Show a loading indicator while data is loading
