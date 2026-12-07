@@ -176,7 +176,8 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
 
               return (item.parentMessage == null ||
                       widget.chat?.type != ChatType.channel ||
-                      widget.alwaysShow == true)
+                      widget.alwaysShow == true ||
+                      item.id == widget.highlightedMessageId)
                   ? Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       mainAxisAlignment: item.senderId == currentUserId
