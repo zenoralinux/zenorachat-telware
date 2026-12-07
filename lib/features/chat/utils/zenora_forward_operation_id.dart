@@ -23,5 +23,5 @@ String buildZenoraForwardOperationId({
 
   final operationPayload =
       'zenorachat-forward-v1:$sourceRoomId:$targetRoomId:${normalizedIds.join(",")}';
-  return const Uuid().v5(Uuid.NAMESPACE_URL, operationPayload);
+  return const Uuid().v5(Namespace.url.value, operationPayload);
 }
