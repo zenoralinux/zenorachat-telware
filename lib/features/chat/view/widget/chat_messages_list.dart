@@ -36,6 +36,8 @@ class ChatMessagesList extends ConsumerStatefulWidget {
     this.showExtention = true,
     this.chat,
     this.alwaysShow=false,
+    this.messageKeys,
+    this.highlightedMessageId,
   });
 
   final ScrollController scrollController;
@@ -55,6 +57,8 @@ class ChatMessagesList extends ConsumerStatefulWidget {
   final bool showExtention;
   final ChatModel? chat;
   final bool alwaysShow;
+  final Map<String, GlobalKey>? messageKeys;
+  final String? highlightedMessageId;
 
   @override
   ConsumerState<ConsumerStatefulWidget> createState() =>
@@ -135,10 +139,38 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                 chat: widget.chat,
               );
 
+              final messageId = item.id;
+              final targetKey = messageId == null || messageId.isEmpty
+                  ? null
+                  : widget.messageKeys?.putIfAbsent(
+                      messageId,
+                      () => GlobalKey(),
+                    );
+              final isHighlighted =
+                  messageId != null && messageId == widget.highlightedMessageId;
+              Widget displayTile = isHighlighted
+                  ? DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.amber.withOpacity(0.18),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(3),
+                        child: messageTile,
+                      ),
+                    )
+                  : messageTile;
+              if (targetKey != null) {
+                displayTile = KeyedSubtree(
+                  key: targetKey,
+                  child: displayTile,
+                );
+              }
+
               if (isSystemMessage) {
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4.0),
-                  child: Center(child: messageTile),
+                  child: Center(child: displayTile),
                 );
               }
 
@@ -180,7 +212,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                             userId: item.senderId,
                             size: 34,
                           ),
-                        messageTile,
+                        displayTile,
                       ],
                     )
                   : const SizedBox();
