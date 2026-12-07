@@ -295,12 +295,13 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     _isForwardingMessages = false;
     if (!mounted) return;
 
-    if (result.appError != null) {
+    final forwardingError = result.appError;
+    if (forwardingError != null) {
       final partial = result.forwardedCount > 0
           ? result.forwardedCount.toString() + ' of ' +
               messages.length.toString() + ' messages were forwarded. '
           : '';
-      showToastMessage(partial + result.appError.error);
+      showToastMessage(partial + forwardingError.error);
       return;
     }
     showToastMessage(
