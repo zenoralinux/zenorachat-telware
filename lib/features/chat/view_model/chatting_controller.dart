@@ -66,6 +66,8 @@ class ChattingController {
   Timer? _roomsRefreshTimer;
   final Set<String> _historyFetchInProgress = <String>{};
   final Set<String> _textSendInProgress = <String>{};
+  final Map<String, int> _pinMutationEventCursors = <String, int>{};
+  final Set<String> _pinMutationSyncInProgress = <String>{};
   final Set<String> _videoNoteSendInProgress = <String>{};
   final Set<String> _videoSendInProgress = <String>{};
   final Set<String> _voiceSendInProgress = <String>{};
@@ -636,6 +638,7 @@ class ChattingController {
     int count = 50,
     required String pageMsgId,
     int? afterMessageId,
+    int? aroundMessageId,
   }) async {
     if (pageMsgId == ChatModel.noMoreHistoryCursor) return;
     if (!_historyFetchInProgress.add(chatId)) return;
@@ -655,6 +658,7 @@ class ChattingController {
         isFiltered: chat.isFiltered,
         pageMsgId: pageMsgId,
         afterMessageId: afterMessageId,
+        aroundMessageId: aroundMessageId,
       );
 
       if (response.appError != null) {
@@ -674,7 +678,11 @@ class ChattingController {
           _ref.read(userProvider)!.id!,
         );
       }
-      if (afterMessageId != null) {
+      if (aroundMessageId != null) {
+        // Focused history loads are merged into the existing chat cache without
+        // moving the live-message cursor or marking the whole room read.
+        viewModel.addNewMsgs(chatId, response.messages);
+      } else if (afterMessageId != null) {
         viewModel.addNewMsgs(chatId, response.messages);
         var lastSyncedId = _lastSyncedMessageIds[chatId] ?? afterMessageId;
         for (final message in response.messages) {
@@ -708,7 +716,8 @@ class ChattingController {
 
       // Mark the active room read up to the latest known room message,
       // including a latest media item not present in the basic_text response.
-      if (afterMessageId != null || pageMsgId.trim().isEmpty) {
+      if (aroundMessageId == null &&
+          (afterMessageId != null || pageMsgId.trim().isEmpty)) {
         var newestMessageId = chat.lastMessageId;
         for (final message in response.messages) {
           final id = int.tryParse(message.id ?? '') ?? 0;
@@ -879,25 +888,160 @@ class ChattingController {
     //     _ref.read(chatsViewModelProvider), _ref.read(userProvider)!.id!);
   }
 
-  void pinMessageClient(String msgId, String chatId) {
-    final isToPin =
-        _ref.read(chatsViewModelProvider.notifier).pinMessage(msgId, chatId);
-    _eventHandler.addEvent(
-      PinMessageEvent(
-        {
-          'chatId': chatId,
-          'messageId': msgId,
-        },
-        msgId: msgId,
-        chatId: chatId,
-        isToPin: isToPin,
-        onEventComplete: (Map<String, dynamic> res) {},
-      ),
-    );
+  /// Loads the authoritative pin collection and applies explicit server state
+  /// to messages already present in the local conversation cache.
+  Future<List<MessageModel>> loadPinnedMessages(String chatId) async {
+    final result = await _remoteRepository.loadPinnedMessages(chatId: chatId);
+    if (result.appError != null) {
+      debugPrint('Zenora pinned-message refresh failed: ${result.appError}');
+      return <MessageModel>[];
+    }
+    final pinnedIds = result.items
+        .map((item) => (item['message_id'] ?? '').toString())
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    final notifier = _ref.read(chatsViewModelProvider.notifier);
+    final chat = notifier.getChatById(chatId);
+    if (chat != null) {
+      for (final message in List<MessageModel>.from(chat.messages)) {
+        final id = message.id;
+        if (id == null || id.isEmpty) continue;
+        notifier.setMessagePinnedState(id, chatId, pinnedIds.contains(id));
+      }
+      await _persistCurrentZenoraChats();
+    }
+    return result.messages;
   }
 
+  /// Uses Zenora's pin context and permission model before each mutation.
+  /// A DM menu toggles the shared scope when present, otherwise the personal
+  /// scope; a fresh DM pin defaults to both participants as in the web client.
+  Future<bool> toggleMessagePin(String messageId, String chatId) async {
+    final context = await _remoteRepository.fetchMessagePinContext(
+      messageId: messageId,
+    );
+    if (context['can_pin'] != true) {
+      throw const ZenoraApiException('You do not have permission to pin this message.', 403);
+    }
+    final kind = (context['room_type'] ?? '').toString();
+    final pins = context['pins'] is List
+        ? (context['pins'] as List).map((value) {
+            if (value is Map<String, dynamic>) return value;
+            if (value is Map) return value.map((key, item) => MapEntry(key.toString(), item));
+            return <String, dynamic>{};
+          }).toList()
+        : <Map<String, dynamic>>[];
+    final preferredExisting = kind == 'dm'
+        ? pins.where((pin) => pin['scope'] == 'shared').toList()
+        : pins;
+    if (preferredExisting.isNotEmpty) {
+      final pinId = int.tryParse((preferredExisting.first['pin_id'] ?? '').toString()) ?? 0;
+      if (pinId <= 0) throw const ZenoraApiException('Invalid pin identifier.', 502);
+      await _remoteRepository.unpinMessage(pinId: pinId, chatId: chatId);
+      _ref.read(chatsViewModelProvider.notifier)
+          .setMessagePinnedState(messageId, chatId, false);
+      await _persistCurrentZenoraChats();
+      return false;
+    }
+
+    final scopes = context['allowed_scopes'] is List
+        ? (context['allowed_scopes'] as List).map((value) => value.toString()).toSet()
+        : <String>{};
+    final scope = kind == 'dm'
+        ? (scopes.contains('both') ? 'both' : 'me')
+        : kind == 'saved'
+            ? 'me'
+            : 'shared';
+    if (!scopes.contains(scope)) {
+      throw const ZenoraApiException('Pin scope is not available for this conversation.', 403);
+    }
+    await _remoteRepository.pinMessage(
+      messageId: messageId,
+      scope: scope,
+      notifyMembers: kind == 'group',
+    );
+    _ref.read(chatsViewModelProvider.notifier)
+        .setMessagePinnedState(messageId, chatId, true);
+    await _persistCurrentZenoraChats();
+    return true;
+  }
+
+  Future<bool> unpinAllMessages(String chatId) async {
+    final result = await _remoteRepository.loadPinnedMessages(chatId: chatId);
+    if (result.appError != null) {
+      throw ZenoraApiException(result.appError.toString(), result.appError.code);
+    }
+    var removed = true;
+    for (final item in result.items) {
+      final pinId = int.tryParse((item['pin_id'] ?? '').toString()) ?? 0;
+      if (pinId <= 0) continue;
+      try {
+        await _remoteRepository.unpinMessage(pinId: pinId, chatId: chatId);
+      } catch (error) {
+        removed = false;
+        debugPrint('Zenora unpin-all item failed: $error');
+      }
+    }
+    if (removed) {
+      final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+      if (chat != null) {
+        for (final message in List<MessageModel>.from(chat.messages)) {
+          if (message.id != null) {
+            _ref.read(chatsViewModelProvider.notifier)
+                .setMessagePinnedState(message.id!, chatId, false);
+          }
+        }
+        await _persistCurrentZenoraChats();
+      }
+    }
+    return removed;
+  }
+
+  /// Processes cross-client mutation events using the server cursor. Re-fetching
+  /// the pin list after a pin event makes Web and Android converge on the same
+  /// list without interpreting event replay as a state toggle.
+  Future<void> syncMessageMutationEvents(String chatId) async {
+    if (USE_MOCK_DATA || !_pinMutationSyncInProgress.add(chatId)) return;
+    try {
+      final afterId = _pinMutationEventCursors[chatId] ?? 0;
+      final payload = await _remoteRepository.fetchMessageMutationEvents(
+        chatId: chatId,
+        afterEventId: afterId,
+        limit: 50,
+      );
+      final events = payload['events'] as List<dynamic>;
+      final nextCursor = int.tryParse((payload['next_after_event_id'] ?? afterId).toString()) ?? afterId;
+      _pinMutationEventCursors[chatId] = nextCursor;
+      final hasPinChanges = events.any((value) {
+        if (value is! Map) return false;
+        final type = (value['event_type'] ?? '').toString();
+        return type == 'message.pinned' ||
+            type == 'message.unpinned' ||
+            type == 'message.pinned_for_me' ||
+            type == 'message.unpinned_for_me';
+      });
+      if (hasPinChanges) {
+        await loadPinnedMessages(chatId);
+      }
+    } catch (error) {
+      debugPrint('Zenora pin event sync deferred for $chatId: $error');
+    } finally {
+      _pinMutationSyncInProgress.remove(chatId);
+    }
+  }
+
+  @Deprecated('Use toggleMessagePin; pin changes must be confirmed by Zenora.')
+  void pinMessageClient(String msgId, String chatId) {
+    unawaited(toggleMessagePin(msgId, chatId).catchError((error) {
+      debugPrint('Zenora message pin failed: $error');
+      return false;
+    }));
+  }
+
+  @Deprecated('Use explicit server pin state instead of toggling.')
   void pinMessageServer(String msgId, String chatId) {
-    _ref.read(chatsViewModelProvider.notifier).pinMessage(msgId, chatId);
+    // Deliberately no-op: legacy Socket.IO pin events are not authoritative
+    // for the PHP-backed message pin model.
   }
 
   // delete a message
