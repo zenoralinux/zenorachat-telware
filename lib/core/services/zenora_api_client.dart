@@ -162,7 +162,7 @@ class ZenoraApiClient {
         .trim();
     final safeName = RegExp(r'^[A-Za-z0-9_-][A-Za-z0-9._-]{0,179}');
     final safeMatch = safeName.matchAsPrefix(filename);
-    final hashedName = RegExp(r'^[a-fA-F0-9]{32}(?:\\.[A-Za-z0-9]{1,10})?');
+    final hashedName = RegExp(r'^[a-fA-F0-9]{32}');
     final hashedMatch = hashedName.matchAsPrefix(filename);
     final isSafeName = safeMatch != null && safeMatch.group(0) == filename;
     final isHashedName = hashedMatch != null && hashedMatch.group(0) == filename;
