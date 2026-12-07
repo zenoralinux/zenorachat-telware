@@ -104,24 +104,49 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (widget.forwardedMessages != null) {
-        unawaited(_sendForwardedMessages());
-      }
-      final roomId = widget.chatModel?.id ?? widget.chatId;
-      if (roomId.isNotEmpty) {
-        final controller = ref.read(chattingControllerProvider);
-        // Initial history loading happens in the existing conversation view.
-        unawaited(controller.loadOldMsgs(chatId: roomId, pageMsgId: '').whenComplete(() {
-          if (mounted) _startChatMessagePolling(roomId);
-        }));
-        unawaited(_refreshPinnedMessages(roomId));
-        _startPinnedMessagesPolling(roomId);
-      }
+      unawaited(_initializeChatAndForwarding());
     });
     _chosenAnimation = utils.getRandomLottieAnimation();
     // Initialize the AudioRecorderService
     _audioRecorderService = AudioRecorderService(updateUI: setState);
   }
+
+  Future<void> _initializeChatAndForwarding() async {
+    final controller = ref.read(chattingControllerProvider);
+    var roomId = widget.chatModel?.id ?? widget.chatId;
+
+    // Load the existing destination history before forwarding. This prevents
+    // the initial history lock from swallowing the immediate post-forward sync.
+    if (roomId.isNotEmpty) {
+      try {
+        await controller.loadOldMsgs(chatId: roomId, pageMsgId: '');
+      } catch (error, stackTrace) {
+        debugPrint('Initial Zenora chat history load failed: $error');
+        debugPrint(stackTrace.toString());
+      }
+    }
+
+    if (_isForwardingSelection) {
+      await _sendForwardedMessages();
+      // A new DM receives its Zenora room ID during the forward operation.
+      roomId = widget.chatModel?.id ?? widget.chatId;
+    }
+
+    if (!mounted || roomId.isEmpty) return;
+    try {
+      await controller.syncNewMessages(chatId: roomId);
+    } catch (error, stackTrace) {
+      debugPrint('Post-forward Zenora message sync deferred: $error');
+      debugPrint(stackTrace.toString());
+    }
+    if (!mounted) return;
+    _startChatMessagePolling(roomId);
+    unawaited(_refreshPinnedMessages(roomId));
+    _startPinnedMessagesPolling(roomId);
+  }
+
+  bool get _isForwardingSelection =>
+      widget.forwardedMessages?.isNotEmpty == true;
 
   void _startChatMessagePolling(String roomId) {
     _messageSyncTimer?.cancel();
