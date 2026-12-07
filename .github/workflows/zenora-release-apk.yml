@@ -27,6 +27,7 @@ on:
       - feat/zenora-telware-system-messages-group-avatars-20261207
       - fix/zenora-telware-message-pins-api-parity-20261207
       - feat/zenora-telware-pinned-media-scope-parity-20261207
+      - release/zenora-telware-pinned-media-scope-parity-20261207
   workflow_dispatch:
 
 permissions:
