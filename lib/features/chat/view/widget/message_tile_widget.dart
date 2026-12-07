@@ -132,7 +132,7 @@ class MessageTileWidget extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final text = messageModel.content?.toJson()['text'] ?? "";
+    String text = (messageModel.content?.toJson()['text'] ?? '').toString();
     final isSystemMessage = messageModel.isAnnouncement ||
         messageModel.messageType == MessageType.announcement;
     if (isSystemMessage) {
