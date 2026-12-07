@@ -90,6 +90,11 @@ class ZenoraPinnedMessagePreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final content = message.content;
     final thumbnail = _thumbnailUrl(content);
+    final imageCacheDimension = (thumbnailSize *
+            MediaQuery.of(context).devicePixelRatio)
+        .round()
+        .clamp(64, 256)
+        .toInt();
     final isVideoNote = content is VideoContent && content.isVideoNote;
 
     return Row(
@@ -110,6 +115,9 @@ class ZenoraPinnedMessagePreview extends StatelessWidget {
                       : Image.network(
                           thumbnail,
                           fit: BoxFit.cover,
+                          cacheWidth: imageCacheDimension,
+                          cacheHeight: imageCacheDimension,
+                          gaplessPlayback: true,
                           errorBuilder: (_, __, ___) => Icon(
                             _fallbackIcon(content),
                             size: 23,
