@@ -1301,23 +1301,85 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     }
   }
 
-  void _onPin(MessageModel message) {
+  Future<void> _onPin(MessageModel message) async {
     final messageId = message.id ?? '';
     final roomId = chatModel.id ?? widget.chatId;
     if (messageId.isEmpty || roomId.isEmpty) {
       showToastMessage('پیام هنوز در سرور ثبت نشده است');
       return;
     }
-    unawaited(ref.read(chattingControllerProvider)
-        .toggleMessagePin(messageId, roomId)
-        .then((_) => _refreshPinnedMessages(roomId))
-        .catchError((error) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('عملیات سنجاق ناموفق بود: $error')),
-            );
-          }
-        }));
+
+    final controller = ref.read(chattingControllerProvider);
+    try {
+      final pinContext = await controller.fetchMessagePinContext(messageId);
+      final pins = pinContext['pins'] is List
+          ? pinContext['pins'] as List
+          : const <dynamic>[];
+
+      if ((pinContext['room_type'] ?? '').toString() == 'dm' &&
+          pins.isEmpty &&
+          pinContext['can_pin'] == true) {
+        var alsoPinForOther = true;
+        final peerName = chatModel.title.trim().isEmpty
+            ? 'the other person'
+            : chatModel.title.trim();
+        final selectedScope = await showDialog<String>(
+          context: context,
+          builder: (dialogContext) => StatefulBuilder(
+            builder: (dialogContext, setDialogState) => AlertDialog(
+              title: const Text('Pin message?'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: alsoPinForOther,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: Text('Also pin for $peerName'),
+                    subtitle: const Text(
+                      'When enabled, this message is pinned for both of you.',
+                    ),
+                    onChanged: (value) => setDialogState(
+                      () => alsoPinForOther = value ?? false,
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(
+                    dialogContext,
+                    alsoPinForOther ? 'both' : 'me',
+                  ),
+                  child: const Text('Pin'),
+                ),
+              ],
+            ),
+          ),
+        );
+        if (selectedScope == null) return;
+        await controller.toggleMessagePin(
+          messageId,
+          roomId,
+          scope: selectedScope,
+        );
+      } else {
+        await controller.toggleMessagePin(messageId, roomId);
+      }
+
+      if (mounted) await _refreshPinnedMessages(roomId);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('عملیات سنجاق ناموفق بود: $error')),
+        );
+      }
+    }
   }
 
   void _onLongPress(MessageModel message) {
