@@ -1420,6 +1420,15 @@ class ChatRemoteRepository {
       if (uniqueIds.length != selectedIds.length) {
         throw const ZenoraApiException('The forwarding selection contains duplicates.', 422);
       }
+      // messages_bulk_forward.php accepts at most 50 IDs. Reject a larger
+      // selection as one operation instead of splitting it into independent
+      // transactions that can silently leave a partially forwarded batch.
+      if (uniqueIds.length > 50) {
+        throw const ZenoraApiException(
+          'You can forward up to 50 messages at a time.',
+          422,
+        );
+      }
 
       final client = ZenoraApiClient.instance;
       if (uniqueIds.length == 1 || sourceRoomId == targetRoomId) {
@@ -1431,15 +1440,12 @@ class ChatRemoteRepository {
           forwardedCount++;
         }
       } else {
-        for (var offset = 0; offset < uniqueIds.length; offset += 50) {
-          final batch = uniqueIds.skip(offset).take(50).toList();
-          final payload = await client.forwardMessages(
-            sourceRoomId: sourceRoomId,
-            targetRoomId: targetRoomId,
-            messageIds: batch,
-          );
-          forwardedCount += (payload['ids'] as List).length;
-        }
+        final payload = await client.forwardMessages(
+          sourceRoomId: sourceRoomId,
+          targetRoomId: targetRoomId,
+          messageIds: uniqueIds,
+        );
+        forwardedCount = (payload['ids'] as List).length;
       }
       return (appError: null, forwardedCount: forwardedCount);
     } on ZenoraApiException catch (error) {
