@@ -74,7 +74,7 @@ Future<bool> showZenoraPinAction({
     ),
   );
 
-  if (selectedScope == null) return false;
+  if (!context.mounted || selectedScope == null) return false;
   await controller.setMessagePinScope(
     messageId: messageId,
     chatId: chatId,
