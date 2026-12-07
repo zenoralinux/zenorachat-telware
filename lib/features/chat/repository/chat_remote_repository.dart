@@ -956,11 +956,15 @@ class ChatRemoteRepository {
       final rawItems = payload['pinned_messages'] as List<dynamic>;
       final items = <Map<String, dynamic>>[];
       final messages = <MessageModel>[];
+      final seenMessageIds = <int>{};
       for (final value in rawItems) {
         final row = _asMap(value);
         final id = _asInt(row['message_id']);
         if (id <= 0) continue;
         items.add(row);
+        // The API can return both a personal and a shared pin for one DM
+        // message. Keep both pin rows for unpin-all, but render one message.
+        if (!seenMessageIds.add(id)) continue;
         var message = _messageFromPinnedRow(row, client);
         if (hydrateAlbums &&
             _asInt(row['attachment_count']) > 1 &&
