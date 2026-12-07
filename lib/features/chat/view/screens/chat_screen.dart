@@ -1435,6 +1435,16 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     final roomId = chatModel.id ?? widget.chatId;
     if (numericId == null || numericId <= 0 || roomId.isEmpty) return;
 
+    if (isSearching) {
+      setState(() {
+        isSearching = false;
+        _messageMatches.clear();
+        _numberOfMatches = 0;
+      });
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
+
     var targetKey = _messageKeys[messageId];
     for (var attempt = 0;
         targetKey?.currentContext == null && attempt < 3;
