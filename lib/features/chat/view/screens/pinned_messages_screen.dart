@@ -55,6 +55,7 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
   // ignore: unused_field
   final int _currentMatchIndex = 0;
   final Map<int, List<MapEntry<int, int>>> _messageMatches = {};
+  final Map<String, GlobalKey> _pinnedMessageKeys = <String, GlobalKey>{};
   final List<int> _messageIndices = [];
   List<Map<String, dynamic>> _serverPins = <Map<String, dynamic>>[];
   bool _isMutatingPin = false;
@@ -480,6 +481,28 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
     if (mounted) setState(() => _isMutatingPin = false);
   }
 
+  void _jumpToPinnedMessage(MessageModel message) {
+    final messageId = message.id ?? '';
+    if (messageId.isEmpty) return;
+    final targetKey = _pinnedMessageKeys[messageId];
+    if (targetKey == null) return;
+
+    setState(() {
+      isShowAsList = false;
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final targetContext = targetKey.currentContext;
+      if (targetContext == null || !mounted) return;
+      Scrollable.ensureVisible(
+        targetContext,
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeInOut,
+        alignment: 0.18,
+      );
+    });
+  }
+
   Future<List<dynamic>> _generateChatContentWithDateLabels(
       List<MessageModel> messages) async {
     List<dynamic> chatContent = [];
@@ -599,9 +622,7 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                               imagePath: getRandomImagePath(),
                               text: msg.senderId,
                               subtext: msg.content?.getContent() ?? "",
-                              onTap: () => {
-                                // TODO (Mo): Create scroll to msg
-                              },
+                              onTap: () => _jumpToPinnedMessage(msg),
                             );
                           }).toList(),
                         ),
@@ -707,8 +728,10 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                                         if (selectedMessages.contains(item))
                                           const SizedBox(width: 10),
                                         MessageTileWidget(
-                                          key: ValueKey(
-                                              '${MessageKeys.messagePrefix}${messagesIndex++}'),
+                                          key: _pinnedMessageKeys.putIfAbsent(
+                                            item.id ?? 'pinned-message-${messagesIndex++}',
+                                            GlobalKey.new,
+                                          ),
                                           chatId: chatModel.id ?? '',
                                           messageModel: item,
                                           isSentByMe: item.senderId ==
