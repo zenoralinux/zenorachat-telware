@@ -230,7 +230,7 @@ class ChatRemoteRepository {
     final resolvedName = displayName.trim().isNotEmpty
         ? displayName.trim()
         : (username.isNotEmpty ? username : 'ZenoraChat user');
-    final photo = client.resolvePublicUrl(avatar);
+    final photo = client.avatarThumbnailUrl(avatar);
     final user = UserModel(
       id: id,
       username: username.isEmpty ? resolvedName : username,

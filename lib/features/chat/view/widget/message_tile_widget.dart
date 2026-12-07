@@ -132,11 +132,41 @@ class MessageTileWidget extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final text = messageModel.content?.toJson()['text'] ?? "";
+    final isSystemMessage = messageModel.isAnnouncement ||
+        messageModel.messageType == MessageType.announcement;
+    if (isSystemMessage) {
+      final body = text.trim();
+      if (body.isEmpty) return const SizedBox.shrink();
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Palette.secondary.withOpacity(0.72),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Text(
+                body,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Palette.primaryText,
+                  fontSize: 13,
+                  height: 1.3,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     final keyValue = (key as ValueKey).value;
     bool isPinned = messageModel.isPinned;
     bool isEdited = messageModel.isEdited;
     bool isForwarded = messageModel.isForward;
-    String text = messageModel.content?.toJson()['text'] ?? "";
     if (text.length <= 35 && isPinned) text += '   ';
     if (text.length <= 35 && isEdited) text += '        ';
     Alignment messageAlignment =

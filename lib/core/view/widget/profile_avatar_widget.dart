@@ -27,32 +27,45 @@ class ProfileAvatarWidget extends StatelessWidget {
     this.onTap,
   });
 
+  Widget _fallbackAvatar() {
+    return AvatarGenerator(
+      name: text,
+      backgroundColor: getRandomColor(text),
+      size: imageWidth,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final memory = imageMemory;
+    final path = imagePath;
+
     return Padding(
       padding: const EdgeInsets.only(right: 4.0),
-      child: imagePath != null
+      child: memory != null
           ? ClipRRect(
               borderRadius: BorderRadius.circular(radius),
-              child: Image.network(
-                imagePath!,
+              child: Image.memory(
+                memory,
                 width: imageWidth,
                 height: imageHeight,
                 fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return AvatarGenerator(
-                    name: text,
-                    backgroundColor: getRandomColor(text),
-                    size: imageWidth,
-                  );
-                },
+                errorBuilder: (context, error, stackTrace) => _fallbackAvatar(),
               ),
             )
-          : AvatarGenerator(
-              name: text,
-              backgroundColor: getRandomColor(text),
-              size: imageWidth,
-            ),
+          : path != null && path.isNotEmpty
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(radius),
+                  child: Image.network(
+                    path,
+                    width: imageWidth,
+                    height: imageHeight,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) =>
+                        _fallbackAvatar(),
+                  ),
+                )
+              : _fallbackAvatar(),
     );
   }
 }

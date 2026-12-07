@@ -9,6 +9,8 @@ import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
+import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/message_sender_avatar_widget.dart';
 import 'package:telware_cross_platform/features/chat/providers/chat_provider.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/date_label_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/message_tile_widget.dart';
@@ -93,72 +95,93 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                   if (parentIndex >= 0) {
                     parentMessage = widget.messages[parentIndex];
                   }
+              final currentUserId = ref.read(userProvider)?.id ?? '';
+              final isSystemMessage = item.isAnnouncement ||
+                  item.messageType == MessageType.announcement;
+              final isIncomingGroupMessage = widget.type == ChatType.group &&
+                  !isSystemMessage &&
+                  currentUserId.isNotEmpty &&
+                  item.senderId != currentUserId;
+
+              final messageTile = MessageTileWidget(
+                key: ValueKey(
+                    '${MessageKeys.messagePrefix}${item.localId.isNotEmpty ? item.localId : (item.id ?? index.toString())}'),
+                messageModel: item,
+                chatId: widget.chatId ?? '',
+                isSentByMe: item.senderId == currentUserId,
+                showInfo: widget.type != ChatType.private,
+                highlights: widget.messageMatches[index] ??
+                    const [MapEntry(0, 0)],
+                onDownloadTap: (String? filePath) {
+                  onMediaDownloaded(
+                      filePath, item.id ?? item.localId, widget.chatId);
+                },
+                onMediaItemDownloaded: (uploadId, filePath) {
+                  ref.read(chattingControllerProvider).updateMessageMediaItemFilePath(
+                    widget.chatId ?? '',
+                    item.id ?? item.localId,
+                    uploadId,
+                    filePath,
+                  );
+                },
+                onReply: widget.onReply,
+                onEdit: widget.onEdit,
+                onPin: widget.onPin,
+                onPress: widget.selectedMessages.isEmpty ? null : () {},
+                onLongPress: widget.onLongPress,
+                parentMessage: parentMessage,
+                thread: thread,
+                showExtention: widget.showExtention,
+                chat: widget.chat,
+              );
+
+              if (isSystemMessage) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4.0),
+                  child: Center(child: messageTile),
+                );
+              }
+
               return (item.parentMessage == null ||
-                      widget.chat?.type != ChatType.channel||
+                      widget.chat?.type != ChatType.channel ||
                       widget.alwaysShow == true)
                   ? Row(
-                    mainAxisAlignment:
-                        item.senderId == ref.read(userProvider)!.id
-                            ? widget.selectedMessages.isNotEmpty
-                                ? MainAxisAlignment.spaceBetween
-                                : MainAxisAlignment.end
-                            : MainAxisAlignment.start,
-                    children: [
-                      if (widget.selectedMessages
-                          .isNotEmpty) // Show check icon only if selected
-                        Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                                color: Colors.white, width: 1), // White border
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisAlignment: item.senderId == currentUserId
+                          ? widget.selectedMessages.isNotEmpty
+                              ? MainAxisAlignment.spaceBetween
+                              : MainAxisAlignment.end
+                          : MainAxisAlignment.start,
+                      children: [
+                        if (widget.selectedMessages.isNotEmpty)
+                          Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                  color: Colors.white, width: 1),
+                            ),
+                            child: CircleAvatar(
+                              radius: 12,
+                              backgroundColor:
+                                  widget.selectedMessages.contains(item)
+                                      ? Colors.green
+                                      : Colors.transparent,
+                              child: widget.selectedMessages.contains(item)
+                                  ? const Icon(Icons.check,
+                                      color: Colors.white, size: 16)
+                                  : const SizedBox(),
+                            ),
                           ),
-                          child: CircleAvatar(
-                            radius: 12,
-                            backgroundColor:
-                                widget.selectedMessages.contains(item) == true
-                                    ? Colors.green
-                                    : Colors.transparent,
-                            child:
-                                widget.selectedMessages.contains(item) == true
-                                    ? const Icon(Icons.check,
-                                        color: Colors.white, size: 16)
-                                    : const SizedBox(),
+                        if (widget.selectedMessages.contains(item))
+                          const SizedBox(width: 10),
+                        if (isIncomingGroupMessage)
+                          MessageSenderAvatarWidget(
+                            key: ValueKey('sender-avatar-${item.senderId}'),
+                            userId: item.senderId,
+                            size: 34,
                           ),
-                        ),
-                      if (widget.selectedMessages.contains(item))
-                        const SizedBox(width: 10),
-                      MessageTileWidget(
-                        key: ValueKey(
-                            '${MessageKeys.messagePrefix}${item.localId.isNotEmpty ? item.localId : (item.id ?? index.toString())}'),
-                        messageModel: item,
-                        chatId: widget.chatId ?? '',
-                        isSentByMe: item.senderId == ref.read(userProvider)!.id,
-                        showInfo: widget.type != ChatType.private,
-                        highlights: widget.messageMatches[index] ??
-                            const [MapEntry(0, 0)],
-                        onDownloadTap: (String? filePath) {
-                          onMediaDownloaded(
-                              filePath, item.id ?? item.localId, widget.chatId);
-                        },
-                        onMediaItemDownloaded: (uploadId, filePath) {
-                          ref.read(chattingControllerProvider).updateMessageMediaItemFilePath(
-                            widget.chatId ?? '',
-                            item.id ?? item.localId,
-                            uploadId,
-                            filePath,
-                          );
-                        },
-                        onReply: widget.onReply,
-                        onEdit: widget.onEdit,
-                        onPin: widget.onPin,
-                        onPress: widget.selectedMessages.isEmpty ? null : () {},
-                        onLongPress: widget.onLongPress,
-                        parentMessage: parentMessage,
-                          thread: thread,
-                          showExtention: widget.showExtention,
-                          chat: widget.chat,
-                      ),
-                    ],
+                        messageTile,
+                      ],
                     )
                   : const SizedBox();
                 } else {
