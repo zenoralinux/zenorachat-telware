@@ -999,12 +999,101 @@ class ChatRemoteRepository {
     final messageId = _asInt(row['message_id']);
     final senderId = _asInt(row['user_id']).toString();
     final body = (row['body'] ?? '').toString();
-    final rawName = (row['original_name'] ?? '').toString();
+    final media = _asMap(row['media']);
+    final mediaAudio = _asMap(media['audio']);
+    final kind = _firstNonEmpty(<dynamic>[
+      media['kind'],
+      row['media_kind'],
+      row['upload_media_kind'],
+      'text',
+    ]).toLowerCase();
+    final duration = _asDurationSeconds(
+      media['duration'] ?? row['duration'],
+    );
+
+    final rawMediaItems = row['media_items'] is List
+        ? row['media_items'] as List
+        : (media['attachments'] is List ? media['attachments'] as List : const <dynamic>[]);
+    final mediaItems = rawMediaItems.map((value) {
+      final item = _asMap(value);
+      final itemKind = normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': item['media_kind'] ?? item['kind'] ?? item['upload_media_kind'],
+        'mime': item['mime'],
+        'original_name': item['original_name'] ?? item['fileName'],
+      });
+      final storedName = _firstNonEmpty(<dynamic>[
+        item['stored_name'],
+        item['storedName'],
+      ]);
+      final itemFileUrl = client.resolvePublicUrl(item['file_url'] ?? item['fileUrl']);
+      final itemThumbnailUrl = client.resolvePublicUrl(_firstNonEmpty(<dynamic>[
+        item['message_thumbnail_url'],
+        item['thumbnail_url'],
+        item['preview_url'],
+        item['legacy_thumbnail_url'],
+      ]));
+      final chatListThumbnailUrl = client.resolvePublicUrl(_firstNonEmpty(<dynamic>[
+        item['chat_list_thumbnail_url'],
+        item['chat_thumbnail_url'],
+      ]));
+      final artworkUrl = client.resolvePublicUrl(item['artwork_url'] ?? item['artworkUrl']);
+      return <String, dynamic>{
+        'uploadId': _asInt(item['upload_id'] ?? item['uploadId']),
+        'fileName': (item['original_name'] ?? item['fileName'] ?? 'Media').toString(),
+        'mime': (item['mime'] ?? 'application/octet-stream').toString(),
+        'mediaKind': itemKind,
+        'kind': itemKind,
+        'duration': _asDurationSeconds(item['media_duration'] ?? item['duration']),
+        'sizeBytes': _asInt(item['size_bytes'] ?? item['sizeBytes']),
+        'width': _asInt(item['image_width'] ?? item['media_width'] ?? item['width']),
+        'height': _asInt(item['image_height'] ?? item['media_height'] ?? item['height']),
+        'storedName': storedName,
+        'fileUrl': itemFileUrl,
+        'thumbnailUrl': itemThumbnailUrl,
+        'chatListThumbnailUrl': chatListThumbnailUrl,
+        'downloadUrl': storedName.isNotEmpty
+            ? client.mediaDownloadUrl(storedName)
+            : client.mediaDownloadUrlFromPublicUrl(itemFileUrl),
+        'artworkUrl': artworkUrl,
+        'audioTitle': (item['audio_title'] ?? item['audio']?['title'] ?? '').toString(),
+        'audioArtist': (item['audio_artist'] ?? item['audio']?['artist'] ?? '').toString(),
+        'audioAlbum': (item['audio_album'] ?? item['audio']?['album'] ?? '').toString(),
+        'filePath': '',
+      };
+    }).toList();
+
+    final rawName = _firstNonEmpty(<dynamic>[
+      row['original_name'],
+      mediaItems.isNotEmpty ? mediaItems.first['fileName'] : '',
+    ]);
+    final storedName = _firstNonEmpty(<dynamic>[
+      row['stored_name'],
+      mediaItems.isNotEmpty ? mediaItems.first['storedName'] : '',
+    ]);
     final fileUrl = client.resolvePublicUrl(row['file_url']);
-    final thumbnailUrl = client.resolvePublicUrl(row['thumbnail_url']);
-    final downloadUrl = client.mediaDownloadUrl(row['stored_name']);
-    final kind = (row['media_kind'] ?? 'text').toString().toLowerCase();
-    final duration = _asDurationSeconds(row['duration']);
+    final downloadUrl = storedName.isNotEmpty
+        ? client.mediaDownloadUrl(storedName)
+        : client.mediaDownloadUrlFromPublicUrl(fileUrl);
+    final firstItem = mediaItems.isNotEmpty
+        ? mediaItems.first
+        : <String, dynamic>{};
+    final thumbnailUrl = client.resolvePublicUrl(_firstNonEmpty(<dynamic>[
+      media['message_thumbnail_url'],
+      media['thumbnail_url'],
+      row['message_thumbnail_url'],
+      row['thumbnail_url'],
+      firstItem['thumbnailUrl'],
+    ]));
+    final artworkUrl = client.resolvePublicUrl(_firstNonEmpty(<dynamic>[
+      mediaAudio['artwork_url'],
+      row['artwork_url'],
+      firstItem['artworkUrl'],
+    ]));
+    final uploadId = _asInt(row['upload_id'] ?? firstItem['uploadId']);
+    final mime = (row['mime'] ?? firstItem['mime'] ?? 'application/octet-stream').toString();
+    final sizeBytes = _asInt(row['size_bytes'] ?? firstItem['sizeBytes']);
+    final fileName = rawName.isEmpty ? 'Media' : rawName;
+
     late final MessageContentType contentType;
     late final MessageContent content;
 
@@ -1014,73 +1103,88 @@ class ChatRemoteRepository {
       case 'album':
         contentType = MessageContentType.image;
         content = ImageContent(
-          mediaUrl: fileUrl.isEmpty ? null : fileUrl,
-          thumbnailUrl: thumbnailUrl.isEmpty ? null : thumbnailUrl,
-          downloadUrl: downloadUrl.isEmpty ? null : downloadUrl,
-          fileName: rawName.isEmpty ? 'Photo' : rawName,
+          mediaUrl: fileUrl.isNotEmpty ? fileUrl : (firstItem['fileUrl'] as String?),
+          thumbnailUrl: thumbnailUrl.isNotEmpty ? thumbnailUrl : (firstItem['thumbnailUrl'] as String?),
+          downloadUrl: downloadUrl.isNotEmpty ? downloadUrl : (firstItem['downloadUrl'] as String?),
+          fileName: fileName.isEmpty ? 'Photo' : fileName,
           caption: body,
-          mime: (row['mime'] ?? 'image/jpeg').toString(),
-          sizeBytes: _asInt(row['size_bytes']),
-          uploadId: _asInt(row['upload_id']),
+          mime: mime,
+          sizeBytes: sizeBytes,
+          uploadId: uploadId,
+          imageWidth: _asInt(row['media_width'] ?? firstItem['width']),
+          imageHeight: _asInt(row['media_height'] ?? firstItem['height']),
+          mediaItems: mediaItems.isEmpty ? null : mediaItems,
         );
         break;
       case 'video':
       case 'video_note':
         contentType = MessageContentType.video;
         content = VideoContent(
-          mediaUrl: fileUrl.isEmpty ? null : fileUrl,
-          thumbnailUrl: thumbnailUrl.isEmpty ? null : thumbnailUrl,
-          downloadUrl: downloadUrl.isEmpty ? null : downloadUrl,
-          fileName: rawName.isEmpty ? 'video.mp4' : rawName,
+          mediaUrl: fileUrl.isNotEmpty ? fileUrl : (firstItem['fileUrl'] as String?),
+          thumbnailUrl: thumbnailUrl.isNotEmpty ? thumbnailUrl : (firstItem['thumbnailUrl'] as String?),
+          downloadUrl: downloadUrl.isNotEmpty ? downloadUrl : (firstItem['downloadUrl'] as String?),
+          fileName: fileName.isEmpty ? 'video.mp4' : fileName,
           duration: duration > 0 ? duration : null,
           isVideoNote: kind == 'video_note',
           caption: body,
-          mime: (row['mime'] ?? 'video/mp4').toString(),
-          sizeBytes: _asInt(row['size_bytes']),
-          uploadId: _asInt(row['upload_id']),
-          storedName: (row['stored_name'] ?? '').toString(),
+          mime: mime == 'application/octet-stream' ? 'video/mp4' : mime,
+          sizeBytes: sizeBytes,
+          uploadId: uploadId,
+          videoWidth: _asInt(row['media_width'] ?? firstItem['width']),
+          videoHeight: _asInt(row['media_height'] ?? firstItem['height']),
+          storedName: storedName,
         );
         break;
       case 'voice':
       case 'music':
       case 'audio':
         contentType = MessageContentType.audio;
-        final artworkUrl = client.resolvePublicUrl(row['artwork_url']);
+        final title = _firstNonEmpty(<dynamic>[
+          mediaAudio['title'],
+          row['audio_title'],
+          firstItem['audioTitle'],
+        ]);
+        final artist = _firstNonEmpty(<dynamic>[
+          mediaAudio['artist'],
+          row['audio_artist'],
+          firstItem['audioArtist'],
+        ]);
         content = AudioContent(
-          mediaUrl: fileUrl.isEmpty ? null : fileUrl,
-          downloadUrl: downloadUrl.isEmpty ? null : downloadUrl,
-          fileName: rawName.isEmpty ? (kind == 'music' ? 'music.audio' : 'voice.audio') : rawName,
+          mediaUrl: fileUrl.isNotEmpty ? fileUrl : (firstItem['fileUrl'] as String?),
+          downloadUrl: downloadUrl.isNotEmpty ? downloadUrl : (firstItem['downloadUrl'] as String?),
+          fileName: fileName.isEmpty ? (kind == 'music' ? 'music.audio' : 'voice.audio') : fileName,
           duration: duration > 0 ? duration : null,
           isMusic: kind == 'music',
-          title: (row['audio_title'] ?? '').toString(),
-          artist: (row['audio_artist'] ?? '').toString(),
+          title: title.isEmpty ? null : title,
+          artist: artist,
+          album: _firstNonEmpty(<dynamic>[mediaAudio['album'], row['audio_album'], firstItem['audioAlbum']]),
           artworkUrl: artworkUrl.isEmpty ? null : artworkUrl,
-          mime: (row['mime'] ?? 'audio/mpeg').toString(),
-          sizeBytes: _asInt(row['size_bytes']),
-          uploadId: _asInt(row['upload_id']),
-          storedName: (row['stored_name'] ?? '').toString(),
+          mime: mime == 'application/octet-stream' ? 'audio/mpeg' : mime,
+          sizeBytes: sizeBytes,
+          uploadId: uploadId,
+          storedName: storedName,
         );
         break;
       case 'document':
       case 'file':
         contentType = MessageContentType.file;
         content = DocumentContent(
-          mediaUrl: fileUrl.isEmpty ? null : fileUrl,
-          fileName: rawName.isEmpty ? 'Document' : rawName,
+          mediaUrl: downloadUrl.isNotEmpty ? downloadUrl : fileUrl,
+          fileName: fileName.isEmpty ? 'Document' : fileName,
         );
         break;
       case 'gif':
         contentType = MessageContentType.GIF;
         content = GIFContent(
-          mediaUrl: fileUrl.isEmpty ? null : fileUrl,
-          fileName: rawName.isEmpty ? 'GIF' : rawName,
+          mediaUrl: fileUrl.isNotEmpty ? fileUrl : (firstItem['fileUrl'] as String?),
+          fileName: fileName.isEmpty ? 'GIF' : fileName,
         );
         break;
       case 'sticker':
         contentType = MessageContentType.sticker;
         content = StickerContent(
-          mediaUrl: fileUrl.isEmpty ? null : fileUrl,
-          fileName: rawName.isEmpty ? body : rawName,
+          mediaUrl: fileUrl.isNotEmpty ? fileUrl : (firstItem['fileUrl'] as String?),
+          fileName: fileName.isEmpty ? body : fileName,
         );
         break;
       default:
