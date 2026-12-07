@@ -891,8 +891,14 @@ class ChattingController {
 
   /// Loads the authoritative pin collection and applies explicit server state
   /// to messages already present in the local conversation cache.
-  Future<List<MessageModel>> loadPinnedMessages(String chatId) async {
-    final result = await _remoteRepository.loadPinnedMessages(chatId: chatId);
+  Future<List<MessageModel>> loadPinnedMessages(
+    String chatId, {
+    bool hydrateAlbums = false,
+  }) async {
+    final result = await _remoteRepository.loadPinnedMessages(
+      chatId: chatId,
+      hydrateAlbums: hydrateAlbums,
+    );
     if (result.appError != null) {
       debugPrint('Zenora pinned-message refresh failed: ${result.appError}');
       final cachedChat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
@@ -916,6 +922,77 @@ class ChattingController {
       await _persistCurrentZenoraChats();
     }
     return result.messages;
+  }
+
+  /// Loads the current user's scope state for a message before presenting
+  /// the Telegram-style private pin confirmation.
+  Future<Map<String, dynamic>> fetchMessagePinContext({
+    required String messageId,
+  }) {
+    return _remoteRepository.fetchMessagePinContext(messageId: messageId);
+  }
+
+  /// Applies an explicit DM pin choice. Selecting "only for me" removes an
+  /// existing shared pin; selecting "also pin for the other person" adds the
+  /// shared scope while preserving an existing personal pin.
+  Future<void> setMessagePinScope({
+    required String messageId,
+    required String chatId,
+    required String scope,
+    bool notifyMembers = true,
+  }) async {
+    if (!const <String>{'both', 'me', 'shared'}.contains(scope)) {
+      throw const ZenoraApiException('Invalid pin scope.', 422);
+    }
+
+    final context = await _remoteRepository.fetchMessagePinContext(
+      messageId: messageId,
+    );
+    if (context['can_pin'] != true) {
+      throw const ZenoraApiException('You do not have permission to pin this message.', 403);
+    }
+    final allowedScopes = context['allowed_scopes'] is List
+        ? (context['allowed_scopes'] as List).map((value) => value.toString()).toSet()
+        : <String>{};
+    if (!allowedScopes.contains(scope)) {
+      throw const ZenoraApiException('Pin scope is not available for this conversation.', 403);
+    }
+
+    final roomType = (context['room_type'] ?? '').toString();
+    final rawPins = context['pins'];
+    final pins = rawPins is List
+        ? rawPins.map((value) {
+            if (value is Map<String, dynamic>) return value;
+            if (value is Map) {
+              return value.map((key, item) => MapEntry(key.toString(), item));
+            }
+            return <String, dynamic>{};
+          }).toList()
+        : <Map<String, dynamic>>[];
+
+    final desiredStoredScope = scope == 'both' ? 'shared' : scope;
+
+    // Unchecking "Also pin for…" means private-only. Remove only the shared
+    // pin belonging to this message; no other message or account is touched.
+    if (roomType == 'dm' && scope == 'me') {
+      for (final pin in pins.where((entry) => entry['scope'] == 'shared')) {
+        final pinId = int.tryParse((pin['pin_id'] ?? '').toString()) ?? 0;
+        if (pinId > 0) {
+          await _remoteRepository.unpinMessage(pinId: pinId, chatId: chatId);
+        }
+      }
+    }
+
+    final desiredExists = pins.any((entry) => entry['scope'] == desiredStoredScope);
+    if (!desiredExists) {
+      await _remoteRepository.pinMessage(
+        messageId: messageId,
+        scope: scope,
+        notifyMembers: notifyMembers,
+      );
+    }
+
+    await loadPinnedMessages(chatId);
   }
 
   /// Uses Zenora's pin context and permission model before each mutation.
