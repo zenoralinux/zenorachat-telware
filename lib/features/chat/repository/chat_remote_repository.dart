@@ -942,7 +942,10 @@ class ChatRemoteRepository {
     List<MessageModel> messages,
     List<Map<String, dynamic>> items,
     bool canManagePins,
-  })> loadPinnedMessages({required String chatId}) async {
+  })> loadPinnedMessages({
+    required String chatId,
+    bool hydrateAlbums = false,
+  }) async {
     try {
       final roomId = int.tryParse(chatId);
       if (roomId == null || roomId <= 0) {
@@ -958,7 +961,17 @@ class ChatRemoteRepository {
         final id = _asInt(row['message_id']);
         if (id <= 0) continue;
         items.add(row);
-        messages.add(_messageFromPinnedRow(row, client));
+        var message = _messageFromPinnedRow(row, client);
+        if (hydrateAlbums &&
+            _asInt(row['attachment_count']) > 1 &&
+            message.content is ImageContent) {
+          message = await _hydratePinnedAlbumMessage(
+            message: message,
+            roomId: roomId,
+            client: client,
+          );
+        }
+        messages.add(message);
       }
       return (
         appError: null,
@@ -989,6 +1002,91 @@ class ChatRemoteRepository {
         items: <Map<String, dynamic>>[],
         canManagePins: false,
       );
+    }
+  }
+
+  /// Album attachments are exposed by messages_fetch.php. The pin-list API
+  /// intentionally stays lightweight for the five-second chat banner refresh;
+  /// the dedicated pin screen asks for this richer payload only when opened.
+  Future<MessageModel> _hydratePinnedAlbumMessage({
+    required MessageModel message,
+    required int roomId,
+    required ZenoraApiClient client,
+  }) async {
+    final messageId = int.tryParse(message.id ?? '') ?? 0;
+    if (messageId <= 0 || message.content is! ImageContent) return message;
+
+    try {
+      final payload = await client.fetchMessages(
+        roomId: roomId,
+        limit: 10,
+        aroundMessageId: messageId,
+      );
+      final rawRows = payload['messages'];
+      if (rawRows is! List) return message;
+
+      Map<String, dynamic>? target;
+      for (final value in rawRows) {
+        final row = _asMap(value);
+        if (_asInt(row['id']) == messageId) {
+          target = row;
+          break;
+        }
+      }
+      if (target == null || target['media_items'] is! List) return message;
+
+      final rawItems = target['media_items'] as List;
+      if (rawItems.length <= 1) return message;
+
+      final items = rawItems.map((value) {
+        final item = _asMap(value);
+        final thumbnail = _firstNonEmpty(<dynamic>[
+          item['thumbnail_url'],
+          item['message_thumbnail_url'],
+          item['chat_thumbnail_url'],
+          item['preview_url'],
+        ]);
+        return <String, dynamic>{
+          'uploadId': _asInt(item['upload_id']),
+          'fileName': (item['original_name'] ?? 'Media').toString(),
+          'mime': (item['mime'] ?? 'application/octet-stream').toString(),
+          'mediaKind': normalizeZenoraMediaItemKind(item),
+          'duration': _asDurationSeconds(item['media_duration']),
+          'sizeBytes': _asInt(item['size_bytes']),
+          'width': _asInt(item['image_width'] ?? item['media_width']),
+          'height': _asInt(item['image_height'] ?? item['media_height']),
+          'storedName': (item['stored_name'] ?? '').toString(),
+          'fileUrl': client.resolvePublicUrl(item['file_url']),
+          'thumbnailUrl': client.resolvePublicUrl(thumbnail),
+          'downloadUrl': client.mediaDownloadUrl(item['stored_name']),
+          'filePath': '',
+        };
+      }).toList();
+
+      if (items.isEmpty) return message;
+      final first = items.first;
+      final original = message.content as ImageContent;
+      final hydrated = original.copyWith(
+        imageUrl: (first['fileUrl'] as String).isEmpty
+            ? null
+            : first['fileUrl'] as String,
+        thumbnailUrl: (first['thumbnailUrl'] as String).isEmpty
+            ? null
+            : first['thumbnailUrl'] as String,
+        downloadUrl: (first['downloadUrl'] as String).isEmpty
+            ? null
+            : first['downloadUrl'] as String,
+        uploadId: _asInt(first['uploadId']),
+        mime: (first['mime'] ?? original.mime).toString(),
+        sizeBytes: _asInt(first['sizeBytes']),
+        imageWidth: _asInt(first['width']),
+        imageHeight: _asInt(first['height']),
+        mediaItems: items,
+      );
+      return message.copyWith(content: hydrated);
+    } catch (error) {
+      debugPrint('Zenora pinned album hydration deferred for $messageId: $error');
+      return message;
     }
   }
 
