@@ -19,6 +19,7 @@ import 'package:telware_cross_platform/features/chat/providers/chat_provider.dar
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/date_label_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/message_tile_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_dm_pin_scope_dialog.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
 
@@ -96,6 +97,45 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
       }
     });
     _scrollToBottom();
+  }
+
+  Future<void> _handlePinnedMessagePin(MessageModel message) async {
+    final roomId = chatModel?.id ?? widget.chatId;
+    final messageId = message.id ?? '';
+    if (roomId.isEmpty || messageId.isEmpty) return;
+
+    try {
+      final controller = ref.read(chattingControllerProvider);
+      String? scope;
+      if (chatModel?.type == ChatType.private) {
+        final pinContext = await controller.fetchMessagePinContext(messageId);
+        final pins = pinContext['pins'] is List
+            ? (pinContext['pins'] as List)
+                .whereType<Map>()
+                .map((value) => value.map(
+                      (key, item) => MapEntry(key.toString(), item),
+                    ))
+                .toList()
+            : <Map<String, dynamic>>[];
+        final selectedScope = await showZenoraDmPinScopeDialog(
+          context: context,
+          contactName: chatModel?.title ?? '',
+          hasPersonalPin: pins.any((pin) => pin['scope'] == 'me'),
+          hasSharedPin: pins.any((pin) => pin['scope'] == 'shared'),
+        );
+        if (selectedScope == null || !mounted) return;
+        scope = selectedScope;
+      }
+
+      await controller.toggleMessagePin(messageId, roomId, scope: scope);
+      await _refreshPinnedMessages(roomId);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('عملیات سنجاق ناموفق بود: $error')),
+        );
+      }
+    }
   }
 
   Future<void> _refreshPinnedMessages(String roomId) async {
@@ -250,7 +290,7 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                               text: msg.senderId,
                               subtext: msg.content?.toJson()['text'] ?? "",
                               onTap: () => {
-                                // TODO (Mo): Create scroll to msg
+                                Navigator.of(context).pop(msg.id),
                               },
                             );
                           }).toList(),
@@ -370,20 +410,12 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                                             });
                                           },
                                           onEdit: (_) {},
-                                          onPin: (message) {
-                                            final roomId = chatModel.id ?? widget.chatId;
-                                            final messageId = message.id ?? '';
-                                            if (roomId.isEmpty || messageId.isEmpty) return;
-                                            ref.read(chattingControllerProvider)
-                                                .toggleMessagePin(messageId, roomId)
-                                                .then((_) => _refreshPinnedMessages(roomId))
-                                                .catchError((error) {
-                                              if (mounted) {
-                                                ScaffoldMessenger.of(context).showSnackBar(
-                                                  SnackBar(content: Text('عملیات سنجاق ناموفق بود: $error')),
-                                                );
-                                              }
-                                            });
+                                          onPin: _handlePinnedMessagePin,
+                                          onTapOverride: () {
+                                            final messageId = item.id;
+                                            if (messageId != null && messageId.isNotEmpty) {
+                                              Navigator.of(context).pop(messageId);
+                                            }
                                           },
                                           onPress: selectedMessages.isEmpty
                                               ? null
