@@ -767,6 +767,7 @@ class ChattingController {
       pageMsgId: '',
       afterMessageId: newestKnownId,
     );
+    await syncMessageMutationEvents(chatId);
   }
 
   /// Send a text message.
@@ -931,8 +932,9 @@ class ChattingController {
             return <String, dynamic>{};
           }).toList()
         : <Map<String, dynamic>>[];
+    final sharedPins = pins.where((pin) => pin['scope'] == 'shared').toList();
     final preferredExisting = kind == 'dm'
-        ? pins.where((pin) => pin['scope'] == 'shared').toList()
+        ? (sharedPins.isNotEmpty ? sharedPins : pins)
         : pins;
     if (preferredExisting.isNotEmpty) {
       final pinId = int.tryParse((preferredExisting.first['pin_id'] ?? '').toString()) ?? 0;
