@@ -608,6 +608,62 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     });
   }
 
+  Widget _buildPinnedMessageBanner() {
+    final pinnedIndex =
+        indexInPinnedMessage.clamp(0, pinnedMessages.length - 1).toInt();
+    final pinnedMessage = pinnedMessages[pinnedIndex];
+
+    return Material(
+      color: Palette.secondary,
+      child: SizedBox(
+        height: 72,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () =>
+                      _jumpToPinnedMessageById(pinnedMessage.id ?? ''),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: ZenoraPinnedMessagePreview(
+                      message: pinnedMessage,
+                      senderName: 'Pinned message',
+                      position: pinnedIndex + 1,
+                      total: pinnedMessages.length,
+                      thumbnailSize: 44,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'View all pinned messages',
+                onPressed: () async {
+                  final selectedMessageId = await context.push<String>(
+                    Routes.pinnedMessagesScreen,
+                    extra: chatModel.copyWith(
+                      messages: List<MessageModel>.from(pinnedMessages),
+                    ),
+                  );
+                  if (!mounted || selectedMessageId == null) return;
+                  await _jumpToPinnedMessageById(selectedMessageId);
+                },
+                icon: const Icon(
+                  Icons.menu_open_outlined,
+                  color: Palette.accentText,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final chats = ref.watch(chatsViewModelProvider);
@@ -769,6 +825,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           body: Column(
             children: [
               const CallOverlay(),
+              if (pinnedMessages.isNotEmpty) _buildPinnedMessageBanner(),
               Expanded(
                 child: Stack(
                   children: [
@@ -1002,63 +1059,6 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                           ),
                       ],
                     ),
-                    pinnedMessages.isNotEmpty
-                        ? Positioned(
-                            top: 0,
-                            left: 0,
-                            right: 0,
-                            child: Material(
-                              color: Palette.secondary,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 9,
-                                  horizontal: 10,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(10),
-                                        onTap: () => _jumpToPinnedMessageById(
-                                          pinnedMessages[indexInPinnedMessage].id ?? '',
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(vertical: 2),
-                                          child: ZenoraPinnedMessagePreview(
-                                            message: pinnedMessages[indexInPinnedMessage],
-                                            senderName: 'Pinned message',
-                                            position: indexInPinnedMessage + 1,
-                                            total: pinnedMessages.length,
-                                            thumbnailSize: 44,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    IconButton(
-                                      tooltip: 'View all pinned messages',
-                                      onPressed: () async {
-                                        final selectedMessageId = await context.push<String>(
-                                          Routes.pinnedMessagesScreen,
-                                          extra: chatModel.copyWith(
-                                            messages: List<MessageModel>.from(pinnedMessages),
-                                          ),
-                                        );
-                                        if (selectedMessageId != null) {
-                                          await _jumpToPinnedMessageById(selectedMessageId);
-                                        }
-                                      },
-                                      icon: const Icon(
-                                        Icons.menu_open_outlined,
-                                        color: Palette.accentText,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          )
-                        : const SizedBox(),
                     if (isSearching && _numberOfMatches != 0) ...[
                       Positioned(
                         bottom: 150,
