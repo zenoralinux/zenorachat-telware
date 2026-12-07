@@ -74,7 +74,6 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
   bool get _isForwardMode => widget.forwardedMessages?.isNotEmpty == true;
 
   bool _isForwardSearchActive = false;
-  bool _isForwardSearching = false;
   List<ChatModel> _forwardSearchChats = <ChatModel>[];
   List<ChatModel> _forwardSearchRooms = <ChatModel>[];
   List<UserModel> _forwardSearchUsers = <UserModel>[];
@@ -144,7 +143,6 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     if (normalizedQuery.isEmpty) {
       setState(() {
         _isForwardSearchActive = false;
-        _isForwardSearching = false;
         _forwardSearchChats = <ChatModel>[];
         _forwardSearchRooms = <ChatModel>[];
         _forwardSearchUsers = <UserModel>[];
@@ -154,7 +152,6 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
 
     setState(() {
       _isForwardSearchActive = true;
-      _isForwardSearching = true;
     });
 
     try {
@@ -166,7 +163,6 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
         _forwardSearchChats = result.chats;
         _forwardSearchRooms = result.rooms;
         _forwardSearchUsers = result.users;
-        _isForwardSearching = false;
       });
     } catch (error, stackTrace) {
       debugPrint('Zenora forward destination search failed: $error');
@@ -176,7 +172,6 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
         _forwardSearchChats = <ChatModel>[];
         _forwardSearchRooms = <ChatModel>[];
         _forwardSearchUsers = <UserModel>[];
-        _isForwardSearching = false;
       });
       showToastMessage('Failed to search ZenoraChat destinations.');
     }
@@ -390,9 +385,9 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                   );
                 } else {
                   if (!_isUserContentSet) {
-                    userChats = isAdmin
+                    userChats = isAdmin && !_isForwardMode
                         ? _generateUsersList(snapshot.data!, false)
-                        : [];
+                        : fullUserChats;
                     _isUserContentSet = true;
                   }
                   return TabBarView(
