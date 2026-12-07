@@ -1001,7 +1001,11 @@ class ChatRemoteRepository {
     final body = (row['body'] ?? '').toString();
     final rawName = (row['original_name'] ?? '').toString();
     final fileUrl = client.resolvePublicUrl(row['file_url']);
-    final thumbnailUrl = client.resolvePublicUrl(row['thumbnail_url']);
+    final thumbnailUrl = client.resolvePublicUrl(_firstNonEmpty(<dynamic>[
+      row['chat_list_thumbnail_url'],
+      row['thumbnail_url'],
+      row['message_thumbnail_url'],
+    ]));
     final downloadUrl = client.mediaDownloadUrl(row['stored_name']);
     final kind = (row['media_kind'] ?? 'text').toString().toLowerCase();
     final duration = _asDurationSeconds(row['duration']);
