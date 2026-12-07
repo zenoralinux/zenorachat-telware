@@ -112,6 +112,58 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
     _updateChatMessages(result);
   }
 
+  /// Keep the pinned-message bubble backed by the local file after download,
+  /// including each individual item in a multi-photo/video album.
+  void _rememberPinnedMediaPath(
+    MessageModel source,
+    String? filePath, {
+    int? uploadId,
+  }) {
+    final path = (filePath ?? '').trim();
+    if (path.isEmpty || source.id == null) return;
+
+    final content = source.content;
+    MessageContent? updatedContent;
+    if (content is ImageContent) {
+      if (uploadId != null && content.mediaItems != null && content.mediaItems!.isNotEmpty) {
+        final items = content.mediaItems!
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
+        var index = items.indexWhere((item) =>
+            int.tryParse((item['uploadId'] ?? item['upload_id'] ?? '0').toString()) == uploadId);
+        if (index < 0 && items.length == 1) index = 0;
+        if (index < 0 || index >= items.length) return;
+        items[index]['filePath'] = path;
+        updatedContent = content.copyWith(mediaItems: items);
+      } else {
+        updatedContent = content.copyWith(filePath: path);
+      }
+    } else if (content is VideoContent) {
+      if (uploadId != null && content.uploadId != null && content.uploadId != uploadId) return;
+      updatedContent = content.copyWith(filePath: path);
+    } else if (content is AudioContent) {
+      if (uploadId != null && content.uploadId != null && content.uploadId != uploadId) return;
+      updatedContent = content.copyWith(filePath: path);
+    } else if (content is DocumentContent) {
+      updatedContent = content.copyWith(filePath: path);
+    } else if (content is GIFContent) {
+      updatedContent = content.copyWith(filePath: path);
+    } else if (content is StickerContent) {
+      updatedContent = content.copyWith(filePath: path);
+    }
+    if (updatedContent == null) return;
+
+    final updatedMessage = source.copyWith(content: updatedContent);
+    setState(() {
+      pinnedMessages = pinnedMessages.map((message) =>
+          message.id == source.id ? updatedMessage : message).toList();
+      chatContent = chatContent.map((item) {
+        if (item is MessageModel && item.id == source.id) return updatedMessage;
+        return item;
+      }).toList();
+    });
+  }
+
   @override
   void dispose() {
     _messageController.dispose();
@@ -398,7 +450,16 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                                                       .add(message);
                                             });
                                           },
-                                          onDownloadTap: (String? filePath) {},
+                                          onDownloadTap: (String? filePath) {
+                                            _rememberPinnedMediaPath(item, filePath);
+                                          },
+                                          onMediaItemDownloaded: (uploadId, filePath) {
+                                            _rememberPinnedMediaPath(
+                                              item,
+                                              filePath,
+                                              uploadId: uploadId,
+                                            );
+                                          },
                                         ),
                                       ],
                                     );
