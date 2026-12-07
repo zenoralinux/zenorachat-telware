@@ -1326,33 +1326,38 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   String _pinnedMessagePreview(MessageModel message) {
-    final preview = message.content?.getContent().trim() ?? '';
-    if (preview.isNotEmpty) return preview;
-    switch (message.messageContentType) {
-      case MessageContentType.image:
-        return 'Photo';
-      case MessageContentType.video:
-        final video = message.content;
-        return video is VideoContent && video.isVideoNote
-            ? 'Video message'
-            : 'Video';
-      case MessageContentType.audio:
-        final audio = message.content;
-        if (audio is AudioContent && audio.isMusic == true) {
-          return audio.title?.trim().isNotEmpty == true
-              ? audio.title!.trim()
-              : 'Music';
-        }
-        return 'Voice message';
-      case MessageContentType.GIF:
-        return 'GIF';
-      case MessageContentType.sticker:
-        return 'Sticker';
-      case MessageContentType.file:
-        return 'File';
-      default:
-        return 'Pinned message';
+    final content = message.content;
+    if (content is TextContent) {
+      final text = content.text.trim();
+      return text.isNotEmpty ? text : 'Pinned message';
     }
+    if (content is ImageContent) {
+      final caption = content.caption?.trim() ?? '';
+      return caption.isNotEmpty ? caption : 'Photo';
+    }
+    if (content is VideoContent) {
+      final caption = content.caption?.trim() ?? '';
+      if (caption.isNotEmpty) return caption;
+      return content.isVideoNote ? 'Video message' : 'Video';
+    }
+    if (content is AudioContent) {
+      if (content.isMusic == true) {
+        final title = content.title?.trim() ?? '';
+        if (title.isNotEmpty) return title;
+        final name = content.fileName?.trim() ?? '';
+        return name.isNotEmpty ? name : 'Music';
+      }
+      final name = (content.fileName ?? '').toLowerCase();
+      return name.startsWith('voice') ? 'Voice message' : 'Audio';
+    }
+    if (content is GIFContent) return 'GIF';
+    if (content is StickerContent) return 'Sticker';
+    if (content is DocumentContent) {
+      final name = content.fileName?.trim() ?? '';
+      return name.isNotEmpty ? name : 'File';
+    }
+    final fallback = content?.getContent().trim() ?? '';
+    return fallback.isNotEmpty ? fallback : 'Pinned message';
   }
 
   String? _pinnedMessageThumbnailUrl(MessageModel message) {
