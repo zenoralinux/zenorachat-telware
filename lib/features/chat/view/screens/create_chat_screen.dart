@@ -299,7 +299,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                     child:
                         CircularProgressIndicator(), // Show a loading indicator while data is loading
                   );
-                } else if (snapshot.hasError) {
+                } else if (snapshot.hasError && !_isForwarding) {
                   return Center(
                     child: Text(
                       'Error loading users: ${snapshot.error}',
