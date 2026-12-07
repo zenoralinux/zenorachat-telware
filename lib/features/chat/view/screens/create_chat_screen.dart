@@ -69,6 +69,48 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
   Future<List<UserModel>> _usersFuture = Future.value(<UserModel>[]);
   bool _isUserContentSet = false;
 
+  bool get _isForwarding => widget.forwardedMessages?.isNotEmpty == true;
+
+  void _openForwardDestination(ChatModel chat) {
+    context.pushReplacement(
+      Routes.chatScreen,
+      extra: [chat, widget.forwardedMessages],
+    );
+  }
+
+  Widget _buildForwardDestinationList(List<ChatModel> chats) {
+    if (chats.isEmpty) {
+      return const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            LottieViewer(
+              path: 'assets/json/utyan_empty.json',
+              width: 100,
+              height: 100,
+            ),
+            TitleElement(
+              name: 'No results',
+              color: Palette.primaryText,
+              fontSize: Sizes.primaryText - 2,
+              fontWeight: FontWeight.bold,
+              padding: EdgeInsets.only(bottom: 0, top: 10),
+            ),
+          ],
+        ),
+      );
+    }
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          sectionName('Chats'),
+          ..._generateChatsList(chats, 0, isForwarding: true),
+        ],
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -144,6 +186,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
 
   @override
   Widget build(BuildContext context) {
+    final availableChats = ref.watch(chatsViewModelProvider);
     ref.listen<HomeState>(
       homeViewModelProvider,
       (_, state) {
@@ -190,8 +233,11 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
               fontSize: 18,
               fontWeight: FontWeight.w400,
               color: Palette.primaryText),
+          onChanged: (_) {
+            if (_isForwarding && mounted) setState(() {});
+          },
           onSubmitted: (value) {
-            filterView(value);
+            if (!_isForwarding) filterView(value);
           },
         ),
         bottom: TabBar(
@@ -245,7 +291,8 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                     ),
                   );
                 } else if ((!snapshot.hasData || snapshot.data!.isEmpty) &&
-                    isAdmin) {
+                    isAdmin &&
+                    !_isForwarding) {
                   return const Center(
                     child: LottieViewer(
                       path: 'assets/json/utyan_empty.json',
@@ -256,13 +303,35 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                 } else {
                   if (!_isUserContentSet) {
                     userChats = isAdmin
-                        ? _generateUsersList(snapshot.data!, false)
+                        ? _generateUsersList(snapshot.data ?? <UserModel>[], false)
                         : [];
                     _isUserContentSet = true;
                   }
                   return TabBarView(
                     controller: _tabController,
                     children: List.generate(tabsLength, (index) {
+                      final chatTabIndex = isAdmin ? 1 : 0;
+                      final channelTabIndex = isAdmin ? 2 : 1;
+                      if (_isForwarding && index == chatTabIndex) {
+                        final query = searchController.text.trim().toLowerCase();
+                        final destinations = availableChats
+                            .where((chat) => chat.type != ChatType.channel)
+                            .where((chat) =>
+                                query.isEmpty ||
+                                chat.title.toLowerCase().contains(query))
+                            .toList();
+                        return _buildForwardDestinationList(destinations);
+                      }
+                      if (_isForwarding && index == channelTabIndex) {
+                        final query = searchController.text.trim().toLowerCase();
+                        final destinations = availableChats
+                            .where((chat) => chat.type == ChatType.channel)
+                            .where((chat) =>
+                                query.isEmpty ||
+                                chat.title.toLowerCase().contains(query))
+                            .toList();
+                        return _buildForwardDestinationList(destinations);
+                      }
                       if (index == 0 && isAdmin) {
                         if (userChats[0]["options"].isEmpty) {
                           return const Column(
@@ -365,7 +434,11 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     );
   }
 
-  List<Widget> _generateChatsList(List<ChatModel> chats, int startIndex) {
+  List<Widget> _generateChatsList(
+    List<ChatModel> chats,
+    int startIndex, {
+    bool isForwarding = false,
+  }) {
     List<Widget> chatTiles = [];
     int index = startIndex;
     for (final chat in chats) {
@@ -384,29 +457,36 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
       );
       final message =
           chat.messages.isNotEmpty ? chat.messages.last : fakeMessage;
-      chatTiles.add(
-        ChatTileWidget(
-          key: ValueKey(ChatKeys.chatTilePrefix.value +
-              ChatKeys.chatTilePrefixSubvalue +
-              index.toString()),
-          chatModel: chat,
-          displayMessage: message,
-          sentByUser: message.senderId == ref.read(userProvider)!.id,
-          senderID: message.senderId,
-          onChatSelected: (_) {},
-          highlights: shiftHighlights(
-            message.messageContentType.content,
-            kmp(
-              message.content!.getContent(),
-              searchController.text,
-            ),
-          ),
-          titleHighlights: kmp(
-            chat.title,
+      final tile = ChatTileWidget(
+        key: ValueKey(ChatKeys.chatTilePrefix.value +
+            ChatKeys.chatTilePrefixSubvalue +
+            index.toString()),
+        chatModel: chat,
+        displayMessage: message,
+        sentByUser: message.senderId == ref.read(userProvider)!.id,
+        senderID: message.senderId,
+        onChatSelected: (_) {},
+        isForwarding: isForwarding,
+        highlights: shiftHighlights(
+          message.messageContentType.content,
+          kmp(
+            message.content!.getContent(),
             searchController.text,
           ),
-          isMessageDisplayed: chat.messages.isNotEmpty,
         ),
+        titleHighlights: kmp(
+          chat.title,
+          searchController.text,
+        ),
+        isMessageDisplayed: chat.messages.isNotEmpty,
+      );
+      chatTiles.add(
+        isForwarding
+            ? InkWell(
+                onTap: () => _openForwardDestination(chat),
+                child: tile,
+              )
+            : tile,
       );
       index++;
     }
@@ -453,12 +533,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
       chatTiles.add(
         isForwarding
             ? InkWell(
-                onTap: () {
-                  context.pushReplacement(Routes.chatScreen, extra: [
-                    chat,
-                    widget.forwardedMessages,
-                  ]);
-                },
+                onTap: () => _openForwardDestination(chat),
                 child: tile(isForwarding),
               )
             : tile(isForwarding),
