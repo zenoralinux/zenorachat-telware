@@ -1,10 +1,9 @@
-import 'package:uuid/uuid.dart';
-
-/// Produces a stable key for retrying the exact same forwarding batch.
+/// Builds the persistent storage key for one logical forwarding action.
 ///
-/// Sorting is intentional: message selection order may vary in the UI, while
-/// the server persists forwarded messages chronologically by their source IDs.
-String buildZenoraForwardOperationId({
+/// The key remains stable across retries, but the operation ID stored under
+/// this key is random and is cleared after the complete action succeeds. This
+/// lets a user intentionally forward the same messages again later.
+String buildZenoraForwardOperationStorageKey({
   required int sourceRoomId,
   required int targetRoomId,
   required List<int> messageIds,
@@ -21,7 +20,5 @@ String buildZenoraForwardOperationId({
     throw ArgumentError('Forwarding operation IDs must be unique.');
   }
 
-  final operationPayload =
-      'zenorachat-forward-v1:$sourceRoomId:$targetRoomId:${normalizedIds.join(",")}';
-  return const Uuid().v5(Namespace.url.value, operationPayload);
+  return 'zenorachat-forward-pending-v1:$sourceRoomId:$targetRoomId:${normalizedIds.join(",")}';
 }
