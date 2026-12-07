@@ -50,6 +50,31 @@ class MessageModel {
   final String? editOperationId;
   @HiveField(19)
   final String? editOriginalText;
+  // The room currently containing this message (the forwarding source).
+  @HiveField(20)
+  final int? sourceRoomId;
+  @HiveField(21)
+  final int? forwardedFromMessageId;
+  @HiveField(22)
+  final String? forwardedFromType;
+  @HiveField(23)
+  final int? forwardedFromSourceRoomId;
+  @HiveField(24)
+  final String? forwardedFromSourceRoomType;
+  @HiveField(25)
+  final String? forwardedFromSourceRoomName;
+  @HiveField(26)
+  final String? forwardedFromSourceRoomChatId;
+  @HiveField(27)
+  final String? forwardedFromUserId;
+  @HiveField(28)
+  final String? forwardedFromDisplayName;
+  @HiveField(29)
+  final String? forwardedFromUsername;
+  @HiveField(30)
+  final String? forwardedFromAvatarPath;
+  @HiveField(31)
+  final bool forwardedFromIsVerified;
 
 //<editor-fold desc="Data Methods">
   MessageModel({
@@ -72,6 +97,18 @@ class MessageModel {
     this.editPending = false,
     this.editOperationId,
     this.editOriginalText,
+    this.sourceRoomId,
+    this.forwardedFromMessageId,
+    this.forwardedFromType,
+    this.forwardedFromSourceRoomId,
+    this.forwardedFromSourceRoomType,
+    this.forwardedFromSourceRoomName,
+    this.forwardedFromSourceRoomChatId,
+    this.forwardedFromUserId,
+    this.forwardedFromDisplayName,
+    this.forwardedFromUsername,
+    this.forwardedFromAvatarPath,
+    this.forwardedFromIsVerified = false,
     List<String>? threadMessages,
   }) : threadMessages = threadMessages ?? [];
 
@@ -105,6 +142,18 @@ class MessageModel {
         other.editPending == editPending &&
         other.editOperationId == editOperationId &&
         other.editOriginalText == editOriginalText &&
+        other.sourceRoomId == sourceRoomId &&
+        other.forwardedFromMessageId == forwardedFromMessageId &&
+        other.forwardedFromType == forwardedFromType &&
+        other.forwardedFromSourceRoomId == forwardedFromSourceRoomId &&
+        other.forwardedFromSourceRoomType == forwardedFromSourceRoomType &&
+        other.forwardedFromSourceRoomName == forwardedFromSourceRoomName &&
+        other.forwardedFromSourceRoomChatId == forwardedFromSourceRoomChatId &&
+        other.forwardedFromUserId == forwardedFromUserId &&
+        other.forwardedFromDisplayName == forwardedFromDisplayName &&
+        other.forwardedFromUsername == forwardedFromUsername &&
+        other.forwardedFromAvatarPath == forwardedFromAvatarPath &&
+        other.forwardedFromIsVerified == forwardedFromIsVerified &&
         other.userStates == userStates;
   }
 
@@ -128,6 +177,18 @@ class MessageModel {
         editPending.hashCode ^
         editOperationId.hashCode ^
         editOriginalText.hashCode ^
+        sourceRoomId.hashCode ^
+        forwardedFromMessageId.hashCode ^
+        forwardedFromType.hashCode ^
+        forwardedFromSourceRoomId.hashCode ^
+        forwardedFromSourceRoomType.hashCode ^
+        forwardedFromSourceRoomName.hashCode ^
+        forwardedFromSourceRoomChatId.hashCode ^
+        forwardedFromUserId.hashCode ^
+        forwardedFromDisplayName.hashCode ^
+        forwardedFromUsername.hashCode ^
+        forwardedFromAvatarPath.hashCode ^
+        forwardedFromIsVerified.hashCode ^
         userStates.hashCode;
   }
 
@@ -176,6 +237,18 @@ class MessageModel {
     bool? editPending,
     String? editOperationId,
     String? editOriginalText,
+    int? sourceRoomId,
+    int? forwardedFromMessageId,
+    String? forwardedFromType,
+    int? forwardedFromSourceRoomId,
+    String? forwardedFromSourceRoomType,
+    String? forwardedFromSourceRoomName,
+    String? forwardedFromSourceRoomChatId,
+    String? forwardedFromUserId,
+    String? forwardedFromDisplayName,
+    String? forwardedFromUsername,
+    String? forwardedFromAvatarPath,
+    bool? forwardedFromIsVerified,
     bool clearEditOperation = false,
   }) {
     return MessageModel(
@@ -203,6 +276,26 @@ class MessageModel {
       editOriginalText: clearEditOperation
           ? null
           : editOriginalText ?? this.editOriginalText,
+      sourceRoomId: sourceRoomId ?? this.sourceRoomId,
+      forwardedFromMessageId: forwardedFromMessageId ?? this.forwardedFromMessageId,
+      forwardedFromType: forwardedFromType ?? this.forwardedFromType,
+      forwardedFromSourceRoomId:
+          forwardedFromSourceRoomId ?? this.forwardedFromSourceRoomId,
+      forwardedFromSourceRoomType:
+          forwardedFromSourceRoomType ?? this.forwardedFromSourceRoomType,
+      forwardedFromSourceRoomName:
+          forwardedFromSourceRoomName ?? this.forwardedFromSourceRoomName,
+      forwardedFromSourceRoomChatId:
+          forwardedFromSourceRoomChatId ?? this.forwardedFromSourceRoomChatId,
+      forwardedFromUserId: forwardedFromUserId ?? this.forwardedFromUserId,
+      forwardedFromDisplayName:
+          forwardedFromDisplayName ?? this.forwardedFromDisplayName,
+      forwardedFromUsername:
+          forwardedFromUsername ?? this.forwardedFromUsername,
+      forwardedFromAvatarPath:
+          forwardedFromAvatarPath ?? this.forwardedFromAvatarPath,
+      forwardedFromIsVerified:
+          forwardedFromIsVerified ?? this.forwardedFromIsVerified,
     );
   }
 
@@ -229,6 +322,18 @@ class MessageModel {
       'editPending': editPending,
       'editOperationId': editOperationId,
       'editOriginalText': editOriginalText,
+      'sourceRoomId': sourceRoomId,
+      'forwardedFromMessageId': forwardedFromMessageId,
+      'forwardedFromType': forwardedFromType,
+      'forwardedFromSourceRoomId': forwardedFromSourceRoomId,
+      'forwardedFromSourceRoomType': forwardedFromSourceRoomType,
+      'forwardedFromSourceRoomName': forwardedFromSourceRoomName,
+      'forwardedFromSourceRoomChatId': forwardedFromSourceRoomChatId,
+      'forwardedFromUserId': forwardedFromUserId,
+      'forwardedFromDisplayName': forwardedFromDisplayName,
+      'forwardedFromUsername': forwardedFromUsername,
+      'forwardedFromAvatarPath': forwardedFromAvatarPath,
+      'forwardedFromIsVerified': forwardedFromIsVerified,
       'threadMessages': threadMessages,
       'parentMessage': parentMessage,
     };
@@ -266,6 +371,24 @@ class MessageModel {
         editPending: map['editPending'] ?? false,
         editOperationId: map['editOperationId'] as String?,
         editOriginalText: map['editOriginalText'] as String?,
+        sourceRoomId: int.tryParse((map['sourceRoomId'] ?? '').toString()),
+        forwardedFromMessageId:
+            int.tryParse((map['forwardedFromMessageId'] ?? '').toString()),
+        forwardedFromType: map['forwardedFromType'] as String?,
+        forwardedFromSourceRoomId:
+            int.tryParse((map['forwardedFromSourceRoomId'] ?? '').toString()),
+        forwardedFromSourceRoomType:
+            map['forwardedFromSourceRoomType'] as String?,
+        forwardedFromSourceRoomName:
+            map['forwardedFromSourceRoomName'] as String?,
+        forwardedFromSourceRoomChatId:
+            map['forwardedFromSourceRoomChatId'] as String?,
+        forwardedFromUserId: map['forwardedFromUserId']?.toString(),
+        forwardedFromDisplayName:
+            map['forwardedFromDisplayName'] as String?,
+        forwardedFromUsername: map['forwardedFromUsername'] as String?,
+        forwardedFromAvatarPath: map['forwardedFromAvatarPath'] as String?,
+        forwardedFromIsVerified: map['forwardedFromIsVerified'] == true,
         parentMessage: map['parentMessageId'] ?? '');
   }
 

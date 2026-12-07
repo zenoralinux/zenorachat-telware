@@ -83,6 +83,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   bool isLoading = true;
   bool isTextEmpty = true;
   bool showMuteOptions = false;
+  bool _isForwardingMessages = false;
   // ignore: prefer_final_fields
   int _currentMatch = 1;
 
@@ -104,7 +105,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.forwardedMessages != null) {
-        _sendForwardedMessages();
+        unawaited(_sendForwardedMessages());
       }
       final roomId = widget.chatModel?.id ?? widget.chatId;
       if (roomId.isNotEmpty) {
@@ -282,19 +283,37 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     });
   }
 
-  // Send the Forwarded Messages
-  void _sendForwardedMessages() {
-    for (MessageModel message in widget.forwardedMessages!) {
-      ref.read(chattingControllerProvider).sendMsg(
-            content: message.content!,
-            msgType: MessageType.forward,
-            contentType: message.messageContentType,
-            chatType: ChatType.private,
-            chatModel: widget.chatModel,
-            encryptionKey: widget.chatModel?.encryptionKey,
-            initializationVector: widget.chatModel?.initializationVector,
-          );
+  // Forward through the existing Zenora source-aware API, not sendMsg().
+  Future<void> _sendForwardedMessages() async {
+    final messages = widget.forwardedMessages;
+    if (_isForwardingMessages || messages == null || messages.isEmpty) return;
+    final targetRoomId = chatModel.id ?? widget.chatId;
+    if (targetRoomId.isEmpty) {
+      showToastMessage('The destination conversation is not ready.');
+      return;
     }
+
+    _isForwardingMessages = true;
+    final result = await ref.read(chattingControllerProvider).forwardMessages(
+          targetChatId: targetRoomId,
+          messages: messages,
+        );
+    _isForwardingMessages = false;
+    if (!mounted) return;
+
+    if (result.appError != null) {
+      final partial = result.forwardedCount > 0
+          ? result.forwardedCount.toString() + ' of ' +
+              messages.length.toString() + ' messages were forwarded. '
+          : '';
+      showToastMessage(partial + result.appError.toString());
+      return;
+    }
+    showToastMessage(
+      result.forwardedCount == 1
+          ? 'Message forwarded.'
+          : result.forwardedCount.toString() + ' messages forwarded.',
+    );
   }
 
   //TODO: Implement the sendMsg method with another types of messages

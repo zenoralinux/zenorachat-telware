@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -271,24 +272,98 @@ class MessageTileWidget extends ConsumerWidget {
           child: Stack(
             children: [
               if (isForwarded)
-                const Positioned(
+                Positioned(
                   top: 0,
                   left: 0,
-                  child: Row(
-                    children: [
-                      Icon(
-                        FontAwesomeIcons.share,
-                        size: 13,
-                      ),
-                      Text(
-                        '  Forwarded',
-                        style: TextStyle(
-                          fontStyle: FontStyle.italic,
-                          color: Palette.icons,
-                          fontSize: 15,
-                        ),
-                      ),
-                    ],
+                  right: 0,
+                  child: Builder(
+                    builder: (context) {
+                      final isChannelSource =
+                          messageModel.forwardedFromType == 'channel' ||
+                          messageModel.forwardedFromSourceRoomType == 'channel';
+                      final displayName =
+                          (messageModel.forwardedFromDisplayName ?? '').trim();
+                      final roomName =
+                          (messageModel.forwardedFromSourceRoomName ?? '').trim();
+                      final username =
+                          (messageModel.forwardedFromUsername ?? '').trim();
+                      final sourceName = isChannelSource
+                          ? (roomName.isNotEmpty
+                              ? roomName
+                              : (displayName.isNotEmpty ? displayName : username))
+                          : (displayName.isNotEmpty
+                              ? displayName
+                              : (username.isNotEmpty ? username : roomName));
+                      final avatarPath =
+                          (messageModel.forwardedFromAvatarPath ?? '').trim();
+
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            FontAwesomeIcons.share,
+                            size: 12,
+                            color: Palette.icons,
+                          ),
+                          const SizedBox(width: 5),
+                          if (avatarPath.isNotEmpty && !isChannelSource)
+                            FutureBuilder<Uint8List?>(
+                              future: ZenoraApiClient.instance
+                                  .downloadAvatarBytes(avatarPath),
+                              builder: (context, snapshot) {
+                                final bytes = snapshot.data;
+                                return CircleAvatar(
+                                  radius: 9,
+                                  backgroundColor:
+                                      Palette.icons.withOpacity(0.18),
+                                  backgroundImage:
+                                      bytes == null ? null : MemoryImage(bytes),
+                                  child: bytes == null
+                                      ? const Icon(
+                                          Icons.person,
+                                          size: 12,
+                                          color: Palette.icons,
+                                        )
+                                      : null,
+                                );
+                              },
+                            ),
+                          if (avatarPath.isNotEmpty && !isChannelSource)
+                            const SizedBox(width: 5),
+                          Text(
+                            sourceName.isEmpty ? 'Forwarded' : 'Forwarded from',
+                            style: const TextStyle(
+                              fontStyle: FontStyle.italic,
+                              color: Palette.icons,
+                              fontSize: 11,
+                            ),
+                          ),
+                          if (sourceName.isNotEmpty) ...[
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                sourceName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: Palette.primary,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ],
+                          if (messageModel.forwardedFromIsVerified) ...[
+                            const SizedBox(width: 3),
+                            const Icon(
+                              Icons.verified,
+                              size: 12,
+                              color: Palette.accent,
+                            ),
+                          ],
+                        ],
+                      );
+                    },
                   ),
                 ),
               Padding(

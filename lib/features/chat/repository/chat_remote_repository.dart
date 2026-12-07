@@ -891,6 +891,67 @@ class ChatRemoteRepository {
           editVersion: _asInt(row['edit_version']) > 0
               ? _asInt(row['edit_version'])
               : 1,
+          sourceRoomId: _asInt(row['room_id']) > 0
+              ? _asInt(row['room_id'])
+              : null,
+          forwardedFromMessageId:
+              forwardedFromId > 0 ? forwardedFromId : null,
+          forwardedFromType: _firstNonEmpty(<dynamic>[
+            row['forwarded_from_type'],
+          ]).isEmpty
+              ? null
+              : _firstNonEmpty(<dynamic>[row['forwarded_from_type']]),
+          forwardedFromSourceRoomId:
+              _asInt(row['forwarded_from_source_room_id']) > 0
+                  ? _asInt(row['forwarded_from_source_room_id'])
+                  : null,
+          forwardedFromSourceRoomType:
+              _firstNonEmpty(<dynamic>[
+                row['forwarded_from_source_room_type'],
+              ]).isEmpty
+                  ? null
+                  : _firstNonEmpty(<dynamic>[
+                      row['forwarded_from_source_room_type'],
+                    ]),
+          forwardedFromSourceRoomName:
+              _firstNonEmpty(<dynamic>[
+                row['forwarded_from_source_room_name'],
+              ]).isEmpty
+                  ? null
+                  : _firstNonEmpty(<dynamic>[
+                      row['forwarded_from_source_room_name'],
+                    ]),
+          forwardedFromSourceRoomChatId:
+              _firstNonEmpty(<dynamic>[
+                row['forwarded_from_source_room_chat_id'],
+              ]).isEmpty
+                  ? null
+                  : _firstNonEmpty(<dynamic>[
+                      row['forwarded_from_source_room_chat_id'],
+                    ]),
+          forwardedFromUserId: _asInt(row['forwarded_from_user_id']) > 0
+              ? _asInt(row['forwarded_from_user_id']).toString()
+              : null,
+          forwardedFromDisplayName:
+              _firstNonEmpty(<dynamic>[
+                row['forwarded_from_display_name'],
+              ]).isEmpty
+                  ? null
+                  : _firstNonEmpty(<dynamic>[
+                      row['forwarded_from_display_name'],
+                    ]),
+          forwardedFromUsername: _firstNonEmpty(<dynamic>[
+            row['forwarded_from_username'],
+          ]).isEmpty
+              ? null
+              : _firstNonEmpty(<dynamic>[row['forwarded_from_username']]),
+          forwardedFromAvatarPath: _firstNonEmpty(<dynamic>[
+            row['forwarded_from_avatar_path'],
+          ]).isEmpty
+              ? null
+              : _firstNonEmpty(<dynamic>[row['forwarded_from_avatar_path']]),
+          forwardedFromIsVerified:
+              _asBool(row['forwarded_from_is_verified']),
         ));
       }
 
@@ -1164,6 +1225,91 @@ class ChatRemoteRepository {
       afterEventId: afterEventId,
       limit: limit,
     );
+  }
+
+  /// Forwards already-synced server messages without re-uploading their media.
+  /// The backend copies original upload and album attachment relations.
+  Future<({AppError? appError, int forwardedCount})> forwardMessages({
+    required String targetChatId,
+    required List<MessageModel> messages,
+  }) async {
+    var forwardedCount = 0;
+    try {
+      final targetRoomId = int.tryParse(targetChatId);
+      if (targetRoomId == null || targetRoomId <= 0 || messages.isEmpty) {
+        throw const ZenoraApiException('A valid destination and messages are required.', 422);
+      }
+      final sourceRoomIds = messages
+          .map((message) => message.sourceRoomId)
+          .whereType<int>()
+          .where((id) => id > 0)
+          .toSet();
+      if (sourceRoomIds.length != 1 ||
+          messages.any((message) => message.sourceRoomId == null)) {
+        throw const ZenoraApiException(
+          'Selected messages must belong to the same Zenora conversation.',
+          422,
+        );
+      }
+      final sourceRoomId = sourceRoomIds.single;
+      final selectedIds = messages
+          .map((message) => int.tryParse(message.id ?? '') ?? 0)
+          .toList();
+      if (selectedIds.any((id) => id <= 0)) {
+        throw const ZenoraApiException(
+          'Wait until the selected messages finish syncing before forwarding.',
+          409,
+        );
+      }
+      final uniqueIds = selectedIds.toSet().toList()..sort();
+      if (uniqueIds.length != selectedIds.length) {
+        throw const ZenoraApiException('The forwarding selection contains duplicates.', 422);
+      }
+
+      final client = ZenoraApiClient.instance;
+      if (uniqueIds.length == 1 || sourceRoomId == targetRoomId) {
+        for (final messageId in uniqueIds) {
+          await client.forwardMessage(
+            messageId: messageId,
+            targetRoomId: targetRoomId,
+          );
+          forwardedCount++;
+        }
+      } else {
+        for (var offset = 0; offset < uniqueIds.length; offset += 50) {
+          final batch = uniqueIds.skip(offset).take(50).toList();
+          final payload = await client.forwardMessages(
+            sourceRoomId: sourceRoomId,
+            targetRoomId: targetRoomId,
+            messageIds: batch,
+          );
+          forwardedCount += (payload['ids'] as List).length;
+        }
+      }
+      return (appError: null, forwardedCount: forwardedCount);
+    } on ZenoraApiException catch (error) {
+      return (
+        appError: AppError(error.message, code: error.statusCode ?? 500),
+        forwardedCount: forwardedCount,
+      );
+    } on DioException catch (error) {
+      final body = error.response?.data;
+      final serverError = body is Map
+          ? (body['error'] ?? 'MESSAGE_FORWARD_FAILED').toString()
+          : 'MESSAGE_FORWARD_FAILED';
+      debugPrint('Zenora message forward failed: ' + error.message.toString());
+      return (
+        appError: AppError(serverError, code: error.response?.statusCode ?? 500),
+        forwardedCount: forwardedCount,
+      );
+    } catch (error, stackTrace) {
+      debugPrint('Zenora message forward failed: ' + error.toString());
+      debugPrint(stackTrace.toString());
+      return (
+        appError: AppError('Failed to forward ZenoraChat messages.', code: 500),
+        forwardedCount: forwardedCount,
+      );
+    }
   }
 
   Future<({AppError? appError, Map<String, dynamic>? message})> sendTextMessage({

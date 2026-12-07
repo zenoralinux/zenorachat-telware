@@ -10,6 +10,7 @@ import 'package:hive/hive.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:uuid/uuid.dart';
 import 'package:telware_cross_platform/core/mock/constants_mock.dart';
+import 'package:telware_cross_platform/core/models/app_error.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
@@ -887,6 +888,35 @@ class ChattingController {
     // _ref.read(chatsViewModelProvider.notifier).get(response);
     // _localRepository.setChats(
     //     _ref.read(chatsViewModelProvider), _ref.read(userProvider)!.id!);
+  }
+
+  /// Forwards one or more already-synced messages through Zenora's real
+  /// forwarding API, then reconciles the destination with server history.
+  Future<({AppError? appError, int forwardedCount})> forwardMessages({
+    required String targetChatId,
+    required List<MessageModel> messages,
+  }) async {
+    if (USE_MOCK_DATA) {
+      return (
+        appError: AppError('Zenora forwarding is unavailable in mock mode.', code: 409),
+        forwardedCount: 0,
+      );
+    }
+    final result = await _remoteRepository.forwardMessages(
+      targetChatId: targetChatId,
+      messages: messages,
+    );
+    if (result.forwardedCount > 0) {
+      try {
+        await syncNewMessages(chatId: targetChatId);
+      } catch (error, stackTrace) {
+        // The server accepted the forwards; normal polling will reconcile them
+        // if this immediate refresh is temporarily unavailable.
+        debugPrint('Forward succeeded; destination refresh deferred: ' + error.toString());
+        debugPrint(stackTrace.toString());
+      }
+    }
+    return result;
   }
 
   /// Loads the authoritative pin collection and applies explicit server state

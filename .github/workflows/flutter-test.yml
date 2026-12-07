@@ -20,6 +20,7 @@ on:
       - feat/zenora-telware-system-messages-group-avatars-20261207
       - fix/zenora-telware-message-pins-api-parity-20261207
       - fix/zenora-telware-dm-pin-scope-preview-jump-20261207
+      - feat/zenora-telware-forwarding-api-parity-20261207
   pull_request:
     branches:
       - develop

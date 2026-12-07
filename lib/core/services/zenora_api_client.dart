@@ -1478,6 +1478,86 @@ class ZenoraApiClient {
     return payload;
   }
 
+  /// Forwards an existing message without uploading or re-sending its content.
+  /// Zenora copies the original upload/album attachments and stores source identity.
+  Future<Map<String, dynamic>> forwardMessage({
+    required int messageId,
+    required int targetRoomId,
+  }) async {
+    if (messageId <= 0 || targetRoomId <= 0) {
+      throw const ZenoraApiException('A valid source message and destination are required.', 422);
+    }
+    final csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) {
+      throw const ZenoraApiException(
+        'Your ZenoraChat session needs to be refreshed. Please sign in again.',
+        401,
+      );
+    }
+    final response = await dio.post(
+      'message_forward.php',
+      data: FormData.fromMap(<String, dynamic>{
+        'message_id': messageId,
+        'target_room_id': targetRoomId,
+      }),
+      options: _zenoraCsrfFormOptions(csrf),
+    );
+    final payload = _asStringMap(response.data);
+    final forwardedId = int.tryParse((payload['id'] ?? '').toString()) ?? 0;
+    if (payload['ok'] != true || forwardedId <= 0) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'MESSAGE_FORWARD_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  /// Forwards up to 50 messages from one source room in a single transaction.
+  /// The server retains chronological order and copies every linked attachment.
+  Future<Map<String, dynamic>> forwardMessages({
+    required int sourceRoomId,
+    required int targetRoomId,
+    required List<int> messageIds,
+  }) async {
+    final uniqueIds = messageIds.toSet().toList()..sort();
+    if (sourceRoomId <= 0 ||
+        targetRoomId <= 0 ||
+        sourceRoomId == targetRoomId ||
+        uniqueIds.isEmpty ||
+        uniqueIds.length > 50 ||
+        uniqueIds.any((id) => id <= 0)) {
+      throw const ZenoraApiException('Invalid bulk forwarding selection.', 422);
+    }
+    final csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) {
+      throw const ZenoraApiException(
+        'Your ZenoraChat session needs to be refreshed. Please sign in again.',
+        401,
+      );
+    }
+    final response = await dio.post(
+      'messages_bulk_forward.php',
+      data: FormData.fromMap(<String, dynamic>{
+        'source_room_id': sourceRoomId,
+        'target_room_id': targetRoomId,
+        'message_ids': jsonEncode(uniqueIds),
+      }),
+      options: _zenoraCsrfFormOptions(csrf),
+    );
+    final payload = _asStringMap(response.data);
+    final returnedIds = payload['ids'];
+    if (payload['ok'] != true ||
+        returnedIds is! List ||
+        returnedIds.length != uniqueIds.length) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'BULK_MESSAGE_FORWARD_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
   /// Sends text using the same PHP cookie session and CSRF contract as login.
   Future<Map<String, dynamic>> sendTextMessage({
     required int roomId,
