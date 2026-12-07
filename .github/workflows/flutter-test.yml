@@ -21,6 +21,7 @@ on:
       - fix/zenora-telware-message-pins-api-parity-20261207
       - fix/zenora-telware-dm-pin-scope-preview-jump-20261207
       - feat/zenora-telware-forwarding-api-parity-20261207 # Run tests for forwarding changes
+      - fix/zenora-telware-forwarding-end-to-end-20261208 # End-to-end forward integration
   pull_request:
     branches:
       - develop
@@ -91,5 +92,8 @@ jobs:
           lib/features/chat/repository/chat_remote_repository.dart
           lib/features/chat/view/widget/bottom_input_bar_widget.dart
           lib/features/chat/view/screens/chat_screen.dart
+          lib/features/chat/view/screens/create_chat_screen.dart
+          lib/core/services/zenora_api_client.dart
+          lib/features/chat/utils/zenora_forward_operation_id.dart
           lib/features/chat/view/screens/pinned_messages_screen.dart
           lib/features/chat/view/screens/thread_screen.dart
