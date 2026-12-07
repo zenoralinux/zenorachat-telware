@@ -122,7 +122,11 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
     final path = (filePath ?? '').trim();
     if (path.isEmpty || source.id == null) return;
 
-    final content = source.content;
+    final currentSource = pinnedMessages.firstWhere(
+      (message) => message.id == source.id,
+      orElse: () => source,
+    );
+    final content = currentSource.content;
     MessageContent? updatedContent;
     if (content is ImageContent) {
       if (uploadId != null && content.mediaItems != null && content.mediaItems!.isNotEmpty) {
@@ -153,7 +157,7 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
     }
     if (updatedContent == null) return;
 
-    final updatedMessage = source.copyWith(content: updatedContent);
+    final updatedMessage = currentSource.copyWith(content: updatedContent);
     setState(() {
       pinnedMessages = pinnedMessages.map((message) =>
           message.id == source.id ? updatedMessage : message).toList();
