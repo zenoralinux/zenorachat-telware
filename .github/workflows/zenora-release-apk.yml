@@ -28,6 +28,7 @@ on:
       - fix/zenora-telware-message-pins-api-parity-20261207
       - fix/zenora-telware-dm-pin-scope-preview-jump-20261207
       - feat/zenora-telware-forwarding-api-parity-20261207 # Run arm64 release for forwarding changes
+      - fix/zenora-telware-forwarding-end-to-end-20261208 # Publish the completed forwarding integration
   workflow_dispatch:
 
 permissions:
