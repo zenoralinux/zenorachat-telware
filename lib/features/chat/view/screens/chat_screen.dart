@@ -63,6 +63,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   Timer? _messageSyncTimer;
+  Timer? _pinnedMessagesSyncTimer;
   late String _chosenAnimation;
   MessageModel? replyMessage;
   MessageModel? editMessage;
@@ -108,6 +109,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         unawaited(controller.loadOldMsgs(chatId: roomId, pageMsgId: '').whenComplete(() {
           if (mounted) _startChatMessagePolling(roomId);
         }));
+        unawaited(_refreshPinnedMessages(roomId));
+        _startPinnedMessagesPolling(roomId);
       }
     });
     _chosenAnimation = utils.getRandomLottieAnimation();
@@ -125,6 +128,28 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     });
   }
 
+  void _startPinnedMessagesPolling(String roomId) {
+    _pinnedMessagesSyncTimer?.cancel();
+    _pinnedMessagesSyncTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (!mounted) return;
+      unawaited(_refreshPinnedMessages(roomId));
+    });
+  }
+
+  Future<void> _refreshPinnedMessages(String roomId) async {
+    if (roomId.isEmpty || !mounted) return;
+    final items = await ref.read(chattingControllerProvider).loadPinnedMessages(roomId);
+    if (!mounted) return;
+    setState(() {
+      pinnedMessages = items;
+      if (pinnedMessages.isEmpty) {
+        indexInPinnedMessage = 0;
+      } else if (indexInPinnedMessage >= pinnedMessages.length) {
+        indexInPinnedMessage = pinnedMessages.length - 1;
+      }
+    });
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
@@ -132,12 +157,16 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     if (roomId.isEmpty) return;
     if (state == AppLifecycleState.resumed) {
       unawaited(ref.read(chattingControllerProvider).syncNewMessages(chatId: roomId));
+      unawaited(_refreshPinnedMessages(roomId));
       _startChatMessagePolling(roomId);
+      _startPinnedMessagesPolling(roomId);
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive ||
         state == AppLifecycleState.detached) {
       _messageSyncTimer?.cancel();
       _messageSyncTimer = null;
+      _pinnedMessagesSyncTimer?.cancel();
+      _pinnedMessagesSyncTimer = null;
     }
   }
 
@@ -145,6 +174,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   void dispose() {
     _messageSyncTimer?.cancel();
     _messageSyncTimer = null;
+    _pinnedMessagesSyncTimer?.cancel();
+    _pinnedMessagesSyncTimer = null;
     _messageController.dispose();
     _scrollController.dispose();
     _audioRecorderService.dispose();
@@ -608,8 +639,6 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       _messageController.text = chatModel.draft ?? '';
     }
     chatContent = _generateChatContentWithDateLabels(messages);
-    pinnedMessages = messages.where((message) => message.isPinned).toList();
-    // debugPrint('pinned Messages count after is : ${pinnedMessages.length}');
 
     return GestureDetector(
       onTap: () {
@@ -995,20 +1024,27 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                       const SizedBox(
                                         width: 8,
                                       ),
-                                      const Column(
+                                      Column(
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          Text(
+                                          const Text(
                                             'Pinned Message',
                                             style: TextStyle(
                                                 color: Palette.primary,
                                                 fontSize: 12),
                                           ),
-                                          Text(
-                                            // pinnedMessages[indexInPinnedMessage].content as String,
-                                            'Content placeholder',
-                                            style: TextStyle(fontSize: 12),
+                                          SizedBox(
+                                            width: 220,
+                                            child: Text(
+                                              pinnedMessages[indexInPinnedMessage]
+                                                      .content
+                                                      ?.getContent() ??
+                                                  'پیام سنجاق‌شده',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(fontSize: 12),
+                                            ),
                                           )
                                         ],
                                       ),
@@ -1016,17 +1052,12 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                   ),
                                   GestureDetector(
                                     onTap: () {
-                                      List<String> senderIds = [];
-                                      for (var message in pinnedMessages) {
-                                        senderIds.add(message.senderId);
-                                      }
-                                      ChatModel newChat = ChatModel(
-                                          title: 'pinnedMessages',
-                                          userIds: senderIds,
-                                          type: ChatType.group,
-                                          messages: pinnedMessages);
-                                      context.push(Routes.pinnedMessagesScreen,
-                                          extra: newChat);
+                                      context.push(
+                                        Routes.pinnedMessagesScreen,
+                                        extra: chatModel.copyWith(
+                                          messages: List<MessageModel>.from(pinnedMessages),
+                                        ),
+                                      );
                                     },
                                     child: const Icon(
                                       Icons.menu_open_outlined,
@@ -1271,15 +1302,22 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   void _onPin(MessageModel message) {
-    setState(() {
-      pinnedMessages.contains(message)
-          ? pinnedMessages.remove(message)
-          : pinnedMessages.add(message);
-      ref.read(chattingControllerProvider).pinMessageClient(
-            message.id ?? '',
-            chatModel.id ?? '',
-          );
-    });
+    final messageId = message.id ?? '';
+    final roomId = chatModel.id ?? widget.chatId;
+    if (messageId.isEmpty || roomId.isEmpty) {
+      showToastMessage('پیام هنوز در سرور ثبت نشده است');
+      return;
+    }
+    unawaited(ref.read(chattingControllerProvider)
+        .toggleMessagePin(messageId, roomId)
+        .then((_) => _refreshPinnedMessages(roomId))
+        .catchError((error) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('عملیات سنجاق ناموفق بود: $error')),
+            );
+          }
+        }));
   }
 
   void _onLongPress(MessageModel message) {
