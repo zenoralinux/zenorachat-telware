@@ -313,27 +313,34 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     final messages = widget.forwardedMessages;
     if (_isForwardingMessages || messages == null || messages.isEmpty) return;
     _isForwardingMessages = true;
-    final result = await ref.read(chattingControllerProvider).forwardMessages(
-          targetChat: chatModel,
-          messages: messages,
-        );
-    _isForwardingMessages = false;
-    if (!mounted) return;
+    try {
+      final result = await ref.read(chattingControllerProvider).forwardMessages(
+            targetChat: chatModel,
+            messages: messages,
+          );
+      _isForwardingMessages = false;
+      if (!mounted) return;
 
-    final forwardingError = result.appError;
-    if (forwardingError != null) {
-      final partial = result.forwardedCount > 0
-          ? result.forwardedCount.toString() + ' of ' +
-              messages.length.toString() + ' messages were forwarded. '
-          : '';
-      showToastMessage(partial + forwardingError.error);
-      return;
+      final forwardingError = result.appError;
+      if (forwardingError != null) {
+        final partial = result.forwardedCount > 0
+            ? result.forwardedCount.toString() + ' of ' +
+                messages.length.toString() + ' messages were forwarded. '
+            : '';
+        showToastMessage(partial + forwardingError.error);
+        return;
+      }
+      showToastMessage(
+        result.forwardedCount == 1
+            ? 'Message forwarded.'
+            : result.forwardedCount.toString() + ' messages forwarded.',
+      );
+    } catch (error, stackTrace) {
+      _isForwardingMessages = false;
+      debugPrint('Unexpected Zenora forwarding failure: $error');
+      debugPrint(stackTrace.toString());
+      if (mounted) showToastMessage('Could not forward the selected messages.');
     }
-    showToastMessage(
-      result.forwardedCount == 1
-          ? 'Message forwarded.'
-          : result.forwardedCount.toString() + ' messages forwarded.',
-    );
   }
 
   //TODO: Implement the sendMsg method with another types of messages
