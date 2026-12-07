@@ -14,6 +14,7 @@ class DocumentMessageWidget extends StatefulWidget {
   final void Function(String?) onDownloadTap;
   final String? url;
   final void Function() openOptions;
+  final Future<String?> Function(String?, String?, void Function(int, int)?)? downloadWithProgress;
 
   const DocumentMessageWidget({
     super.key,
@@ -22,6 +23,7 @@ class DocumentMessageWidget extends StatefulWidget {
     required this.openOptions,
     required this.onDownloadTap,
     this.url,
+    this.downloadWithProgress,
   });
 
   @override
@@ -93,6 +95,7 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
                       url: widget.url,
                       fileName: fileName,
                       color: Colors.white,
+                      downloadWithProgress: widget.downloadWithProgress,
                     ),
                   ),
                 )
