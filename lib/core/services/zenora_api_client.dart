@@ -1513,6 +1513,7 @@ class ZenoraApiClient {
   Future<Map<String, dynamic>> forwardMessage({
     required int messageId,
     required int targetRoomId,
+    String? operationId,
   }) async {
     if (messageId <= 0 || targetRoomId <= 0) {
       throw const ZenoraApiException('A valid source message and destination are required.', 422);
@@ -1529,6 +1530,8 @@ class ZenoraApiClient {
       data: FormData.fromMap(<String, dynamic>{
         'message_id': messageId,
         'target_room_id': targetRoomId,
+        if (operationId != null && operationId.trim().isNotEmpty)
+          'forward_operation_id': operationId.trim(),
       }),
       options: _zenoraCsrfFormOptions(csrf),
     );
@@ -1549,11 +1552,11 @@ class ZenoraApiClient {
     required int sourceRoomId,
     required int targetRoomId,
     required List<int> messageIds,
+    required String operationId,
   }) async {
     final uniqueIds = messageIds.toSet().toList()..sort();
     if (sourceRoomId <= 0 ||
         targetRoomId <= 0 ||
-        sourceRoomId == targetRoomId ||
         uniqueIds.isEmpty ||
         uniqueIds.length > 50 ||
         uniqueIds.any((id) => id <= 0)) {
@@ -1572,6 +1575,7 @@ class ZenoraApiClient {
         'source_room_id': sourceRoomId,
         'target_room_id': targetRoomId,
         'message_ids': jsonEncode(uniqueIds),
+        'forward_operation_id': operationId.trim(),
       }),
       options: _zenoraCsrfFormOptions(csrf),
     );
