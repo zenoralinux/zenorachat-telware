@@ -1482,6 +1482,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       String? scope;
       if (chatModel.type == ChatType.private) {
         final pinContext = await controller.fetchMessagePinContext(messageId);
+        if (!mounted) return;
         final pins = pinContext['pins'] is List
             ? (pinContext['pins'] as List)
                 .whereType<Map>()
