@@ -915,58 +915,102 @@ class ChattingController {
       }
       await _persistCurrentZenoraChats();
     }
-    return result.messages;
+    // A message can have both a personal and a shared pin in a DM. Keep one
+    // visual entry in the message panel while the scope-aware context endpoint
+    // remains authoritative for independent pin/unpin actions.
+    final uniqueMessages = <String, MessageModel>{};
+    for (final message in result.messages) {
+      final key = message.id ?? message.localId;
+      if (key.isNotEmpty) uniqueMessages.putIfAbsent(key, () => message);
+    }
+    return uniqueMessages.values.toList();
+  }
+
+  /// Exposes the authoritative scope state to the existing chat pin dialog.
+  Future<Map<String, dynamic>> fetchMessagePinContext(String messageId) {
+    return _remoteRepository.fetchMessagePinContext(messageId: messageId);
   }
 
   /// Uses Zenora's pin context and permission model before each mutation.
   /// A DM menu toggles the shared scope when present, otherwise the personal
   /// scope; a fresh DM pin defaults to both participants as in the web client.
-  Future<bool> toggleMessagePin(String messageId, String chatId) async {
+  Future<bool> toggleMessagePin(
+    String messageId,
+    String chatId, {
+    String? scope,
+  }) async {
     final context = await _remoteRepository.fetchMessagePinContext(
       messageId: messageId,
     );
     if (context['can_pin'] != true) {
-      throw const ZenoraApiException('You do not have permission to pin this message.', 403);
+      throw const ZenoraApiException(
+        'You do not have permission to pin this message.',
+        403,
+      );
     }
+
     final kind = (context['room_type'] ?? '').toString();
     final pins = context['pins'] is List
         ? (context['pins'] as List).map((value) {
             if (value is Map<String, dynamic>) return value;
-            if (value is Map) return value.map((key, item) => MapEntry(key.toString(), item));
+            if (value is Map) {
+              return value.map((key, item) => MapEntry(key.toString(), item));
+            }
             return <String, dynamic>{};
           }).toList()
         : <Map<String, dynamic>>[];
-    final sharedPins = pins.where((pin) => pin['scope'] == 'shared').toList();
-    final preferredExisting = kind == 'dm'
-        ? (sharedPins.isNotEmpty ? sharedPins : pins)
-        : pins;
-    if (preferredExisting.isNotEmpty) {
-      final pinId = int.tryParse((preferredExisting.first['pin_id'] ?? '').toString()) ?? 0;
-      if (pinId <= 0) throw const ZenoraApiException('Invalid pin identifier.', 502);
+    final scopes = context['allowed_scopes'] is List
+        ? (context['allowed_scopes'] as List)
+            .map((value) => value.toString())
+            .toSet()
+        : <String>{};
+
+    // "both" is the API's shared/for-everyone scope. "me" is a private pin.
+    // Selecting a scope only toggles that exact row; the other scope is never
+    // removed as a side effect.
+    final selectedScope = scope ??
+        (kind == 'dm'
+            ? pins.any((pin) => pin['scope'] == 'shared')
+                ? 'both'
+                : pins.any((pin) => pin['scope'] == 'me')
+                    ? 'me'
+                    : (scopes.contains('both') ? 'both' : 'me')
+            : kind == 'saved'
+                ? 'me'
+                : 'shared');
+    if (!scopes.contains(selectedScope)) {
+      throw const ZenoraApiException(
+        'Pin scope is not available for this conversation.',
+        403,
+      );
+    }
+
+    final rowScope = selectedScope == 'me' ? 'me' : 'shared';
+    final existing = pins.where((pin) => pin['scope'] == rowScope).toList();
+    if (existing.isNotEmpty) {
+      final pinId =
+          int.tryParse((existing.first['pin_id'] ?? '').toString()) ?? 0;
+      if (pinId <= 0) {
+        throw const ZenoraApiException('Invalid pin identifier.', 502);
+      }
       await _remoteRepository.unpinMessage(pinId: pinId, chatId: chatId);
-      _ref.read(chatsViewModelProvider.notifier)
-          .setMessagePinnedState(messageId, chatId, false);
+      final stillPinned = pins.any(
+        (pin) => (pin['pin_id'] ?? '').toString() != pinId.toString(),
+      );
+      _ref
+          .read(chatsViewModelProvider.notifier)
+          .setMessagePinnedState(messageId, chatId, stillPinned);
       await _persistCurrentZenoraChats();
       return false;
     }
 
-    final scopes = context['allowed_scopes'] is List
-        ? (context['allowed_scopes'] as List).map((value) => value.toString()).toSet()
-        : <String>{};
-    final scope = kind == 'dm'
-        ? (scopes.contains('both') ? 'both' : 'me')
-        : kind == 'saved'
-            ? 'me'
-            : 'shared';
-    if (!scopes.contains(scope)) {
-      throw const ZenoraApiException('Pin scope is not available for this conversation.', 403);
-    }
     await _remoteRepository.pinMessage(
       messageId: messageId,
-      scope: scope,
+      scope: selectedScope,
       notifyMembers: kind == 'group',
     );
-    _ref.read(chatsViewModelProvider.notifier)
+    _ref
+        .read(chatsViewModelProvider.notifier)
         .setMessagePinnedState(messageId, chatId, true);
     await _persistCurrentZenoraChats();
     return true;
