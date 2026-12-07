@@ -11,7 +11,6 @@ import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
-import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/core/utils.dart';
@@ -140,105 +139,6 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     );
   }
 
-  Map<String, dynamic> _searchMap(dynamic value) {
-    if (value is Map<String, dynamic>) return value;
-    if (value is Map) {
-      return value.map(
-        (key, value) => MapEntry(key.toString(), value),
-      );
-    }
-    return <String, dynamic>{};
-  }
-
-  List<Map<String, dynamic>> _searchRows(dynamic value) {
-    if (value is! List) return <Map<String, dynamic>>[];
-    return value.map(_searchMap).toList();
-  }
-
-  bool _searchBool(dynamic value) {
-    if (value is bool) return value;
-    if (value is num) return value != 0;
-    final normalized = (value ?? '').toString().trim().toLowerCase();
-    return normalized == '1' || normalized == 'true' || normalized == 'yes';
-  }
-
-  int _searchInt(dynamic value) =>
-      int.tryParse((value ?? '').toString()) ?? 0;
-
-  ChatModel _forwardChatFromSearchRow(
-    Map<String, dynamic> row, {
-    required bool isRoom,
-  }) {
-    final currentUserId = ref.read(userProvider)?.id ?? '';
-    final id = (row['id'] ?? '').toString();
-    final rawType = (row['type'] ?? 'dm').toString().toLowerCase();
-    final isSaved = rawType == 'saved';
-    final peerId = (row['other_user_id'] ?? '').toString();
-    final title = (row['name'] ??
-            row['title'] ??
-            row['display_name'] ??
-            row['username'] ??
-            'Chat')
-        .toString()
-        .trim();
-    final rawAvatar =
-        (row['avatar_url'] ?? row['avatar_path'] ?? '').toString();
-    final avatar = rawAvatar.isEmpty
-        ? ''
-        : ZenoraApiClient.instance.avatarThumbnailUrl(rawAvatar);
-    final userIds = peerId.isNotEmpty && peerId != '0'
-        ? <String>[currentUserId, peerId]
-        : <String>[currentUserId];
-
-    return ChatModel(
-      id: id,
-      title: title.isEmpty ? 'Chat' : title,
-      userIds: userIds,
-      type: isSaved
-          ? ChatType.private
-          : ChatType.getType(isRoom ? rawType : 'private'),
-      messages: <MessageModel>[],
-      photo: avatar.isEmpty ? null : avatar,
-      memberCount: _searchInt(row['member_count']),
-      isVerified: _searchBool(row['is_verified']),
-      blockedByMe: _searchBool(row['blocked_by_me']),
-      blockedMe: _searchBool(row['blocked_me']),
-      canSendMessages: !isRoom || _searchBool(row['is_member']),
-    );
-  }
-
-  UserModel _forwardUserFromSearchRow(Map<String, dynamic> row) {
-    final id = (row['id'] ?? '').toString();
-    final username = (row['username'] ?? '').toString();
-    final displayName =
-        (row['display_name'] ?? username).toString().trim();
-    final rawAvatar = (row['avatar_path'] ?? '').toString();
-    final avatar = rawAvatar.isEmpty
-        ? null
-        : ZenoraApiClient.instance.avatarThumbnailUrl(rawAvatar);
-
-    return UserModel(
-      id: id,
-      username: username.isEmpty ? displayName : username,
-      screenFirstName: displayName.isEmpty ? username : displayName,
-      screenLastName: '',
-      email: '',
-      photo: avatar,
-      status: 'offline',
-      bio: (row['bio'] ?? '').toString(),
-      maxFileSize: 0,
-      automaticDownloadEnable: false,
-      lastSeenPrivacy: '',
-      readReceiptsEnablePrivacy: false,
-      storiesPrivacy: '',
-      picturePrivacy: '',
-      invitePermissionsPrivacy: '',
-      phone: '',
-      isAdmin: false,
-      accountStatus: 'active',
-    );
-  }
-
   Future<void> _searchForwardDestinations(String query) async {
     final normalizedQuery = query.trim();
     if (normalizedQuery.isEmpty) {
@@ -255,80 +155,17 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     setState(() {
       _isForwardSearchActive = true;
       _isForwardSearching = true;
-      _forwardSearchChats = <ChatModel>[];
-      _forwardSearchRooms = <ChatModel>[];
-      _forwardSearchUsers = <UserModel>[];
     });
 
     try {
-      final payload = await ZenoraApiClient.instance.searchDirectory(
-        query: normalizedQuery,
-        scope: 'all',
-        limit: 30,
-      );
-      final results = _searchMap(payload['results']);
-      final cachedChats = ref.read(chatsViewModelProvider);
-      final cachedById = <String, ChatModel>{
-        for (final chat in cachedChats)
-          if (chat.id != null && chat.id!.isNotEmpty) chat.id!: chat,
-      };
-      final currentUserId = ref.read(userProvider)?.id ?? '';
-      final currentUserIdInt = _searchInt(currentUserId);
-      final isCurrentUserAdmin = ref.read(userProvider)?.isAdmin == true;
-
-      final nextChats = <ChatModel>[];
-      for (final row in _searchRows(results['chats'])) {
-        final id = (row['id'] ?? '').toString();
-        if (id.isEmpty || id == '0') continue;
-        final cached = cachedById[id];
-        final chat = cached ?? _forwardChatFromSearchRow(row, isRoom: false);
-        if (!chat.blockedByMe && !chat.blockedMe) nextChats.add(chat);
-      }
-
-      final nextRooms = <ChatModel>[];
-      for (final row in _searchRows(results['rooms'])) {
-        final id = (row['id'] ?? '').toString();
-        if (id.isEmpty || id == '0') continue;
-        final isMember = _searchBool(row['is_member']);
-        final isOwner =
-            _searchInt(row['owner_user_id']) == currentUserIdInt;
-        // A public room that the user has not joined cannot receive a forward.
-        if (!isMember && !isOwner && !isCurrentUserAdmin) continue;
-        final cached = cachedById[id];
-        final chat = cached ?? _forwardChatFromSearchRow(row, isRoom: true);
-        if (!chat.blockedByMe && !chat.blockedMe) nextRooms.add(chat);
-      }
-
-      final existingDmPeerIds = <String>{
-        for (final chat in cachedChats)
-          if (chat.type == ChatType.private && chat.userIds.length > 1)
-            ...chat.userIds.where((id) => id != currentUserId),
-      };
-      for (final chat in nextChats) {
-        if (chat.type == ChatType.private && chat.userIds.length > 1) {
-          existingDmPeerIds.addAll(
-            chat.userIds.where((id) => id != currentUserId),
-          );
-        }
-      }
-
-      final nextUsers = <UserModel>[];
-      for (final row in _searchRows(results['users'])) {
-        final id = (row['id'] ?? '').toString();
-        if (id.isEmpty || id == currentUserId || id == '0') continue;
-        if (_searchBool(row['blocked_by_me']) ||
-            _searchBool(row['blocked_me']) ||
-            existingDmPeerIds.contains(id)) {
-          continue;
-        }
-        nextUsers.add(_forwardUserFromSearchRow(row));
-      }
-
+      final result = await ref
+          .read(chattingControllerProvider)
+          .searchForwardDestinations(query: normalizedQuery);
       if (!mounted) return;
       setState(() {
-        _forwardSearchChats = nextChats;
-        _forwardSearchRooms = nextRooms;
-        _forwardSearchUsers = nextUsers;
+        _forwardSearchChats = result.chats;
+        _forwardSearchRooms = result.rooms;
+        _forwardSearchUsers = result.users;
         _isForwardSearching = false;
       });
     } catch (error, stackTrace) {
