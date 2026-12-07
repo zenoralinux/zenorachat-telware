@@ -14,6 +14,7 @@ import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/services/encryption_service.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_kind.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_forward_operation_id.dart';
 
 class ChatRemoteRepository {
   final Dio _dio;
@@ -1300,24 +1301,23 @@ class ChatRemoteRepository {
       }
 
       final client = ZenoraApiClient.instance;
-      if (uniqueIds.length == 1 || sourceRoomId == targetRoomId) {
-        for (final messageId in uniqueIds) {
-          await client.forwardMessage(
-            messageId: messageId,
-            targetRoomId: targetRoomId,
-          );
-          forwardedCount++;
-        }
-      } else {
-        for (var offset = 0; offset < uniqueIds.length; offset += 50) {
-          final batch = uniqueIds.skip(offset).take(50).toList();
-          final payload = await client.forwardMessages(
-            sourceRoomId: sourceRoomId,
-            targetRoomId: targetRoomId,
-            messageIds: batch,
-          );
-          forwardedCount += (payload['ids'] as List).length;
-        }
+      // Use the transactional bulk endpoint for both single and multi-forward.
+      // Stable operation IDs let the server replay the same result after a lost
+      // HTTP acknowledgement without inserting duplicate forwarded messages.
+      for (var offset = 0; offset < uniqueIds.length; offset += 50) {
+        final batch = uniqueIds.skip(offset).take(50).toList();
+        final operationId = buildZenoraForwardOperationId(
+          sourceRoomId: sourceRoomId,
+          targetRoomId: targetRoomId,
+          messageIds: batch,
+        );
+        final payload = await client.forwardMessages(
+          sourceRoomId: sourceRoomId,
+          targetRoomId: targetRoomId,
+          messageIds: batch,
+          operationId: operationId,
+        );
+        forwardedCount += (payload['ids'] as List).length;
       }
       return (appError: null, forwardedCount: forwardedCount);
     } on ZenoraApiException catch (error) {
