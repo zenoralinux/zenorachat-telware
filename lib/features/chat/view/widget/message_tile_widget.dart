@@ -51,6 +51,7 @@ class MessageTileWidget extends ConsumerWidget {
   final Function(MessageModel) onLongPress;
   final Function(MessageModel) onPin;
   final Function()? onPress;
+  final VoidCallback? onTapOverride;
   final MessageModel? parentMessage;
   final List<MessageModel>? thread;
   final ChatModel? chat;
@@ -193,7 +194,7 @@ class MessageTileWidget extends ConsumerWidget {
         onLongPress: () {
           onLongPress(messageModel);
         },
-        onTap: onPress == null
+        onTap: onTapOverride ?? (onPress == null
             ? () {
                 SystemChannels.textInput.invokeMethod('TextInput.hide');
                 late OverlayEntry overlayEntry;
@@ -241,7 +242,7 @@ class MessageTileWidget extends ConsumerWidget {
               }
             : () {
                 onLongPress(messageModel);
-              },
+              }),
         child: Container(
           margin: const EdgeInsets.symmetric(vertical: 2),
           padding: isVideoNote
