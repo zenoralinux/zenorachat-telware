@@ -1301,16 +1301,19 @@ class ChatRemoteRepository {
       }
 
       final client = ZenoraApiClient.instance;
+      final operationBatches = <List<int>>[];
       // Preserve compatibility with existing deployed API versions: the
       // single endpoint supports a one-message send even when bulk selection
       // is disabled, and is also the supported same-room forwarding path.
       if (uniqueIds.length == 1 || sourceRoomId == targetRoomId) {
         for (final messageId in uniqueIds) {
-          final operationId = buildZenoraForwardOperationId(
+          final batch = <int>[messageId];
+          final operationId = await client.getOrCreateForwardOperationId(
             sourceRoomId: sourceRoomId,
             targetRoomId: targetRoomId,
-            messageIds: [messageId],
+            messageIds: batch,
           );
+          operationBatches.add(batch);
           await client.forwardMessage(
             messageId: messageId,
             targetRoomId: targetRoomId,
@@ -1323,11 +1326,12 @@ class ChatRemoteRepository {
         // Stable operation IDs allow safe replay after a lost HTTP response.
         for (var offset = 0; offset < uniqueIds.length; offset += 50) {
           final batch = uniqueIds.skip(offset).take(50).toList();
-          final operationId = buildZenoraForwardOperationId(
+          final operationId = await client.getOrCreateForwardOperationId(
             sourceRoomId: sourceRoomId,
             targetRoomId: targetRoomId,
             messageIds: batch,
           );
+          operationBatches.add(batch);
           final payload = await client.forwardMessages(
             sourceRoomId: sourceRoomId,
             targetRoomId: targetRoomId,
@@ -1336,6 +1340,17 @@ class ChatRemoteRepository {
           );
           forwardedCount += (payload['ids'] as List).length;
         }
+      }
+
+      // Clear every key only after the whole user action completed. Keeping
+      // earlier successful batch keys makes retrying a partially completed
+      // multi-batch forward safe and prevents duplicate destination messages.
+      for (final batch in operationBatches) {
+        await client.completeForwardOperation(
+          sourceRoomId: sourceRoomId,
+          targetRoomId: targetRoomId,
+          messageIds: batch,
+        );
       }
       return (appError: null, forwardedCount: forwardedCount);
     } on ZenoraApiException catch (error) {
