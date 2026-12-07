@@ -972,6 +972,17 @@ class ChattingController {
 
     final desiredStoredScope = scope == 'both' ? 'shared' : scope;
 
+    final desiredExists = pins.any((entry) => entry['scope'] == desiredStoredScope);
+    if (!desiredExists) {
+      // Create the replacement scope before removing the old one so a
+      // transient pin request failure never leaves the message unpinned.
+      await _remoteRepository.pinMessage(
+        messageId: messageId,
+        scope: scope,
+        notifyMembers: notifyMembers,
+      );
+    }
+
     // Unchecking "Also pin for…" means private-only. Remove only the shared
     // pin belonging to this message; no other message or account is touched.
     if (roomType == 'dm' && scope == 'me') {
@@ -981,15 +992,6 @@ class ChattingController {
           await _remoteRepository.unpinMessage(pinId: pinId, chatId: chatId);
         }
       }
-    }
-
-    final desiredExists = pins.any((entry) => entry['scope'] == desiredStoredScope);
-    if (!desiredExists) {
-      await _remoteRepository.pinMessage(
-        messageId: messageId,
-        scope: scope,
-        notifyMembers: notifyMembers,
-      );
     }
 
     await loadPinnedMessages(chatId);
