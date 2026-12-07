@@ -974,8 +974,9 @@ class ChattingController {
 
   Future<bool> unpinAllMessages(String chatId) async {
     final result = await _remoteRepository.loadPinnedMessages(chatId: chatId);
-    if (result.appError != null) {
-      throw ZenoraApiException(result.appError.toString(), result.appError.code);
+    final loadError = result.appError;
+    if (loadError != null) {
+      throw ZenoraApiException(loadError.error, loadError.code);
     }
     var removed = true;
     for (final item in result.items) {
