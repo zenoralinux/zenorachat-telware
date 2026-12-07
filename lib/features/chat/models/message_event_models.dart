@@ -386,10 +386,9 @@ class PinMessageEvent extends MessageEvent {
     SocketService socket, {
     Duration timeout = const Duration(seconds: MessageEvent._timeOutSeconds),
   }) async {
-    final event = isToPin
-        ? EventType.pinMessageClient.event
-        : EventType.unpinMessageClient.event;
-    socket.emit(event, payload);
+    // Older app versions persisted Socket.IO pin events in Hive. Consume
+    // those stale queue entries without emitting to the retired Telware API;
+    // all new pin writes are performed through ZenoraApiClient.
     return true;
   }
 
