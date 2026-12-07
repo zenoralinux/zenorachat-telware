@@ -289,8 +289,8 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                               imagePath: getRandomImagePath(),
                               text: msg.senderId,
                               subtext: msg.content?.toJson()['text'] ?? "",
-                              onTap: () => {
-                                Navigator.of(context).pop(msg.id),
+                              onTap: () {
+                                Navigator.of(context).pop(msg.id);
                               },
                             );
                           }).toList(),
