@@ -219,6 +219,128 @@ class ChatRemoteRepository {
     }
   }
 
+  /// Searches the authenticated Zenora directory for destinations that can
+  /// receive forwarded messages. Results are mapped into the same ChatModel
+  /// and UserModel types used by the existing conversation list.
+  Future<({
+    List<ChatModel> chats,
+    List<ChatModel> rooms,
+    List<UserModel> users,
+  })> searchForwardDestinations({
+    required String query,
+    required String currentUserId,
+    required bool isAdmin,
+    required List<ChatModel> cachedChats,
+  }) async {
+    final client = ZenoraApiClient.instance;
+    final payload = await client.searchDirectory(
+      query: query,
+      scope: 'all',
+      limit: 30,
+    );
+    final results = _asMap(payload['results']);
+    final cachedById = <String, ChatModel>{
+      for (final chat in cachedChats)
+        if (chat.id != null && chat.id!.isNotEmpty) chat.id!: chat,
+    };
+
+    final chats = <ChatModel>[];
+    for (final value in _asList(results['chats'])) {
+      final row = _asMap(value);
+      final id = (row['id'] ?? '').toString();
+      if (id.isEmpty || id == '0') continue;
+      final cached = cachedById[id];
+      if (cached != null) {
+        if (!cached.blockedByMe && !cached.blockedMe) chats.add(cached);
+        continue;
+      }
+
+      final rawType = (row['type'] ?? 'dm').toString().toLowerCase();
+      final isSaved = rawType == 'saved';
+      final peerId = (row['other_user_id'] ?? '').toString();
+      final name = (row['name'] ?? '').toString().trim();
+      final avatarPath =
+          (row['avatar_path'] ?? row['avatar_url'] ?? '').toString();
+      final avatar = client.avatarThumbnailUrl(avatarPath);
+      final userIds = peerId.isNotEmpty && peerId != '0'
+          ? <String>[currentUserId, peerId]
+          : <String>[currentUserId];
+      chats.add(ChatModel(
+        id: id,
+        title: name.isEmpty ? 'Chat' : name,
+        userIds: userIds,
+        type: isSaved ? ChatType.private : ChatType.getType(rawType),
+        messages: <MessageModel>[],
+        photo: avatar.isEmpty ? null : avatar,
+        isVerified: _asBool(row['is_verified']),
+      ));
+    }
+
+    final rooms = <ChatModel>[];
+    for (final value in _asList(results['rooms'])) {
+      final row = _asMap(value);
+      final id = (row['id'] ?? '').toString();
+      if (id.isEmpty || id == '0') continue;
+      final isMember = _asBool(row['is_member']);
+      final isOwner =
+          (row['owner_user_id'] ?? '').toString() == currentUserId;
+      // The forward API rejects unjoined public rooms for ordinary users.
+      if (!isMember && !isOwner && !isAdmin) continue;
+
+      final cached = cachedById[id];
+      if (cached != null) {
+        if (!cached.blockedByMe && !cached.blockedMe) rooms.add(cached);
+        continue;
+      }
+
+      final name = (row['name'] ?? '').toString().trim();
+      final rawType = (row['type'] ?? 'group').toString().toLowerCase();
+      final avatarPath = (row['avatar_path'] ?? '').toString();
+      final avatar = client.avatarThumbnailUrl(avatarPath);
+      rooms.add(ChatModel(
+        id: id,
+        title: name.isEmpty ? 'Chat' : name,
+        userIds: <String>[currentUserId],
+        type: ChatType.getType(rawType),
+        messages: <MessageModel>[],
+        photo: avatar.isEmpty ? null : avatar,
+        memberCount: _asInt(row['member_count']),
+        isVerified: _asBool(row['is_verified']),
+        canSendMessages: isMember || isOwner || isAdmin,
+      ));
+    }
+
+    final existingDmPeerIds = <String>{
+      for (final chat in cachedChats)
+        if (chat.type == ChatType.private && chat.userIds.length > 1)
+          ...chat.userIds.where((id) => id != currentUserId),
+      for (final chat in chats)
+        if (chat.type == ChatType.private && chat.userIds.length > 1)
+          ...chat.userIds.where((id) => id != currentUserId),
+    };
+    final users = <UserModel>[];
+    for (final value in _asList(results['users'])) {
+      final row = _asMap(value);
+      final id = (row['id'] ?? '').toString();
+      if (id.isEmpty || id == '0' || id == currentUserId) continue;
+      if (_asBool(row['blocked_by_me']) ||
+          _asBool(row['blocked_me']) ||
+          existingDmPeerIds.contains(id)) {
+        continue;
+      }
+      users.add(_zenoraUser(
+        id: id,
+        username: (row['username'] ?? '').toString(),
+        displayName: (row['display_name'] ?? '').toString(),
+        avatar: (row['avatar_path'] ?? '').toString(),
+        isOnline: false,
+        client: client,
+      ));
+    }
+
+    return (chats: chats, rooms: rooms, users: users);
+  }
+
   UserModel _zenoraUser({
     required String id,
     required String username,
