@@ -9,6 +9,7 @@ import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
+import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
@@ -469,6 +470,16 @@ class MessageTileWidget extends ConsumerWidget {
           filePath: messageModel.content?.toJson()["filePath"],
           url: messageModel.content?.toJson()["fileUrl"],
           fileName: messageModel.content?.toJson()["fileName"],
+          downloadWithProgress: (url, fileName, onProgress) async {
+            final protectedUrl = (url ?? '').trim();
+            if (protectedUrl.isEmpty) return null;
+            return ZenoraMediaTransferManager.instance.download(
+              url: protectedUrl,
+              fileName: (fileName ?? '').trim().isEmpty ? 'Document' : fileName!,
+              cacheKey: 'document_${chatId}_${messageModel.id ?? messageModel.localId}_${protectedUrl.hashCode}',
+              onProgress: onProgress,
+            );
+          },
           openOptions: () {},
         );
       case MessageContentType.sticker:
