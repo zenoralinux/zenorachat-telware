@@ -1380,7 +1380,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         : content is AudioContent
             ? Icons.music_note
             : content is GIFContent
-                ? Icons.gif_box_outlined
+                ? Icons.gif
                 : content is StickerContent
                     ? Icons.emoji_emotions_outlined
                     : content is ImageContent
@@ -1428,7 +1428,12 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     if (numericId == null || numericId <= 0 || roomId.isEmpty) return;
 
     var targetKey = _messageKeys[messageId];
-    if (targetKey?.currentContext == null) {
+    for (var attempt = 0;
+        targetKey?.currentContext == null && attempt < 3;
+        attempt++) {
+      if (attempt > 0) {
+        await Future.delayed(const Duration(milliseconds: 350));
+      }
       await ref.read(chattingControllerProvider).loadOldMsgs(
         chatId: roomId,
         count: 60,
