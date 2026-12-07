@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/core/utils.dart';
@@ -22,6 +24,7 @@ import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/call_overlay_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_tile_widget.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
+import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/home/models/home_state.dart';
 import 'package:telware_cross_platform/features/home/view_model/home_view_model.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
@@ -69,6 +72,15 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
   Future<List<UserModel>> _usersFuture = Future.value(<UserModel>[]);
   bool _isUserContentSet = false;
 
+  bool get _isForwardMode => widget.forwardedMessages?.isNotEmpty == true;
+
+  bool _isForwardSearchActive = false;
+  bool _isForwardSearching = false;
+  List<ChatModel> _forwardSearchChats = <ChatModel>[];
+  List<ChatModel> _forwardSearchRooms = <ChatModel>[];
+  List<UserModel> _forwardSearchUsers = <UserModel>[];
+
+
   @override
   void initState() {
     super.initState();
@@ -88,7 +100,10 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
       {"options": <Map<String, dynamic>>[]}
     ];
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (isAdmin) {
+      if (_isForwardMode && ref.read(chatsViewModelProvider).isEmpty) {
+        unawaited(ref.read(chattingControllerProvider).getUserChats());
+      }
+      if (isAdmin && !_isForwardMode) {
         setState(() {
           _usersFuture = ref.read(userViewModelProvider.notifier).fetchUsers();
         });
@@ -104,13 +119,293 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
 
   void _createNewChat(UserModel userInfo) {
     final myUser = ref.read(userProvider)!;
-    // Check if a chat already exists between the two users
+    // Reuse an existing Zenora DM when one exists; otherwise ChatScreen opens
+    // the DM through dm_open.php before it submits the forwarded messages.
     final ChatModel chat = ref
         .read(chatsViewModelProvider.notifier)
         .getChat(myUser, userInfo, ChatType.private);
     debugPrint('Opening Chat: $chat');
-    context.pushReplacement(Routes.chatScreen,
-        extra: [chat, widget.forwardedMessages]);
+    context.pushReplacement(
+      Routes.chatScreen,
+      extra: [chat, widget.forwardedMessages],
+    );
+  }
+
+  void _selectForwardDestination(ChatModel chat) {
+    final messages = widget.forwardedMessages;
+    if (!_isForwardMode || messages == null || messages.isEmpty) return;
+    context.pushReplacement(
+      Routes.chatScreen,
+      extra: [chat, messages],
+    );
+  }
+
+  Map<String, dynamic> _searchMap(dynamic value) {
+    if (value is Map<String, dynamic>) return value;
+    if (value is Map) {
+      return value.map(
+        (key, value) => MapEntry(key.toString(), value),
+      );
+    }
+    return <String, dynamic>{};
+  }
+
+  List<Map<String, dynamic>> _searchRows(dynamic value) {
+    if (value is! List) return <Map<String, dynamic>>[];
+    return value.map(_searchMap).toList();
+  }
+
+  bool _searchBool(dynamic value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    final normalized = (value ?? '').toString().trim().toLowerCase();
+    return normalized == '1' || normalized == 'true' || normalized == 'yes';
+  }
+
+  int _searchInt(dynamic value) =>
+      int.tryParse((value ?? '').toString()) ?? 0;
+
+  ChatModel _forwardChatFromSearchRow(
+    Map<String, dynamic> row, {
+    required bool isRoom,
+  }) {
+    final currentUserId = ref.read(userProvider)?.id ?? '';
+    final id = (row['id'] ?? '').toString();
+    final rawType = (row['type'] ?? 'dm').toString().toLowerCase();
+    final isSaved = rawType == 'saved';
+    final peerId = (row['other_user_id'] ?? '').toString();
+    final title = (row['name'] ??
+            row['title'] ??
+            row['display_name'] ??
+            row['username'] ??
+            'Chat')
+        .toString()
+        .trim();
+    final rawAvatar =
+        (row['avatar_url'] ?? row['avatar_path'] ?? '').toString();
+    final avatar = rawAvatar.isEmpty
+        ? ''
+        : ZenoraApiClient.instance.avatarThumbnailUrl(rawAvatar);
+    final userIds = peerId.isNotEmpty && peerId != '0'
+        ? <String>[currentUserId, peerId]
+        : <String>[currentUserId];
+
+    return ChatModel(
+      id: id,
+      title: title.isEmpty ? 'Chat' : title,
+      userIds: userIds,
+      type: isSaved
+          ? ChatType.private
+          : ChatType.getType(isRoom ? rawType : 'private'),
+      messages: <MessageModel>[],
+      photo: avatar.isEmpty ? null : avatar,
+      memberCount: _searchInt(row['member_count']),
+      isVerified: _searchBool(row['is_verified']),
+      blockedByMe: _searchBool(row['blocked_by_me']),
+      blockedMe: _searchBool(row['blocked_me']),
+      canSendMessages: !isRoom || _searchBool(row['is_member']),
+    );
+  }
+
+  UserModel _forwardUserFromSearchRow(Map<String, dynamic> row) {
+    final id = (row['id'] ?? '').toString();
+    final username = (row['username'] ?? '').toString();
+    final displayName =
+        (row['display_name'] ?? username).toString().trim();
+    final rawAvatar = (row['avatar_path'] ?? '').toString();
+    final avatar = rawAvatar.isEmpty
+        ? null
+        : ZenoraApiClient.instance.avatarThumbnailUrl(rawAvatar);
+
+    return UserModel(
+      id: id,
+      username: username.isEmpty ? displayName : username,
+      screenFirstName: displayName.isEmpty ? username : displayName,
+      screenLastName: '',
+      email: '',
+      photo: avatar,
+      status: 'offline',
+      bio: (row['bio'] ?? '').toString(),
+      maxFileSize: 0,
+      automaticDownloadEnable: false,
+      lastSeenPrivacy: '',
+      readReceiptsEnablePrivacy: false,
+      storiesPrivacy: '',
+      picturePrivacy: '',
+      invitePermissionsPrivacy: '',
+      phone: '',
+      isAdmin: false,
+      accountStatus: 'active',
+    );
+  }
+
+  Future<void> _searchForwardDestinations(String query) async {
+    final normalizedQuery = query.trim();
+    if (normalizedQuery.isEmpty) {
+      setState(() {
+        _isForwardSearchActive = false;
+        _isForwardSearching = false;
+        _forwardSearchChats = <ChatModel>[];
+        _forwardSearchRooms = <ChatModel>[];
+        _forwardSearchUsers = <UserModel>[];
+      });
+      return;
+    }
+
+    setState(() {
+      _isForwardSearchActive = true;
+      _isForwardSearching = true;
+      _forwardSearchChats = <ChatModel>[];
+      _forwardSearchRooms = <ChatModel>[];
+      _forwardSearchUsers = <UserModel>[];
+    });
+
+    try {
+      final payload = await ZenoraApiClient.instance.searchDirectory(
+        query: normalizedQuery,
+        scope: 'all',
+        limit: 30,
+      );
+      final results = _searchMap(payload['results']);
+      final cachedChats = ref.read(chatsViewModelProvider);
+      final cachedById = <String, ChatModel>{
+        for (final chat in cachedChats)
+          if (chat.id != null && chat.id!.isNotEmpty) chat.id!: chat,
+      };
+      final currentUserId = ref.read(userProvider)?.id ?? '';
+      final currentUserIdInt = _searchInt(currentUserId);
+      final isCurrentUserAdmin = ref.read(userProvider)?.isAdmin == true;
+
+      final nextChats = <ChatModel>[];
+      for (final row in _searchRows(results['chats'])) {
+        final id = (row['id'] ?? '').toString();
+        if (id.isEmpty || id == '0') continue;
+        final cached = cachedById[id];
+        final chat = cached ?? _forwardChatFromSearchRow(row, isRoom: false);
+        if (!chat.blockedByMe && !chat.blockedMe) nextChats.add(chat);
+      }
+
+      final nextRooms = <ChatModel>[];
+      for (final row in _searchRows(results['rooms'])) {
+        final id = (row['id'] ?? '').toString();
+        if (id.isEmpty || id == '0') continue;
+        final isMember = _searchBool(row['is_member']);
+        final isOwner =
+            _searchInt(row['owner_user_id']) == currentUserIdInt;
+        // A public room that the user has not joined cannot receive a forward.
+        if (!isMember && !isOwner && !isCurrentUserAdmin) continue;
+        final cached = cachedById[id];
+        final chat = cached ?? _forwardChatFromSearchRow(row, isRoom: true);
+        if (!chat.blockedByMe && !chat.blockedMe) nextRooms.add(chat);
+      }
+
+      final existingDmPeerIds = <String>{
+        for (final chat in cachedChats)
+          if (chat.type == ChatType.private && chat.userIds.length > 1)
+            ...chat.userIds.where((id) => id != currentUserId),
+      };
+      for (final chat in nextChats) {
+        if (chat.type == ChatType.private && chat.userIds.length > 1) {
+          existingDmPeerIds.addAll(
+            chat.userIds.where((id) => id != currentUserId),
+          );
+        }
+      }
+
+      final nextUsers = <UserModel>[];
+      for (final row in _searchRows(results['users'])) {
+        final id = (row['id'] ?? '').toString();
+        if (id.isEmpty || id == currentUserId || id == '0') continue;
+        if (_searchBool(row['blocked_by_me']) ||
+            _searchBool(row['blocked_me']) ||
+            existingDmPeerIds.contains(id)) {
+          continue;
+        }
+        nextUsers.add(_forwardUserFromSearchRow(row));
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _forwardSearchChats = nextChats;
+        _forwardSearchRooms = nextRooms;
+        _forwardSearchUsers = nextUsers;
+        _isForwardSearching = false;
+      });
+    } catch (error, stackTrace) {
+      debugPrint('Zenora forward destination search failed: $error');
+      debugPrint(stackTrace.toString());
+      if (!mounted) return;
+      setState(() {
+        _forwardSearchChats = <ChatModel>[];
+        _forwardSearchRooms = <ChatModel>[];
+        _forwardSearchUsers = <UserModel>[];
+        _isForwardSearching = false;
+      });
+      showToastMessage('Failed to search ZenoraChat destinations.');
+    }
+  }
+
+  Widget _forwardEmptyState() {
+    return const Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          LottieViewer(
+            path: 'assets/json/utyan_empty.json',
+            width: 100,
+            height: 100,
+          ),
+          TitleElement(
+            name: 'No results',
+            color: Palette.primaryText,
+            fontSize: Sizes.primaryText - 2,
+            fontWeight: FontWeight.bold,
+            padding: EdgeInsets.only(bottom: 0, top: 10),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _forwardChatsTab(List<ChatModel> cachedChats) {
+    final chats = _isForwardSearchActive
+        ? _forwardSearchChats
+        : cachedChats
+            .where((chat) =>
+                chat.type == ChatType.private &&
+                !chat.blockedByMe &&
+                !chat.blockedMe)
+            .toList();
+    final children = <Widget>[];
+    if (_isForwardSearchActive && _forwardSearchUsers.isNotEmpty) {
+      children.add(
+        UserChats(
+          chatSections: _generateUsersList(_forwardSearchUsers, true),
+        ),
+      );
+    }
+    children.addAll(_generateChatsList(chats, 0));
+    if (children.isEmpty) return _forwardEmptyState();
+    return SingleChildScrollView(
+      child: Column(children: children),
+    );
+  }
+
+  Widget _forwardRoomsTab(List<ChatModel> cachedChats) {
+    final rooms = _isForwardSearchActive
+        ? _forwardSearchRooms
+        : cachedChats
+            .where((chat) =>
+                (chat.type == ChatType.group ||
+                    chat.type == ChatType.channel) &&
+                !chat.blockedByMe &&
+                !chat.blockedMe)
+            .toList();
+    if (rooms.isEmpty) return _forwardEmptyState();
+    return SingleChildScrollView(
+      child: Column(children: _generateChatsList(rooms, 0)),
+    );
   }
 
   Widget sectionName(String name) {
@@ -144,6 +439,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
 
   @override
   Widget build(BuildContext context) {
+    final cachedForwardChats = ref.watch(chatsViewModelProvider);
     ref.listen<HomeState>(
       homeViewModelProvider,
       (_, state) {
@@ -232,12 +528,13 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
             child: FutureBuilder<List<UserModel>>(
               future: _usersFuture,
               builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !_isForwardMode) {
                   return const Center(
                     child:
                         CircularProgressIndicator(), // Show a loading indicator while data is loading
                   );
-                } else if (snapshot.hasError) {
+                } else if (snapshot.hasError && !_isForwardMode) {
                   return Center(
                     child: Text(
                       'Error loading users: ${snapshot.error}',
@@ -245,7 +542,8 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                     ),
                   );
                 } else if ((!snapshot.hasData || snapshot.data!.isEmpty) &&
-                    isAdmin) {
+                    isAdmin &&
+                    !_isForwardMode) {
                   return const Center(
                     child: LottieViewer(
                       path: 'assets/json/utyan_empty.json',
@@ -263,6 +561,27 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                   return TabBarView(
                     controller: _tabController,
                     children: List.generate(tabsLength, (index) {
+                      if (_isForwardMode) {
+                        if (index == 0 && isAdmin) {
+                          if (_forwardSearchUsers.isEmpty) {
+                            return _forwardEmptyState();
+                          }
+                          return SingleChildScrollView(
+                            child: UserChats(
+                              chatSections:
+                                  _generateUsersList(_forwardSearchUsers, true),
+                            ),
+                          );
+                        }
+                        final destinationTab = index - (isAdmin ? 1 : 0);
+                        if (destinationTab == 0) {
+                          return _forwardChatsTab(cachedForwardChats);
+                        }
+                        if (destinationTab == 1) {
+                          return _forwardRoomsTab(cachedForwardChats);
+                        }
+                        return _forwardEmptyState();
+                      }
                       if (index == 0 && isAdmin) {
                         if (userChats[0]["options"].isEmpty) {
                           return const Column(
@@ -384,29 +703,36 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
       );
       final message =
           chat.messages.isNotEmpty ? chat.messages.last : fakeMessage;
-      chatTiles.add(
-        ChatTileWidget(
-          key: ValueKey(ChatKeys.chatTilePrefix.value +
-              ChatKeys.chatTilePrefixSubvalue +
-              index.toString()),
-          chatModel: chat,
-          displayMessage: message,
-          sentByUser: message.senderId == ref.read(userProvider)!.id,
-          senderID: message.senderId,
-          onChatSelected: (_) {},
-          highlights: shiftHighlights(
-            message.messageContentType.content,
-            kmp(
-              message.content!.getContent(),
-              searchController.text,
-            ),
-          ),
-          titleHighlights: kmp(
-            chat.title,
+      final tile = ChatTileWidget(
+        key: ValueKey(ChatKeys.chatTilePrefix.value +
+            ChatKeys.chatTilePrefixSubvalue +
+            index.toString()),
+        chatModel: chat,
+        displayMessage: message,
+        sentByUser: message.senderId == ref.read(userProvider)!.id,
+        senderID: message.senderId,
+        onChatSelected: _selectForwardDestination,
+        isForwarding: _isForwardMode,
+        highlights: shiftHighlights(
+          message.messageContentType.content,
+          kmp(
+            message.content!.getContent(),
             searchController.text,
           ),
-          isMessageDisplayed: chat.messages.isNotEmpty,
         ),
+        titleHighlights: kmp(
+          chat.title,
+          searchController.text,
+        ),
+        isMessageDisplayed: chat.messages.isNotEmpty,
+      );
+      chatTiles.add(
+        _isForwardMode
+            ? InkWell(
+                onTap: () => _selectForwardDestination(chat),
+                child: tile,
+              )
+            : tile,
       );
       index++;
     }
@@ -453,12 +779,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
       chatTiles.add(
         isForwarding
             ? InkWell(
-                onTap: () {
-                  context.pushReplacement(Routes.chatScreen, extra: [
-                    chat,
-                    widget.forwardedMessages,
-                  ]);
-                },
+                onTap: () => _selectForwardDestination(chat),
                 child: tile(isForwarding),
               )
             : tile(isForwarding),
@@ -527,6 +848,10 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
   }
 
   void filterView(String query) {
+    if (_isForwardMode) {
+      unawaited(_searchForwardDestinations(query));
+      return;
+    }
     int currentTabIndex =
         _tabController.index + (isAdmin ? 0 : 1); // Get the current tab index
     List<String> allSearchSpace = ['channels', 'groups', 'chats'];
