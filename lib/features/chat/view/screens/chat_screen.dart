@@ -29,6 +29,8 @@ import 'package:telware_cross_platform/features/chat/view/widget/bottom_input_ba
 import 'package:telware_cross_platform/features/chat/view/widget/call_overlay_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_header_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_messages_list.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_pinned_message_preview.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_pin_dialog.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/date_label_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/magic_recording_button.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/new_chat_screen_sticker.dart';
@@ -62,6 +64,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   List<dynamic> chatContent = [];
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  final Map<String, GlobalKey> _messageAnchorKeys = <String, GlobalKey>{};
   Timer? _messageSyncTimer;
   Timer? _pinnedMessagesSyncTimer;
   late String _chosenAnimation;
@@ -813,6 +816,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                       onLongPress: _onLongPress,
                                       onReply: _onReply,
                                       onEdit: _onEdit,
+                                      messageAnchorKeys: _messageAnchorKeys,
                           chat: chat,),
                         ),
                         if (replyMessage != null)
@@ -992,79 +996,56 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                     pinnedMessages.isNotEmpty
                         ? Positioned(
                             top: 0,
-                            // Adjust this to position the widget from the top of the screen
                             left: 0,
                             right: 0,
-                            child: Container(
+                            child: Material(
                               color: Palette.secondary,
-                              // Example background color for the widget
-                              padding: const EdgeInsets.symmetric(
-                                  vertical: 10, horizontal: 5),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Column(
-                                        children: List.generate(
-                                            pinnedMessages.length, (index) {
-                                          return Container(
-                                            height: 40 / pinnedMessages.length,
-                                            padding: const EdgeInsets.all(1.0),
-                                            margin: const EdgeInsets.all(1.0),
-                                            decoration: BoxDecoration(
-                                              color: Colors.blueAccent,
-                                              borderRadius:
-                                                  BorderRadius.circular(8.0),
-                                            ),
-                                          );
-                                        }),
-                                      ),
-                                      const SizedBox(
-                                        width: 8,
-                                      ),
-                                      Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          const Text(
-                                            'Pinned Message',
-                                            style: TextStyle(
-                                                color: Palette.primary,
-                                                fontSize: 12),
-                                          ),
-                                          SizedBox(
-                                            width: 220,
-                                            child: Text(
-                                              pinnedMessages[indexInPinnedMessage]
-                                                      .content
-                                                      ?.getContent() ??
-                                                  'پیام سنجاق‌شده',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(fontSize: 12),
-                                            ),
-                                          )
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                  GestureDetector(
-                                    onTap: () {
-                                      context.push(
-                                        Routes.pinnedMessagesScreen,
-                                        extra: chatModel.copyWith(
-                                          messages: List<MessageModel>.from(pinnedMessages),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 9,
+                                  horizontal: 10,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(10),
+                                        onTap: () => _jumpToPinnedMessageById(
+                                          pinnedMessages[indexInPinnedMessage].id ?? '',
                                         ),
-                                      );
-                                    },
-                                    child: const Icon(
-                                      Icons.menu_open_outlined,
-                                      color: Palette.accentText,
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(vertical: 2),
+                                          child: ZenoraPinnedMessagePreview(
+                                            message: pinnedMessages[indexInPinnedMessage],
+                                            senderName: 'Pinned message',
+                                            position: indexInPinnedMessage + 1,
+                                            total: pinnedMessages.length,
+                                            thumbnailSize: 44,
+                                          ),
+                                        ),
+                                      ),
                                     ),
-                                  )
-                                ],
+                                    const SizedBox(width: 8),
+                                    IconButton(
+                                      tooltip: 'View all pinned messages',
+                                      onPressed: () async {
+                                        final selectedMessageId = await context.push<String>(
+                                          Routes.pinnedMessagesScreen,
+                                          extra: chatModel.copyWith(
+                                            messages: List<MessageModel>.from(pinnedMessages),
+                                          ),
+                                        );
+                                        if (selectedMessageId != null) {
+                                          await _jumpToPinnedMessageById(selectedMessageId);
+                                        }
+                                      },
+                                      icon: const Icon(
+                                        Icons.menu_open_outlined,
+                                        color: Palette.accentText,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           )
@@ -1301,23 +1282,75 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     }
   }
 
-  void _onPin(MessageModel message) {
+  Future<void> _jumpToPinnedMessageById(String rawMessageId) async {
+    final messageId = int.tryParse(rawMessageId);
+    final roomId = chatModel.id ?? widget.chatId;
+    if (messageId == null || messageId <= 0 || roomId.isEmpty) return;
+
+    final alreadyLoaded = chatContent.any(
+      (entry) => entry is MessageModel && entry.id == messageId.toString(),
+    );
+    if (!alreadyLoaded) {
+      await ref.read(chattingControllerProvider).loadOldMsgs(
+        chatId: roomId,
+        pageMsgId: '',
+        aroundMessageId: messageId,
+        count: 40,
+      );
+    }
+    if (!mounted) return;
+
+    // History is merged into the existing chat provider. Wait for its rebuilt
+    // message list before resolving the stable GlobalKey for this message.
+    await WidgetsBinding.instance.endOfFrame;
+    final key = _messageAnchorKeys[messageId.toString()];
+    if (key?.currentContext == null) {
+      setState(() {});
+      await WidgetsBinding.instance.endOfFrame;
+    }
+
+    final targetContext = key?.currentContext;
+    if (targetContext == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not locate this pinned message in the conversation.')),
+        );
+      }
+      return;
+    }
+
+    await Scrollable.ensureVisible(
+      targetContext,
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.easeInOut,
+      alignment: 0.32,
+    );
+  }
+
+  void _onPin(MessageModel message) async {
     final messageId = message.id ?? '';
     final roomId = chatModel.id ?? widget.chatId;
     if (messageId.isEmpty || roomId.isEmpty) {
       showToastMessage('پیام هنوز در سرور ثبت نشده است');
       return;
     }
-    unawaited(ref.read(chattingControllerProvider)
-        .toggleMessagePin(messageId, roomId)
-        .then((_) => _refreshPinnedMessages(roomId))
-        .catchError((error) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('عملیات سنجاق ناموفق بود: $error')),
-            );
-          }
-        }));
+    try {
+      final changed = await showZenoraPinAction(
+        context: context,
+        controller: ref.read(chattingControllerProvider),
+        chatId: roomId,
+        messageId: messageId,
+        chatType: chatModel.type,
+        otherParticipantName: chatModel.title,
+      );
+      if (changed) await _refreshPinnedMessages(roomId);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('عملیات سنجاق ناموفق بود: $error')),
+        );
+      }
+    }
   }
 
   void _onLongPress(MessageModel message) {
