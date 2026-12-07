@@ -479,12 +479,10 @@ class ChatsViewModel extends _$ChatsViewModel {
   /// server-confirmed setMessagePinnedState method instead of toggling.
   bool pinMessage(String msgId, String chatId) {
     final chat = getChatById(chatId);
-    final message = chat?.messages.firstWhere(
-      (item) => item.id == msgId,
-      orElse: () => chat.messages.first,
-    );
-    if (message == null || message.id != msgId) return false;
-    final nextState = !message.isPinned;
+    if (chat == null) return false;
+    final messageIndex = chat.messages.indexWhere((item) => item.id == msgId);
+    if (messageIndex < 0) return false;
+    final nextState = !chat.messages[messageIndex].isPinned;
     setMessagePinnedState(msgId, chatId, nextState);
     return nextState;
   }
