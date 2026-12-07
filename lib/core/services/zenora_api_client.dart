@@ -1559,7 +1559,9 @@ class ZenoraApiClient {
         targetRoomId <= 0 ||
         uniqueIds.isEmpty ||
         uniqueIds.length > 50 ||
-        uniqueIds.any((id) => id <= 0)) {
+        uniqueIds.any((id) => id <= 0) ||
+        operationId.trim().isEmpty ||
+        operationId.trim().length > 64) {
       throw const ZenoraApiException('Invalid bulk forwarding selection.', 422);
     }
     final csrf = await _getSavedCsrf();
