@@ -630,6 +630,15 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     final imageBytes = chatModel.photoBytes;
     final photo = chatModel.photo;
     final messages = chatModel.messages;
+    for (final message in messages) {
+      final messageId = message.id;
+      if (messageId != null && messageId.isNotEmpty) {
+        _messageAnchorKeys.putIfAbsent(
+          messageId,
+          () => GlobalKey(debugLabel: 'zenora-pinned-message-$messageId'),
+        );
+      }
+    }
     final chatID = chatModel.id;
     final String subtitle = chatModel.type == ChatType.private
         ? "last seen a long time ago"
