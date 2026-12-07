@@ -160,7 +160,62 @@ class ZenoraApiClient {
         .split('/')
         .last
         .trim();
-    final safeName = RegExp(r'^[A-Za-z0-9_-][A-Za-z0-9._-]{0,179}  Future<Map<String, dynamic>> login({
+    final safeName = RegExp(r'^[A-Za-z0-9_-][A-Za-z0-9._-]{0,179}');
+    final safeMatch = safeName.matchAsPrefix(filename);
+    final hashedName = RegExp(r'^[a-fA-F0-9]{32}(?:\\.[A-Za-z0-9]{1,10})?');
+    final hashedMatch = hashedName.matchAsPrefix(filename);
+    final isSafeName = safeMatch != null && safeMatch.group(0) == filename;
+    final isHashedName = hashedMatch != null && hashedMatch.group(0) == filename;
+    if (filename.isEmpty || filename.contains('..') || (!isSafeName && !isHashedName)) {
+      return '';
+    }
+
+    final extension = filename.contains('.')
+        ? filename.substring(filename.lastIndexOf('.') + 1).toLowerCase()
+        : '';
+    const allowedExtensions = <String>{
+      'jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'bmp',
+      'heic', 'heif', 'tif', 'tiff',
+    };
+    if (extension.isNotEmpty && !allowedExtensions.contains(extension)) return '';
+    if (extension.isEmpty && filename.length != 32) return '';
+
+    final endpoint = Uri.parse(apiBaseUrl).resolve('avatar_thumbnail.php');
+    return endpoint.replace(
+      queryParameters: <String, String>{'file': filename, 'v': '3'},
+    ).toString();
+  }
+
+  /// Loads a protected Zenora profile thumbnail using the app's PHP session.
+  /// A per-URL future cache prevents duplicate downloads while many message
+  /// rows are being built. Failed requests are evicted and can be retried.
+  Future<Uint8List?> downloadAvatarBytes(dynamic rawAvatarPath) {
+    final url = avatarThumbnailUrl(rawAvatarPath);
+    if (url.isEmpty) return Future<Uint8List?>.value(null);
+
+    final cached = _avatarBytesCache[url];
+    if (cached != null) return cached;
+
+    final pending = _loadAvatarBytes(url);
+    _avatarBytesCache[url] = pending;
+    while (_avatarBytesCache.length > 256) {
+      _avatarBytesCache.remove(_avatarBytesCache.keys.first);
+    }
+    return pending;
+  }
+
+  Future<Uint8List?> _loadAvatarBytes(String url) async {
+    try {
+      final bytes = await downloadProtectedBytes(url);
+      if (bytes == null) _avatarBytesCache.remove(url);
+      return bytes;
+    } catch (_) {
+      _avatarBytesCache.remove(url);
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> login({
     required String username,
     required String password,
   }) async {
