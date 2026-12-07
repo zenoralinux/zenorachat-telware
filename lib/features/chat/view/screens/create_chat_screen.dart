@@ -78,8 +78,12 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     );
   }
 
-  Widget _buildForwardDestinationList(List<ChatModel> chats) {
-    if (chats.isEmpty) {
+  Widget _buildForwardDestinationList(
+    List<ChatModel> chats, {
+    bool includeUsers = false,
+  }) {
+    final hasUsers = includeUsers && usersGlobalSearchResults.isNotEmpty;
+    if (chats.isEmpty && !hasUsers) {
       return const Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -104,8 +108,20 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          sectionName('Chats'),
-          ..._generateChatsList(chats, 0, isForwarding: true),
+          if (hasUsers) ...[
+            sectionName('Users'),
+            UserChats(
+              chatSections: _generateUsersList(
+                usersGlobalSearchResults,
+                true,
+                isForwarding: true,
+              ),
+            ),
+          ],
+          if (chats.isNotEmpty) ...[
+            sectionName('Chats'),
+            ..._generateChatsList(chats, 0, isForwarding: true),
+          ],
         ],
       ),
     );
@@ -237,7 +253,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
             if (_isForwarding && mounted) setState(() {});
           },
           onSubmitted: (value) {
-            if (!_isForwarding) filterView(value);
+            filterView(value);
           },
         ),
         bottom: TabBar(
@@ -303,7 +319,11 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                 } else {
                   if (!_isUserContentSet) {
                     userChats = isAdmin
-                        ? _generateUsersList(snapshot.data ?? <UserModel>[], false)
+                        ? _generateUsersList(
+                            snapshot.data ?? <UserModel>[],
+                            false,
+                            isForwarding: _isForwarding,
+                          )
                         : [];
                     _isUserContentSet = true;
                   }
@@ -320,7 +340,10 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                                 query.isEmpty ||
                                 chat.title.toLowerCase().contains(query))
                             .toList();
-                        return _buildForwardDestinationList(destinations);
+                        return _buildForwardDestinationList(
+                          destinations,
+                          includeUsers: true,
+                        );
                       }
                       if (_isForwarding && index == channelTabIndex) {
                         final query = searchController.text.trim().toLowerCase();
@@ -546,10 +569,11 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
 
   List<Map<String, dynamic>> _generateUsersList(
     List<UserModel> users,
-    bool isRemote,
-  ) {
+    bool isRemote, {
+    bool isForwarding = false,
+  }) {
     UserModel myUser = ref.read(userProvider)!;
-    final onTap = (isAdmin && !isRemote)
+    final onTap = (isAdmin && !isRemote && !isForwarding)
         ? (UserModel user) => changeUserAccountStatusDialog(
               user.email,
               user.accountStatus,
