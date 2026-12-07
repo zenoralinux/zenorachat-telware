@@ -947,7 +947,11 @@ class ChattingController {
 
     final selectedScope = scope ??
         (kind == 'dm'
-            ? 'both'
+            ? (pins.any((pin) => pin['scope'] == 'shared')
+                ? 'both'
+                : pins.isNotEmpty
+                    ? 'me'
+                    : 'both')
             : kind == 'saved'
                 ? 'me'
                 : 'shared');
