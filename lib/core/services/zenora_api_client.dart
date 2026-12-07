@@ -501,12 +501,18 @@ class ZenoraApiClient {
     int limit = 80,
     int? beforeMessageId,
     int? afterMessageId,
+    int? aroundMessageId,
   }) async {
     if (roomId <= 0) {
       throw const ZenoraApiException('Invalid conversation identifier.', 422);
     }
-    if (beforeMessageId != null && afterMessageId != null) {
-      throw const ZenoraApiException('Only one history cursor can be used at a time.', 422);
+    final cursorCount = <int?>[
+      beforeMessageId,
+      afterMessageId,
+      aroundMessageId,
+    ].where((value) => value != null).length;
+    if (cursorCount > 1 || (aroundMessageId != null && aroundMessageId <= 0)) {
+      throw const ZenoraApiException('History cursors cannot be combined.', 422);
     }
 
     final response = await dio.get(
@@ -517,6 +523,7 @@ class ZenoraApiClient {
         'limit': limit.clamp(1, 200).toInt(),
         if (beforeMessageId != null) 'cursor': beforeMessageId,
         if (afterMessageId != null) 'after_id': afterMessageId,
+        if (aroundMessageId != null) 'around_id': aroundMessageId,
       },
     );
     final payload = _asStringMap(response.data);
@@ -1602,6 +1609,145 @@ class ZenoraApiClient {
       throw ZenoraApiException(
         'Your ZenoraChat session has expired. Please sign in again.',
         401,
+      );
+    }
+    return payload;
+  }
+
+
+  /// Fetches the canonical pin list for a room from Zenora. This is the
+  /// source of truth for both the active pin banner and the existing pin list.
+  Future<Map<String, dynamic>> fetchPinnedMessages({required int roomId}) async {
+    if (roomId <= 0) {
+      throw const ZenoraApiException('Invalid conversation identifier.', 422);
+    }
+    final response = await dio.get(
+      'pinned_messages_list.php',
+      queryParameters: <String, dynamic>{'room_id': roomId},
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true || payload['pinned_messages'] is! List) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'PINNED_MESSAGES_FETCH_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  /// Resolves the current user's scope options and existing pins for a message.
+  Future<Map<String, dynamic>> fetchMessagePinContext({
+    required int messageId,
+  }) async {
+    if (messageId <= 0) {
+      throw const ZenoraApiException('Invalid message identifier.', 422);
+    }
+    final response = await dio.get(
+      'message_pin_context.php',
+      queryParameters: <String, dynamic>{'message_id': messageId},
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'PIN_CONTEXT_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  Future<Map<String, dynamic>> pinMessage({
+    required int messageId,
+    required String scope,
+    bool notifyMembers = true,
+  }) async {
+    if (messageId <= 0 || !const <String>{'both', 'me', 'shared'}.contains(scope)) {
+      throw const ZenoraApiException('Invalid pin target or scope.', 422);
+    }
+    final csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) {
+      throw const ZenoraApiException(
+        'Your ZenoraChat session needs to be refreshed. Please sign in again.',
+        401,
+      );
+    }
+    final response = await dio.post(
+      'message_pin.php',
+      data: FormData.fromMap(<String, dynamic>{
+        'message_id': messageId,
+        'scope': scope,
+        'notify_members': notifyMembers ? 1 : 0,
+      }),
+      options: _zenoraCsrfFormOptions(csrf),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'MESSAGE_PIN_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  Future<Map<String, dynamic>> unpinMessage({
+    required int pinId,
+    required int roomId,
+  }) async {
+    if (pinId <= 0 || roomId <= 0) {
+      throw const ZenoraApiException('Invalid pin identifier.', 422);
+    }
+    final csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) {
+      throw const ZenoraApiException(
+        'Your ZenoraChat session needs to be refreshed. Please sign in again.',
+        401,
+      );
+    }
+    final response = await dio.post(
+      'message_unpin.php',
+      data: FormData.fromMap(<String, dynamic>{
+        'pin_id': pinId,
+        'room_id': roomId,
+      }),
+      options: _zenoraCsrfFormOptions(csrf),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'MESSAGE_UNPIN_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  /// Reads room-scoped message mutation events. Personal DM pins are filtered
+  /// by the server and only returned to the account that created them.
+  Future<Map<String, dynamic>> fetchMessageMutationEvents({
+    required int roomId,
+    int afterEventId = 0,
+    int limit = 50,
+  }) async {
+    if (roomId <= 0 || afterEventId < 0 || limit < 1 || limit > 100) {
+      throw const ZenoraApiException('Invalid mutation event cursor.', 422);
+    }
+    final response = await dio.get(
+      'message_mutation_events.php',
+      queryParameters: <String, dynamic>{
+        'room_id': roomId,
+        'after_event_id': afterEventId,
+        'limit': limit,
+      },
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true || payload['events'] is! List) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'MESSAGE_MUTATION_EVENTS_FAILED').toString(),
+        response.statusCode ?? 502,
       );
     }
     return payload;
