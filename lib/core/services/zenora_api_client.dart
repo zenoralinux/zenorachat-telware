@@ -1607,6 +1607,131 @@ class ZenoraApiClient {
     return payload;
   }
 
+
+  /// Fetches the server-authoritative multi-pin list for a conversation.
+  Future<Map<String, dynamic>> fetchPinnedMessages({
+    required int roomId,
+  }) async {
+    if (roomId <= 0) {
+      throw const ZenoraApiException('Invalid conversation identifier.', 422);
+    }
+    await _ensureCookiesLoaded();
+    final response = await dio.get(
+      'pinned_messages_list.php',
+      queryParameters: <String, dynamic>{'room_id': roomId},
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true || payload['pinned_messages'] is! List) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'PINNED_MESSAGES_FETCH_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  /// Retrieves permissions and all visible pin scopes for a single message.
+  Future<Map<String, dynamic>> fetchMessagePinContext({
+    required int messageId,
+  }) async {
+    if (messageId <= 0) {
+      throw const ZenoraApiException('Invalid message identifier.', 422);
+    }
+    await _ensureCookiesLoaded();
+    final response = await dio.get(
+      'message_pin_context.php',
+      queryParameters: <String, dynamic>{'message_id': messageId},
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'PIN_CONTEXT_FETCH_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  Future<String> _requirePinCsrf() async {
+    var csrf = await _getSavedCsrf();
+    if (csrf.isNotEmpty) return csrf;
+    final response = await dio.get('csrf_token.php');
+    final payload = _asStringMap(response.data);
+    csrf = (payload['csrf'] ?? '').toString();
+    if (payload['ok'] != true || csrf.isEmpty) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'CSRF_TOKEN_UNAVAILABLE').toString(),
+        response.statusCode ?? 401,
+      );
+    }
+    await _saveCsrf(csrf);
+    return csrf;
+  }
+
+  /// Creates or reuses a server-side pin using ZenoraChat's scope contract.
+  Future<Map<String, dynamic>> pinMessage({
+    required int messageId,
+    required String scope,
+    bool notifyMembers = true,
+  }) async {
+    if (messageId <= 0 ||
+        !<String>{'both', 'me', 'shared'}.contains(scope)) {
+      throw const ZenoraApiException('Invalid pin request.', 422);
+    }
+    final csrf = await _requirePinCsrf();
+    final response = await dio.post(
+      'message_pin.php',
+      data: FormData.fromMap(<String, dynamic>{
+        'message_id': messageId,
+        'scope': scope,
+        'notify_members': notifyMembers ? 1 : 0,
+      }),
+      options: Options(
+        headers: {'X-CSRF-Token': csrf},
+        contentType: Headers.multipartFormDataContentType,
+      ),
+    );
+    final payload = _asStringMap(response.data);
+    final pinId = int.tryParse((payload['pin_id'] ?? '').toString()) ?? 0;
+    if (payload['ok'] != true || pinId <= 0) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'MESSAGE_PIN_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  /// Removes exactly one pin. A message can have more than one pin scope.
+  Future<Map<String, dynamic>> unpinMessage({
+    required int pinId,
+    required int roomId,
+  }) async {
+    if (pinId <= 0 || roomId <= 0) {
+      throw const ZenoraApiException('Invalid pin target.', 422);
+    }
+    final csrf = await _requirePinCsrf();
+    final response = await dio.post(
+      'message_unpin.php',
+      data: FormData.fromMap(<String, dynamic>{
+        'pin_id': pinId,
+        'room_id': roomId,
+      }),
+      options: Options(
+        headers: {'X-CSRF-Token': csrf},
+        contentType: Headers.multipartFormDataContentType,
+      ),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'MESSAGE_UNPIN_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
   /// Revokes the authenticated PHP session on the Zenora server.
   /// The current session ID is resolved from the server, never inferred from
   /// the PHPSESSID cookie (which is a different identifier).

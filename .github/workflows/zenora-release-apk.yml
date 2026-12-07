@@ -25,6 +25,7 @@ on:
       - feat/zenora-telware-music-ui-queue-web-parity-20261207
       - fix/zenora-telware-music-queue-backend-parity-20261207
       - feat/zenora-telware-system-messages-group-avatars-20261207
+      - feat/zenora-telware-pinned-messages-api-parity-20261207
   workflow_dispatch:
 
 permissions:

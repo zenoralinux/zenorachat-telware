@@ -8,6 +8,7 @@ import 'package:collection/collection.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
@@ -39,7 +40,7 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
   List<dynamic> chatContent = [];
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
-  late String _chosenAnimation;
+  late String _chosenAnimation = 'assets/json/passcode_lock.json';
   MessageModel? replyMessage;
   List<MessageModel> selectedMessages = [];
   List<MessageModel> pinnedMessages = [];
@@ -55,11 +56,13 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
   final int _currentMatchIndex = 0;
   final Map<int, List<MapEntry<int, int>>> _messageMatches = {};
   final List<int> _messageIndices = [];
+  List<Map<String, dynamic>> _serverPins = <Map<String, dynamic>>[];
+  bool _isMutatingPin = false;
 
   //---------------------------------Recording--------------------------------
   // TODO: This works only on mobile if you tried to run it on web it will throw an error
 
-  late final RecorderController _recorderController;
+
   final PlayerController _playerController = PlayerController();
   String? musicFile;
   bool isRecording = false;
@@ -78,11 +81,14 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      chatModel = widget.chatModel ?? ref.watch(chatProvider(widget.chatId));
-      _messageController.text = chatModel!.draft ?? "";
-      final messages = chatModel?.messages ?? [];
-      _updateChatMessages(messages);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      chatModel = widget.chatModel ?? ref.read(chatProvider(widget.chatId));
+      final activeChat = chatModel;
+      if (activeChat == null) return;
+      _messageController.text = activeChat.draft ?? "";
+      type = activeChat.type;
+      _chosenAnimation = lockPath;
+      await _loadPinnedMessages();
       _scrollToBottom();
       if (widget.forwardedMessages != null) {
         _sendForwardedMessages();
@@ -95,7 +101,6 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
   void dispose() {
     _messageController.dispose();
     _scrollController.dispose(); // Dispose of the ScrollController
-    _recorderController.dispose();
     _playerController.dispose();
     WidgetsBinding.instance.removeObserver(this); // Remove the observer
     super.dispose();
@@ -107,6 +112,371 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
         chatContent = content;
       });
     });
+  }
+
+
+  static Map<String, dynamic> _asMap(dynamic value) {
+    if (value is Map<String, dynamic>) return value;
+    if (value is Map) {
+      return value.map((key, item) => MapEntry(key.toString(), item));
+    }
+    return <String, dynamic>{};
+  }
+
+  static int _asInt(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse((value ?? '').toString()) ?? 0;
+  }
+
+  Future<void> _loadMissingPinnedMessages(Set<int> targetIds) async {
+    final activeChatId = chatModel?.id ?? widget.chatId;
+    if (activeChatId.isEmpty || targetIds.isEmpty) return;
+
+    final controller = ref.read(chattingControllerProvider);
+    var current = ref.read(chatProvider(activeChatId)) ?? widget.chatModel;
+    if (current == null) return;
+
+    if (current.messages.isEmpty) {
+      await controller.loadOldMsgs(
+        chatId: activeChatId,
+        count: 200,
+        pageMsgId: '',
+      );
+      current = ref.read(chatProvider(activeChatId)) ?? current;
+    }
+
+    var previousOldest = -1;
+    var previousCount = -1;
+    for (var attempt = 0; attempt < 30; attempt++) {
+      final loadedIds = current.messages
+          .map((message) => int.tryParse(message.id ?? '') ?? 0)
+          .where((id) => id > 0)
+          .toSet();
+      if (targetIds.every(loadedIds.contains)) break;
+
+      final knownIds = loadedIds.toList()..sort();
+      if (knownIds.isEmpty) break;
+      final oldestId = knownIds.first;
+      if (oldestId == previousOldest &&
+          current.messages.length <= previousCount) {
+        break;
+      }
+      previousOldest = oldestId;
+      previousCount = current.messages.length;
+      if (current.nextPage == ChatModel.noMoreHistoryCursor) break;
+
+      await controller.loadOldMsgs(
+        chatId: activeChatId,
+        count: 200,
+        pageMsgId: oldestId.toString(),
+      );
+      final refreshed = ref.read(chatProvider(activeChatId));
+      if (refreshed == null || refreshed.messages.length <= previousCount) {
+        break;
+      }
+      current = refreshed;
+    }
+  }
+
+  MessageModel _messageFromPinnedRow(
+    Map<String, dynamic> row,
+    ZenoraApiClient client,
+  ) {
+    final messageId = _asInt(row['message_id']);
+    final senderId = _asInt(row['user_id']).toString();
+    final rawKind = (row['media_kind'] ?? 'text').toString().toLowerCase();
+    final fileUrl = client.resolvePublicUrl(row['file_url']);
+    final thumbUrl = client.resolvePublicUrl(
+      row['message_thumbnail_url'] ?? row['thumbnail_url'],
+    );
+    final downloadUrl = client.mediaDownloadUrlFromPublicUrl(row['file_url']);
+    final fileName = (row['original_name'] ?? '').toString();
+    final body = (row['body'] ?? '').toString();
+    final mime = (row['mime'] ?? '').toString();
+    final duration =
+        double.tryParse((row['duration'] ?? '').toString())?.floor() ?? 0;
+    final sizeBytes = _asInt(row['size_bytes']);
+    late MessageContentType contentType;
+    late MessageContent content;
+
+    switch (rawKind) {
+      case 'photo':
+      case 'image':
+      case 'album':
+        contentType = MessageContentType.image;
+        final rawItems = row['media_items'] is List
+            ? (row['media_items'] as List)
+            : <dynamic>[];
+        final items = rawItems.map((value) {
+          final item = _asMap(value);
+          return <String, dynamic>{
+            'uploadId': _asInt(item['upload_id']),
+            'fileName': (item['original_name'] ?? 'Media').toString(),
+            'mime': (item['mime'] ?? 'application/octet-stream').toString(),
+            'mediaKind': (item['media_kind'] ?? 'photo').toString(),
+            'duration': _asInt(item['media_duration']),
+            'sizeBytes': _asInt(item['size_bytes']),
+            'width': _asInt(item['media_width'] ?? item['image_width']),
+            'height': _asInt(item['media_height'] ?? item['image_height']),
+            'storedName': (item['stored_name'] ?? '').toString(),
+            'fileUrl': client.resolvePublicUrl(item['file_url']),
+            'thumbnailUrl': client.resolvePublicUrl(
+              item['message_thumbnail_url'] ?? item['thumbnail_url'],
+            ),
+            'downloadUrl': client.mediaDownloadUrlFromPublicUrl(item['file_url']),
+            'filePath': '',
+          };
+        }).toList();
+        content = ImageContent(
+          mediaUrl: fileUrl.isNotEmpty ? fileUrl : (thumbUrl.isEmpty ? null : thumbUrl),
+          thumbnailUrl: thumbUrl.isEmpty ? null : thumbUrl,
+          downloadUrl: downloadUrl.isEmpty ? null : downloadUrl,
+          uploadId: _asInt(row['upload_id']),
+          mime: mime.isEmpty ? null : mime,
+          sizeBytes: sizeBytes,
+          fileName: fileName.isEmpty ? 'Photo' : fileName,
+          caption: body,
+          mediaItems: items.isEmpty ? null : items,
+        );
+        break;
+      case 'video':
+      case 'video_note':
+        contentType = MessageContentType.video;
+        content = VideoContent(
+          mediaUrl: fileUrl.isEmpty ? null : fileUrl,
+          thumbnailUrl: thumbUrl.isEmpty ? null : thumbUrl,
+          downloadUrl: downloadUrl.isEmpty ? null : downloadUrl,
+          duration: duration > 0 ? duration : null,
+          isVideoNote: rawKind == 'video_note',
+          caption: body.isEmpty ? null : body,
+          fileName: fileName.isEmpty ? 'video.mp4' : fileName,
+          uploadId: _asInt(row['upload_id']),
+          mime: mime.isEmpty ? 'video/mp4' : mime,
+          sizeBytes: sizeBytes,
+        );
+        break;
+      case 'voice':
+      case 'music':
+      case 'audio':
+        contentType = MessageContentType.audio;
+        content = AudioContent(
+          mediaUrl: fileUrl.isEmpty ? null : fileUrl,
+          downloadUrl: downloadUrl.isEmpty ? null : downloadUrl,
+          duration: duration > 0 ? duration : null,
+          isMusic: rawKind == 'music',
+          title: (row['audio_title'] ?? '').toString(),
+          artist: (row['audio_artist'] ?? '').toString(),
+          artworkUrl: client.resolvePublicUrl(row['artwork_url']).isEmpty
+              ? null
+              : client.resolvePublicUrl(row['artwork_url']),
+          fileName: fileName.isEmpty
+              ? (rawKind == 'music' ? 'music.audio' : 'voice.audio')
+              : fileName,
+          mime: mime.isEmpty ? null : mime,
+          sizeBytes: sizeBytes,
+          uploadId: _asInt(row['upload_id']),
+        );
+        break;
+      case 'gif':
+        contentType = MessageContentType.GIF;
+        content = GIFContent(
+          mediaUrl: fileUrl.isEmpty ? null : fileUrl,
+          fileName: fileName.isEmpty ? 'GIF' : fileName,
+        );
+        break;
+      case 'sticker':
+        contentType = MessageContentType.sticker;
+        content = StickerContent(
+          mediaUrl: fileUrl.isEmpty ? null : fileUrl,
+          fileName: fileName.isEmpty ? body : fileName,
+        );
+        break;
+      case 'document':
+      case 'file':
+        contentType = MessageContentType.file;
+        content = DocumentContent(
+          mediaUrl: fileUrl.isEmpty ? null : fileUrl,
+          fileName: fileName.isEmpty ? 'Document' : fileName,
+        );
+        break;
+      default:
+        contentType = MessageContentType.text;
+        content = TextContent(body);
+    }
+
+    return MessageModel(
+      id: messageId.toString(),
+      senderId: senderId,
+      messageType: MessageType.normal,
+      messageContentType: contentType,
+      content: content,
+      timestamp: DateTime.tryParse((row['created_at'] ?? '').toString()) ??
+          DateTime.now(),
+      userStates: <String, MessageState>{},
+      isPinned: true,
+    );
+  }
+
+  Future<void> _loadPinnedMessages() async {
+    final activeChat = chatModel ??
+        widget.chatModel ??
+        ref.read(chatProvider(widget.chatId));
+    final roomId = int.tryParse(activeChat?.id ?? widget.chatId) ?? 0;
+    if (roomId <= 0) return;
+
+    if (mounted) setState(() => isLoading = true);
+    final client = ZenoraApiClient.instance;
+    try {
+      final payload = await client.fetchPinnedMessages(roomId: roomId);
+      final rawPins = (payload['pinned_messages'] as List)
+          .map(_asMap)
+          .where((row) =>
+              _asInt(row['pin_id']) > 0 && _asInt(row['message_id']) > 0)
+          .toList();
+      final targetIds = rawPins
+          .map((row) => _asInt(row['message_id']))
+          .where((id) => id > 0)
+          .toSet();
+
+      await _loadMissingPinnedMessages(targetIds);
+      final refreshedChat =
+          ref.read(chatProvider(activeChat?.id ?? widget.chatId)) ?? activeChat;
+      final byId = <String, MessageModel>{
+        for (final message in (refreshedChat?.messages ?? <MessageModel>[]))
+          if ((message.id ?? '').isNotEmpty) message.id!: message,
+      };
+
+      final uniqueMessages = <String, MessageModel>{};
+      for (final row in rawPins) {
+        final id = _asInt(row['message_id']).toString();
+        final message =
+            byId[id]?.copyWith(isPinned: true) ?? _messageFromPinnedRow(row, client);
+        uniqueMessages.putIfAbsent(id, () => message);
+      }
+      final messages = uniqueMessages.values.toList()
+        ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+      final content = await _generateChatContentWithDateLabels(messages);
+      final indices = <int>[];
+      for (var index = 0; index < content.length; index++) {
+        if (content[index] is MessageModel) indices.add(index);
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _serverPins = rawPins;
+        pinnedMessages = messages;
+        chatContent = content;
+        _messageIndices
+          ..clear()
+          ..addAll(indices);
+        isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      final fallback = refreshedMessagesFromLocal();
+      final content = await _generateChatContentWithDateLabels(fallback);
+      setState(() {
+        pinnedMessages = fallback;
+        chatContent = content;
+        _messageIndices
+          ..clear()
+          ..addAll(List<int>.generate(content.length, (index) => index)
+              .where((index) => content[index] is MessageModel));
+        isLoading = false;
+      });
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text('Failed to sync pinned messages: $error')),
+      );
+    }
+  }
+
+  List<MessageModel> refreshedMessagesFromLocal() {
+    final current = widget.chatModel ??
+        (widget.chatId.isNotEmpty ? ref.read(chatProvider(widget.chatId)) : null);
+    return (current?.messages ?? <MessageModel>[])
+        .where((message) => message.isPinned)
+        .toList();
+  }
+
+  Future<void> _togglePin(MessageModel message) async {
+    final messageId = int.tryParse(message.id ?? '') ?? 0;
+    final roomId = int.tryParse(chatModel?.id ?? widget.chatId) ?? 0;
+    if (messageId <= 0 || roomId <= 0 || _isMutatingPin) return;
+
+    setState(() => _isMutatingPin = true);
+    try {
+      final client = ZenoraApiClient.instance;
+      final contextPayload =
+          await client.fetchMessagePinContext(messageId: messageId);
+      final pins = (contextPayload['pins'] as List? ?? <dynamic>[])
+          .map(_asMap)
+          .toList();
+      if (pins.isNotEmpty) {
+        await client.unpinMessage(
+          pinId: _asInt(pins.first['pin_id']),
+          roomId: roomId,
+        );
+      } else {
+        if (contextPayload['can_pin'] != true) {
+          throw const ZenoraApiException('PIN_FORBIDDEN', 403);
+        }
+        final scopes = (contextPayload['allowed_scopes'] as List? ?? <dynamic>[])
+            .map((scope) => scope.toString())
+            .where((scope) => scope.isNotEmpty)
+            .toList();
+        if (scopes.isEmpty) {
+          throw const ZenoraApiException('PIN_SCOPE_REQUIRED', 422);
+        }
+        await client.pinMessage(
+          messageId: messageId,
+          scope: scopes.first,
+          notifyMembers: true,
+        );
+      }
+      await _loadPinnedMessages();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(content: Text('Pin update failed: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isMutatingPin = false);
+    }
+  }
+
+  Future<void> _unpinAllMessages() async {
+    final roomId = int.tryParse(chatModel?.id ?? widget.chatId) ?? 0;
+    if (roomId <= 0 || _serverPins.isEmpty || _isMutatingPin) return;
+
+    setState(() => _isMutatingPin = true);
+    var removed = 0;
+    var failed = 0;
+    for (final pin in _serverPins) {
+      final pinId = _asInt(pin['pin_id']);
+      if (pinId <= 0) continue;
+      try {
+        final result = await ZenoraApiClient.instance.unpinMessage(
+          pinId: pinId,
+          roomId: roomId,
+        );
+        if (result['removed'] == true) removed++;
+      } catch (_) {
+        failed++;
+      }
+    }
+    await _loadPinnedMessages();
+    if (mounted && failed > 0) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Removed $removed pins; $failed could not be removed due to permissions or network errors.',
+          ),
+        ),
+      );
+    }
+    if (mounted) setState(() => _isMutatingPin = false);
   }
 
   Future<List<dynamic>> _generateChatContentWithDateLabels(
@@ -200,7 +570,7 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
             }
           },
         ),
-        title: Text('${chatModel.messages.length.toString()} Pinned Messages'),
+        title: Text('${_serverPins.length} Pinned Messages'),
       ),
       body: Stack(
         children: [
@@ -227,7 +597,7 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                             return SettingsOptionWidget(
                               imagePath: getRandomImagePath(),
                               text: msg.senderId,
-                              subtext: msg.content?.toJson()['text'] ?? "",
+                              subtext: msg.content?.getContent() ?? "",
                               onTap: () => {
                                 // TODO (Mo): Create scroll to msg
                               },
@@ -235,7 +605,9 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                           }).toList(),
                         ),
                       )
-                    : chatContent.isEmpty
+                    : isLoading
+                        ? const Center(child: CircularProgressIndicator())
+                        : chatContent.isEmpty
                         ? Center(
                             child: Container(
                               width: 210,
@@ -349,14 +721,7 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                                             });
                                           },
                                           onEdit: (_) {},
-                                          onPin: (message) {
-                                            setState(() {
-                                              pinnedMessages.contains(message)
-                                                  ? pinnedMessages
-                                                      .remove(message)
-                                                  : pinnedMessages.add(message);
-                                            });
-                                          },
+                                          onPin: (message) => _togglePin(message),
                                           onPress: selectedMessages.isEmpty
                                               ? null
                                               : () {},
@@ -383,6 +748,7 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                           ),
               ),
               GestureDetector(
+                onTap: _unpinAllMessages,
                 child: Container(
                     width: double.infinity,
                     color: Palette.secondary,
