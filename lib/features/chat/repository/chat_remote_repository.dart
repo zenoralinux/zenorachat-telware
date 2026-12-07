@@ -1301,23 +1301,41 @@ class ChatRemoteRepository {
       }
 
       final client = ZenoraApiClient.instance;
-      // Use the transactional bulk endpoint for both single and multi-forward.
-      // Stable operation IDs let the server replay the same result after a lost
-      // HTTP acknowledgement without inserting duplicate forwarded messages.
-      for (var offset = 0; offset < uniqueIds.length; offset += 50) {
-        final batch = uniqueIds.skip(offset).take(50).toList();
-        final operationId = buildZenoraForwardOperationId(
-          sourceRoomId: sourceRoomId,
-          targetRoomId: targetRoomId,
-          messageIds: batch,
-        );
-        final payload = await client.forwardMessages(
-          sourceRoomId: sourceRoomId,
-          targetRoomId: targetRoomId,
-          messageIds: batch,
-          operationId: operationId,
-        );
-        forwardedCount += (payload['ids'] as List).length;
+      // Preserve compatibility with existing deployed API versions: the
+      // single endpoint supports a one-message send even when bulk selection
+      // is disabled, and is also the supported same-room forwarding path.
+      if (uniqueIds.length == 1 || sourceRoomId == targetRoomId) {
+        for (final messageId in uniqueIds) {
+          final operationId = buildZenoraForwardOperationId(
+            sourceRoomId: sourceRoomId,
+            targetRoomId: targetRoomId,
+            messageIds: [messageId],
+          );
+          await client.forwardMessage(
+            messageId: messageId,
+            targetRoomId: targetRoomId,
+            operationId: operationId,
+          );
+          forwardedCount++;
+        }
+      } else {
+        // Distinct-room multi-forward is one server transaction per batch.
+        // Stable operation IDs allow safe replay after a lost HTTP response.
+        for (var offset = 0; offset < uniqueIds.length; offset += 50) {
+          final batch = uniqueIds.skip(offset).take(50).toList();
+          final operationId = buildZenoraForwardOperationId(
+            sourceRoomId: sourceRoomId,
+            targetRoomId: targetRoomId,
+            messageIds: batch,
+          );
+          final payload = await client.forwardMessages(
+            sourceRoomId: sourceRoomId,
+            targetRoomId: targetRoomId,
+            messageIds: batch,
+            operationId: operationId,
+          );
+          forwardedCount += (payload['ids'] as List).length;
+        }
       }
       return (appError: null, forwardedCount: forwardedCount);
     } on ZenoraApiException catch (error) {
