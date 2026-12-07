@@ -893,7 +893,7 @@ class ChattingController {
   /// Forwards one or more already-synced messages through Zenora's real
   /// forwarding API, then reconciles the destination with server history.
   Future<({AppError? appError, int forwardedCount})> forwardMessages({
-    required String targetChatId,
+    required ChatModel targetChat,
     required List<MessageModel> messages,
   }) async {
     if (USE_MOCK_DATA) {
@@ -902,16 +902,58 @@ class ChattingController {
         forwardedCount: 0,
       );
     }
+
+    var targetRoomId = targetChat.id ?? '';
+    if (targetRoomId.isEmpty) {
+      // The existing destination chooser may select a user with no DM row yet.
+      if (targetChat.type != ChatType.private) {
+        return (
+          appError: AppError('The destination conversation is not available.', code: 422),
+          forwardedCount: 0,
+        );
+      }
+      final currentUserId = _ref.read(userProvider)?.id;
+      if (currentUserId == null) {
+        return (
+          appError: AppError('Your ZenoraChat session needs to be refreshed.', code: 401),
+          forwardedCount: 0,
+        );
+      }
+      final recipients = targetChat.userIds
+          .where((userId) => userId != currentUserId)
+          .toSet();
+      if (recipients.length != 1) {
+        return (
+          appError: AppError('Could not identify the direct-message recipient.', code: 422),
+          forwardedCount: 0,
+        );
+      }
+      final opened = await _remoteRepository.openDirectMessage(
+        otherUserId: recipients.single,
+      );
+      if (opened.appError != null || opened.roomId == null || opened.roomId!.isEmpty) {
+        return (
+          appError: opened.appError ?? AppError('Could not open the destination conversation.', code: 502),
+          forwardedCount: 0,
+        );
+      }
+      targetRoomId = opened.roomId!;
+      targetChat.id = targetRoomId;
+      final chatsNotifier = _ref.read(chatsViewModelProvider.notifier);
+      if (chatsNotifier.getChatById(targetRoomId) == null) {
+        chatsNotifier.addChat(targetChat);
+      }
+      await _persistCurrentZenoraChats();
+    }
+
     final result = await _remoteRepository.forwardMessages(
-      targetChatId: targetChatId,
+      targetChatId: targetRoomId,
       messages: messages,
     );
     if (result.forwardedCount > 0) {
       try {
-        await syncNewMessages(chatId: targetChatId);
+        await syncNewMessages(chatId: targetRoomId);
       } catch (error, stackTrace) {
-        // The server accepted the forwards; normal polling will reconcile them
-        // if this immediate refresh is temporarily unavailable.
         debugPrint('Forward succeeded; destination refresh deferred: ' + error.toString());
         debugPrint(stackTrace.toString());
       }

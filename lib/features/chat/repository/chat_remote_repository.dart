@@ -1227,6 +1227,39 @@ class ChatRemoteRepository {
     );
   }
 
+  Future<({AppError? appError, String? roomId})> openDirectMessage({
+    required String otherUserId,
+  }) async {
+    try {
+      final parsedUserId = int.tryParse(otherUserId);
+      if (parsedUserId == null || parsedUserId <= 0) {
+        throw const ZenoraApiException('Invalid direct-message recipient.', 422);
+      }
+      final payload = await ZenoraApiClient.instance.openDirectMessage(
+        otherUserId: parsedUserId,
+      );
+      return (appError: null, roomId: (payload['room_id'] ?? '').toString());
+    } on ZenoraApiException catch (error) {
+      return (appError: AppError(error.message, code: error.statusCode ?? 500), roomId: null);
+    } on DioException catch (error) {
+      final body = error.response?.data;
+      final serverError = body is Map
+          ? (body['error'] ?? 'DM_OPEN_FAILED').toString()
+          : 'DM_OPEN_FAILED';
+      return (
+        appError: AppError(serverError, code: error.response?.statusCode ?? 500),
+        roomId: null,
+      );
+    } catch (error, stackTrace) {
+      debugPrint('Zenora DM open failed: ' + error.toString());
+      debugPrint(stackTrace.toString());
+      return (
+        appError: AppError('Failed to open ZenoraChat conversation.', code: 500),
+        roomId: null,
+      );
+    }
+  }
+
   /// Forwards already-synced server messages without re-uploading their media.
   /// The backend copies original upload and album attachment relations.
   Future<({AppError? appError, int forwardedCount})> forwardMessages({

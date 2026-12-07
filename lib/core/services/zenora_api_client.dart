@@ -1478,6 +1478,36 @@ class ZenoraApiClient {
     return payload;
   }
 
+  /// Opens or reuses the authenticated user's direct-message room.
+  Future<Map<String, dynamic>> openDirectMessage({
+    required int otherUserId,
+  }) async {
+    if (otherUserId <= 0) {
+      throw const ZenoraApiException('A valid recipient is required.', 422);
+    }
+    final csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) {
+      throw const ZenoraApiException(
+        'Your ZenoraChat session needs to be refreshed. Please sign in again.',
+        401,
+      );
+    }
+    final response = await dio.post(
+      'dm_open.php',
+      data: FormData.fromMap(<String, dynamic>{'other_user_id': otherUserId}),
+      options: _zenoraCsrfFormOptions(csrf),
+    );
+    final payload = _asStringMap(response.data);
+    final roomId = int.tryParse((payload['room_id'] ?? '').toString()) ?? 0;
+    if (payload['ok'] != true || roomId <= 0) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'DM_OPEN_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
   /// Forwards an existing message without uploading or re-sending its content.
   /// Zenora copies the original upload/album attachments and stores source identity.
   Future<Map<String, dynamic>> forwardMessage({

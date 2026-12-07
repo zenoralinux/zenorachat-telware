@@ -287,15 +287,9 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   Future<void> _sendForwardedMessages() async {
     final messages = widget.forwardedMessages;
     if (_isForwardingMessages || messages == null || messages.isEmpty) return;
-    final targetRoomId = chatModel.id ?? widget.chatId;
-    if (targetRoomId.isEmpty) {
-      showToastMessage('The destination conversation is not ready.');
-      return;
-    }
-
     _isForwardingMessages = true;
     final result = await ref.read(chattingControllerProvider).forwardMessages(
-          targetChatId: targetRoomId,
+          targetChat: chatModel,
           messages: messages,
         );
     _isForwardingMessages = false;
