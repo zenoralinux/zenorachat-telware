@@ -895,7 +895,11 @@ class ChattingController {
     final result = await _remoteRepository.loadPinnedMessages(chatId: chatId);
     if (result.appError != null) {
       debugPrint('Zenora pinned-message refresh failed: ${result.appError}');
-      return <MessageModel>[];
+      final cachedChat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+      return cachedChat?.messages
+              .where((message) => message.isPinned)
+              .toList() ??
+          <MessageModel>[];
     }
     final pinnedIds = result.items
         .map((item) => (item['message_id'] ?? '').toString())
