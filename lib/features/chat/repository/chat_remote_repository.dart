@@ -14,7 +14,6 @@ import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/services/encryption_service.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_kind.dart';
-import 'package:telware_cross_platform/features/chat/utils/zenora_forward_operation_id.dart';
 
 class ChatRemoteRepository {
   final Dio _dio;
