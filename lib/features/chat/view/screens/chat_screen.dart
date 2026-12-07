@@ -41,7 +41,6 @@ import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart'
 
 import '../../../../core/routes/routes.dart';
 import '../widget/reply_widget.dart';
-import 'create_chat_screen.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   static const String route = '/chat';
