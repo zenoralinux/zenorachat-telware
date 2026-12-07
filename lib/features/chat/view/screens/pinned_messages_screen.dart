@@ -78,17 +78,37 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    chatModel = widget.chatModel ?? ref.read(chatProvider(widget.chatId));
+    final initialChat = chatModel;
+    _messageController.text = initialChat?.draft ?? "";
+    type = initialChat?.type ?? ChatType.group;
+    final cachedMessages = initialChat?.messages ?? <MessageModel>[];
+    _updateChatMessages(cachedMessages);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      chatModel = widget.chatModel ?? ref.watch(chatProvider(widget.chatId));
-      _messageController.text = chatModel!.draft ?? "";
-      final messages = chatModel?.messages ?? [];
-      _updateChatMessages(messages);
+      final roomId = initialChat?.id ?? widget.chatId;
+      if (roomId.isNotEmpty) {
+        unawaited(_refreshPinnedMessages(roomId));
+      }
       _scrollToBottom();
       if (widget.forwardedMessages != null) {
         _sendForwardedMessages();
       }
     });
     _scrollToBottom();
+  }
+
+  Future<void> _refreshPinnedMessages(String roomId) async {
+    final result = await ref.read(chattingControllerProvider).loadPinnedMessages(roomId);
+    if (!mounted) return;
+    final current = chatModel ?? widget.chatModel;
+    if (current == null) return;
+    setState(() {
+      pinnedMessages = result;
+      chatModel = current.copyWith(messages: result);
+      type = current.type;
+      isLoading = false;
+    });
+    _updateChatMessages(result);
   }
 
   @override
@@ -178,7 +198,7 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
   @override
   Widget build(BuildContext context) {
     final chatModel =
-        widget.chatModel ?? ref.watch(chatProvider(widget.chatId))!;
+        this.chatModel ?? widget.chatModel ?? ref.watch(chatProvider(widget.chatId))!;
     final type = chatModel.type;
     var messagesIndex = 0;
     return Scaffold(
@@ -200,7 +220,7 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
             }
           },
         ),
-        title: Text('${chatModel.messages.length.toString()} Pinned Messages'),
+        title: Text('${pinnedMessages.length.toString()} Pinned Messages'),
       ),
       body: Stack(
         children: [
@@ -350,11 +370,18 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                                           },
                                           onEdit: (_) {},
                                           onPin: (message) {
-                                            setState(() {
-                                              pinnedMessages.contains(message)
-                                                  ? pinnedMessages
-                                                      .remove(message)
-                                                  : pinnedMessages.add(message);
+                                            final roomId = chatModel.id ?? widget.chatId;
+                                            final messageId = message.id ?? '';
+                                            if (roomId.isEmpty || messageId.isEmpty) return;
+                                            ref.read(chattingControllerProvider)
+                                                .toggleMessagePin(messageId, roomId)
+                                                .then((_) => _refreshPinnedMessages(roomId))
+                                                .catchError((error) {
+                                              if (mounted) {
+                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                  SnackBar(content: Text('عملیات سنجاق ناموفق بود: $error')),
+                                                );
+                                              }
                                             });
                                           },
                                           onPress: selectedMessages.isEmpty
@@ -383,6 +410,30 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                           ),
               ),
               GestureDetector(
+                onTap: pinnedMessages.isEmpty
+                    ? null
+                    : () async {
+                        final roomId = chatModel.id ?? widget.chatId;
+                        if (roomId.isEmpty) return;
+                        try {
+                          final removed = await ref
+                              .read(chattingControllerProvider)
+                              .unpinAllMessages(roomId);
+                          if (!mounted) return;
+                          if (!removed) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Some pinned messages could not be removed.')),
+                            );
+                          }
+                          await _refreshPinnedMessages(roomId);
+                        } catch (error) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Could not unpin all messages: $error')),
+                            );
+                          }
+                        }
+                      },
                 child: Container(
                     width: double.infinity,
                     color: Palette.secondary,
