@@ -81,7 +81,7 @@ class ZenoraPinnedMessagePreview extends StatelessWidget {
     }
     if (content is DocumentContent) return Icons.insert_drive_file_outlined;
     if (content is StickerContent) return Icons.emoji_emotions_outlined;
-    if (content is GIFContent) return Icons.gif_box_outlined;
+    if (content is GIFContent) return Icons.gif;
     if (content is ImageContent) return Icons.image_outlined;
     return Icons.push_pin_outlined;
   }
