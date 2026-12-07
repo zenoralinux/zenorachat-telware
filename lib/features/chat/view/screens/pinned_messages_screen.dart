@@ -19,6 +19,8 @@ import 'package:telware_cross_platform/features/chat/providers/chat_provider.dar
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/date_label_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/message_tile_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_pinned_message_preview.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_pin_dialog.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
 
@@ -99,7 +101,10 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
   }
 
   Future<void> _refreshPinnedMessages(String roomId) async {
-    final result = await ref.read(chattingControllerProvider).loadPinnedMessages(roomId);
+    final result = await ref.read(chattingControllerProvider).loadPinnedMessages(
+      roomId,
+      hydrateAlbums: true,
+    );
     if (!mounted) return;
     final current = chatModel ?? widget.chatModel;
     if (current == null) return;
@@ -245,13 +250,25 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                         child: Column(
                           children: _messageIndices.map((index) {
                             MessageModel msg = chatContent[index];
-                            return SettingsOptionWidget(
-                              imagePath: getRandomImagePath(),
-                              text: msg.senderId,
-                              subtext: msg.content?.toJson()['text'] ?? "",
-                              onTap: () => {
-                                // TODO (Mo): Create scroll to msg
-                              },
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () {
+                                  final messageId = msg.id;
+                                  if (messageId != null) {
+                                    Navigator.of(context).pop(messageId);
+                                  }
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.all(8),
+                                  child: ZenoraPinnedMessagePreview(
+                                    message: msg,
+                                    senderName: 'Pinned message',
+                                    thumbnailSize: 48,
+                                  ),
+                                ),
+                              ),
                             );
                           }).toList(),
                         ),
@@ -370,23 +387,35 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                                             });
                                           },
                                           onEdit: (_) {},
-                                          onPin: (message) {
+                                          onPin: (message) async {
                                             final roomId = chatModel.id ?? widget.chatId;
                                             final messageId = message.id ?? '';
                                             if (roomId.isEmpty || messageId.isEmpty) return;
-                                            ref.read(chattingControllerProvider)
-                                                .toggleMessagePin(messageId, roomId)
-                                                .then((_) => _refreshPinnedMessages(roomId))
-                                                .catchError((error) {
+                                            try {
+                                              final changed = await showZenoraPinAction(
+                                                context: context,
+                                                controller: ref.read(chattingControllerProvider),
+                                                chatId: roomId,
+                                                messageId: messageId,
+                                                chatType: chatModel.type,
+                                                otherParticipantName: chatModel.title,
+                                              );
+                                              if (changed) await _refreshPinnedMessages(roomId);
+                                            } catch (error) {
                                               if (mounted) {
                                                 ScaffoldMessenger.of(context).showSnackBar(
                                                   SnackBar(content: Text('عملیات سنجاق ناموفق بود: $error')),
                                                 );
                                               }
-                                            });
+                                            }
                                           },
                                           onPress: selectedMessages.isEmpty
-                                              ? null
+                                              ? () {
+                                                  final messageId = item.id;
+                                                  if (messageId != null) {
+                                                    Navigator.of(context).pop(messageId);
+                                                  }
+                                                }
                                               : () {},
                                           onLongPress: (message) {
                                             setState(() {
