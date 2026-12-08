@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_cupertino_datetime_picker/flutter_cupertino_datetime_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,7 +22,6 @@ import 'package:telware_cross_platform/features/chat/view/widget/member_tile_wid
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
-import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/add_members_screen.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/edit_group.dart';
 import 'package:telware_cross_platform/features/user/view/widget/profile_header_widget.dart';
@@ -38,9 +39,11 @@ class ChatInfoScreen extends ConsumerStatefulWidget {
 
 class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
     with SingleTickerProviderStateMixin {
-  late final Future<List<UserModel?>> usersInfoFuture;
+  late Future<List<UserModel?>> usersInfoFuture;
   late ChatModel chat = widget.chatModel;
   late TabController _tabController;
+  Timer? _membersPresenceTimer;
+  bool _membersRefreshInFlight = false;
   bool showAutoDeleteOptions = false;
 
   Future<List<UserModel?>> getUsersInfo() async {
@@ -65,10 +68,32 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     usersInfoFuture = getUsersInfo();
+    if (chat.type == ChatType.group) {
+      _membersPresenceTimer = Timer.periodic(
+        const Duration(seconds: 5),
+        (_) => unawaited(_refreshMembersPresence()),
+      );
+    }
+  }
+
+  Future<void> _refreshMembersPresence() async {
+    if (!mounted || _membersRefreshInFlight) return;
+    _membersRefreshInFlight = true;
+    try {
+      final nextFuture = getUsersInfo();
+      if (!mounted) return;
+      setState(() => usersInfoFuture = nextFuture);
+      await nextFuture;
+    } catch (error) {
+      debugPrint('Zenora group member presence refresh deferred: $error');
+    } finally {
+      _membersRefreshInFlight = false;
+    }
   }
 
   @override
   void dispose() {
+    _membersPresenceTimer?.cancel();
     _tabController.dispose();
     super.dispose();
   }
