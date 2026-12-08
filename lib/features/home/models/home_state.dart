@@ -18,6 +18,7 @@ class HomeState {
   final bool isSearchLoading;
   final String activeSearchQuery;
   final String activeSearchScope;
+  final String activeSearchFilter;
 
   HomeState({
     this.searchResults = const [],
@@ -34,6 +35,7 @@ class HomeState {
     this.isSearchLoading = false,
     this.activeSearchQuery = '',
     this.activeSearchScope = 'all',
+    this.activeSearchFilter = 'text',
   });
 
   HomeState copyWith({
@@ -51,6 +53,7 @@ class HomeState {
     bool? isSearchLoading,
     String? activeSearchQuery,
     String? activeSearchScope,
+    String? activeSearchFilter,
   }) {
     return HomeState(
       searchResults: searchResults ?? this.searchResults,
@@ -75,6 +78,7 @@ class HomeState {
       isSearchLoading: isSearchLoading ?? this.isSearchLoading,
       activeSearchQuery: activeSearchQuery ?? this.activeSearchQuery,
       activeSearchScope: activeSearchScope ?? this.activeSearchScope,
+      activeSearchFilter: activeSearchFilter ?? this.activeSearchFilter,
     );
   }
 }
