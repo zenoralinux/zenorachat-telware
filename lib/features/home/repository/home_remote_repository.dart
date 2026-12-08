@@ -55,7 +55,6 @@ class HomeRemoteRepository {
     final avatarPath = <dynamic>[
       row['room_avatar_path'],
       row['avatar_url'],
-      row['avatar_path'],
       row['photo'],
     ].map((value) => _string(value).trim()).firstWhere(
           (value) => value.isNotEmpty,
@@ -203,6 +202,9 @@ class HomeRemoteRepository {
       if (cursor == null || scope == 'rooms') {
         for (final item in (result['rooms'] is List ? result['rooms'] as List : const [])) {
         final row = _map(item);
+        // In the rooms scope avatar_path is the room image. Message-search
+        // rows use a separate room_avatar_path because avatar_path is sender.
+        row['room_avatar_path'] ??= row['avatar_path'];
         final room = _room(row);
         if (room.type == ChatType.channel) {
           channels.add(room);
