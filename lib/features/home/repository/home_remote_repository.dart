@@ -153,11 +153,14 @@ class HomeRemoteRepository {
     final csrf = await _api.getCsrfToken();
     final response = await _api.dio.post(
       'dm_open.php',
-      data: <String, dynamic>{
+      data: FormData.fromMap(<String, dynamic>{
         'other_user_id': int.parse(otherUserId),
         'csrf': csrf,
-      },
-      options: Options(headers: <String, String>{'X-CSRF-Token': csrf}),
+      }),
+      options: Options(
+        headers: <String, String>{'X-CSRF-Token': csrf},
+        contentType: Headers.multipartFormDataContentType,
+      ),
     );
     final payload = _map(response.data);
     if (payload['ok'] != true) {
