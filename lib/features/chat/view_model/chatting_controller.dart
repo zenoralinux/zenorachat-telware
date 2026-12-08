@@ -1301,10 +1301,10 @@ class ChattingController {
     int? toMessageId,
   }) async {
     if (USE_MOCK_DATA ||
-        !_groupReadStateSyncInProgress.add(chatId) ||
         (fromMessageId == null) != (toMessageId == null)) {
       return;
     }
+    if (!_groupReadStateSyncInProgress.add(chatId)) return;
     try {
       final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
       final currentUserId = _ref.read(userProvider)?.id ?? '';
