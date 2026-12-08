@@ -90,6 +90,7 @@ class HomeViewModel extends _$HomeViewModel {
         isSearchLoading: false,
         activeSearchQuery: normalizedQuery,
         activeSearchScope: searchSpace.join(','),
+        activeSearchFilter: filterType,
       );
     } catch (error, stackTrace) {
       if (requestId != _searchRequestSequence) return;
@@ -118,7 +119,7 @@ class HomeViewModel extends _$HomeViewModel {
     state = state.copyWith(isSearchLoading: true);
     try {
       final result = await ref.read(homeRemoteRepositoryProvider).searchRequest(
-        current.activeSearchQuery, current.activeSearchScope.split(','), 'text', true,
+        current.activeSearchQuery, current.activeSearchScope.split(','), current.activeSearchFilter, true,
         cursor: current.nextCursor,
       );
       if (requestId != _searchRequestSequence) return;
