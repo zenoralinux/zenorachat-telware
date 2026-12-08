@@ -416,6 +416,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                                   groupsGlobalSearchResults.length +
                                       channelsGlobalSearchResults.length +
                                       localSearchResultsChats.length,
+                                  openMatchedMessage: true,
                                 ),
                               ],
                             ],
@@ -530,7 +531,11 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     );
   }
 
-  List<Widget> _generateChatsList(List<ChatModel> chats, int startIndex) {
+  List<Widget> _generateChatsList(
+    List<ChatModel> chats,
+    int startIndex, {
+    bool openMatchedMessage = false,
+  }) {
     List<Widget> chatTiles = [];
     int index = startIndex;
     for (final chat in chats) {
@@ -582,7 +587,9 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
               : (selectedChat, messageId) =>
                   _openSearchMessage(selectedChat, messageId),
           onChatSelected: _openSearchRoom,
-          forceSelectionCallback: true,
+          // Room-only hits use the supplied callback; message hits must keep
+          // ChatTileWidget's exact-message jump path.
+          forceSelectionCallback: !openMatchedMessage,
           highlights: shiftHighlights(
             message.messageContentType.content,
             kmp(
