@@ -1,9 +1,13 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:telware_cross_platform/core/constants/server_constants.dart';
+import 'package:telware_cross_platform/core/providers/token_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:telware_cross_platform/core/models/app_error.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
@@ -19,6 +23,8 @@ HomeRemoteRepository homeRemoteRepository(HomeRemoteRepositoryRef ref) {
 
 class HomeRemoteRepository {
   final ZenoraApiClient _api = ZenoraApiClient.instance;
+  final Dio _legacyDio = Dio(CHAT_BASE_OPTIONS);
+  final ProviderContainer? _unusedContainer = null;
 
   Map<String, dynamic> _map(dynamic value) {
     if (value is Map<String, dynamic>) return value;
@@ -63,9 +69,9 @@ class HomeRemoteRepository {
       screenLastName: _string(row['last_name'],
           names.length > 1 ? names.skip(1).join(' ') : ''),
       email: '',
-      photo: _string(row['avatar_path']).isEmpty
+      photo: _api.avatarThumbnailUrl(row['avatar_path']).isEmpty
           ? null
-          : _api.resolvePublicUrl(row['avatar_path']),
+          : _api.avatarThumbnailUrl(row['avatar_path']),
       status: _string(row['account_status'], 'active'),
       accountStatus: _string(row['account_status'], 'active'),
       bio: _string(row['bio']),
@@ -88,6 +94,7 @@ class HomeRemoteRepository {
       contentType: contentType,
       text: body,
       fileName: _string(row['original_name'] ?? row['stored_name']),
+      mediaUrl: _api.mediaDownloadUrl(row['stored_name']),
     );
     return MessageModel(
       id: _string(row['id']),
@@ -211,6 +218,25 @@ class HomeRemoteRepository {
   /// Legacy media suggestions remain available for screens that still use them.
   /// Global search itself is served exclusively by api/search.php.
   Future<List<MessageContent>?> getMediaSuggestion(List<String> searchSpace) async {
-    return <MessageContent>[];
+    try {
+      final response = await _legacyDio.get(
+        '/media/suggestions',
+        queryParameters: <String, dynamic>{'searchSpace': searchSpace},
+      );
+      final payload = _map(response.data);
+      final data = _map(payload['data']);
+      final suggestions = data['suggestions'];
+      if (suggestions is! List) return <MessageContent>[];
+      return suggestions.map((item) {
+        final row = _map(item);
+        return createMessageContent(
+          contentType: MessageContentType.getType(_string(row['type'])),
+          mediaUrl: _string(row['url']),
+        );
+      }).whereType<MessageContent>().toList(growable: false);
+    } catch (error) {
+      debugPrint('Legacy media suggestions request failed: $error');
+      return null;
+    }
   }
 }
