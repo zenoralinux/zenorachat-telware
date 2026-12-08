@@ -634,7 +634,7 @@ class ChattingController {
     isProcessingUnreadMsgs = false;
   }
 
-  Future<void> loadOldMsgs({
+  Future<bool> loadOldMsgs({
     required String chatId,
     int count = 50,
     required String pageMsgId,
@@ -646,13 +646,13 @@ class ChattingController {
     int? fromMessageId,
     int? toMessageId,
   }) async {
-    if (pageMsgId == ChatModel.noMoreHistoryCursor) return;
-    if (!_historyFetchInProgress.add(chatId)) return;
+    if (pageMsgId == ChatModel.noMoreHistoryCursor) return false;
+    if (!_historyFetchInProgress.add(chatId)) return false;
 
     try {
       final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
       final sessionId = _ref.read(tokenProvider);
-      if (chat == null || sessionId == null) return;
+      if (chat == null || sessionId == null) return false;
 
       final response = await _remoteRepository.loadOldMsgs(
         sessionId: sessionId,
@@ -674,7 +674,7 @@ class ChattingController {
 
       if (response.appError != null) {
         debugPrint('Zenora history fetch failed for room $chatId: ${response.appError}');
-        return;
+        return false;
       }
 
       final viewModel = _ref.read(chatsViewModelProvider.notifier);
@@ -775,6 +775,7 @@ class ChattingController {
             DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000 - 5;
         await ZenoraApiClient.instance.saveMessageSyncWatermark(chatId, watermark);
       }
+      return true;
     } finally {
       _historyFetchInProgress.remove(chatId);
     }

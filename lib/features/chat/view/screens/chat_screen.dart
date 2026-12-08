@@ -2,6 +2,7 @@
 
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:hive/hive.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_cupertino_datetime_picker/flutter_cupertino_datetime_picker.dart';
@@ -68,6 +69,9 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   Timer? _messageSyncTimer;
   Timer? _pinnedMessagesSyncTimer;
   Timer? _historyReadDebounceTimer;
+  Timer? _scrollPositionSaveTimer;
+  Timer? _historyRetryTimer;
+  bool _didRestoreScrollPosition = false;
   Timer? _typingStatusTimer;
   Timer? _typingStopTimer;
   Timer? _typingHeartbeatTimer;
@@ -114,6 +118,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     _messageController.addListener(_onComposerChanged);
     _scrollController.addListener(_scheduleAutoHistoryLoadCheck);
     _scrollController.addListener(_scheduleVisibleReadReceiptSync);
+    _scrollController.addListener(_scheduleScrollPositionSave);
 
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -124,14 +129,16 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       if (roomId.isNotEmpty) {
         final controller = ref.read(chattingControllerProvider);
         // Initial history loading happens in the existing conversation view.
-        unawaited(controller.loadOldMsgs(chatId: roomId, pageMsgId: '').whenComplete(() {
-          if (mounted) {
-            _startChatMessagePolling(roomId);
-            _startTypingStatusPolling(roomId);
-            _scheduleAutoHistoryLoadCheck();
-            _scheduleVisibleReadReceiptSync();
-          }
-        }));
+        unawaited(() async {
+          await controller.loadOldMsgs(chatId: roomId, pageMsgId: '');
+          if (!mounted) return;
+          await _restoreSavedScrollPosition(roomId);
+          if (!mounted) return;
+          _startChatMessagePolling(roomId);
+          _startTypingStatusPolling(roomId);
+          _scheduleAutoHistoryLoadCheck();
+          _scheduleVisibleReadReceiptSync();
+        }());
         unawaited(_refreshPinnedMessages(roomId));
         _startPinnedMessagesPolling(roomId);
       }
@@ -324,6 +331,53 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     if (succeeded && mounted) _lastVisibleReadRangeKey = rangeKey;
   }
 
+  String _scrollPositionKey(String roomId) {
+    final userId = ref.read(userProvider)?.id ?? 'anonymous';
+    return 'zenora-chat-scroll:$userId:$roomId';
+  }
+
+  Future<void> _restoreSavedScrollPosition(String roomId) async {
+    if (_didRestoreScrollPosition || roomId.isEmpty) return;
+    try {
+      final saved = Hive.box<List>('chats-box').get(_scrollPositionKey(roomId));
+      final pixels = saved != null && saved.isNotEmpty
+          ? (saved.first as num?)?.toDouble()
+          : null;
+      await WidgetsBinding.instance.endOfFrame;
+      if (mounted && _scrollController.hasClients && pixels != null) {
+        final position = _scrollController.position;
+        _scrollController.jumpTo(pixels.clamp(0.0, position.maxScrollExtent));
+      }
+    } catch (error) {
+      debugPrint('Zenora chat scroll restore deferred: $error');
+    } finally {
+      _didRestoreScrollPosition = true;
+      if (mounted) _scheduleAutoHistoryLoadCheck();
+    }
+  }
+
+  void _scheduleScrollPositionSave() {
+    if (!_didRestoreScrollPosition || !mounted || !_scrollController.hasClients) return;
+    _scrollPositionSaveTimer?.cancel();
+    _scrollPositionSaveTimer = Timer(const Duration(milliseconds: 300), () {
+      unawaited(_saveScrollPositionNow());
+    });
+  }
+
+  Future<void> _saveScrollPositionNow() async {
+    if (!_didRestoreScrollPosition || !_scrollController.hasClients) return;
+    final roomId = chatModel.id ?? widget.chatId;
+    if (roomId.isEmpty) return;
+    try {
+      await Hive.box<List>('chats-box').put(
+        _scrollPositionKey(roomId),
+        <double>[_scrollController.position.pixels],
+      );
+    } catch (error) {
+      debugPrint('Zenora chat scroll position save deferred: $error');
+    }
+  }
+
   void _scheduleAutoHistoryLoadCheck() {
     if (!mounted || _autoHistoryLoadInProgress || _historyCheckScheduled) return;
     _historyCheckScheduled = true;
@@ -361,11 +415,18 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     }
     _autoHistoryLoadInProgress = true;
     try {
-      await ref.read(chattingControllerProvider).loadOldMsgs(
+      final loaded = await ref.read(chattingControllerProvider).loadOldMsgs(
             chatId: roomId,
             pageMsgId: cursor,
           );
       if (!mounted) return;
+      if (!loaded) {
+        _historyRetryTimer?.cancel();
+        _historyRetryTimer = Timer(const Duration(seconds: 2), () {
+          if (mounted) _scheduleAutoHistoryLoadCheck();
+        });
+        return;
+      }
       await WidgetsBinding.instance.endOfFrame;
       if (chatModel.nextPage == cursor) {
         _blockedHistoryCursor = cursor;
@@ -422,6 +483,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       unawaited(_setTypingState(false, force: true));
       _historyReadDebounceTimer?.cancel();
       _historyReadDebounceTimer = null;
+      unawaited(_saveScrollPositionNow());
     }
   }
 
@@ -434,6 +496,9 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     _pinnedHighlightTimer?.cancel();
     _pinnedHighlightTimer = null;
     _historyReadDebounceTimer?.cancel();
+    _scrollPositionSaveTimer?.cancel();
+    _historyRetryTimer?.cancel();
+    unawaited(_saveScrollPositionNow());
     _typingStatusTimer?.cancel();
     _typingStopTimer?.cancel();
     _typingHeartbeatTimer?.cancel();
@@ -463,17 +528,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
   List<dynamic> _generateChatContentWithDateLabels(
       List<MessageModel> messages) {
-    List<dynamic> chatContent = [];
-    if (chatModel.nextPage != ChatModel.noMoreHistoryCursor) {
-      chatContent.add(
-        InkWell(
-          onTap: () => unawaited(
-            _loadOlderMessagesAutomatically(force: true),
-          ),
-          child: const DateLabelWidget(label: "Load More Messages"),
-        ),
-      );
-    }
+    final List<dynamic> chatContent = [];
     for (int i = 0; i < messages.length; i++) {
       if (i == 0 ||
           !isSameDay(messages[i - 1].timestamp, messages[i].timestamp)) {
