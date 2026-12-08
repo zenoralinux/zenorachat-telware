@@ -79,6 +79,10 @@ jobs:
           lib/features/chat/view/widget/chat_messages_list.dart
           lib/features/chat/utils/message_identity.dart
           lib/features/chat/view/screens/chat_screen.dart
+          lib/core/services/zenora_api_client.dart
+          lib/features/chat/repository/chat_remote_repository.dart
+          lib/features/chat/view_model/chats_view_model.dart
+          lib/features/chat/view_model/chatting_controller.dart
           lib/features/chat/view/widget/zenora_dm_pin_scope_dialog.dart
           lib/core/services/zenora_media_transfer_manager.dart
           lib/features/chat/view/widget/zenora_media_viewer.dart

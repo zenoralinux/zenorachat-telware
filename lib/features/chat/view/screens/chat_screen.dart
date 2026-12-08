@@ -1692,7 +1692,36 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     );
   }
 
-  Future<void> _jumpToPinnedMessage(MessageModel message) async {
+  Future<BuildContext?> _buildLazyMessageTargetContext(String messageId) async {
+    for (var attempt = 0; attempt < 4; attempt++) {
+      final currentContext = _messageKeys[messageId]?.currentContext;
+      if (currentContext != null) return currentContext;
+      if (!_scrollController.hasClients) {
+        await WidgetsBinding.instance.endOfFrame;
+        continue;
+      }
+
+      final contentIndex = chatContent.indexWhere(
+        (item) => item is MessageModel && item.id == messageId,
+      );
+      if (contentIndex < 0 || chatContent.isEmpty) return null;
+      final builderIndex = chatContent.length - 1 - contentIndex;
+      final position = _scrollController.position;
+      final estimatedOffset = position.maxScrollExtent *
+          (builderIndex / chatContent.length);
+      final averageExtent =
+          position.maxScrollExtent / chatContent.length.clamp(1, 100000);
+      final adjustment = attempt == 0 ? 0.0 : averageExtent * (attempt * 2);
+      final targetOffset = (estimatedOffset + adjustment)
+          .clamp(position.minScrollExtent, position.maxScrollExtent)
+          .toDouble();
+      position.jumpTo(targetOffset);
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    return _messageKeys[messageId]?.currentContext;
+  }
+
+  Future<void> _jumpToPinnedMessage(MessageModel message) async {  Future<void> _jumpToPinnedMessage(MessageModel message) async {
     final id = message.id;
     if (id == null || id.isEmpty) return;
     await _jumpToPinnedMessageId(id);
@@ -1713,6 +1742,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       if (!mounted) return;
     }
 
+    _pinnedHighlightTimer?.cancel();
+    setState(() => _highlightedPinnedMessageId = messageId);
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+
     var targetKey = _messageKeys[messageId];
     for (var attempt = 0;
         targetKey?.currentContext == null && attempt < 3;
@@ -1732,18 +1766,18 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       targetKey = _messageKeys[messageId];
     }
 
-    final targetContext = targetKey?.currentContext;
+    var targetContext = targetKey?.currentContext;
+    targetContext ??= await _buildLazyMessageTargetContext(messageId);
+    if (!mounted) return;
     if (targetContext == null) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('این پیام دیگر در دسترس نیست')),
-        );
-      }
+      setState(() => _highlightedPinnedMessageId = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('این پیام دیگر در دسترس نیست')),
+      );
       return;
     }
 
     _pinnedHighlightTimer?.cancel();
-    setState(() => _highlightedPinnedMessageId = messageId);
     _pinnedHighlightTimer = Timer(const Duration(seconds: 2), () {
       if (mounted) setState(() => _highlightedPinnedMessageId = null);
     });
