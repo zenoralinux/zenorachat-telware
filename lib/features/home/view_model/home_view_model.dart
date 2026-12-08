@@ -112,27 +112,98 @@ class HomeViewModel extends _$HomeViewModel {
   }
 
 
+  String _chatSearchIdentity(ChatModel chat) {
+    final roomId = chat.id ?? '';
+    // Message hits may legitimately contain several different messages from
+    // the same room. Keep those rows distinct while de-duplicating repeated
+    // pages; ordinary chat/room results are unique by type and room id.
+    if (chat.messages.isNotEmpty) {
+      final messageId = chat.messages.first.id ?? '';
+      if (messageId.isNotEmpty) return 'message:$roomId:$messageId';
+    }
+    return 'chat:${chat.type}:$roomId';
+  }
+
+  List<ChatModel> _mergeUniqueChats(
+    List<ChatModel> existing,
+    List<ChatModel> incoming,
+  ) {
+    final merged = <ChatModel>[];
+    final seen = <String>{};
+    for (final chat in [...existing, ...incoming]) {
+      final identity = _chatSearchIdentity(chat);
+      if (identity == 'chat::' || seen.add(identity)) merged.add(chat);
+    }
+    return merged;
+  }
+
+  List<UserModel> _mergeUniqueUsers(
+    List<UserModel> existing,
+    List<UserModel> incoming,
+  ) {
+    final merged = <UserModel>[];
+    final seen = <String>{};
+    for (final user in [...existing, ...incoming]) {
+      final id = user.id?.trim() ?? '';
+      if (id.isEmpty || seen.add(id)) merged.add(user);
+    }
+    return merged;
+  }
+
   Future<void> loadMoreSearchResults() async {
     final current = state;
-    if (current.isSearchLoading || !current.hasMoreSearchResults || current.nextCursor == null || current.activeSearchQuery.isEmpty) return;
+    final cursor = current.nextCursor;
+    if (current.isSearchLoading ||
+        !current.hasMoreSearchResults ||
+        cursor == null ||
+        cursor.isEmpty ||
+        current.activeSearchQuery.isEmpty) {
+      return;
+    }
+
     final requestId = _searchRequestSequence;
     state = state.copyWith(isSearchLoading: true);
     try {
       final result = await ref.read(homeRemoteRepositoryProvider).searchRequest(
-        current.activeSearchQuery, current.activeSearchScope.split(','), current.activeSearchFilter, true,
-        cursor: current.nextCursor,
+        current.activeSearchQuery,
+        current.activeSearchScope.split(','),
+        current.activeSearchFilter,
+        true,
+        cursor: cursor,
       );
       if (requestId != _searchRequestSequence) return;
-      if (result.appError != null) { state = state.copyWith(isSearchLoading: false); return; }
+      if (result.appError != null) {
+        state = state.copyWith(isSearchLoading: false);
+        return;
+      }
+
+      // A broken or stale cursor must not let an infinite-scroll listener
+      // request the same page forever.
+      final cursorAdvanced = result.nextCursor != null &&
+          result.nextCursor!.isNotEmpty &&
+          result.nextCursor != cursor;
       state = state.copyWith(
-        searchResults: [...current.searchResults, ...result.searchResults],
-        groupsGlobalSearchResults: [...current.groupsGlobalSearchResults, ...result.groupsGlobalSearchResults],
-        usersGlobalSearchResults: [...current.usersGlobalSearchResults, ...result.usersGlobalSearchResults],
-        channelsGlobalSearchResults: [...current.channelsGlobalSearchResults, ...result.channelsGlobalSearchResults],
-        nextCursor: result.nextCursor, hasMoreSearchResults: result.hasMore, isSearchLoading: false,
+        searchResults: _mergeUniqueChats(current.searchResults, result.searchResults),
+        groupsGlobalSearchResults: _mergeUniqueChats(
+          current.groupsGlobalSearchResults,
+          result.groupsGlobalSearchResults,
+        ),
+        usersGlobalSearchResults: _mergeUniqueUsers(
+          current.usersGlobalSearchResults,
+          result.usersGlobalSearchResults,
+        ),
+        channelsGlobalSearchResults: _mergeUniqueChats(
+          current.channelsGlobalSearchResults,
+          result.channelsGlobalSearchResults,
+        ),
+        nextCursor: result.nextCursor,
+        hasMoreSearchResults: result.hasMore && cursorAdvanced,
+        isSearchLoading: false,
       );
     } catch (error) {
-      if (requestId == _searchRequestSequence) state = state.copyWith(isSearchLoading: false);
+      if (requestId == _searchRequestSequence) {
+        state = state.copyWith(isSearchLoading: false);
+      }
       debugPrint('Zenora search pagination deferred: $error');
     }
   }
