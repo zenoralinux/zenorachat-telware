@@ -1723,7 +1723,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     return _messageKeys[messageId]?.currentContext;
   }
 
-  Future<void> _jumpToPinnedMessage(MessageModel message) async {  Future<void> _jumpToPinnedMessage(MessageModel message) async {
+  Future<void> _jumpToPinnedMessage(MessageModel message) async {
     final id = message.id;
     if (id == null || id.isEmpty) return;
     await _jumpToPinnedMessageId(id);
