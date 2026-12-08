@@ -804,9 +804,9 @@ class ChattingController {
       }
       final storedWatermark =
           await ZenoraApiClient.instance.loadMessageSyncWatermark(chatId);
-      final syncAfter = storedWatermark > 0
-          ? storedWatermark
-          : DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000 - 86400;
+      // A zero watermark asks the server to reconcile every edit/delete
+      // in the bounded message-ID window on the first incremental pass.
+      final syncAfter = storedWatermark;
       await loadOldMsgs(
         chatId: chatId,
         count: 80,
@@ -1207,12 +1207,14 @@ class ChattingController {
             (payload['next_after_event_id'] ?? afterId).toString(),
           ) ??
           afterId;
+      if (hasPinChanges) await loadPinnedMessages(chatId);
+      // Persist applied message changes before advancing the durable event
+      // cursor. A process death between these operations must replay the batch.
+      if (changedMessages) await _persistCurrentZenoraChats();
       if (nextCursor > afterId) {
         await client.saveMutationEventCursor(chatId, nextCursor);
         _pinMutationEventCursors[chatId] = nextCursor;
       }
-      if (hasPinChanges) await loadPinnedMessages(chatId);
-      if (changedMessages) await _persistCurrentZenoraChats();
     } catch (error) {
       debugPrint('Zenora mutation event sync deferred for $chatId: $error');
     } finally {

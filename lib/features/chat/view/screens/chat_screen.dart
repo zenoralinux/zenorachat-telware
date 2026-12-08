@@ -394,7 +394,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   @override
-  void didChangeAppLifecycleState  @override
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
     final roomId = widget.chatModel?.id ?? widget.chatId;
@@ -902,6 +902,9 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       _messageController.text = chatModel.draft ?? '';
     }
     chatContent = _generateChatContentWithDateLabels(messages);
+    if (selectedMessages.isNotEmpty) {
+      selectedMessages = _currentSelectedMessages();
+    }
     _scheduleAutoHistoryLoadCheck();
     _scheduleVisibleReadReceiptSync();
 
@@ -1020,7 +1023,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                         onPressed: () {
                           context.push(
                             Routes.createChatScreen,
-                            extra: selectedMessages,
+                            extra: _currentSelectedMessages(),
                           );
                         },
                       ),

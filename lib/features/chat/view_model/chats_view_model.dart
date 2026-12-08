@@ -420,7 +420,7 @@ class ChatsViewModel extends _$ChatsViewModel {
     ];
   }
 
-  void replaceMessage({  void replaceMessage({
+  void replaceMessage({
     required String chatId,
     required MessageModel message,
   }) {
