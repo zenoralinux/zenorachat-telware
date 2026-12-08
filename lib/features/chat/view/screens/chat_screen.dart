@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_cupertino_datetime_picker/flutter_cupertino_datetime_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -35,6 +36,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/magic_recording
 import 'package:telware_cross_platform/features/chat/view/widget/new_chat_screen_sticker.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
+import 'package:telware_cross_platform/features/chat/utils/message_identity.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart'
     as utils;
@@ -65,6 +67,18 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   final ScrollController _scrollController = ScrollController();
   Timer? _messageSyncTimer;
   Timer? _pinnedMessagesSyncTimer;
+  Timer? _historyReadDebounceTimer;
+  Timer? _typingStatusTimer;
+  Timer? _typingStopTimer;
+  Timer? _typingHeartbeatTimer;
+  final GlobalKey _chatMessagesListKey = GlobalKey();
+  bool _autoHistoryLoadInProgress = false;
+  bool _historyCheckScheduled = false;
+  String? _blockedHistoryCursor;
+  bool _typingStateSent = false;
+  bool _typingStatusRequestInFlight = false;
+  List<String> _activeTypingNames = <String>[];
+  String _lastVisibleReadRangeKey = '';
   Timer? _pinnedHighlightTimer;
   final Map<String, GlobalKey> _messageKeys = <String, GlobalKey>{};
   String? _highlightedPinnedMessageId;
@@ -97,9 +111,9 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   void initState() {
     super.initState();
     _messageController.text = widget.chatModel?.draft ?? "";
-    _messageController.addListener(() {
-      _updateDraft(false);
-    });
+    _messageController.addListener(_onComposerChanged);
+    _scrollController.addListener(_scheduleAutoHistoryLoadCheck);
+    _scrollController.addListener(_scheduleVisibleReadReceiptSync);
 
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -111,7 +125,12 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         final controller = ref.read(chattingControllerProvider);
         // Initial history loading happens in the existing conversation view.
         unawaited(controller.loadOldMsgs(chatId: roomId, pageMsgId: '').whenComplete(() {
-          if (mounted) _startChatMessagePolling(roomId);
+          if (mounted) {
+            _startChatMessagePolling(roomId);
+            _startTypingStatusPolling(roomId);
+            _scheduleAutoHistoryLoadCheck();
+            _scheduleVisibleReadReceiptSync();
+          }
         }));
         unawaited(_refreshPinnedMessages(roomId));
         _startPinnedMessagesPolling(roomId);
@@ -154,7 +173,228 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     });
   }
 
+  ChatModel? _currentChatModel() {
+    final roomId = widget.chatModel?.id ?? widget.chatId;
+    final cached = roomId.isEmpty
+        ? null
+        : ref.read(chatsViewModelProvider.notifier).getChatById(roomId);
+    return cached ?? widget.chatModel;
+  }
+
+  bool _supportsTyping(ChatModel? chat) =>
+      chat != null &&
+      (chat.type == ChatType.private || chat.type == ChatType.group);
+
+  void _startTypingStatusPolling(String roomId) {
+    _typingStatusTimer?.cancel();
+    _typingHeartbeatTimer?.cancel();
+    if (!_supportsTyping(_currentChatModel())) return;
+    unawaited(_refreshTypingStatus(roomId));
+    _typingStatusTimer = Timer.periodic(const Duration(milliseconds: 1400), (_) {
+      if (mounted) unawaited(_refreshTypingStatus(roomId));
+    });
+    _typingHeartbeatTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (mounted && _typingStateSent) {
+        unawaited(_setTypingState(true, force: true));
+      }
+    });
+  }
+
+  Future<void> _refreshTypingStatus(String roomId) async {
+    if (_typingStatusRequestInFlight || !mounted) return;
+    if (!_supportsTyping(_currentChatModel())) {
+      if (_activeTypingNames.isNotEmpty) {
+        setState(() => _activeTypingNames = <String>[]);
+      }
+      return;
+    }
+    _typingStatusRequestInFlight = true;
+    try {
+      final payload = await ref
+          .read(chattingControllerProvider)
+          .fetchTypingStatus(chatId: roomId);
+      if (!mounted || (widget.chatModel?.id ?? widget.chatId) != roomId) return;
+      final typers = payload['typers'] is List
+          ? payload['typers'] as List
+          : const <dynamic>[];
+      final names = typers
+          .whereType<Map>()
+          .map((value) {
+            final row = value.map((key, item) => MapEntry(key.toString(), item));
+            final displayName = (row['display_name'] ?? '').toString().trim();
+            final username = (row['username'] ?? '').toString().trim();
+            return displayName.isNotEmpty ? displayName : username;
+          })
+          .where((name) => name.isNotEmpty)
+          .take(3)
+          .toList(growable: false);
+      if (names.join('|') != _activeTypingNames.join('|')) {
+        setState(() => _activeTypingNames = names);
+      }
+    } catch (error) {
+      debugPrint('Zenora typing status refresh deferred: $error');
+    } finally {
+      _typingStatusRequestInFlight = false;
+    }
+  }
+
+  Future<void> _setTypingState(bool isTyping, {bool force = false}) async {
+    final chat = _currentChatModel();
+    if (!_supportsTyping(chat)) return;
+    if (!force && _typingStateSent == isTyping) return;
+    final roomId = chat?.id ?? widget.chatId;
+    if (roomId.isEmpty) return;
+    try {
+      await ref.read(chattingControllerProvider).updateTypingState(
+            chatId: roomId,
+            isTyping: isTyping,
+          );
+      _typingStateSent = isTyping;
+    } catch (error) {
+      debugPrint('Zenora typing update deferred: $error');
+    }
+  }
+
+  void _onComposerChanged() {
+    if (!mounted) return;
+    _updateDraft(false);
+    final hasText = _messageController.text.trim().isNotEmpty;
+    _typingStopTimer?.cancel();
+    if (hasText) {
+      if (!_typingStateSent) unawaited(_setTypingState(true));
+      _typingStopTimer = Timer(const Duration(milliseconds: 1400), () {
+        unawaited(_setTypingState(false));
+      });
+    } else if (_typingStateSent) {
+      unawaited(_setTypingState(false));
+    }
+  }
+
+  void _scheduleVisibleReadReceiptSync() {
+    if (!mounted || _historyReadDebounceTimer != null) return;
+    _historyReadDebounceTimer = Timer(const Duration(milliseconds: 350), () {
+      _historyReadDebounceTimer = null;
+      unawaited(_syncVisibleGroupReadRange());
+    });
+  }
+
+  Future<void> _syncVisibleGroupReadRange() async {
+    final chat = _currentChatModel();
+    if (!mounted ||
+        chat == null ||
+        chat.type != ChatType.group ||
+        !_scrollController.hasClients) {
+      return;
+    }
+    final viewportObject =
+        _chatMessagesListKey.currentContext?.findRenderObject();
+    if (viewportObject is! RenderBox || !viewportObject.attached) return;
+    final viewportRect =
+        viewportObject.localToGlobal(Offset.zero) & viewportObject.size;
+    final visibleIds = <int>[];
+    final knownIds = chat.messages
+        .map((message) => message.id)
+        .whereType<String>()
+        .toSet();
+
+    _messageKeys.removeWhere((_, key) => key.currentContext == null);
+    for (final entry in _messageKeys.entries) {
+      if (!knownIds.contains(entry.key)) continue;
+      final object = entry.value.currentContext?.findRenderObject();
+      if (object is! RenderBox || !object.attached) continue;
+      final rect = object.localToGlobal(Offset.zero) & object.size;
+      if (!rect.overlaps(viewportRect)) continue;
+      final id = int.tryParse(entry.key);
+      if (id != null && id > 0) visibleIds.add(id);
+    }
+    if (visibleIds.isEmpty) return;
+    visibleIds.sort();
+    final fromId = visibleIds.first;
+    final toId = visibleIds.last;
+    final rangeKey = '$fromId:$toId';
+    if (rangeKey == _lastVisibleReadRangeKey) return;
+
+    final succeeded = await ref
+        .read(chattingControllerProvider)
+        .markVisibleMessagesRead(
+          chatId: chat.id ?? widget.chatId,
+          visibleFromId: fromId,
+          visibleToId: toId,
+        );
+    if (succeeded && mounted) _lastVisibleReadRangeKey = rangeKey;
+  }
+
+  void _scheduleAutoHistoryLoadCheck() {
+    if (!mounted || _autoHistoryLoadInProgress || _historyCheckScheduled) return;
+    _historyCheckScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _historyCheckScheduled = false;
+      if (mounted) _maybeLoadOlderNearHistoryEdge();
+    });
+  }
+
+  void _maybeLoadOlderNearHistoryEdge() {
+    if (!mounted ||
+        _autoHistoryLoadInProgress ||
+        chatModel.nextPage == ChatModel.noMoreHistoryCursor ||
+        !_scrollController.hasClients) {
+      return;
+    }
+    final cursor = chatModel.nextPage;
+    if (cursor == null || cursor.isEmpty || cursor == _blockedHistoryCursor) return;
+    final position = _scrollController.position;
+    final distanceToOlderEdge = position.maxScrollExtent - position.pixels;
+    if (distanceToOlderEdge > 520) return;
+    unawaited(_loadOlderMessagesAutomatically());
+  }
+
+  Future<void> _loadOlderMessagesAutomatically({bool force = false}) async {
+    if (!mounted || _autoHistoryLoadInProgress) return;
+    final roomId = chatModel.id ?? widget.chatId;
+    final cursor = chatModel.nextPage;
+    if (roomId.isEmpty ||
+        cursor == null ||
+        cursor.isEmpty ||
+        cursor == ChatModel.noMoreHistoryCursor ||
+        (!force && cursor == _blockedHistoryCursor)) {
+      return;
+    }
+    _autoHistoryLoadInProgress = true;
+    try {
+      await ref.read(chattingControllerProvider).loadOldMsgs(
+            chatId: roomId,
+            pageMsgId: cursor,
+          );
+      if (!mounted) return;
+      await WidgetsBinding.instance.endOfFrame;
+      if (chatModel.nextPage == cursor) {
+        _blockedHistoryCursor = cursor;
+      } else {
+        _blockedHistoryCursor = null;
+      }
+    } finally {
+      _autoHistoryLoadInProgress = false;
+      if (mounted) _scheduleAutoHistoryLoadCheck();
+    }
+  }
+
+  List<MessageModel> _currentSelectedMessages() {
+    final roomId = chatModel.id ?? widget.chatId;
+    final chat = roomId.isEmpty
+        ? null
+        : ref.read(chatsViewModelProvider.notifier).getChatById(roomId);
+    if (chat == null) return List<MessageModel>.from(selectedMessages);
+    final selectedKeys = selectedMessages
+        .map(messageIdentityKey)
+        .where((key) => key.isNotEmpty)
+        .toSet();
+    return chat.messages
+        .where((message) => selectedKeys.contains(messageIdentityKey(message)))
+        .toList(growable: false);
+  }
+
   @override
+  void didChangeAppLifecycleState  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
     final roomId = widget.chatModel?.id ?? widget.chatId;
@@ -164,6 +404,9 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       unawaited(_refreshPinnedMessages(roomId));
       _startChatMessagePolling(roomId);
       _startPinnedMessagesPolling(roomId);
+      _startTypingStatusPolling(roomId);
+      _scheduleAutoHistoryLoadCheck();
+      _scheduleVisibleReadReceiptSync();
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive ||
         state == AppLifecycleState.detached) {
@@ -171,6 +414,15 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       _messageSyncTimer = null;
       _pinnedMessagesSyncTimer?.cancel();
       _pinnedMessagesSyncTimer = null;
+      _typingStatusTimer?.cancel();
+      _typingStatusTimer = null;
+      _typingHeartbeatTimer?.cancel();
+      _typingHeartbeatTimer = null;
+      _typingStopTimer?.cancel();
+      _typingStopTimer = null;
+      unawaited(_setTypingState(false, force: true));
+      _historyReadDebounceTimer?.cancel();
+      _historyReadDebounceTimer = null;
     }
   }
 
@@ -182,6 +434,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     _pinnedMessagesSyncTimer = null;
     _pinnedHighlightTimer?.cancel();
     _pinnedHighlightTimer = null;
+    _historyReadDebounceTimer?.cancel();
+    _typingStatusTimer?.cancel();
+    _typingStopTimer?.cancel();
+    _typingHeartbeatTimer?.cancel();
+    unawaited(_setTypingState(false, force: true));
     _messageController.dispose();
     _scrollController.dispose();
     _audioRecorderService.dispose();
@@ -211,15 +468,9 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     if (chatModel.nextPage != ChatModel.noMoreHistoryCursor) {
       chatContent.add(
         InkWell(
-          onTap: () {
-            final cursor = chatModel.nextPage ?? '';
-            if (cursor != ChatModel.noMoreHistoryCursor) {
-              ref.read(chattingControllerProvider).loadOldMsgs(
-                    chatId: chatModel.id!,
-                    pageMsgId: cursor,
-                  );
-            }
-          },
+          onTap: () => unawaited(
+            _loadOlderMessagesAutomatically(force: true),
+          ),
           child: const DateLabelWidget(label: "Load More Messages"),
         ),
       );
@@ -634,17 +885,25 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     final photo = chatModel.photo;
     final messages = chatModel.messages;
     final chatID = chatModel.id;
-    final String subtitle = chatModel.type == ChatType.private
+    final normalSubtitle = chatModel.type == ChatType.private
         ? "last seen a long time ago"
         : chatModel.type == ChatType.group
             ? "$membersNumber Member${membersNumber > 1 ? "s" : ""}"
             : "$membersNumber subscribers${membersNumber > 1 ? "s" : ""}";
+    final typingSubtitle = _activeTypingNames.isEmpty
+        ? null
+        : chatModel.type == ChatType.private
+            ? 'typing…'
+            : '${_activeTypingNames.join(', ')} typing…';
+    final String subtitle = typingSubtitle ?? normalSubtitle;
 
     _isMuted = chatModel.isMuted;
     if (chatModel.draft != null && chatModel.draft!.isNotEmpty) {
       _messageController.text = chatModel.draft ?? '';
     }
     chatContent = _generateChatContentWithDateLabels(messages);
+    _scheduleAutoHistoryLoadCheck();
+    _scheduleVisibleReadReceiptSync();
 
     return GestureDetector(
       onTap: () {
@@ -744,7 +1003,15 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                       // Copy icon
                       IconButton(
                         icon: const Icon(Icons.copy, color: Colors.white),
-                        onPressed: () {},
+                        onPressed: () async {
+                          final copiedText = _currentSelectedMessages()
+                              .map((message) => message.content?.getContent() ?? '')
+                              .where((value) => value.trim().isNotEmpty)
+                              .join('\n');
+                          if (copiedText.isEmpty) return;
+                          await Clipboard.setData(ClipboardData(text: copiedText));
+                          if (mounted) showToastMessage('پیام‌ها کپی شدند');
+                        },
                       ),
                       // Share icon
                       IconButton(
@@ -804,6 +1071,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                   ? NewChatScreenSticker(
                                       chosenAnimation: _chosenAnimation)
                                   : ChatMessagesList(
+                                      key: _chatMessagesListKey,
                                       messages: messages,
                                       scrollController: _scrollController,
                                       chatContent: chatContent,
@@ -1533,9 +1801,14 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   void _onLongPress(MessageModel message) {
     setState(() {
       replyMessage = null;
-      selectedMessages.contains(message)
-          ? selectedMessages.remove(message)
-          : selectedMessages.add(message);
+      final selectedIndex = selectedMessages.indexWhere(
+        (selected) => sameMessageIdentity(selected, message),
+      );
+      if (selectedIndex >= 0) {
+        selectedMessages.removeAt(selectedIndex);
+      } else {
+        selectedMessages.add(message);
+      }
     });
   }
 

@@ -20,6 +20,7 @@ on:
       - feat/zenora-telware-system-messages-group-avatars-20261207
       - fix/zenora-telware-message-pins-api-parity-20261207
       - fix/zenora-telware-dm-pin-scope-preview-jump-20261207
+      - feat/zenora-telware-native-chat-performance-sync-20261208
   pull_request:
     branches:
       - develop
@@ -76,6 +77,8 @@ jobs:
           lib/features/chat/view/widget/download_widget.dart
           lib/features/chat/view/widget/sticker_message_widget.dart
           lib/features/chat/view/widget/chat_messages_list.dart
+          lib/features/chat/utils/message_identity.dart
+          lib/features/chat/view/screens/chat_screen.dart
           lib/features/chat/view/widget/zenora_dm_pin_scope_dialog.dart
           lib/core/services/zenora_media_transfer_manager.dart
           lib/features/chat/view/widget/zenora_media_viewer.dart
