@@ -33,6 +33,7 @@ class HomeViewModel extends _$HomeViewModel {
 
     final repository = ref.read(homeRemoteRepositoryProvider);
     final localSearchEnabled = searchSpace.contains('chats');
+    state = HomeState(isSearchLoading: true, activeSearchQuery: normalizedQuery);
     try {
       final result = await repository.searchRequest(
         normalizedQuery,
@@ -68,6 +69,9 @@ class HomeViewModel extends _$HomeViewModel {
           localSearchResultsMessages: localMessages,
           localSearchResultsChatTitleMatches: localTitleMatches,
           localSearchResultsChatMessagesMatches: localMessageMatches,
+          isSearchLoading: false,
+          activeSearchQuery: normalizedQuery,
+          hasMoreSearchResults: false,
         );
         return;
       }
@@ -81,6 +85,11 @@ class HomeViewModel extends _$HomeViewModel {
         groupsGlobalSearchResults: result.groupsGlobalSearchResults,
         usersGlobalSearchResults: result.usersGlobalSearchResults,
         channelsGlobalSearchResults: result.channelsGlobalSearchResults,
+        nextCursor: result.nextCursor,
+        hasMoreSearchResults: result.hasMore,
+        isSearchLoading: false,
+        activeSearchQuery: normalizedQuery,
+        activeSearchScope: searchSpace.join(','),
       );
     } catch (error, stackTrace) {
       if (requestId != _searchRequestSequence) return;
@@ -95,7 +104,35 @@ class HomeViewModel extends _$HomeViewModel {
         localSearchResultsMessages: <MessageModel>[],
         localSearchResultsChatTitleMatches: const [],
         localSearchResultsChatMessagesMatches: const [],
+        isSearchLoading: false,
+        hasMoreSearchResults: false,
       );
+    }
+  }
+
+
+  Future<void> loadMoreSearchResults() async {
+    final current = state;
+    if (current.isSearchLoading || !current.hasMoreSearchResults || current.nextCursor == null || current.activeSearchQuery.isEmpty) return;
+    final requestId = _searchRequestSequence;
+    state = state.copyWith(isSearchLoading: true);
+    try {
+      final result = await ref.read(homeRemoteRepositoryProvider).searchRequest(
+        current.activeSearchQuery, current.activeSearchScope.split(','), 'text', true,
+        cursor: current.nextCursor,
+      );
+      if (requestId != _searchRequestSequence) return;
+      if (result.appError != null) { state = state.copyWith(isSearchLoading: false); return; }
+      state = state.copyWith(
+        searchResults: [...current.searchResults, ...result.searchResults],
+        groupsGlobalSearchResults: [...current.groupsGlobalSearchResults, ...result.groupsGlobalSearchResults],
+        usersGlobalSearchResults: [...current.usersGlobalSearchResults, ...result.usersGlobalSearchResults],
+        channelsGlobalSearchResults: [...current.channelsGlobalSearchResults, ...result.channelsGlobalSearchResults],
+        nextCursor: result.nextCursor, hasMoreSearchResults: result.hasMore, isSearchLoading: false,
+      );
+    } catch (error) {
+      if (requestId == _searchRequestSequence) state = state.copyWith(isSearchLoading: false);
+      debugPrint('Zenora search pagination deferred: $error');
     }
   }
 
