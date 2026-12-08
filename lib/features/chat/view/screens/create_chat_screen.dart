@@ -310,51 +310,8 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                   return TabBarView(
                     controller: _tabController,
                     children: List.generate(tabsLength, (index) {
-                      if (index == 0 && isAdmin) {
-                        final searchState = ref.watch(homeViewModelProvider);
-                        if (searchState.isSearchLoading &&
-                            usersGlobalSearchResults.isEmpty) {
-                          return const Center(
-                            child: CircularProgressIndicator(),
-                          );
-                        }
-                        if (usersGlobalSearchResults.isEmpty) {
-                          return const Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              LottieViewer(
-                                path: 'assets/json/utyan_empty.json',
-                                width: 100,
-                                height: 100,
-                              ),
-                              TitleElement(
-                                name: 'No results',
-                                color: Palette.primaryText,
-                                fontSize: Sizes.primaryText - 2,
-                                fontWeight: FontWeight.bold,
-                                padding: EdgeInsets.only(bottom: 0, top: 10),
-                              ),
-                            ],
-                          );
-                        }
-                        return SingleChildScrollView(
-                          child: UserChats(
-                            chatSections: _generateUsersList(
-                              usersGlobalSearchResults,
-                              true,
-                              adminActions: true,
-                            ),
-                          ),
-                        );
-                      } else {
-                        if (groupsGlobalSearchResults.isEmpty &&
-                            usersGlobalSearchResults.isEmpty &&
-                            channelsGlobalSearchResults.isEmpty &&
-                            localSearchResultsChats.isEmpty &&
-                            localSearchResultsMessages.isEmpty &&
-                            remoteSearchResults.isEmpty) {
-                          return const Center(
+                      final searchState = ref.watch(homeViewModelProvider);
+                      Widget emptyResults() => const Center(
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.center,
@@ -374,20 +331,68 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                               ],
                             ),
                           );
+
+                      if (index == 1) {
+                        // This tab is channel-only; group results are filtered
+                        // out by HomeRemoteRepository before reaching this view.
+                        if (searchState.isSearchLoading &&
+                            channelsGlobalSearchResults.isEmpty) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        }
+                        if (channelsGlobalSearchResults.isEmpty) {
+                          return emptyResults();
                         }
                         return SingleChildScrollView(
                           controller: scrollController,
                           child: Column(
                             children: [
-                              UserChats(
-                                chatSections: _generateUsersList(
-                                    usersGlobalSearchResults, true),
+                              sectionName('Channels'),
+                              ..._generateChatsList(
+                                channelsGlobalSearchResults,
+                                0,
                               ),
+                            ],
+                          ),
+                        );
+                      }
+
+                      if (index == 0) {
+                        // Chats is the combined search view. People results
+                        // appear here and open/create a real DM on selection.
+                        final hasResults =
+                            usersGlobalSearchResults.isNotEmpty ||
+                            groupsGlobalSearchResults.isNotEmpty ||
+                            channelsGlobalSearchResults.isNotEmpty ||
+                            localSearchResultsChats.isNotEmpty ||
+                            localSearchResultsMessages.isNotEmpty ||
+                            remoteSearchResults.isNotEmpty;
+                        if (searchState.isSearchLoading && !hasResults) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        }
+                        if (!hasResults) return emptyResults();
+
+                        return SingleChildScrollView(
+                          controller: scrollController,
+                          child: Column(
+                            children: [
+                              if (usersGlobalSearchResults.isNotEmpty)
+                                UserChats(
+                                  chatSections: _generateUsersList(
+                                    usersGlobalSearchResults,
+                                    true,
+                                  ),
+                                ),
                               if (groupsGlobalSearchResults.isNotEmpty ||
                                   channelsGlobalSearchResults.isNotEmpty) ...[
                                 sectionName('Global Search'),
                                 ..._generateChatsList(
-                                    groupsGlobalSearchResults, 0),
+                                  groupsGlobalSearchResults,
+                                  0,
+                                ),
                                 ..._generateChatsList(
                                   channelsGlobalSearchResults,
                                   groupsGlobalSearchResults.length,
@@ -406,15 +411,48 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                                       channelsGlobalSearchResults.length,
                                 ),
                                 ..._generateChatsList(
-                                    remoteSearchResults,
-                                    groupsGlobalSearchResults.length +
-                                        channelsGlobalSearchResults.length +
-                                        localSearchResultsChats.length),
+                                  remoteSearchResults,
+                                  groupsGlobalSearchResults.length +
+                                      channelsGlobalSearchResults.length +
+                                      localSearchResultsChats.length,
+                                ),
                               ],
                             ],
                           ),
                         );
                       }
+
+                      // Media, Files, Music and Voice reuse the message-result
+                      // layout without injecting people or unrelated rooms.
+                      final hasMessageResults =
+                          localSearchResultsChats.isNotEmpty ||
+                          localSearchResultsMessages.isNotEmpty ||
+                          remoteSearchResults.isNotEmpty;
+                      if (searchState.isSearchLoading && !hasMessageResults) {
+                        return const Center(
+                          child: CircularProgressIndicator(),
+                        );
+                      }
+                      if (!hasMessageResults) return emptyResults();
+
+                      return SingleChildScrollView(
+                        controller: scrollController,
+                        child: Column(
+                          children: [
+                            ..._generateChatTiles(
+                              localSearchResultsChats,
+                              localSearchResultsMessages,
+                              localSearchResultsChatTitleMatches,
+                              localSearchResultsChatMessagesMatches,
+                              0,
+                            ),
+                            ..._generateChatsList(
+                              remoteSearchResults,
+                              localSearchResultsChats.length,
+                            ),
+                          ],
+                        ),
+                      );
                     }),
                   );
                 }
