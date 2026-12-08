@@ -88,6 +88,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     ];
     _tabController = TabController(vsync: this, length: tabsLength);
     _tabController.addListener(_onSearchTabChanged);
+    scrollController.addListener(_onSearchScroll);
     fullUserChats = <Map<String, dynamic>>[
       {"options": <Map<String, dynamic>>[]}
     ];
@@ -104,10 +105,19 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
   void dispose() {
     _searchDebounce?.cancel();
     _tabController.removeListener(_onSearchTabChanged);
+    scrollController.removeListener(_onSearchScroll);
     _tabController.dispose();
     searchController.dispose();
     scrollController.dispose();
     super.dispose();
+  }
+
+
+  void _onSearchScroll() {
+    if (!scrollController.hasClients || !searchController.text.trim().isNotEmpty) return;
+    if (scrollController.position.extentAfter < 360) {
+      ref.read(homeViewModelProvider.notifier).loadMoreSearchResults();
+    }
   }
 
   void _onSearchTabChanged() {
@@ -349,6 +359,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                           );
                         }
                         return SingleChildScrollView(
+                          controller: scrollController,
                           child: Column(
                             children: [
                               UserChats(
