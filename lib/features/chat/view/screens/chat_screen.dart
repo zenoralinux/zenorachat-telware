@@ -142,16 +142,19 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         }
         unawaited(() async {
           try {
-            await controller.loadOldMsgs(chatId: roomId, pageMsgId: '');
-            if (!mounted) return;
-
             if (targetMessageId != null && targetMessageId.isNotEmpty) {
-              // Search navigation overrides the room's last saved position.
+              // Search navigation should load a full page around the hit,
+              // not only reveal the one cached preview row.
               _didRestoreScrollPosition = true;
               await WidgetsBinding.instance.endOfFrame;
               if (!mounted) return;
-              await _jumpToPinnedMessageId(targetMessageId);
+              await _jumpToPinnedMessageId(
+                targetMessageId,
+                forceAroundFetch: true,
+              );
             } else {
+              await controller.loadOldMsgs(chatId: roomId, pageMsgId: '');
+              if (!mounted) return;
               await _restoreSavedScrollPosition(roomId);
             }
             if (!mounted) return;
@@ -1828,7 +1831,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     await _jumpToPinnedMessageId(id);
   }
 
-  Future<void> _jumpToPinnedMessageId(String messageId) async {
+  Future<void> _jumpToPinnedMessageId(
+    String messageId, {
+    bool forceAroundFetch = false,
+  }) async {
     final numericId = int.tryParse(messageId);
     final roomId = chatModel.id ?? widget.chatId;
     if (numericId == null || numericId <= 0 || roomId.isEmpty) return;
@@ -1850,7 +1856,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
     var targetKey = _messageKeys[messageId];
     for (var attempt = 0;
-        targetKey?.currentContext == null && attempt < 3;
+        (forceAroundFetch && attempt == 0) ||
+            (targetKey?.currentContext == null && attempt < 3);
         attempt++) {
       if (attempt > 0) {
         await Future.delayed(const Duration(milliseconds: 350));
