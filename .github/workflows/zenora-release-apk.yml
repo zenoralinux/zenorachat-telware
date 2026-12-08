@@ -164,9 +164,18 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/settings.gradle', 'android/build.gradle') }}
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/settings.gradle', 'android/build.gradle', 'android/ci-maven-mirror.init.gradle') }}
           restore-keys: |
             ${{ runner.os }}-gradle-
+
+      - name: Install Maven Central fallback mirrors
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.gradle"
+          install -m 0644 android/ci-maven-mirror.init.gradle "$HOME/.gradle/init.gradle"
+          echo "Installed Gradle init script for root and included builds."
+          echo "Maven mirrors are ordered ahead of Maven Central to avoid hosted-runner HTTP 429 responses."
 
       - name: Build release APK
         id: apk
@@ -183,21 +192,22 @@ jobs:
           BUILD_NUMBER="$GITHUB_RUN_NUMBER"
 
           BUILD_OK=0
-          for attempt in 1 2 3; do
-            echo "Android arm64 release build attempt $attempt/3"
+          MAX_ATTEMPTS=5
+          for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+            echo "Android arm64 release build attempt $attempt/$MAX_ATTEMPTS"
             if flutter build apk --release --target-platform android-arm64 --split-per-abi --build-number "$BUILD_NUMBER" --verbose; then
               BUILD_OK=1
               break
             fi
-            if [[ "$attempt" -lt 3 ]]; then
-              # Back off longer for upstream Maven 429 rate limits.
-              wait_seconds=$((attempt * 90))
-              echo "Build failed; waiting ${wait_seconds}s before retrying after checking the configured Maven mirror."
+            if [[ "$attempt" -lt "$MAX_ATTEMPTS" ]]; then
+              # Exponential backoff for transient Maven Central rate limiting.
+              wait_seconds=$((attempt * 60))
+              echo "Build failed; waiting ${wait_seconds}s before retrying with alternate Maven mirrors."
               sleep "$wait_seconds"
             fi
           done
           if [[ "$BUILD_OK" -ne 1 ]]; then
-            echo "Android arm64 release build failed after three attempts." >&2
+            echo "Android arm64 release build failed after $MAX_ATTEMPTS attempts." >&2
             exit 1
           fi
 
