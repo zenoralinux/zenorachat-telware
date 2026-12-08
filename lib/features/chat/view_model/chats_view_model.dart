@@ -211,6 +211,41 @@ class ChatsViewModel extends _$ChatsViewModel {
     ];
   }
 
+
+  void setAroundMsgs(
+    String chatId,
+    List<MessageModel> messages, {
+    required bool hasMoreOlder,
+    required String? oldestMessageId,
+  }) {
+    final chatIndex = getChatIndex(chatId);
+    if (chatIndex < 0) return;
+    final chat = state[chatIndex];
+    final merged = _mergeZenoraMessages(chat.messages, messages);
+    final nextPage = hasMoreOlder && oldestMessageId != null
+        ? oldestMessageId
+        : ChatModel.noMoreHistoryCursor;
+    var newestId = chat.lastMessageId;
+    var newestTimestamp = chat.lastMessageTimestamp;
+    for (final message in messages) {
+      final id = int.tryParse(message.id ?? '') ?? 0;
+      if (id > newestId) {
+        newestId = id;
+        newestTimestamp = message.timestamp;
+      }
+    }
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(
+        messages: merged,
+        nextPage: nextPage,
+        lastMessageId: newestId,
+        lastMessageTimestamp: newestTimestamp,
+      ),
+      ...state.sublist(chatIndex + 1),
+    ];
+  }
+
   void addOldMsgs(
     String chatId,
     List<MessageModel> messages, {

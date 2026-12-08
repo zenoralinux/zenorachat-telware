@@ -76,6 +76,8 @@ class ChattingController {
   final Set<String> _albumSendInProgress = <String>{};
   final Set<String> _textEditInProgress = <String>{};
   final Map<String, int> _lastSyncedMessageIds = <String, int>{};
+  final Map<String, bool> _hasMoreNewerHistory = <String, bool>{};
+  final Map<String, int> _newerHistoryCursors = <String, int>{};
   int _roomsGeneration = 0;
   static const Duration _roomsRefreshInterval = Duration(seconds: 4);
 
@@ -691,6 +693,38 @@ class ChattingController {
     isProcessingUnreadMsgs = false;
   }
 
+
+  bool hasMoreNewerHistory(String chatId) =>
+      _hasMoreNewerHistory[chatId] == true;
+
+  int? newerHistoryCursor(String chatId) => _newerHistoryCursors[chatId];
+
+  Future<bool> loadNewerHistory({
+    required String chatId,
+    int count = 60,
+  }) async {
+    if (!hasMoreNewerHistory(chatId)) return false;
+    final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+    if (chat == null) return false;
+
+    var cursor = _newerHistoryCursors[chatId] ?? 0;
+    if (cursor <= 0) {
+      for (final message in chat.messages) {
+        final id = int.tryParse(message.id ?? '') ?? 0;
+        if (id > cursor) cursor = id;
+      }
+    }
+    if (cursor <= 0) return false;
+
+    return loadOldMsgs(
+      chatId: chatId,
+      count: count,
+      pageMsgId: '',
+      afterMessageId: cursor,
+      pageNewerHistory: true,
+    );
+  }
+
   Future<bool> loadOldMsgs({
     required String chatId,
     int count = 50,
@@ -702,6 +736,7 @@ class ChattingController {
     int? syncAfterSeconds,
     int? fromMessageId,
     int? toMessageId,
+    bool pageNewerHistory = false,
   }) async {
     if (pageMsgId == ChatModel.noMoreHistoryCursor) return false;
 
@@ -709,7 +744,9 @@ class ChattingController {
     // Older/initial history still shares one room lock, while sync and
     // around-message requests use independent single-flight keys.
     final historyRequestKey = afterMessageId != null
-        ? '$chatId:live-sync'
+        ? pageNewerHistory
+            ? '$chatId:newer-history'
+            : '$chatId:live-sync'
         : aroundMessageId != null
             ? '$chatId:around:$aroundMessageId'
             : '$chatId:history';
@@ -774,9 +811,17 @@ class ChattingController {
         );
       }
       if (aroundMessageId != null) {
-        // Focused history loads are merged into the existing chat cache without
-        // moving the live-message cursor or marking the whole room read.
-        viewModel.addNewMsgs(chatId, response.messages);
+        // Focused history seeds both edge cursors. Older history uses the
+        // model's nextPage; newer history uses this controller's per-room cursor.
+        viewModel.setAroundMsgs(
+          chatId,
+          response.messages,
+          hasMoreOlder: response.hasMoreOlder,
+          oldestMessageId: response.oldestMessageId,
+        );
+        _hasMoreNewerHistory[chatId] = response.hasMoreNewer;
+        final newestId = int.tryParse(response.newestMessageId ?? '') ?? 0;
+        if (newestId > 0) _newerHistoryCursors[chatId] = newestId;
       } else if (afterMessageId != null) {
         viewModel.addNewMsgs(chatId, response.messages);
         var lastSyncedId = _lastSyncedMessageIds[chatId] ?? afterMessageId;
@@ -785,6 +830,12 @@ class ChattingController {
           if (id > lastSyncedId) lastSyncedId = id;
         }
         _lastSyncedMessageIds[chatId] = lastSyncedId;
+        if (pageNewerHistory) {
+          _hasMoreNewerHistory[chatId] = response.hasMoreNewer;
+          final newestId = int.tryParse(response.newestMessageId ?? '') ??
+              lastSyncedId;
+          if (newestId > 0) _newerHistoryCursors[chatId] = newestId;
+        }
       } else if (pageMsgId.trim().isEmpty) {
         var initialCursor = chat.lastMessageId;
         for (final message in response.messages) {
@@ -811,7 +862,8 @@ class ChattingController {
 
       // Mark the active room read up to the latest known room message,
       // including a latest media item not present in the basic_text response.
-      if (chat.type != ChatType.group &&
+      if (!pageNewerHistory &&
+          chat.type != ChatType.group &&
           aroundMessageId == null &&
           (afterMessageId != null || pageMsgId.trim().isEmpty)) {
         var newestMessageId = chat.lastMessageId;

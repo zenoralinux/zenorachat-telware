@@ -639,6 +639,8 @@ class ChatRemoteRepository {
         List<Map<String, dynamic>> messageUpdates,
         bool hasMoreOlder,
         String? oldestMessageId,
+        bool hasMoreNewer,
+        String? newestMessageId,
       })> loadOldMsgs({
     required String sessionId,
     required String chatId,
@@ -913,6 +915,16 @@ class ChatRemoteRepository {
       await _loadRoomListAvatars(<ChatModel>[], senderUsers.values);
       final pagination = _asMap(payload['pagination']);
       final oldestId = _asInt(pagination['oldest_id']);
+      var newestId = _asInt(pagination['newest_id']);
+      for (final message in messages) {
+        final id = int.tryParse(message.id ?? '') ?? 0;
+        if (id > newestId) newestId = id;
+      }
+      final hasMoreNewer = aroundMessageId != null
+          ? _asBool(pagination['has_newer'])
+          : afterMessageId != null && syncAfterSeconds == null
+              ? _asBool(pagination['has_more'])
+              : false;
       return (
         appError: null,
         messages: messages,
@@ -920,6 +932,8 @@ class ChatRemoteRepository {
         messageUpdates: messageUpdates,
         hasMoreOlder: _asBool(pagination['has_older']),
         oldestMessageId: oldestId > 0 ? oldestId.toString() : null,
+        hasMoreNewer: hasMoreNewer,
+        newestMessageId: newestId > 0 ? newestId.toString() : null,
       );
     } on ZenoraApiException catch (error) {
       return (
@@ -929,6 +943,8 @@ class ChatRemoteRepository {
         messageUpdates: <Map<String, dynamic>>[],
         hasMoreOlder: false,
         oldestMessageId: null,
+        hasMoreNewer: false,
+        newestMessageId: null,
       );
     } on DioException catch (error) {
       debugPrint('Zenora text history request failed: ${error.message}');
@@ -939,6 +955,8 @@ class ChatRemoteRepository {
         messageUpdates: <Map<String, dynamic>>[],
         hasMoreOlder: false,
         oldestMessageId: null,
+        hasMoreNewer: false,
+        newestMessageId: null,
       );
     } catch (error, stackTrace) {
       debugPrint('Zenora text history mapping failed: $error');
@@ -950,6 +968,8 @@ class ChatRemoteRepository {
         messageUpdates: <Map<String, dynamic>>[],
         hasMoreOlder: false,
         oldestMessageId: null,
+        hasMoreNewer: false,
+        newestMessageId: null,
       );
     }
   }
