@@ -129,8 +129,32 @@ class ChattingController {
         merged[index] = incoming;
       }
     }
-    merged.sort((a, b) => a.timestamp.compareTo(b.timestamp));
-    return merged;
+    // Room-list refreshes contain only a latest-message preview. Preserve the
+    // canonical ID order of the already-loaded Zenora history when merging
+    // that preview; timestamps can collide and must not reshuffle old pages.
+    final persistedMessages = <MessageModel>[];
+    final pendingMessages = <MessageModel>[];
+    for (final message in merged) {
+      final id = int.tryParse(message.id ?? '');
+      if (id != null && id > 0) {
+        persistedMessages.add(message);
+      } else {
+        pendingMessages.add(message);
+      }
+    }
+
+    persistedMessages.sort((a, b) {
+      final aId = int.tryParse(a.id ?? '') ?? 0;
+      final bId = int.tryParse(b.id ?? '') ?? 0;
+      return aId.compareTo(bId);
+    });
+    pendingMessages.sort((a, b) {
+      final byTimestamp = a.timestamp.compareTo(b.timestamp);
+      if (byTimestamp != 0) return byTimestamp;
+      return a.localId.compareTo(b.localId);
+    });
+
+    return <MessageModel>[...persistedMessages, ...pendingMessages];
   }
 
   void _startRoomsRefresh() {
