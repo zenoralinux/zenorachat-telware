@@ -53,11 +53,15 @@ class HomeRemoteRepository {
       id: _string(row['room_chat_id'] ?? row['chat_id'] ?? row['id']),
       title: _string(row['name'] ?? row['title'], 'Chat'),
       userIds: <String>[],
-      type: rawType == 'channel' ? ChatType.channel : ChatType.group,
+      type: rawType == 'channel'
+          ? ChatType.channel
+          : (rawType == 'dm' || rawType == 'private')
+              ? ChatType.private
+              : ChatType.group,
       messages: messages ?? <MessageModel>[],
-      photo: _string(row['avatar_path'] ?? row['photo']).isEmpty
+      photo: _api.avatarThumbnailUrl(row['avatar_path'] ?? row['photo']).isEmpty
           ? null
-          : _api.resolvePublicUrl(row['avatar_path'] ?? row['photo']),
+          : _api.avatarThumbnailUrl(row['avatar_path'] ?? row['photo']),
       memberCount: int.tryParse(_string(row['member_count'])) ?? 0,
       isVerified: row['is_verified'] == true || row['is_verified'] == 1,
       canSendMessages: row['can_send_messages'] != false,
