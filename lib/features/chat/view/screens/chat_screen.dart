@@ -182,9 +182,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     _messageSyncTimer?.cancel();
     _messageSyncTimer = Timer.periodic(const Duration(seconds: 3), (_) {
       if (!mounted) return;
-      unawaited(
-        ref.read(chattingControllerProvider).syncNewMessages(chatId: roomId),
-      );
+      unawaited(() async {
+        await ref.read(chattingControllerProvider).syncNewMessages(chatId: roomId);
+        if (mounted) _scheduleVisibleReadReceiptSync();
+      }());
     });
   }
 
@@ -340,15 +341,15 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     if (!mounted || _historyReadDebounceTimer != null) return;
     _historyReadDebounceTimer = Timer(const Duration(milliseconds: 350), () {
       _historyReadDebounceTimer = null;
-      unawaited(_syncVisibleGroupReadRange());
+      unawaited(_syncVisibleReadRange());
     });
   }
 
-  Future<void> _syncVisibleGroupReadRange() async {
+  Future<void> _syncVisibleReadRange() async {
     final chat = _currentChatModel();
     if (!mounted ||
         chat == null ||
-        chat.type != ChatType.group ||
+        (chat.type != ChatType.group && chat.type != ChatType.private) ||
         !_scrollController.hasClients) {
       return;
     }

@@ -908,29 +908,9 @@ class ChattingController {
         );
       }
 
-      // Mark the active room read up to the latest known room message,
-      // including a latest media item not present in the basic_text response.
-      if (!pageNewerHistory &&
-          chat.type != ChatType.group &&
-          aroundMessageId == null &&
-          (afterMessageId != null || pageMsgId.trim().isEmpty)) {
-        var newestMessageId = chat.lastMessageId;
-        for (final message in response.messages) {
-          final id = int.tryParse(message.id ?? '') ?? 0;
-          if (id > newestMessageId) newestMessageId = id;
-        }
-        if (newestMessageId > chat.lastReadId && newestMessageId > 0) {
-          final readResult = await _remoteRepository.markRoomRead(
-            chatId: chatId,
-            lastReadId: newestMessageId,
-          );
-          if (readResult.appError == null) {
-            viewModel.setRoomReadState(chatId, newestMessageId);
-          } else {
-            debugPrint('Zenora read cursor update failed: ${readResult.appError}');
-          }
-        }
-      }
+      // Read cursors are advanced by the viewport synchronizer after the
+      // visible message widgets have settled. Fetching/prefetching history is
+      // never treated as proof that a DM message was actually seen.
 
       await _localRepository.setChats(
         _ref.read(chatsViewModelProvider),
@@ -1379,16 +1359,19 @@ class ChattingController {
   }) async {
     final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
     if (chat == null ||
-        chat.type != ChatType.group ||
+        (chat.type != ChatType.group && chat.type != ChatType.private) ||
         visibleFromId <= 0 ||
         visibleToId < visibleFromId) {
       return false;
     }
+    final isGroup = chat.type == ChatType.group;
     final result = await _remoteRepository.markRoomRead(
       chatId: chatId,
       lastReadId: visibleToId,
-      visibleFromId: visibleFromId,
-      visibleToId: visibleToId,
+      // room_read.php records trusted viewport ranges only for groups.
+      // For a DM, the highest visible message is the canonical monotonic cursor.
+      visibleFromId: isGroup ? visibleFromId : null,
+      visibleToId: isGroup ? visibleToId : null,
     );
     if (result.appError != null) {
       debugPrint('Zenora visible read receipt failed: ${result.appError}');
