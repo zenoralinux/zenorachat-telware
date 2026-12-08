@@ -547,9 +547,21 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
         )),
         userStates: {},
       );
-      final message =
-          chat.messages.isNotEmpty ? chat.messages.last : fakeMessage;
-      final displayChat = _searchPreviewChat(chat, message);
+      final roomId = chat.id ?? '';
+      final cachedChat = roomId.isEmpty
+          ? null
+          : ref.read(chatsViewModelProvider.notifier).getChatById(roomId);
+      final MessageModel? matchedMessage = chat.messages.isNotEmpty
+          ? chat.messages.last
+          : (cachedChat?.messages.isNotEmpty == true
+              ? cachedChat!.messages.last
+              : null);
+      final message = matchedMessage ?? fakeMessage;
+      // Do not seed an empty channel/DM result with the visual placeholder.
+      // That would insert "Hello! This is a fake message" into real history.
+      final displayChat = matchedMessage == null
+          ? (cachedChat ?? chat)
+          : _searchPreviewChat(chat, matchedMessage);
       final openMessageId =
           widget.forwardedMessages?.isNotEmpty == true ||
                   chat.messages.isEmpty
@@ -582,7 +594,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
             chat.title,
             searchController.text,
           ),
-          isMessageDisplayed: chat.messages.isNotEmpty,
+          isMessageDisplayed: matchedMessage != null,
         ),
       );
       index++;
