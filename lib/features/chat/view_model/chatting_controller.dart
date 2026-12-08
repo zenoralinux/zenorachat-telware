@@ -539,10 +539,13 @@ class ChattingController {
         );
       }).toList()
         ..sort(_compareChats);
-      await _localRepository.setChats(reconciledChats, userId);
-      if (generation != _roomsGeneration) return;
+      // Apply the re-based live state synchronously before any further await.
+      // A history page that finishes during Hive persistence must not be
+      // overwritten by this older room-list snapshot.
       _ref.read(chatsViewModelProvider.notifier).setChats(reconciledChats);
       _ref.read(chatsViewModelProvider.notifier).setOtherUsers(mergedUsers);
+      await _localRepository.setChats(reconciledChats, userId);
+      if (generation != _roomsGeneration) return;
       _didFetchZenoraRooms = true;
       unawaited(_syncPendingZenoraOperations());
     } catch (error, stackTrace) {
