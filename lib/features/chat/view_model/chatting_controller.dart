@@ -477,9 +477,18 @@ class ChattingController {
         for (final cached in cachedChats)
           if (cached.id != null) cached.id!: cached,
       };
+      // The room-list endpoint only returns the latest preview, not history
+      // pagination state. Prefer the live in-memory conversation over Hive so
+      // a background room refresh cannot reset nextPage while the user scrolls.
+      final liveChats = _ref.read(chatsViewModelProvider);
+      final liveById = <String, ChatModel>{
+        for (final live in liveChats)
+          if (live.id != null) live.id!: live,
+      };
 
       final updatedChats = response.chats.map((remoteChat) {
-        final localChat = cachedById[remoteChat.id];
+        final localChat =
+            liveById[remoteChat.id] ?? cachedById[remoteChat.id];
         if (localChat == null) return remoteChat;
 
         final mergedMessages =
@@ -487,6 +496,9 @@ class ChattingController {
         final isBlocked = remoteChat.blockedMe || remoteChat.blockedByMe;
         return remoteChat.copyWith(
           messages: mergedMessages,
+          // Preserve the opaque history cursor/sentinel owned by messages_fetch.
+          // rooms.php snapshots do not contain this field.
+          nextPage: localChat.nextPage,
           photo: isBlocked ? null : (remoteChat.photo ?? localChat.photo),
           photoBytes:
               isBlocked ? null : (remoteChat.photoBytes ?? localChat.photoBytes),
@@ -507,11 +519,29 @@ class ChattingController {
 
       unreadMsgsQuery = response.unreadMsgsQuery;
       if (generation != _roomsGeneration) return;
-      await _localRepository.setChats(updatedChats, userId);
-      if (generation != _roomsGeneration) return;
       await _localRepository.setOtherUsers(mergedUsers, userId);
       if (generation != _roomsGeneration) return;
-      _ref.read(chatsViewModelProvider.notifier).setChats(updatedChats);
+      // Refresh can overlap a slow history page. Rebase the cursor and loaded
+      // messages once more immediately before replacing provider state.
+      final latestById = <String, ChatModel>{
+        for (final latest in _ref.read(chatsViewModelProvider))
+          if (latest.id != null) latest.id!: latest,
+      };
+      final reconciledChats = updatedChats.map((remoteChat) {
+        final latest = latestById[remoteChat.id];
+        if (latest == null) return remoteChat;
+        return remoteChat.copyWith(
+          messages: _mergeCachedMessages(latest.messages, remoteChat.messages),
+          nextPage: latest.nextPage,
+          draft: remoteChat.draft?.isNotEmpty == true
+              ? remoteChat.draft
+              : latest.draft,
+        );
+      }).toList()
+        ..sort(_compareChats);
+      await _localRepository.setChats(reconciledChats, userId);
+      if (generation != _roomsGeneration) return;
+      _ref.read(chatsViewModelProvider.notifier).setChats(reconciledChats);
       _ref.read(chatsViewModelProvider.notifier).setOtherUsers(mergedUsers);
       _didFetchZenoraRooms = true;
       unawaited(_syncPendingZenoraOperations());
