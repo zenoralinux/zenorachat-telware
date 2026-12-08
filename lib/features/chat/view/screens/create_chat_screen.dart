@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -54,6 +55,8 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
   late TabController _tabController;
   final ScrollController scrollController = ScrollController();
   final TextEditingController searchController = TextEditingController();
+  Timer? _searchDebounce;
+  String _lastSearchQuery = '';
   late int tabsLength;
   late List<Tab> tabs = [
     if (tabsLength == 7) const Tab(text: 'Users'),
@@ -84,6 +87,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
       const Tab(text: 'Voice'),
     ];
     _tabController = TabController(vsync: this, length: tabsLength);
+    _tabController.addListener(_onSearchTabChanged);
     fullUserChats = <Map<String, dynamic>>[
       {"options": <Map<String, dynamic>>[]}
     ];
@@ -98,8 +102,33 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _tabController.removeListener(_onSearchTabChanged);
     _tabController.dispose();
+    searchController.dispose();
+    scrollController.dispose();
     super.dispose();
+  }
+
+  void _onSearchTabChanged() {
+    if (!_tabController.indexIsChanging && searchController.text.trim().isNotEmpty) {
+      _scheduleSearch(searchController.text);
+    }
+  }
+
+  void _scheduleSearch(String value) {
+    _searchDebounce?.cancel();
+    final query = value.trim();
+    if (query.isEmpty) {
+      _lastSearchQuery = '';
+      ref.read(homeViewModelProvider.notifier).fetchSearchResults('', <String>[], 'text', true);
+      return;
+    }
+    _searchDebounce = Timer(const Duration(milliseconds: 260), () {
+      if (!mounted || query == _lastSearchQuery) return;
+      _lastSearchQuery = query;
+      filterView(query);
+    });
   }
 
   void _createNewChat(UserModel userInfo) {
@@ -190,8 +219,11 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
               fontSize: 18,
               fontWeight: FontWeight.w400,
               color: Palette.primaryText),
+          onChanged: _scheduleSearch,
           onSubmitted: (value) {
-            filterView(value);
+            _searchDebounce?.cancel();
+            _lastSearchQuery = value.trim();
+            filterView(value.trim());
           },
         ),
         bottom: TabBar(
