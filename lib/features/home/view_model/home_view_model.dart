@@ -10,82 +10,103 @@ part 'home_view_model.g.dart';
 
 @Riverpod(keepAlive: true)
 class HomeViewModel extends _$HomeViewModel {
-  @override
-  HomeState build() {
-    return HomeState();
-  }
+  int _searchRequestSequence = 0;
 
-  /// Fetch search results and update `state` accordingly.
+  @override
+  HomeState build() => HomeState();
+
+  /// Merge the local cache with the authenticated Zenora global index.
+  /// A monotonically increasing request id prevents stale responses from
+  /// replacing results for a newer query or tab.
   Future<void> fetchSearchResults(
     String query,
     List<String> searchSpace,
     String filterType,
     bool isGlobalSearch,
   ) async {
+    final normalizedQuery = query.trim();
+    final requestId = ++_searchRequestSequence;
+    if (normalizedQuery.isEmpty) {
+      state = HomeState();
+      return;
+    }
+
     final repository = ref.read(homeRemoteRepositoryProvider);
-    bool isSearchLocally = searchSpace.contains('chats');
+    final localSearchEnabled = searchSpace.contains('chats');
     try {
       final result = await repository.searchRequest(
-        query,
-        searchSpace..remove('chats'),
+        normalizedQuery,
+        List<String>.from(searchSpace)..remove('chats'),
         filterType,
         isGlobalSearch,
       );
-      List<ChatModel> localSearchResultsChats = [];
-      List<MessageModel> localSearchResultsMessages = [];
-      List<List<MapEntry<int, int>>> localSearchResultsChatTitleMatches = [];
-      List<List<MapEntry<int, int>>> localSearchResultsChatMessagesMatches = [];
+      if (requestId != _searchRequestSequence) return;
 
-      if (isSearchLocally) {
-        final localResult =
-            // ignore: avoid_manual_providers_as_generated_provider_dependency
-            ref.read(homeLocalRepositoryProvider).searchLocally(
-                  query,
-                  filterType,
-                );
-        localSearchResultsChats = localResult.searchResultsChats;
-        localSearchResultsMessages = localResult.searchResultsMessages;
-        localSearchResultsChatTitleMatches =
-            localResult.searchResultsChatTitleMatches;
-        localSearchResultsChatMessagesMatches =
-            localResult.searchResultsChatMessagesMatches;
+      var localChats = <ChatModel>[];
+      var localMessages = <MessageModel>[];
+      var localTitleMatches = <List<MapEntry<int, int>>>[];
+      var localMessageMatches = <List<MapEntry<int, int>>>[];
+
+      if (localSearchEnabled) {
+        final localResult = ref
+            .read(homeLocalRepositoryProvider)
+            .searchLocally(normalizedQuery, filterType);
+        localChats = localResult.searchResultsChats;
+        localMessages = localResult.searchResultsMessages;
+        localTitleMatches = localResult.searchResultsChatTitleMatches;
+        localMessageMatches = localResult.searchResultsChatMessagesMatches;
       }
 
       if (result.appError != null) {
-        debugPrint('Error: ${result.appError}');
-      } else {
+        debugPrint('Zenora search error: ${result.appError}');
         state = state.copyWith(
-          localSearchResultsChats: localSearchResultsChats,
-          localSearchResultsMessages: localSearchResultsMessages,
-          localSearchResultsChatTitleMatches:
-              localSearchResultsChatTitleMatches,
-          localSearchResultsChatMessagesMatches:
-              localSearchResultsChatMessagesMatches,
-          searchResults: result.searchResults,
-          groupsGlobalSearchResults: result.groupsGlobalSearchResults,
-          usersGlobalSearchResults: result.usersGlobalSearchResults,
-          channelsGlobalSearchResults: result.channelsGlobalSearchResults,
+          searchResults: <ChatModel>[],
+          groupsGlobalSearchResults: <ChatModel>[],
+          usersGlobalSearchResults: const [],
+          channelsGlobalSearchResults: <ChatModel>[],
+          localSearchResultsChats: localChats,
+          localSearchResultsMessages: localMessages,
+          localSearchResultsChatTitleMatches: localTitleMatches,
+          localSearchResultsChatMessagesMatches: localMessageMatches,
         );
+        return;
       }
-    } catch (e) {
-      debugPrint('Error: $e');
+
+      state = state.copyWith(
+        localSearchResultsChats: localChats,
+        localSearchResultsMessages: localMessages,
+        localSearchResultsChatTitleMatches: localTitleMatches,
+        localSearchResultsChatMessagesMatches: localMessageMatches,
+        searchResults: result.searchResults,
+        groupsGlobalSearchResults: result.groupsGlobalSearchResults,
+        usersGlobalSearchResults: result.usersGlobalSearchResults,
+        channelsGlobalSearchResults: result.channelsGlobalSearchResults,
+      );
+    } catch (error, stackTrace) {
+      if (requestId != _searchRequestSequence) return;
+      debugPrint('Zenora search exception: $error');
+      debugPrint('$stackTrace');
+      state = state.copyWith(
+        searchResults: <ChatModel>[],
+        groupsGlobalSearchResults: <ChatModel>[],
+        usersGlobalSearchResults: const [],
+        channelsGlobalSearchResults: <ChatModel>[],
+        localSearchResultsChats: <ChatModel>[],
+        localSearchResultsMessages: <MessageModel>[],
+        localSearchResultsChatTitleMatches: const [],
+        localSearchResultsChatMessagesMatches: const [],
+      );
     }
   }
 
-  /// Fetch media suggestions and update `state` accordingly.
+  /// Keep the legacy suggestion hook non-destructive for existing callers.
   Future<void> fetchMediaSuggestions(List<String> searchSpace) async {
     final repository = ref.read(homeRemoteRepositoryProvider);
-
     try {
       final media = await repository.getMediaSuggestion(searchSpace);
-
-      if (media != null) {
-        state = state.copyWith(mediaSuggestions: media);
-      } else {
-        debugPrint('Error: Failed to fetch media suggestions');
-      }
-    } catch (e) {
-      debugPrint('Error: $e');
+      if (media != null) state = state.copyWith(mediaSuggestions: media);
+    } catch (error) {
+      debugPrint('Media suggestions refresh deferred: $error');
     }
   }
 }
