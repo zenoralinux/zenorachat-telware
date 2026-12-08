@@ -190,6 +190,7 @@ class HomeRemoteRepository {
         } else {
           groups.add(room);
         }
+        }
       }
       if (cursor == null) {
         for (final item in (result['chats'] is List ? result['chats'] as List : const [])) {
