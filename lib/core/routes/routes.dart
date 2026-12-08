@@ -272,6 +272,23 @@ class Routes {
           GoRoute(
               path: Routes.chatScreen,
               builder: (context, state) {
+                if (state.extra is Map) {
+                  final extra = (state.extra as Map).map(
+                    (key, value) => MapEntry(key.toString(), value),
+                  );
+                  final chat = extra['chat'];
+                  if (chat is ChatModel) {
+                    final forwarded = extra['forwarded_messages'];
+                    return ChatScreen(
+                      chatModel: chat,
+                      chatId: chat.id ?? '',
+                      initialMessageId: extra['message_id']?.toString(),
+                      forwardedMessages: forwarded is List
+                          ? forwarded.whereType<MessageModel>().toList()
+                          : null,
+                    );
+                  }
+                }
                 if (state.extra is List) {
                   final chat = (state.extra as List)[0] as ChatModel;
                   final forwardedMessages = (state.extra != null &&

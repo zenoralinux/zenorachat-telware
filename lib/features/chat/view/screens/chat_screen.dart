@@ -51,9 +51,15 @@ class ChatScreen extends ConsumerStatefulWidget {
   final String chatId;
   final ChatModel? chatModel;
   final List<MessageModel>? forwardedMessages;
+  final String? initialMessageId;
 
-  const ChatScreen(
-      {super.key, this.chatId = "", this.chatModel, this.forwardedMessages});
+  const ChatScreen({
+    super.key,
+    this.chatId = "",
+    this.chatModel,
+    this.forwardedMessages,
+    this.initialMessageId,
+  });
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreen();
@@ -129,15 +135,33 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       if (roomId.isNotEmpty) {
         final controller = ref.read(chattingControllerProvider);
         // Initial history loading happens in the existing conversation view.
+        final targetMessageId = widget.initialMessageId?.trim();
+        if (targetMessageId != null && targetMessageId.isNotEmpty) {
+          // Pause the normal history-edge paginator until around_id is loaded.
+          _autoHistoryLoadInProgress = true;
+        }
         unawaited(() async {
-          await controller.loadOldMsgs(chatId: roomId, pageMsgId: '');
-          if (!mounted) return;
-          await _restoreSavedScrollPosition(roomId);
-          if (!mounted) return;
-          _startChatMessagePolling(roomId);
-          _startTypingStatusPolling(roomId);
-          _scheduleAutoHistoryLoadCheck();
-          _scheduleVisibleReadReceiptSync();
+          try {
+            await controller.loadOldMsgs(chatId: roomId, pageMsgId: '');
+            if (!mounted) return;
+
+            if (targetMessageId != null && targetMessageId.isNotEmpty) {
+              // Search navigation overrides the room's last saved position.
+              _didRestoreScrollPosition = true;
+              await WidgetsBinding.instance.endOfFrame;
+              if (!mounted) return;
+              await _jumpToPinnedMessageId(targetMessageId);
+            } else {
+              await _restoreSavedScrollPosition(roomId);
+            }
+            if (!mounted) return;
+            _startChatMessagePolling(roomId);
+            _startTypingStatusPolling(roomId);
+            _scheduleVisibleReadReceiptSync();
+          } finally {
+            _autoHistoryLoadInProgress = false;
+            if (mounted) _scheduleAutoHistoryLoadCheck();
+          }
         }());
         unawaited(_refreshPinnedMessages(roomId));
         _startPinnedMessagesPolling(roomId);

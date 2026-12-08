@@ -407,6 +407,49 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     );
   }
 
+
+  ChatModel _searchPreviewChat(ChatModel searchChat, MessageModel message) {
+    final roomId = searchChat.id ?? '';
+    final cached = roomId.isEmpty
+        ? null
+        : ref.read(chatsViewModelProvider.notifier).getChatById(roomId);
+    if (cached == null) {
+      return searchChat.copyWith(messages: <MessageModel>[message]);
+    }
+    return cached.copyWith(
+      title: searchChat.title.isNotEmpty ? searchChat.title : cached.title,
+      photo: searchChat.photo ?? cached.photo,
+      type: searchChat.type,
+      messages: <MessageModel>[message],
+      memberCount: cached.memberCount > 0
+          ? cached.memberCount
+          : searchChat.memberCount,
+      isVerified: cached.isVerified || searchChat.isVerified,
+    );
+  }
+
+  void _openSearchMessage(ChatModel selectedChat, String messageId) {
+    final roomId = selectedChat.id?.trim() ?? '';
+    final targetMessageId = messageId.trim();
+    if (roomId.isEmpty || targetMessageId.isEmpty) return;
+
+    final chats = ref.read(chatsViewModelProvider.notifier);
+    final cachedChat = chats.getChatById(roomId);
+    final targetChat = cachedChat ?? selectedChat;
+    if (cachedChat == null) {
+      // ChattingController.loadOldMsgs requires this room in the native cache.
+      chats.addChat(targetChat);
+    }
+
+    context.pushReplacement(
+      Routes.chatScreen,
+      extra: <String, dynamic>{
+        'chat': targetChat,
+        'message_id': targetMessageId,
+      },
+    );
+  }
+
   List<Widget> _generateChatsList(List<ChatModel> chats, int startIndex) {
     List<Widget> chatTiles = [];
     int index = startIndex;
@@ -426,15 +469,26 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
       );
       final message =
           chat.messages.isNotEmpty ? chat.messages.last : fakeMessage;
+      final displayChat = _searchPreviewChat(chat, message);
+      final openMessageId =
+          widget.forwardedMessages?.isNotEmpty == true ||
+                  chat.messages.isEmpty
+              ? null
+              : message.id;
       chatTiles.add(
         ChatTileWidget(
           key: ValueKey(ChatKeys.chatTilePrefix.value +
               ChatKeys.chatTilePrefixSubvalue +
               index.toString()),
-          chatModel: chat,
+          chatModel: displayChat,
           displayMessage: message,
           sentByUser: message.senderId == ref.read(userProvider)!.id,
           senderID: message.senderId,
+          openMessageId: openMessageId,
+          onChatSelectedWithMessage: openMessageId == null
+              ? null
+              : (selectedChat, messageId) =>
+                  _openSearchMessage(selectedChat, messageId),
           onChatSelected: (selectedChat) {
             context.pushReplacement(Routes.chatScreen, extra: [
               selectedChat,
@@ -484,14 +538,21 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
       final List<MapEntry<int, int>> chatMessagesMatches =
           localSearchResultsChatMessagesMatches[i];
       final bool isForwarding = (widget.forwardedMessages?.length ?? 0) > 0;
+      final displayChat = _searchPreviewChat(chat, message);
+      final openMessageId = !isForwarding ? message.id : null;
       tile(isForwarding) => ChatTileWidget(
             key: ValueKey(ChatKeys.chatTilePrefix.value +
                 ChatKeys.chatTilePrefixSubvalue +
                 index.toString()),
-            chatModel: chat,
+            chatModel: displayChat,
             displayMessage: message,
             sentByUser: message.senderId == ref.read(userProvider)!.id,
             senderID: message.senderId,
+            openMessageId: openMessageId,
+            onChatSelectedWithMessage: openMessageId == null
+                ? null
+                : (selectedChat, messageId) =>
+                    _openSearchMessage(selectedChat, messageId),
             highlights: chatMessagesMatches,
             titleHighlights: chatTitleMatches,
             onChatSelected: (_) {},

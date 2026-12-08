@@ -32,6 +32,8 @@ class ChatTileWidget extends ConsumerStatefulWidget {
     required this.onChatSelected,
     this.isMessageDisplayed = true,
     this.isForwarding = false,
+    this.openMessageId,
+    this.onChatSelectedWithMessage,
   });
 
   final ChatModel chatModel;
@@ -42,6 +44,8 @@ class ChatTileWidget extends ConsumerStatefulWidget {
   final Function(ChatModel) onChatSelected;
   final bool isMessageDisplayed;
   final bool isForwarding;
+  final String? openMessageId;
+  final Function(ChatModel, String)? onChatSelectedWithMessage;
 
   final List<MapEntry<int, int>> highlights;
   final List<MapEntry<int, int>> titleHighlights;
@@ -280,17 +284,43 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
               : InkWell(
                   onTap: () {
                     final screenWidth = MediaQuery.of(context).size.width;
+                    final targetMessageId = widget.openMessageId?.trim();
+                    if (targetMessageId != null &&
+                        targetMessageId.isNotEmpty) {
+                      final onMessageSelected =
+                          widget.onChatSelectedWithMessage;
+                      if (onMessageSelected != null) {
+                        onMessageSelected(chatModel, targetMessageId);
+                        return;
+                      }
+                      final roomId = chatModel.id?.trim() ?? '';
+                      final chats = ref.read(chatsViewModelProvider.notifier);
+                      final cachedChat =
+                          roomId.isEmpty ? null : chats.getChatById(roomId);
+                      final targetChat = cachedChat ?? chatModel;
+                      if (cachedChat == null && roomId.isNotEmpty) {
+                        // History requests require the room in the native cache.
+                        chats.addChat(targetChat);
+                      }
+                      final extra = <String, dynamic>{
+                        'chat': targetChat,
+                        'message_id': targetMessageId,
+                      };
+                      if (screenWidth > 600) {
+                        context.pushReplacement(
+                          Routes.chatScreen,
+                          extra: extra,
+                        );
+                      } else {
+                        context.push(Routes.chatScreen, extra: extra);
+                      }
+                      return;
+                    }
                     if (screenWidth > 600) {
-                      // Keep the existing split-view behavior on wider layouts.
                       widget.onChatSelected(chatModel);
                       return;
                     }
-
-                    // Opening a conversation must not depend on the user's role.
-                    context.push(
-                      Routes.chatScreen,
-                      extra: chatModel,
-                    );
+                    context.push(Routes.chatScreen, extra: chatModel);
                   },
                   onLongPress: () {
                     // Keep the existing admin filter action available without
@@ -351,11 +381,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                       imageBytes != null ? MemoryImage(imageBytes) : null,
                   backgroundColor: imageBytes == null ? Palette.primary : null,
                   child: imageBytes == null
-                      ? AvatarGenerator(
-                          name: isSkeleton ? '' : chatModel.title,
-                          backgroundColor: getRandomColor(),
-                          size: 100,
-                        )
+                      ? _buildRoomAvatar(avatarWidth, isSkeleton)
                       : null,
                 ),
               ),
@@ -457,6 +483,28 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
   }
 
   int _getUnreadMessageCount() => chatModel.unreadMessagesCount;
+
+  Widget _buildRoomAvatar(double avatarWidth, bool isSkeleton) {
+    final photo = chatModel.photo?.trim() ?? '';
+    Widget fallback() => AvatarGenerator(
+          name: isSkeleton ? '' : chatModel.title,
+          backgroundColor: getRandomColor(),
+          size: 100,
+        );
+
+    if (isSkeleton || photo.isEmpty) return fallback();
+    return ClipOval(
+      child: Image.network(
+        photo,
+        width: avatarWidth * 2,
+        height: avatarWidth * 2,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => fallback(),
+        loadingBuilder: (context, child, progress) =>
+            progress == null ? child : fallback(),
+      ),
+    );
+  }
 
   void filterConfirmationDialog(String action, String chatName,
       {String? chatId}) {

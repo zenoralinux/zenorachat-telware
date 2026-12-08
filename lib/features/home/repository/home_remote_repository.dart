@@ -49,19 +49,36 @@ class HomeRemoteRepository {
 
   ChatModel _room(Map<String, dynamic> row, {List<MessageModel>? messages}) {
     final rawType = _string(row['type'], 'group').toLowerCase();
+    final otherUserId = _string(row['other_user_id']);
+    final isPrivateRoom =
+        rawType == 'dm' || rawType == 'private' || rawType == 'saved';
+    final avatarPath = <dynamic>[
+      row['room_avatar_path'],
+      row['avatar_url'],
+      row['avatar_path'],
+      row['photo'],
+    ].map((value) => _string(value).trim()).firstWhere(
+          (value) => value.isNotEmpty,
+          orElse: () => '',
+        );
+    final avatarUrl = _api.avatarThumbnailUrl(avatarPath);
     return ChatModel(
-      id: _string(row['room_chat_id'] ?? row['chat_id'] ?? row['id']),
+      id: _string(
+        row['room_id'] ?? row['room_chat_id'] ?? row['chat_id'] ?? row['id'],
+      ),
       title: _string(row['name'] ?? row['title'], 'Chat'),
-      userIds: <String>[],
+      userIds: isPrivateRoom &&
+              otherUserId.isNotEmpty &&
+              otherUserId != '0'
+          ? <String>[otherUserId]
+          : <String>[],
       type: rawType == 'channel'
           ? ChatType.channel
-          : (rawType == 'dm' || rawType == 'private')
+          : isPrivateRoom
               ? ChatType.private
               : ChatType.group,
       messages: messages ?? <MessageModel>[],
-      photo: _api.avatarThumbnailUrl(row['avatar_path'] ?? row['photo']).isEmpty
-          ? null
-          : _api.avatarThumbnailUrl(row['avatar_path'] ?? row['photo']),
+      photo: avatarUrl.isEmpty ? null : avatarUrl,
       memberCount: int.tryParse(_string(row['member_count'])) ?? 0,
       isVerified: row['is_verified'] == true || row['is_verified'] == 1,
       canSendMessages: row['can_send_messages'] != false,
@@ -197,15 +214,17 @@ class HomeRemoteRepository {
       if (cursor == null || scope == 'chats') {
         for (final item in (result['chats'] is List ? result['chats'] as List : const [])) {
         final row = _map(item);
+        final avatarUrl = _api.avatarThumbnailUrl(row['avatar_path']);
+        final otherUserId = _string(row['other_user_id']);
         messages.add(ChatModel(
           id: _string(row['chat_id'] ?? row['id']),
           title: _string(row['title'] ?? row['name'], 'Chat'),
-          userIds: <String>[],
+          userIds: otherUserId.isNotEmpty && otherUserId != '0'
+              ? <String>[otherUserId]
+              : <String>[],
           type: ChatType.private,
           messages: <MessageModel>[],
-          photo: _string(row['avatar_path']).isEmpty
-              ? null
-              : _api.resolvePublicUrl(row['avatar_path']),
+          photo: avatarUrl.isEmpty ? null : avatarUrl,
         ));
         }
       }
@@ -213,10 +232,15 @@ class HomeRemoteRepository {
         final row = _map(item);
         final message = _message(row);
         final room = <String, dynamic>{
+          // Global message search returns the numeric room ID used by
+          // messages_fetch.php and the native conversation cache.
           'id': row['room_id'],
-          'room_chat_id': row['room_chat_id'] ?? row['room_id'],
+          'room_id': row['room_id'],
           'name': row['room_name'] ?? row['chat_name'],
           'type': row['room_type'] ?? 'group',
+          'room_avatar_path': row['room_avatar_path'],
+          'other_user_id': row['other_user_id'],
+          'is_verified': row['is_verified'],
         };
         messages.add(_room(room, messages: <MessageModel>[message]));
       }
