@@ -18,13 +18,18 @@ part 'home_remote_repository.g.dart';
 
 @Riverpod(keepAlive: true)
 HomeRemoteRepository homeRemoteRepository(HomeRemoteRepositoryRef ref) {
-  return HomeRemoteRepository();
+  return HomeRemoteRepository(ref: ref);
 }
 
 class HomeRemoteRepository {
   final ZenoraApiClient _api = ZenoraApiClient.instance;
   final Dio _legacyDio = Dio(CHAT_BASE_OPTIONS);
-  final ProviderContainer? _unusedContainer = null;
+  final ProviderRef<HomeRemoteRepository> _ref;
+
+  HomeRemoteRepository({required ProviderRef<HomeRemoteRepository> ref})
+      : _ref = ref;
+
+  Future<String?> _getSessionId() async => _ref.read(tokenProvider);
 
   Map<String, dynamic> _map(dynamic value) {
     if (value is Map<String, dynamic>) return value;
@@ -219,9 +224,11 @@ class HomeRemoteRepository {
   /// Global search itself is served exclusively by api/search.php.
   Future<List<MessageContent>?> getMediaSuggestion(List<String> searchSpace) async {
     try {
+      final sessionId = await _getSessionId();
       final response = await _legacyDio.get(
         '/media/suggestions',
         queryParameters: <String, dynamic>{'searchSpace': searchSpace},
+        options: Options(headers: {'X-Session-Token': sessionId}),
       );
       final payload = _map(response.data);
       final data = _map(payload['data']);
