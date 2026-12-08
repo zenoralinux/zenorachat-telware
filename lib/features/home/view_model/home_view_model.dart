@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
+import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/features/home/models/home_state.dart';
 import 'package:telware_cross_platform/features/home/repository/home_local_repository.dart';
 import 'package:telware_cross_platform/features/home/repository/home_remote_repository.dart';
