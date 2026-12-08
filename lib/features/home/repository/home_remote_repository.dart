@@ -62,8 +62,10 @@ class HomeRemoteRepository {
         );
     final avatarUrl = _api.avatarThumbnailUrl(avatarPath);
     return ChatModel(
+      // The numeric room ID is required by messages_fetch.php. room_chat_id
+      // is a public handle and must never be used as the native room ID.
       id: _string(
-        row['room_id'] ?? row['room_chat_id'] ?? row['chat_id'] ?? row['id'],
+        row['room_id'] ?? row['id'] ?? row['chat_id'] ?? row['room_chat_id'],
       ),
       title: _string(row['name'] ?? row['title'], 'Chat'),
       userIds: isPrivateRoom &&
@@ -133,6 +135,50 @@ class HomeRemoteRepository {
       isAnnouncement: row['is_announcement'] == true ||
           row['is_announcement'] == 1,
       userStates: <String, MessageState>{},
+    );
+  }
+
+
+  Future<ChatModel> openDirectChat({
+    required String currentUserId,
+    required UserModel otherUser,
+  }) async {
+    final otherUserId = otherUser.id?.trim() ?? '';
+    if (currentUserId.trim().isEmpty ||
+        otherUserId.isEmpty ||
+        int.tryParse(otherUserId) == null) {
+      throw StateError('شناسهٔ کاربر برای شروع گفتگو معتبر نیست.');
+    }
+
+    final response = await _api.dio.post(
+      'dm_open.php',
+      data: <String, dynamic>{'other_user_id': int.parse(otherUserId)},
+    );
+    final payload = _map(response.data);
+    if (payload['ok'] != true) {
+      throw StateError(
+        _string(payload['error'], 'شروع گفتگوی خصوصی ناموفق بود.'),
+      );
+    }
+    final roomId = _string(payload['room_id']).trim();
+    if (roomId.isEmpty || int.tryParse(roomId) == null) {
+      throw StateError('سرور شناسهٔ گفتگوی خصوصی را برنگرداند.');
+    }
+
+    final displayName =
+        '${otherUser.screenFirstName} ${otherUser.screenLastName}'.trim();
+    final title = displayName.isNotEmpty
+        ? displayName
+        : (otherUser.username.isNotEmpty ? otherUser.username : 'گفتگوی خصوصی');
+    return ChatModel(
+      id: roomId,
+      title: title,
+      userIds: <String>[currentUserId, otherUserId],
+      type: ChatType.private,
+      messages: <MessageModel>[],
+      photo: otherUser.photo,
+      isOnline: otherUser.status.toLowerCase() == 'online',
+      lastSeenAt: otherUser.lastSeenAt,
     );
   }
 
@@ -208,7 +254,7 @@ class HomeRemoteRepository {
         final room = _room(row);
         if (room.type == ChatType.channel) {
           channels.add(room);
-        } else {
+        } else if (searchSpace.contains('groups')) {
           groups.add(room);
         }
         }
