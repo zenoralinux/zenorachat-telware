@@ -1100,7 +1100,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     final normalSubtitle = chatModel.type == ChatType.private
         ? _privatePresenceLabel(chatModel)
         : chatModel.type == ChatType.group
-            ? "$membersNumber Member${membersNumber > 1 ? "s" : ""}"
+            ? "$membersNumber Member${membersNumber > 1 ? "s" : ""}${chatModel.onlineMemberCount > 0 ? ", ${chatModel.onlineMemberCount} online" : ""}"
             : "$membersNumber subscribers${membersNumber > 1 ? "s" : ""}";
     final typingSubtitle = _activeTypingNames.isEmpty
         ? null
