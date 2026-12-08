@@ -13,6 +13,11 @@ class HomeState {
   final List<UserModel> usersGlobalSearchResults;
   final List<ChatModel> channelsGlobalSearchResults;
   final List<MessageContent> mediaSuggestions;
+  final String? nextCursor;
+  final bool hasMoreSearchResults;
+  final bool isSearchLoading;
+  final String activeSearchQuery;
+  final String activeSearchScope;
 
   HomeState({
     this.searchResults = const [],
@@ -24,6 +29,11 @@ class HomeState {
     this.usersGlobalSearchResults = const [],
     this.channelsGlobalSearchResults = const [],
     this.mediaSuggestions = const [],
+    this.nextCursor,
+    this.hasMoreSearchResults = false,
+    this.isSearchLoading = false,
+    this.activeSearchQuery = '',
+    this.activeSearchScope = 'all',
   });
 
   HomeState copyWith({
@@ -36,6 +46,11 @@ class HomeState {
     List<UserModel>? usersGlobalSearchResults,
     List<ChatModel>? channelsGlobalSearchResults,
     List<MessageContent>? mediaSuggestions,
+    String? nextCursor,
+    bool? hasMoreSearchResults,
+    bool? isSearchLoading,
+    String? activeSearchQuery,
+    String? activeSearchScope,
   }) {
     return HomeState(
       searchResults: searchResults ?? this.searchResults,
@@ -55,6 +70,11 @@ class HomeState {
       channelsGlobalSearchResults:
           channelsGlobalSearchResults ?? this.channelsGlobalSearchResults,
       mediaSuggestions: mediaSuggestions ?? this.mediaSuggestions,
+      nextCursor: nextCursor ?? this.nextCursor,
+      hasMoreSearchResults: hasMoreSearchResults ?? this.hasMoreSearchResults,
+      isSearchLoading: isSearchLoading ?? this.isSearchLoading,
+      activeSearchQuery: activeSearchQuery ?? this.activeSearchQuery,
+      activeSearchScope: activeSearchScope ?? this.activeSearchScope,
     );
   }
 }
