@@ -395,7 +395,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       return;
     }
     final cursor = chatModel.nextPage;
-    if (cursor == null || cursor.isEmpty || cursor == _blockedHistoryCursor) return;
+    if (cursor == null || cursor.isEmpty) return;
     final position = _scrollController.position;
     if (!position.hasContentDimensions) return;
 
@@ -406,9 +406,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     if (distanceToOlderEdge > 900) {
       // A stalled cursor may be retried after the user leaves the edge and
       // later scrolls back to it, without creating an automatic request loop.
-      _blockedHistoryCursor = null;
+      if (_blockedHistoryCursor == cursor) _blockedHistoryCursor = null;
       return;
     }
+    if (cursor == _blockedHistoryCursor) return;
     unawaited(_loadOlderMessagesAutomatically());
   }
 
