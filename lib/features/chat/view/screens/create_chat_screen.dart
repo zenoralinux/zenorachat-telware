@@ -437,7 +437,12 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
           displayMessage: message,
           sentByUser: message.senderId == ref.read(userProvider)!.id,
           senderID: message.senderId,
-          onChatSelected: (_) {},
+          onChatSelected: (selectedChat) {
+            context.pushReplacement(Routes.chatScreen, extra: [
+              selectedChat,
+              widget.forwardedMessages,
+            ]);
+          },
           highlights: shiftHighlights(
             message.messageContentType.content,
             kmp(
