@@ -3,6 +3,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
+import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
+import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/home/models/home_state.dart';
 import 'package:telware_cross_platform/features/home/repository/home_local_repository.dart';
 import 'package:telware_cross_platform/features/home/repository/home_remote_repository.dart';
@@ -15,6 +17,55 @@ class HomeViewModel extends _$HomeViewModel {
 
   @override
   HomeState build() => HomeState();
+
+  List<UserModel> _mergeSearchUserPresence(
+    List<UserModel> incoming,
+    Map<String, UserModel> cachedUsers,
+  ) {
+    return incoming.map((user) {
+      final id = user.id?.trim() ?? '';
+      final cached = cachedUsers[id];
+      if (id.isEmpty || cached == null) return user;
+      return user.copyWith(
+        status: cached.status,
+        photo: user.photo ?? cached.photo,
+        photoBytes: user.photoBytes ?? cached.photoBytes,
+      );
+    }).toList(growable: false);
+  }
+
+  List<ChatModel> _mergeSearchChatPresence(
+    List<ChatModel> incoming,
+    List<ChatModel> cachedChats,
+  ) {
+    final byId = <String, ChatModel>{
+      for (final chat in cachedChats)
+        if (chat.id != null && chat.id!.isNotEmpty) chat.id!: chat,
+    };
+    return incoming.map((chat) {
+      final id = chat.id ?? '';
+      final cached = byId[id];
+      if (id.isEmpty || cached == null) return chat;
+      final isPrivate = chat.type == ChatType.private;
+      final isGroup = chat.type == ChatType.group;
+      return chat.copyWith(
+        userIds: cached.userIds.isNotEmpty ? cached.userIds : chat.userIds,
+        isOnline: isPrivate ? cached.isOnline : chat.isOnline,
+        presenceVisible: isPrivate ? cached.presenceVisible : chat.presenceVisible,
+        lastSeenAt: isPrivate ? cached.lastSeenAt : chat.lastSeenAt,
+        lastSeenUnix: isPrivate ? cached.lastSeenUnix : chat.lastSeenUnix,
+        onlineRemainingSeconds:
+            isPrivate ? cached.onlineRemainingSeconds : chat.onlineRemainingSeconds,
+        otherLastReadId: isPrivate ? cached.otherLastReadId : chat.otherLastReadId,
+        onlineMemberCount: isGroup
+            ? cached.onlineMemberCount
+            : chat.onlineMemberCount,
+        memberCount: cached.memberCount > chat.memberCount
+            ? cached.memberCount
+            : chat.memberCount,
+      );
+    }).toList(growable: false);
+  }
 
   /// Merge the local cache with the authenticated Zenora global index.
   /// A monotonically increasing request id prevents stale responses from
@@ -43,6 +94,26 @@ class HomeViewModel extends _$HomeViewModel {
         isGlobalSearch,
       );
       if (requestId != _searchRequestSequence) return;
+
+      final chatNotifier = ref.read(chatsViewModelProvider.notifier);
+      final cachedChats = ref.read(chatsViewModelProvider);
+      final cachedUsers = chatNotifier.getOtherUsers();
+      final searchResults = _mergeSearchChatPresence(
+        result.searchResults,
+        cachedChats,
+      );
+      final groupsGlobalSearchResults = _mergeSearchChatPresence(
+        result.groupsGlobalSearchResults,
+        cachedChats,
+      );
+      final usersGlobalSearchResults = _mergeSearchUserPresence(
+        result.usersGlobalSearchResults,
+        cachedUsers,
+      );
+      final channelsGlobalSearchResults = _mergeSearchChatPresence(
+        result.channelsGlobalSearchResults,
+        cachedChats,
+      );
 
       var localChats = <ChatModel>[];
       var localMessages = <MessageModel>[];
@@ -82,10 +153,10 @@ class HomeViewModel extends _$HomeViewModel {
         localSearchResultsMessages: localMessages,
         localSearchResultsChatTitleMatches: localTitleMatches,
         localSearchResultsChatMessagesMatches: localMessageMatches,
-        searchResults: result.searchResults,
-        groupsGlobalSearchResults: result.groupsGlobalSearchResults,
-        usersGlobalSearchResults: result.usersGlobalSearchResults,
-        channelsGlobalSearchResults: result.channelsGlobalSearchResults,
+        searchResults: searchResults,
+        groupsGlobalSearchResults: groupsGlobalSearchResults,
+        usersGlobalSearchResults: usersGlobalSearchResults,
+        channelsGlobalSearchResults: channelsGlobalSearchResults,
         nextCursor: result.nextCursor,
         hasMoreSearchResults: result.hasMore,
         isSearchLoading: false,
@@ -178,24 +249,36 @@ class HomeViewModel extends _$HomeViewModel {
         return;
       }
 
+      final chatNotifier = ref.read(chatsViewModelProvider.notifier);
+      final cachedChats = ref.read(chatsViewModelProvider);
+      final cachedUsers = chatNotifier.getOtherUsers();
+      final nextSearchResults =
+          _mergeSearchChatPresence(result.searchResults, cachedChats);
+      final nextGroupResults =
+          _mergeSearchChatPresence(result.groupsGlobalSearchResults, cachedChats);
+      final nextUserResults =
+          _mergeSearchUserPresence(result.usersGlobalSearchResults, cachedUsers);
+      final nextChannelResults =
+          _mergeSearchChatPresence(result.channelsGlobalSearchResults, cachedChats);
+
       // A broken or stale cursor must not let an infinite-scroll listener
       // request the same page forever.
       final cursorAdvanced = result.nextCursor != null &&
           result.nextCursor!.isNotEmpty &&
           result.nextCursor != cursor;
       state = state.copyWith(
-        searchResults: _mergeUniqueChats(current.searchResults, result.searchResults),
+        searchResults: _mergeUniqueChats(current.searchResults, nextSearchResults),
         groupsGlobalSearchResults: _mergeUniqueChats(
           current.groupsGlobalSearchResults,
-          result.groupsGlobalSearchResults,
+          nextGroupResults,
         ),
         usersGlobalSearchResults: _mergeUniqueUsers(
           current.usersGlobalSearchResults,
-          result.usersGlobalSearchResults,
+          nextUserResults,
         ),
         channelsGlobalSearchResults: _mergeUniqueChats(
           current.channelsGlobalSearchResults,
-          result.channelsGlobalSearchResults,
+          nextChannelResults,
         ),
         nextCursor: result.nextCursor,
         hasMoreSearchResults: result.hasMore && cursorAdvanced,
