@@ -176,10 +176,13 @@ class HomeRemoteRepository {
       }
       final result = _map(payload['results']);
       final pagination = _map(payload['pagination']);
-      for (final item in (result['users'] is List ? result['users'] as List : const [])) {
-        users.add(_user(_map(item)));
+      if (cursor == null) {
+        for (final item in (result['users'] is List ? result['users'] as List : const [])) {
+          users.add(_user(_map(item)));
+        }
       }
-      for (final item in (result['rooms'] is List ? result['rooms'] as List : const [])) {
+      if (cursor == null) {
+        for (final item in (result['rooms'] is List ? result['rooms'] as List : const [])) {
         final row = _map(item);
         final room = _room(row);
         if (room.type == ChatType.channel) {
@@ -188,7 +191,8 @@ class HomeRemoteRepository {
           groups.add(room);
         }
       }
-      for (final item in (result['chats'] is List ? result['chats'] as List : const [])) {
+      if (cursor == null) {
+        for (final item in (result['chats'] is List ? result['chats'] as List : const [])) {
         final row = _map(item);
         messages.add(ChatModel(
           id: _string(row['chat_id'] ?? row['id']),
@@ -200,6 +204,7 @@ class HomeRemoteRepository {
               ? null
               : _api.resolvePublicUrl(row['avatar_path']),
         ));
+        }
       }
       for (final item in (result['messages'] is List ? result['messages'] as List : const [])) {
         final row = _map(item);
