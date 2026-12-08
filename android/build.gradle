@@ -1,6 +1,10 @@
 allprojects {
     repositories {
         google()
+        // Keep Maven Central as a fallback, but avoid its CI HTTP 429 responses.
+        maven {
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+        }
         mavenCentral()
     }
 }
