@@ -122,6 +122,9 @@ class HomeRemoteRepository {
     if (filter == 'file' || filter == 'files') return 'files';
     if (filter == 'music') return 'music';
     if (filter == 'voice') return 'voice';
+    if (searchSpace.contains('chats') &&
+        searchSpace.contains('channels') &&
+        searchSpace.contains('groups')) return 'all';
     if (searchSpace.contains('channels') || searchSpace.contains('groups')) {
       return 'rooms';
     }
