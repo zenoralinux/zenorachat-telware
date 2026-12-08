@@ -1296,7 +1296,11 @@ class ChattingController {
 
 
   Future<List<UserModel>> fetchRoomParticipants({required String chatId}) async {
-    final users = await _remoteRepository.loadRoomParticipants(chatId: chatId);
+    final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+    final users = await _remoteRepository.loadRoomParticipants(
+      chatId: chatId,
+      includePresence: chat?.type == ChatType.group,
+    );
     final notifier = _ref.read(chatsViewModelProvider.notifier);
     final merged = <String, UserModel>{
       ...notifier.getOtherUsers(),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -216,13 +217,25 @@ class MessageTileWidget extends ConsumerWidget {
                                   DateTime.fromMillisecondsSinceEpoch(readUnix * 1000).toLocal(),
                                 )
                               : '';
+                          final avatarFuture = avatarUrl.isEmpty
+                              ? Future<Uint8List?>.value(null)
+                              : ZenoraApiClient.instance.downloadProtectedBytes(avatarUrl);
                           return ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor: Palette.primary,
-                              backgroundImage: avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
-                              child: avatarUrl.isEmpty
-                                  ? Text(name.isNotEmpty ? name.substring(0, 1).toUpperCase() : '?')
-                                  : null,
+                            leading: FutureBuilder<Uint8List?>(
+                              future: avatarFuture,
+                              builder: (context, avatarSnapshot) {
+                                final bytes = avatarSnapshot.data;
+                                return CircleAvatar(
+                                  backgroundColor: Palette.primary,
+                                  backgroundImage:
+                                      bytes != null ? MemoryImage(bytes) : null,
+                                  child: bytes == null
+                                      ? Text(name.isNotEmpty
+                                          ? name.substring(0, 1).toUpperCase()
+                                          : '?')
+                                      : null,
+                                );
+                              },
                             ),
                             title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
                             trailing: Text(

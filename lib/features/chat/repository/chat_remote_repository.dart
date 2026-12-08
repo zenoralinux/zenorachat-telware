@@ -284,7 +284,10 @@ class ChatRemoteRepository {
     return 'last seen a long time ago';
   }
 
-  Future<List<UserModel>> loadRoomParticipants({required String chatId}) async {
+  Future<List<UserModel>> loadRoomParticipants({
+    required String chatId,
+    bool includePresence = true,
+  }) async {
     final roomId = int.tryParse(chatId);
     if (roomId == null || roomId <= 0) {
       throw const ZenoraApiException('Invalid Zenora conversation identifier.', 422);
@@ -297,7 +300,9 @@ class ChatRemoteRepository {
       final row = _asMap(value);
       final userId = (row['id'] ?? '').toString();
       if (userId.isEmpty || userId == '0') continue;
-      final online = _asBool(row['is_online']) && presenceEnabled;
+      final online = includePresence &&
+          _asBool(row['is_online']) &&
+          presenceEnabled;
       users.add(_zenoraUser(
         id: userId,
         username: (row['username'] ?? '').toString(),
@@ -307,8 +312,8 @@ class ChatRemoteRepository {
         status: _presenceStatus(
           lastSeenAt: row['last_seen_at'],
           isOnline: online,
-          presenceVisible: presenceEnabled,
-          presenceEnabled: presenceEnabled,
+          presenceVisible: presenceEnabled && includePresence,
+          presenceEnabled: presenceEnabled && includePresence,
         ),
         client: client,
       ));
