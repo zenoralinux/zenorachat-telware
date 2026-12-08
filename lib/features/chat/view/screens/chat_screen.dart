@@ -346,7 +346,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       await WidgetsBinding.instance.endOfFrame;
       if (mounted && _scrollController.hasClients && pixels != null) {
         final position = _scrollController.position;
-        _scrollController.jumpTo(pixels.clamp(0.0, position.maxScrollExtent));
+        _scrollController.jumpTo(pixels.clamp(0.0, position.maxScrollExtent).toDouble());
       }
     } catch (error) {
       debugPrint('Zenora chat scroll restore deferred: $error');
