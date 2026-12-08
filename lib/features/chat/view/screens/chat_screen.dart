@@ -85,6 +85,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   bool _autoHistoryLoadInProgress = false;
   bool _historyCheckScheduled = false;
   String? _blockedHistoryCursor;
+  String? _blockedNewerHistoryCursor;
   bool _typingStateSent = false;
   bool _typingStatusRequestInFlight = false;
   List<String> _activeTypingNames = <String>[];
@@ -410,7 +411,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     _historyCheckScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _historyCheckScheduled = false;
-      if (mounted) _maybeLoadOlderNearHistoryEdge();
+      if (mounted) {
+        _maybeLoadOlderNearHistoryEdge();
+        _maybeLoadNewerNearHistoryEdge();
+      }
     });
   }
 
@@ -438,6 +442,77 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     }
     if (cursor == _blockedHistoryCursor) return;
     unawaited(_loadOlderMessagesAutomatically());
+  }
+
+
+  void _maybeLoadNewerNearHistoryEdge() {
+    if (!mounted || _autoHistoryLoadInProgress || !_scrollController.hasClients) {
+      return;
+    }
+    final roomId = chatModel.id ?? widget.chatId;
+    if (roomId.isEmpty) return;
+    final controller = ref.read(chattingControllerProvider);
+    if (!controller.hasMoreNewerHistory(roomId)) return;
+    final cursor = controller.newerHistoryCursor(roomId);
+    if (cursor == null || cursor <= 0) return;
+
+    final position = _scrollController.position;
+    if (!position.hasContentDimensions) return;
+
+    // reverse:true places the newest edge at extentBefore == 0.
+    final distanceToNewerEdge = position.extentBefore;
+    if (distanceToNewerEdge > 900) {
+      if (_blockedNewerHistoryCursor == cursor.toString()) {
+        _blockedNewerHistoryCursor = null;
+      }
+      return;
+    }
+    if (_blockedNewerHistoryCursor == cursor.toString()) return;
+    unawaited(_loadNewerMessagesAutomatically());
+  }
+
+  Future<void> _loadNewerMessagesAutomatically() async {
+    if (!mounted || _autoHistoryLoadInProgress) return;
+    final roomId = chatModel.id ?? widget.chatId;
+    if (roomId.isEmpty) return;
+
+    final controller = ref.read(chattingControllerProvider);
+    final cursorBefore = controller.newerHistoryCursor(roomId);
+    if (!controller.hasMoreNewerHistory(roomId) ||
+        cursorBefore == null ||
+        cursorBefore <= 0 ||
+        _blockedNewerHistoryCursor == cursorBefore.toString()) {
+      return;
+    }
+
+    _autoHistoryLoadInProgress = true;
+    var retryScheduled = false;
+    try {
+      final loaded = await controller.loadNewerHistory(
+        chatId: roomId,
+        count: 60,
+      );
+      if (!mounted) return;
+      if (!loaded) {
+        retryScheduled = true;
+        _historyRetryTimer?.cancel();
+        _historyRetryTimer = Timer(const Duration(seconds: 2), () {
+          if (mounted) _scheduleAutoHistoryLoadCheck();
+        });
+        return;
+      }
+
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      final cursorAfter = controller.newerHistoryCursor(roomId);
+      _blockedNewerHistoryCursor =
+          cursorAfter == null || cursorAfter <= cursorBefore
+              ? cursorBefore.toString()
+              : null;
+    } finally {
+      _autoHistoryLoadInProgress = false;
+      if (mounted && !retryScheduled) _scheduleAutoHistoryLoadCheck();
+    }
   }
 
   Future<void> _loadOlderMessagesAutomatically({bool force = false}) async {
