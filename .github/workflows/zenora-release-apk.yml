@@ -185,8 +185,9 @@ jobs:
               break
             fi
             if [[ "$attempt" -lt 3 ]]; then
-              wait_seconds=$((attempt * 30))
-              echo "Build failed; waiting ${wait_seconds}s before retrying (transient Maven/Gradle throttling is possible)."
+              # Back off longer for upstream Maven 429 rate limits.
+              wait_seconds=$((attempt * 90))
+              echo "Build failed; waiting ${wait_seconds}s before retrying after checking the configured Maven mirror."
               sleep "$wait_seconds"
             fi
           done
