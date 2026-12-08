@@ -112,6 +112,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
 
   void _onSearchTabChanged() {
     if (!_tabController.indexIsChanging && searchController.text.trim().isNotEmpty) {
+      _lastSearchQuery = '';
       _scheduleSearch(searchController.text);
     }
   }
