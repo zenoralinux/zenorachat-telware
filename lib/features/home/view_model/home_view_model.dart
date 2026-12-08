@@ -36,7 +36,7 @@ class HomeViewModel extends _$HomeViewModel {
     try {
       final result = await repository.searchRequest(
         normalizedQuery,
-        List<String>.from(searchSpace)..remove('chats'),
+        List<String>.from(searchSpace),
         filterType,
         isGlobalSearch,
       );
