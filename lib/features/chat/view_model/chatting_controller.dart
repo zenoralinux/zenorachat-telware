@@ -65,6 +65,7 @@ class ChattingController {
   bool _isFetchingRooms = false;
   Timer? _roomsRefreshTimer;
   final Set<String> _historyFetchInProgress = <String>{};
+  final Set<String> _messageSyncInProgress = <String>{};
   final Set<String> _textSendInProgress = <String>{};
   final Map<String, int> _pinMutationEventCursors = <String, int>{};
   final Set<String> _pinMutationSyncInProgress = <String>{};
@@ -639,6 +640,11 @@ class ChattingController {
     required String pageMsgId,
     int? afterMessageId,
     int? aroundMessageId,
+    bool includeEdits = false,
+    bool includeDeleted = false,
+    int? syncAfterSeconds,
+    int? fromMessageId,
+    int? toMessageId,
   }) async {
     if (pageMsgId == ChatModel.noMoreHistoryCursor) return;
     if (!_historyFetchInProgress.add(chatId)) return;
@@ -659,6 +665,11 @@ class ChattingController {
         pageMsgId: pageMsgId,
         afterMessageId: afterMessageId,
         aroundMessageId: aroundMessageId,
+        includeEdits: includeEdits,
+        includeDeleted: includeDeleted,
+        syncAfterSeconds: syncAfterSeconds,
+        fromMessageId: fromMessageId,
+        toMessageId: toMessageId,
       );
 
       if (response.appError != null) {
@@ -667,6 +678,24 @@ class ChattingController {
       }
 
       final viewModel = _ref.read(chatsViewModelProvider.notifier);
+      for (final update in response.messageUpdates) {
+        final messageId = (update['id'] ?? '').toString();
+        if (messageId.isEmpty) continue;
+        final deletedAt = (update['deleted_at'] ?? '').toString().trim();
+        if (deletedAt.isNotEmpty) {
+          viewModel.removeZenoraMessageById(chatId, messageId);
+          continue;
+        }
+        final editedAt = (update['edited_at'] ?? '').toString().trim();
+        if (editedAt.isNotEmpty) {
+          viewModel.applyRemoteTextEdit(
+            chatId: chatId,
+            messageId: messageId,
+            text: (update['body'] ?? '').toString(),
+            editVersion: int.tryParse((update['edit_version'] ?? '').toString()) ?? 0,
+          );
+        }
+      }
       if (response.users.isNotEmpty) {
         final mergedUsers = <String, UserModel>{
           ...viewModel.getOtherUsers(),
@@ -716,7 +745,8 @@ class ChattingController {
 
       // Mark the active room read up to the latest known room message,
       // including a latest media item not present in the basic_text response.
-      if (aroundMessageId == null &&
+      if (chat.type != ChatType.group &&
+          aroundMessageId == null &&
           (afterMessageId != null || pageMsgId.trim().isEmpty)) {
         var newestMessageId = chat.lastMessageId;
         for (final message in response.messages) {
@@ -740,34 +770,58 @@ class ChattingController {
         _ref.read(chatsViewModelProvider),
         _ref.read(userProvider)!.id!,
       );
+      if (afterMessageId != null && syncAfterSeconds != null) {
+        final watermark =
+            DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000 - 5;
+        await ZenoraApiClient.instance.saveMessageSyncWatermark(chatId, watermark);
+      }
     } finally {
       _historyFetchInProgress.remove(chatId);
     }
   }
 
-  /// Pulls only messages newer than the greatest known server ID in the
-  /// open conversation. The endpoint returns ascending message IDs.
+  /// Incremental room synchronization. A per-room single-flight lock keeps
+  /// timer, resume and manual refresh requests from racing their cursors.
   Future<void> syncNewMessages({required String chatId}) async {
-    if (USE_MOCK_DATA) return;
-    final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
-    if (chat == null) return;
-
-    var newestKnownId = _lastSyncedMessageIds[chatId] ?? chat.lastMessageId;
-    if (!_lastSyncedMessageIds.containsKey(chatId)) {
+    if (USE_MOCK_DATA || !_messageSyncInProgress.add(chatId)) return;
+    try {
+      final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+      if (chat == null) return;
+      var newestKnownId = _lastSyncedMessageIds[chatId] ?? chat.lastMessageId;
+      if (!_lastSyncedMessageIds.containsKey(chatId)) {
+        for (final message in chat.messages) {
+          final id = int.tryParse(message.id ?? '') ?? 0;
+          if (id > newestKnownId) newestKnownId = id;
+        }
+        _lastSyncedMessageIds[chatId] = newestKnownId;
+      }
+      var oldestKnownId = newestKnownId;
       for (final message in chat.messages) {
         final id = int.tryParse(message.id ?? '') ?? 0;
-        if (id > newestKnownId) newestKnownId = id;
+        if (id > 0 && (oldestKnownId == 0 || id < oldestKnownId)) {
+          oldestKnownId = id;
+        }
       }
-      _lastSyncedMessageIds[chatId] = newestKnownId;
+      final storedWatermark =
+          await ZenoraApiClient.instance.loadMessageSyncWatermark(chatId);
+      final syncAfter = storedWatermark > 0
+          ? storedWatermark
+          : DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000 - 86400;
+      await loadOldMsgs(
+        chatId: chatId,
+        count: 80,
+        pageMsgId: '',
+        afterMessageId: newestKnownId,
+        includeEdits: true,
+        includeDeleted: true,
+        syncAfterSeconds: syncAfter,
+        fromMessageId: oldestKnownId > 0 ? oldestKnownId : null,
+        toMessageId: newestKnownId > 0 ? newestKnownId : null,
+      );
+      await syncMessageMutationEvents(chatId);
+    } finally {
+      _messageSyncInProgress.remove(chatId);
     }
-
-    await loadOldMsgs(
-      chatId: chatId,
-      count: 50,
-      pageMsgId: '',
-      afterMessageId: newestKnownId,
-    );
-    await syncMessageMutationEvents(chatId);
   }
 
   /// Send a text message.
@@ -1048,34 +1102,119 @@ class ChattingController {
     return removed;
   }
 
-  /// Processes cross-client mutation events using the server cursor. Re-fetching
-  /// the pin list after a pin event makes Web and Android converge on the same
-  /// list without interpreting event replay as a state toggle.
+  Future<void> updateTypingState({
+    required String chatId,
+    required bool isTyping,
+  }) async {
+    final roomId = int.tryParse(chatId);
+    if (roomId == null || roomId <= 0) return;
+    await ZenoraApiClient.instance.updateTypingState(
+      roomId: roomId,
+      isTyping: isTyping,
+    );
+  }
+
+  Future<Map<String, dynamic>> fetchTypingStatus({
+    required String chatId,
+  }) async {
+    final roomId = int.tryParse(chatId);
+    if (roomId == null || roomId <= 0) {
+      throw const ZenoraApiException(
+        'Invalid Zenora conversation identifier.',
+        422,
+      );
+    }
+    return ZenoraApiClient.instance.fetchTypingStatus(roomId: roomId);
+  }
+
+  Future<bool> markVisibleMessagesRead({
+    required String chatId,
+    required int visibleFromId,
+    required int visibleToId,
+  }) async {
+    final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+    if (chat == null ||
+        chat.type != ChatType.group ||
+        visibleFromId <= 0 ||
+        visibleToId < visibleFromId) {
+      return false;
+    }
+    final result = await _remoteRepository.markRoomRead(
+      chatId: chatId,
+      lastReadId: visibleToId,
+      visibleFromId: visibleFromId,
+      visibleToId: visibleToId,
+    );
+    if (result.appError != null) {
+      debugPrint('Zenora visible read receipt failed: ${result.appError}');
+      return false;
+    }
+    _ref.read(chatsViewModelProvider.notifier).setRoomReadState(chatId, visibleToId);
+    await _persistCurrentZenoraChats();
+    return true;
+  }
+
+  /// Applies the same room-scoped mutation log as the web client. The event
+  /// cursor is persisted so a process restart cannot lose pending changes.
   Future<void> syncMessageMutationEvents(String chatId) async {
     if (USE_MOCK_DATA || !_pinMutationSyncInProgress.add(chatId)) return;
     try {
-      final afterId = _pinMutationEventCursors[chatId] ?? 0;
+      final client = ZenoraApiClient.instance;
+      final afterId = await client.loadMutationEventCursor(chatId);
       final payload = await _remoteRepository.fetchMessageMutationEvents(
         chatId: chatId,
         afterEventId: afterId,
         limit: 50,
       );
       final events = payload['events'] as List<dynamic>;
-      final nextCursor = int.tryParse((payload['next_after_event_id'] ?? afterId).toString()) ?? afterId;
-      _pinMutationEventCursors[chatId] = nextCursor;
-      final hasPinChanges = events.any((value) {
-        if (value is! Map) return false;
-        final type = (value['event_type'] ?? '').toString();
-        return type == 'message.pinned' ||
-            type == 'message.unpinned' ||
-            type == 'message.pinned_for_me' ||
-            type == 'message.unpinned_for_me';
-      });
-      if (hasPinChanges) {
-        await loadPinnedMessages(chatId);
+      final viewModel = _ref.read(chatsViewModelProvider.notifier);
+      var hasPinChanges = false;
+      var changedMessages = false;
+      for (final value in events) {
+        if (value is! Map) continue;
+        final event = value.map((key, item) => MapEntry(key.toString(), item));
+        final eventType = (event['event_type'] ?? '').toString();
+        final messageId = (event['message_id'] ?? '').toString();
+        final rawPayload = event['payload'];
+        final eventPayload = rawPayload is Map
+            ? rawPayload.map((key, item) => MapEntry(key.toString(), item))
+            : <String, dynamic>{};
+        if (messageId.isNotEmpty && eventType == 'message.edited') {
+          final text = eventPayload['text'];
+          if (text is String) {
+            viewModel.applyRemoteTextEdit(
+              chatId: chatId,
+              messageId: messageId,
+              text: text,
+              editVersion: int.tryParse((eventPayload['edit_version'] ?? '').toString()) ?? 0,
+            );
+            changedMessages = true;
+          }
+        } else if (messageId.isNotEmpty &&
+            (eventType == 'message.deleted_for_me' ||
+                eventType == 'message.deleted_for_all')) {
+          viewModel.removeZenoraMessageById(chatId, messageId);
+          changedMessages = true;
+          hasPinChanges = true;
+        } else if (eventType == 'message.pinned' ||
+            eventType == 'message.unpinned' ||
+            eventType == 'message.pinned_for_me' ||
+            eventType == 'message.unpinned_for_me') {
+          hasPinChanges = true;
+        }
       }
+      final nextCursor = int.tryParse(
+            (payload['next_after_event_id'] ?? afterId).toString(),
+          ) ??
+          afterId;
+      if (nextCursor > afterId) {
+        await client.saveMutationEventCursor(chatId, nextCursor);
+        _pinMutationEventCursors[chatId] = nextCursor;
+      }
+      if (hasPinChanges) await loadPinnedMessages(chatId);
+      if (changedMessages) await _persistCurrentZenoraChats();
     } catch (error) {
-      debugPrint('Zenora pin event sync deferred for $chatId: $error');
+      debugPrint('Zenora mutation event sync deferred for $chatId: $error');
     } finally {
       _pinMutationSyncInProgress.remove(chatId);
     }
