@@ -87,6 +87,7 @@ class MessageTileWidget extends ConsumerWidget {
     BuildContext context, {
     required int roomId,
     required int messageId,
+    required int readByCount,
   }) async {
     if (roomId <= 0 || messageId <= 0) return;
     final future = ZenoraApiClient.instance.fetchGroupMessageReaders(
@@ -132,9 +133,12 @@ class MessageTileWidget extends ConsumerWidget {
               }
               final payload = snapshot.data!;
               final rawCount = payload['reader_count'];
-              final count = rawCount is num
+              final serverCount = rawCount is num
                   ? rawCount.toInt()
                   : int.tryParse(rawCount?.toString() ?? '') ?? 0;
+              // The server's durable tick count survives the seven-day
+              // reader-detail retention window and large-group restrictions.
+              final count = readByCount > serverCount ? readByCount : serverCount;
               if (payload['readers_available'] == false) {
                 return Padding(
                   padding: const EdgeInsets.all(22),
@@ -416,7 +420,8 @@ class MessageTileWidget extends ConsumerWidget {
                     showGroupReaders: chat?.type == ChatType.group &&
                         isSentByMe &&
                         (int.tryParse(messageModel.id ?? '') ?? 0) > 0 &&
-                        messageModel.readByCount > 0,
+                        (messageModel.readByCount > 0 ||
+                            messageModel.isReadBySomeone),
                     readByCount: messageModel.readByCount,
                     onViewReaders: () {
                       overlayEntry.remove();
@@ -424,6 +429,7 @@ class MessageTileWidget extends ConsumerWidget {
                         context,
                         roomId: int.tryParse(chatId) ?? 0,
                         messageId: int.tryParse(messageModel.id ?? '') ?? 0,
+                        readByCount: messageModel.readByCount,
                       ));
                     },
                   ),
