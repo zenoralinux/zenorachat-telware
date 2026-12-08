@@ -176,12 +176,12 @@ class HomeRemoteRepository {
       }
       final result = _map(payload['results']);
       final pagination = _map(payload['pagination']);
-      if (cursor == null) {
+      if (cursor == null || scope == 'people') {
         for (final item in (result['users'] is List ? result['users'] as List : const [])) {
           users.add(_user(_map(item)));
         }
       }
-      if (cursor == null) {
+      if (cursor == null || scope == 'rooms') {
         for (final item in (result['rooms'] is List ? result['rooms'] as List : const [])) {
         final row = _map(item);
         final room = _room(row);
@@ -192,7 +192,7 @@ class HomeRemoteRepository {
         }
         }
       }
-      if (cursor == null) {
+      if (cursor == null || scope == 'chats') {
         for (final item in (result['chats'] is List ? result['chats'] as List : const [])) {
         final row = _map(item);
         messages.add(ChatModel(

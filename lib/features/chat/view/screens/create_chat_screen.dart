@@ -92,13 +92,6 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     fullUserChats = <Map<String, dynamic>>[
       {"options": <Map<String, dynamic>>[]}
     ];
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (isAdmin) {
-        setState(() {
-          _usersFuture = ref.read(userViewModelProvider.notifier).fetchUsers();
-        });
-      }
-    });
   }
 
   @override
@@ -287,15 +280,6 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                       style: const TextStyle(color: Colors.red),
                     ),
                   );
-                } else if ((!snapshot.hasData || snapshot.data!.isEmpty) &&
-                    isAdmin) {
-                  return const Center(
-                    child: LottieViewer(
-                      path: 'assets/json/utyan_empty.json',
-                      width: 100,
-                      height: 100,
-                    ),
-                  );
                 } else {
                   if (!_isUserContentSet) {
                     userChats = isAdmin
@@ -307,7 +291,14 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                     controller: _tabController,
                     children: List.generate(tabsLength, (index) {
                       if (index == 0 && isAdmin) {
-                        if (userChats[0]["options"].isEmpty) {
+                        final searchState = ref.watch(homeViewModelProvider);
+                        if (searchState.isSearchLoading &&
+                            usersGlobalSearchResults.isEmpty) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        }
+                        if (usersGlobalSearchResults.isEmpty) {
                           return const Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.center,
@@ -328,7 +319,13 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                           );
                         }
                         return SingleChildScrollView(
-                          child: UserChats(chatSections: userChats),
+                          child: UserChats(
+                            chatSections: _generateUsersList(
+                              usersGlobalSearchResults,
+                              true,
+                              adminActions: true,
+                            ),
+                          ),
                         );
                       } else {
                         if (groupsGlobalSearchResults.isEmpty &&
@@ -520,10 +517,11 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
 
   List<Map<String, dynamic>> _generateUsersList(
     List<UserModel> users,
-    bool isRemote,
-  ) {
+    bool isRemote, {
+    bool adminActions = false,
+  }) {
     UserModel myUser = ref.read(userProvider)!;
-    final onTap = (isAdmin && !isRemote)
+    final onTap = (isAdmin && (!isRemote || adminActions))
         ? (UserModel user) => changeUserAccountStatusDialog(
               user.email,
               user.accountStatus,
@@ -581,7 +579,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     List<String> allSearchSpace = ['channels', 'groups', 'chats'];
     switch (currentTabIndex) {
       case 0:
-        filterUserChats(query);
+        _getSearchResults(query, ['people'], 'text', true);
         break;
       case 1:
         _getSearchResults(query, allSearchSpace, 'text', true);
