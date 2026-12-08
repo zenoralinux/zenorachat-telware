@@ -502,6 +502,11 @@ class ZenoraApiClient {
     int? beforeMessageId,
     int? afterMessageId,
     int? aroundMessageId,
+    bool includeEdits = false,
+    bool includeDeleted = false,
+    int? syncAfterSeconds,
+    int? fromMessageId,
+    int? toMessageId,
   }) async {
     if (roomId <= 0) {
       throw const ZenoraApiException('Invalid conversation identifier.', 422);
@@ -514,6 +519,13 @@ class ZenoraApiClient {
     if (cursorCount > 1 || (aroundMessageId != null && aroundMessageId <= 0)) {
       throw const ZenoraApiException('History cursors cannot be combined.', 422);
     }
+    if (syncAfterSeconds != null && syncAfterSeconds < 0) {
+      throw const ZenoraApiException('Invalid message sync watermark.', 422);
+    }
+    if ((fromMessageId != null && fromMessageId < 0) ||
+        (toMessageId != null && toMessageId < 0)) {
+      throw const ZenoraApiException('Invalid message sync range.', 422);
+    }
 
     final response = await dio.get(
       'messages_fetch.php',
@@ -524,6 +536,11 @@ class ZenoraApiClient {
         if (beforeMessageId != null) 'cursor': beforeMessageId,
         if (afterMessageId != null) 'after_id': afterMessageId,
         if (aroundMessageId != null) 'around_id': aroundMessageId,
+        if (includeEdits) 'include_edits': 1,
+        if (includeDeleted) 'include_deleted': 1,
+        if (syncAfterSeconds != null) 'sync_after': syncAfterSeconds,
+        if (fromMessageId != null) 'from_id': fromMessageId,
+        if (toMessageId != null) 'to_id': toMessageId,
       },
     );
     final payload = _asStringMap(response.data);
@@ -1570,9 +1587,18 @@ class ZenoraApiClient {
   Future<Map<String, dynamic>> markRoomRead({
     required int roomId,
     required int lastReadId,
+    int? visibleFromId,
+    int? visibleToId,
   }) async {
     if (roomId <= 0 || lastReadId < 0) {
       throw const ZenoraApiException('Invalid read cursor.', 422);
+    }
+    if ((visibleFromId == null) != (visibleToId == null) ||
+        (visibleFromId != null &&
+            (visibleFromId <= 0 ||
+                visibleToId! < visibleFromId ||
+                visibleToId != lastReadId))) {
+      throw const ZenoraApiException('Invalid visible read range.', 422);
     }
     final csrf = await _getSavedCsrf();
     if (csrf.isEmpty) {
@@ -1580,7 +1606,12 @@ class ZenoraApiClient {
     }
     final response = await dio.post(
       'room_read.php',
-      data: FormData.fromMap({'room_id': roomId, 'last_read_id': lastReadId}),
+      data: FormData.fromMap(<String, dynamic>{
+        'room_id': roomId,
+        'last_read_id': lastReadId,
+        if (visibleFromId != null) 'visible_from_id': visibleFromId,
+        if (visibleToId != null) 'visible_to_id': visibleToId,
+      }),
       options: Options(
         headers: {'X-CSRF-Token': csrf},
         contentType: Headers.multipartFormDataContentType,
@@ -1747,6 +1778,86 @@ class ZenoraApiClient {
     if (payload['ok'] != true || payload['events'] is! List) {
       throw ZenoraApiException(
         (payload['error'] ?? 'MESSAGE_MUTATION_EVENTS_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+
+  /// Persistent event and status cursors let the native client resume sync
+  /// after process death without replaying the complete conversation history.
+  Future<int> loadMutationEventCursor(String roomId) async {
+    await _ensureCookiesLoaded();
+    return int.tryParse(_sessionBox.get('mutation-event-cursor:$roomId') ?? '') ?? 0;
+  }
+
+  Future<void> saveMutationEventCursor(String roomId, int cursor) async {
+    if (roomId.trim().isEmpty || cursor < 0) return;
+    await _sessionBox.put('mutation-event-cursor:$roomId', cursor.toString());
+  }
+
+  Future<int> loadMessageSyncWatermark(String roomId) async {
+    await _ensureCookiesLoaded();
+    return int.tryParse(_sessionBox.get('message-sync-watermark:$roomId') ?? '') ?? 0;
+  }
+
+  Future<void> saveMessageSyncWatermark(String roomId, int unixSeconds) async {
+    if (roomId.trim().isEmpty || unixSeconds <= 0) return;
+    await _sessionBox.put('message-sync-watermark:$roomId', unixSeconds.toString());
+  }
+
+  /// Typing uses Zenora's existing PHP endpoints, cookie session and CSRF.
+  Future<Map<String, dynamic>> updateTypingState({
+    required int roomId,
+    required bool isTyping,
+  }) async {
+    if (roomId <= 0) {
+      throw const ZenoraApiException('Invalid conversation identifier.', 422);
+    }
+    final csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) {
+      throw const ZenoraApiException(
+        'Your ZenoraChat session needs to be refreshed. Please sign in again.',
+        401,
+      );
+    }
+    final response = await dio.post(
+      'typing_update.php',
+      data: FormData.fromMap({
+        'room_id': roomId,
+        'is_typing': isTyping ? 1 : 0,
+      }),
+      options: Options(
+        headers: {'X-CSRF-Token': csrf},
+        contentType: Headers.multipartFormDataContentType,
+      ),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'TYPING_UPDATE_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  Future<Map<String, dynamic>> fetchTypingStatus({
+    required int roomId,
+  }) async {
+    if (roomId <= 0) {
+      throw const ZenoraApiException('Invalid conversation identifier.', 422);
+    }
+    final response = await dio.get(
+      'typing_status.php',
+      queryParameters: {'room_id': roomId},
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'TYPING_STATUS_FAILED').toString(),
         response.statusCode ?? 502,
       );
     }

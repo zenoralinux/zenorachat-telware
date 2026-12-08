@@ -145,6 +145,7 @@ class ChatsViewModel extends _$ChatsViewModel {
             if (localPath.isNotEmpty) nextItems.first['filePath'] = localPath;
           }
           merged[index] = message.copyWith(
+            localId: existing.localId.isNotEmpty ? existing.localId : message.localId,
             content: newContent.copyWith(
               filePath: (oldContent.filePath ?? '').trim().isNotEmpty
                   ? oldContent.filePath
@@ -153,7 +154,9 @@ class ChatsViewModel extends _$ChatsViewModel {
             ),
           );
         } else {
-          merged[index] = message;
+          merged[index] = message.copyWith(
+            localId: existing.localId.isNotEmpty ? existing.localId : message.localId,
+          );
         }
       }
     }
@@ -369,7 +372,55 @@ class ChatsViewModel extends _$ChatsViewModel {
     }
   }
 
-  void replaceMessage({
+
+  /// Applies an authoritative server edit without replacing reply/media metadata
+  /// or overwriting an edit operation that is still pending locally.
+  void applyRemoteTextEdit({
+    required String chatId,
+    required String messageId,
+    required String text,
+    required int editVersion,
+  }) {
+    final chatIndex = getChatIndex(chatId);
+    if (chatIndex < 0 || messageId.isEmpty) return;
+    final chat = state[chatIndex];
+    final messageIndex = chat.messages.indexWhere((message) => message.id == messageId);
+    if (messageIndex < 0) return;
+    final current = chat.messages[messageIndex];
+    if (current.content is! TextContent || current.editPending) return;
+    if (editVersion > 0 && editVersion <= current.editVersion) return;
+
+    final updatedMessages = List<MessageModel>.from(chat.messages);
+    updatedMessages[messageIndex] = current.copyWith(
+      content: (current.content as TextContent).copyWith(text: text),
+      isEdited: true,
+      editVersion: editVersion > 0 ? editVersion : current.editVersion + 1,
+      editPending: false,
+      clearEditOperation: true,
+    );
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(messages: updatedMessages),
+      ...state.sublist(chatIndex + 1),
+    ];
+  }
+
+  void removeZenoraMessageById(String chatId, String messageId) {
+    final chatIndex = getChatIndex(chatId);
+    if (chatIndex < 0 || messageId.isEmpty) return;
+    final chat = state[chatIndex];
+    final updatedMessages = chat.messages
+        .where((message) => message.id != messageId)
+        .toList(growable: false);
+    if (updatedMessages.length == chat.messages.length) return;
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(messages: updatedMessages),
+      ...state.sublist(chatIndex + 1),
+    ];
+  }
+
+  void replaceMessage({  void replaceMessage({
     required String chatId,
     required MessageModel message,
   }) {

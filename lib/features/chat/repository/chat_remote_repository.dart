@@ -636,6 +636,7 @@ class ChatRemoteRepository {
         AppError? appError,
         List<MessageModel> messages,
         Map<String, UserModel> users,
+        List<Map<String, dynamic>> messageUpdates,
         bool hasMoreOlder,
         String? oldestMessageId,
       })> loadOldMsgs({
@@ -645,6 +646,11 @@ class ChatRemoteRepository {
     String pageMsgId = '',
     int? afterMessageId,
     int? aroundMessageId,
+    bool includeEdits = false,
+    bool includeDeleted = false,
+    int? syncAfterSeconds,
+    int? fromMessageId,
+    int? toMessageId,
     required String encryptionKey,
     required String initializationVector,
     required ChatType chatType,
@@ -678,15 +684,25 @@ class ChatRemoteRepository {
         beforeMessageId: beforeMessageId,
         afterMessageId: afterMessageId,
         aroundMessageId: aroundMessageId,
+        includeEdits: includeEdits,
+        includeDeleted: includeDeleted,
+        syncAfterSeconds: syncAfterSeconds,
+        fromMessageId: fromMessageId,
+        toMessageId: toMessageId,
       );
       final rows = payload['messages'] as List<dynamic>;
       final senderUsers = <String, UserModel>{};
       final messages = <MessageModel>[];
+      final messageUpdates = <Map<String, dynamic>>[];
 
       for (final value in rows) {
         final row = _asMap(value);
         final messageId = _asInt(row['id']);
         if (messageId <= 0) continue;
+        if (_asBool(row['is_update_only'])) {
+          messageUpdates.add(row);
+          continue;
+        }
         final senderId = _asInt(row['user_id']);
         final senderKey = senderId.toString();
         if (senderId > 0 && senderKey != _asInt(payload['me_id']).toString()) {
@@ -901,6 +917,7 @@ class ChatRemoteRepository {
         appError: null,
         messages: messages,
         users: senderUsers,
+        messageUpdates: messageUpdates,
         hasMoreOlder: _asBool(pagination['has_older']),
         oldestMessageId: oldestId > 0 ? oldestId.toString() : null,
       );
@@ -909,6 +926,7 @@ class ChatRemoteRepository {
         appError: AppError(error.message, code: error.statusCode ?? 500),
         messages: <MessageModel>[],
         users: <String, UserModel>{},
+        messageUpdates: <Map<String, dynamic>>[],
         hasMoreOlder: false,
         oldestMessageId: null,
       );
@@ -918,6 +936,7 @@ class ChatRemoteRepository {
         appError: AppError('Failed to fetch ZenoraChat messages.', code: error.response?.statusCode ?? 500),
         messages: <MessageModel>[],
         users: <String, UserModel>{},
+        messageUpdates: <Map<String, dynamic>>[],
         hasMoreOlder: false,
         oldestMessageId: null,
       );
@@ -928,6 +947,7 @@ class ChatRemoteRepository {
         appError: AppError('Failed to fetch ZenoraChat messages.', code: 500),
         messages: <MessageModel>[],
         users: <String, UserModel>{},
+        messageUpdates: <Map<String, dynamic>>[],
         hasMoreOlder: false,
         oldestMessageId: null,
       );
@@ -1252,13 +1272,20 @@ class ChatRemoteRepository {
   Future<({AppError? appError})> markRoomRead({
     required String chatId,
     required int lastReadId,
+    int? visibleFromId,
+    int? visibleToId,
   }) async {
     try {
       final roomId = int.tryParse(chatId);
       if (roomId == null || roomId <= 0) {
         throw const ZenoraApiException('Invalid Zenora conversation identifier.', 422);
       }
-      await ZenoraApiClient.instance.markRoomRead(roomId: roomId, lastReadId: lastReadId);
+      await ZenoraApiClient.instance.markRoomRead(
+        roomId: roomId,
+        lastReadId: lastReadId,
+        visibleFromId: visibleFromId,
+        visibleToId: visibleToId,
+      );
       return (appError: null);
     } on ZenoraApiException catch (error) {
       return (appError: AppError(error.message, code: error.statusCode ?? 500));
