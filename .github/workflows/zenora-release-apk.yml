@@ -34,6 +34,7 @@ on:
       - fix/zenora-native-global-message-search-20261208
       - fix/zenora-telware-search-result-avatar-message-jump-20261208
       - fix/zenora-telware-search-navigation-bidirectional-pagination-20261208
+      - fix/zenora-telware-search-full-parity-20261209
   workflow_dispatch:
 
 permissions:

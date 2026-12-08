@@ -88,7 +88,7 @@ class HomeRemoteRepository {
 
   UserModel _user(Map<String, dynamic> row) {
     final display = _string(row['display_name'] ?? row['username'], 'User');
-    final names = display.split(RegExp(r'\\s+'));
+    final names = display.split(RegExp(r'\s+'));
     return UserModel(
       id: _string(row['id'] ?? row['user_id']),
       username: _string(row['username'], display),
