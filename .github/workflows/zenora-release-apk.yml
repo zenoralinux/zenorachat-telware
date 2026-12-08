@@ -29,6 +29,7 @@ on:
       - fix/zenora-telware-dm-pin-scope-preview-jump-20261207
       - feat/zenora-telware-native-chat-performance-sync-20261208
       - feat/zenora-telware-chat-sync-pagination-phase1-2-20261208
+      - feat/zenora-native-global-search-20261208
   workflow_dispatch:
 
 permissions:
