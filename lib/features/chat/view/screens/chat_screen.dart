@@ -193,14 +193,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     _groupReadStateTimer?.cancel();
     final chat = _currentChatModel();
     if (chat == null || chat.type != ChatType.group || roomId.isEmpty) return;
-    unawaited(
-      ref.read(chattingControllerProvider).syncGroupReadStates(chatId: roomId),
-    );
+    unawaited(_syncCurrentGroupReadStates(roomId));
     _groupReadStateTimer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (!mounted) return;
-      unawaited(
-        ref.read(chattingControllerProvider).syncGroupReadStates(chatId: roomId),
-      );
+      unawaited(_syncCurrentGroupReadStates(roomId));
     });
   }
 
@@ -345,17 +341,13 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     });
   }
 
-  Future<void> _syncVisibleReadRange() async {
-    final chat = _currentChatModel();
-    if (!mounted ||
-        chat == null ||
-        (chat.type != ChatType.group && chat.type != ChatType.private) ||
-        !_scrollController.hasClients) {
-      return;
-    }
+  List<int> _currentVisibleMessageIds(ChatModel chat) {
+    if (!_scrollController.hasClients) return const <int>[];
     final viewportObject =
         _chatMessagesListKey.currentContext?.findRenderObject();
-    if (viewportObject is! RenderBox || !viewportObject.attached) return;
+    if (viewportObject is! RenderBox || !viewportObject.attached) {
+      return const <int>[];
+    }
     final viewportRect =
         viewportObject.localToGlobal(Offset.zero) & viewportObject.size;
     final visibleIds = <int>[];
@@ -374,8 +366,32 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       final id = int.tryParse(entry.key);
       if (id != null && id > 0) visibleIds.add(id);
     }
-    if (visibleIds.isEmpty) return;
     visibleIds.sort();
+    return visibleIds;
+  }
+
+  Future<void> _syncCurrentGroupReadStates(String roomId) async {
+    if (!mounted) return;
+    final chat = _currentChatModel();
+    if (chat == null || chat.type != ChatType.group) return;
+    final visibleIds = _currentVisibleMessageIds(chat);
+    await ref.read(chattingControllerProvider).syncGroupReadStates(
+      chatId: roomId,
+      fromMessageId: visibleIds.isEmpty ? null : visibleIds.first,
+      toMessageId: visibleIds.isEmpty ? null : visibleIds.last,
+    );
+  }
+
+  Future<void> _syncVisibleReadRange() async {
+    final chat = _currentChatModel();
+    if (!mounted ||
+        chat == null ||
+        (chat.type != ChatType.group && chat.type != ChatType.private) ||
+        !_scrollController.hasClients) {
+      return;
+    }
+    final visibleIds = _currentVisibleMessageIds(chat);
+    if (visibleIds.isEmpty) return;
     final fromId = visibleIds.first;
     final toId = visibleIds.last;
     final rangeKey = '$fromId:$toId';

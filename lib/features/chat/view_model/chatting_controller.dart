@@ -1295,8 +1295,16 @@ class ChattingController {
     return users;
   }
 
-  Future<void> syncGroupReadStates({required String chatId}) async {
-    if (USE_MOCK_DATA || !_groupReadStateSyncInProgress.add(chatId)) return;
+  Future<void> syncGroupReadStates({
+    required String chatId,
+    int? fromMessageId,
+    int? toMessageId,
+  }) async {
+    if (USE_MOCK_DATA ||
+        !_groupReadStateSyncInProgress.add(chatId) ||
+        (fromMessageId == null) != (toMessageId == null)) {
+      return;
+    }
     try {
       final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
       final currentUserId = _ref.read(userProvider)?.id ?? '';
@@ -1305,21 +1313,33 @@ class ChattingController {
           roomId <= 0 || currentUserId.isEmpty) {
         return;
       }
-      final outgoingIds = chat.messages
-          .where((message) =>
-              message.senderId == currentUserId && !message.isAnnouncement)
-          .map((message) => int.tryParse(message.id ?? '') ?? 0)
-          .where((id) => id > 0)
-          .toList()
-        ..sort();
-      if (outgoingIds.isEmpty) return;
-      final boundedIds = outgoingIds.length > 200
-          ? outgoingIds.sublist(outgoingIds.length - 200)
-          : outgoingIds;
+
+      int readStateFromId;
+      int readStateToId;
+      if (fromMessageId != null && toMessageId != null) {
+        if (fromMessageId <= 0 || toMessageId < fromMessageId) return;
+        readStateFromId = fromMessageId;
+        readStateToId = toMessageId;
+      } else {
+        final outgoingIds = chat.messages
+            .where((message) =>
+                message.senderId == currentUserId && !message.isAnnouncement)
+            .map((message) => int.tryParse(message.id ?? '') ?? 0)
+            .where((id) => id > 0)
+            .toList()
+          ..sort();
+        if (outgoingIds.isEmpty) return;
+        final boundedIds = outgoingIds.length > 200
+            ? outgoingIds.sublist(outgoingIds.length - 200)
+            : outgoingIds;
+        readStateFromId = boundedIds.first;
+        readStateToId = boundedIds.last;
+      }
+
       final payload = await ZenoraApiClient.instance.fetchGroupReadStates(
         roomId: roomId,
-        fromMessageId: boundedIds.first,
-        toMessageId: boundedIds.last,
+        fromMessageId: readStateFromId,
+        toMessageId: readStateToId,
       );
       final rawStates = payload['group_read_states'];
       if (rawStates is! List) return;
