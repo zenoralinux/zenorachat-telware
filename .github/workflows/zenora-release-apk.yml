@@ -30,6 +30,7 @@ on:
       - feat/zenora-telware-native-chat-performance-sync-20261208
       - feat/zenora-telware-chat-sync-pagination-phase1-2-20261208
       - feat/zenora-native-global-search-20261208
+      - fix/zenora-native-global-search-results-20261208
   workflow_dispatch:
 
 permissions:

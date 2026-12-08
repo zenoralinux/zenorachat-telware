@@ -92,6 +92,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     fullUserChats = <Map<String, dynamic>>[
       {"options": <Map<String, dynamic>>[]}
     ];
+    userChats = fullUserChats;
   }
 
   @override
