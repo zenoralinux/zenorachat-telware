@@ -590,7 +590,8 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
           onChatSelected: _openSearchRoom,
           // Room-only hits use the supplied callback; message hits must keep
           // ChatTileWidget's exact-message jump path.
-          forceSelectionCallback: !openMatchedMessage,
+          forceSelectionCallback:
+              !openMatchedMessage || openMessageId == null,
           highlights: shiftHighlights(
             message.messageContentType.content,
             kmp(
