@@ -394,7 +394,6 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   @override
-  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
     final roomId = widget.chatModel?.id ?? widget.chatId;
