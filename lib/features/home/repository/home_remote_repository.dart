@@ -150,9 +150,14 @@ class HomeRemoteRepository {
       throw StateError('شناسهٔ کاربر برای شروع گفتگو معتبر نیست.');
     }
 
+    final csrf = await _api.getCsrfToken();
     final response = await _api.dio.post(
       'dm_open.php',
-      data: <String, dynamic>{'other_user_id': int.parse(otherUserId)},
+      data: <String, dynamic>{
+        'other_user_id': int.parse(otherUserId),
+        'csrf': csrf,
+      },
+      options: Options(headers: <String, String>{'X-CSRF-Token': csrf}),
     );
     final payload = _map(response.data);
     if (payload['ok'] != true) {

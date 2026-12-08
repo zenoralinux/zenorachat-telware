@@ -123,6 +123,25 @@ class ZenoraApiClient {
     return _sessionBox.get('csrf') ?? '';
   }
 
+  /// Returns a valid token for cookie-authenticated POST endpoints.
+  /// If the login token was not persisted, obtain it from the current PHP session.
+  Future<String> getCsrfToken() async {
+    var csrf = await _getSavedCsrf();
+    if (csrf.isNotEmpty) return csrf;
+
+    final response = await dio.get('csrf_token.php');
+    final payload = _asStringMap(response.data);
+    csrf = (payload['csrf'] ?? '').toString();
+    if (payload['ok'] != true || csrf.isEmpty) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'CSRF_TOKEN_UNAVAILABLE').toString(),
+        response.statusCode ?? 401,
+      );
+    }
+    await _saveCsrf(csrf);
+    return csrf;
+  }
+
   /// Resolve paths emitted by PHP (web-absolute or API-relative) to absolute
   /// URLs that Flutter image and media widgets can consume.
   String resolvePublicUrl(dynamic rawValue) {
