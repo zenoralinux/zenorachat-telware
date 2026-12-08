@@ -166,7 +166,9 @@ class HomeRemoteRepository {
           'q': query.trim(),
           'scope': scope,
           'limit': 20,
-          'include_senders': 1,
+          // include_senders is only for room-scoped sender directories. The
+          // Zenora API skips the message-row query when this flag is enabled,
+          // so global All/Chats/Media searches must not send it.
           if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
         },
       );
