@@ -8,6 +8,7 @@ import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
@@ -493,16 +494,23 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
         );
 
     if (isSkeleton || photo.isEmpty) return fallback();
-    return ClipOval(
-      child: Image.network(
-        photo,
-        width: avatarWidth * 2,
-        height: avatarWidth * 2,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => fallback(),
-        loadingBuilder: (context, child, progress) =>
-            progress == null ? child : fallback(),
-      ),
+    // Avatar URLs are protected by the Zenora session cookie. Use the
+    // shared authenticated downloader rather than Image.network, which does
+    // not inherit Dio's cookie jar.
+    return FutureBuilder<Uint8List?>(
+      future: ZenoraApiClient.instance.downloadAvatarBytes(photo),
+      builder: (context, snapshot) {
+        final bytes = snapshot.data;
+        if (bytes == null || bytes.isEmpty) return fallback();
+        return ClipOval(
+          child: Image.memory(
+            bytes,
+            width: avatarWidth * 2,
+            height: avatarWidth * 2,
+            fit: BoxFit.cover,
+          ),
+        );
+      },
     );
   }
 
