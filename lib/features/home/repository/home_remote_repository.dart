@@ -178,7 +178,6 @@ class HomeRemoteRepository {
       messages: <MessageModel>[],
       photo: otherUser.photo,
       isOnline: otherUser.status.toLowerCase() == 'online',
-      lastSeenAt: otherUser.lastSeenAt,
     );
   }
 
@@ -265,7 +264,9 @@ class HomeRemoteRepository {
         final avatarUrl = _api.avatarThumbnailUrl(row['avatar_path']);
         final otherUserId = _string(row['other_user_id']);
         messages.add(ChatModel(
-          id: _string(row['chat_id'] ?? row['id']),
+          // Search returns both the numeric DM room id (id) and the peer's
+          // public chat handle (chat_id). Native history requires the room id.
+          id: _string(row['id'] ?? row['chat_id']),
           title: _string(row['title'] ?? row['name'], 'Chat'),
           userIds: otherUserId.isNotEmpty && otherUserId != '0'
               ? <String>[otherUserId]
