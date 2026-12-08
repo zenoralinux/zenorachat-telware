@@ -451,6 +451,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                             ..._generateChatsList(
                               remoteSearchResults,
                               localSearchResultsChats.length,
+                              openMatchedMessage: true,
                             ),
                           ],
                         ),
