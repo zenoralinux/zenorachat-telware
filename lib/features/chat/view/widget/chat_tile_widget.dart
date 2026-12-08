@@ -35,6 +35,7 @@ class ChatTileWidget extends ConsumerStatefulWidget {
     this.isForwarding = false,
     this.openMessageId,
     this.onChatSelectedWithMessage,
+    this.forceSelectionCallback = false,
   });
 
   final ChatModel chatModel;
@@ -47,6 +48,7 @@ class ChatTileWidget extends ConsumerStatefulWidget {
   final bool isForwarding;
   final String? openMessageId;
   final Function(ChatModel, String)? onChatSelectedWithMessage;
+  final bool forceSelectionCallback;
 
   final List<MapEntry<int, int>> highlights;
   final List<MapEntry<int, int>> titleHighlights;
@@ -284,6 +286,10 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                 )
               : InkWell(
                   onTap: () {
+                    if (widget.forceSelectionCallback) {
+                      widget.onChatSelected(chatModel);
+                      return;
+                    }
                     final screenWidth = MediaQuery.of(context).size.width;
                     final targetMessageId = widget.openMessageId?.trim();
                     if (targetMessageId != null &&

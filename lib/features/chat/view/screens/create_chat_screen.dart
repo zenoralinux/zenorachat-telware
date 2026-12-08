@@ -58,15 +58,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
   Timer? _searchDebounce;
   String _lastSearchQuery = '';
   late int tabsLength;
-  late List<Tab> tabs = [
-    if (tabsLength == 7) const Tab(text: 'Users'),
-    const Tab(text: 'Chats'),
-    const Tab(text: 'Channels'),
-    const Tab(text: 'Media'),
-    const Tab(text: 'Files'),
-    const Tab(text: 'Music'),
-    const Tab(text: 'Voice'),
-  ];
+  late List<Tab> tabs;
   late bool isAdmin;
 
   Future<List<UserModel>> _usersFuture = Future.value(<UserModel>[]);
@@ -76,9 +68,10 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
   void initState() {
     super.initState();
     isAdmin = ref.read(userProvider)!.isAdmin;
-    tabsLength = isAdmin ? 7 : 6;
+    // Search has the same six tabs for every account role. People are shown
+    // inside Chats results so selecting one can start a direct conversation.
+    tabsLength = 6;
     tabs = [
-      if (tabsLength == 7) const Tab(text: 'Users'),
       const Tab(text: 'Chats'),
       const Tab(text: 'Channels'),
       const Tab(text: 'Media'),
@@ -136,15 +129,41 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     });
   }
 
-  void _createNewChat(UserModel userInfo) {
-    final myUser = ref.read(userProvider)!;
-    // Check if a chat already exists between the two users
-    final ChatModel chat = ref
-        .read(chatsViewModelProvider.notifier)
-        .getChat(myUser, userInfo, ChatType.private);
-    debugPrint('Opening Chat: $chat');
-    context.pushReplacement(Routes.chatScreen,
-        extra: [chat, widget.forwardedMessages]);
+  Future<void> _createNewChat(UserModel userInfo) async {
+    final myUser = ref.read(userProvider);
+    final currentUserId = myUser?.id ?? '';
+    final otherUserId = userInfo.id ?? '';
+    if (currentUserId.isEmpty || otherUserId.isEmpty) return;
+
+    try {
+      // dm_open.php creates the DM pair when needed and also unhides an
+      // existing conversation for this account.
+      final openedChat = await ref
+          .read(homeRemoteRepositoryProvider)
+          .openDirectChat(
+            currentUserId: currentUserId,
+            otherUser: userInfo,
+          );
+      if (!mounted) return;
+
+      final chats = ref.read(chatsViewModelProvider.notifier);
+      final cachedChat = chats.getChatById(openedChat.id ?? '');
+      final chat = cachedChat ?? openedChat;
+      if (cachedChat == null) {
+        chats.addChat(openedChat);
+      }
+
+      context.pushReplacement(
+        Routes.chatScreen,
+        extra: [chat, widget.forwardedMessages],
+      );
+    } catch (error) {
+      debugPrint('Could not open direct conversation: $error');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('شروع گفتگوی جدید ناموفق بود')),
+      );
+    }
   }
 
   Widget sectionName(String name) {
@@ -428,6 +447,28 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     );
   }
 
+  void _openSearchRoom(ChatModel selectedChat) {
+    final roomId = selectedChat.id?.trim() ?? '';
+    if (roomId.isEmpty) return;
+
+    final chats = ref.read(chatsViewModelProvider.notifier);
+    final cachedChat = chats.getChatById(roomId);
+    final targetChat = cachedChat ??
+        selectedChat.copyWith(
+          messages: List<MessageModel>.from(selectedChat.messages),
+        );
+    if (cachedChat == null) {
+      // Public groups/channels are not always in the user's room list. Add
+      // the result first so the native history controller can load its room.
+      chats.addChat(targetChat);
+    }
+
+    context.pushReplacement(
+      Routes.chatScreen,
+      extra: [targetChat, widget.forwardedMessages],
+    );
+  }
+
   void _openSearchMessage(ChatModel selectedChat, String messageId) {
     final roomId = selectedChat.id?.trim() ?? '';
     final targetMessageId = messageId.trim();
@@ -489,12 +530,8 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
               ? null
               : (selectedChat, messageId) =>
                   _openSearchMessage(selectedChat, messageId),
-          onChatSelected: (selectedChat) {
-            context.pushReplacement(Routes.chatScreen, extra: [
-              selectedChat,
-              widget.forwardedMessages,
-            ]);
-          },
+          onChatSelected: _openSearchRoom,
+          forceSelectionCallback: true,
           highlights: shiftHighlights(
             message.messageContentType.content,
             kmp(
@@ -636,34 +673,27 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
   }
 
   void filterView(String query) {
-    int currentTabIndex =
-        _tabController.index + (isAdmin ? 0 : 1); // Get the current tab index
-    List<String> allSearchSpace = ['channels', 'groups', 'chats'];
+    final currentTabIndex = _tabController.index;
+    const allSearchSpace = <String>['channels', 'groups', 'chats'];
     switch (currentTabIndex) {
       case 0:
-        _getSearchResults(query, ['people'], 'text', true);
-        break;
-      case 1:
+        // All conversations, public rooms, matching messages and people.
         _getSearchResults(query, allSearchSpace, 'text', true);
         break;
-      case 2:
-        // channels
-        _getSearchResults(query, ['channels', 'groups'], 'text', true);
+      case 1:
+        // The Channels tab only displays channels, not groups.
+        _getSearchResults(query, <String>['channels'], 'text', true);
         break;
-      case 3:
-        // media
+      case 2:
         _getSearchResults(query, allSearchSpace, 'image,video', false);
         break;
-      case 4:
-        // files
+      case 3:
         _getSearchResults(query, allSearchSpace, 'file', false);
         break;
-      case 5:
-        // music
+      case 4:
         _getSearchResults(query, allSearchSpace, 'music', false);
         break;
-      case 6:
-        // voice
+      case 5:
         _getSearchResults(query, allSearchSpace, 'voice', false);
         break;
       default:
