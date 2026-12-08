@@ -91,6 +91,14 @@ class ChatModel {
   final bool blockedMe;
   @HiveField(37)
   final bool canSendMessages;
+  @HiveField(38)
+  final int otherLastReadId;
+  @HiveField(39)
+  final bool presenceVisible;
+  @HiveField(40)
+  final int onlineRemainingSeconds;
+  @HiveField(41)
+  final int lastSeenUnix;
 
 
 
@@ -133,6 +141,10 @@ class ChatModel {
     this.blockedByMe = false,
     this.blockedMe = false,
     this.canSendMessages = true,
+    this.otherLastReadId = 0,
+    this.presenceVisible = false,
+    this.onlineRemainingSeconds = 0,
+    this.lastSeenUnix = 0,
   });
 
   Future<void> _setPhotoBytes() async {
@@ -194,7 +206,11 @@ class ChatModel {
         other.isVerified == isVerified &&
         other.blockedByMe == blockedByMe &&
         other.blockedMe == blockedMe &&
-        other.canSendMessages == canSendMessages
+        other.canSendMessages == canSendMessages &&
+        other.otherLastReadId == otherLastReadId &&
+        other.presenceVisible == presenceVisible &&
+        other.onlineRemainingSeconds == onlineRemainingSeconds &&
+        other.lastSeenUnix == lastSeenUnix
         ;
   }
 
@@ -235,7 +251,11 @@ class ChatModel {
         isVerified.hashCode ^
         blockedByMe.hashCode ^
         blockedMe.hashCode ^
-        canSendMessages.hashCode
+        canSendMessages.hashCode ^
+        otherLastReadId.hashCode ^
+        presenceVisible.hashCode ^
+        onlineRemainingSeconds.hashCode ^
+        lastSeenUnix.hashCode
         ;
   }
 
@@ -310,6 +330,10 @@ class ChatModel {
       bool? blockedByMe,
       bool? blockedMe,
       bool? canSendMessages,
+      int? otherLastReadId,
+      bool? presenceVisible,
+      int? onlineRemainingSeconds,
+      int? lastSeenUnix,
       }) {
     return ChatModel(
         title: title ?? this.title,
@@ -352,7 +376,12 @@ class ChatModel {
         isVerified: isVerified ?? this.isVerified,
         blockedByMe: blockedByMe ?? this.blockedByMe,
         blockedMe: blockedMe ?? this.blockedMe,
-        canSendMessages: canSendMessages ?? this.canSendMessages
+        canSendMessages: canSendMessages ?? this.canSendMessages,
+        otherLastReadId: otherLastReadId ?? this.otherLastReadId,
+        presenceVisible: presenceVisible ?? this.presenceVisible,
+        onlineRemainingSeconds:
+            onlineRemainingSeconds ?? this.onlineRemainingSeconds,
+        lastSeenUnix: lastSeenUnix ?? this.lastSeenUnix
         );
   }
 
@@ -394,7 +423,11 @@ class ChatModel {
       'isVerified': isVerified,
       'blockedByMe': blockedByMe,
       'blockedMe': blockedMe,
-      'canSendMessages': canSendMessages
+      'canSendMessages': canSendMessages,
+      'otherLastReadId': otherLastReadId,
+      'presenceVisible': presenceVisible,
+      'onlineRemainingSeconds': onlineRemainingSeconds,
+      'lastSeenUnix': lastSeenUnix
     };
   }
 

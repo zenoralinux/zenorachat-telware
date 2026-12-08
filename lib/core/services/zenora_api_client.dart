@@ -1665,6 +1665,82 @@ class ZenoraApiClient {
   }
 
 
+
+  Future<Map<String, dynamic>> fetchParticipants({required int roomId}) async {
+    if (roomId <= 0) {
+      throw const ZenoraApiException('Invalid conversation identifier.', 422);
+    }
+    await _ensureCookiesLoaded();
+    final response = await dio.get(
+      'participants.php',
+      queryParameters: <String, dynamic>{'room_id': roomId},
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true || payload['users'] is! List) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'PARTICIPANTS_FETCH_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  Future<Map<String, dynamic>> fetchGroupReadStates({
+    required int roomId,
+    required int fromMessageId,
+    required int toMessageId,
+  }) async {
+    if (roomId <= 0 || fromMessageId <= 0 || toMessageId < fromMessageId) {
+      throw const ZenoraApiException('Invalid group read-state window.', 422);
+    }
+    final response = await dio.get(
+      'messages_fetch.php',
+      queryParameters: <String, dynamic>{
+        'room_id': roomId,
+        'direction': 'older',
+        'limit': 1,
+        'include_group_read_state': 1,
+        'read_state_from_id': fromMessageId,
+        'read_state_to_id': toMessageId,
+      },
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true || payload['group_read_states'] is! List) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'GROUP_READ_STATE_FETCH_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  Future<Map<String, dynamic>> fetchGroupMessageReaders({
+    required int roomId,
+    required int messageId,
+  }) async {
+    if (roomId <= 0 || messageId <= 0) {
+      throw const ZenoraApiException('Invalid group message identifier.', 422);
+    }
+    final response = await dio.get(
+      'group_message_readers.php',
+      queryParameters: <String, dynamic>{
+        'room_id': roomId,
+        'message_id': messageId,
+      },
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'GROUP_MESSAGE_READERS_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
   /// Fetches the canonical pin list for a room from Zenora. This is the
   /// source of truth for both the active pin banner and the existing pin list.
   Future<Map<String, dynamic>> fetchPinnedMessages({required int roomId}) async {

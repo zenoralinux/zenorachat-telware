@@ -75,6 +75,7 @@ class ChattingController {
   final Set<String> _photoSendInProgress = <String>{};
   final Set<String> _albumSendInProgress = <String>{};
   final Set<String> _textEditInProgress = <String>{};
+  final Set<String> _groupReadStateSyncInProgress = <String>{};
   final Map<String, int> _lastSyncedMessageIds = <String, int>{};
   final Map<String, bool> _hasMoreNewerHistory = <String, bool>{};
   final Map<String, int> _newerHistoryCursors = <String, int>{};
@@ -157,6 +158,41 @@ class ChattingController {
     });
 
     return <MessageModel>[...persistedMessages, ...pendingMessages];
+  }
+
+
+  List<MessageModel> _applyPrivateReadStateToMessages(
+    List<MessageModel> messages,
+    ChatModel chat,
+    String currentUserId,
+  ) {
+    if (chat.type != ChatType.private || chat.otherLastReadId <= 0) {
+      return messages;
+    }
+    final peerId = chat.userIds.firstWhere(
+      (id) => id.isNotEmpty && id != currentUserId,
+      orElse: () => '',
+    );
+    if (peerId.isEmpty) return messages;
+    return messages.map((message) {
+      if (message.senderId != currentUserId) return message;
+      final messageId = int.tryParse(message.id ?? '') ?? 0;
+      if (messageId <= 0) return message;
+      final states = Map<String, MessageState>.from(message.userStates);
+      states[peerId] = messageId <= chat.otherLastReadId
+          ? MessageState.read
+          : MessageState.sent;
+      return message.copyWith(userStates: states);
+    }).toList(growable: false);
+  }
+
+  ChatModel _applyPrivateReadStateToChat(ChatModel chat, String currentUserId) {
+    final messages = _applyPrivateReadStateToMessages(
+      chat.messages,
+      chat,
+      currentUserId,
+    );
+    return chat.copyWith(messages: messages);
   }
 
   void _startRoomsRefresh() {
@@ -515,12 +551,14 @@ class ChattingController {
       final updatedChats = response.chats.map((remoteChat) {
         final localChat =
             liveById[remoteChat.id] ?? cachedById[remoteChat.id];
-        if (localChat == null) return remoteChat;
+        if (localChat == null) {
+          return _applyPrivateReadStateToChat(remoteChat, currentUserId);
+        }
 
         final mergedMessages =
             _mergeCachedMessages(localChat.messages, remoteChat.messages);
         final isBlocked = remoteChat.blockedMe || remoteChat.blockedByMe;
-        return remoteChat.copyWith(
+        final mergedChat = remoteChat.copyWith(
           messages: mergedMessages,
           // Preserve the opaque history cursor/sentinel owned by messages_fetch.
           // rooms.php snapshots do not contain this field.
@@ -535,6 +573,7 @@ class ChattingController {
               : localChat.draft,
           createdAt: remoteChat.createdAt ?? localChat.createdAt,
         );
+        return _applyPrivateReadStateToChat(mergedChat, currentUserId);
       }).toList()
         ..sort(_compareChats);
 
@@ -555,14 +594,17 @@ class ChattingController {
       };
       final reconciledChats = updatedChats.map((remoteChat) {
         final latest = latestById[remoteChat.id];
-        if (latest == null) return remoteChat;
-        return remoteChat.copyWith(
+        if (latest == null) {
+          return _applyPrivateReadStateToChat(remoteChat, currentUserId);
+        }
+        final rebased = remoteChat.copyWith(
           messages: _mergeCachedMessages(latest.messages, remoteChat.messages),
           nextPage: latest.nextPage,
           draft: remoteChat.draft?.isNotEmpty == true
               ? remoteChat.draft
               : latest.draft,
         );
+        return _applyPrivateReadStateToChat(rebased, currentUserId);
       }).toList()
         ..sort(_compareChats);
       // Apply the re-based live state synchronously before any further await.
@@ -781,6 +823,12 @@ class ChattingController {
       }
 
       final viewModel = _ref.read(chatsViewModelProvider.notifier);
+      final currentUserId = _ref.read(userProvider)?.id ?? '';
+      final normalizedMessages = _applyPrivateReadStateToMessages(
+        response.messages,
+        chat,
+        currentUserId,
+      );
       for (final update in response.messageUpdates) {
         final messageId = (update['id'] ?? '').toString();
         if (messageId.isEmpty) continue;
@@ -815,7 +863,7 @@ class ChattingController {
         // model's nextPage; newer history uses this controller's per-room cursor.
         viewModel.setAroundMsgs(
           chatId,
-          response.messages,
+          normalizedMessages,
           hasMoreOlder: response.hasMoreOlder,
           oldestMessageId: response.oldestMessageId,
         );
@@ -823,9 +871,9 @@ class ChattingController {
         final newestId = int.tryParse(response.newestMessageId ?? '') ?? 0;
         if (newestId > 0) _newerHistoryCursors[chatId] = newestId;
       } else if (afterMessageId != null) {
-        viewModel.addNewMsgs(chatId, response.messages);
+        viewModel.addNewMsgs(chatId, normalizedMessages);
         var lastSyncedId = _lastSyncedMessageIds[chatId] ?? afterMessageId;
-        for (final message in response.messages) {
+        for (final message in normalizedMessages) {
           final id = int.tryParse(message.id ?? '') ?? 0;
           if (id > lastSyncedId) lastSyncedId = id;
         }
@@ -838,7 +886,7 @@ class ChattingController {
         }
       } else if (pageMsgId.trim().isEmpty) {
         var initialCursor = chat.lastMessageId;
-        for (final message in response.messages) {
+        for (final message in normalizedMessages) {
           final id = int.tryParse(message.id ?? '') ?? 0;
           if (id > initialCursor) initialCursor = id;
         }
@@ -854,7 +902,7 @@ class ChattingController {
       } else {
         viewModel.addOldMsgs(
           chatId,
-          response.messages,
+          normalizedMessages,
           hasMoreOlder: response.hasMoreOlder,
           oldestMessageId: response.oldestMessageId,
         );
@@ -1244,6 +1292,80 @@ class ChattingController {
       );
     }
     return ZenoraApiClient.instance.fetchTypingStatus(roomId: roomId);
+  }
+
+
+  Future<List<UserModel>> fetchRoomParticipants({required String chatId}) async {
+    final users = await _remoteRepository.loadRoomParticipants(chatId: chatId);
+    final notifier = _ref.read(chatsViewModelProvider.notifier);
+    final merged = <String, UserModel>{
+      ...notifier.getOtherUsers(),
+      for (final user in users)
+        if (user.id != null && user.id!.isNotEmpty) user.id!: user,
+    };
+    notifier.setOtherUsers(merged);
+    final currentUserId = _ref.read(userProvider)?.id;
+    if (currentUserId != null) {
+      await _localRepository.setOtherUsers(merged, currentUserId);
+    }
+    return users;
+  }
+
+  Future<void> syncGroupReadStates({required String chatId}) async {
+    if (USE_MOCK_DATA || !_groupReadStateSyncInProgress.add(chatId)) return;
+    try {
+      final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+      final currentUserId = _ref.read(userProvider)?.id ?? '';
+      final roomId = int.tryParse(chatId) ?? 0;
+      if (chat == null || chat.type != ChatType.group ||
+          roomId <= 0 || currentUserId.isEmpty) {
+        return;
+      }
+      final outgoingIds = chat.messages
+          .where((message) =>
+              message.senderId == currentUserId && !message.isAnnouncement)
+          .map((message) => int.tryParse(message.id ?? '') ?? 0)
+          .where((id) => id > 0)
+          .toList()
+        ..sort();
+      if (outgoingIds.isEmpty) return;
+      final boundedIds = outgoingIds.length > 200
+          ? outgoingIds.sublist(outgoingIds.length - 200)
+          : outgoingIds;
+      final payload = await ZenoraApiClient.instance.fetchGroupReadStates(
+        roomId: roomId,
+        fromMessageId: boundedIds.first,
+        toMessageId: boundedIds.last,
+      );
+      final rawStates = payload['group_read_states'];
+      if (rawStates is! List) return;
+      final notifier = _ref.read(chatsViewModelProvider.notifier);
+      var changed = false;
+      for (final value in rawStates) {
+        if (value is! Map) continue;
+        final row = value.map((key, item) => MapEntry(key.toString(), item));
+        final messageId = (row['message_id'] ?? '').toString();
+        if (messageId.isEmpty) continue;
+        final rawCount = row['read_by_count'];
+        final count = rawCount is num
+            ? rawCount.toInt()
+            : int.tryParse(rawCount?.toString() ?? '') ?? 0;
+        final rawSeen = row['is_read_by_someone'];
+        final seen = rawSeen == true || rawSeen == 1 || count > 0;
+        notifier.setMessageReadReceiptState(
+          chatId: chatId,
+          messageId: messageId,
+          readByCount: count,
+          isReadBySomeone: seen,
+        );
+        changed = true;
+      }
+      if (changed) await _persistCurrentZenoraChats();
+    } catch (error) {
+      debugPrint('Zenora group read-state sync deferred: $error');
+    } finally {
+      _groupReadStateSyncInProgress.remove(chatId);
+    }
   }
 
   Future<bool> markVisibleMessagesRead({

@@ -50,6 +50,12 @@ class MessageModel {
   final String? editOperationId;
   @HiveField(19)
   final String? editOriginalText;
+  @HiveField(20)
+  final int readByCount;
+  @HiveField(21)
+  final bool isReadBySomeone;
+  @HiveField(22)
+  final int viewCount;
 
 //<editor-fold desc="Data Methods">
   MessageModel({
@@ -72,6 +78,9 @@ class MessageModel {
     this.editPending = false,
     this.editOperationId,
     this.editOriginalText,
+    this.readByCount = 0,
+    this.isReadBySomeone = false,
+    this.viewCount = 0,
     List<String>? threadMessages,
   }) : threadMessages = threadMessages ?? [];
 
@@ -80,8 +89,14 @@ class MessageModel {
   }
 
   bool isReadByAll() {
-    return userStates.values.every((state) => state == MessageState.read);
+    // An empty state map is not evidence that anybody has read a message.
+    return userStates.isNotEmpty &&
+        userStates.values.every((state) => state == MessageState.read);
   }
+
+  bool get hasReadReceipt =>
+      isReadBySomeone ||
+      userStates.values.any((state) => state == MessageState.read);
 
   @override
   bool operator ==(covariant MessageModel other) {
@@ -105,7 +120,10 @@ class MessageModel {
         other.editPending == editPending &&
         other.editOperationId == editOperationId &&
         other.editOriginalText == editOriginalText &&
-        other.userStates == userStates;
+        other.userStates == userStates &&
+        other.readByCount == readByCount &&
+        other.isReadBySomeone == isReadBySomeone &&
+        other.viewCount == viewCount;
   }
 
   @override
@@ -128,7 +146,10 @@ class MessageModel {
         editPending.hashCode ^
         editOperationId.hashCode ^
         editOriginalText.hashCode ^
-        userStates.hashCode;
+        userStates.hashCode ^
+        readByCount.hashCode ^
+        isReadBySomeone.hashCode ^
+        viewCount.hashCode;
   }
 
   @override
@@ -176,6 +197,9 @@ class MessageModel {
     bool? editPending,
     String? editOperationId,
     String? editOriginalText,
+    int? readByCount,
+    bool? isReadBySomeone,
+    int? viewCount,
     bool clearEditOperation = false,
   }) {
     return MessageModel(
@@ -203,6 +227,9 @@ class MessageModel {
       editOriginalText: clearEditOperation
           ? null
           : editOriginalText ?? this.editOriginalText,
+      readByCount: readByCount ?? this.readByCount,
+      isReadBySomeone: isReadBySomeone ?? this.isReadBySomeone,
+      viewCount: viewCount ?? this.viewCount,
     );
   }
 
@@ -231,6 +258,9 @@ class MessageModel {
       'editOriginalText': editOriginalText,
       'threadMessages': threadMessages,
       'parentMessage': parentMessage,
+      'readByCount': readByCount,
+      'isReadBySomeone': isReadBySomeone,
+      'viewCount': viewCount,
     };
 
     return map;
@@ -266,6 +296,9 @@ class MessageModel {
         editPending: map['editPending'] ?? false,
         editOperationId: map['editOperationId'] as String?,
         editOriginalText: map['editOriginalText'] as String?,
+        readByCount: (map['readByCount'] as num?)?.toInt() ?? 0,
+        isReadBySomeone: map['isReadBySomeone'] == true,
+        viewCount: (map['viewCount'] as num?)?.toInt() ?? 0,
         parentMessage: map['parentMessageId'] ?? '');
   }
 

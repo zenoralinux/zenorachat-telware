@@ -204,7 +204,7 @@ IconData getMessageStateIcon(MessageModel message) {
   if (message.id == null) {
     return Icons.access_time;
   }
-  if (message.isReadByAll()) {
+  if (message.hasReadReceipt) {
     return Icons.done_all;
   }
   return Icons.check;

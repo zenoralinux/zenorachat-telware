@@ -19,6 +19,7 @@ import 'package:telware_cross_platform/features/chat/providers/call_provider.dar
 import 'package:telware_cross_platform/features/chat/view/widget/member_tile_widget.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
+import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/add_members_screen.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/edit_group.dart';
 import 'package:telware_cross_platform/features/user/view/widget/profile_header_widget.dart';
@@ -43,6 +44,12 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
 
   Future<List<UserModel?>> getUsersInfo() async {
     final ChatModel chat = widget.chatModel;
+    if (chat.type == ChatType.group || chat.type == ChatType.channel) {
+      final members = await ref
+          .read(chattingControllerProvider)
+          .fetchRoomParticipants(chatId: chat.id ?? '');
+      return members.cast<UserModel?>();
+    }
     final List<UserModel?> users = [];
     for (final String userId in chat.userIds) {
       final UserModel? user =

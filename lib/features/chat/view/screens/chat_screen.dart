@@ -74,6 +74,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   final ScrollController _scrollController = ScrollController();
   Timer? _messageSyncTimer;
   Timer? _pinnedMessagesSyncTimer;
+  Timer? _groupReadStateTimer;
   Timer? _historyReadDebounceTimer;
   Timer? _scrollPositionSaveTimer;
   Timer? _historyRetryTimer;
@@ -160,6 +161,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
             }
             if (!mounted) return;
             _startChatMessagePolling(roomId);
+            _startGroupReadStatePolling(roomId);
             _startTypingStatusPolling(roomId);
             _scheduleVisibleReadReceiptSync();
           } finally {
@@ -185,6 +187,35 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       );
     });
   }
+
+  void _startGroupReadStatePolling(String roomId) {
+    _groupReadStateTimer?.cancel();
+    final chat = _currentChatModel();
+    if (chat == null || chat.type != ChatType.group || roomId.isEmpty) return;
+    unawaited(
+      ref.read(chattingControllerProvider).syncGroupReadStates(chatId: roomId),
+    );
+    _groupReadStateTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!mounted) return;
+      unawaited(
+        ref.read(chattingControllerProvider).syncGroupReadStates(chatId: roomId),
+      );
+    });
+  }
+
+  String _privatePresenceLabel(ChatModel chat) {
+    if (!chat.presenceVisible) return 'last seen a long time ago';
+    if (chat.isOnline) return 'online';
+    final lastSeen = DateTime.tryParse((chat.lastSeenAt ?? '').trim());
+    if (lastSeen == null) return 'last seen a long time ago';
+    final age = DateTime.now().difference(lastSeen.toLocal());
+    if (age.isNegative || age.inSeconds < 60) return 'last seen just now';
+    if (age.inMinutes < 60) return 'last seen ${age.inMinutes} minutes ago';
+    if (age.inHours < 24) return 'last seen ${age.inHours} hours ago';
+    if (age.inDays < 7) return 'last seen ${age.inDays} days ago';
+    return 'last seen a long time ago';
+  }
+
 
   void _startPinnedMessagesPolling(String roomId) {
     _pinnedMessagesSyncTimer?.cancel();
@@ -585,6 +616,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       unawaited(ref.read(chattingControllerProvider).syncNewMessages(chatId: roomId));
       unawaited(_refreshPinnedMessages(roomId));
       _startChatMessagePolling(roomId);
+      _startGroupReadStatePolling(roomId);
       _startPinnedMessagesPolling(roomId);
       _startTypingStatusPolling(roomId);
       _scheduleAutoHistoryLoadCheck();
@@ -594,6 +626,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         state == AppLifecycleState.detached) {
       _messageSyncTimer?.cancel();
       _messageSyncTimer = null;
+      _groupReadStateTimer?.cancel();
+      _groupReadStateTimer = null;
       _pinnedMessagesSyncTimer?.cancel();
       _pinnedMessagesSyncTimer = null;
       _typingStatusTimer?.cancel();
@@ -613,6 +647,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   void dispose() {
     _messageSyncTimer?.cancel();
     _messageSyncTimer = null;
+    _groupReadStateTimer?.cancel();
+    _groupReadStateTimer = null;
     _pinnedMessagesSyncTimer?.cancel();
     _pinnedMessagesSyncTimer = null;
     _pinnedHighlightTimer?.cancel();
@@ -1062,7 +1098,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     final messages = chatModel.messages;
     final chatID = chatModel.id;
     final normalSubtitle = chatModel.type == ChatType.private
-        ? "last seen a long time ago"
+        ? _privatePresenceLabel(chatModel)
         : chatModel.type == ChatType.group
             ? "$membersNumber Member${membersNumber > 1 ? "s" : ""}"
             : "$membersNumber subscribers${membersNumber > 1 ? "s" : ""}";

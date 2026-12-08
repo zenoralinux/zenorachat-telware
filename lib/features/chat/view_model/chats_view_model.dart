@@ -502,6 +502,38 @@ class ChatsViewModel extends _$ChatsViewModel {
     ];
   }
 
+
+  void setMessageReadReceiptState({
+    required String chatId,
+    required String messageId,
+    required int readByCount,
+    required bool isReadBySomeone,
+  }) {
+    final chatIndex = getChatIndex(chatId);
+    if (chatIndex < 0 || messageId.isEmpty) return;
+    final chat = state[chatIndex];
+    final messageIndex =
+        chat.messages.indexWhere((message) => message.id == messageId);
+    if (messageIndex < 0) return;
+    final current = chat.messages[messageIndex];
+    final normalizedCount = readByCount < 0 ? 0 : readByCount;
+    final normalizedSeen = isReadBySomeone || normalizedCount > 0;
+    if (current.readByCount == normalizedCount &&
+        current.isReadBySomeone == normalizedSeen) {
+      return;
+    }
+    final updatedMessages = List<MessageModel>.from(chat.messages);
+    updatedMessages[messageIndex] = current.copyWith(
+      readByCount: normalizedCount,
+      isReadBySomeone: normalizedSeen,
+    );
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(messages: updatedMessages),
+      ...state.sublist(chatIndex + 1),
+    ];
+  }
+
   Future<void> addReceivedMessage(Map<String, dynamic> response) async {
     var chatId = response["chatId"] as String;
     final chatIndex = getChatIndex(chatId);

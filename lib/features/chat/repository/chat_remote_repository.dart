@@ -70,7 +70,14 @@ class ChatRemoteRepository {
               username: (row['other_username'] ?? '').toString(),
               displayName: (row['contact_name'] ?? row['other_display_name'] ?? '').toString(),
               avatar: (row['avatar_url'] ?? row['other_avatar_path'] ?? '').toString(),
-              isOnline: _asBool(row['is_online']),
+              isOnline: _asBool(row['is_online']) &&
+                  _asBool(payload['presence_enabled'], fallback: true),
+              status: _presenceStatus(
+                lastSeenAt: row['other_last_seen_at'] ?? row['last_seen_at'],
+                isOnline: _asBool(row['is_online']),
+                presenceVisible: _asBool(row['presence_visible']),
+                presenceEnabled: _asBool(payload['presence_enabled'], fallback: true),
+              ),
               client: client,
             );
           }
@@ -165,6 +172,10 @@ class ChatRemoteRepository {
             row['other_last_seen_at'],
             row['last_seen_at'],
           ]),
+          otherLastReadId: _asInt(row['other_last_read_id']),
+          presenceVisible: _asBool(row['presence_visible']),
+          onlineRemainingSeconds: _asInt(row['online_remaining_seconds']),
+          lastSeenUnix: _asInt(row['other_last_seen_unix']),
           onlineMemberCount: _asInt(row['online_member_count']),
           typingText: (row['typing_text'] ?? '').toString(),
           lastReadId: _asInt(row['last_read_id']),
@@ -225,6 +236,7 @@ class ChatRemoteRepository {
     required String displayName,
     required String avatar,
     required bool isOnline,
+    String? status,
     required ZenoraApiClient client,
   }) {
     final resolvedName = displayName.trim().isNotEmpty
@@ -238,7 +250,7 @@ class ChatRemoteRepository {
       screenLastName: '',
       email: '',
       photo: photo.isEmpty ? null : photo,
-      status: isOnline ? 'online' : 'offline',
+      status: status ?? (isOnline ? 'online' : 'offline'),
       bio: '',
       maxFileSize: 0,
       automaticDownloadEnable: false,
@@ -251,6 +263,58 @@ class ChatRemoteRepository {
       isAdmin: false,
     );
     return user;
+  }
+
+
+  String _presenceStatus({
+    required dynamic lastSeenAt,
+    required bool isOnline,
+    required bool presenceVisible,
+    bool presenceEnabled = true,
+  }) {
+    if (!presenceEnabled || !presenceVisible) return 'last seen a long time ago';
+    if (isOnline) return 'online';
+    final seen = DateTime.tryParse((lastSeenAt ?? '').toString().trim());
+    if (seen == null) return 'last seen a long time ago';
+    final age = DateTime.now().difference(seen.toLocal());
+    if (age.isNegative || age.inSeconds < 60) return 'last seen just now';
+    if (age.inMinutes < 60) return 'last seen ${age.inMinutes} minutes ago';
+    if (age.inHours < 24) return 'last seen ${age.inHours} hours ago';
+    if (age.inDays < 7) return 'last seen ${age.inDays} days ago';
+    return 'last seen a long time ago';
+  }
+
+  Future<List<UserModel>> loadRoomParticipants({required String chatId}) async {
+    final roomId = int.tryParse(chatId);
+    if (roomId == null || roomId <= 0) {
+      throw const ZenoraApiException('Invalid Zenora conversation identifier.', 422);
+    }
+    final client = ZenoraApiClient.instance;
+    final payload = await client.fetchParticipants(roomId: roomId);
+    final presenceEnabled = _asBool(payload['presence_enabled'], fallback: true);
+    final users = <UserModel>[];
+    for (final value in _asList(payload['users'])) {
+      final row = _asMap(value);
+      final userId = (row['id'] ?? '').toString();
+      if (userId.isEmpty || userId == '0') continue;
+      final online = _asBool(row['is_online']) && presenceEnabled;
+      users.add(_zenoraUser(
+        id: userId,
+        username: (row['username'] ?? '').toString(),
+        displayName: (row['display_name'] ?? '').toString(),
+        avatar: (row['avatar_path'] ?? '').toString(),
+        isOnline: online,
+        status: _presenceStatus(
+          lastSeenAt: row['last_seen_at'],
+          isOnline: online,
+          presenceVisible: presenceEnabled,
+          presenceEnabled: presenceEnabled,
+        ),
+        client: client,
+      ));
+    }
+    await _loadRoomListAvatars(<ChatModel>[], users);
+    return users;
   }
 
   Future<void> _loadRoomListAvatars(
@@ -427,6 +491,9 @@ class ChatRemoteRepository {
       isForward: false,
       isAnnouncement: false,
       isEdited: false,
+      readByCount: _asInt(row['last_message_read_by_count']),
+      isReadBySomeone: _asBool(row['last_message_is_read_by_someone']),
+      viewCount: _asInt(row['last_message_view_count'] ?? row['view_count']),
     );
   }
 
@@ -906,6 +973,9 @@ class ChatRemoteRepository {
           isAnnouncement: isSystem,
           isEdited: row['edited_at'] != null,
           isAppropriate: _asBool(row['is_appropriate'], fallback: true),
+          readByCount: _asInt(row['read_by_count']),
+          isReadBySomeone: _asBool(row['is_read_by_someone']),
+          viewCount: _asInt(row['view_count']),
           editVersion: _asInt(row['edit_version']) > 0
               ? _asInt(row['edit_version'])
               : 1,

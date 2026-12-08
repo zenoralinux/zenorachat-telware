@@ -381,15 +381,42 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
               Padding(
                 padding: const EdgeInsets.only(
                     right: 12.0, left: 12.0, top: 8.0, bottom: 8.0),
-                child: CircleAvatar(
-                  key: ValueKey("$keyValue${ChatKeys.chatAvatarPostfix.value}"),
-                  radius: avatarWidth,
-                  backgroundImage:
-                      imageBytes != null ? MemoryImage(imageBytes) : null,
-                  backgroundColor: imageBytes == null ? Palette.primary : null,
-                  child: imageBytes == null
-                      ? _buildRoomAvatar(avatarWidth, isSkeleton)
-                      : null,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    CircleAvatar(
+                      key: ValueKey("$keyValue${ChatKeys.chatAvatarPostfix.value}"),
+                      radius: avatarWidth,
+                      backgroundImage:
+                          imageBytes != null ? MemoryImage(imageBytes) : null,
+                      backgroundColor: imageBytes == null ? Palette.primary : null,
+                      child: imageBytes == null
+                          ? _buildRoomAvatar(avatarWidth, isSkeleton)
+                          : null,
+                    ),
+                    if (!isSkeleton &&
+                        chatModel.type == ChatType.private &&
+                        chatModel.presenceVisible &&
+                        chatModel.isOnline &&
+                        !chatModel.blockedMe &&
+                        !chatModel.blockedByMe)
+                      Positioned(
+                        right: -1,
+                        bottom: -1,
+                        child: Container(
+                          width: 13,
+                          height: 13,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF35C759),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Palette.secondary,
+                              width: 2,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
               Expanded(

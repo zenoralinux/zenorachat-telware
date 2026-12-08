@@ -12,6 +12,9 @@ class FloatingMenuOverlay extends StatelessWidget {
   final VoidCallback onDelete;
   final bool isSentByMe;
   final bool pinned;
+  final bool showGroupReaders;
+  final int readByCount;
+  final VoidCallback? onViewReaders;
 
   const FloatingMenuOverlay({
     super.key,
@@ -24,6 +27,9 @@ class FloatingMenuOverlay extends StatelessWidget {
     required this.onDelete,
     required this.isSentByMe,
     required this.pinned,
+    this.showGroupReaders = false,
+    this.readByCount = 0,
+    this.onViewReaders,
   });
 
   final textStyle = const TextStyle(fontSize: 14);
@@ -64,6 +70,13 @@ class FloatingMenuOverlay extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Column(
                     children: [
+                      if (showGroupReaders && onViewReaders != null)
+                        ListTile(
+                          leading: const Icon(Icons.done_all, color: Color(0xFF4DA3FF)),
+                          title: const Text('Read by'),
+                          trailing: Text(readByCount.toString()),
+                          onTap: onViewReaders,
+                        ),
                       ListTile(
                         leading: const Icon(Icons.reply),
                         trailing: const Text('Reply'),

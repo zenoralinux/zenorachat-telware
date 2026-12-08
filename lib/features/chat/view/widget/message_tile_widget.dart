@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -78,6 +80,167 @@ class MessageTileWidget extends ConsumerWidget {
       this.thread,
       this.chat,
       this.showExtention=true});
+
+
+  Future<void> _showGroupMessageReaders(
+    BuildContext context, {
+    required int roomId,
+    required int messageId,
+  }) async {
+    if (roomId <= 0 || messageId <= 0) return;
+    final future = ZenoraApiClient.instance.fetchGroupMessageReaders(
+      roomId: roomId,
+      messageId: messageId,
+    );
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Palette.secondary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 420,
+            maxHeight: MediaQuery.of(dialogContext).size.height * 0.72,
+          ),
+          child: FutureBuilder<Map<String, dynamic>>(
+            future: future,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Padding(
+                  padding: EdgeInsets.all(28),
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              if (snapshot.hasError || !snapshot.hasData) {
+                return Padding(
+                  padding: const EdgeInsets.all(22),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.error_outline, color: Colors.redAccent, size: 28),
+                      const SizedBox(height: 10),
+                      const Text('Could not load message readers'),
+                      const SizedBox(height: 12),
+                      TextButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        child: const Text('Close'),
+                      ),
+                    ],
+                  ),
+                );
+              }
+              final payload = snapshot.data!;
+              final rawCount = payload['reader_count'];
+              final count = rawCount is num
+                  ? rawCount.toInt()
+                  : int.tryParse(rawCount?.toString() ?? '') ?? 0;
+              if (payload['readers_available'] == false) {
+                return Padding(
+                  padding: const EdgeInsets.all(22),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.groups_outlined, size: 32),
+                      const SizedBox(height: 12),
+                      Text('Read by $count members',
+                          style: const TextStyle(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Individual reader details are available for groups with up to 100 members.',
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 12),
+                      TextButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        child: const Text('Close'),
+                      ),
+                    ],
+                  ),
+                );
+              }
+              final readers = payload['readers'] is List
+                  ? (payload['readers'] as List)
+                      .whereType<Map>()
+                      .map((row) => row.map(
+                            (key, value) => MapEntry(key.toString(), value),
+                          ))
+                      .toList(growable: false)
+                  : const <Map<String, dynamic>>[];
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 18, 12, 12),
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Read by',
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        Text('$count', style: const TextStyle(color: Palette.accentText)),
+                        IconButton(
+                          onPressed: () => Navigator.of(dialogContext).pop(),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  if (readers.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text('No reader details are currently available.'),
+                    )
+                  else
+                    Flexible(
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: readers.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1, indent: 66),
+                        itemBuilder: (context, index) {
+                          final reader = readers[index];
+                          final name = (reader['display_name'] ?? '').toString().trim().isNotEmpty
+                              ? (reader['display_name'] ?? '').toString()
+                              : (reader['username'] ?? 'ZenoraChat user').toString();
+                          final avatarUrl = ZenoraApiClient.instance.avatarThumbnailUrl(
+                            (reader['avatar_path'] ?? '').toString(),
+                          );
+                          final rawUnix = reader['read_at_unix'];
+                          final readUnix = rawUnix is num
+                              ? rawUnix.toInt()
+                              : int.tryParse(rawUnix?.toString() ?? '') ?? 0;
+                          final timeLabel = readUnix > 0
+                              ? DateFormat('MMM d, HH:mm').format(
+                                  DateTime.fromMillisecondsSinceEpoch(readUnix * 1000).toLocal(),
+                                )
+                              : '';
+                          return ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: Palette.primary,
+                              backgroundImage: avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
+                              child: avatarUrl.isEmpty
+                                  ? Text(name.isNotEmpty ? name.substring(0, 1).toUpperCase() : '?')
+                                  : null,
+                            ),
+                            title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            trailing: Text(
+                              timeLabel,
+                              style: const TextStyle(fontSize: 11, color: Palette.accentText),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
 
   // Function to format timestamp to "hh:mm AM/PM"
   String formatTimestamp(DateTime timestamp) {
@@ -237,6 +400,19 @@ class MessageTileWidget extends ConsumerWidget {
                       );
                     },
                     pinned: messageModel.isPinned,
+                    showGroupReaders: chat?.type == ChatType.group &&
+                        isSentByMe &&
+                        (int.tryParse(messageModel.id ?? '') ?? 0) > 0 &&
+                        messageModel.readByCount > 0,
+                    readByCount: messageModel.readByCount,
+                    onViewReaders: () {
+                      overlayEntry.remove();
+                      unawaited(_showGroupMessageReaders(
+                        context,
+                        roomId: int.tryParse(chatId) ?? 0,
+                        messageId: int.tryParse(messageModel.id ?? '') ?? 0,
+                      ));
+                    },
                   ),
                 );
                 Overlay.of(context).insert(overlayEntry);
@@ -333,6 +509,19 @@ class MessageTileWidget extends ConsumerWidget {
                           width: 2,
                         )
                       ],
+                      if (chat?.type == ChatType.channel || messageModel.viewCount > 0) ...[
+                        const Icon(
+                          Icons.remove_red_eye_outlined,
+                          size: 12,
+                          color: Palette.primaryText,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          messageModel.viewCount.toString(),
+                          style: const TextStyle(fontSize: 10, color: Palette.primaryText),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
                       Text(
                         key: ValueKey(
                             '$keyValue${MessageKeys.messageTimePostfix.value}'),
@@ -349,7 +538,9 @@ class MessageTileWidget extends ConsumerWidget {
                                 '$keyValue${MessageKeys.messageStatusPostfix.value}'),
                             messageState,
                             size: 12,
-                            color: Palette.primaryText),
+                            color: messageModel.hasReadReceipt
+                                ? const Color(0xFF4DA3FF)
+                                : Palette.primaryText),
                       ]
                     ],
                   ),
