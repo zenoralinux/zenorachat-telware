@@ -141,12 +141,15 @@ class HomeRemoteRepository {
     List<ChatModel> groupsGlobalSearchResults,
     List<UserModel> usersGlobalSearchResults,
     List<ChatModel> channelsGlobalSearchResults,
+    String? nextCursor,
+    bool hasMore,
   })> searchRequest(
     String query,
     List<String> searchSpace,
     String filterType,
-    bool isGlobalSearch,
-  ) async {
+    bool isGlobalSearch, {
+    String? cursor,
+  }) async {
     final messages = <ChatModel>[];
     final groups = <ChatModel>[];
     final users = <UserModel>[];
@@ -160,6 +163,7 @@ class HomeRemoteRepository {
           'scope': scope,
           'limit': 20,
           'include_senders': 1,
+          if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
         },
       );
       final payload = _map(response.data);
@@ -167,6 +171,7 @@ class HomeRemoteRepository {
         throw StateError(_string(payload['error'], 'Zenora search failed'));
       }
       final result = _map(payload['results']);
+      final pagination = _map(payload['pagination']);
       for (final item in (result['users'] is List ? result['users'] as List : const [])) {
         users.add(_user(_map(item)));
       }
@@ -209,6 +214,8 @@ class HomeRemoteRepository {
         groupsGlobalSearchResults: groups,
         usersGlobalSearchResults: users,
         channelsGlobalSearchResults: channels,
+        nextCursor: _string(pagination['next_cursor']).isEmpty ? null : _string(pagination['next_cursor']),
+        hasMore: pagination['has_more'] == true || pagination['has_more'] == 1,
       );
     } catch (error, stackTrace) {
       debugPrint('Zenora global search failed: $error');
@@ -219,6 +226,8 @@ class HomeRemoteRepository {
         groupsGlobalSearchResults: <ChatModel>[],
         usersGlobalSearchResults: <UserModel>[],
         channelsGlobalSearchResults: <ChatModel>[],
+        nextCursor: null,
+        hasMore: false,
       );
     }
   }
