@@ -160,8 +160,35 @@ class ChatsViewModel extends _$ChatsViewModel {
         }
       }
     }
-    merged.sort((a, b) => a.timestamp.compareTo(b.timestamp));
-    return merged;
+    // The Zenora history API paginates by message ID and returns each page
+    // in ascending ID order. Keep persisted messages on that same canonical
+    // order instead of re-sorting them by created_at (which may have only
+    // second-level precision and can tie across several messages).
+    final persistedMessages = <MessageModel>[];
+    final pendingMessages = <MessageModel>[];
+    for (final message in merged) {
+      final id = int.tryParse(message.id ?? '');
+      if (id != null && id > 0) {
+        persistedMessages.add(message);
+      } else {
+        // Optimistic / not-yet-acknowledged messages have no server ID yet.
+        // Keep them after persisted history and order them deterministically.
+        pendingMessages.add(message);
+      }
+    }
+
+    persistedMessages.sort((a, b) {
+      final aId = int.tryParse(a.id ?? '') ?? 0;
+      final bId = int.tryParse(b.id ?? '') ?? 0;
+      return aId.compareTo(bId);
+    });
+    pendingMessages.sort((a, b) {
+      final byTimestamp = a.timestamp.compareTo(b.timestamp);
+      if (byTimestamp != 0) return byTimestamp;
+      return a.localId.compareTo(b.localId);
+    });
+
+    return <MessageModel>[...persistedMessages, ...pendingMessages];
   }
 
   void setInitialMsgs(
