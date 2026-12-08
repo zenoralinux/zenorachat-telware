@@ -647,7 +647,16 @@ class ChattingController {
     int? toMessageId,
   }) async {
     if (pageMsgId == ChatModel.noMoreHistoryCursor) return false;
-    if (!_historyFetchInProgress.add(chatId)) return false;
+
+    // Keep the live incremental poll from starving older-page pagination.
+    // Older/initial history still shares one room lock, while sync and
+    // around-message requests use independent single-flight keys.
+    final historyRequestKey = afterMessageId != null
+        ? '$chatId:live-sync'
+        : aroundMessageId != null
+            ? '$chatId:around:$aroundMessageId'
+            : '$chatId:history';
+    if (!_historyFetchInProgress.add(historyRequestKey)) return false;
 
     try {
       final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
@@ -777,7 +786,7 @@ class ChattingController {
       }
       return true;
     } finally {
-      _historyFetchInProgress.remove(chatId);
+      _historyFetchInProgress.remove(historyRequestKey);
     }
   }
 

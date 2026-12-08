@@ -397,8 +397,18 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     final cursor = chatModel.nextPage;
     if (cursor == null || cursor.isEmpty || cursor == _blockedHistoryCursor) return;
     final position = _scrollController.position;
-    final distanceToOlderEdge = position.maxScrollExtent - position.pixels;
-    if (distanceToOlderEdge > 520) return;
+    if (!position.hasContentDimensions) return;
+
+    // ChatMessagesList uses reverse:true and reverses the builder index so
+    // older history is at the visual top. extentAfter is the remaining
+    // scroll distance to that older edge for this reversed list.
+    final distanceToOlderEdge = position.extentAfter;
+    if (distanceToOlderEdge > 900) {
+      // A stalled cursor may be retried after the user leaves the edge and
+      // later scrolls back to it, without creating an automatic request loop.
+      _blockedHistoryCursor = null;
+      return;
+    }
     unawaited(_loadOlderMessagesAutomatically());
   }
 
@@ -414,6 +424,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       return;
     }
     _autoHistoryLoadInProgress = true;
+    var retryScheduled = false;
     try {
       final loaded = await ref.read(chattingControllerProvider).loadOldMsgs(
             chatId: roomId,
@@ -421,6 +432,9 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           );
       if (!mounted) return;
       if (!loaded) {
+        // A live sync may still be completing or the network may be
+        // temporarily unavailable. Retry once the list is still near its edge.
+        retryScheduled = true;
         _historyRetryTimer?.cancel();
         _historyRetryTimer = Timer(const Duration(seconds: 2), () {
           if (mounted) _scheduleAutoHistoryLoadCheck();
@@ -428,14 +442,19 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         return;
       }
       await WidgetsBinding.instance.endOfFrame;
-      if (chatModel.nextPage == cursor) {
+      final latestChat = ref
+          .read(chatsViewModelProvider.notifier)
+          .getChatById(roomId);
+      if (latestChat?.nextPage == cursor) {
         _blockedHistoryCursor = cursor;
       } else {
         _blockedHistoryCursor = null;
       }
     } finally {
       _autoHistoryLoadInProgress = false;
-      if (mounted) _scheduleAutoHistoryLoadCheck();
+      // Do not immediately spin on a failed request. The delayed retry above
+      // will check the edge again after the in-flight request releases.
+      if (mounted && !retryScheduled) _scheduleAutoHistoryLoadCheck();
     }
   }
 
