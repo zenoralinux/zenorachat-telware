@@ -22,6 +22,7 @@ on:
       - fix/zenora-telware-dm-pin-scope-preview-jump-20261207
       - feat/zenora-telware-native-chat-performance-sync-20261208
       - feat/zenora-telware-presence-read-receipts-20261209
+      - feat/zenora-telware-telegram-swipe-back-20261209
   pull_request:
     branches:
       - develop
