@@ -1141,7 +1141,26 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       onTap: () {
         SystemChannels.textInput.invokeMethod('TextInput.hide');
       },
-      child: Scaffold(
+      child: PopScope<Object?>(
+        canPop: !isShowAsList && !isSearching && selectedMessages.isEmpty,
+        onPopInvokedWithResult: (didPop, result) {
+          if (didPop ||
+              (!isShowAsList && !isSearching && selectedMessages.isEmpty)) {
+            return;
+          }
+          setState(() {
+            if (isShowAsList) {
+              isShowAsList = false;
+            } else if (isSearching) {
+              isSearching = false;
+              _messageMatches.clear();
+              _numberOfMatches = 0;
+            } else {
+              selectedMessages.clear();
+            }
+          });
+        },
+        child: Scaffold(
           appBar: selectedMessages.isEmpty
               ? AppBar(
                   leading: IconButton(
@@ -1647,7 +1666,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 ),
               )
             ],
-          )),
+          ))),
     );
   }
 
