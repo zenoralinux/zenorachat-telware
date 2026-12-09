@@ -127,7 +127,7 @@ class _TelegramSwipePageRoute<T> extends PageRoute<T> {
   double _viewportWidth() {
     final renderObject = navigator?.context.findRenderObject();
     if (renderObject is RenderBox && renderObject.hasSize) {
-      return math.max(1.0, renderObject.size.width);
+      return math.max(1.0, renderObject.size.width).toDouble();
     }
     return 1;
   }
@@ -181,7 +181,7 @@ class _TelegramSwipePageRoute<T> extends PageRoute<T> {
     final direction = _isRtl ? -1.0 : 1.0;
     final delta = details.primaryDelta ?? 0;
     final nextValue = controller.value - (delta * direction / _viewportWidth());
-    controller.value = nextValue.clamp(0.0, 1.0);
+    controller.value = nextValue.clamp(0.0, 1.0).toDouble();
   }
 
   void _handleDragEnd(DragEndDetails details) {
