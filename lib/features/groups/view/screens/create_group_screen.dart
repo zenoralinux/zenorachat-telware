@@ -13,7 +13,6 @@ import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
 import 'package:telware_cross_platform/features/auth/view/widget/auth_floating_action_button.dart';
 import 'package:telware_cross_platform/features/auth/view/widget/title_element.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/member_tile_widget.dart';
-import 'package:telware_cross_platform/features/groups/view/screens/group_creation_details.dart';
 import 'package:telware_cross_platform/features/home/models/home_state.dart';
 import 'package:telware_cross_platform/features/home/view_model/home_view_model.dart';
 import 'package:telware_cross_platform/features/user/view_model/user_view_model.dart';
@@ -150,14 +149,7 @@ class _CreateGroupScreen extends ConsumerState<CreateGroupScreen>
       floatingActionButton: AuthFloatingActionButton(
         onSubmit: () {
           print(_selectedUsers);
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-                builder: (context) => GroupCreationDetails(
-                  members: _selectedUsers,
-                )),
-          );
-          // context.push(GroupCreationDetails.route);
+          context.push(Routes.groupCreationDetails, extra: _selectedUsers);
         },
       ),
     );
