@@ -220,7 +220,9 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
 
   @override
   void dispose() {
-    ZenoraMediaTransferManager.instance.cancel(_cacheKey(_current));
+    if (_items.isNotEmpty) {
+      ZenoraMediaTransferManager.instance.cancel(_cacheKey(_current));
+    }
     _disposeVideoController();
     _pageController.dispose();
     super.dispose();
@@ -351,13 +353,17 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
     if (!_canManageProfileGallery || widget.onSetCurrentProfilePhoto == null) return;
     final id = _profilePhotoId(_current);
     if (id <= 0 || _isCurrentProfilePhoto(_current)) return;
-    await widget.onSetCurrentProfilePhoto!(id);
-    if (!mounted) return;
-    setState(() {
-      for (final item in _items) {
-        item['isCurrentProfilePhoto'] = _profilePhotoId(item) == id;
-      }
-    });
+    try {
+      await widget.onSetCurrentProfilePhoto!(id);
+      if (!mounted) return;
+      setState(() {
+        for (final item in _items) {
+          item['isCurrentProfilePhoto'] = _profilePhotoId(item) == id;
+        }
+      });
+    } catch (error) {
+      showToastMessage('Could not update the main profile photo: $error');
+    }
   }
 
   Future<void> _deleteCurrentProfilePhoto() async {
@@ -376,21 +382,21 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
       ),
     );
     if (confirmed != true) return;
-    await widget.onDeleteProfilePhoto!(id);
-    if (!mounted) return;
-    final selectedId = id;
-    setState(() {
-      _items.removeWhere((item) => _profilePhotoId(item) == selectedId);
-      if (_items.isNotEmpty) {
-        _index = _index.clamp(0, _items.length - 1).toInt();
-      } else {
-        _index = 0;
+    try {
+      await widget.onDeleteProfilePhoto!(id);
+      if (!mounted) return;
+      if (_items.length <= 1) {
+        _close();
+        return;
       }
-    });
-    if (_items.isEmpty) {
-      _close();
-    } else if (_pageController.hasClients) {
-      _pageController.jumpToPage(_index);
+      final selectedId = id;
+      setState(() {
+        _items.removeWhere((item) => _profilePhotoId(item) == selectedId);
+        _index = _index.clamp(0, _items.length - 1).toInt();
+      });
+      if (_pageController.hasClients) _pageController.jumpToPage(_index);
+    } catch (error) {
+      showToastMessage('Could not delete the profile photo: $error');
     }
   }
 
@@ -407,16 +413,30 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
     if (oldIndex == newIndex || oldIndex < 0 || newIndex < 0 ||
         oldIndex >= _items.length || newIndex >= _items.length) return;
     final selectedId = _profilePhotoId(_current);
+    final previousItems = _items.map((item) => Map<String, dynamic>.from(item)).toList();
+    final previousIndex = _index;
     setState(() {
       final moved = _items.removeAt(oldIndex);
       _items.insert(newIndex, moved);
       _index = _items.indexWhere((item) => _profilePhotoId(item) == selectedId);
       if (_index < 0) _index = 0;
     });
-    await widget.onReorderProfilePhotos!(
-      _items.map(_profilePhotoId).where((id) => id > 0).toList(),
-    );
-    if (mounted) _pageController.jumpToPage(_index);
+    try {
+      await widget.onReorderProfilePhotos!(
+        _items.map(_profilePhotoId).where((id) => id > 0).toList(),
+      );
+      if (mounted && _pageController.hasClients) _pageController.jumpToPage(_index);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _items
+          ..clear()
+          ..addAll(previousItems);
+        _index = previousIndex;
+      });
+      if (_pageController.hasClients) _pageController.jumpToPage(_index);
+      showToastMessage('Could not reorder profile photos: $error');
+    }
   }
 
   Widget _buildProfileFilmstrip() {
@@ -454,7 +474,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
     final selected = index == _index;
     final source = _text(item['thumbnailUrl'] ?? item['thumbnail_url']);
     return GestureDetector(
-      key: ValueKey('profile-filmstrip-${_profilePhotoId(item)}-$index'),
+      key: ValueKey('profile-filmstrip-${_profilePhotoId(item)}'),
       onTap: () => _pageController.animateToPage(
         index,
         duration: const Duration(milliseconds: 190),
@@ -773,7 +793,9 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
       color: Colors.black,
       child: WillPopScope(
         onWillPop: () async {
-          ZenoraMediaTransferManager.instance.cancel(_cacheKey(_current));
+          if (_items.isNotEmpty) {
+            ZenoraMediaTransferManager.instance.cancel(_cacheKey(_current));
+          }
           return true;
         },
         child: SafeArea(

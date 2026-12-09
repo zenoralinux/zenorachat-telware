@@ -244,6 +244,48 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     if (mounted) await _loadProfile();
   }
 
+  void _openPersonalChannel() {
+    final channelId = int.tryParse((_personalChannel['id'] ?? '').toString()) ?? 0;
+    if (channelId <= 0) {
+      showToastMessage('Linked channel is unavailable.');
+      return;
+    }
+    final notifier = ref.read(chatsViewModelProvider.notifier);
+    final existing = notifier.getChatById(channelId.toString());
+    if (existing != null && existing.type == ChatType.channel) {
+      context.push(ChatScreen.route, extra: existing);
+      return;
+    }
+
+    // Public linked channels may not yet be part of this account's dialog
+    // snapshot. Seed the existing conversation model and open the same native
+    // chat screen; messages_fetch.php remains the authority for read access.
+    if ((_personalChannel['chat_id'] ?? '').toString().trim().isEmpty) {
+      showToastMessage('This channel is private or unavailable to this account.');
+      return;
+    }
+    final avatarPath = (_personalChannel['avatar_path'] ?? '').toString();
+    final ownerId = (_profileData['id'] ?? _user?.id ?? '').toString();
+    final chat = ChatModel(
+      title: (_personalChannel['name'] ?? 'Channel').toString(),
+      userIds: ownerId.isEmpty ? <String>[] : <String>[ownerId],
+      type: ChatType.channel,
+      id: channelId.toString(),
+      photo: avatarPath.isEmpty
+          ? null
+          : ZenoraApiClient.instance.avatarThumbnailUrl(avatarPath),
+      photoBytes: _personalChannelAvatarBytes,
+      description: (_personalChannel['bio'] ?? '').toString(),
+      messages: [],
+      memberCount: int.tryParse((_personalChannel['member_count'] ?? 0).toString()) ?? 0,
+      isVerified: _personalChannel['is_verified'] == true ||
+          (_personalChannel['is_verified'] ?? 0).toString() == '1',
+      canSendMessages: _isCurrentUser,
+    );
+    notifier.addChat(chat);
+    context.push(ChatScreen.route, extra: chat);
+  }
+
   Widget _personalChannelCard() {
     if (_personalChannel.isEmpty) return const SizedBox.shrink();
     final channelId = int.tryParse((_personalChannel['id'] ?? '').toString()) ?? 0;
@@ -265,15 +307,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
             text: (_personalChannel['name'] ?? 'Channel').toString(),
             subtext: '@${(_personalChannel['chat_id'] ?? '').toString()} · ${(_personalChannel['member_count'] ?? 0)} members',
             showDivider: latest.isNotEmpty,
-            onTap: () {
-              final chat = ref.read(chatsViewModelProvider.notifier)
-                  .getChatById(channelId.toString());
-              if (chat != null) {
-                context.push(ChatScreen.route, extra: chat);
-              } else {
-                showToastMessage('This channel is not available in the current chat list.');
-              }
-            },
+            onTap: _openPersonalChannel,
           ),
           if (latest.isNotEmpty)
             SettingsOptionWidget(
@@ -516,7 +550,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                             icon: null,
                             text: _user!.bio,
                             subtext: "Bio",
-                            maxLines: 12,
+                            maxLines: null,
                             showDivider: _user!.username.isNotEmpty,
                           ),
                         if (_user!.username.isNotEmpty)

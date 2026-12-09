@@ -346,7 +346,12 @@ class _ZenoraProfileContentTabState
           onTap: () => _openMedia(index),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(10),
-            child: _preview(_text(item['file_url']), fit: BoxFit.contain),
+            child: _preview(
+              _text(item['thumbnail_url']).isNotEmpty
+                  ? _text(item['thumbnail_url'])
+                  : _text(item['file_url']),
+              fit: BoxFit.contain,
+            ),
           ),
         );
       },
