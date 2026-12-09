@@ -24,6 +24,7 @@ on:
       - feat/zenora-telware-presence-read-receipts-20261209
       - feat/zenora-telware-telegram-swipe-back-20261209
       - feat/zenora-telware-profile-api-photo-viewer-20261210
+      - feat/zenora-telware-profile-media-music-members-20261210
   pull_request:
     branches:
       - develop

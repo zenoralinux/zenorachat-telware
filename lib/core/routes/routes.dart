@@ -256,8 +256,20 @@ class Routes {
           GoRoute(
               path: Routes.userProfile,
               pageBuilder: (context, state) {
-                final String? userId = state.extra as String?;
-                return _telegramPage(state, UserProfileScreen(userId: userId));
+                final extra = state.extra;
+                final String? userId = extra is Map
+                    ? extra['userId']?.toString()
+                    : extra as String?;
+                final int? presenceRoomId = extra is Map
+                    ? int.tryParse((extra['presenceRoomId'] ?? '').toString())
+                    : null;
+                return _telegramPage(
+                  state,
+                  UserProfileScreen(
+                    userId: userId,
+                    presenceRoomId: presenceRoomId,
+                  ),
+                );
               }),
           GoRoute(
             path: Routes.privacySettings,

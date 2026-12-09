@@ -12,6 +12,9 @@ typedef ProfileSharedMediaTap = Future<void> Function(
 typedef ProfileCommonGroupTap = Future<void> Function(
   Map<String, dynamic> group,
 );
+typedef ProfileMemberTap = Future<void> Function(
+  Map<String, dynamic> member,
+);
 
 /// Content for the existing Telegram-style profile tabs. The widget only
 /// supplies data to Telware's existing page; it does not add a route or page.
@@ -21,6 +24,7 @@ class ProfileSharedContentTab extends StatefulWidget {
   final int profileUserId;
   final ProfileSharedMediaTap? onOpenMedia;
   final ProfileCommonGroupTap? onOpenGroup;
+  final ProfileMemberTap? onOpenUser;
 
   const ProfileSharedContentTab({
     super.key,
@@ -29,6 +33,7 @@ class ProfileSharedContentTab extends StatefulWidget {
     required this.profileUserId,
     this.onOpenMedia,
     this.onOpenGroup,
+    this.onOpenUser,
   });
 
   @override
@@ -145,12 +150,16 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
         return 'No photos or videos in this conversation.';
       case 'files':
         return 'No shared files.';
+      case 'music':
+        return 'No music shared.';
       case 'voice':
         return 'No voice messages or video messages.';
       case 'gifs':
         return 'No GIFs shared.';
       case 'groups':
         return 'No common groups.';
+      case 'members':
+        return 'No members to display.';
       default:
         return 'Nothing to show.';
     }
@@ -311,7 +320,9 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
             child: Icon(
               widget.type == 'voice'
                   ? Icons.mic_none_rounded
-                  : Icons.insert_drive_file_outlined,
+                  : widget.type == 'music'
+                      ? Icons.music_note_rounded
+                      : Icons.insert_drive_file_outlined,
               color: Theme.of(context).colorScheme.onPrimaryContainer,
             ),
           ),
@@ -335,8 +346,15 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
                       roomId: widget.roomId,
                       repository: _repository,
                     ))
-              : const Icon(Icons.download_rounded),
-          onTap: widget.type == 'voice'
+              : widget.type == 'music'
+                  ? _VoicePlaybackButton(
+                      item: item,
+                      roomId: widget.roomId,
+                      repository: _repository,
+                      isMusic: true,
+                    )
+                  : const Icon(Icons.download_rounded),
+          onTap: widget.type == 'voice' || widget.type == 'music'
               ? null
               : () => _openFile(item),
         );
@@ -368,6 +386,54 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
           onTap: widget.onOpenGroup == null
               ? null
               : () => widget.onOpenGroup!(group),
+        );
+      },
+    );
+  }
+
+  Widget _buildMembers() {
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      itemCount: _items.length,
+      separatorBuilder: (_, __) => const Divider(height: 1),
+      itemBuilder: (context, index) {
+        final member = _items[index];
+        final userId = (member['id'] ?? '').toString();
+        final username = (member['username'] ?? '').toString().trim();
+        final displayName = (member['display_name'] ?? '').toString().trim();
+        final title = displayName.isNotEmpty
+            ? displayName
+            : username.isNotEmpty ? username : 'ZenoraChat user';
+        final presence = _repository.presenceLabel(member);
+        return ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+          leading: FutureBuilder<Uint8List?>(
+            future: _repository.downloadMemberAvatar(member),
+            builder: (context, snapshot) {
+              final bytes = snapshot.data;
+              return CircleAvatar(
+                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                backgroundImage: bytes == null ? null : MemoryImage(bytes),
+                child: bytes == null
+                    ? Text(title.isEmpty ? '?' : title.characters.first.toUpperCase())
+                    : null,
+              );
+            },
+          ),
+          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text(
+            presence,
+            style: TextStyle(
+              color: presence == 'online'
+                  ? Colors.green
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 12,
+            ),
+          ),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: userId.isEmpty || widget.onOpenUser == null
+              ? null
+              : () => widget.onOpenUser!(member),
         );
       },
     );
@@ -407,9 +473,13 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
         Expanded(
           child: widget.type == 'groups'
               ? _buildGroups()
-              : widget.type == 'files' || widget.type == 'voice'
-                  ? _buildFileList()
-                  : _buildMediaGrid(gifs: widget.type == 'gifs'),
+              : widget.type == 'members'
+                  ? _buildMembers()
+                  : widget.type == 'files' ||
+                          widget.type == 'voice' ||
+                          widget.type == 'music'
+                      ? _buildFileList()
+                      : _buildMediaGrid(gifs: widget.type == 'gifs'),
         ),
         if (_hasMore)
           Padding(
@@ -438,11 +508,13 @@ class _VoicePlaybackButton extends StatefulWidget {
   final Map<String, dynamic> item;
   final int roomId;
   final ZenoraProfileRepository repository;
+  final bool isMusic;
 
   const _VoicePlaybackButton({
     required this.item,
     required this.roomId,
     required this.repository,
+    this.isMusic = false,
   });
 
   @override
@@ -496,7 +568,9 @@ class _VoicePlaybackButtonState extends State<_VoicePlaybackButton> {
       builder: (context, snapshot) {
         final playing = snapshot.data?.playing ?? false;
         return IconButton(
-          tooltip: playing ? 'Pause voice message' : 'Play voice message',
+          tooltip: playing
+              ? (widget.isMusic ? 'Pause music' : 'Pause voice message')
+              : (widget.isMusic ? 'Play music' : 'Play voice message'),
           onPressed: _busy ? null : _toggle,
           icon: _busy
               ? const SizedBox(
@@ -504,7 +578,11 @@ class _VoicePlaybackButtonState extends State<_VoicePlaybackButton> {
                   height: 20,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+              : Icon(playing
+                  ? Icons.pause_rounded
+                  : widget.isMusic
+                      ? Icons.music_note_rounded
+                      : Icons.play_arrow_rounded),
         );
       },
     );

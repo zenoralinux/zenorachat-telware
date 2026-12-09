@@ -1,12 +1,9 @@
-import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_cupertino_datetime_picker/flutter_cupertino_datetime_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
-import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
@@ -14,16 +11,16 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/tab_bar_widget.dart';
-import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
 import 'package:telware_cross_platform/core/view/widget/popup_menu_widget.dart';
-import 'package:telware_cross_platform/features/auth/view/widget/title_element.dart';
 import 'package:telware_cross_platform/features/chat/providers/call_provider.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/member_tile_widget.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/user/view/widget/profile_header_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_toggle_switch_widget.dart';
+import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
+import 'package:telware_cross_platform/features/user/view/widget/profile_shared_content_tab.dart';
 
 class ChatInfoScreen extends ConsumerStatefulWidget {
   static const String route = '/chat-info';
@@ -37,61 +34,20 @@ class ChatInfoScreen extends ConsumerStatefulWidget {
 
 class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
     with SingleTickerProviderStateMixin {
-  late Future<List<UserModel?>> usersInfoFuture;
   late ChatModel chat = widget.chatModel;
   late TabController _tabController;
-  Timer? _membersPresenceTimer;
-  bool _membersRefreshInFlight = false;
+  final ZenoraProfileRepository _profileRepository =
+      ZenoraProfileRepository.instance;
   bool showAutoDeleteOptions = false;
-
-  Future<List<UserModel?>> getUsersInfo() async {
-    final ChatModel chat = widget.chatModel;
-    if (chat.type == ChatType.group || chat.type == ChatType.channel) {
-      final members = await ref
-          .read(chattingControllerProvider)
-          .fetchRoomParticipants(chatId: chat.id ?? '');
-      return members.cast<UserModel?>();
-    }
-    final List<UserModel?> users = [];
-    for (final String userId in chat.userIds) {
-      final UserModel? user =
-          await ref.read(chatsViewModelProvider.notifier).getUser(userId);
-      users.add(user);
-    }
-    return users;
-  }
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-    usersInfoFuture = getUsersInfo();
-    if (chat.type == ChatType.group) {
-      _membersPresenceTimer = Timer.periodic(
-        const Duration(seconds: 5),
-        (_) => unawaited(_refreshMembersPresence()),
-      );
-    }
-  }
-
-  Future<void> _refreshMembersPresence() async {
-    if (!mounted || _membersRefreshInFlight) return;
-    _membersRefreshInFlight = true;
-    try {
-      final nextFuture = getUsersInfo();
-      if (!mounted) return;
-      setState(() => usersInfoFuture = nextFuture);
-      await nextFuture;
-    } catch (error) {
-      debugPrint('Zenora group member presence refresh deferred: $error');
-    } finally {
-      _membersRefreshInFlight = false;
-    }
+    _tabController = TabController(length: 6, vsync: this);
   }
 
   @override
   void dispose() {
-    _membersPresenceTimer?.cancel();
     _tabController.dispose();
     super.dispose();
   }
@@ -392,6 +348,78 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
     context.push(Routes.addMembersScreen, extra: chat.id ?? '');
   }
 
+  Future<void> _openMemberProfile(Map<String, dynamic> member) async {
+    final userId = (member['id'] ?? '').toString().trim();
+    final roomId = int.tryParse(chat.id ?? '') ?? 0;
+    if (userId.isEmpty || roomId <= 0 || !mounted) return;
+    await context.push<void>(
+      Routes.userProfile,
+      extra: <String, dynamic>{
+        'userId': userId,
+        'presenceRoomId': roomId,
+      },
+    );
+  }
+
+  Future<void> _openSharedMedia(Map<String, dynamic> item) async {
+    final roomId = int.tryParse(chat.id ?? '') ?? 0;
+    if (roomId <= 0 || !mounted) return;
+    try {
+      final localPath = await _profileRepository.downloadSharedMedia(
+        item,
+        roomId: roomId,
+      );
+      if (!mounted) return;
+      final mime = (item['mime'] ?? item['mime_type'] ?? '')
+          .toString()
+          .toLowerCase();
+      final mediaKind = (item['media_kind'] ?? '').toString().toLowerCase();
+      final isVideo = mime.startsWith('video/') ||
+          mediaKind == 'video' ||
+          mediaKind == 'video_note';
+      final downloadUrl =
+          _profileRepository.protectedDownloadUrl(item['file_url']);
+      final viewerItem = <String, dynamic>{
+        ...item,
+        'filePath': localPath,
+        'mediaKind': isVideo ? 'video' : 'photo',
+        'fileName': item['original_name'] ?? 'shared-media',
+        'downloadUrl': downloadUrl,
+        'thumbnailUrl': _profileRepository.protectedDownloadUrl(
+          item['thumbnail_url'],
+        ),
+      };
+      final messageId =
+          int.tryParse((item['message_id'] ?? '').toString()) ?? 0;
+      final uploadId =
+          int.tryParse((item['upload_id'] ?? '').toString()) ?? 0;
+      await showZenoraMediaViewer(
+        context: context,
+        items: <Map<String, dynamic>>[viewerItem],
+        initialIndex: 0,
+        caption: (item['caption'] ?? '').toString(),
+        senderName: (item['sender_display_name'] ??
+                item['sender_username'] ??
+                chat.title)
+            .toString(),
+        timestamp: DateTime.tryParse((item['created_at'] ?? '').toString()) ??
+            DateTime.now(),
+        messageKey: 'room_profile_' +
+            roomId.toString() +
+            '_' +
+            messageId.toString() +
+            '_' +
+            uploadId.toString(),
+        roomId: roomId,
+        messageId: messageId,
+        uploadId: uploadId,
+      );
+    } catch (error) {
+      if (mounted) showToastMessage('Could not open this media');
+      debugPrint('[Zenora room profile] media viewer failed: $error');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     print("Chat: $chat");
@@ -485,63 +513,26 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
           SliverToBoxAdapter(
             child: Container(
               color: Palette.secondary,
-              child: Column(
-                children: [
-                  chat.admins!.contains(ref.read(userProvider)?.id)
-                      ? Padding(
-                          padding: const EdgeInsets.only(left: 22, top: 8),
-                          child: ListTile(
-                            leading: const Icon(
-                              Icons.person_add_outlined,
-                              color: Palette.primary,
-                            ),
-                            title: const Text('Add Members',
-                                style: TextStyle(
-                                  color: Palette.primary,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w400,
-                                )),
-                            onTap: _addMembers,
+              child: chat.admins!.contains(ref.read(userProvider)?.id)
+                  ? Padding(
+                      padding: const EdgeInsets.only(left: 22, top: 8),
+                      child: ListTile(
+                        leading: const Icon(
+                          Icons.person_add_outlined,
+                          color: Palette.primary,
+                        ),
+                        title: const Text(
+                          'Add Members',
+                          style: TextStyle(
+                            color: Palette.primary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w400,
                           ),
-                        )
-                      : SizedBox(),
-                  FutureBuilder(
-                    future: usersInfoFuture,
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.done) {
-                        final List<UserModel?> users =
-                            snapshot.data as List<UserModel?>;
-                        return Column(
-                          children: [
-
-                            for (int index = 0; index < users.length; index++) ...[
-                              users[index] == null ?
-                              const SizedBox.shrink() :
-                              Container(
-                                color: Palette.secondary,
-                                child: MemberTileWidget(
-                                  key: ValueKey('${WidgetKeys.memberTilePrefix}$index'),
-                                  imagePath: users[index]!.photo,
-                                  text: '${users[index]!.screenFirstName} ${users[index]!.screenLastName}',
-                                  subtext: users[index]!.status,
-                                  showDivider: false,
-                                  onTap: () {
-                                    context.push(Routes.userProfile, extra: users[index]!.id);
-                                  },
-                                ),
-                              ),
-                            ],
-                          ],
-                        );
-                      } else if (snapshot.hasError) {
-                        return Center(child: Text('Error: ${snapshot.error}'));
-                      } else {
-                        return const Center(child: CircularProgressIndicator());
-                      }
-                    },
-                  ),
-                ],
-              ),
+                        ),
+                        onTap: _addMembers,
+                      ),
+                    )
+                  : const SizedBox.shrink(),
             ),
           ),
           SliverToBoxAdapter(
@@ -558,36 +549,56 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
             child: Column(children: [
               TabBarWidget(
                 controller: _tabController,
+                isScrollable: true,
                 tabs: const [
                   Tab(text: 'Media'),
+                  Tab(text: 'Files'),
+                  Tab(text: 'Music'),
                   Tab(text: 'Voice'),
+                  Tab(text: 'GIFs'),
+                  Tab(text: 'Members'),
                 ],
               ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 300),
+              SizedBox(
+                height: 390,
                 child: TabBarView(
                   controller: _tabController,
-                  children: List.generate(2, (index) {
-                    return const Column(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        LottieViewer(
-                          path: 'assets/tgs/EasterDuck.tgs',
-                          width: 100,
-                          height: 100,
-                        ),
-                        TitleElement(
-                          name: 'To be implemented',
-                          color: Palette.primaryText,
-                          fontSize: Sizes.primaryText - 2,
-                          fontWeight: FontWeight.bold,
-                          padding: EdgeInsets.only(bottom: 0, top: 10),
-                        ),
-                      ],
-                    );
-                  }),
+                  children: [
+                    ProfileSharedContentTab(
+                      type: 'media',
+                      roomId: int.tryParse(chat.id ?? '') ?? 0,
+                      profileUserId: 0,
+                      onOpenMedia: _openSharedMedia,
+                    ),
+                    ProfileSharedContentTab(
+                      type: 'files',
+                      roomId: int.tryParse(chat.id ?? '') ?? 0,
+                      profileUserId: 0,
+                    ),
+                    ProfileSharedContentTab(
+                      type: 'music',
+                      roomId: int.tryParse(chat.id ?? '') ?? 0,
+                      profileUserId: 0,
+                    ),
+                    ProfileSharedContentTab(
+                      type: 'voice',
+                      roomId: int.tryParse(chat.id ?? '') ?? 0,
+                      profileUserId: 0,
+                      onOpenMedia: _openSharedMedia,
+                    ),
+                    ProfileSharedContentTab(
+                      type: 'gifs',
+                      roomId: int.tryParse(chat.id ?? '') ?? 0,
+                      profileUserId: 0,
+                      onOpenMedia: _openSharedMedia,
+                    ),
+                    ProfileSharedContentTab(
+                      type: 'members',
+                      roomId: int.tryParse(chat.id ?? '') ?? 0,
+                      profileUserId: 0,
+                      onOpenUser: _openMemberProfile,
+                    ),
+                  ],
                 ),
               )
             ]),

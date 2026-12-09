@@ -36,11 +36,13 @@ class UserProfileScreen extends ConsumerStatefulWidget {
   static const String route = '/user-profile';
   final String? userId;
   final int? roomId;
+  final int? presenceRoomId;
 
   const UserProfileScreen({
     super.key,
     this.userId,
     this.roomId,
+    this.presenceRoomId,
   });
 
   @override
@@ -56,6 +58,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
       ZenoraProfileRepository.instance;
 
   int _roomId = 0;
+  int _presenceRoomId = 0;
   List<Map<String, dynamic>> _profilePhotos = <Map<String, dynamic>>[];
   Map<String, dynamic>? _personalChannel;
   bool _profileBusy = false;
@@ -65,12 +68,13 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     super.initState();
     final localUser = ref.read(userLocalRepositoryProvider).getUser()!;
     _isCurrentUser = widget.userId == null || widget.userId == localUser.id;
-    _tabController = TabController(length: _isCurrentUser ? 2 : 5, vsync: this);
+    _tabController = TabController(length: _isCurrentUser ? 2 : 6, vsync: this);
     _user = _isCurrentUser
         ? localUser
         : ref.read(chatsViewModelProvider.notifier)
             .getOtherUsers()[widget.userId];
     _roomId = widget.roomId ?? 0;
+    _presenceRoomId = widget.presenceRoomId ?? 0;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadProfileData();
@@ -104,16 +108,21 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     if (targetId <= 0) return;
     if (mounted) setState(() => _profileBusy = true);
     try {
+      // Resolve the private conversation before requesting the profile. The
+      // participant API is the authoritative, privacy-filtered presence source.
+      if (!_isCurrentUser && _roomId <= 0) {
+        _roomId = await _profileRepository.findPrivateRoomId(targetId);
+      }
+      if (!_isCurrentUser && _presenceRoomId <= 0) {
+        _presenceRoomId = _roomId;
+      }
       final profile = await _profileRepository.fetchUserProfile(
         userId: targetId,
         isCurrentUser: _isCurrentUser,
-        roomId: _roomId,
+        roomId: _presenceRoomId,
       );
-      if (profile != null) {
+      if (profile != null && _roomId <= 0) {
         _resolvePrivateRoom(profile);
-      }
-      if (_roomId <= 0 && !_isCurrentUser) {
-        _roomId = await _profileRepository.findPrivateRoomId(targetId);
       }
       final results = await Future.wait<dynamic>([
         _profileRepository.fetchPersonalChannel(targetId),
@@ -525,6 +534,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                             : const [
                                 Tab(text: 'Media'),
                                 Tab(text: 'Files'),
+                                Tab(text: 'Music'),
                                 Tab(text: 'Voice'),
                                 Tab(text: 'GIFs'),
                                 Tab(text: 'Groups'),
@@ -555,6 +565,11 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                             ),
                             ProfileSharedContentTab(
                               type: 'files',
+                              roomId: _roomId,
+                              profileUserId: _profileUserId(),
+                            ),
+                            ProfileSharedContentTab(
+                              type: 'music',
                               roomId: _roomId,
                               profileUserId: _profileUserId(),
                             ),

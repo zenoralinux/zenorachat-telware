@@ -34,7 +34,7 @@ class ZenoraProfileRepository {
   bool _bool(dynamic value) =>
       value == true || value == 1 || value == '1' || value == 'true';
 
-  String _presenceLabel(Map<String, dynamic> row) {
+  String presenceLabel(Map<String, dynamic> row) {
     if (_bool(row['is_online'])) return 'online';
     final raw = _string(row['last_seen_at']).trim();
     final lastSeen = DateTime.tryParse(raw);
@@ -205,6 +205,21 @@ class ZenoraProfileRepository {
     return _api.resolvePublicUrl(raw);
   }
 
+  Future<List<Map<String, dynamic>>> fetchRoomMembers(int roomId) async {
+    if (roomId <= 0) return <Map<String, dynamic>>[];
+    final payload = await _api.fetchParticipants(roomId: roomId);
+    return _list(payload['users']).map(_map).toList(growable: false);
+  }
+
+  Future<Uint8List?> downloadMemberAvatar(Map<String, dynamic> member) {
+    final avatarPath = _string(member['avatar_path']).trim();
+    final avatar = avatarPath.isNotEmpty
+        ? avatarPath
+        : _string(member['avatar_url']).trim();
+    if (avatar.isEmpty) return Future<Uint8List?>.value(null);
+    return _api.downloadAvatarBytes(avatar);
+  }
+
   Future<Map<String, dynamic>> fetchContentPage({
     required int roomId,
     required String type,
@@ -220,6 +235,14 @@ class ZenoraProfileRepository {
     if (roomId <= 0) {
       return <String, dynamic>{
         'items': <Map<String, dynamic>>[],
+        'has_more': false,
+        'next_cursor': null,
+      };
+    }
+
+    if (type == 'members') {
+      return <String, dynamic>{
+        'items': await fetchRoomMembers(roomId),
         'has_more': false,
         'next_cursor': null,
       };
@@ -265,7 +288,7 @@ class ZenoraProfileRepository {
       };
     }
 
-    const allowed = <String>{'files', 'voice', 'gifs'};
+    const allowed = <String>{'files', 'music', 'voice', 'gifs'};
     if (!allowed.contains(type)) {
       throw const ZenoraApiException('Unsupported profile content tab.', 400);
     }
@@ -376,19 +399,43 @@ class ZenoraProfileRepository {
     );
   }
 
+  final Map<String, Future<Uint8List?>> _thumbnailRequests =
+      <String, Future<Uint8List?>>{};
+
   Future<Uint8List?> downloadItemThumbnail(Map<String, dynamic> item) async {
-    final raw = _string(
-      item['thumbnail_url'] ?? item['preview_url'] ?? item['file_url'],
-    ).trim();
+    // Do not download the original video/GIF just to paint a grid tile.
+    // The backend emits a compact thumbnail URL for this purpose.
+    final candidates = <dynamic>[
+      item['thumbnail_url'],
+      item['preview_url'],
+    ];
+    var raw = '';
+    for (final candidate in candidates) {
+      final value = _string(candidate).trim();
+      if (value.isNotEmpty) {
+        raw = value;
+        break;
+      }
+    }
     if (raw.isEmpty) return null;
     final url = protectedDownloadUrl(raw);
-    if (url.isNotEmpty) {
-      final bytes = await _api.downloadProtectedBytes(url);
-      if (bytes != null) return bytes;
+    if (url.isEmpty) return null;
+
+    final cached = _thumbnailRequests[url];
+    if (cached != null) return cached;
+    final pending = _api.downloadProtectedBytes(url);
+    _thumbnailRequests[url] = pending;
+    while (_thumbnailRequests.length > 256) {
+      _thumbnailRequests.remove(_thumbnailRequests.keys.first);
     }
-    final fullUrl = protectedDownloadUrl(item['file_url']);
-    if (fullUrl.isEmpty) return null;
-    return _api.downloadProtectedBytes(fullUrl);
+    try {
+      final bytes = await pending;
+      if (bytes == null) _thumbnailRequests.remove(url);
+      return bytes;
+    } catch (_) {
+      _thumbnailRequests.remove(url);
+      rethrow;
+    }
   }
 
   Future<void> setProfilePhotoAsCurrent(int photoId) async {

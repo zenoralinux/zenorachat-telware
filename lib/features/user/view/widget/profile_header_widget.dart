@@ -76,8 +76,11 @@ class ProfileHeader extends ConsumerWidget {
                   Text(
                     substring!,
                     style: TextStyle(
-                      fontSize: 10 + 6 * factor / 100,
-                      color: Palette.accentText,
+                      fontSize: 12,
+                      height: 1.15,
+                      color: substring!.toLowerCase() == 'online'
+                          ? Colors.green
+                          : Palette.accentText,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
