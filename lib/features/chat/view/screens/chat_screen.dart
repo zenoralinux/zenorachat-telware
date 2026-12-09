@@ -1137,11 +1137,29 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     _scheduleAutoHistoryLoadCheck();
     _scheduleVisibleReadReceiptSync();
 
-    return GestureDetector(
-      onTap: () {
-        SystemChannels.textInput.invokeMethod('TextInput.hide');
+    return PopScope<void>(
+      canPop: selectedMessages.isEmpty && !isShowAsList && !isSearching,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) {
+          _updateDraft(true);
+          return;
+        }
+        if (selectedMessages.isNotEmpty) {
+          setState(() => selectedMessages = []);
+        } else if (isShowAsList) {
+          setState(() => isShowAsList = false);
+        } else if (isSearching) {
+          setState(() {
+            isSearching = false;
+            _messageMatches.clear();
+          });
+        }
       },
-      child: Scaffold(
+      child: GestureDetector(
+        onTap: () {
+          SystemChannels.textInput.invokeMethod('TextInput.hide');
+        },
+        child: Scaffold(
           appBar: selectedMessages.isEmpty
               ? AppBar(
                   leading: IconButton(
@@ -1157,7 +1175,6 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                           _messageMatches.clear();
                         });
                       } else {
-                        _updateDraft(true);
                         context.pop();
                       }
                     },
@@ -1648,6 +1665,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
               )
             ],
           )),
+      ),
     );
   }
 
