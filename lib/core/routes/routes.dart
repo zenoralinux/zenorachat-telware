@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'telegram_swipe_page.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
@@ -101,6 +102,18 @@ class Routes {
   static const String dataAndStorageScreen = DataAndStorageScreen.route;
   static const String wifiMediaScreen = WifiMediaScreen.route;
 
+  static TelegramSwipePage<void> _telegramPage(
+    GoRouterState state,
+    Widget child, {
+    TelegramSwipeBackMode swipeBackMode = TelegramSwipeBackMode.fullScreen,
+  }) {
+    return TelegramSwipePage<void>(
+      key: state.pageKey,
+      child: child,
+      swipeBackMode: swipeBackMode,
+    );
+  }
+
   static GoRouter appRouter(WidgetRef ref) => GoRouter(
         initialLocation: Routes.splash,
         redirect: (context, state) {
@@ -124,154 +137,162 @@ class Routes {
         routes: [
           GoRoute(
             path: Routes.splash,
-            builder: (context, state) => const SplashScreen(),
+            pageBuilder: (context, state) => _telegramPage(state, const SplashScreen()),
           ),
           GoRoute(
             path: Routes.logIn,
-            builder: (context, state) => const LogInScreen(),
+            pageBuilder: (context, state) => _telegramPage(state, const LogInScreen()),
           ),
           GoRoute(
             path: Routes.signUp,
-            pageBuilder: (context, state) => CustomTransitionPage(
-              key: state.pageKey,
-              child: const SignUpScreen(),
-              transitionsBuilder: _slideRightTransitionBuilder,
-            ),
+            pageBuilder: (context, state) =>
+                _telegramPage(state, const SignUpScreen()),
           ),
           GoRoute(
             path: Routes.verification,
-            pageBuilder: (context, state) => CustomTransitionPage(
-              key: state.pageKey,
-              child: VerificationScreen(
+            pageBuilder: (context, state) => _telegramPage(
+              state,
+              VerificationScreen(
                 sendVerificationCode: (state.extra
                             as Map<String, dynamic>?)?['sendVerificationCode']
                         as bool? ??
                     false,
               ),
-              transitionsBuilder: _slideRightTransitionBuilder,
             ),
           ),
           GoRoute(
             path: '${Routes.socialAuthLoading}/:secretSessionId',
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final secretSessionId = state.pathParameters['secretSessionId']!;
-              return SocialAuthLoadingScreen(secretSessionId: secretSessionId);
+              return _telegramPage(
+                state,
+                SocialAuthLoadingScreen(secretSessionId: secretSessionId),
+              );
             },
           ),
           GoRoute(
             path: home,
-            pageBuilder: (context, state) => CustomTransitionPage(
-              key: state.pageKey,
-              child: const HomeScreen(),
-              transitionsBuilder: _slideRightTransitionBuilder,
-            ),
+            pageBuilder: (context, state) => _telegramPage(state, const HomeScreen()),
           ),
           GoRoute(
             path: Routes.inboxScreen,
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final Function(ChatModel) onChatSelected =
                   state.extra as Function(ChatModel);
-              return InboxScreen(onChatSelected: onChatSelected);
+              return _telegramPage(
+                state,
+                InboxScreen(onChatSelected: onChatSelected),
+              );
             },
           ),
           GoRoute(
             path: Routes.addMyStory,
-            pageBuilder: (context, state) => CustomTransitionPage(
-              key: state.pageKey,
-              child: const AddMyImageScreen(),
-              transitionsBuilder: _slideRightTransitionBuilder,
+            pageBuilder: (context, state) => _telegramPage(
+              state,
+              AddMyImageScreen(destination: state.extra as String? ?? 'story'),
+              swipeBackMode: TelegramSwipeBackMode.edgeOnly,
             ),
           ),
           GoRoute(
             path: Routes.showTakenStory,
-            pageBuilder: (context, state) => CustomTransitionPage(
-              key: state.pageKey,
-              child: ShowTakenImageScreen(image: state.extra as File),
-              transitionsBuilder: _slideRightTransitionBuilder,
-            ),
+            pageBuilder: (context, state) {
+              final extra = state.extra;
+              final File image = extra is Map<String, dynamic>
+                  ? extra['image'] as File
+                  : extra as File;
+              final String destination = extra is Map<String, dynamic>
+                  ? extra['destination'] as String? ?? 'story'
+                  : 'story';
+              return _telegramPage(
+                state,
+                ShowTakenImageScreen(image: image, destination: destination),
+                swipeBackMode: TelegramSwipeBackMode.disabled,
+              );
+            },
           ),
           GoRoute(
             path: Routes.storyScreen,
-            pageBuilder: (context, state) => CustomTransitionPage(
-              key: state.pageKey,
-              child: StoryScreen(
-                userId:
-                    (state.extra as Map<String, dynamic>)['userId'] as String,
-                showSeens:
-                    (state.extra as Map<String, dynamic>)['showSeens'] as bool,
-              ),
-              transitionsBuilder: _slideRightTransitionBuilder,
-            ),
+            pageBuilder: (context, state) {
+              final extra = state.extra as Map<String, dynamic>;
+              return _telegramPage(
+                state,
+                StoryScreen(
+                  userId: extra['userId'] as String,
+                  showSeens: extra['showSeens'] as bool,
+                ),
+                swipeBackMode: TelegramSwipeBackMode.disabled,
+              );
+            },
           ),
           GoRoute(
             path: Routes.settings,
-            builder: (context, state) => const SettingsScreen(),
+            pageBuilder: (context, state) => _telegramPage(state, const SettingsScreen()),
           ),
           GoRoute(
             path: Routes.changeNumber,
-            builder: (context, state) => const ChangeNumberScreen(),
+            pageBuilder: (context, state) => _telegramPage(state, const ChangeNumberScreen()),
           ),
           GoRoute(
             path: Routes.changeNumberForm,
-            builder: (context, state) => const ChangeNumberFormScreen(),
+            pageBuilder: (context, state) => _telegramPage(state, const ChangeNumberFormScreen()),
           ),
           GoRoute(
             path: Routes.profileInfo,
-            builder: (context, state) => const ProfileInfoScreen(),
+            pageBuilder: (context, state) => _telegramPage(state, const ProfileInfoScreen()),
           ),
           GoRoute(
             path: Routes.blockUser,
-            builder: (context, state) => const BlockUserScreen(),
+            pageBuilder: (context, state) => _telegramPage(state, const BlockUserScreen()),
           ),
           GoRoute(
             path: Routes.blockedUser,
-            builder: (context, state) => const BlockedUsersScreen(),
+            pageBuilder: (context, state) => _telegramPage(state, const BlockedUsersScreen()),
           ),
           GoRoute(
               path: Routes.userProfile,
-              builder: (context, state) {
+              pageBuilder: (context, state) {
                 final String? userId = state.extra as String?;
-                return UserProfileScreen(userId: userId);
+                return _telegramPage(state, UserProfileScreen(userId: userId));
               }),
           GoRoute(
             path: Routes.privacySettings,
-            builder: (context, state) => const PrivacySettingsScreen(),
+            pageBuilder: (context, state) => _telegramPage(state, const PrivacySettingsScreen()),
           ),
           GoRoute(
             path: Routes.devicesScreen,
-            builder: (context, state) => const DevicesScreen(),
+            pageBuilder: (context, state) => _telegramPage(state, const DevicesScreen()),
           ),
           GoRoute(
             path: Routes.changeUsername,
-            builder: (context, state) => const ChangeUsernameScreen(),
+            pageBuilder: (context, state) => _telegramPage(state, const ChangeUsernameScreen()),
           ),
           GoRoute(
             path: Routes.phonePrivacySettings,
-            builder: (context, state) => const PhonePrivacyScreen(),
+            pageBuilder: (context, state) => _telegramPage(state, const PhonePrivacyScreen()),
           ),
           GoRoute(
             path: Routes.lastSeenPrivacySettings,
-            builder: (context, state) => const LastSeenPrivacyScreen(),
+            pageBuilder: (context, state) => _telegramPage(state, const LastSeenPrivacyScreen()),
           ),
           GoRoute(
             path: Routes.profilePhotoPrivacySettings,
-            builder: (context, state) => const ProfilePhotoPrivacyScreen(),
+            pageBuilder: (context, state) => _telegramPage(state, const ProfilePhotoPrivacyScreen()),
           ),
           GoRoute(
             path: Routes.invitePermissionsSettings,
-            builder: (context, state) => const InvitesPermissionScreen(),
+            pageBuilder: (context, state) => _telegramPage(state, const InvitesPermissionScreen()),
           ),
           GoRoute(
             path: Routes.selfDestructTimer,
-            builder: (context, state) => const SelfDestructScreen(),
+            pageBuilder: (context, state) => _telegramPage(state, const SelfDestructScreen()),
           ),
           GoRoute(
             path: Routes.changeEmail,
-            builder: (context, state) => const ChangeEmailScreen(),
+            pageBuilder: (context, state) => _telegramPage(state, const ChangeEmailScreen()),
           ),
           GoRoute(
               path: Routes.chatScreen,
-              builder: (context, state) {
+              pageBuilder: (context, state) {
                 if (state.extra is Map) {
                   final extra = (state.extra as Map).map(
                     (key, value) => MapEntry(key.toString(), value),
@@ -279,13 +300,16 @@ class Routes {
                   final chat = extra['chat'];
                   if (chat is ChatModel) {
                     final forwarded = extra['forwarded_messages'];
-                    return ChatScreen(
-                      chatModel: chat,
-                      chatId: chat.id ?? '',
-                      initialMessageId: extra['message_id']?.toString(),
-                      forwardedMessages: forwarded is List
-                          ? forwarded.whereType<MessageModel>().toList()
-                          : null,
+                    return _telegramPage(
+                      state,
+                      ChatScreen(
+                        chatModel: chat,
+                        chatId: chat.id ?? '',
+                        initialMessageId: extra['message_id']?.toString(),
+                        forwardedMessages: forwarded is List
+                            ? forwarded.whereType<MessageModel>().toList()
+                            : null,
+                      ),
                     );
                   }
                 }
@@ -296,162 +320,194 @@ class Routes {
                           (state.extra as List)[1] is List)
                       ? (state.extra as List)[1] as List<MessageModel>?
                       : null;
-                  return ChatScreen(
-                    chatModel: chat,
-                    chatId: chat.id ?? '',
-                    forwardedMessages: forwardedMessages,
+                  return _telegramPage(
+                    state,
+                    ChatScreen(
+                      chatModel: chat,
+                      chatId: chat.id ?? '',
+                      forwardedMessages: forwardedMessages,
+                    ),
                   );
                 }
                 if (state.extra is ChatModel) {
                   final chat = state.extra as ChatModel;
-                  return ChatScreen(
-                    chatModel: chat,
-                    chatId: chat.id ?? '',
+                  return _telegramPage(
+                    state,
+                    ChatScreen(chatModel: chat, chatId: chat.id ?? ''),
                   );
                 }
                 final String chatId = state.extra as String;
-                return ChatScreen(chatId: chatId);
+                return _telegramPage(state, ChatScreen(chatId: chatId));
               }),
           GoRoute(
               path: Routes.pinnedMessagesScreen,
-              builder: (context, state) {
+              pageBuilder: (context, state) {
                 if (state.extra is ChatModel) {
-                  return PinnedMessagesScreen(
-                      chatModel: state.extra as ChatModel);
+                  return _telegramPage(
+                    state,
+                    PinnedMessagesScreen(chatModel: state.extra as ChatModel),
+                  );
                 }
                 final String chatId = state.extra as String;
-                return PinnedMessagesScreen(chatId: chatId);
+                return _telegramPage(
+                  state,
+                  PinnedMessagesScreen(chatId: chatId),
+                );
               }),
           GoRoute(
               path: Routes.cropImageScreen,
-              builder: (context, state) {
+              pageBuilder: (context, state) {
                 final String path = state.extra as String;
-                return CropImageScreen(path: path);
+                return _telegramPage(
+                  state,
+                  CropImageScreen(path: path),
+                  swipeBackMode: TelegramSwipeBackMode.disabled,
+                );
               }),
           GoRoute(
             path: Routes.createChatScreen,
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final forwardedMessages = state.extra as List<MessageModel>?;
-              return CreateChatScreen(
-                forwardedMessages: forwardedMessages,
+              return _telegramPage(
+                state,
+                CreateChatScreen(forwardedMessages: forwardedMessages),
               );
             },
           ),
           GoRoute(
             path: Routes.chatInfoScreen,
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final ChatModel chatModel = state.extra as ChatModel;
-              return ChatInfoScreen(chatModel: chatModel);
+              return _telegramPage(state, ChatInfoScreen(chatModel: chatModel));
             },
           ),
           GoRoute(
             path: Routes.createGroupScreen,
-            builder: (context, state) => const CreateGroupScreen(),
+            pageBuilder: (context, state) => _telegramPage(state, const CreateGroupScreen()),
           ),
           GoRoute(
               path: Routes.groupCreationDetails,
-              builder: (context, state) {
+              pageBuilder: (context, state) {
                 final List<UserModel> members = state.extra as List<UserModel>;
-                return GroupCreationDetails(members: members);
+                return _telegramPage(
+                  state,
+                  GroupCreationDetails(members: members),
+                );
               }),
           GoRoute(
             path: Routes.callScreen,
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final Map<String, dynamic>? extra =
                   state.extra as Map<String, dynamic>?;
-              return CallScreen(
+              return _telegramPage(
+                state,
+                CallScreen(
                   chatId: extra?['chatId'] as String?,
                   callee: extra?['user'] as UserModel?,
-                  voiceCallId: extra?['voiceCallId'] as String?);
+                  voiceCallId: extra?['voiceCallId'] as String?,
+                ),
+                swipeBackMode: TelegramSwipeBackMode.disabled,
+              );
             },
           ),
           GoRoute(
             path: Routes.captionScreen,
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final String filePath =
                   (state.extra as Map<String, dynamic>)['filePath'];
               final void Function(
                       {required String caption,
                       required String filePath}) sendCaptionMedia =
                   (state.extra as Map<String, dynamic>)['sendCaptionMedia'];
-              return CaptionScreen(
-                filePath: filePath,
-                sendCaptionMedia: sendCaptionMedia,
+              return _telegramPage(
+                state,
+                CaptionScreen(
+                  filePath: filePath,
+                  sendCaptionMedia: sendCaptionMedia,
+                ),
+                swipeBackMode: TelegramSwipeBackMode.edgeOnly,
               );
             },
           ),
           GoRoute(
             path: Routes.editGroupScreen,
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final ChatModel chat = state.extra as ChatModel;
-              return EditGroup(chatModel: chat);
+              return _telegramPage(state, EditGroup(chatModel: chat));
             },
           ),
           GoRoute(
             path: Routes.addMembersScreen,
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final String chat = state.extra as String;
-              return AddMembersScreen(chatId: chat);
+              return _telegramPage(state, AddMembersScreen(chatId: chat));
             },
           ),
           GoRoute(
             path: Routes.membersScreen,
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final ChatModel chat = state.extra as ChatModel;
-              return MembersScreen(
-                chatModel: chat,
-              );
+              return _telegramPage(state, MembersScreen(chatModel: chat));
             },
           ),
           GoRoute(
             path: Routes.createChannel,
-            builder: (context, state) => CreateChannelScreen(),
+            pageBuilder: (context, state) => _telegramPage(state, CreateChannelScreen()),
           ),
           GoRoute(
             path: Routes.channelSettingsScreen,
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final Map<String, dynamic> channelInfo =
                   state.extra as Map<String, dynamic>;
-              return ChannelSettingScreen(
-                channelName: channelInfo['channelName']!,
-                channelDescription: channelInfo['channelDescription']!,
-                channelImage: channelInfo['channelImage'],
+              return _telegramPage(
+                state,
+                ChannelSettingScreen(
+                  channelName: channelInfo['channelName']!,
+                  channelDescription: channelInfo['channelDescription']!,
+                  channelImage: channelInfo['channelImage'],
+                ),
               );
             },
           ),
           GoRoute(
             path: Routes.selectChannelMembers,
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final Map<String, dynamic> channelInfo =
                   state.extra as Map<String, dynamic>;
-              return SelectChannelMembers(
-                channelName: channelInfo['name']!,
-                privacy: channelInfo['privacy']!,
-                channelDiscription: channelInfo['channelDiscription']!,
-                // channelImage: null,
+              return _telegramPage(
+                state,
+                SelectChannelMembers(
+                  channelName: channelInfo['name']!,
+                  privacy: channelInfo['privacy']!,
+                  channelDiscription: channelInfo['channelDiscription']!,
+                  // channelImage: null,
+                ),
               );
             },
           ),
           GoRoute(
             path: Routes.threadScreen,
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final Map<String, dynamic> thread =
                   state.extra as Map<String, dynamic>;
-              return ThreadScreen(
-                announcement: thread['announcement'],
-                thread: thread['thread'],
-                chatId: thread['chatId'],
-                chatModel: thread['chatModel'],
+              return _telegramPage(
+                state,
+                ThreadScreen(
+                  announcement: thread['announcement'],
+                  thread: thread['thread'],
+                  chatId: thread['chatId'],
+                  chatModel: thread['chatModel'],
+                ),
               );
             },
           ),
           GoRoute(
             path: Routes.dataAndStorageScreen,
-            builder: (context, state) => const DataAndStorageScreen(),
+            pageBuilder: (context, state) => _telegramPage(state, const DataAndStorageScreen()),
           ),
           GoRoute(
             path: Routes.wifiMediaScreen,
-            builder: (context, state) => const WifiMediaScreen(),
+            pageBuilder: (context, state) => _telegramPage(state, const WifiMediaScreen()),
           )
         ],
       );
