@@ -341,6 +341,7 @@ class _TelegramBackGestureRecognizer extends HorizontalDragGestureRecognizer {
         if (isHorizontal && isMovingAwayFromBack) {
           _pointerDownPositions.remove(event.pointer);
           resolvePointer(event.pointer, GestureDisposition.rejected);
+          return;
         }
       }
     }
