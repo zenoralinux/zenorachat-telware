@@ -37,6 +37,7 @@ on:
       - fix/zenora-telware-search-full-parity-20261209
       - feat/zenora-telware-presence-read-receipts-20261209
       - feat/zenora-telware-telegram-swipe-back-20261209
+      - feat/zenora-telware-profile-api-photo-viewer-20261210
   workflow_dispatch:
 
 permissions:

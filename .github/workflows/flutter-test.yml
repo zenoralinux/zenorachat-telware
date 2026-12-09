@@ -23,6 +23,7 @@ on:
       - feat/zenora-telware-native-chat-performance-sync-20261208
       - feat/zenora-telware-presence-read-receipts-20261209
       - feat/zenora-telware-telegram-swipe-back-20261209
+      - feat/zenora-telware-profile-api-photo-viewer-20261210
   pull_request:
     branches:
       - develop
@@ -101,3 +102,8 @@ jobs:
           lib/features/chat/view/screens/chat_screen.dart
           lib/features/chat/view/screens/pinned_messages_screen.dart
           lib/features/chat/view/screens/thread_screen.dart
+          lib/features/user/repository/zenora_profile_repository.dart
+          lib/features/user/view/widget/profile_shared_content_tab.dart
+          lib/features/user/view/widget/zenora_profile_photo_viewer.dart
+          lib/features/user/view/widget/profile_header_widget.dart
+          lib/features/user/view/screens/user_profile_screen.dart

@@ -1,0 +1,457 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:telware_cross_platform/core/models/user_model.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+
+/// Profile and shared-content data access for the ZenoraChat PHP API.
+///
+/// This repository intentionally uses the same cookie/CSRF client as the
+/// native chat bridge. It never sends Telware X-Session-Token headers.
+class ZenoraProfileRepository {
+  ZenoraProfileRepository._();
+
+  static final ZenoraProfileRepository instance = ZenoraProfileRepository._();
+
+  final ZenoraApiClient _api = ZenoraApiClient.instance;
+
+  Map<String, dynamic> _map(dynamic value) {
+    if (value is Map<String, dynamic>) return value;
+    if (value is Map) {
+      return value.map((key, item) => MapEntry(key.toString(), item));
+    }
+    return <String, dynamic>{};
+  }
+
+  List<dynamic> _list(dynamic value) =>
+      value is List ? value : const <dynamic>[];
+
+  String _string(dynamic value) => value == null ? '' : value.toString();
+
+  int _int(dynamic value) => int.tryParse(_string(value)) ?? 0;
+
+  bool _bool(dynamic value) =>
+      value == true || value == 1 || value == '1' || value == 'true';
+
+  String _presenceLabel(Map<String, dynamic> row) {
+    if (_bool(row['is_online'])) return 'online';
+    final raw = _string(row['last_seen_at']).trim();
+    final lastSeen = DateTime.tryParse(raw);
+    if (lastSeen == null || raw.isEmpty) return 'last seen a long time ago';
+    final age = DateTime.now().difference(lastSeen.toLocal());
+    if (age.isNegative || age.inSeconds < 60) return 'last seen just now';
+    if (age.inMinutes < 60) return 'last seen ' + age.inMinutes.toString() + ' minutes ago';
+    if (age.inHours < 24) return 'last seen ' + age.inHours.toString() + ' hours ago';
+    if (age.inDays < 7) return 'last seen ' + age.inDays.toString() + ' days ago';
+    return 'last seen a long time ago';
+  }
+
+  Future<UserModel?> fetchUserProfile({
+    required int userId,
+    required bool isCurrentUser,
+    int roomId = 0,
+  }) async {
+    if (userId <= 0) return null;
+
+    Map<String, dynamic> row = <String, dynamic>{};
+    if (isCurrentUser) {
+      final rooms = await _api.fetchRooms();
+      row = _map(rooms['me']);
+    } else {
+      final response = await _api.dio.get(
+        'users_list.php',
+        options: Options(headers: const {'Cache-Control': 'no-cache'}),
+      );
+      final payload = _map(response.data);
+      if (payload['ok'] != true || payload['users'] is! List) {
+        throw ZenoraApiException(
+          _string(payload['error']).isEmpty
+              ? 'PROFILE_FETCH_FAILED'
+              : _string(payload['error']),
+          response.statusCode ?? 502,
+        );
+      }
+      for (final value in _list(payload['users'])) {
+        final candidate = _map(value);
+        if (_int(candidate['id']) == userId) {
+          row = candidate;
+          break;
+        }
+      }
+    }
+
+    // The participant endpoint supplies the privacy-filtered online/last-seen
+    // state and, when available, the same profile fields for a known room.
+    if (roomId > 0) {
+      try {
+        final participants = await _api.fetchParticipants(roomId: roomId);
+        for (final value in _list(participants['users'])) {
+          final candidate = _map(value);
+          if (_int(candidate['id']) == userId) {
+            row = <String, dynamic>{...row, ...candidate};
+            break;
+          }
+        }
+      } catch (_) {
+        // A profile may be opened outside a room context. Identity data from
+        // users_list.php remains usable when participant access is unavailable.
+      }
+    }
+
+    if (row.isEmpty) return null;
+    final username = _string(row['username']).trim();
+    final displayName = _string(
+      row['display_name'] ?? row['screenFirstName'] ?? username,
+    ).trim();
+    final resolvedName = displayName.isNotEmpty
+        ? displayName
+        : (username.isNotEmpty ? username : 'ZenoraChat user');
+    final avatarPath = _string(
+      row['avatar_path'] ?? row['avatar_url'] ?? row['photo'],
+    ).trim();
+    final avatarUrl = _api.avatarThumbnailUrl(avatarPath);
+    final avatarBytes = avatarPath.isEmpty
+        ? null
+        : await _api.downloadAvatarBytes(avatarPath);
+
+    return UserModel(
+      id: userId.toString(),
+      username: username,
+      screenFirstName: resolvedName,
+      screenLastName: '',
+      email: '',
+      photo: avatarUrl.isEmpty ? null : avatarUrl,
+      photoBytes: avatarBytes,
+      status: _presenceLabel(row),
+      bio: _string(row['bio']),
+      maxFileSize: 0,
+      automaticDownloadEnable: false,
+      lastSeenPrivacy: '',
+      readReceiptsEnablePrivacy: false,
+      storiesPrivacy: '',
+      picturePrivacy: '',
+      invitePermissionsPrivacy: '',
+      // Zenora does not expose a phone number in these profile-list APIs.
+      // Keep it empty instead of displaying stale Telware account data.
+      phone: '',
+      isAdmin: _string(row['role']) == 'admin',
+      accountStatus: _string(row['account_status']).isEmpty
+          ? 'active'
+          : _string(row['account_status']),
+    );
+  }
+
+  Future<int> findPrivateRoomId(int otherUserId) async {
+    if (otherUserId <= 0) return 0;
+    final rooms = await _api.fetchRooms();
+    for (final value in _list(rooms['dm_rooms'])) {
+      final room = _map(value);
+      if (_int(room['other_user_id']) == otherUserId) {
+        return _int(room['id']);
+      }
+    }
+    return 0;
+  }
+
+  Future<Map<String, dynamic>?> fetchPersonalChannel(int userId) async {
+    if (userId <= 0) return null;
+    final response = await _api.dio.get(
+      'user_profile_channel.php',
+      queryParameters: <String, dynamic>{'user_id': userId},
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _map(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        _string(payload['error']).isEmpty
+            ? 'PERSONAL_CHANNEL_FETCH_FAILED'
+            : _string(payload['error']),
+        response.statusCode ?? 502,
+      );
+    }
+    final channel = _map(payload['channel']);
+    return channel.isEmpty ? null : channel;
+  }
+
+  Future<List<Map<String, dynamic>>> fetchProfilePhotos(int userId) async {
+    if (userId <= 0) return <Map<String, dynamic>>[];
+    final response = await _api.dio.get(
+      'profile_photos_list.php',
+      queryParameters: <String, dynamic>{'user_id': userId},
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _map(response.data);
+    if (payload['ok'] != true || payload['hidden'] == true) {
+      return <Map<String, dynamic>>[];
+    }
+    return _list(payload['photos'])
+        .map(_map)
+        .where((photo) => _string(photo['full_url']).isNotEmpty)
+        .toList(growable: true);
+  }
+
+  Future<Uint8List?> downloadPhotoUrl(String rawUrl) async {
+    final url = _api.resolvePublicUrl(rawUrl);
+    if (url.isEmpty) return null;
+    return _api.downloadProtectedBytes(url);
+  }
+
+  String protectedDownloadUrl(dynamic rawUrl) {
+    final raw = _string(rawUrl).trim();
+    if (raw.isEmpty) return '';
+    final converted = _api.mediaDownloadUrlFromPublicUrl(raw);
+    if (converted.isNotEmpty) return converted;
+    return _api.resolvePublicUrl(raw);
+  }
+
+  Future<Map<String, dynamic>> fetchContentPage({
+    required int roomId,
+    required String type,
+    Map<String, dynamic>? cursor,
+    int limit = 30,
+  }) async {
+    if (type == 'groups') {
+      throw const ZenoraApiException(
+        'Common groups are loaded through the room membership API.',
+        400,
+      );
+    }
+    if (roomId <= 0) {
+      return <String, dynamic>{
+        'items': <Map<String, dynamic>>[],
+        'has_more': false,
+        'next_cursor': null,
+      };
+    }
+
+    if (type == 'media') {
+      final query = <String, dynamic>{
+        'room_id': roomId,
+        'limit': limit.clamp(10, 60),
+        'direction': cursor == null ? 'around' : 'before',
+        if (cursor != null) ...{
+          'cursor_message_id': _int(cursor['message_id']),
+          'cursor_sort_order': _int(cursor['sort_order']),
+          'cursor_upload_id': _int(cursor['upload_id']),
+        },
+      };
+      final response = await _api.dio.get(
+        'media_timeline.php',
+        queryParameters: query,
+        options: Options(headers: const {'Cache-Control': 'no-cache'}),
+      );
+      final payload = _map(response.data);
+      if (payload['ok'] != true || payload['items'] is! List) {
+        throw ZenoraApiException(
+          _string(payload['error']).isEmpty
+              ? 'PROFILE_MEDIA_FETCH_FAILED'
+              : _string(payload['error']),
+          response.statusCode ?? 502,
+        );
+      }
+      final items = _list(payload['items']).map(_map).toList();
+      final last = items.isEmpty ? <String, dynamic>{} : items.last;
+      return <String, dynamic>{
+        'items': items,
+        'has_more': payload['has_before'] == true,
+        'next_cursor': last.isEmpty
+            ? null
+            : <String, dynamic>{
+                'message_id': _int(last['message_id']),
+                'sort_order': _int(last['sort_order']),
+                'upload_id': _int(last['upload_id']),
+              },
+      };
+    }
+
+    const allowed = <String>{'files', 'voice', 'gifs'};
+    if (!allowed.contains(type)) {
+      throw const ZenoraApiException('Unsupported profile content tab.', 400);
+    }
+    final query = <String, dynamic>{
+      'room_id': roomId,
+      'type': type,
+      'limit': limit.clamp(1, 50),
+      if (cursor != null) ...{
+        'cursor_message_id': _int(cursor['message_id']),
+        'cursor_sort_order': _int(cursor['sort_order']),
+        'cursor_upload_id': _int(cursor['upload_id']),
+      },
+    };
+    final response = await _api.dio.get(
+      'profile_shared_content.php',
+      queryParameters: query,
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _map(response.data);
+    if (payload['ok'] != true || payload['items'] is! List) {
+      throw ZenoraApiException(
+        _string(payload['error']).isEmpty
+            ? 'PROFILE_SHARED_CONTENT_FAILED'
+            : _string(payload['error']),
+        response.statusCode ?? 502,
+      );
+    }
+    return <String, dynamic>{
+      'items': _list(payload['items']).map(_map).toList(),
+      'has_more': payload['has_more'] == true,
+      'next_cursor': payload['next_cursor'],
+    };
+  }
+
+  Future<List<Map<String, dynamic>>> fetchCommonGroups(int userId) async {
+    if (userId <= 0) return <Map<String, dynamic>>[];
+    final roomsPayload = await _api.fetchRooms();
+    final candidates = _list(roomsPayload['rooms'])
+        .map(_map)
+        .where((room) =>
+            _string(room['type']).toLowerCase() == 'group' &&
+            _int(room['id']) > 0)
+        .take(40)
+        .toList(growable: false);
+    final common = <Map<String, dynamic>>[];
+
+    // Limit concurrent participant requests. The API authorizes each room
+    // independently, so private groups the viewer cannot access never leak.
+    for (var start = 0; start < candidates.length; start += 4) {
+      final chunk = candidates.skip(start).take(4).toList();
+      final checks = await Future.wait(chunk.map((room) async {
+        try {
+          final payload = await _api.fetchParticipants(roomId: _int(room['id']));
+          final found = _list(payload['users']).any(
+            (value) => _int(_map(value)['id']) == userId,
+          );
+          return found ? room : null;
+        } catch (_) {
+          return null;
+        }
+      }));
+      for (final room in checks) {
+        if (room != null) common.add(room);
+      }
+    }
+    return common;
+  }
+
+  Future<String> downloadSharedMedia(
+    Map<String, dynamic> item, {
+    required int roomId,
+  }) async {
+    final url = protectedDownloadUrl(item['file_url']);
+    if (url.isEmpty) {
+      throw const ZenoraApiException('The media download URL is missing.', 404);
+    }
+    final messageId = _int(item['message_id']);
+    final uploadId = _int(item['upload_id']);
+    final fileName = _string(item['original_name']).trim().isEmpty
+        ? 'shared-media'
+        : _string(item['original_name']).trim();
+    return _api.downloadProtectedMedia(
+      url: url,
+      fileName: fileName,
+      cacheKey: 'profile_' + roomId.toString() + '_' +
+          messageId.toString() + '_' + uploadId.toString(),
+    );
+  }
+
+  Future<String> downloadSharedFile(
+    Map<String, dynamic> item, {
+    required int roomId,
+  }) async {
+    final url = protectedDownloadUrl(item['file_url']);
+    if (url.isEmpty) {
+      throw const ZenoraApiException('The file download URL is missing.', 404);
+    }
+    final messageId = _int(item['message_id']);
+    final uploadId = _int(item['upload_id']);
+    final fileName = _string(item['original_name']).trim().isEmpty
+        ? 'shared-file'
+        : _string(item['original_name']).trim();
+    return _api.downloadProtectedMedia(
+      url: url,
+      fileName: fileName,
+      cacheKey: 'profile_file_' + roomId.toString() + '_' +
+          messageId.toString() + '_' + uploadId.toString(),
+    );
+  }
+
+  Future<Uint8List?> downloadItemThumbnail(Map<String, dynamic> item) async {
+    final raw = _string(
+      item['thumbnail_url'] ?? item['preview_url'] ?? item['file_url'],
+    ).trim();
+    if (raw.isEmpty) return null;
+    final url = protectedDownloadUrl(raw);
+    if (url.isNotEmpty) {
+      final bytes = await _api.downloadProtectedBytes(url);
+      if (bytes != null) return bytes;
+    }
+    final fullUrl = protectedDownloadUrl(item['file_url']);
+    if (fullUrl.isEmpty) return null;
+    return _api.downloadProtectedBytes(fullUrl);
+  }
+
+  Future<void> setProfilePhotoAsCurrent(int photoId) async {
+    await _postPhotoAction('profile_photos_set_current.php', photoId);
+  }
+
+  Future<void> deleteProfilePhoto(int photoId) async {
+    await _postPhotoAction('profile_photos_delete.php', photoId);
+  }
+
+  Future<void> _postPhotoAction(String endpoint, int photoId) async {
+    if (photoId <= 0) {
+      throw const ZenoraApiException('Invalid profile photo identifier.', 422);
+    }
+    final csrf = await _api.getCsrfToken();
+    final response = await _api.dio.post(
+      endpoint,
+      data: FormData.fromMap(<String, dynamic>{'photo_id': photoId}),
+      options: Options(
+        headers: <String, String>{'X-CSRF-Token': csrf},
+        contentType: Headers.multipartFormDataContentType,
+      ),
+    );
+    final payload = _map(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        _string(payload['error']).isEmpty
+            ? 'PROFILE_PHOTO_UPDATE_FAILED'
+            : _string(payload['error']),
+        response.statusCode ?? 502,
+      );
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> uploadProfilePhoto(File file) async {
+    if (!await file.exists() || await file.length() <= 0) {
+      throw const ZenoraApiException('The selected photo is empty.', 422);
+    }
+    final csrf = await _api.getCsrfToken();
+    final response = await _api.dio.post(
+      'profile_photos_upload.php',
+      data: FormData.fromMap(<String, dynamic>{
+        'photo': await MultipartFile.fromFile(
+          file.path,
+          filename: file.uri.pathSegments.isEmpty
+              ? 'profile-photo.jpg'
+              : file.uri.pathSegments.last,
+        ),
+      }),
+      options: Options(
+        headers: <String, String>{'X-CSRF-Token': csrf},
+        contentType: Headers.multipartFormDataContentType,
+      ),
+    );
+    final payload = _map(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        _string(payload['error']).isEmpty
+            ? 'PROFILE_PHOTO_UPLOAD_FAILED'
+            : _string(payload['error']),
+        response.statusCode ?? 502,
+      );
+    }
+    return _list(payload['photos']).map(_map).toList();
+  }
+}

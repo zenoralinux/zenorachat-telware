@@ -10,6 +10,7 @@ class ProfileHeader extends ConsumerWidget {
   final Uint8List? photoBytes;
   final String displayName;
   final String? substring;
+  final VoidCallback? onPhotoTap;
 
   const ProfileHeader({
     super.key,
@@ -17,13 +18,14 @@ class ProfileHeader extends ConsumerWidget {
     required this.photoBytes,
     required this.displayName,
     this.substring,
+    this.onPhotoTap,
   });
 
   double _calculateFactor(BoxConstraints constraints) {
     double maxExtent = 130.0;
     double scrollOffset = constraints.maxHeight - kToolbarHeight;
     double factor =
-    scrollOffset > 0 ? (maxExtent - scrollOffset) / maxExtent * 90.0 : 60.0;
+        scrollOffset > 0 ? (maxExtent - scrollOffset) / maxExtent * 90.0 : 60.0;
     return factor.clamp(0, 90.0);
   }
 
@@ -37,46 +39,51 @@ class ProfileHeader extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           const SizedBox(width: 8),
-          CircleAvatar(
-            radius: 20,
-            backgroundImage:
-            photoBytes != null ? MemoryImage(photoBytes!) : null,
-            backgroundColor:
-            photoBytes == null ? getRandomColor(displayName) : null,
-            child: photoBytes == null
-                ? Text(
-              getInitials(displayName),
-              style: const TextStyle(
-                fontWeight: FontWeight.w500,
-                color: Palette.primaryText,
-              ),
-            )
-                : null,
+          GestureDetector(
+            onTap: onPhotoTap,
+            child: CircleAvatar(
+              radius: 20,
+              backgroundImage:
+                  photoBytes != null ? MemoryImage(photoBytes!) : null,
+              backgroundColor:
+                  photoBytes == null ? getRandomColor(displayName) : null,
+              child: photoBytes == null
+                  ? Text(
+                      getInitials(displayName),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w500,
+                        color: Palette.primaryText,
+                      ),
+                    )
+                  : null,
+            ),
           ),
           const SizedBox(width: 10),
-          Expanded(child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                displayName,
-                style: TextStyle(
-                  fontSize: 14  + 6 * factor / 100,
-                  fontWeight: FontWeight.bold,
-                  color: Palette.primaryText,
-                ),
-              ),
-              if (substring != null)
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  substring!,
+                  displayName,
                   style: TextStyle(
-                    fontSize: 10  + 6 * factor / 100,
-                    color: Palette.accentText,
+                    fontSize: 14 + 6 * factor / 100,
+                    fontWeight: FontWeight.bold,
+                    color: Palette.primaryText,
                   ),
-                  overflow: TextOverflow.ellipsis,
                 ),
-            ],
-          ))
+                if (substring != null)
+                  Text(
+                    substring!,
+                    style: TextStyle(
+                      fontSize: 10 + 6 * factor / 100,
+                      color: Palette.accentText,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ),
+          )
         ],
       ),
     );

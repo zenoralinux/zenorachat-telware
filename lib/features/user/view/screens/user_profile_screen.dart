@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
+import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
+import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
@@ -16,19 +19,29 @@ import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/providers/call_provider.dart';
 import 'package:telware_cross_platform/features/chat/view/screens/chat_screen.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/call_overlay_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
+import 'package:telware_cross_platform/features/user/repository/user_local_repository.dart';
+import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
 import 'package:telware_cross_platform/features/user/view/widget/profile_header_widget.dart';
+import 'package:telware_cross_platform/features/user/view/widget/profile_shared_content_tab.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
-import 'package:telware_cross_platform/features/user/repository/user_local_repository.dart';
+import 'package:telware_cross_platform/features/user/view/widget/zenora_profile_photo_viewer.dart';
+import 'package:telware_cross_platform/features/user/view_model/user_state.dart';
 
 import '../../view_model/user_view_model.dart';
 
 class UserProfileScreen extends ConsumerStatefulWidget {
   static const String route = '/user-profile';
   final String? userId;
+  final int? roomId;
 
-  const UserProfileScreen({super.key, this.userId});
+  const UserProfileScreen({
+    super.key,
+    this.userId,
+    this.roomId,
+  });
 
   @override
   ConsumerState<UserProfileScreen> createState() => _UserProfileScreen();
@@ -39,22 +52,29 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
   late UserModel? _user;
   late final bool _isCurrentUser;
   late final TabController _tabController;
+  final ZenoraProfileRepository _profileRepository =
+      ZenoraProfileRepository.instance;
+
+  int _roomId = 0;
+  List<Map<String, dynamic>> _profilePhotos = <Map<String, dynamic>>[];
+  Map<String, dynamic>? _personalChannel;
+  bool _profileBusy = false;
 
   @override
   void initState() {
-    _isCurrentUser = widget.userId == null ||
-        widget.userId == ref.read(userLocalRepositoryProvider).getUser()!.id;
-    _tabController = TabController(length: _isCurrentUser ? 2 : 5, vsync: this);
-    _user = !_isCurrentUser
-        ? ref.read(chatsViewModelProvider.notifier).getOtherUsers()[widget.userId] ?? null
-    : ref.read(userLocalRepositoryProvider).getUser()!;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (widget.userId != null) {
-        _user = (await ref.read(chatsViewModelProvider.notifier).getUser(widget.userId!))!;
-        setState(() {});
-      }
-    });
     super.initState();
+    final localUser = ref.read(userLocalRepositoryProvider).getUser()!;
+    _isCurrentUser = widget.userId == null || widget.userId == localUser.id;
+    _tabController = TabController(length: _isCurrentUser ? 2 : 5, vsync: this);
+    _user = _isCurrentUser
+        ? localUser
+        : ref.read(chatsViewModelProvider.notifier)
+            .getOtherUsers()[widget.userId];
+    _roomId = widget.roomId ?? 0;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadProfileData();
+    });
   }
 
   @override
@@ -63,23 +83,302 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     super.dispose();
   }
 
+  int _profileUserId() {
+    return int.tryParse(widget.userId ?? _user?.id ?? '') ?? 0;
+  }
+
+  void _resolvePrivateRoom(UserModel profile) {
+    if (_roomId > 0 || _isCurrentUser) return;
+    final myUser = ref.read(userLocalRepositoryProvider).getUser();
+    if (myUser == null) return;
+    final chat = ref.read(chatsViewModelProvider.notifier).getChat(
+          myUser,
+          profile,
+          ChatType.private,
+        );
+    _roomId = int.tryParse(chat.id ?? '') ?? 0;
+  }
+
+  Future<void> _loadProfileData() async {
+    final targetId = _profileUserId();
+    if (targetId <= 0) return;
+    if (mounted) setState(() => _profileBusy = true);
+    try {
+      final profile = await _profileRepository.fetchUserProfile(
+        userId: targetId,
+        isCurrentUser: _isCurrentUser,
+        roomId: _roomId,
+      );
+      if (profile != null) {
+        _resolvePrivateRoom(profile);
+      }
+      if (_roomId <= 0 && !_isCurrentUser) {
+        _roomId = await _profileRepository.findPrivateRoomId(targetId);
+      }
+      final results = await Future.wait<dynamic>([
+        _profileRepository.fetchPersonalChannel(targetId),
+        _profileRepository.fetchProfilePhotos(targetId),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        if (profile != null) _user = profile;
+        _personalChannel = results[0] as Map<String, dynamic>?;
+        _profilePhotos = (results[1] as List<Map<String, dynamic>>?) ??
+            <Map<String, dynamic>>[];
+        _profileBusy = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _profileBusy = false);
+      debugPrint('[Zenora profile] profile refresh failed: ' + error.toString());
+    }
+  }
+
   void _createChat() {
-    UserModel myUser = ref.read(userLocalRepositoryProvider).getUser()!;
-    // Check if a chat already exists between the two users
+    if (_user == null) return;
+    final myUser = ref.read(userLocalRepositoryProvider).getUser()!;
     final ChatModel chat = ref.read(chatsViewModelProvider.notifier).getChat(
-        myUser, _user!, ChatType.private);
+          myUser,
+          _user!,
+          ChatType.private,
+        );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.go(Routes.home);
       context.push(ChatScreen.route, extra: chat);
     });
   }
 
+  Future<void> _openProfilePhotoGallery() async {
+    final ownerId = _profileUserId();
+    if (ownerId <= 0 || _profileBusy) return;
+    try {
+      final photos = await _profileRepository.fetchProfilePhotos(ownerId);
+      if (!mounted) return;
+      if (!_isCurrentUser && photos.isEmpty) return;
+      var currentIndex = photos.indexWhere((photo) {
+        final value = photo['is_current'];
+        return value == true || value == 1 || value == '1';
+      });
+      if (currentIndex < 0) currentIndex = 0;
+      await showZenoraProfilePhotoViewer(
+        context: context,
+        photos: photos,
+        initialIndex: currentIndex,
+        title: _displayName(),
+        ownerId: ownerId,
+        isOwnProfile: _isCurrentUser,
+        onChanged: _loadProfileData,
+      );
+    } catch (error) {
+      if (mounted) showToastMessage('Could not open profile photos');
+      debugPrint('[Zenora profile] gallery open failed: ' + error.toString());
+    }
+  }
+
+  String _displayName() {
+    final user = _user;
+    if (user == null) return 'Profile';
+    final fullName = user.screenFirstName + ' ' + user.screenLastName;
+    final trimmedName = fullName.trim();
+    return trimmedName.isEmpty ? user.username : trimmedName;
+  }
+
+  Future<void> _deleteCurrentPhoto() async {
+    if (!_isCurrentUser || _profilePhotos.isEmpty) return;
+    final current = _profilePhotos.where((photo) {
+      final value = photo['is_current'];
+      return value == true || value == 1 || value == '1';
+    }).toList();
+    final target = current.isNotEmpty ? current.first : _profilePhotos.first;
+    final photoId = int.tryParse((target['id'] ?? '').toString()) ?? 0;
+    if (photoId <= 0) return;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete profile photo?'),
+        content: const Text('This photo will be removed from your profile.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (accepted != true || !mounted) return;
+    try {
+      await _profileRepository.deleteProfilePhoto(photoId);
+      await _loadProfileData();
+    } catch (error) {
+      if (mounted) showToastMessage('Could not delete profile photo');
+      debugPrint('[Zenora profile] photo delete failed: ' + error.toString());
+    }
+  }
+
+  Future<void> _openPersonalChannel() async {
+    final channel = _personalChannel;
+    if (channel == null || !mounted) return;
+    final channelId = int.tryParse((channel['id'] ?? '').toString()) ?? 0;
+    if (channelId <= 0) return;
+
+    final existing = ref.read(chatsViewModelProvider).where(
+          (chat) => chat.id == channelId.toString(),
+        );
+    final chat = existing.isNotEmpty
+        ? existing.first
+        : ChatModel(
+            id: channelId.toString(),
+            title: (channel['name'] ?? 'Personal channel').toString(),
+            userIds: <String>[],
+            admins: <String>[],
+            creators: <String>[],
+            type: ChatType.channel,
+            messages: <MessageModel>[],
+            photo: ZenoraApiClient.instance.avatarThumbnailUrl(
+              channel['avatar_path'],
+            ),
+            description: '',
+            memberCount:
+                int.tryParse((channel['member_count'] ?? '').toString()) ?? 0,
+            isVerified: channel['is_verified'] == true ||
+                channel['is_verified'] == 1,
+          );
+    context.push(ChatScreen.route, extra: chat);
+  }
+
+  Future<void> _openSharedMedia(Map<String, dynamic> item) async {
+    if (_roomId <= 0 || !mounted) return;
+    try {
+      final localPath = await _profileRepository.downloadSharedMedia(
+        item,
+        roomId: _roomId,
+      );
+      if (!mounted) return;
+      final mime = (item['mime'] ?? item['mime_type'] ?? '')
+          .toString()
+          .toLowerCase();
+      final mediaKind = (item['media_kind'] ?? '').toString().toLowerCase();
+      final isVideo = mime.startsWith('video/') ||
+          mediaKind == 'video' ||
+          mediaKind == 'video_note';
+      final downloadUrl =
+          _profileRepository.protectedDownloadUrl(item['file_url']);
+      final viewerItem = <String, dynamic>{
+        ...item,
+        'filePath': localPath,
+        'mediaKind': isVideo ? 'video' : 'photo',
+        'fileName': item['original_name'] ?? 'shared-media',
+        'downloadUrl': downloadUrl,
+        'thumbnailUrl': _profileRepository.protectedDownloadUrl(
+          item['thumbnail_url'],
+        ),
+      };
+      final messageId =
+          int.tryParse((item['message_id'] ?? '').toString()) ?? 0;
+      final uploadId =
+          int.tryParse((item['upload_id'] ?? '').toString()) ?? 0;
+      await showZenoraMediaViewer(
+        context: context,
+        items: <Map<String, dynamic>>[viewerItem],
+        initialIndex: 0,
+        caption: (item['caption'] ?? '').toString(),
+        senderName: (item['sender_display_name'] ??
+                item['sender_username'] ??
+                _displayName())
+            .toString(),
+        timestamp: DateTime.tryParse((item['created_at'] ?? '').toString()) ??
+            DateTime.now(),
+        messageKey: 'profile_' +
+            _roomId.toString() +
+            '_' +
+            messageId.toString() +
+            '_' +
+            uploadId.toString(),
+        roomId: _roomId,
+        messageId: messageId,
+        uploadId: uploadId,
+      );
+    } catch (error) {
+      if (mounted) showToastMessage('Could not open this media');
+      debugPrint('[Zenora profile] media viewer failed: ' + error.toString());
+    }
+  }
+
+  Future<void> _openCommonGroup(Map<String, dynamic> group) async {
+    final id = int.tryParse((group['id'] ?? '').toString()) ?? 0;
+    if (id <= 0) return;
+    final groupChat = ChatModel(
+      id: id.toString(),
+      title: (group['name'] ?? 'Group').toString(),
+      userIds: <String>[],
+      admins: <String>[],
+      creators: <String>[],
+      type: ChatType.group,
+      messages: <MessageModel>[],
+      photo: ZenoraApiClient.instance.avatarThumbnailUrl(
+        group['avatar_path'],
+      ),
+      memberCount: int.tryParse((group['member_count'] ?? '').toString()) ?? 0,
+    );
+    context.push(ChatScreen.route, extra: groupChat);
+  }
+
+  Widget _ownProfilePlaceholder() {
+    return const Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        LottieViewer(
+          path: 'assets/tgs/EasterDuck.tgs',
+          width: 100,
+          height: 100,
+        ),
+        TitleElement(
+          name: 'To be implemented',
+          color: Palette.primaryText,
+          fontSize: Sizes.primaryText - 2,
+          fontWeight: FontWeight.bold,
+          padding: EdgeInsets.only(bottom: 0, top: 10),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen<UserState>(userViewModelProvider, (previous, next) {
+      if (next.type == UserStateType.success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(next.message ?? 'Profile updated successfully')),
+        );
+      } else if (next.type == UserStateType.fail) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(next.message ?? 'Failed to update profile')),
+        );
+      }
+    });
+
+    final user = _user;
+    if (user == null) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    final displayName = _displayName();
+    final phone = user.phone.trim();
+    final username = user.username.trim();
+    final bio = user.bio.trim();
+    final channelName = (_personalChannel?['name'] ?? '').toString();
+    final channelHandle = (_personalChannel?['chat_id'] ?? '').toString();
+    final channelMembers = (_personalChannel?['member_count'] ?? '').toString();
+
     return Scaffold(
-      body: _user == null ?
-      const Center(child: CircularProgressIndicator()) :
-      Stack(
+      body: Stack(
         children: [
           CustomScrollView(
             slivers: [
@@ -92,85 +391,51 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                 actions: [
                   if (_isCurrentUser) ...[
                     IconButton(
-                        icon: const Icon(Icons.edit),
-                        onPressed: () => context.push(Routes.profileInfo)),
-                  ]
-                  else ...[
+                      icon: const Icon(Icons.edit),
+                      onPressed: () => context.push(Routes.profileInfo),
+                    ),
+                  ] else ...[
                     IconButton(
                       key: CallKeys.startCallButton,
                       icon: const Icon(Icons.call),
                       onPressed: () {
-                        // if user is in call, show dialog instead
                         if (ref.read(callStateProvider).voiceCallId != null) {
-                          showToastMessage("You are already in a call");
+                          showToastMessage('You are already in a call');
                           return;
                         }
                         ref.read(callStateProvider.notifier).setCaller(true);
-                        debugPrint("Sending user: $_user");
-                        context.push(Routes.callScreen, extra: {"user": _user, "voiceCallId": null});
+                        context.push(
+                          Routes.callScreen,
+                          extra: {'user': _user, 'voiceCallId': null},
+                        );
                       },
                     )
                   ],
                   PopupMenuButton<String>(
                     padding: EdgeInsets.zero,
                     color: Palette.secondary,
-                    icon: const Icon(
-                        Icons.more_vert),
+                    icon: const Icon(Icons.more_vert),
                     onSelected: (String result) {
-                      if (result == 'delete') {
-                        showDialog(
-                          context: context,
-                          builder: (BuildContext context) {
-                            return AlertDialog(
-                              title:
-                              const Text("Confirm Deletion"),
-                              content: const Text(
-                                  "Are you sure you want to delete this?"),
-                              actions: [
-                                TextButton(
-                                  onPressed: (){
-                                    Navigator.pop(
-                                        context);
-                                  },
-                                  child: const Text("Cancel"),
-                                ),
-                                TextButton(
-                                  onPressed: () {
-                                    ref.read(userViewModelProvider.notifier).deleteProfilePicture();
-                                    Navigator.pop(
-                                        context);
-                                  },
-                                  child: const Text(
-                                    "Delete",
-                                    style: TextStyle(
-                                        color: Colors.white),
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
-                        );
-                      }
+                      if (result == 'delete') _deleteCurrentPhoto();
                     },
-                    itemBuilder: (BuildContext context) {
-                      return [
+                    itemBuilder: (BuildContext context) => [
+                      if (_isCurrentUser && _profilePhotos.isNotEmpty)
                         const PopupMenuItem<String>(
                           value: 'delete',
                           child: Text('Delete'),
                         ),
-                      ];
-                    },
+                    ],
                   )
                 ],
                 flexibleSpace: LayoutBuilder(
                   builder: (context, constraints) {
-                    UserModel user = _user!;
                     return FlexibleSpaceBar(
                       title: ProfileHeader(
                         constraints: constraints,
                         photoBytes: user.photoBytes,
-                        displayName: '${user.screenFirstName} ${user.screenLastName}',
+                        displayName: displayName,
                         substring: user.status,
+                        onPhotoTap: _openProfilePhotoGallery,
                       ),
                       centerTitle: true,
                       background: Container(
@@ -186,31 +451,59 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                 child: Column(
                   children: [
                     SettingsSection(
-                      title: "Info",
+                      title: 'Info',
                       settingsOptions: const [],
                       actions: [
-                        SettingsOptionWidget(
-                          text: _user!.phone,
-                          icon: null,
-                          subtext: "Mobile",
-                          showDivider: _user!.bio.isNotEmpty || _user!.username.isNotEmpty,
-                        ),
-                        if (_user!.bio.isNotEmpty)
+                        if (phone.isNotEmpty)
                           SettingsOptionWidget(
-                              icon: null,
-                              text: _user!.bio,
-                              subtext: "Bio",
-                              showDivider: _user!.username.isNotEmpty
+                            text: phone,
+                            icon: null,
+                            subtext: 'Mobile',
+                            showDivider: bio.isNotEmpty || username.isNotEmpty,
                           ),
-                        if (_user!.username.isNotEmpty)
+                        if (bio.isNotEmpty)
                           SettingsOptionWidget(
-                              icon: null,
-                              text: "@${_user!.username}",
-                              subtext: "Username",
-                              showDivider: false
+                            icon: null,
+                            text: bio,
+                            subtext: 'Bio',
+                            showDivider: username.isNotEmpty,
+                          ),
+                        if (username.isNotEmpty)
+                          SettingsOptionWidget(
+                            icon: null,
+                            text: '@' + username,
+                            subtext: 'Username',
+                            showDivider: false,
                           ),
                       ],
                     ),
+                    if (_personalChannel != null)
+                      SettingsSection(
+                        title: 'Personal channel',
+                        settingsOptions: const [],
+                        actions: [
+                          SettingsOptionWidget(
+                            icon: Icons.campaign_outlined,
+                            text: channelName.isEmpty
+                                ? 'Personal channel'
+                                : channelName,
+                            subtext: [
+                              if (channelHandle.isNotEmpty) '@' + channelHandle,
+                              if (channelMembers.isNotEmpty)
+                                channelMembers + ' members',
+                            ].join(' · '),
+                            trailingIcon: Icons.chevron_right_rounded,
+                            trailingIconAction: _openPersonalChannel,
+                            onTap: _openPersonalChannel,
+                            showDivider: false,
+                          ),
+                        ],
+                      ),
+                    if (_profileBusy)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: LinearProgressIndicator(minHeight: 2),
+                      ),
                   ],
                 ),
               ),
@@ -224,51 +517,66 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                     children: [
                       TabBarWidget(
                         controller: _tabController,
-                        tabs: _isCurrentUser ?
-                        const [
-                          Tab(text: "Posts",),
-                          Tab(text: "Archived Posts",),
-                        ] :
-                        const [
-                          Tab(text: "Media",),
-                          Tab(text: "Files",),
-                          Tab(text: "Voice",),
-                          Tab(text: "GIFs",),
-                          Tab(text: "Groups",),
-                        ],
+                        tabs: _isCurrentUser
+                            ? const [
+                                Tab(text: 'Posts'),
+                                Tab(text: 'Archived Posts'),
+                              ]
+                            : const [
+                                Tab(text: 'Media'),
+                                Tab(text: 'Files'),
+                                Tab(text: 'Voice'),
+                                Tab(text: 'GIFs'),
+                                Tab(text: 'Groups'),
+                              ],
                         isScrollable: !_isCurrentUser,
                       ),
-                      const CallOverlay(showDetails: false,),
+                      const CallOverlay(showDetails: false),
                     ],
                   ),
-                )
+                ),
               ),
               SliverFillRemaining(
                 child: Container(
                   color: Palette.secondary,
                   child: TabBarView(
-                      controller: _tabController,
-                      children: List.generate(_isCurrentUser ? 2 : 5, (index) {
-                        return const Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            LottieViewer(
-                              path: 'assets/tgs/EasterDuck.tgs',
-                              width: 100,
-                              height: 100,
+                    controller: _tabController,
+                    children: _isCurrentUser
+                        ? List<Widget>.generate(
+                            2,
+                            (index) => _ownProfilePlaceholder(),
+                          )
+                        : <Widget>[
+                            ProfileSharedContentTab(
+                              type: 'media',
+                              roomId: _roomId,
+                              profileUserId: _profileUserId(),
+                              onOpenMedia: _openSharedMedia,
                             ),
-                            TitleElement(
-                              name: 'To be implemented',
-                              color: Palette.primaryText,
-                              fontSize: Sizes.primaryText - 2,
-                              fontWeight: FontWeight.bold,
-                              padding: EdgeInsets.only(bottom: 0, top: 10),
+                            ProfileSharedContentTab(
+                              type: 'files',
+                              roomId: _roomId,
+                              profileUserId: _profileUserId(),
+                            ),
+                            ProfileSharedContentTab(
+                              type: 'voice',
+                              roomId: _roomId,
+                              profileUserId: _profileUserId(),
+                              onOpenMedia: _openSharedMedia,
+                            ),
+                            ProfileSharedContentTab(
+                              type: 'gifs',
+                              roomId: _roomId,
+                              profileUserId: _profileUserId(),
+                              onOpenMedia: _openSharedMedia,
+                            ),
+                            ProfileSharedContentTab(
+                              type: 'groups',
+                              roomId: 0,
+                              profileUserId: _profileUserId(),
+                              onOpenGroup: _openCommonGroup,
                             ),
                           ],
-                        );
-                      }
-                      )
                   ),
                 ),
               )
@@ -282,11 +590,13 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                 backgroundColor: Palette.primary,
                 shape: const CircleBorder(),
                 onPressed: () {
-                  _isCurrentUser ?
-                  context.push(Routes.addMyStory, extra: 'user-profile') :
-                  _createChat();
+                  _isCurrentUser
+                      ? context.push(Routes.addMyStory, extra: 'user-profile')
+                      : _createChat();
                 },
-                child: Icon(_isCurrentUser ? Icons.add : Icons.chat_outlined),
+                child: Icon(
+                  _isCurrentUser ? Icons.add : Icons.chat_outlined,
+                ),
               ),
             ),
           ),
