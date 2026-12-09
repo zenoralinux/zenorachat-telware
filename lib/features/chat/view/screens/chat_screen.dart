@@ -1183,11 +1183,18 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                       ? GestureDetector(
                           onTap: () {
                             if (chatModel.type == ChatType.private) {
-                              context.push(Routes.userProfile,
-                                  extra: chatModel.userIds.firstWhere(
-                                      (element) =>
-                                          element !=
-                                          ref.read(userProvider)!.id));
+                              final otherUserId = chatModel.userIds.firstWhere(
+                                (element) =>
+                                    element != ref.read(userProvider)!.id,
+                              );
+                              context.push(
+                                Routes.userProfile,
+                                extra: <String, dynamic>{
+                                  'userId': otherUserId,
+                                  'presenceRoomId':
+                                      int.tryParse(chatModel.id ?? '') ?? 0,
+                                },
+                              );
                             } else {
                               context.push(Routes.chatInfoScreen,
                                   extra: chatModel);

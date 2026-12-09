@@ -117,8 +117,14 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                                 subtext: user.status,
                                 showDivider: false,
                                 onTap: () {
-                                  context.push(Routes.userProfile,
-                                      extra: user.id);
+                                  context.push(
+                                    Routes.userProfile,
+                                    extra: <String, dynamic>{
+                                      'userId': user.id,
+                                      'presenceRoomId':
+                                          int.tryParse(widget.chatModel.id ?? '') ?? 0,
+                                    },
+                                  );
                                 },
                                 userId: user.id ?? '',
                                 chatId: widget.chatModel.id ?? "", context: context,
