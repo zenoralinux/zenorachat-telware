@@ -173,7 +173,11 @@ class Routes {
           ),
           GoRoute(
             path: home,
-            pageBuilder: (context, state) => _telegramPage(state, const HomeScreen()),
+            pageBuilder: (context, state) => _telegramPage(
+              state,
+              const HomeScreen(),
+              swipeBackMode: TelegramSwipeBackMode.disabled,
+            ),
           ),
           GoRoute(
             path: Routes.inboxScreen,
