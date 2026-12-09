@@ -93,6 +93,10 @@ class _TelegramSwipePageRoute<T> extends PageRoute<T> {
   @override
   bool get maintainState => true;
 
+  // Interactive drags need live route content, not a frozen transition snapshot.
+  @override
+  bool get allowSnapshotting => false;
+
   @override
   bool get fullscreenDialog => false;
 
