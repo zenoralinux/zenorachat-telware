@@ -32,6 +32,7 @@ class SettingsOptionWidget extends StatelessWidget {
   final Color? trailingColor;
   final bool showDivider;
   final bool? avatar;
+  final int maxLines;
   final VoidCallback? onTap;
 
   const SettingsOptionWidget({
@@ -60,6 +61,7 @@ class SettingsOptionWidget extends StatelessWidget {
     this.trailingColor = Palette.primary,
     this.subtextColor = Palette.accentText,
     this.showDivider = true,
+    this.maxLines = 1,
     this.onTap,
   });
 
@@ -130,7 +132,7 @@ class SettingsOptionWidget extends StatelessWidget {
                             fontWeight: fontWeight ?? FontWeight.normal,
                           ),
                           overflow: TextOverflow.ellipsis,
-                          maxLines: 1,
+                          maxLines: maxLines,
                         ),
                         if (subtext != "") ...[
                           Text(

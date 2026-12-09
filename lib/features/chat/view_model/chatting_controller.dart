@@ -1635,27 +1635,9 @@ class ChattingController {
   }
 
   Future<UserModel?> getOtherUser(String id) async {
-    UserModel? user =
-        await _remoteRepository.getOtherUser(_ref.read(tokenProvider)!, id);
-
-    user ??= UserModel(
-      username: '',
-      screenFirstName: 'Not',
-      screenLastName: 'Found',
-      email: '',
-      status: '',
-      bio: '',
-      maxFileSize: 0,
-      automaticDownloadEnable: false,
-      lastSeenPrivacy: '',
-      readReceiptsEnablePrivacy: false,
-      storiesPrivacy: '',
-      picturePrivacy: '',
-      invitePermissionsPrivacy: '',
-      phone: '',
-      id: '',
-    );
-    return user;
+    // The Zenora profile repository authenticates with the persisted PHP
+    // session cookie. Do not require or forward Telware's legacy token here.
+    return _remoteRepository.getOtherUser('', id);
   }
 
   void restoreOtherUsers(Map<String, UserModel> otherUsers) {

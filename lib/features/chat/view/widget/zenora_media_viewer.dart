@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
@@ -8,8 +9,12 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:video_player/video_player.dart';
+import 'package:vector_math/vector_math_64.dart' show Matrix4;
 
 typedef ZenoraPhotoDownloaded = void Function(int uploadId, String filePath);
+typedef ZenoraProfilePhotoAction = Future<void> Function(int photoId);
+typedef ZenoraProfilePhotoAdd = Future<void> Function();
+typedef ZenoraProfilePhotoReorder = Future<void> Function(List<int> photoIds);
 
 Future<void> showZenoraMediaViewer({
   required BuildContext context,
@@ -24,6 +29,12 @@ Future<void> showZenoraMediaViewer({
   int uploadId = 0,
   ZenoraPhotoDownloaded? onDownloaded,
   VoidCallback? onForward,
+  int profileGalleryOwnerId = 0,
+  bool isOwnProfileGallery = false,
+  ZenoraProfilePhotoAction? onSetCurrentProfilePhoto,
+  ZenoraProfilePhotoAction? onDeleteProfilePhoto,
+  ZenoraProfilePhotoAdd? onAddProfilePhoto,
+  ZenoraProfilePhotoReorder? onReorderProfilePhotos,
 }) async {
   if (items.isEmpty) return;
   await showGeneralDialog<void>(
@@ -44,6 +55,12 @@ Future<void> showZenoraMediaViewer({
       uploadId: uploadId,
       onDownloaded: onDownloaded,
       onForward: onForward,
+      profileGalleryOwnerId: profileGalleryOwnerId,
+      isOwnProfileGallery: isOwnProfileGallery,
+      onSetCurrentProfilePhoto: onSetCurrentProfilePhoto,
+      onDeleteProfilePhoto: onDeleteProfilePhoto,
+      onAddProfilePhoto: onAddProfilePhoto,
+      onReorderProfilePhotos: onReorderProfilePhotos,
     ),
     transitionBuilder: (context, animation, secondaryAnimation, child) =>
         FadeTransition(
@@ -70,6 +87,12 @@ class ZenoraMediaViewer extends StatefulWidget {
   final int uploadId;
   final ZenoraPhotoDownloaded? onDownloaded;
   final VoidCallback? onForward;
+  final int profileGalleryOwnerId;
+  final bool isOwnProfileGallery;
+  final ZenoraProfilePhotoAction? onSetCurrentProfilePhoto;
+  final ZenoraProfilePhotoAction? onDeleteProfilePhoto;
+  final ZenoraProfilePhotoAdd? onAddProfilePhoto;
+  final ZenoraProfilePhotoReorder? onReorderProfilePhotos;
 
   const ZenoraMediaViewer({
     super.key,
@@ -84,6 +107,12 @@ class ZenoraMediaViewer extends StatefulWidget {
     this.uploadId = 0,
     this.onDownloaded,
     this.onForward,
+    this.profileGalleryOwnerId = 0,
+    this.isOwnProfileGallery = false,
+    this.onSetCurrentProfilePhoto,
+    this.onDeleteProfilePhoto,
+    this.onAddProfilePhoto,
+    this.onReorderProfilePhotos,
   });
 
   @override
@@ -106,6 +135,10 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
   double _playbackSpeed = 1;
   bool _loopEnabled = false;
   BoxFit _videoFit = BoxFit.contain;
+  bool _currentImageZoomed = false;
+  bool get _profileGalleryMode => widget.profileGalleryOwnerId > 0;
+  bool get _canManageProfileGallery =>
+      _profileGalleryMode && widget.isOwnProfileGallery;
   bool _timelineHasBefore = false;
   bool _timelineHasAfter = false;
   bool _timelineBusy = false;
@@ -301,30 +334,198 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
   }
 
   void _toggleChrome() => setState(() => _controlsVisible = !_controlsVisible);
+  void _onImageZoomChanged(bool zoomed) {
+    if (!mounted || _currentImageZoomed == zoomed) return;
+    setState(() => _currentImageZoomed = zoomed);
+  }
+
+  int _profilePhotoId(Map<String, dynamic> item) =>
+      int.tryParse(_text(item['profilePhotoId'] ?? item['profile_photo_id'])) ?? 0;
+
+  bool _isCurrentProfilePhoto(Map<String, dynamic> item) {
+    final value = item['isCurrentProfilePhoto'] ?? item['is_current'];
+    return value == true || value.toString() == '1';
+  }
+
+  Future<void> _setCurrentProfilePhoto() async {
+    if (!_canManageProfileGallery || widget.onSetCurrentProfilePhoto == null) return;
+    final id = _profilePhotoId(_current);
+    if (id <= 0 || _isCurrentProfilePhoto(_current)) return;
+    await widget.onSetCurrentProfilePhoto!(id);
+    if (!mounted) return;
+    setState(() {
+      for (final item in _items) {
+        item['isCurrentProfilePhoto'] = _profilePhotoId(item) == id;
+      }
+    });
+  }
+
+  Future<void> _deleteCurrentProfilePhoto() async {
+    if (!_canManageProfileGallery || widget.onDeleteProfilePhoto == null) return;
+    final id = _profilePhotoId(_current);
+    if (id <= 0) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete profile photo?'),
+        content: const Text('This photo will be removed from the profile gallery.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await widget.onDeleteProfilePhoto!(id);
+    if (!mounted) return;
+    final selectedId = id;
+    setState(() {
+      _items.removeWhere((item) => _profilePhotoId(item) == selectedId);
+      if (_items.isNotEmpty) {
+        _index = _index.clamp(0, _items.length - 1).toInt();
+      } else {
+        _index = 0;
+      }
+    });
+    if (_items.isEmpty) {
+      _close();
+    } else if (_pageController.hasClients) {
+      _pageController.jumpToPage(_index);
+    }
+  }
+
+  Future<void> _addProfilePhoto() async {
+    if (!_canManageProfileGallery || widget.onAddProfilePhoto == null) return;
+    _close();
+    await Future<void>.delayed(const Duration(milliseconds: 220));
+    await widget.onAddProfilePhoto!();
+  }
+
+  Future<void> _reorderProfilePhotos(int oldIndex, int newIndex) async {
+    if (!_canManageProfileGallery || widget.onReorderProfilePhotos == null) return;
+    if (newIndex > oldIndex) newIndex -= 1;
+    if (oldIndex == newIndex || oldIndex < 0 || newIndex < 0 ||
+        oldIndex >= _items.length || newIndex >= _items.length) return;
+    final selectedId = _profilePhotoId(_current);
+    setState(() {
+      final moved = _items.removeAt(oldIndex);
+      _items.insert(newIndex, moved);
+      _index = _items.indexWhere((item) => _profilePhotoId(item) == selectedId);
+      if (_index < 0) _index = 0;
+    });
+    await widget.onReorderProfilePhotos!(
+      _items.map(_profilePhotoId).where((id) => id > 0).toList(),
+    );
+    if (mounted) _pageController.jumpToPage(_index);
+  }
+
+  Widget _buildProfileFilmstrip() {
+    if (!_profileGalleryMode || _items.length < 2) return const SizedBox.shrink();
+    final strip = SizedBox(
+      height: 72,
+      child: _canManageProfileGallery
+          ? ReorderableListView.builder(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              itemCount: _items.length,
+              onReorder: _reorderProfilePhotos,
+              itemBuilder: (context, index) => _buildFilmstripItem(index),
+            )
+          : ListView.builder(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              itemCount: _items.length,
+              itemBuilder: (context, index) => _buildFilmstripItem(index),
+            ),
+    );
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: Colors.black.withOpacity(.50)),
+        child: strip,
+      ),
+    );
+  }
+
+  Widget _buildFilmstripItem(int index) {
+    final item = _items[index];
+    final selected = index == _index;
+    final source = _text(item['thumbnailUrl'] ?? item['thumbnail_url']);
+    return GestureDetector(
+      key: ValueKey('profile-filmstrip-${_profilePhotoId(item)}-$index'),
+      onTap: () => _pageController.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 190),
+        curve: Curves.easeOutCubic,
+      ),
+      child: Container(
+        width: 52,
+        height: 58,
+        margin: const EdgeInsets.symmetric(horizontal: 3),
+        decoration: BoxDecoration(
+          border: Border.all(
+            color: selected ? Colors.white : Colors.white24,
+            width: selected ? 2 : 1,
+          ),
+          borderRadius: BorderRadius.circular(7),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _ZenoraProfileThumbnail(source: source),
+            if (_isCurrentProfilePhoto(item))
+              const Positioned(
+                right: 2,
+                top: 2,
+                child: Icon(Icons.check_circle, color: Colors.lightBlueAccent, size: 13),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
 
   void _close() {
-    ZenoraMediaTransferManager.instance.cancel(_cacheKey(_current));
+    if (_items.isNotEmpty) {
+      ZenoraMediaTransferManager.instance.cancel(_cacheKey(_current));
+    }
     Navigator.of(context).maybePop();
   }
 
   void _onVerticalDragUpdate(DragUpdateDetails details) {
+    if (_profileGalleryMode && _currentImageZoomed) return;
     if (_draggingToClose || details.delta.dy.abs() > details.delta.dx.abs()) {
       setState(() {
         _draggingToClose = true;
-        _dragOffset = (_dragOffset + details.delta.dy).clamp(0.0, 600.0).toDouble();
+        final next = _dragOffset + details.delta.dy;
+        _dragOffset = _profileGalleryMode
+            ? next.clamp(-600.0, 600.0).toDouble()
+            : next.clamp(0.0, 600.0).toDouble();
       });
     }
   }
 
   void _onVerticalDragEnd(DragEndDetails details) {
+    if (_profileGalleryMode && _currentImageZoomed) return;
     final velocity = details.primaryVelocity ?? 0;
-    if (_dragOffset > 110 || velocity > 850) {
+    final dismissByDistance = _profileGalleryMode
+        ? _dragOffset.abs() > 110
+        : _dragOffset > 110;
+    final dismissByVelocity = _profileGalleryMode
+        ? velocity.abs() > 850
+        : velocity > 850;
+    if (dismissByDistance || dismissByVelocity) {
       _close();
       return;
     }
     setState(() {
       _dragOffset = 0;
       _draggingToClose = false;
+      _currentImageZoomed = false;
     });
   }
 
@@ -351,6 +552,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
 
   void _onPageChanged(int value) {
     ZenoraMediaTransferManager.instance.cancel(_cacheKey(_current));
+    _currentImageZoomed = false;
     _disposeVideoController();
     setState(() {
       _index = value;
@@ -358,6 +560,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
       _downloadProgress = null;
       _dragOffset = 0;
       _draggingToClose = false;
+      _currentImageZoomed = false;
     });
     _prepareCurrentVideo();
     if (value <= 2 && _timelineHasBefore) unawaited(_extendTimeline('before'));
@@ -540,20 +743,24 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
       return _ZenoraViewerPhotoPage(
         localPath: '',
         thumbnailUrl: _text(item['thumbnailUrl'] ?? item['thumbnail_url'] ?? item['message_thumbnail_url']),
+        originalUrl: _text(item['downloadUrl'] ?? item['download_url'] ?? item['file_url']),
         onTap: _toggleChrome,
       );
     }
     return _ZenoraViewerPhotoPage(
       localPath: _localPath(item),
       thumbnailUrl: _thumbnailUrl(item),
+      originalUrl: _text(item['downloadUrl'] ?? item['download_url'] ?? item['file_url']),
       onTap: _toggleChrome,
+      onZoomChanged: index == _index ? _onImageZoomChanged : null,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final dateText = DateFormat('d MMM yyyy, HH:mm').format(_currentTimestamp);
-    final opacity = (1 - (_dragOffset / 420)).clamp(.35, 1.0).toDouble();
+    final opacityOffset = _profileGalleryMode ? _dragOffset.abs() : _dragOffset;
+    final opacity = (1 - (opacityOffset / 420)).clamp(.35, 1.0).toDouble();
     final videoReady = _isVideo(_current) &&
         _videoController != null && _videoController!.value.isInitialized;
     final videoValue = videoReady ? _videoController!.value : null;
@@ -585,6 +792,9 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
                     Positioned.fill(
                       child: PageView.builder(
                         controller: _pageController,
+                        physics: _profileGalleryMode && _currentImageZoomed
+                            ? const NeverScrollableScrollPhysics()
+                            : null,
                         itemCount: _items.length,
                         onPageChanged: _onPageChanged,
                         itemBuilder: (context, index) => _buildCurrentMedia(index),
@@ -661,19 +871,32 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
                                 PopupMenuButton<String>(
                                   icon: const Icon(Icons.more_vert, color: Colors.white),
                                   color: const Color(0xFF202127),
-                                  onSelected: (value) {
-                                    if (value == 'save') _downloadCurrent();
+                                  onSelected: (value) async {
+                                    if (value == 'save') await _downloadCurrent();
+                                    if (value == 'set-current') await _setCurrentProfilePhoto();
+                                    if (value == 'delete-profile-photo') await _deleteCurrentProfilePhoto();
+                                    if (value == 'add-profile-photo') await _addProfilePhoto();
                                     if (value == 'forward') {
                                       _close();
                                       widget.onForward?.call();
                                     }
                                     if (value == 'show' || value == 'close') _close();
                                   },
-                                  itemBuilder: (context) => const [
-                                    PopupMenuItem(value: 'save', child: Text('Save media', style: TextStyle(color: Colors.white))),
-                                    PopupMenuItem(value: 'forward', child: Text('Forward media', style: TextStyle(color: Colors.white))),
-                                    PopupMenuItem(value: 'show', child: Text('Show in chat', style: TextStyle(color: Colors.white))),
-                                    PopupMenuItem(value: 'close', child: Text('Close viewer', style: TextStyle(color: Colors.white))),
+                                  itemBuilder: (context) => [
+                                    if (_canManageProfileGallery &&
+                                        _profilePhotoId(_current) > 0 &&
+                                        !_isCurrentProfilePhoto(_current))
+                                      const PopupMenuItem(value: 'set-current', child: Text('Set as main profile photo', style: TextStyle(color: Colors.white))),
+                                    if (_canManageProfileGallery && _items.length < 10)
+                                      const PopupMenuItem(value: 'add-profile-photo', child: Text('Add profile photo', style: TextStyle(color: Colors.white))),
+                                    if (_canManageProfileGallery && _profilePhotoId(_current) > 0)
+                                      const PopupMenuItem(value: 'delete-profile-photo', child: Text('Delete profile photo', style: TextStyle(color: Colors.white))),
+                                    const PopupMenuItem(value: 'save', child: Text('Save media', style: TextStyle(color: Colors.white))),
+                                    if (!_profileGalleryMode)
+                                      const PopupMenuItem(value: 'forward', child: Text('Forward media', style: TextStyle(color: Colors.white))),
+                                    if (!_profileGalleryMode)
+                                      const PopupMenuItem(value: 'show', child: Text('Show in chat', style: TextStyle(color: Colors.white))),
+                                    const PopupMenuItem(value: 'close', child: Text('Close viewer', style: TextStyle(color: Colors.white))),
                                   ],
                                 ),
                               ],
@@ -739,11 +962,13 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
                               : _downloadCurrent,
                         ),
                       ),
+                    if (_controlsVisible && _profileGalleryMode && _items.length > 1)
+                      _buildProfileFilmstrip(),
                     if (_controlsVisible)
                       Positioned(
                         left: 16,
                         right: 16,
-                        bottom: 8,
+                        bottom: (_profileGalleryMode && _items.length > 1) ? 78 : 8,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -851,12 +1076,16 @@ class _DownloadControl extends StatelessWidget {
 class _ZenoraViewerPhotoPage extends StatefulWidget {
   final String localPath;
   final String thumbnailUrl;
+  final String originalUrl;
   final VoidCallback onTap;
+  final ValueChanged<bool>? onZoomChanged;
 
   const _ZenoraViewerPhotoPage({
     required this.localPath,
     required this.thumbnailUrl,
+    this.originalUrl = '',
     required this.onTap,
+    this.onZoomChanged,
   });
 
   @override
@@ -865,6 +1094,31 @@ class _ZenoraViewerPhotoPage extends StatefulWidget {
 
 class _ZenoraViewerPhotoPageState extends State<_ZenoraViewerPhotoPage> {
   final TransformationController _transform = TransformationController();
+  Future<Uint8List?>? _thumbnailBytes;
+  Future<Uint8List?>? _originalBytes;
+
+  @override
+  void initState() {
+    super.initState();
+    _prepareImageFutures();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ZenoraViewerPhotoPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.thumbnailUrl != widget.thumbnailUrl ||
+        oldWidget.originalUrl != widget.originalUrl) {
+      _prepareImageFutures();
+      _transform.value = Matrix4.identity();
+    }
+  }
+
+  void _prepareImageFutures() {
+    _thumbnailBytes = _loadAuthenticatedSource(widget.thumbnailUrl);
+    _originalBytes = widget.originalUrl.trim().isEmpty
+        ? null
+        : _loadAuthenticatedSource(widget.originalUrl);
+  }
 
   @override
   void dispose() {
@@ -872,35 +1126,124 @@ class _ZenoraViewerPhotoPageState extends State<_ZenoraViewerPhotoPage> {
     super.dispose();
   }
 
+  Future<Uint8List?> _loadAuthenticatedSource(String rawSource) async {
+    final source = rawSource.trim();
+    if (source.isEmpty) return null;
+    final client = ZenoraApiClient.instance;
+    final resolved = client.resolvePublicUrl(source);
+    if (resolved.contains('avatar_thumbnail.php')) {
+      return client.downloadAvatarBytes(resolved);
+    }
+    if (resolved.contains('media_download.php')) {
+      return client.downloadProtectedBytes(resolved);
+    }
+    final protected = client.mediaDownloadUrlFromPublicUrl(resolved);
+    if (protected.isEmpty) return null;
+    return client.downloadProtectedBytes(protected);
+  }
+
+  Widget _buildThumbnailFallback() {
+    final source = widget.thumbnailUrl.trim();
+    if (source.isEmpty) {
+      return const Center(child: Icon(Icons.image_outlined, color: Colors.white38, size: 48));
+    }
+    return FutureBuilder<Uint8List?>(
+      future: _thumbnailBytes,
+      builder: (context, snapshot) {
+        if (snapshot.hasData && snapshot.data != null) {
+          return Image.memory(snapshot.data!, fit: BoxFit.contain, gaplessPlayback: true);
+        }
+        return const Center(child: CircularProgressIndicator(color: Colors.white70));
+      },
+    );
+  }
+
+  Widget _buildAuthenticatedImage() {
+    final original = widget.originalUrl.trim();
+    if (original.isEmpty) return _buildThumbnailFallback();
+    return FutureBuilder<Uint8List?>(
+      future: _originalBytes,
+      builder: (context, snapshot) {
+        if (snapshot.hasData && snapshot.data != null) {
+          return Image.memory(snapshot.data!, fit: BoxFit.contain, gaplessPlayback: true);
+        }
+        if (snapshot.hasError) return _buildThumbnailFallback();
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            _buildThumbnailFallback(),
+            const Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: EdgeInsets.only(bottom: 24),
+                child: CircularProgressIndicator(color: Colors.white70),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _toggleDoubleTapZoom() {
+    final scale = _transform.value.getMaxScaleOnAxis();
+    if (scale > 1.01) {
+      _transform.value = Matrix4.identity();
+      widget.onZoomChanged?.call(false);
+    } else {
+      _transform.value = Matrix4.identity()..scale(2.2);
+      widget.onZoomChanged?.call(true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final localFile = widget.localPath.trim().isNotEmpty && File(widget.localPath).existsSync();
     final image = localFile
         ? Image.file(File(widget.localPath), fit: BoxFit.contain)
-        : widget.thumbnailUrl.trim().isNotEmpty
-            ? Image.network(
-                widget.thumbnailUrl,
-                fit: BoxFit.contain,
-                loadingBuilder: (context, child, progress) {
-                  if (progress == null) return child;
-                  return const Center(child: CircularProgressIndicator(color: Colors.white70));
-                },
-                errorBuilder: (_, __, ___) => const Center(
-                  child: Icon(Icons.broken_image_outlined, color: Colors.white38, size: 48),
-                ),
-              )
-            : const Center(child: Icon(Icons.image_outlined, color: Colors.white38, size: 48));
+        : _buildAuthenticatedImage();
 
     return GestureDetector(
       onTap: widget.onTap,
+      onDoubleTap: _toggleDoubleTapZoom,
       child: Center(
         child: InteractiveViewer(
           transformationController: _transform,
           minScale: 1,
           maxScale: 5,
+          onInteractionUpdate: (_) {
+            widget.onZoomChanged?.call(_transform.value.getMaxScaleOnAxis() > 1.01);
+          },
+          onInteractionEnd: (_) {
+            widget.onZoomChanged?.call(_transform.value.getMaxScaleOnAxis() > 1.01);
+          },
           child: image,
         ),
       ),
+    );
+  }
+}
+
+class _ZenoraProfileThumbnail extends StatelessWidget {
+  const _ZenoraProfileThumbnail({required this.source});
+  final String source;
+
+  @override
+  Widget build(BuildContext context) {
+    final raw = source.trim();
+    if (raw.isEmpty) return const ColoredBox(color: Color(0xFF222222));
+    final client = ZenoraApiClient.instance;
+    final Future<Uint8List?> future = raw.contains('avatar_thumbnail.php')
+        ? client.downloadAvatarBytes(raw)
+        : client.downloadProtectedBytes(client.mediaDownloadUrlFromPublicUrl(raw));
+    return FutureBuilder<Uint8List?>(
+      future: future,
+      builder: (context, snapshot) {
+        if (snapshot.hasData && snapshot.data != null) {
+          return Image.memory(snapshot.data!, fit: BoxFit.cover);
+        }
+        return const ColoredBox(color: Color(0xFF222222));
+      },
     );
   }
 }
