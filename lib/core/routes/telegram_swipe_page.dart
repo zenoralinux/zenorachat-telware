@@ -256,6 +256,7 @@ class _TelegramSwipePageRoute<T> extends PageRoute<T> {
                 _TelegramBackGestureRecognizer>(
           () => _TelegramBackGestureRecognizer(
             shouldAcceptPointer: _canAcceptPointer,
+            isRtl: _isRtl,
           ),
           (recognizer) {
             recognizer
@@ -304,9 +305,12 @@ class _TelegramSwipePageRoute<T> extends PageRoute<T> {
 class _TelegramBackGestureRecognizer extends HorizontalDragGestureRecognizer {
   _TelegramBackGestureRecognizer({
     required this.shouldAcceptPointer,
+    required this.isRtl,
   });
 
   final bool Function(PointerDownEvent event) shouldAcceptPointer;
+  final bool isRtl;
+  final Map<int, Offset> _pointerDownPositions = <int, Offset>{};
 
   @override
   void addAllowedPointer(PointerDownEvent event) {
@@ -314,6 +318,43 @@ class _TelegramBackGestureRecognizer extends HorizontalDragGestureRecognizer {
     // an edge-only page must not steal an off-edge swipe from an inner
     // PageView, crop canvas, signature pad or other horizontal interaction.
     if (!shouldAcceptPointer(event)) return;
+    _pointerDownPositions[event.pointer] = event.position;
     super.addAllowedPointer(event);
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerMoveEvent) {
+      final start = _pointerDownPositions[event.pointer];
+      if (start != null) {
+        final delta = event.position - start;
+        const horizontalTouchSlop = 18.0;
+        final isHorizontal =
+            delta.dx.abs() >= horizontalTouchSlop &&
+            delta.dx.abs() > delta.dy.abs();
+        final isMovingAwayFromBack =
+            isRtl ? delta.dx > 0 : delta.dx < 0;
+
+        // A back recognizer is directional. Reject an opposite-direction
+        // horizontal gesture before it can win the arena or interfere with
+        // page carousels and other left/right interactions.
+        if (isHorizontal && isMovingAwayFromBack) {
+          _pointerDownPositions.remove(event.pointer);
+          resolvePointer(event.pointer, GestureDisposition.rejected);
+        }
+      }
+    }
+
+    super.handleEvent(event);
+
+    if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _pointerDownPositions.remove(event.pointer);
+    }
+  }
+
+  @override
+  void rejectGesture(int pointer) {
+    _pointerDownPositions.remove(pointer);
+    super.rejectGesture(pointer);
   }
 }
