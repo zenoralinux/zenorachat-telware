@@ -36,6 +36,7 @@ on:
       - fix/zenora-telware-search-navigation-bidirectional-pagination-20261208
       - fix/zenora-telware-search-full-parity-20261209
       - feat/zenora-telware-presence-read-receipts-20261209
+      - feat/zenora-telware-profile-gallery-content-20261209
   workflow_dispatch:
 
 permissions:

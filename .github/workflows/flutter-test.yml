@@ -22,6 +22,7 @@ on:
       - fix/zenora-telware-dm-pin-scope-preview-jump-20261207
       - feat/zenora-telware-native-chat-performance-sync-20261208
       - feat/zenora-telware-presence-read-receipts-20261209
+      - feat/zenora-telware-profile-gallery-content-20261209
   pull_request:
     branches:
       - develop
@@ -87,6 +88,10 @@ jobs:
           lib/features/chat/view/widget/zenora_dm_pin_scope_dialog.dart
           lib/core/services/zenora_media_transfer_manager.dart
           lib/features/chat/view/widget/zenora_media_viewer.dart
+          lib/features/user/repository/zenora_profile_repository.dart
+          lib/features/user/view/widget/zenora_profile_content_tab.dart
+          lib/features/user/view/screens/user_profile_screen.dart
+          lib/features/user/view_model/user_view_model.dart
           lib/features/chat/view/widget/zenora_photo_message_widget.dart
           lib/features/chat/view/widget/zenora_video_message_widget.dart
           lib/features/chat/view/widget/message_tile_widget.dart

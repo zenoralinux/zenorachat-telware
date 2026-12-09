@@ -7,6 +7,7 @@ import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
 import 'package:telware_cross_platform/features/stories/utils/utils_functions.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
@@ -1394,40 +1395,12 @@ class ChatRemoteRepository {
 
 // Fetch user details
   Future<UserModel?> getOtherUser(String sessionId, String userID) async {
-    debugPrint('!!! The Other userID: $userID');
     try {
-      final response = await _dio.get(
-        '/users/$userID',
-        options: Options(headers: {'X-Session-Token': sessionId}),
-      );
-
-      final data = response.data['data']['user'];
-
-      return UserModel(
-        username: data['username'] ?? 'Unknown User',
-        screenFirstName: data['screenFirstName'] ?? '',
-        screenLastName: data['screenLastName'] ?? '',
-        email: data['email'] ?? '',
-        photo: data['photo'] ?? '',
-        // Default to an empty string or a placeholder URL
-        status: data['status'] ?? 'offline',
-        bio: data['bio'] ?? '',
-        maxFileSize: data['maxFileSize'] ?? 0,
-        // Assuming default is 0
-        automaticDownloadEnable: data['automaticDownloadEnable'] ?? false,
-        lastSeenPrivacy: data['lastSeenPrivacy'] ?? 'everyone',
-        readReceiptsEnablePrivacy: data['readReceiptsEnablePrivacy'] ?? true,
-        storiesPrivacy: data['storiesPrivacy'] ?? 'everyone',
-        picturePrivacy: data['picturePrivacy'] ?? 'everyone',
-        invitePermissionsPrivacy:
-            data['invitePermissionsPrivacy'] ?? 'everyone',
-        phone: data['phone'] ?? 'N/A',
-        photoBytes: null,
-        // Assuming photoBytes are handled separately
-        id: data['id'] ?? 'unknown_id',
-      );
-    } catch (e) {
-      debugPrint('Failed to fetch user details');
+      final repository = ZenoraProfileRepository(ZenoraApiClient.instance);
+      final profile = await repository.fetchProfile(userId: userID);
+      return await repository.toUserModel(profile);
+    } catch (error) {
+      debugPrint('Zenora user profile fetch failed: $error');
       return null;
     }
   }

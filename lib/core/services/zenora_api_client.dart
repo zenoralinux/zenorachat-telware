@@ -2045,6 +2045,262 @@ class ZenoraApiClient {
     }
   }
 
+
+  /// Fetches the canonical public identity record for a user. The directory
+  /// endpoint is retained as a fallback, while search.php avoids its 500-row
+  /// cap for users outside the most recent directory window.
+  Future<Map<String, dynamic>> fetchUserProfile({
+    required String userId,
+    String username = '',
+  }) async {
+    final normalizedId = userId.trim();
+    if (normalizedId.isEmpty || normalizedId == '0') {
+      throw const ZenoraApiException('Invalid user identifier.', 422);
+    }
+
+    final currentRooms = await fetchRooms();
+    final me = _asStringMap(currentRooms['me']);
+    if ((me['id'] ?? '').toString() == normalizedId) {
+      return Map<String, dynamic>.from(me);
+    }
+
+    var normalizedUsername = username.trim().replaceFirst(RegExp(r'^@'), '');
+    if (normalizedUsername.isEmpty) {
+      final dmRows = currentRooms['dm_rooms'];
+      if (dmRows is List) {
+        for (final value in dmRows) {
+          final row = _asStringMap(value);
+          if ((row['other_user_id'] ?? '').toString() == normalizedId) {
+            normalizedUsername = (row['other_username'] ?? '').toString().trim();
+            if (normalizedUsername.isNotEmpty) break;
+          }
+        }
+      }
+    }
+    if (normalizedUsername.isNotEmpty) {
+      try {
+        final response = await dio.get(
+          'search.php',
+          queryParameters: <String, dynamic>{
+            'q': normalizedUsername,
+            'scope': 'people',
+            'limit': 20,
+          },
+          options: Options(headers: const {'Cache-Control': 'no-cache'}),
+        );
+        final payload = _asStringMap(response.data);
+        final results = _asStringMap(payload['results']);
+        final users = results['users'];
+        if (payload['ok'] == true && users is List) {
+          for (final value in users) {
+            final row = _asStringMap(value);
+            if ((row['id'] ?? '').toString() == normalizedId) return row;
+          }
+        }
+      } on DioException catch (error) {
+        debugPrint('Zenora exact profile search failed: ${error.message}');
+      }
+    }
+
+    try {
+      final response = await dio.get(
+        'users_list.php',
+        options: Options(headers: const {'Cache-Control': 'no-cache'}),
+      );
+      final payload = _asStringMap(response.data);
+      final users = payload['users'];
+      if (payload['ok'] == true && users is List) {
+        for (final value in users) {
+          final row = _asStringMap(value);
+          if ((row['id'] ?? '').toString() == normalizedId) return row;
+        }
+      }
+    } on DioException catch (error) {
+      debugPrint('Zenora profile directory fallback failed: ${error.message}');
+    }
+
+    throw const ZenoraApiException('USER_PROFILE_NOT_FOUND', 404);
+  }
+
+  Future<Map<String, dynamic>> fetchPersonalChannelProfile({
+    required int userId,
+  }) async {
+    if (userId <= 0) throw const ZenoraApiException('Invalid user identifier.', 422);
+    final response = await dio.get(
+      'user_profile_channel.php',
+      queryParameters: <String, dynamic>{'user_id': userId},
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'PROFILE_CHANNEL_FETCH_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  Future<Map<String, dynamic>> fetchProfilePhotos({int? userId}) async {
+    final response = await dio.get(
+      'profile_photos_list.php',
+      queryParameters: <String, dynamic>{if (userId != null) 'user_id': userId},
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'PROFILE_PHOTOS_FETCH_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  Future<Map<String, dynamic>> fetchProfileSharedContent({
+    required int roomId,
+    required String type,
+    int limit = 30,
+    Map<String, dynamic>? cursor,
+  }) async {
+    if (roomId <= 0) throw const ZenoraApiException('Invalid conversation identifier.', 422);
+    final params = <String, dynamic>{
+      'room_id': roomId,
+      'type': type,
+      'limit': limit.clamp(1, 50).toInt(),
+    };
+    if (cursor != null) {
+      if (type == 'links') {
+        if (cursor['message_id'] != null) params['before_id'] = cursor['message_id'];
+      } else {
+        if (cursor['message_id'] != null) params['cursor_message_id'] = cursor['message_id'];
+        if (cursor['sort_order'] != null) params['cursor_sort_order'] = cursor['sort_order'];
+        if (cursor['upload_id'] != null) params['cursor_upload_id'] = cursor['upload_id'];
+      }
+    }
+    final response = await dio.get(
+      'profile_shared_content.php',
+      queryParameters: params,
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true || payload['items'] is! List) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'PROFILE_SHARED_CONTENT_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  Future<Map<String, dynamic>> fetchProfileMediaTimeline({
+    required int roomId,
+    int limit = 40,
+    Map<String, dynamic>? cursor,
+  }) async {
+    if (roomId <= 0) throw const ZenoraApiException('Invalid conversation identifier.', 422);
+    final params = <String, dynamic>{'room_id': roomId, 'limit': limit.clamp(10, 60).toInt()};
+    if (cursor != null) {
+      params['direction'] = 'before';
+      if (cursor['message_id'] != null) params['cursor_message_id'] = cursor['message_id'];
+      if (cursor['sort_order'] != null) params['cursor_sort_order'] = cursor['sort_order'];
+      if (cursor['upload_id'] != null) params['cursor_upload_id'] = cursor['upload_id'];
+    }
+    final response = await dio.get(
+      'media_timeline.php',
+      queryParameters: params,
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true || payload['items'] is! List) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'MEDIA_TIMELINE_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  Future<Map<String, dynamic>> uploadProfilePhoto(File photo) async {
+    if (!await photo.exists() || await photo.length() <= 0) {
+      throw const ZenoraApiException('Selected profile photo is empty.', 422);
+    }
+    final csrf = await getCsrfToken();
+    final response = await dio.post(
+      'profile_photos_upload.php',
+      data: FormData.fromMap(<String, dynamic>{
+        'csrf': csrf,
+        'photo': await MultipartFile.fromFile(
+          photo.path,
+          filename: photo.uri.pathSegments.isEmpty
+              ? 'profile-photo.jpg'
+              : photo.uri.pathSegments.last,
+        ),
+      }),
+      options: Options(
+        headers: {'X-CSRF-Token': csrf},
+        contentType: Headers.multipartFormDataContentType,
+      ),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'PROFILE_PHOTO_UPLOAD_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  Future<Map<String, dynamic>> _postProfilePhotoAction(
+    String endpoint,
+    Map<String, dynamic> fields,
+  ) async {
+    final csrf = await getCsrfToken();
+    final response = await dio.post(
+      endpoint,
+      data: FormData.fromMap(<String, dynamic>{...fields, 'csrf': csrf}),
+      options: Options(
+        headers: {'X-CSRF-Token': csrf},
+        contentType: Headers.multipartFormDataContentType,
+      ),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'PROFILE_PHOTO_ACTION_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  Future<Map<String, dynamic>> setCurrentProfilePhoto(int photoId) {
+    if (photoId <= 0) throw const ZenoraApiException('Invalid profile photo identifier.', 422);
+    return _postProfilePhotoAction(
+      'profile_photos_set_current.php',
+      <String, dynamic>{'photo_id': photoId},
+    );
+  }
+
+  Future<Map<String, dynamic>> deleteProfilePhoto(int photoId) {
+    if (photoId <= 0) throw const ZenoraApiException('Invalid profile photo identifier.', 422);
+    return _postProfilePhotoAction(
+      'profile_photos_delete.php',
+      <String, dynamic>{'photo_id': photoId},
+    );
+  }
+
+  Future<Map<String, dynamic>> reorderProfilePhotos(List<int> photoIds) {
+    if (photoIds.length > 10 || photoIds.any((id) => id <= 0)) {
+      throw const ZenoraApiException('Invalid profile photo order.', 422);
+    }
+    return _postProfilePhotoAction(
+      'profile_photos_reorder.php',
+      <String, dynamic>{'photo_ids': jsonEncode(photoIds)},
+    );
+  }
+
   Future<void> clearSession() async {
     _cookies = <String, String>{};
     _cookiesLoaded = true;

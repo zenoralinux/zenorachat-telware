@@ -1,17 +1,17 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
+import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
-import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/tab_bar_widget.dart';
-import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
-import 'package:telware_cross_platform/features/auth/view/widget/title_element.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/providers/call_provider.dart';
 import 'package:telware_cross_platform/features/chat/view/screens/chat_screen.dart';
@@ -21,6 +21,10 @@ import 'package:telware_cross_platform/features/user/view/widget/profile_header_
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
 import 'package:telware_cross_platform/features/user/repository/user_local_repository.dart';
+import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
+import 'package:telware_cross_platform/features/user/view/widget/zenora_profile_content_tab.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 
 import '../../../stories/view/screens/add_my_image_screen.dart';
 import '../../view_model/user_view_model.dart';
@@ -37,25 +41,286 @@ class UserProfileScreen extends ConsumerStatefulWidget {
 
 class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     with SingleTickerProviderStateMixin {
-  late UserModel? _user;
+  UserModel? _user;
   late final bool _isCurrentUser;
   late final TabController _tabController;
+  Map<String, dynamic> _profileData = <String, dynamic>{};
+  Map<String, dynamic> _personalChannel = <String, dynamic>{};
+  List<Map<String, dynamic>> _profilePhotos = <Map<String, dynamic>>[];
+  Uint8List? _personalChannelAvatarBytes;
+  int _privateRoomId = 0;
+  bool _profileLoading = true;
+  bool _profilePhotosHidden = false;
+  Object? _profileLoadError;
+
+  ZenoraProfileRepository get _profileRepository =>
+      ref.read(zenoraProfileRepositoryProvider);
 
   @override
   void initState() {
-    _isCurrentUser = widget.userId == null ||
-        widget.userId == ref.read(userLocalRepositoryProvider).getUser()!.id;
-    _tabController = TabController(length: _isCurrentUser ? 2 : 5, vsync: this);
-    _user = !_isCurrentUser
-        ? ref.read(chatsViewModelProvider.notifier).getOtherUsers()[widget.userId] ?? null
-    : ref.read(userLocalRepositoryProvider).getUser()!;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (widget.userId != null) {
-        _user = (await ref.read(chatsViewModelProvider.notifier).getUser(widget.userId!))!;
-        setState(() {});
-      }
-    });
     super.initState();
+    final localMe = ref.read(userLocalRepositoryProvider).getUser();
+    _isCurrentUser = widget.userId == null || widget.userId == localMe?.id;
+    _tabController = TabController(length: _isCurrentUser ? 2 : 5, vsync: this);
+    _user = _isCurrentUser
+        ? localMe
+        : ref.read(chatsViewModelProvider.notifier).getOtherUsers()[widget.userId];
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadProfile());
+  }
+
+  Future<void> _loadProfile() async {
+    final localMe = ref.read(userLocalRepositoryProvider).getUser();
+    final userId = (_isCurrentUser ? localMe?.id : widget.userId)?.trim() ?? '';
+    if (userId.isEmpty) {
+      if (mounted) setState(() {
+        _profileLoading = false;
+        _profileLoadError = 'User identifier is unavailable.';
+      });
+      return;
+    }
+    if (mounted) setState(() {
+      _profileLoading = true;
+      _profileLoadError = null;
+    });
+    try {
+      final seed = _user;
+      final data = await _profileRepository.fetchProfile(
+        userId: userId,
+        username: seed?.username ?? '',
+        fallback: seed == null
+            ? null
+            : <String, dynamic>{
+                'id': seed.id,
+                'username': seed.username,
+                'display_name': '${seed.screenFirstName} ${seed.screenLastName}'.trim(),
+                'bio': seed.bio,
+                'avatar_path': seed.photo ?? '',
+                'role': seed.isAdmin ? 'admin' : 'user',
+              },
+      );
+      final numericId = int.tryParse(userId) ?? 0;
+      final results = await Future.wait<dynamic>([
+        _profileRepository.fetchPhotos(userId: _isCurrentUser ? null : numericId),
+        numericId > 0
+            ? _profileRepository.fetchPersonalChannel(numericId)
+            : Future<Map<String, dynamic>>.value(<String, dynamic>{}),
+        _isCurrentUser
+            ? Future<int>.value(0)
+            : _profileRepository.findPrivateRoomId(
+                otherUserId: userId,
+                localChats: ref.read(chatsViewModelProvider),
+              ),
+      ]);
+      if (!mounted) return;
+      final photoPayload = results[0] as Map<String, dynamic>;
+      final hiddenPhotos = photoPayload['hidden'] == true ||
+          (photoPayload['hidden'] ?? 0).toString() == '1';
+      if (hiddenPhotos) data['avatar_path'] = '';
+      final loadedUser = await _profileRepository.toUserModel(data);
+      final channel = results[1] as Map<String, dynamic>;
+      Uint8List? channelAvatar;
+      final avatarPath = (channel['avatar_path'] ?? '').toString();
+      if (avatarPath.isNotEmpty) {
+        try {
+          channelAvatar = await ZenoraApiClient.instance.downloadAvatarBytes(avatarPath);
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      setState(() {
+        _profileData = data;
+        _profilePhotosHidden = hiddenPhotos;
+        _user = loadedUser;
+        _profilePhotos = photoPayload['photos'] is List
+            ? (photoPayload['photos'] as List)
+                .whereType<Map>()
+                .map((entry) => Map<String, dynamic>.from(entry))
+                .toList()
+            : <Map<String, dynamic>>[];
+        _personalChannel = channel;
+        _personalChannelAvatarBytes = channelAvatar;
+        _privateRoomId = results[2] as int;
+        _profileLoading = false;
+      });
+      if (_isCurrentUser) {
+        await ref.read(userLocalRepositoryProvider).setUser(loadedUser);
+        ref.read(userProvider.notifier).update((_) => loadedUser);
+      } else {
+        ref.read(chatsViewModelProvider.notifier).setOtherUserProfile(loadedUser);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _profileLoadError = error;
+        _profileLoading = false;
+      });
+    }
+  }
+
+  Future<void> _openProfilePhotoViewer() async {
+    if (_profilePhotosHidden) return;
+    final client = ZenoraApiClient.instance;
+    var photos = List<Map<String, dynamic>>.from(_profilePhotos);
+    if (photos.isEmpty && (_profileData['avatar_path'] ?? '').toString().isNotEmpty) {
+      final rawAvatar = (_profileData['avatar_path'] ?? '').toString();
+      photos = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 0,
+          'is_current': true,
+          'thumbnail_url': client.avatarThumbnailUrl(rawAvatar),
+          'full_url': client.mediaDownloadUrl(rawAvatar),
+          'created_at': '',
+        },
+      ];
+    }
+    if (photos.isEmpty) {
+      if (_isCurrentUser && mounted) await _openAddProfilePhoto();
+      return;
+    }
+    final items = photos.map((photo) => <String, dynamic>{
+      'uploadId': photo['id'] ?? 0,
+      'profilePhotoId': photo['id'] ?? 0,
+      'isCurrentProfilePhoto': photo['is_current'] == true ||
+          (photo['is_current'] ?? 0).toString() == '1',
+      'mediaKind': 'photo',
+      'mime': 'image/jpeg',
+      'fileName': 'profile-photo-${photo['id'] ?? 'image'}.jpg',
+      'thumbnailUrl': client.resolvePublicUrl(photo['thumbnail_url']),
+      'downloadUrl': client.resolvePublicUrl(photo['full_url']),
+      'created_at': photo['created_at'] ?? '',
+    }).toList();
+    final currentIndex = photos.indexWhere((photo) =>
+        photo['is_current'] == true ||
+        (photo['is_current'] ?? 0).toString() == '1');
+    await showZenoraMediaViewer(
+      context: context,
+      items: items,
+      initialIndex: currentIndex < 0 ? 0 : currentIndex,
+      caption: '',
+      senderName: _user?.screenFirstName ?? 'Profile photo',
+      timestamp: DateTime.now(),
+      messageKey: 'profile-gallery-${_user?.id ?? 'me'}',
+      profileGalleryOwnerId: int.tryParse(_user?.id ?? '') ?? 0,
+      isOwnProfileGallery: _isCurrentUser,
+      onSetCurrentProfilePhoto: _isCurrentUser
+          ? (photoId) async {
+              final result = await _profileRepository.setCurrentPhoto(photoId);
+              _syncProfilePhotos(result['photos']);
+              await _loadProfile();
+            }
+          : null,
+      onDeleteProfilePhoto: _isCurrentUser
+          ? (photoId) async {
+              final result = await _profileRepository.deletePhoto(photoId);
+              _syncProfilePhotos(result['photos']);
+              await _loadProfile();
+            }
+          : null,
+      onAddProfilePhoto: _isCurrentUser ? _openAddProfilePhoto : null,
+      onReorderProfilePhotos: _isCurrentUser
+          ? (ids) async {
+              final result = await _profileRepository.reorderPhotos(ids);
+              _syncProfilePhotos(result['photos']);
+              await _loadProfile();
+            }
+          : null,
+    );
+  }
+
+  void _syncProfilePhotos(dynamic photos) {
+    if (!mounted || photos is! List) return;
+    setState(() {
+      _profilePhotos = photos.whereType<Map>()
+          .map((entry) => Map<String, dynamic>.from(entry)).toList();
+    });
+  }
+
+  Future<void> _openAddProfilePhoto() async {
+    if (!_isCurrentUser || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => const AddMyImageScreen(destination: 'user-profile'),
+      ),
+    );
+    if (mounted) await _loadProfile();
+  }
+
+  void _openPersonalChannel() {
+    final channelId = int.tryParse((_personalChannel['id'] ?? '').toString()) ?? 0;
+    if (channelId <= 0) {
+      showToastMessage('Linked channel is unavailable.');
+      return;
+    }
+    final notifier = ref.read(chatsViewModelProvider.notifier);
+    final existing = notifier.getChatById(channelId.toString());
+    if (existing != null && existing.type == ChatType.channel) {
+      context.push(ChatScreen.route, extra: existing);
+      return;
+    }
+
+    // Public linked channels may not yet be part of this account's dialog
+    // snapshot. Seed the existing conversation model and open the same native
+    // chat screen; messages_fetch.php remains the authority for read access.
+    if ((_personalChannel['chat_id'] ?? '').toString().trim().isEmpty) {
+      showToastMessage('This channel is private or unavailable to this account.');
+      return;
+    }
+    final avatarPath = (_personalChannel['avatar_path'] ?? '').toString();
+    final ownerId = (_profileData['id'] ?? _user?.id ?? '').toString();
+    final chat = ChatModel(
+      title: (_personalChannel['name'] ?? 'Channel').toString(),
+      userIds: ownerId.isEmpty ? <String>[] : <String>[ownerId],
+      type: ChatType.channel,
+      id: channelId.toString(),
+      photo: avatarPath.isEmpty
+          ? null
+          : ZenoraApiClient.instance.avatarThumbnailUrl(avatarPath),
+      photoBytes: _personalChannelAvatarBytes,
+      description: (_personalChannel['bio'] ?? '').toString(),
+      messages: [],
+      memberCount: int.tryParse((_personalChannel['member_count'] ?? 0).toString()) ?? 0,
+      isVerified: _personalChannel['is_verified'] == true ||
+          (_personalChannel['is_verified'] ?? 0).toString() == '1',
+      canSendMessages: _isCurrentUser,
+    );
+    notifier.addChat(chat);
+    context.push(ChatScreen.route, extra: chat);
+  }
+
+  Widget _personalChannelCard() {
+    if (_personalChannel.isEmpty) return const SizedBox.shrink();
+    final channelId = int.tryParse((_personalChannel['id'] ?? '').toString()) ?? 0;
+    final latest = _personalChannel['latest_post'] is Map
+        ? Map<String, dynamic>.from(_personalChannel['latest_post'] as Map)
+        : <String, dynamic>{};
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: SettingsSection(
+        title: 'Personal Channel',
+        settingsOptions: const [],
+        actions: [
+          SettingsOptionWidget(
+            icon: _personalChannelAvatarBytes == null ? Icons.campaign_outlined : null,
+            imageMemory: _personalChannelAvatarBytes,
+            avatar: _personalChannelAvatarBytes == null ? true : null,
+            imageWidth: 44,
+            imageHeight: 44,
+            text: (_personalChannel['name'] ?? 'Channel').toString(),
+            subtext: '@${(_personalChannel['chat_id'] ?? '').toString()} · ${(_personalChannel['member_count'] ?? 0)} members',
+            showDivider: latest.isNotEmpty,
+            onTap: _openPersonalChannel,
+          ),
+          if (latest.isNotEmpty)
+            SettingsOptionWidget(
+              icon: Icons.push_pin_outlined,
+              text: (latest['text'] ?? 'Latest channel post').toString().isEmpty
+                  ? 'Latest channel post'
+                  : (latest['text'] ?? '').toString(),
+              subtext: (latest['created_at'] ?? '').toString(),
+              showDivider: false,
+            ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -75,11 +340,83 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     });
   }
 
+  Widget _buildOwnPostsTab() {
+    final latest = _personalChannel['latest_post'];
+    if (latest is! Map) {
+      return const Center(child: Text('No posts available.'));
+    }
+    final post = Map<String, dynamic>.from(latest);
+    final rawMedia = post['media_items'];
+    final media = rawMedia is List
+        ? rawMedia.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+        : <Map<String, dynamic>>[];
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        if ((post['text'] ?? '').toString().isNotEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Text((post['text'] ?? '').toString()),
+            ),
+          ),
+        for (final item in media)
+          ListTile(
+            leading: const Icon(Icons.perm_media_outlined),
+            title: Text((item['name'] ?? item['label'] ?? 'Post media').toString()),
+            subtitle: Text((post['created_at'] ?? '').toString()),
+            onTap: () {
+              final mediaItems = <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'uploadId': 0,
+                  'fileName': item['name'] ?? 'post-media',
+                  'mime': item['mime'] ?? 'application/octet-stream',
+                  'mediaKind': item['kind'] ?? '',
+                  'thumbnailUrl': item['preview_url'] ?? '',
+                  'downloadUrl': _profileRepository.secureMediaUrl(item['file_url']),
+                  'caption': post['text'] ?? '',
+                },
+              ];
+              showZenoraMediaViewer(
+                context: context,
+                items: mediaItems,
+                initialIndex: 0,
+                caption: (post['text'] ?? '').toString(),
+                senderName: _user?.screenFirstName ?? 'Profile',
+                timestamp: DateTime.tryParse((post['created_at'] ?? '').toString()) ?? DateTime.now(),
+                messageKey: 'profile-post-${post['id'] ?? 'latest'}',
+              );
+            },
+          ),
+        if ((post['text'] ?? '').toString().isEmpty && media.isEmpty)
+          const Center(child: Text('No posts available.')),
+      ],
+    );
+  }
+
+  Widget _buildArchivedPostsTab() {
+    return const Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.archive_outlined, size: 40),
+          SizedBox(height: 10),
+          Text('No archived posts available.'),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _user == null ?
-      const Center(child: CircularProgressIndicator()) :
+      body: _user == null
+          ? Center(
+              child: _profileLoading
+                  ? const CircularProgressIndicator()
+                  : Text(_profileLoadError?.toString() ?? 'Profile is unavailable.'),
+            )
+          :
       Stack(
         children: [
           CustomScrollView(
@@ -167,11 +504,15 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                   builder: (context, constraints) {
                     UserModel user = _user!;
                     return FlexibleSpaceBar(
-                      title: ProfileHeader(
-                        constraints: constraints,
-                        photoBytes: user.photoBytes,
-                        displayName: '${user.screenFirstName} ${user.screenLastName}',
-                        substring: user.status,
+                      title: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _openProfilePhotoViewer,
+                        child: ProfileHeader(
+                          constraints: constraints,
+                          photoBytes: user.photoBytes,
+                          displayName: '${user.screenFirstName} ${user.screenLastName}',
+                          substring: user.status,
+                        ),
                       ),
                       centerTitle: true,
                       background: Container(
@@ -190,31 +531,41 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                       title: "Info",
                       settingsOptions: const [],
                       actions: [
-                        SettingsOptionWidget(
-                          text: _user!.phone,
-                          icon: null,
-                          subtext: "Mobile",
-                          showDivider: _user!.bio.isNotEmpty || _user!.username.isNotEmpty,
-                        ),
+                        if (_user!.phone.isNotEmpty)
+                          SettingsOptionWidget(
+                            text: _user!.phone,
+                            icon: null,
+                            subtext: "Mobile",
+                            showDivider: true,
+                          ),
+                        if ((_profileData['chat_id'] ?? '').toString().isNotEmpty)
+                          SettingsOptionWidget(
+                            icon: null,
+                            text: (_profileData['chat_id'] ?? '').toString(),
+                            subtext: "Public ID",
+                            showDivider: _user!.bio.isNotEmpty || _user!.username.isNotEmpty,
+                          ),
                         if (_user!.bio.isNotEmpty)
                           SettingsOptionWidget(
-                              icon: null,
-                              text: _user!.bio,
-                              subtext: "Bio",
-                              showDivider: _user!.username.isNotEmpty
+                            icon: null,
+                            text: _user!.bio,
+                            subtext: "Bio",
+                            maxLines: null,
+                            showDivider: _user!.username.isNotEmpty,
                           ),
                         if (_user!.username.isNotEmpty)
                           SettingsOptionWidget(
-                              icon: null,
-                              text: "@${_user!.username}",
-                              subtext: "Username",
-                              showDivider: false
+                            icon: null,
+                            text: "@${_user!.username}",
+                            subtext: "Username",
+                            showDivider: false,
                           ),
                       ],
                     ),
                   ],
                 ),
               ),
+              SliverToBoxAdapter(child: _personalChannelCard()),
               const SliverToBoxAdapter(
                 child: SizedBox(height: Dimensions.sectionGaps),
               ),
@@ -249,27 +600,21 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                   color: Palette.secondary,
                   child: TabBarView(
                       controller: _tabController,
-                      children: List.generate(_isCurrentUser ? 2 : 5, (index) {
-                        return const Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            LottieViewer(
-                              path: 'assets/tgs/EasterDuck.tgs',
-                              width: 100,
-                              height: 100,
-                            ),
-                            TitleElement(
-                              name: 'To be implemented',
-                              color: Palette.primaryText,
-                              fontSize: Sizes.primaryText - 2,
-                              fontWeight: FontWeight.bold,
-                              padding: EdgeInsets.only(bottom: 0, top: 10),
-                            ),
-                          ],
-                        );
-                      }
-                      )
+                      children: _isCurrentUser
+                          ? [
+                              _buildOwnPostsTab(),
+                              _buildArchivedPostsTab(),
+                            ]
+                          : [
+                              for (final kind in const ['media', 'files', 'voice', 'gifs', 'groups'])
+                                ZenoraProfileContentTab(
+                                  key: ValueKey('profile-$kind-${_user!.id}'),
+                                  kind: kind,
+                                  roomId: _privateRoomId,
+                                  otherUserId: _user!.id ?? '',
+                                  localChats: ref.watch(chatsViewModelProvider),
+                                ),
+                            ]
                   ),
                 ),
               )
@@ -283,14 +628,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                 backgroundColor: Palette.primary,
                 shape: const CircleBorder(),
                 onPressed: () {
-                  _isCurrentUser ?
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) => const AddMyImageScreen(
-                          destination: 'user-profile'),
-                    ),
-                  ) :
-                  _createChat();
+                  _isCurrentUser ? _openAddProfilePhoto() : _createChat();
                 },
                 child: Icon(_isCurrentUser ? Icons.add : Icons.chat_outlined),
               ),
