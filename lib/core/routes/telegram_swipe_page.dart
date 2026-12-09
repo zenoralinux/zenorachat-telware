@@ -62,7 +62,6 @@ class TelegramSwipePage<T> extends Page<T> {
 
 class _TelegramSwipePageRoute<T> extends PageRoute<T> {
   _TelegramSwipePageRoute({
-    required this.page,
     required this.child,
     required this.swipeBackMode,
     required this.edgeWidth,
