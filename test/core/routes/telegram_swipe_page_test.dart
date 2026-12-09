@@ -166,6 +166,33 @@ void main() {
       expect(find.text('DETAILS'), findsOneWidget);
     });
 
+    testWidgets('a local PopScope consumes back before the route is popped',
+        (tester) async {
+      _setPhoneViewport(tester);
+      final router = await _pumpNavigator(
+        tester,
+        detailsChild: StatefulBuilder(
+          builder: (context, setState) => PopScope<void>(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, result) {
+              if (!didPop) setState(() {});
+            },
+            child: const Center(child: Text('LOCAL BACK HANDLED')),
+          ),
+        ),
+      );
+      addTearDown(router.dispose);
+
+      await tester.dragFrom(
+        const Offset(190, 400),
+        const Offset(300, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('LOCAL BACK HANDLED'), findsOneWidget);
+      expect(find.text('OPEN DETAILS'), findsNothing);
+    });
+
     testWidgets('a nested horizontal PageView keeps ownership of its swipe',
         (tester) async {
       _setPhoneViewport(tester);
