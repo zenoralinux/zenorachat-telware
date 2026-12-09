@@ -180,6 +180,39 @@ void main() {
       expect(find.text('Open details'), findsNothing);
     });
 
+    testWidgets('a custom horizontal media control keeps ownership of its drag',
+        (tester) async {
+      var updates = 0;
+      final router = await _pumpNavigation(
+        tester,
+        detailsBuilder: (context) => Scaffold(
+          body: Center(
+            child: GestureDetector(
+              key: const ValueKey('voice-waveform'),
+              onHorizontalDragStart: (_) {},
+              onHorizontalDragUpdate: (_) => updates++,
+              child: const SizedBox(
+                width: 280,
+                height: 56,
+                child: ColoredBox(color: Colors.blueGrey),
+              ),
+            ),
+          ),
+        ),
+      );
+      addTearDown(router.dispose);
+
+      await tester.dragFrom(
+        const Offset(80, 400),
+        const Offset(200, 0),
+        duration: const Duration(milliseconds: 280),
+      );
+      await tester.pumpAndSettle();
+
+      expect(updates, greaterThan(0));
+      expect(find.text('Details page'), findsOneWidget);
+    });
+
     testWidgets('a horizontal child at its start yields an outward back swipe',
         (tester) async {
       final controller = ScrollController();
