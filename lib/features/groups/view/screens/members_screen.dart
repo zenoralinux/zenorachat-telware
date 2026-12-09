@@ -9,7 +9,6 @@ import '../../../../core/models/user_model.dart';
 import '../../../../core/routes/routes.dart';
 import '../../../../core/theme/palette.dart';
 import '../../../../core/theme/sizes.dart';
-import 'add_members_screen.dart';
 import '../widget/member_tile_with_options.dart';
 import '../../../user/view/widget/settings_option_widget.dart';
 import '../../../chat/view_model/chats_view_model.dart';
@@ -72,13 +71,9 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
         children: [
           SettingsOptionWidget(
             onTap: () async {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => AddMembersScreen(
-                    chatId: widget.chatModel.id??'',
-                  ),
-                ),
+              context.push(
+                Routes.addMembersScreen,
+                extra: widget.chatModel.id ?? '',
               );
             },
             icon: Icons.person_add_outlined,
