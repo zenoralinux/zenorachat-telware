@@ -98,6 +98,12 @@ class _TelegramSwipePageRoute<T> extends PageRoute<T> {
   bool get allowSnapshotting => false;
 
   @override
+  Color? get barrierColor => null;
+
+  @override
+  String? get barrierLabel => null;
+
+  @override
   bool get fullscreenDialog => false;
 
   @override
