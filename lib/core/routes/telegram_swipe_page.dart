@@ -50,7 +50,6 @@ class TelegramSwipePage<T> extends Page<T> {
   @override
   Route<T> createRoute(BuildContext context) {
     return _TelegramSwipePageRoute<T>(
-      page: this,
       child: child,
       swipeBackMode: swipeBackMode,
       edgeWidth: edgeWidth,
@@ -72,7 +71,6 @@ class _TelegramSwipePageRoute<T> extends PageRoute<T> {
     super.settings,
   });
 
-  final TelegramSwipePage<T> page;
   final Widget child;
   final TelegramSwipeBackMode swipeBackMode;
   final double edgeWidth;
@@ -85,9 +83,9 @@ class _TelegramSwipePageRoute<T> extends PageRoute<T> {
   bool _dragAccepted = false;
 
   bool get _isRtl {
-    final context = navigator?.context;
-    return context != null &&
-        Directionality.maybeOf(context) == TextDirection.rtl;
+    final nav = navigator;
+    return nav != null &&
+        Directionality.maybeOf(nav.context) == TextDirection.rtl;
   }
 
   @override
