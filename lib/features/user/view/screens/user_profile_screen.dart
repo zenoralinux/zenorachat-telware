@@ -22,7 +22,6 @@ import 'package:telware_cross_platform/features/user/view/widget/settings_option
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
 import 'package:telware_cross_platform/features/user/repository/user_local_repository.dart';
 
-import '../../../stories/view/screens/add_my_image_screen.dart';
 import '../../view_model/user_view_model.dart';
 
 class UserProfileScreen extends ConsumerStatefulWidget {
@@ -284,12 +283,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                 shape: const CircleBorder(),
                 onPressed: () {
                   _isCurrentUser ?
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) => const AddMyImageScreen(
-                          destination: 'user-profile'),
-                    ),
-                  ) :
+                  context.push(Routes.addMyStory, extra: 'user-profile') :
                   _createChat();
                 },
                 child: Icon(_isCurrentUser ? Icons.add : Icons.chat_outlined),
