@@ -1,0 +1,181 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:telware_cross_platform/core/routes/telegram_swipe_page.dart';
+
+Future<GoRouter> _pumpNavigator(
+  WidgetTester tester, {
+  TelegramSwipeBackMode mode = TelegramSwipeBackMode.fullScreen,
+  Widget? detailsChild,
+}) async {
+  final router = GoRouter(
+    initialLocation: '/',
+    routes: [
+      GoRoute(
+        path: '/',
+        pageBuilder: (context, state) => TelegramSwipePage<void>(
+          key: state.pageKey,
+          child: Scaffold(
+            backgroundColor: Colors.blue,
+            body: Center(
+              child: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => context.push('/details'),
+                  child: const Text('OPEN DETAILS'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/details',
+        pageBuilder: (context, state) => TelegramSwipePage<void>(
+          key: state.pageKey,
+          swipeBackMode: mode,
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            body: detailsChild ?? const Center(child: Text('DETAILS')),
+          ),
+        ),
+      ),
+    ],
+  );
+
+  await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('OPEN DETAILS'));
+  await tester.pumpAndSettle();
+  return router;
+}
+
+void _setPhoneViewport(WidgetTester tester) {
+  tester.view.physicalSize = const Size(400, 800);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
+void main() {
+  group('Telegram-style interactive back route', () {
+    testWidgets('a full-screen drag reveals the previous route while moving',
+        (tester) async {
+      _setPhoneViewport(tester);
+      final router = await _pumpNavigator(tester);
+      addTearDown(router.dispose);
+
+      final gesture = await tester.startGesture(const Offset(190, 400));
+      await gesture.moveBy(const Offset(100, 0));
+      await tester.pump();
+
+      expect(find.text('DETAILS'), findsOneWidget);
+      expect(find.text('OPEN DETAILS'), findsOneWidget);
+
+      await gesture.moveBy(const Offset(190, 0));
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(find.text('OPEN DETAILS'), findsOneWidget);
+      expect(find.text('DETAILS'), findsNothing);
+    });
+
+    testWidgets('a short drag settles back to the current page',
+        (tester) async {
+      _setPhoneViewport(tester);
+      final router = await _pumpNavigator(tester);
+      addTearDown(router.dispose);
+
+      await tester.dragFrom(
+        const Offset(190, 400),
+        const Offset(28, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('DETAILS'), findsOneWidget);
+      expect(find.text('OPEN DETAILS'), findsNothing);
+    });
+
+    testWidgets('edge-only mode ignores drags that start away from the edge',
+        (tester) async {
+      _setPhoneViewport(tester);
+      final router = await _pumpNavigator(
+        tester,
+        mode: TelegramSwipeBackMode.edgeOnly,
+      );
+      addTearDown(router.dispose);
+
+      await tester.dragFrom(
+        const Offset(190, 400),
+        const Offset(300, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('DETAILS'), findsOneWidget);
+    });
+
+    testWidgets('edge-only mode allows a back drag from the leading edge',
+        (tester) async {
+      _setPhoneViewport(tester);
+      final router = await _pumpNavigator(
+        tester,
+        mode: TelegramSwipeBackMode.edgeOnly,
+      );
+      addTearDown(router.dispose);
+
+      await tester.dragFrom(
+        const Offset(8, 400),
+        const Offset(300, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('OPEN DETAILS'), findsOneWidget);
+      expect(find.text('DETAILS'), findsNothing);
+    });
+
+    testWidgets('disabled mode never pops the current route by dragging',
+        (tester) async {
+      _setPhoneViewport(tester);
+      final router = await _pumpNavigator(
+        tester,
+        mode: TelegramSwipeBackMode.disabled,
+      );
+      addTearDown(router.dispose);
+
+      await tester.dragFrom(
+        const Offset(190, 400),
+        const Offset(300, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('DETAILS'), findsOneWidget);
+    });
+
+    testWidgets('a nested horizontal PageView keeps ownership of its swipe',
+        (tester) async {
+      _setPhoneViewport(tester);
+      final pageController = PageController();
+      addTearDown(pageController.dispose);
+      final router = await _pumpNavigator(
+        tester,
+        detailsChild: PageView(
+          controller: pageController,
+          children: const [
+            Center(child: Text('INNER PAGE ONE')),
+            Center(child: Text('INNER PAGE TWO')),
+          ],
+        ),
+      );
+      addTearDown(router.dispose);
+
+      await tester.dragFrom(
+        const Offset(300, 400),
+        const Offset(-240, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('INNER PAGE TWO'), findsOneWidget);
+      expect(find.text('OPEN DETAILS'), findsNothing);
+      expect(find.text('DETAILS'), findsNothing);
+    });
+  });
+}
