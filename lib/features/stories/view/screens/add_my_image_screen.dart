@@ -6,8 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:telware_cross_platform/features/stories/view/screens/show_taken_image_screen.dart';
 import '../widget/take_photo_row.dart';
 import '../widget/toggleCameraMode.dart';
 
@@ -102,12 +102,9 @@ class _AddMyImageScreenState extends State<AddMyImageScreen> {
       Uint8List imageBytes = await image.readAsBytes();
       File savedFile = await _saveImageBytesToFile(imageBytes);
 
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => ShowTakenImageScreen(
-              image: savedFile, destination: widget.destination),
-        ),
+      await context.push(
+        Routes.showTakenStory,
+        extra: {'image': savedFile, 'destination': widget.destination},
       );
     } catch (e) {
       if (kDebugMode) {
