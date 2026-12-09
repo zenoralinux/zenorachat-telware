@@ -25,8 +25,8 @@ class TelegramSwipePage<T> extends Page<T> {
     required this.child,
     this.swipeBackMode = TelegramSwipeBackMode.fullScreen,
     this.edgeWidth = 28,
-    this.popDistanceFraction = 0.22,
-    this.popVelocity = 850,
+    this.popDistanceFraction = 0.33,
+    this.popVelocity = 1400,
     super.key,
     super.name,
     super.arguments,
@@ -262,16 +262,19 @@ class _TelegramSwipePageRoute<T> extends PageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    // While the finger is down, keep the page exactly under the finger.
+    // Easing is applied only to normal pushes/pops and the settle animation.
+    final Animation<double> transition = _dragAccepted
+        ? animation
+        : CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeOutCubic,
+          );
     final position = Tween<Offset>(
       begin: const Offset(1, 0),
       end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeOutCubic,
-      ),
-    );
+    ).animate(transition);
 
     return SlideTransition(position: position, child: child);
   }
