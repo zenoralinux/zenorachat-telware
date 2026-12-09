@@ -407,8 +407,8 @@ class _ZenoraSwipeBackTransitionState
               // A rightward finger drag increases the offset on a normal
               // horizontal axis and decreases it on a reversed (RTL) axis.
               canConsume = switch (position.axisDirection) {
-                AxisDirection.right => position.extentAfter > 0.5,
-                AxisDirection.left => position.extentBefore > 0.5,
+                AxisDirection.right => position.extentBefore > 0.5,
+                AxisDirection.left => position.extentAfter > 0.5,
                 AxisDirection.up || AxisDirection.down => false,
               };
             }
@@ -568,7 +568,10 @@ class _RightwardDragGestureRecognizer extends OneSequenceGestureRecognizer {
     }
 
     if (event is PointerCancelEvent) {
-      if (_accepted) onCancel?.call();
+      if (_accepted) {
+        _accepted = false;
+        onCancel?.call();
+      }
       resolve(GestureDisposition.rejected);
       stopTrackingPointer(event.pointer);
     }
