@@ -38,6 +38,16 @@ class ChatsViewModel extends _$ChatsViewModel {
     _otherUsers = otherUsers;
   }
 
+  void setOtherUserProfile(UserModel user) {
+    final id = (user.id ?? '').trim();
+    if (id.isEmpty) return;
+    _otherUsers[id] = user;
+    final currentUserId = ref.read(userProvider)?.id;
+    if (currentUserId != null && currentUserId.isNotEmpty) {
+      ref.read(chattingControllerProvider).restoreOtherUsers(_otherUsers);
+    }
+  }
+
   Map<String, UserModel> getOtherUsers() {
     return _otherUsers;
   }

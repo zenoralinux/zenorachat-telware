@@ -32,6 +32,7 @@ class SettingsOptionWidget extends StatelessWidget {
   final Color? trailingColor;
   final bool showDivider;
   final bool? avatar;
+  final int? maxLines;
   final VoidCallback? onTap;
 
   const SettingsOptionWidget({
@@ -60,6 +61,7 @@ class SettingsOptionWidget extends StatelessWidget {
     this.trailingColor = Palette.primary,
     this.subtextColor = Palette.accentText,
     this.showDivider = true,
+    this.maxLines = 1,
     this.onTap,
   });
 
@@ -117,61 +119,126 @@ class SettingsOptionWidget extends StatelessWidget {
             Expanded(
               child: Column(
                 children: [
-                  ListTile(
-                    key: tileKey,
-                    title: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          text,
-                          style: TextStyle(
-                            color: color,
-                            fontSize: fontSize,
-                            fontWeight: fontWeight ?? FontWeight.normal,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                          maxLines: 1,
+                  if (maxLines == null || maxLines! > 1)
+                    InkWell(
+                      key: tileKey,
+                      onTap: onTap,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
                         ),
-                        if (subtext != "") ...[
-                          Text(
-                            subtext,
-                            style: TextStyle(
-                              color: subtextColor ?? Palette.accentText,
-                              fontSize: subtextFontSize ?? fontSize * 0.8,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
-                          )
-                        ]
-                      ],
-                    ),
-                    trailing: trailing.isNotEmpty
-                        ? Padding(
-                            padding: trailingPadding ?? const EdgeInsets.all(0),
-                            child: Text(
-                              trailing,
-                              key: key != null
-                                  ? ValueKey(
-                                      "${(key as ValueKey).value}-trailing")
-                                  : null,
-                              style: TextStyle(
-                                fontSize: trailingFontSize ?? fontSize * 0.9,
-                                color: trailingColor ?? Palette.primary,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    text,
+                                    style: TextStyle(
+                                      color: color,
+                                      fontSize: fontSize,
+                                      fontWeight: fontWeight ?? FontWeight.normal,
+                                    ),
+                                    maxLines: maxLines,
+                                    overflow: maxLines == null
+                                        ? TextOverflow.visible
+                                        : TextOverflow.ellipsis,
+                                  ),
+                                  if (subtext.isNotEmpty) ...[
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      subtext,
+                                      style: TextStyle(
+                                        color: subtextColor ?? Palette.accentText,
+                                        fontSize: subtextFontSize ?? fontSize * 0.8,
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
-                          )
-                        : trailingIcon != null
-                            ? IconButton(
+                            if (trailing.isNotEmpty)
+                              Padding(
+                                padding: trailingPadding ?? EdgeInsets.zero,
+                                child: Text(
+                                  trailing,
+                                  style: TextStyle(
+                                    fontSize: trailingFontSize ?? fontSize * 0.9,
+                                    color: trailingColor ?? Palette.primary,
+                                  ),
+                                ),
+                              )
+                            else if (trailingIcon != null)
+                              IconButton(
                                 key: trailingIconKey,
                                 icon: Icon(
                                   trailingIcon,
                                   color: trailingColor ?? Palette.primary,
                                 ),
                                 onPressed: trailingIconAction,
-                              )
-                            : null,
-                    onTap: onTap,
-                  ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    ListTile(
+                      key: tileKey,
+                      title: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            text,
+                            style: TextStyle(
+                              color: color,
+                              fontSize: fontSize,
+                              fontWeight: fontWeight ?? FontWeight.normal,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: maxLines,
+                          ),
+                          if (subtext != "")
+                            Text(
+                              subtext,
+                              style: TextStyle(
+                                color: subtextColor ?? Palette.accentText,
+                                fontSize: subtextFontSize ?? fontSize * 0.8,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
+                        ],
+                      ),
+                      trailing: trailing.isNotEmpty
+                          ? Padding(
+                              padding: trailingPadding ?? const EdgeInsets.all(0),
+                              child: Text(
+                                trailing,
+                                key: key != null
+                                    ? ValueKey("${(key as ValueKey).value}-trailing")
+                                    : null,
+                                style: TextStyle(
+                                  fontSize: trailingFontSize ?? fontSize * 0.9,
+                                  color: trailingColor ?? Palette.primary,
+                                ),
+                              ),
+                            )
+                          : trailingIcon != null
+                              ? IconButton(
+                                  key: trailingIconKey,
+                                  icon: Icon(
+                                    trailingIcon,
+                                    color: trailingColor ?? Palette.primary,
+                                  ),
+                                  onPressed: trailingIconAction,
+                                )
+                              : null,
+                      onTap: onTap,
+                    ),
                   if (showDivider) const Divider(),
                 ],
               ),

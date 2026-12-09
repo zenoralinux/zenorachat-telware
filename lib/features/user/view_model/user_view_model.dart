@@ -15,6 +15,7 @@ import 'package:telware_cross_platform/features/chat/view_model/chats_view_model
 import 'package:telware_cross_platform/features/stories/repository/contacts_remote_repository.dart';
 import 'package:telware_cross_platform/features/user/view_model/user_state.dart';
 import 'package:telware_cross_platform/features/user/repository/user_remote_repository.dart';
+import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
 
 part 'user_view_model.g.dart';
 
@@ -283,25 +284,46 @@ class UserViewModel extends _$UserViewModel {
   }
 
   Future<bool> updateProfilePicture(File storyImage) async {
-    if (await ref
-            .read(contactsRemoteRepositoryProvider)
-            .updateProfilePicture(storyImage) ==
-        true) {
+    try {
+      await ref.read(zenoraProfileRepositoryProvider).uploadPhoto(storyImage);
       await ref.read(authViewModelProvider.notifier).getMe();
       return true;
+    } catch (error) {
+      debugPrint('Zenora profile photo upload failed: $error');
+      state = UserState.fail('Could not upload the profile photo.');
+      return false;
     }
-    return false;
   }
 
   Future<bool> deleteProfilePicture() async {
-    if (await ref
-            .read(contactsRemoteRepositoryProvider)
-            .deleteProfilePicture() ==
-        true) {
+    try {
+      final repository = ref.read(zenoraProfileRepositoryProvider);
+      final result = await repository.fetchPhotos();
+      final photos = result['photos'];
+      if (photos is! List || photos.isEmpty) return false;
+      Map<String, dynamic>? current;
+      for (final value in photos) {
+        if (value is! Map) continue;
+        final row = Map<String, dynamic>.from(value);
+        if (row['is_current'] == true ||
+            (row['is_current'] ?? 0).toString() == '1') {
+          current = row;
+          break;
+        }
+      }
+      current ??= photos.whereType<Map>().isEmpty
+          ? null
+          : Map<String, dynamic>.from(photos.whereType<Map>().first);
+      final photoId = int.tryParse((current?['id'] ?? '').toString()) ?? 0;
+      if (photoId <= 0) return false;
+      await repository.deletePhoto(photoId);
       await ref.read(authViewModelProvider.notifier).getMe();
       return true;
+    } catch (error) {
+      debugPrint('Zenora profile photo delete failed: $error');
+      state = UserState.fail('Could not delete the profile photo.');
+      return false;
     }
-    return false;
   }
 
   Future<void> changeLastSeenPrivacy(String newPrivacy) async {
