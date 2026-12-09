@@ -318,14 +318,31 @@ class _ZenoraSwipeBackTransitionState
 
   void _handleDragEnd(double velocityX) {
     if (!mounted || !_dragging) return;
-    setState(() => _dragging = false);
     widget.onEnd(velocityX, _pageWidth);
+    _waitForTransitionToSettle();
   }
 
   void _handleDragCancel() {
     if (!mounted || !_dragging) return;
-    setState(() => _dragging = false);
     widget.onCancel();
+    _waitForTransitionToSettle();
+  }
+
+  void _waitForTransitionToSettle() {
+    void listener(AnimationStatus status) {
+      if (status != AnimationStatus.completed &&
+          status != AnimationStatus.dismissed) {
+        return;
+      }
+      widget.controller.removeStatusListener(listener);
+      if (mounted && _dragging) setState(() => _dragging = false);
+    }
+
+    if (widget.controller.isAnimating) {
+      widget.controller.addStatusListener(listener);
+    } else if (_dragging) {
+      setState(() => _dragging = false);
+    }
   }
 
   double get _pageWidth {
@@ -435,21 +452,27 @@ class _ZenoraSwipeBackTransitionState
               fit: StackFit.expand,
               children: [
                 widget.child,
-                const Positioned(
+                Positioned(
                   left: 0,
                   top: 0,
                   bottom: 0,
                   width: 14,
                   child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                          colors: [
-                            Color(0x26000000),
-                            Color(0x00000000),
-                          ],
+                    child: AnimatedBuilder(
+                      animation: primary,
+                      builder: (context, _) => Opacity(
+                        opacity: ((1.0 - primary.value) * 0.9).clamp(0.0, 0.9),
+                        child: const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              colors: [
+                                Color(0x26000000),
+                                Color(0x00000000),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -514,6 +537,7 @@ class _RightwardDragGestureRecognizer extends OneSequenceGestureRecognizer {
         final dy = totalDelta.dy.abs();
         if (dx.abs() > kTouchSlop || dy > kTouchSlop) {
           if (dx > kTouchSlop && dx > dy * 1.2) {
+            _lastPosition = event.position;
             resolve(GestureDisposition.accepted);
             return;
           }
