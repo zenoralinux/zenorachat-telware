@@ -373,7 +373,6 @@ class _ZenoraSwipeBackTransitionState
               widget.onPanCancel != null ||
               widget.onScaleStart != null ||
               widget.onScaleUpdate != null ||
-              widget.onScaleEnd != null ||
               widget.onScaleEnd != null);
 
       if (widget is EditableText ||
