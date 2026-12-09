@@ -123,7 +123,7 @@ class ZenoraProfileRepository {
       email: '',
       photo: avatarUrl.isEmpty ? null : avatarUrl,
       photoBytes: avatarBytes,
-      status: _presenceLabel(row),
+      status: presenceLabel(row),
       bio: _string(row['bio']),
       maxFileSize: 0,
       automaticDownloadEnable: false,
@@ -205,10 +205,71 @@ class ZenoraProfileRepository {
     return _api.resolvePublicUrl(raw);
   }
 
-  Future<List<Map<String, dynamic>>> fetchRoomMembers(int roomId) async {
-    if (roomId <= 0) return <Map<String, dynamic>>[];
+  Future<Map<String, dynamic>> fetchRoomMembersPage({
+    required int roomId,
+    Map<String, dynamic>? cursor,
+    String? search,
+    int limit = 40,
+  }) async {
+    if (roomId <= 0) {
+      return <String, dynamic>{
+        'items': <Map<String, dynamic>>[],
+        'has_more': false,
+        'next_cursor': null,
+      };
+    }
+
+    // The paged member endpoint supports server-side search for groups and
+    // users with channel member-list permission. Regular channel members are
+    // still allowed to see the participant list, so fall back to participants
+    // rather than weakening the endpoint's channel authorization rules.
+    try {
+      final query = <String, dynamic>{
+        'room_id': roomId,
+        'paged': 1,
+        'limit': limit.clamp(10, 80),
+        'filter': 'all',
+        if (cursor != null && _int(cursor['before_id']) > 0)
+          'before_id': _int(cursor['before_id']),
+        if (search != null && search.trim().isNotEmpty) 'q': search.trim(),
+      };
+      final response = await _api.dio.get(
+        'room_members_list.php',
+        queryParameters: query,
+        options: Options(headers: const {'Cache-Control': 'no-cache'}),
+      );
+      final payload = _map(response.data);
+      if (payload['ok'] == true && payload['users'] is List) {
+        final nextId = _int(payload['next_cursor']);
+        return <String, dynamic>{
+          'items': _list(payload['users']).map(_map).toList(growable: false),
+          'has_more': payload['has_more'] == true,
+          'next_cursor': nextId > 0
+              ? <String, dynamic>{'before_id': nextId}
+              : null,
+        };
+      }
+    } catch (error) {
+      // Expected for channel members without can_invite_users/admin access.
+      debugPrint('[Zenora profile] member-list endpoint unavailable; using participants: $error');
+    }
+
     final payload = await _api.fetchParticipants(roomId: roomId);
-    return _list(payload['users']).map(_map).toList(growable: false);
+    final needle = (search ?? '').trim().toLowerCase();
+    final members = _list(payload['users'])
+        .map(_map)
+        .where((member) {
+          if (needle.isEmpty) return true;
+          final name = _string(member['display_name']).toLowerCase();
+          final username = _string(member['username']).toLowerCase();
+          return name.contains(needle) || username.contains(needle);
+        })
+        .toList(growable: false);
+    return <String, dynamic>{
+      'items': members,
+      'has_more': false,
+      'next_cursor': null,
+    };
   }
 
   Future<Uint8List?> downloadMemberAvatar(Map<String, dynamic> member) {
@@ -225,6 +286,7 @@ class ZenoraProfileRepository {
     required String type,
     Map<String, dynamic>? cursor,
     int limit = 30,
+    String? search,
   }) async {
     if (type == 'groups') {
       throw const ZenoraApiException(
@@ -241,11 +303,12 @@ class ZenoraProfileRepository {
     }
 
     if (type == 'members') {
-      return <String, dynamic>{
-        'items': await fetchRoomMembers(roomId),
-        'has_more': false,
-        'next_cursor': null,
-      };
+      return fetchRoomMembersPage(
+        roomId: roomId,
+        cursor: cursor,
+        search: search,
+        limit: limit,
+      );
     }
 
     if (type == 'media') {

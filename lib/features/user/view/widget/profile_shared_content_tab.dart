@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -50,11 +51,19 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
   bool _loadingMore = false;
   bool _hasMore = false;
   String? _error;
+  String _memberQuery = '';
+  Timer? _memberSearchTimer;
 
   @override
   void initState() {
     super.initState();
     _load(reset: true);
+  }
+
+  @override
+  void dispose() {
+    _memberSearchTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -100,6 +109,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
               roomId: widget.roomId,
               type: widget.type,
               cursor: reset ? null : _cursor,
+              search: widget.type == 'members' ? _memberQuery : null,
             );
       final nextItems = (result['items'] as List? ?? const <dynamic>[])
           .whereType<Map>()
@@ -159,7 +169,9 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
       case 'groups':
         return 'No common groups.';
       case 'members':
-        return 'No members to display.';
+        return _memberQuery.isEmpty
+            ? 'No members to display.'
+            : 'No members match this search.';
       default:
         return 'Nothing to show.';
     }
@@ -391,70 +403,139 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
     );
   }
 
+  Widget _buildMemberSearchField() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: TextField(
+        key: const ValueKey<String>('profile-member-search'),
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: 'Search members',
+          prefixIcon: const Icon(Icons.search_rounded),
+          isDense: true,
+          filled: true,
+          fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide.none,
+          ),
+        ),
+        onChanged: (value) {
+          _memberSearchTimer?.cancel();
+          setState(() => _memberQuery = value.trim());
+          _memberSearchTimer = Timer(
+            const Duration(milliseconds: 350),
+            () {
+              if (mounted) _load(reset: true);
+            },
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildMembers() {
-    return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      itemCount: _items.length,
-      separatorBuilder: (_, __) => const Divider(height: 1),
-      itemBuilder: (context, index) {
-        final member = _items[index];
-        final userId = (member['id'] ?? '').toString();
-        final username = (member['username'] ?? '').toString().trim();
-        final displayName = (member['display_name'] ?? '').toString().trim();
-        final title = displayName.isNotEmpty
-            ? displayName
-            : username.isNotEmpty ? username : 'ZenoraChat user';
-        final presence = _repository.presenceLabel(member);
-        return ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-          leading: FutureBuilder<Uint8List?>(
-            future: _repository.downloadMemberAvatar(member),
-            builder: (context, snapshot) {
-              final bytes = snapshot.data;
-              return CircleAvatar(
-                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                backgroundImage: bytes == null ? null : MemoryImage(bytes),
-                child: bytes == null
-                    ? Text(title.isEmpty ? '?' : title.characters.first.toUpperCase())
-                    : null,
+    return Column(
+      children: [
+        _buildMemberSearchField(),
+        Expanded(
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            itemCount: _items.length,
+            separatorBuilder: (_, __) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final member = _items[index];
+              final userId = (member['id'] ?? '').toString();
+              final username = (member['username'] ?? '').toString().trim();
+              final displayName = (member['display_name'] ?? '').toString().trim();
+              final title = displayName.isNotEmpty
+                  ? displayName
+                  : username.isNotEmpty ? username : 'ZenoraChat user';
+              final presence = _repository.presenceLabel(member);
+              final isOwner = member['is_owner'] == true ||
+                  member['is_owner'] == 1 ||
+                  member['is_owner'] == '1';
+              final isAdmin = member['is_room_admin'] == true ||
+                  member['is_room_admin'] == 1 ||
+                  member['is_room_admin'] == '1' ||
+                  (member['is_site_admin'] == true ||
+                      member['is_site_admin'] == 1 ||
+                      member['is_site_admin'] == '1');
+              final roleLabel = isOwner
+                  ? 'Owner'
+                  : isAdmin
+                      ? 'Admin'
+                      : '';
+              return ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+                leading: FutureBuilder<Uint8List?>(
+                  future: _repository.downloadMemberAvatar(member),
+                  builder: (context, snapshot) {
+                    final bytes = snapshot.data;
+                    return CircleAvatar(
+                      backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                      backgroundImage: bytes == null ? null : MemoryImage(bytes),
+                      child: bytes == null
+                          ? Text(title.isEmpty ? '?' : title.substring(0, 1).toUpperCase())
+                          : null,
+                    );
+                  },
+                ),
+                title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text(
+                  roleLabel.isEmpty ? presence : '$roleLabel · $presence',
+                  style: TextStyle(
+                    color: presence == 'online'
+                        ? Colors.green
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: userId.isEmpty || widget.onOpenUser == null
+                    ? null
+                    : () => widget.onOpenUser!(member),
               );
             },
           ),
-          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text(
-            presence,
-            style: TextStyle(
-              color: presence == 'online'
-                  ? Colors.green
-                  : Theme.of(context).colorScheme.onSurfaceVariant,
-              fontSize: 12,
-            ),
-          ),
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: userId.isEmpty || widget.onOpenUser == null
-              ? null
-              : () => widget.onOpenUser!(member),
-        );
-      },
+        ),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return widget.type == 'members'
+          ? Column(
+              children: [
+                _buildMemberSearchField(),
+                const Expanded(
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              ],
+            )
+          : const Center(child: CircularProgressIndicator());
     }
     if (_error != null) {
-      return Center(
+      final retry = Center(
         child: TextButton.icon(
           onPressed: () => _load(reset: true),
           icon: const Icon(Icons.refresh_rounded),
           label: Text(_error!),
         ),
       );
+      return widget.type == 'members'
+          ? Column(
+              children: [
+                _buildMemberSearchField(),
+                Expanded(child: retry),
+              ],
+            )
+          : retry;
     }
     if (_items.isEmpty) {
-      return Center(
+      final empty = Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
@@ -466,6 +547,14 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
           ),
         ),
       );
+      return widget.type == 'members'
+          ? Column(
+              children: [
+                _buildMemberSearchField(),
+                Expanded(child: empty),
+              ],
+            )
+          : empty;
     }
 
     return Column(
