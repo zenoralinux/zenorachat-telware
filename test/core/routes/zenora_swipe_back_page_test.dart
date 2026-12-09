@@ -239,12 +239,14 @@ void main() {
         ],
       );
       await tester.pumpWidget(
-        MediaQuery(
-          data: const MediaQueryData(
-            size: Size(400, 800),
-            viewInsets: EdgeInsets.only(bottom: 280),
+        MaterialApp.router(
+          routerConfig: router,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              viewInsets: const EdgeInsets.only(bottom: 280),
+            ),
+            child: child!,
           ),
-          child: MaterialApp.router(routerConfig: router),
         ),
       );
       addTearDown(router.dispose);
