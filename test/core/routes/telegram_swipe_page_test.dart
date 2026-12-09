@@ -79,6 +79,22 @@ void main() {
       expect(find.text('DETAILS'), findsNothing);
     });
 
+    testWidgets('an opposite-direction horizontal drag is not claimed',
+        (tester) async {
+      _setPhoneViewport(tester);
+      final router = await _pumpNavigator(tester);
+      addTearDown(router.dispose);
+
+      await tester.dragFrom(
+        const Offset(190, 400),
+        const Offset(-240, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('DETAILS'), findsOneWidget);
+      expect(find.text('OPEN DETAILS'), findsNothing);
+    });
+
     testWidgets('a short drag settles back to the current page',
         (tester) async {
       _setPhoneViewport(tester);
