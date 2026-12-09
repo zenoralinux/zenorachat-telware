@@ -139,6 +139,8 @@ class _TelegramSwipePageRoute<T> extends PageRoute<T> {
         !isCurrent ||
         nav == null ||
         !nav.canPop() ||
+        willHandlePopInternally ||
+        popDisposition == RoutePopDisposition.doNotPop ||
         controller == null ||
         controller.status != AnimationStatus.completed ||
         controller.isAnimating ||
@@ -161,6 +163,8 @@ class _TelegramSwipePageRoute<T> extends PageRoute<T> {
     if (!_canStartNow || controller == null) return;
 
     controller.stop(canceled: false);
+    // Telegram closes the keyboard as soon as the interactive back begins.
+    FocusManager.instance.primaryFocus?.unfocus();
     _dragAccepted = true;
     _restoreAfterCancelledGesture = false;
     _keepPreviousVisible = true;
@@ -170,6 +174,8 @@ class _TelegramSwipePageRoute<T> extends PageRoute<T> {
   bool get _canStartNow =>
       isCurrent &&
       navigator?.canPop() == true &&
+      !willHandlePopInternally &&
+      popDisposition != RoutePopDisposition.doNotPop &&
       _controller?.status == AnimationStatus.completed &&
       _controller?.isAnimating == false;
 
@@ -198,7 +204,10 @@ class _TelegramSwipePageRoute<T> extends PageRoute<T> {
     final shouldPop = controller.value <= (1 - popDistanceFraction) ||
         velocity >= popVelocity;
 
-    if (shouldPop && navigator?.canPop() == true) {
+    if (shouldPop &&
+        navigator?.canPop() == true &&
+        !willHandlePopInternally &&
+        popDisposition != RoutePopDisposition.doNotPop) {
       // Keep the previous page visible throughout the route's reverse
       // transition. The Navigator removes this route after the animation.
       navigator!.pop();
