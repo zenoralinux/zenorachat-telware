@@ -435,107 +435,132 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
   }
 
   Widget _buildMembers() {
-    return Column(
-      children: [
-        _buildMemberSearchField(),
-        Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            itemCount: _items.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final member = _items[index];
-              final userId = (member['id'] ?? '').toString();
-              final username = (member['username'] ?? '').toString().trim();
-              final displayName = (member['display_name'] ?? '').toString().trim();
-              final title = displayName.isNotEmpty
-                  ? displayName
-                  : username.isNotEmpty ? username : 'ZenoraChat user';
-              final presence = _repository.presenceLabel(member);
-              final isOwner = member['is_owner'] == true ||
-                  member['is_owner'] == 1 ||
-                  member['is_owner'] == '1';
-              final isAdmin = member['is_room_admin'] == true ||
-                  member['is_room_admin'] == 1 ||
-                  member['is_room_admin'] == '1' ||
-                  (member['is_site_admin'] == true ||
-                      member['is_site_admin'] == 1 ||
-                      member['is_site_admin'] == '1');
-              final roleLabel = isOwner
-                  ? 'Owner'
-                  : isAdmin
-                      ? 'Admin'
-                      : '';
-              return ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-                leading: FutureBuilder<Uint8List?>(
-                  future: _repository.downloadMemberAvatar(member),
-                  builder: (context, snapshot) {
-                    final bytes = snapshot.data;
-                    return CircleAvatar(
-                      backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                      backgroundImage: bytes == null ? null : MemoryImage(bytes),
-                      child: bytes == null
-                          ? Text(title.isEmpty ? '?' : title.substring(0, 1).toUpperCase())
-                          : null,
-                    );
-                  },
-                ),
-                title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text(
-                  roleLabel.isEmpty ? presence : '$roleLabel · $presence',
-                  style: TextStyle(
-                    color: presence == 'online'
-                        ? Colors.green
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontSize: 12,
-                  ),
-                ),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: userId.isEmpty || widget.onOpenUser == null
-                    ? null
-                    : () => widget.onOpenUser!(member),
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      itemCount: _items.length,
+      separatorBuilder: (_, __) => const Divider(height: 1),
+      itemBuilder: (context, index) {
+        final member = _items[index];
+        final userId = (member['id'] ?? '').toString();
+        final username = (member['username'] ?? '').toString().trim();
+        final displayName = (member['display_name'] ?? '').toString().trim();
+        final title = displayName.isNotEmpty
+            ? displayName
+            : username.isNotEmpty ? username : 'ZenoraChat user';
+        final presence = _repository.presenceLabel(member);
+        final isOwner = member['is_owner'] == true ||
+            member['is_owner'] == 1 ||
+            member['is_owner'] == '1';
+        final isAdmin = member['is_room_admin'] == true ||
+            member['is_room_admin'] == 1 ||
+            member['is_room_admin'] == '1' ||
+            (member['is_site_admin'] == true ||
+                member['is_site_admin'] == 1 ||
+                member['is_site_admin'] == '1');
+        final roleLabel = isOwner ? 'Owner' : isAdmin ? 'Admin' : '';
+        return ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+          leading: FutureBuilder<Uint8List?>(
+            future: _repository.downloadMemberAvatar(member),
+            builder: (context, snapshot) {
+              final bytes = snapshot.data;
+              return CircleAvatar(
+                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                backgroundImage: bytes == null ? null : MemoryImage(bytes),
+                child: bytes == null
+                    ? Text(title.isEmpty ? '?' : title.substring(0, 1).toUpperCase())
+                    : null,
               );
             },
           ),
-        ),
-      ],
+          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text(
+            roleLabel.isEmpty ? presence : '$roleLabel · $presence',
+            style: TextStyle(
+              color: presence == 'online'
+                  ? Colors.green
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 12,
+            ),
+          ),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: userId.isEmpty || widget.onOpenUser == null
+              ? null
+              : () => widget.onOpenUser!(member),
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return widget.type == 'members'
-          ? Column(
-              children: [
-                _buildMemberSearchField(),
-                const Expanded(
-                  child: Center(child: CircularProgressIndicator()),
+    if (widget.type == 'members') {
+      Widget content;
+      if (_loading) {
+        content = const Center(child: CircularProgressIndicator());
+      } else if (_error != null) {
+        content = Center(
+          child: TextButton.icon(
+            onPressed: () => _load(reset: true),
+            icon: const Icon(Icons.refresh_rounded),
+            label: Text(_error!),
+          ),
+        );
+      } else if (_items.isEmpty) {
+        content = Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              _emptyText(),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        );
+      } else {
+        content = _buildMembers();
+      }
+      return Column(
+        children: [
+          _buildMemberSearchField(),
+          Expanded(child: content),
+          if (_hasMore)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: _loadingMore ? null : () => _load(reset: false),
+                  child: _loadingMore
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Load older members'),
                 ),
-              ],
-            )
-          : const Center(child: CircularProgressIndicator());
+              ),
+            ),
+        ],
+      );
+    }
+
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
     }
     if (_error != null) {
-      final retry = Center(
+      return Center(
         child: TextButton.icon(
           onPressed: () => _load(reset: true),
           icon: const Icon(Icons.refresh_rounded),
           label: Text(_error!),
         ),
       );
-      return widget.type == 'members'
-          ? Column(
-              children: [
-                _buildMemberSearchField(),
-                Expanded(child: retry),
-              ],
-            )
-          : retry;
     }
     if (_items.isEmpty) {
-      final empty = Center(
+      return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
@@ -547,14 +572,6 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
           ),
         ),
       );
-      return widget.type == 'members'
-          ? Column(
-              children: [
-                _buildMemberSearchField(),
-                Expanded(child: empty),
-              ],
-            )
-          : empty;
     }
 
     return Column(
@@ -562,13 +579,11 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
         Expanded(
           child: widget.type == 'groups'
               ? _buildGroups()
-              : widget.type == 'members'
-                  ? _buildMembers()
-                  : widget.type == 'files' ||
-                          widget.type == 'voice' ||
-                          widget.type == 'music'
-                      ? _buildFileList()
-                      : _buildMediaGrid(gifs: widget.type == 'gifs'),
+              : widget.type == 'files' ||
+                      widget.type == 'voice' ||
+                      widget.type == 'music'
+                  ? _buildFileList()
+                  : _buildMediaGrid(gifs: widget.type == 'gifs'),
         ),
         if (_hasMore)
           Padding(
@@ -576,8 +591,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
             child: SizedBox(
               width: double.infinity,
               child: OutlinedButton(
-                onPressed:
-                    _loadingMore ? null : () => _load(reset: false),
+                onPressed: _loadingMore ? null : () => _load(reset: false),
                 child: _loadingMore
                     ? const SizedBox(
                         width: 18,
