@@ -52,10 +52,10 @@ void main() {
       addTearDown(router.dispose);
 
       expect(find.text('Details page'), findsOneWidget);
-      await tester.dragFrom(
+      await tester.timedDragFrom(
         const Offset(12, 400),
         const Offset(250, 0),
-        duration: const Duration(milliseconds: 260),
+        const Duration(milliseconds: 260),
       );
       await tester.pumpAndSettle();
 
@@ -67,10 +67,10 @@ void main() {
       final router = await _pumpNavigation(tester);
       addTearDown(router.dispose);
 
-      await tester.dragFrom(
+      await tester.timedDragFrom(
         const Offset(280, 400),
         const Offset(-220, 0),
-        duration: const Duration(milliseconds: 260),
+        const Duration(milliseconds: 260),
       );
       await tester.pumpAndSettle();
 
@@ -81,10 +81,10 @@ void main() {
       final router = await _pumpNavigation(tester);
       addTearDown(router.dispose);
 
-      await tester.dragFrom(
+      await tester.timedDragFrom(
         const Offset(180, 400),
         const Offset(0, 230),
-        duration: const Duration(milliseconds: 260),
+        const Duration(milliseconds: 260),
       );
       await tester.pumpAndSettle();
 
@@ -99,10 +99,10 @@ void main() {
       );
       addTearDown(router.dispose);
 
-      await tester.dragFrom(
+      await tester.timedDragFrom(
         const Offset(12, 400),
         const Offset(250, 0),
-        duration: const Duration(milliseconds: 260),
+        const Duration(milliseconds: 260),
       );
       await tester.pumpAndSettle();
 
@@ -137,10 +137,10 @@ void main() {
       await tester.pumpAndSettle();
       final before = controller.offset;
 
-      await tester.dragFrom(
+      await tester.timedDragFrom(
         const Offset(180, 400),
         const Offset(190, 0),
-        duration: const Duration(milliseconds: 300),
+        const Duration(milliseconds: 300),
       );
       await tester.pumpAndSettle();
 
@@ -169,10 +169,10 @@ void main() {
       );
       addTearDown(router.dispose);
 
-      await tester.dragFrom(
+      await tester.timedDragFrom(
         const Offset(280, 400),
         const Offset(-220, 0),
-        duration: const Duration(milliseconds: 280),
+        const Duration(milliseconds: 280),
       );
       await tester.pumpAndSettle();
 
@@ -202,10 +202,10 @@ void main() {
       );
       addTearDown(router.dispose);
 
-      await tester.dragFrom(
+      await tester.timedDragFrom(
         const Offset(80, 400),
         const Offset(200, 0),
-        duration: const Duration(milliseconds: 280),
+        const Duration(milliseconds: 280),
       );
       await tester.pumpAndSettle();
 
@@ -237,10 +237,10 @@ void main() {
       addTearDown(router.dispose);
 
       expect(controller.offset, 0);
-      await tester.dragFrom(
+      await tester.timedDragFrom(
         const Offset(12, 400),
         const Offset(240, 0),
-        duration: const Duration(milliseconds: 260),
+        const Duration(milliseconds: 260),
       );
       await tester.pumpAndSettle();
 
@@ -286,10 +286,10 @@ void main() {
       await tester.tap(find.text('Open details'));
       await tester.pumpAndSettle();
 
-      await tester.dragFrom(
+      await tester.timedDragFrom(
         const Offset(12, 400),
         const Offset(250, 0),
-        duration: const Duration(milliseconds: 260),
+        const Duration(milliseconds: 260),
       );
       await tester.pumpAndSettle();
 
