@@ -80,6 +80,7 @@ class _TelegramSwipePageRoute<T> extends PageRoute<T> {
   bool _keepPreviousVisible = false;
   bool _restoreAfterCancelledGesture = false;
   bool _dragAccepted = false;
+  bool _interactiveTransitionInFlight = false;
 
   bool get _isRtl {
     final nav = navigator;
@@ -125,8 +126,13 @@ class _TelegramSwipePageRoute<T> extends PageRoute<T> {
         status == AnimationStatus.completed) {
       _restoreAfterCancelledGesture = false;
       _dragAccepted = false;
+      _interactiveTransitionInFlight = false;
       _keepPreviousVisible = false;
       changedInternalState();
+    } else if (status == AnimationStatus.dismissed &&
+        _interactiveTransitionInFlight) {
+      // The interactive pop reached its end; the route is about to be removed.
+      _interactiveTransitionInFlight = false;
     }
   }
 
@@ -170,6 +176,7 @@ class _TelegramSwipePageRoute<T> extends PageRoute<T> {
     // Telegram closes the keyboard as soon as the interactive back begins.
     FocusManager.instance.primaryFocus?.unfocus();
     _dragAccepted = true;
+    _interactiveTransitionInFlight = true;
     _restoreAfterCancelledGesture = false;
     _keepPreviousVisible = true;
     changedInternalState();
@@ -284,7 +291,7 @@ class _TelegramSwipePageRoute<T> extends PageRoute<T> {
   ) {
     // While the finger is down, keep the page exactly under the finger.
     // Easing is applied only to normal pushes/pops and the settle animation.
-    final Animation<double> transition = _dragAccepted
+    final Animation<double> transition = _interactiveTransitionInFlight
         ? animation
         : CurvedAnimation(
             parent: animation,
