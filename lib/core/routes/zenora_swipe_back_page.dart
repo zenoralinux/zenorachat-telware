@@ -362,11 +362,26 @@ class _ZenoraSwipeBackTransitionState
       if (blocked) return;
 
       final widget = element.widget;
+      final ownsHorizontalGesture = widget is GestureDetector &&
+          (widget.onHorizontalDragStart != null ||
+              widget.onHorizontalDragUpdate != null ||
+              widget.onHorizontalDragEnd != null ||
+              widget.onHorizontalDragCancel != null ||
+              widget.onPanStart != null ||
+              widget.onPanUpdate != null ||
+              widget.onPanEnd != null ||
+              widget.onPanCancel != null ||
+              widget.onScaleStart != null ||
+              widget.onScaleUpdate != null ||
+              widget.onScaleEnd != null ||
+              widget.onScaleEnd != null);
+
       if (widget is EditableText ||
           widget is Slider ||
           widget is RangeSlider ||
           widget is ReorderableListView ||
-          widget is Dismissible) {
+          widget is Dismissible ||
+          ownsHorizontalGesture) {
         final renderObject = element.renderObject;
         if (renderObject is RenderBox &&
             renderObject.attached &&
