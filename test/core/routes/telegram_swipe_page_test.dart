@@ -106,7 +106,7 @@ void main() {
       await tester.pump();
 
       final transitionsBeforeRelease =
-          tester.widgetList<SlideTransition>().toList();
+          tester.widgetList<SlideTransition>(find.byType(SlideTransition)).toList();
       final positionBeforeRelease =
           transitionsBeforeRelease.last.position.value.dx;
 
@@ -114,7 +114,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
 
       final transitionsAfterRelease =
-          tester.widgetList<SlideTransition>().toList();
+          tester.widgetList<SlideTransition>(find.byType(SlideTransition)).toList();
       final positionAfterRelease =
           transitionsAfterRelease.last.position.value.dx;
 
