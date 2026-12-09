@@ -5,8 +5,8 @@ import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
+import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/view/widget/animated_snack_bar_widget.dart';
-import 'package:telware_cross_platform/features/stories/view/screens/add_my_image_screen.dart';
 import 'package:telware_cross_platform/features/user/repository/user_local_repository.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_radio_button_widget.dart';
@@ -160,12 +160,7 @@ class _ProfilePhotoPrivacyScreen extends ConsumerState<ProfilePhotoPrivacyScreen
                   actions: [
                     GestureDetector(
                       onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (context) => const AddMyImageScreen(
-                                destination: 'user-profile'),
-                          ),
-                        );
+                        context.push(Routes.addMyStory, extra: 'user-profile');
                       },
                       child: SettingsOptionWidget(
                         key: ValueKey("set-profile-photo${WidgetKeys.settingsOptionSuffix.value}"),
