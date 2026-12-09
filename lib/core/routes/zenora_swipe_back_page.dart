@@ -439,9 +439,13 @@ class _ZenoraSwipeBackTransitionState
 
   @override
   Widget build(BuildContext context) {
-    final Animation<double> primary = _dragging
-        ? widget.controller.view
-        : _primaryCurve;
+    final isSystemBackGesture =
+        Navigator.of(context).userGestureInProgress && !_dragging;
+    final useLinearProgress = _dragging || isSystemBackGesture;
+    final Animation<double> primary =
+        useLinearProgress ? widget.controller.view : _primaryCurve;
+    final Animation<double> secondary =
+        isSystemBackGesture ? widget.secondaryAnimation : _secondaryCurve;
     final position = Tween<Offset>(
       begin: const Offset(1, 0),
       end: Offset.zero,
@@ -449,7 +453,7 @@ class _ZenoraSwipeBackTransitionState
     final previousPosition = Tween<Offset>(
       begin: Offset.zero,
       end: const Offset(-0.08, 0),
-    ).animate(_secondaryCurve);
+    ).animate(secondary);
 
     return Listener(
       behavior: HitTestBehavior.translucent,
