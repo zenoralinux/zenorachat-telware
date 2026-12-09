@@ -391,13 +391,9 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
   }
 
   void _addMembers() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => AddMembersScreen(
-          chatId: chat.id??'',
-        ),
-      ),
+    context.push(
+      Routes.addMembersScreen,
+      extra: chat.id ?? '',
     );
   }
 
@@ -422,13 +418,9 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                   icon: const Icon(Icons.edit),
                   onPressed: () {
                     if(chat.admins!.contains(ref.read(userProvider)?.id)) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (context) =>
-                                EditGroup(
-                                  chatModel: widget.chatModel,
-                                )),
+                      context.push(
+                        Routes.editGroupScreen,
+                        extra: widget.chatModel,
                       );
                     }
                     else{
