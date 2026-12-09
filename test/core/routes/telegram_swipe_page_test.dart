@@ -95,6 +95,38 @@ void main() {
       expect(find.text('OPEN DETAILS'), findsNothing);
     });
 
+    testWidgets('cancel settle continues from the released finger position',
+        (tester) async {
+      _setPhoneViewport(tester);
+      final router = await _pumpNavigator(tester);
+      addTearDown(router.dispose);
+
+      final gesture = await tester.startGesture(const Offset(190, 400));
+      await gesture.moveBy(const Offset(90, 0));
+      await tester.pump();
+
+      final transitionsBeforeRelease =
+          tester.widgetList<SlideTransition>().toList();
+      final positionBeforeRelease =
+          transitionsBeforeRelease.last.position.value.dx;
+
+      await gesture.up();
+      await tester.pump(const Duration(milliseconds: 16));
+
+      final transitionsAfterRelease =
+          tester.widgetList<SlideTransition>().toList();
+      final positionAfterRelease =
+          transitionsAfterRelease.last.position.value.dx;
+
+      expect(
+        (positionAfterRelease - positionBeforeRelease).abs(),
+        lessThan(0.1),
+        reason: 'the page must settle from the current finger position',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('DETAILS'), findsOneWidget);
+    });
+
     testWidgets('a short drag settles back to the current page',
         (tester) async {
       _setPhoneViewport(tester);
