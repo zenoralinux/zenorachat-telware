@@ -169,15 +169,18 @@ void main() {
     testWidgets('a local PopScope consumes back before the route is popped',
         (tester) async {
       _setPhoneViewport(tester);
+      var handled = false;
       final router = await _pumpNavigator(
         tester,
         detailsChild: StatefulBuilder(
           builder: (context, setState) => PopScope<void>(
             canPop: false,
             onPopInvokedWithResult: (didPop, result) {
-              if (!didPop) setState(() {});
+              if (!didPop) setState(() => handled = true);
             },
-            child: const Center(child: Text('LOCAL BACK HANDLED')),
+            child: Center(
+              child: Text(handled ? 'LOCAL BACK HANDLED' : 'DETAILS'),
+            ),
           ),
         ),
       );
@@ -189,6 +192,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(handled, isTrue);
       expect(find.text('LOCAL BACK HANDLED'), findsOneWidget);
       expect(find.text('OPEN DETAILS'), findsNothing);
     });
