@@ -188,8 +188,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                           : Container(
                               color: Palette.secondary,
                               child: MemberTileWithOptions(
-                                showMenu: user.id != ref.read(userProvider)?.id &&
-                                    !user.isAdmin,
+                                showMenu: user.id != ref.read(userProvider)?.id,
                                 imagePath: user.photo,
                                 imageMemory: user.photoBytes,
                                 onMutation: _reloadMembers,
