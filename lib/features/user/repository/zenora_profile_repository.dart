@@ -353,7 +353,57 @@ class ZenoraProfileRepository {
       };
     }
 
-    const allowed = <String>{'files', 'music', 'voice', 'gifs'};
+    if (type == 'music') {
+      // Use the dedicated music contract so ID3 tags and artwork are not lost
+      // by the generic shared-file response.
+      final query = <String, dynamic>{
+        'room_id': roomId,
+        'limit': limit.clamp(1, 100),
+        if (cursor != null && _int(cursor['message_id']) > 0)
+          'before_id': _int(cursor['message_id']),
+      };
+      final response = await _api.dio.get(
+        'music_list.php',
+        queryParameters: query,
+        options: Options(headers: const {'Cache-Control': 'no-cache'}),
+      );
+      final payload = _map(response.data);
+      if (payload['ok'] != true || payload['tracks'] is! List) {
+        throw ZenoraApiException(
+          _string(payload['error']).isEmpty
+              ? 'PROFILE_MUSIC_FETCH_FAILED'
+              : _string(payload['error']),
+          response.statusCode ?? 502,
+        );
+      }
+      final tracks = _list(payload['tracks']).map((value) {
+        final track = _map(value);
+        final artwork = _string(track['artwork_url']).trim();
+        final artworkThumbnail =
+            _string(track['artwork_thumbnail_url']).trim();
+        return <String, dynamic>{
+          ...track,
+          'original_name': _string(track['file_name']),
+          'media_kind': 'music',
+          'media_duration': track['duration'] ?? 0,
+          'thumbnail_url':
+              artworkThumbnail.isNotEmpty ? artworkThumbnail : artwork,
+          'preview_url': artwork,
+          'sort_order': 0,
+          'upload_id': _int(track['upload_id']),
+        };
+      }).toList(growable: false);
+      final pagination = _map(payload['pagination']);
+      final nextId = _int(pagination['next_cursor']);
+      return <String, dynamic>{
+        'items': tracks,
+        'has_more': pagination['has_more'] == true && nextId > 0,
+        'next_cursor':
+            nextId > 0 ? <String, dynamic>{'message_id': nextId} : null,
+      };
+    }
+
+    const allowed = <String>{'files', 'voice', 'gifs'};
     if (!allowed.contains(type)) {
       throw const ZenoraApiException('Unsupported profile content tab.', 400);
     }
