@@ -34,6 +34,10 @@ class ZenoraApiClient {
   static final Map<String, Future<Uint8List?>> _avatarBytesCache =
       <String, Future<Uint8List?>>{};
 
+  /// Clears in-memory avatar bytes after a profile photo mutation so Settings,
+  /// chat headers and profile screens cannot continue showing stale images.
+  static void invalidateAvatarCache() => _avatarBytesCache.clear();
+
   static const String _defaultWebBaseUrl =
       'https://miladalizadw.ir/telegram/';
   static const String _defaultApiBaseUrl =
