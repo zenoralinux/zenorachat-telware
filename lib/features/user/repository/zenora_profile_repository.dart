@@ -729,7 +729,7 @@ class ZenoraProfileRepository {
       picturePrivacy: '',
       invitePermissionsPrivacy: '',
       phone: '',
-      isAdmin: _bool(row['is_site_admin']) || _bool(row['is_owner']),
+      isAdmin: _bool(row['is_site_admin']) || _bool(row['is_owner']) || _bool(row['is_room_admin']),
       accountStatus: 'active',
     );
   }
