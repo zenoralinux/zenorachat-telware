@@ -15,6 +15,7 @@ import 'package:telware_cross_platform/features/chat/view_model/chats_view_model
 import 'package:telware_cross_platform/features/stories/repository/contacts_remote_repository.dart';
 import 'package:telware_cross_platform/features/user/view_model/user_state.dart';
 import 'package:telware_cross_platform/features/user/repository/user_remote_repository.dart';
+import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
 
 part 'user_view_model.g.dart';
 
@@ -112,41 +113,32 @@ class UserViewModel extends _$UserViewModel {
 
   Future<void> updateBio(String newBio) async {
     state = UserState.loading;
-
     if (USE_MOCK_DATA) {
-      // Simulate a successful update with mock data
-      final updatedUser = mockUsers[0].copyWith(bio: newBio);
-      ref
-          .read(authLocalRepositoryProvider)
-          .setUser(updatedUser); // Persist the change
-      ref.read(userProvider.notifier).update((_) => updatedUser);
+      final current = ref.read(userProvider) ?? mockUsers[0];
+      final updated = current.copyWith(bio: newBio);
+      await ref.read(authLocalRepositoryProvider).setUser(updated);
+      ref.read(userProvider.notifier).update((_) => updated);
       state = UserState.success('Bio updated successfully');
       return;
     }
 
-    final response =
-        await ref.read(userRemoteRepositoryProvider).updateBio(newBio: newBio);
-
-    response.fold(
-      (appError) {
-        state = UserState.fail(appError.error);
-      },
-      (_) {
-        // Update the user locally after successful update
-        final user = ref.read(userProvider);
-        if (user != null) {
-          final updatedUser =
-              user.copyWith(bio: newBio); // Create a new User object
-          ref
-              .read(authLocalRepositoryProvider)
-              .setUser(updatedUser); // Persist the change
-          ref
-              .read(userProvider.notifier)
-              .update((_) => updatedUser); // Update the state
-        }
-        state = UserState.success('Bio updated successfully');
-      },
-    );
+    try {
+      final current = ref.read(userProvider) ??
+          ref.read(authLocalRepositoryProvider).getMe();
+      if (current == null) throw StateError('Current user is unavailable.');
+      await ZenoraProfileRepository.instance.updatePersonalInfo(
+        displayName: [current.screenFirstName, current.screenLastName]
+            .where((part) => part.trim().isNotEmpty)
+            .join(' '),
+        bio: newBio,
+      );
+      final updated = current.copyWith(bio: newBio);
+      await ref.read(authLocalRepositoryProvider).setUser(updated);
+      ref.read(userProvider.notifier).update((_) => updated);
+      state = UserState.success('Bio updated successfully');
+    } catch (error) {
+      state = UserState.fail(error.toString());
+    }
   }
 
   Future<void> updateUserInfo(
@@ -154,42 +146,46 @@ class UserViewModel extends _$UserViewModel {
     state = UserState.loading;
 
     if (USE_MOCK_DATA) {
-      // Simulate a successful update with mock data
-      final updatedUser = mockUsers[0].copyWith(
-          screenFirstName: firstName, screenLastName: lastName, bio: newBio);
-      ref.read(authLocalRepositoryProvider).setUser(updatedUser);
-      ref.read(userProvider.notifier).update((_) => updatedUser);
-      state = UserState.success('Screen name updated successfully');
+      final current = ref.read(userProvider) ?? mockUsers[0];
+      final updated = current.copyWith(
+        screenFirstName: firstName.trim(),
+        screenLastName: lastName.trim(),
+        bio: newBio,
+      );
+      await ref.read(authLocalRepositoryProvider).setUser(updated);
+      ref.read(userProvider.notifier).update((_) => updated);
+      state = UserState.success('Profile updated successfully');
       return;
     }
 
-    await ref.read(userRemoteRepositoryProvider).updateScreenName(
-          newScreenFirstName: firstName,
-          newScreenLastName: lastName,
-        );
+    try {
+      final current = ref.read(userProvider) ??
+          ref.read(authLocalRepositoryProvider).getMe();
+      if (current == null) throw StateError('Current user is unavailable.');
 
-    final response = await ref.read(userRemoteRepositoryProvider).updateBio(
-          newBio: newBio,
-        );
+      final displayName = [firstName.trim(), lastName.trim()]
+          .where((part) => part.isNotEmpty)
+          .join(' ');
+      if (displayName.isEmpty) {
+        throw const FormatException('A display name is required.');
+      }
 
-    response.fold(
-      (appError) {
-        state = UserState.fail(appError.error);
-      },
-      (_) {
-        // Update the user locally after successful update
-        final user = ref.read(userProvider);
-        if (user != null) {
-          final updatedUser = user.copyWith(
-              screenFirstName: firstName,
-              screenLastName: lastName,
-              bio: newBio);
-          ref.read(authLocalRepositoryProvider).setUser(updatedUser);
-          ref.read(userProvider.notifier).update((_) => updatedUser);
-        }
-        state = UserState.success('Screen name updated successfully');
-      },
-    );
+      await ZenoraProfileRepository.instance.updatePersonalInfo(
+        displayName: displayName,
+        bio: newBio,
+      );
+
+      final updated = current.copyWith(
+        screenFirstName: firstName.trim(),
+        screenLastName: lastName.trim(),
+        bio: newBio,
+      );
+      await ref.read(authLocalRepositoryProvider).setUser(updated);
+      ref.read(userProvider.notifier).update((_) => updated);
+      state = UserState.success('Profile updated successfully');
+    } catch (error) {
+      state = UserState.fail(error.toString());
+    }
   }
 
   Future<void> updateEmail({required String newEmail}) async {
