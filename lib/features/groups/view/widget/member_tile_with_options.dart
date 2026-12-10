@@ -195,8 +195,11 @@ class _MemberTileWithOptionsState extends ConsumerState<MemberTileWithOptions> {
       widget.onMutation?.call();
     } catch (error) {
       if (!mounted) return;
+      final message = error.toString().contains('ALREADY_ROOM_ADMIN')
+          ? 'This member is already an administrator'
+          : 'Could not promote member: $error';
       ScaffoldMessenger.of(widget.context).showSnackBar(
-        SnackBar(content: Text('Could not promote member: $error')),
+        SnackBar(content: Text(message)),
       );
     }
   }
