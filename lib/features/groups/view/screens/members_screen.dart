@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
 import '../../repository/zenora_room_repository.dart';
 
@@ -174,9 +175,11 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
           FutureBuilder(
             future: usersInfoFuture,
             builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.done) {
+              if (snapshot.hasError) {
+                return Center(child: Text('Error: ${snapshot.error}'));
+              } else if (snapshot.connectionState == ConnectionState.done) {
                 final List<UserModel?> users =
-                    snapshot.data as List<UserModel?>;
+                    (snapshot.data as List<UserModel?>?) ?? <UserModel?>[];
                 return Column(
                   children: [
                     for (final UserModel? user in users) ...[
@@ -212,8 +215,6 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                     ],
                   ],
                 );
-              } else if (snapshot.hasError) {
-                return Center(child: Text('Error: ${snapshot.error}'));
               } else {
                 return const Center(child: CircularProgressIndicator());
               }
