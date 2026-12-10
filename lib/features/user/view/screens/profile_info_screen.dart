@@ -65,7 +65,7 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen> with SingleTic
 
   void _checkForChanges() {
     final screenName = '${_firstNameController.text} ${_secondNameController.text}'.trim();
-    final hasChanged = (screenName != '${_user.screenFirstName} ${_user.screenFirstName}' || _bioController.text != _user.bio);
+    final hasChanged = (screenName != '${_user.screenFirstName} ${_user.screenLastName}' || _bioController.text != _user.bio);
 
     if (hasChanged != _showSaveButton) {
       setState(() {
@@ -165,9 +165,12 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen> with SingleTic
     }
 
     final userViewModel = ref.read(userViewModelProvider.notifier);
-    await userViewModel.updateUserInfo(_firstNameController.text, _secondNameController.text, _bioController.text);
-
-    context.pop();
+    final saved = await userViewModel.updateUserInfo(
+      _firstNameController.text.trim(),
+      _secondNameController.text.trim(),
+      _bioController.text.trim(),
+    );
+    if (saved && mounted) context.pop();
   }
 
   void _shakeAndVibrate(GlobalKey<ShakeWidgetState> shakeKey) {
