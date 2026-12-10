@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
+import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
+import '../repository/zenora_room_repository.dart';
 
 import '../../../../core/constants/keys.dart';
 import '../../../../core/models/chat_model.dart';
@@ -24,17 +26,24 @@ class MembersScreen extends ConsumerStatefulWidget {
 }
 
 class _MembersScreenState extends ConsumerState<MembersScreen> {
-  late final Future<List<UserModel?>> usersInfoFuture;
+  late Future<List<UserModel?>> usersInfoFuture;
+  final ZenoraProfileRepository _profileRepository = ZenoraProfileRepository.instance;
+  final ZenoraRoomRepository _roomRepository = ZenoraRoomRepository.instance;
 
   Future<List<UserModel?>> getUsersInfo() async {
-    final ChatModel chat = widget.chatModel;
-    final List<UserModel?> users = [];
-    for (final String userId in chat.userIds) {
-      final UserModel? user =
-          await ref.read(chatsViewModelProvider.notifier).getUser(userId);
-      users.add(user);
-    }
-    return users;
+    final roomId = int.tryParse(widget.chatModel.id ?? '') ?? 0;
+    final members = await _profileRepository.fetchRoomMemberModels(
+      roomId: roomId,
+      limit: 80,
+    );
+    return members.cast<UserModel?>();
+  }
+
+  void _reloadMembers() {
+    if (!mounted) return;
+    setState(() {
+      usersInfoFuture = getUsersInfo();
+    });
   }
 
   @override
@@ -80,7 +89,21 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
             showDivider: true,
           ),
           SettingsOptionWidget(
-            onTap: () async {},
+            onTap: () async {
+              final roomId = int.tryParse(widget.chatModel.id ?? '') ?? 0;
+              try {
+                await _roomRepository.fetchInvites(roomId);
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Invite links are managed by ZenoraChat.')),
+                );
+              } catch (error) {
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Could not load invite links: $error')),
+                );
+              }
+            },
             icon: Icons.link,
             iconColor: Palette.primary,
             text: "Invite via Link",
@@ -112,6 +135,8 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                                     ? true
                                     : false,
                                 imagePath: user.photo,
+                                imageMemory: user.photoBytes,
+                                onMutation: _reloadMembers,
                                 text:
                                     '${user.screenFirstName} ${user.screenLastName}',
                                 subtext: user.status,
