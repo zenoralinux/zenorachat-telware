@@ -109,6 +109,9 @@ class ZenoraProfileRepository {
     final resolvedName = displayName.isNotEmpty
         ? displayName
         : (username.isNotEmpty ? username : 'ZenoraChat user');
+    final nameParts = resolvedName.trim().split(RegExp(r'\\s+'));
+    final profileFirstName = nameParts.isEmpty ? resolvedName : nameParts.first;
+    final profileLastName = nameParts.length > 1 ? nameParts.skip(1).join(' ') : '';
     final avatarPath = _string(
       row['avatar_path'] ?? row['avatar_url'] ?? row['photo'],
     ).trim();
@@ -120,8 +123,8 @@ class ZenoraProfileRepository {
     return UserModel(
       id: userId.toString(),
       username: username,
-      screenFirstName: resolvedName,
-      screenLastName: '',
+      screenFirstName: profileFirstName,
+      screenLastName: profileLastName,
       email: '',
       photo: avatarUrl.isEmpty ? null : avatarUrl,
       photoBytes: avatarBytes,
@@ -616,4 +619,92 @@ class ZenoraProfileRepository {
     }
     return _list(payload['photos']).map(_map).toList();
   }
+
+  /// Saves only the editable fields shown by Telware's profile-info screen.
+  /// The Zenora endpoint preserves other profile and media preferences omitted
+  /// from this request.
+  Future<Map<String, dynamic>> updatePersonalInfo({
+    required String displayName,
+    required String bio,
+  }) async {
+    final csrf = await _api.getCsrfToken();
+    final response = await _api.dio.post(
+      'profile_update.php',
+      data: FormData.fromMap(<String, dynamic>{
+        'display_name': displayName.trim(),
+        'bio': bio.trim(),
+      }),
+      options: Options(
+        headers: <String, String>{'X-CSRF-Token': csrf},
+        contentType: Headers.multipartFormDataContentType,
+      ),
+    );
+    final payload = _map(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        _string(payload['error']).isEmpty
+            ? 'PROFILE_UPDATE_FAILED'
+            : _string(payload['error']),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  /// Converts a member row already returned by room_members_list.php into the
+  /// existing Telware model, avoiding one users-list request per member.
+  Future<UserModel> memberUserModel(Map<String, dynamic> row) async {
+    final userId = _int(row['id']);
+    final username = _string(row['username']);
+    final displayName = _string(row['display_name']).trim();
+    final resolvedName = displayName.isNotEmpty
+        ? displayName
+        : (username.isNotEmpty ? username : 'ZenoraChat user');
+    final avatarPath = _string(row['avatar_path']).trim();
+    final avatarUrl = _api.avatarThumbnailUrl(avatarPath);
+    Uint8List? avatarBytes;
+    if (avatarPath.isNotEmpty) {
+      try {
+        avatarBytes = await _api.downloadAvatarBytes(avatarPath);
+      } catch (error) {
+        debugPrint('[Zenora profile] member avatar download failed: $error');
+      }
+    }
+    return UserModel(
+      id: userId > 0 ? userId.toString() : null,
+      username: username,
+      screenFirstName: resolvedName,
+      screenLastName: '',
+      email: '',
+      photo: avatarUrl.isNotEmpty ? avatarUrl : null,
+      photoBytes: avatarBytes,
+      status: presenceLabel(row),
+      bio: '',
+      maxFileSize: 0,
+      automaticDownloadEnable: false,
+      lastSeenPrivacy: '',
+      readReceiptsEnablePrivacy: false,
+      storiesPrivacy: '',
+      picturePrivacy: '',
+      invitePermissionsPrivacy: '',
+      phone: '',
+      isAdmin: _bool(row['is_site_admin']) || _bool(row['is_owner']),
+      accountStatus: 'active',
+    );
+  }
+
+  Future<List<UserModel>> fetchRoomMemberModels({
+    required int roomId,
+    String? search,
+    int limit = 80,
+  }) async {
+    final page = await fetchRoomMembersPage(
+      roomId: roomId,
+      search: search,
+      limit: limit,
+    );
+    final items = _list(page['items']).map(_map).toList(growable: false);
+    return Future.wait(items.map(memberUserModel));
+  }
+
 }
