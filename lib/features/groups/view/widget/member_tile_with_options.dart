@@ -3,11 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import '../repository/zenora_room_repository.dart';
 import 'package:telware_cross_platform/core/view/widget/profile_avatar_widget.dart';
 import 'dart:typed_data';
 
 import '../../../../core/models/chat_model.dart';
-import '../../../chat/view_model/chatting_controller.dart';
 
 class MemberTileWithOptions extends ConsumerStatefulWidget {
   final String? imagePath;
@@ -18,6 +18,8 @@ class MemberTileWithOptions extends ConsumerStatefulWidget {
   final bool showDivider;
   final bool showSelected;
   final bool showMenu;
+  final Uint8List? imageMemory;
+  final VoidCallback? onMutation;
   final String userId;
   final String chatId;
   final BuildContext context;
@@ -32,6 +34,8 @@ class MemberTileWithOptions extends ConsumerStatefulWidget {
     this.showDivider = true,
     this.showSelected = false,
     this.showMenu = true,
+    this.imageMemory,
+    this.onMutation,
     required this.userId,
     required this.chatId,
     required this.context,
@@ -57,6 +61,7 @@ class _MemberTileWithOptionsState extends ConsumerState<MemberTileWithOptions> {
                 ProfileAvatarWidget(
                   text: widget.text,
                   imagePath: widget.imagePath,
+                  imageMemory: widget.imageMemory,
                 ),
                 if (widget.showSelected)
                   Positioned(
@@ -176,42 +181,44 @@ class _MemberTileWithOptionsState extends ConsumerState<MemberTileWithOptions> {
   }
 
   Future<void> onOption1Selected() async {
-    await ref.read(chattingControllerProvider).addAdmin(
-      chatId: widget.chatId,
-      members: [widget.userId],
-      onEventComplete: (res) async {
-        if (res['success'] == true) {
-          debugPrint('Group admin successfully');
-        } else {
-          debugPrint('Failed to make admin');
-          ScaffoldMessenger.of(widget.context).showSnackBar(
-            const SnackBar(
-              content: Text('Failed to make admin'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      },
-    );
+    final roomId = int.tryParse(widget.chatId) ?? 0;
+    final userId = int.tryParse(widget.userId) ?? 0;
+    try {
+      await ZenoraRoomRepository.instance.addAdmin(
+        roomId: roomId,
+        userId: userId,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(widget.context).showSnackBar(
+        const SnackBar(content: Text('Member promoted to administrator')),
+      );
+      widget.onMutation?.call();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(widget.context).showSnackBar(
+        SnackBar(content: Text('Could not promote member: $error')),
+      );
+    }
   }
 
   Future<void> onOption2Selected() async {
-    await ref.read(chattingControllerProvider).removeMember(
-      chatId: widget.chatId,
-      members: [widget.userId],
-      onEventComplete: (res) async {
-        if (res['success'] == true) {
-          debugPrint('removed successfully');
-        } else {
-          debugPrint('Failed to make admin');
-          ScaffoldMessenger.of(widget.context).showSnackBar(
-            const SnackBar(
-              content: Text('Failed to remove member'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      },
-    );
+    final roomId = int.tryParse(widget.chatId) ?? 0;
+    final userId = int.tryParse(widget.userId) ?? 0;
+    try {
+      await ZenoraRoomRepository.instance.removeMember(
+        roomId: roomId,
+        userId: userId,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(widget.context).showSnackBar(
+        const SnackBar(content: Text('Member removed from the room')),
+      );
+      widget.onMutation?.call();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(widget.context).showSnackBar(
+        SnackBar(content: Text('Could not remove member: $error')),
+      );
+    }
   }
 }
