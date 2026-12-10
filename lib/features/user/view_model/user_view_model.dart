@@ -15,6 +15,7 @@ import 'package:telware_cross_platform/features/chat/view_model/chats_view_model
 import 'package:telware_cross_platform/features/stories/repository/contacts_remote_repository.dart';
 import 'package:telware_cross_platform/features/user/view_model/user_state.dart';
 import 'package:telware_cross_platform/features/user/repository/user_remote_repository.dart';
+import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
 
 part 'user_view_model.g.dart';
 
@@ -110,86 +111,70 @@ class UserViewModel extends _$UserViewModel {
     );
   }
 
+  Future<void> _persistZenoraProfile(UserModel updatedUser) async {
+    await ref.read(authLocalRepositoryProvider).setUser(updatedUser);
+    ref.read(userProvider.notifier).update((_) => updatedUser);
+  }
+
   Future<void> updateBio(String newBio) async {
     state = UserState.loading;
-
     if (USE_MOCK_DATA) {
-      // Simulate a successful update with mock data
-      final updatedUser = mockUsers[0].copyWith(bio: newBio);
-      ref
-          .read(authLocalRepositoryProvider)
-          .setUser(updatedUser); // Persist the change
-      ref.read(userProvider.notifier).update((_) => updatedUser);
+      final current = ref.read(userProvider) ?? mockUsers[0];
+      await _persistZenoraProfile(current.copyWith(bio: newBio));
       state = UserState.success('Bio updated successfully');
       return;
     }
 
-    final response =
-        await ref.read(userRemoteRepositoryProvider).updateBio(newBio: newBio);
-
-    response.fold(
-      (appError) {
-        state = UserState.fail(appError.error);
-      },
-      (_) {
-        // Update the user locally after successful update
-        final user = ref.read(userProvider);
-        if (user != null) {
-          final updatedUser =
-              user.copyWith(bio: newBio); // Create a new User object
-          ref
-              .read(authLocalRepositoryProvider)
-              .setUser(updatedUser); // Persist the change
-          ref
-              .read(userProvider.notifier)
-              .update((_) => updatedUser); // Update the state
-        }
-        state = UserState.success('Bio updated successfully');
-      },
-    );
+    try {
+      await ZenoraProfileRepository.instance.updateOwnProfile(bio: newBio);
+      final current = ref.read(userProvider);
+      if (current != null) {
+        await _persistZenoraProfile(current.copyWith(bio: newBio));
+      }
+      state = UserState.success('Bio updated successfully');
+    } catch (error) {
+      state = UserState.fail(error.toString());
+    }
   }
 
-  Future<void> updateUserInfo(
-      String firstName, String lastName, String newBio) async {
+  Future<bool> updateUserInfo(
+    String firstName,
+    String lastName,
+    String newBio,
+  ) async {
     state = UserState.loading;
+    final displayName = ('$firstName $lastName').trim();
 
     if (USE_MOCK_DATA) {
-      // Simulate a successful update with mock data
-      final updatedUser = mockUsers[0].copyWith(
-          screenFirstName: firstName, screenLastName: lastName, bio: newBio);
-      ref.read(authLocalRepositoryProvider).setUser(updatedUser);
-      ref.read(userProvider.notifier).update((_) => updatedUser);
-      state = UserState.success('Screen name updated successfully');
-      return;
+      final current = ref.read(userProvider) ?? mockUsers[0];
+      await _persistZenoraProfile(current.copyWith(
+        screenFirstName: firstName,
+        screenLastName: lastName,
+        bio: newBio,
+      ));
+      state = UserState.success('Profile updated successfully');
+      return true;
     }
 
-    await ref.read(userRemoteRepositoryProvider).updateScreenName(
-          newScreenFirstName: firstName,
-          newScreenLastName: lastName,
-        );
-
-    final response = await ref.read(userRemoteRepositoryProvider).updateBio(
-          newBio: newBio,
-        );
-
-    response.fold(
-      (appError) {
-        state = UserState.fail(appError.error);
-      },
-      (_) {
-        // Update the user locally after successful update
-        final user = ref.read(userProvider);
-        if (user != null) {
-          final updatedUser = user.copyWith(
-              screenFirstName: firstName,
-              screenLastName: lastName,
-              bio: newBio);
-          ref.read(authLocalRepositoryProvider).setUser(updatedUser);
-          ref.read(userProvider.notifier).update((_) => updatedUser);
-        }
-        state = UserState.success('Screen name updated successfully');
-      },
-    );
+    try {
+      await ZenoraProfileRepository.instance.updateOwnProfile(
+        displayName: displayName,
+        bio: newBio,
+      );
+      final current = ref.read(userProvider);
+      if (current != null) {
+        await _persistZenoraProfile(current.copyWith(
+          screenFirstName: firstName,
+          screenLastName: lastName,
+          bio: newBio,
+        ));
+      }
+      state = UserState.success('Profile updated successfully');
+      return true;
+    } catch (error) {
+      state = UserState.fail(error.toString());
+      return false;
+    }
   }
 
   Future<void> updateEmail({required String newEmail}) async {
@@ -227,81 +212,87 @@ class UserViewModel extends _$UserViewModel {
 
   Future<void> changeUsername(String newUsername) async {
     state = UserState.loading;
-
     if (USE_MOCK_DATA) {
-      // Simulate a successful update with mock data
-      final updatedUser = mockUsers[0].copyWith(username: newUsername);
-      ref.read(authLocalRepositoryProvider).setUser(updatedUser);
-      ref.read(userProvider.notifier).update((_) => updatedUser);
+      final current = ref.read(userProvider) ?? mockUsers[0];
+      await _persistZenoraProfile(
+        current.copyWith(publicUsername: newUsername),
+      );
       state = UserState.success('Username updated successfully');
       return;
     }
 
-    final response = await ref
-        .read(userRemoteRepositoryProvider)
-        .changeUsername(newUsername: newUsername);
-
-    response.fold(
-      (appError) {
-        state = UserState.fail(appError.error);
-      },
-      (_) {
-        // Update the user locally after successful update
-        final user = ref.read(userProvider);
-        if (user != null) {
-          final updatedUser = user.copyWith(username: newUsername);
-          ref.read(authLocalRepositoryProvider).setUser(updatedUser);
-          ref.read(userProvider.notifier).update((_) => updatedUser);
-        }
-        state = UserState.success('Username updated successfully');
-      },
-    );
+    try {
+      await ZenoraProfileRepository.instance.updateOwnProfile(
+        publicUsername: newUsername,
+      );
+      final current = ref.read(userProvider);
+      if (current != null) {
+        await _persistZenoraProfile(
+          current.copyWith(publicUsername: newUsername),
+        );
+      }
+      state = UserState.success('Username updated successfully');
+    } catch (error) {
+      state = UserState.fail(error.toString());
+    }
   }
 
   Future<bool> checkUsernameUniqueness(String username) async {
-    state = UserState.loading;
-
     if (USE_MOCK_DATA) {
-      // Simulate a mock check for username uniqueness
-      final isUnique = username != "mock.user";
-      return isUnique;
+      final current = ref.read(userProvider);
+      return username.trim().isEmpty ||
+          username.trim() == (current?.publicUsername ?? '') ||
+          username != "mock.user";
     }
 
-    final response = await ref
-        .read(userRemoteRepositoryProvider)
-        .checkUsernameUniqueness(username: username, sessionId: ref.read(tokenProvider)!);
-
-    return response.fold(
-      (appError) {
-        state = UserState.fail(appError.error);
-        return false;
-      },
-      (isUnique) {
-        return isUnique;
-      },
-    );
+    try {
+      return await ZenoraProfileRepository.instance
+          .isPublicUsernameAvailable(username);
+    } catch (error) {
+      state = UserState.fail(error.toString());
+      return false;
+    }
   }
 
-  Future<bool> updateProfilePicture(File storyImage) async {
-    if (await ref
-            .read(contactsRemoteRepositoryProvider)
-            .updateProfilePicture(storyImage) ==
-        true) {
-      await ref.read(authViewModelProvider.notifier).getMe();
+  Future<bool> updateProfilePicture(File image) async {
+    try {
+      await ZenoraProfileRepository.instance.uploadProfilePhoto(image);
+      final current = ref.read(userProvider);
+      final userId = int.tryParse(current?.id ?? '') ?? 0;
+      if (userId > 0) {
+        final refreshed = await ZenoraProfileRepository.instance
+            .refreshCurrentUser(userId);
+        if (refreshed != null) await _persistZenoraProfile(refreshed);
+      }
       return true;
+    } catch (error) {
+      state = UserState.fail(error.toString());
+      return false;
     }
-    return false;
   }
 
   Future<bool> deleteProfilePicture() async {
-    if (await ref
-            .read(contactsRemoteRepositoryProvider)
-            .deleteProfilePicture() ==
-        true) {
-      await ref.read(authViewModelProvider.notifier).getMe();
+    try {
+      final current = ref.read(userProvider);
+      final userId = int.tryParse(current?.id ?? '') ?? 0;
+      if (userId <= 0) return false;
+      final photos = await ZenoraProfileRepository.instance
+          .fetchProfilePhotos(userId);
+      final currentPhoto = photos.where((photo) {
+        final value = photo['is_current'];
+        return value == true || value == 1 || value == '1';
+      }).firstOrNull;
+      final photoId = int.tryParse((currentPhoto?['id'] ?? '').toString()) ?? 0;
+      if (photoId <= 0) return false;
+      await ZenoraProfileRepository.instance.deleteProfilePhoto(photoId);
+      final refreshed = await ZenoraProfileRepository.instance
+          .refreshCurrentUser(userId);
+      if (refreshed != null) await _persistZenoraProfile(refreshed);
       return true;
+    } catch (error) {
+      state = UserState.fail(error.toString());
+      return false;
     }
-    return false;
   }
 
   Future<void> changeLastSeenPrivacy(String newPrivacy) async {
