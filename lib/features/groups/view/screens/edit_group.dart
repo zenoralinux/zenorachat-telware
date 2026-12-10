@@ -1,5 +1,5 @@
-import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,14 +7,11 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/members_screen.dart';
-import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
-import 'dart:typed_data';
-import '../../../../core/constants/keys.dart';
-import '../../../../core/constants/server_constants.dart';
 import '../../../../core/models/chat_model.dart';
 import '../../../../core/models/user_model.dart';
-import '../../../../core/providers/token_provider.dart';
 import '../../../../core/providers/user_provider.dart';
+import '../../../../core/services/zenora_api_client.dart';
+import '../repository/zenora_room_repository.dart';
 import '../../../../core/theme/dimensions.dart';
 import '../../../../core/theme/palette.dart';
 import '../../../../core/theme/sizes.dart';
@@ -33,7 +30,6 @@ import '../../../user/view/widget/settings_section.dart';
 import '../../../user/view/widget/toolbar_widget.dart';
 import '../widget/emoji_only_picker_widget.dart';
 import 'add_members_screen.dart';
-import 'package:http/http.dart' as http;
 
 
 class EditGroup extends ConsumerStatefulWidget {
@@ -57,6 +53,13 @@ class _EditGroupState extends ConsumerState<EditGroup> {
   Uint8List? imageBytes;
   bool isPublic = true;
   bool isOpen = true;
+  bool _roomLoaded = false;
+  bool _saving = false;
+  String _roomChatId = '';
+  String _roomType = 'group';
+  File? _selectedAvatarFile;
+  Map<String, dynamic> _roomProfile = <String, dynamic>{};
+  final ZenoraRoomRepository _roomRepository = ZenoraRoomRepository.instance;
   late RenderBox renderBox;
   late Offset offset;
 
@@ -99,6 +102,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         });
       }
     });
+    _loadRoomSettings();
   }
 
   @override
@@ -156,28 +160,110 @@ class _EditGroupState extends ConsumerState<EditGroup> {
     ];
   }
 
-  Future<void> updatePrivacy() async {
-    final String url = '$API_URL/chats/privacy/${widget.chatModel.id!}';
+  Future<void> _loadRoomSettings() async {
+    final roomId = int.tryParse(widget.chatModel.id ?? '') ?? 0;
+    if (roomId <= 0) return;
     try {
-      Map<String, dynamic> data = {
-        "privacy": isPublic ==true ? "public":"private",
-      };
-      final response = await http.patch(
-        Uri.parse(url),
-        headers: {
-          'X-Session-Token': ref.read(tokenProvider)??''
-        },
-        body: json.encode(data),
-      );
-      if (response.statusCode == 200) {
-        print('Privacy updated successfully: ${response.body}');
-      } else {
-        print('Privacy updated Failed: ${response.body}');
-        print('Failed to update privacy: ${response.statusCode}');
+      final room = await _roomRepository.fetchRoomProfile(roomId);
+      final permissions = room['chat_permissions'] is Map
+          ? Map<String, dynamic>.from(room['chat_permissions'] as Map)
+          : <String, dynamic>{};
+      final avatarPath = (room['avatar_path'] ?? '').toString();
+      Uint8List? loadedAvatar;
+      if (avatarPath.isNotEmpty) {
+        loadedAvatar = await ZenoraApiClient.instance.downloadAvatarBytes(avatarPath);
       }
-    } catch (e) {
-      // Handle errors, such as no internet connection
-      print('Error occurred: $e');
+      if (!mounted) return;
+      setState(() {
+        _roomProfile = room;
+        _roomType = (room['type'] ?? 'group').toString();
+        _roomChatId = (room['chat_id'] ?? '').toString();
+        searchController.text = (room['name'] ?? widget.chatModel.title).toString();
+        descriptionController.text = (room['bio'] ?? '').toString();
+        isPublic = (room['visibility'] ?? 'private').toString() == 'public';
+        isOpen = permissions['allow_messages'] == true ||
+            permissions['allow_messages'] == 1 ||
+            permissions['allow_messages'] == '1';
+        imageBytes = loadedAvatar ?? widget.chatModel.photoBytes;
+        _roomLoaded = true;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not load room settings: $error')),
+      );
+    }
+  }
+
+  Future<void> _saveRoomSettings() async {
+    if (_saving) return;
+    final roomId = int.tryParse(widget.chatModel.id ?? '') ?? 0;
+    if (roomId <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Invalid group identifier')),
+      );
+      return;
+    }
+    if (!_roomLoaded) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Room settings are still loading')),
+      );
+      return;
+    }
+    if (searchController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Group name is required')),
+      );
+      return;
+    }
+    // The existing edit screen has no username input. Do not silently turn a
+    // private room public without the public username required by Zenora.
+    if (isPublic && _roomChatId.trim().isEmpty &&
+        ( _roomProfile['visibility'] ?? 'private').toString() == 'private') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('A public username is required before this group can be public')),
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      await _roomRepository.updateRoomProfile(
+        roomId: roomId,
+        name: searchController.text,
+        chatId: isPublic ? _roomChatId : '',
+        bio: descriptionController.text,
+        avatar: _selectedAvatarFile,
+      );
+
+      await _roomRepository.updateRoomVisibility(
+        roomId: roomId,
+        visibility: isPublic ? 'public' : 'private',
+        chatId: isPublic ? _roomChatId : '',
+      );
+
+      if (_roomType == 'group') {
+        await _roomRepository.updateGroupPermissions(
+          roomId: roomId,
+          permissions: <String, dynamic>{
+            'allow_messages': isOpen,
+          },
+        );
+      }
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Room settings updated')),
+      );
+      context.pop();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save room settings: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -200,27 +286,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         actions: [
           IconButton(
             icon: const Icon(Icons.check),
-            onPressed: () {
-              ref.read(chattingControllerProvider).setPermissions(
-                  chatId: widget.chatModel.id!,
-                  type: 'post',
-                  who: isOpen == true ? "everyone" : "admin",
-                  onEventComplete: (res) {
-                    if (res['success'] == true) {
-                      debugPrint('Group premissions set successfully');
-                    } else {
-                      debugPrint('Failed to Edit group settings');
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Failed to Edit group settings'),
-                          backgroundColor: Colors.red,
-                        ),
-                      );
-                    }
-                  });
-              updatePrivacy();
-              context.pop();
-            },
+            onPressed: _saveRoomSettings,
           ),
         ],
       ),
@@ -308,15 +374,10 @@ class _EditGroupState extends ConsumerState<EditGroup> {
               onTap: () async {
                 File? file = await pickImageFromGallery();
                 if (file != null) {
-                  Uint8List localImageBytes = await file.readAsBytes();
-                  await uploadChatImage(
-                      file,
-                      '$API_URL/chats/picture/${widget.chatModel.id}',
-                      ref.read(tokenProvider) ?? '');
+                  final localImageBytes = await file.readAsBytes();
                   setState(() {
+                    _selectedAvatarFile = file;
                     imageBytes = localImageBytes;
-                    widget.chatModel.copyWith(photoBytes: imageBytes);
-                    ref.read(chattingControllerProvider).getUserChats();
                   });
                 }
               },
