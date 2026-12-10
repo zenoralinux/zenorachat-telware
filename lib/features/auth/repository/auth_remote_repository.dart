@@ -105,6 +105,9 @@ class AuthRemoteRepository {
     final id = (data['id'] ?? '').toString();
     final username = (data['username'] ?? '').toString();
     final displayName = (data['display_name'] ?? username).toString().trim();
+    final nameParts = displayName.split(RegExp(r'\\s+'));
+    final firstName = nameParts.isEmpty ? username : nameParts.first;
+    final lastName = nameParts.length > 1 ? nameParts.skip(1).join(' ') : '';
     final rawAvatar = (data['avatar_path'] ?? '').toString();
     final photo = rawAvatar.isEmpty
         ? null
@@ -117,8 +120,8 @@ class AuthRemoteRepository {
     return UserModel(
       username: username,
       publicUsername: (data['chat_id'] ?? '').toString(),
-      screenFirstName: displayName.isEmpty ? username : displayName,
-      screenLastName: '',
+      screenFirstName: firstName.isEmpty ? username : firstName,
+      screenLastName: lastName,
       email: '',
       photo: photo,
       photoBytes: photoBytes,
