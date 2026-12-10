@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
@@ -14,6 +17,8 @@ import 'package:telware_cross_platform/features/chat/view_model/chatting_control
 import 'package:telware_cross_platform/features/user/view/screens/change_number_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/change_username_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/profile_info_screen.dart';
+import 'package:telware_cross_platform/features/user/repository/user_local_repository.dart';
+import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
 import 'package:telware_cross_platform/features/user/view/widget/profile_header_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
@@ -28,6 +33,47 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreen extends ConsumerState<SettingsScreen> {
+  final ImagePicker _profilePhotoPicker = ImagePicker();
+  bool _profilePhotoUploadInProgress = false;
+
+  /// Uses the existing Telegram-style photo picker while sending the file
+  /// directly to Zenora's profile-photo gallery API (never the story uploader).
+  Future<void> _setProfilePhoto() async {
+    if (_profilePhotoUploadInProgress) return;
+    try {
+      final picked = await _profilePhotoPicker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 96,
+        maxWidth: 4096,
+        maxHeight: 4096,
+      );
+      if (picked == null || !mounted) return;
+
+      setState(() => _profilePhotoUploadInProgress = true);
+      await ZenoraProfileRepository.instance
+          .uploadProfilePhoto(File(picked.path));
+
+      final localUser = ref.read(userLocalRepositoryProvider).getUser();
+      final userId = int.tryParse(localUser?.id ?? '') ?? 0;
+      if (userId <= 0) {
+        throw StateError('The authenticated Zenora user id is unavailable.');
+      }
+      final refreshed = await ZenoraProfileRepository.instance
+          .refreshCurrentUser(userId);
+      if (refreshed == null) {
+        throw StateError('Zenora did not return the updated profile.');
+      }
+
+      await ref.read(userLocalRepositoryProvider).setUser(refreshed);
+      ref.read(userProvider.notifier).update((_) => refreshed);
+    } catch (error) {
+      debugPrint('[Zenora settings] profile photo upload failed: $error');
+      if (mounted) showToastMessage('Could not update profile photo');
+    } finally {
+      if (mounted) setState(() => _profilePhotoUploadInProgress = false);
+    }
+  }
+
   final List<Map<String, dynamic>> profileSections = [
     const {
       "title": "Settings",
@@ -181,9 +227,7 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
                           settingsOptions: const [],
                           actions: [
                             GestureDetector(
-                              onTap: () {
-                                context.push(Routes.addMyStory, extra: 'user-profile');
-                              },
+                              onTap: _setProfilePhoto,
                               child: const SettingsOptionWidget(
                                 key: Keys.settingsSetProfilePhotoOptions,
                                 icon: Icons.camera_alt_outlined,
@@ -207,12 +251,15 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
                         settingsOptions: [
                           {
                             "key": "change-number-option",
-                            "text": user.phone,
-                            "subtext": "Tap to change phone number",
-                            "routes": ChangeNumberScreen.route,
+                            "text": user.username.isNotEmpty
+                                ? "@${user.username}"
+                                : "—",
+                            "subtext": "Private username",
                           },
                           {
-                            "text": (user.phone != "" ? "@${user.username}" : "None"),
+                            "text": user.publicUsername.isNotEmpty
+                                ? "@${user.publicUsername}"
+                                : "None",
                             "subtext": "Username",
                             "routes": ChangeUsernameScreen.route,
                           },
