@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:fpdart/fpdart.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:dio/dio.dart';
@@ -112,9 +113,17 @@ class AuthRemoteRepository {
     final photo = rawAvatar.isEmpty
         ? null
         : client.avatarThumbnailUrl(rawAvatar);
-    final photoBytes = rawAvatar.isEmpty
-        ? null
-        : await client.downloadAvatarBytes(rawAvatar);
+    Uint8List? photoBytes;
+    if (rawAvatar.isNotEmpty) {
+      // A transient media/cache failure must not make an otherwise valid
+      // account login fail. When the authenticated session store is ready,
+      // the protected thumbnail is loaded here and cached for Settings.
+      try {
+        photoBytes = await client.downloadAvatarBytes(rawAvatar);
+      } catch (error) {
+        debugPrint('[Zenora auth] profile avatar preload skipped: $error');
+      }
+    }
     final role = (data['role'] ?? 'user').toString();
 
     return UserModel(
