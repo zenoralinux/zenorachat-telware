@@ -6,11 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/constants/server_constants.dart';
 import '../../../../core/models/chat_model.dart';
 import '../../../../core/models/message_model.dart';
 import '../../../../core/models/user_model.dart';
-import '../../../../core/providers/token_provider.dart';
 import '../../../../core/providers/user_provider.dart';
 import '../../../../core/theme/palette.dart';
 import '../../../../core/theme/sizes.dart';
@@ -18,7 +16,8 @@ import '../../../auth/view/widget/auth_floating_action_button.dart';
 import '../../../chat/enum/chatting_enums.dart';
 import '../../../chat/view/screens/chat_screen.dart';
 import '../../../chat/view/widget/member_tile_widget.dart';
-import '../../../chat/view_model/chatting_controller.dart';
+import '../../repository/zenora_room_repository.dart';
+import '../../../../core/services/zenora_api_client.dart';
 import '../../../home/models/home_state.dart';
 import '../../../home/view_model/home_view_model.dart';
 import '../../../stories/utils/utils_functions.dart';
@@ -29,14 +28,16 @@ class SelectChannelMembers extends ConsumerStatefulWidget {
   final String channelName;
   final String channelDiscription;
   final String privacy;
-  // final File? channelImage;
+  final File? channelImage;
+  final String chatId;
 
   const SelectChannelMembers({
     super.key,
     required this.channelName,
     required this.privacy,
     required this.channelDiscription,
-    // required this.channelImage,
+    required this.channelImage,
+    this.chatId = '',
   });
 
   @override
@@ -160,50 +161,48 @@ class _SelectChannelMembers extends ConsumerState<SelectChannelMembers>
               .where((user) => user.id != null)
               .map((user) => user.id!)
               .toList();
-          await ref.read(chattingControllerProvider).createGroup(
-                type: 'channel',
-                name: widget.channelName,
-                members: membersIds,
-                onEventComplete: (res) async {
-                  if (res['success'] == true) {
-                    debugPrint('channel created successfully');
-                    final members = res['data']['members'] as List;
-                    List<String> userIds = members
-                        .map((member) => member['user'] as String)
-                        .toList();
-                    // Uint8List? imageBytes;
-                    // if (widget.channelImage != null) {
-                    //   uploadChatImage(
-                    //       widget.channelImage!,
-                    //       '$API_URL/chats/picture/${res['data']['_id']}',
-                    //       ref.read(tokenProvider) ?? '');
-                    //   imageBytes = await widget.channelImage?.readAsBytes();
-                    // }
-
-                    final ChatModel chat = ChatModel(
-                      title: res['data']['name'],
-                      userIds: userIds,
-                      type: res['data']['type'] == 'group'
-                          ? ChatType.group
-                          : ChatType.channel,
-                      messages: [],
-                      // photoBytes: imageBytes,
-                      id: res['data']['_id'],
-                    );
-                    debugPrint('Opening Chat: $chat');
-                    List<MessageModel> l=[];
-                    context.push(ChatScreen.route, extra: [chat,l]);
-                  } else {
-                    debugPrint('Failed to create channel');
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Failed to create channel'),
-                        backgroundColor: Colors.red,
-                      ),
-                    );
-                  }
-                },
-              );
+          try {
+            final selectedIds = membersIds
+                .map((id) => int.tryParse(id) ?? 0)
+                .where((id) => id > 0)
+                .toList();
+            final response = await ZenoraRoomRepository.instance.createRoom(
+              type: 'channel',
+              name: widget.channelName.trim(),
+              bio: widget.channelDiscription,
+              visibility: widget.privacy.toLowerCase(),
+              chatId: widget.chatId,
+              memberIds: selectedIds,
+              avatar: widget.channelImage,
+            );
+            final room = Map<String, dynamic>.from(response['room'] as Map);
+            final userIds = (room['member_ids'] as List? ?? const <dynamic>[])
+                .map((id) => id.toString())
+                .toList();
+            final imageBytes = widget.channelImage == null
+                ? null
+                : await widget.channelImage!.readAsBytes();
+            final ChatModel chat = ChatModel(
+              title: (room['name'] ?? widget.channelName).toString(),
+              userIds: userIds,
+              admins: <String>[],
+              creators: <String>[],
+              type: ChatType.channel,
+              messages: <MessageModel>[],
+              photo: ZenoraApiClient.instance.avatarThumbnailUrl(room['avatar_path']),
+              photoBytes: imageBytes,
+              id: (room['id'] ?? '').toString(),
+              description: (room['bio'] ?? widget.channelDiscription).toString(),
+              memberCount: userIds.length,
+            );
+            if (!mounted) return;
+            context.push(ChatScreen.route, extra: [chat, <MessageModel>[]]);
+          } catch (error) {
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Could not create channel: $error')),
+            );
+          }
         },
       ),
     );
