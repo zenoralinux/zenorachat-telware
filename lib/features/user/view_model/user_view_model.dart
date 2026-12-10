@@ -278,10 +278,12 @@ class UserViewModel extends _$UserViewModel {
       if (userId <= 0) return false;
       final photos = await ZenoraProfileRepository.instance
           .fetchProfilePhotos(userId);
-      final currentPhoto = photos.where((photo) {
+      final currentPhotos = photos.where((photo) {
         final value = photo['is_current'];
         return value == true || value == 1 || value == '1';
-      }).firstOrNull;
+      }).toList(growable: false);
+      final currentPhoto =
+          currentPhotos.isEmpty ? null : currentPhotos.first;
       final photoId = int.tryParse((currentPhoto?['id'] ?? '').toString()) ?? 0;
       if (photoId <= 0) return false;
       await ZenoraProfileRepository.instance.deleteProfilePhoto(photoId);
