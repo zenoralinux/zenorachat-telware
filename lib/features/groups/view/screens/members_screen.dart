@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
-import '../repository/zenora_room_repository.dart';
+import '../../repository/zenora_room_repository.dart';
 
 import '../../../../core/constants/keys.dart';
 import '../../../../core/models/chat_model.dart';
