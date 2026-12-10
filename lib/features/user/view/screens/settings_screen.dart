@@ -172,6 +172,7 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
     });
 
     final user = ref.watch(userProvider)!;
+    final publicUsername = (user.publicUsername ?? '').trim();
 
     bool isLoading =
         ref.watch(authViewModelProvider).type == AuthStateType.loading;
@@ -257,8 +258,8 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
                             "subtext": "Private username",
                           },
                           {
-                            "text": user.publicUsername.isNotEmpty
-                                ? "@${user.publicUsername}"
+                            "text": publicUsername.isNotEmpty
+                                ? "@$publicUsername"
                                 : "None",
                             "subtext": "Username",
                             "routes": ChangeUsernameScreen.route,
