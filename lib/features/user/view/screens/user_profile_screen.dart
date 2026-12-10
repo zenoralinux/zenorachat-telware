@@ -62,6 +62,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
   List<Map<String, dynamic>> _profilePhotos = <Map<String, dynamic>>[];
   Map<String, dynamic>? _personalChannel;
   bool _profileBusy = false;
+  int _activeProfileTabIndex = 0;
 
   @override
   void initState() {
@@ -69,6 +70,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     final localUser = ref.read(userLocalRepositoryProvider).getUser()!;
     _isCurrentUser = widget.userId == null || widget.userId == localUser.id;
     _tabController = TabController(length: _isCurrentUser ? 2 : 6, vsync: this);
+    _tabController.addListener(_handleProfileTabChanged);
     _user = _isCurrentUser
         ? localUser
         : ref.read(chatsViewModelProvider.notifier)
@@ -83,8 +85,16 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
 
   @override
   void dispose() {
+    _tabController.removeListener(_handleProfileTabChanged);
     _tabController.dispose();
     super.dispose();
+  }
+
+  void _handleProfileTabChanged() {
+    if (_isCurrentUser || _tabController.indexIsChanging) return;
+    final nextIndex = _tabController.index;
+    if (nextIndex == _activeProfileTabIndex || !mounted) return;
+    setState(() => _activeProfileTabIndex = nextIndex);
   }
 
   int _profileUserId() {
@@ -559,34 +569,40 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                         : <Widget>[
                             ProfileSharedContentTab(
                               type: 'media',
+                              enabled: _activeProfileTabIndex == 0,
                               roomId: _roomId,
                               profileUserId: _profileUserId(),
                               onOpenMedia: _openSharedMedia,
                             ),
                             ProfileSharedContentTab(
                               type: 'files',
+                              enabled: _activeProfileTabIndex == 1,
                               roomId: _roomId,
                               profileUserId: _profileUserId(),
                             ),
                             ProfileSharedContentTab(
                               type: 'music',
+                              enabled: _activeProfileTabIndex == 2,
                               roomId: _roomId,
                               profileUserId: _profileUserId(),
                             ),
                             ProfileSharedContentTab(
                               type: 'voice',
+                              enabled: _activeProfileTabIndex == 3,
                               roomId: _roomId,
                               profileUserId: _profileUserId(),
                               onOpenMedia: _openSharedMedia,
                             ),
                             ProfileSharedContentTab(
                               type: 'gifs',
+                              enabled: _activeProfileTabIndex == 4,
                               roomId: _roomId,
                               profileUserId: _profileUserId(),
                               onOpenMedia: _openSharedMedia,
                             ),
                             ProfileSharedContentTab(
                               type: 'groups',
+                              enabled: _activeProfileTabIndex == 5,
                               roomId: 0,
                               profileUserId: _profileUserId(),
                               onOpenGroup: _openCommonGroup,
