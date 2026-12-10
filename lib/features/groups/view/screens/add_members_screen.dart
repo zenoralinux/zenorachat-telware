@@ -1,5 +1,4 @@
 import 'dart:math';
-import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:typed_data/typed_data.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,6 +18,7 @@ import '../../../home/models/home_state.dart';
 import '../../../home/view_model/home_view_model.dart';
 import '../../../stories/utils/utils_functions.dart';
 import '../../../user/view_model/user_view_model.dart';
+import '../repository/zenora_room_repository.dart';
 
 class AddMembersScreen extends ConsumerStatefulWidget {
   static const String route = '/create-group';
@@ -133,31 +133,24 @@ class _AddMembersScreen extends ConsumerState<AddMembersScreen>
         ],
       ),
       floatingActionButton: AuthFloatingActionButton(
-        onSubmit: () {
-          print(_selectedUsers);
-          List<String> userIds = [];
-          for (var user in _selectedUsers) {
-            userIds.add(user.id ?? '');
+        onSubmit: () async {
+          final roomId = int.tryParse(widget.chatId) ?? 0;
+          final userIds = _selectedUsers
+              .map((user) => int.tryParse(user.id ?? '') ?? 0)
+              .where((id) => id > 0)
+              .toList();
+          try {
+            await ZenoraRoomRepository.instance.addMembers(
+              roomId: roomId,
+              userIds: userIds,
+            );
+            if (mounted) Navigator.pop(context);
+          } catch (error) {
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Could not add members: $error')),
+            );
           }
-          print(widget.chatId);
-          ref.read(chattingControllerProvider).addMembers(
-                chatId: widget.chatId,
-                members: userIds,
-                onEventComplete: (res) async {
-                  if (res['success'] == true) {
-                    ref.read(chattingControllerProvider).getUserChats();
-                    Navigator.pop(context);
-                  } else {
-                    debugPrint('Failed to add members to group');
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Failed to add members to group'),
-                        backgroundColor: Colors.red,
-                      ),
-                    );
-                  }
-                },
-              );
         },
       ),
     );
