@@ -18,7 +18,7 @@ import '../../../home/models/home_state.dart';
 import '../../../home/view_model/home_view_model.dart';
 import '../../../stories/utils/utils_functions.dart';
 import '../../../user/view_model/user_view_model.dart';
-import '../repository/zenora_room_repository.dart';
+import '../../repository/zenora_room_repository.dart';
 
 class AddMembersScreen extends ConsumerStatefulWidget {
   static const String route = '/create-group';
