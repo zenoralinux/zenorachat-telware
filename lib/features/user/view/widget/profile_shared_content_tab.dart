@@ -22,6 +22,7 @@ class ProfileSharedContentTab extends StatefulWidget {
   final String type;
   final int roomId;
   final int profileUserId;
+  final bool enabled;
   final ProfileSharedMediaTap? onOpenMedia;
   final ProfileCommonGroupTap? onOpenGroup;
   final ProfileMemberTap? onOpenUser;
@@ -31,6 +32,7 @@ class ProfileSharedContentTab extends StatefulWidget {
     required this.type,
     required this.roomId,
     required this.profileUserId,
+    this.enabled = true,
     this.onOpenMedia,
     this.onOpenGroup,
     this.onOpenUser,
@@ -41,7 +43,8 @@ class ProfileSharedContentTab extends StatefulWidget {
       _ProfileSharedContentTabState();
 }
 
-class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
+class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
+    with AutomaticKeepAliveClientMixin<ProfileSharedContentTab> {
   final ZenoraProfileRepository _repository =
       ZenoraProfileRepository.instance;
   List<Map<String, dynamic>> _items = <Map<String, dynamic>>[];
@@ -52,30 +55,84 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
   String? _error;
   String _memberQuery = '';
   Timer? _memberSearchTimer;
+  final ScrollController _scrollController = ScrollController();
+  int _requestGeneration = 0;
+  bool _hasLoaded = false;
+  bool _paginationError = false;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
     super.initState();
-    _load(reset: true);
+    _scrollController.addListener(_handleScroll);
+    if (widget.enabled) _load(reset: true);
   }
 
   @override
   void dispose() {
     _memberSearchTimer?.cancel();
+    _scrollController
+      ..removeListener(_handleScroll)
+      ..dispose();
     super.dispose();
   }
 
   @override
   void didUpdateWidget(covariant ProfileSharedContentTab oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.type != widget.type ||
+    final identityChanged = oldWidget.type != widget.type ||
         oldWidget.roomId != widget.roomId ||
-        oldWidget.profileUserId != widget.profileUserId) {
+        oldWidget.profileUserId != widget.profileUserId;
+    if (identityChanged) {
+      _requestGeneration++;
+      _hasLoaded = false;
+      _items = <Map<String, dynamic>>[];
+      _cursor = null;
+      _hasMore = false;
+      _loading = false;
+      _loadingMore = false;
+      _error = null;
+      _paginationError = false;
+      if (widget.enabled) _load(reset: true);
+    } else if (!oldWidget.enabled && widget.enabled && !_hasLoaded) {
       _load(reset: true);
     }
   }
 
+  String _cursorIdentity(Map<String, dynamic>? cursor) {
+    if (cursor == null) return '';
+    return [
+      cursor['message_id'] ?? '',
+      cursor['sort_order'] ?? '',
+      cursor['upload_id'] ?? '',
+      cursor['before_id'] ?? '',
+    ].join(':');
+  }
+
+  void _handleScroll() {
+    if (!widget.enabled || !_scrollController.hasClients ||
+        _loading || _loadingMore || !_hasMore || _paginationError) {
+      return;
+    }
+    if (_scrollController.position.extentAfter < 480) {
+      _load(reset: false);
+    }
+  }
+
+  void _checkViewportForMore() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _handleScroll();
+    });
+  }
+
   Future<void> _load({required bool reset}) async {
+    if (!widget.enabled) return;
+    if (!reset &&
+        (_loading || _loadingMore || !_hasMore || _cursor == null)) {
+      return;
+    }
     if (widget.type != 'groups' && widget.roomId <= 0) {
       if (!mounted) return;
       setState(() {
@@ -85,14 +142,21 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
         _loading = false;
         _loadingMore = false;
         _error = null;
+        _hasLoaded = true;
       });
       return;
     }
+
+    final requestGeneration = ++_requestGeneration;
+    final requestCursor = reset || _cursor == null
+        ? null
+        : Map<String, dynamic>.from(_cursor!);
     if (mounted) {
       setState(() {
         _loading = reset;
         _loadingMore = !reset;
         _error = null;
+        _paginationError = false;
       });
     }
     try {
@@ -107,7 +171,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
           : await _repository.fetchContentPage(
               roomId: widget.roomId,
               type: widget.type,
-              cursor: reset ? null : _cursor,
+              cursor: requestCursor,
               search: widget.type == 'members' ? _memberQuery : null,
             );
       final nextItems = (result['items'] as List? ?? const <dynamic>[])
@@ -116,30 +180,40 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
                 (key, value) => MapEntry(key.toString(), value),
               ))
           .toList();
-      if (!mounted) return;
+      final rawCursor = result['next_cursor'];
+      final nextCursor = rawCursor is Map
+          ? rawCursor.map((key, value) => MapEntry(key.toString(), value))
+          : null;
+      final cursorAdvanced = nextCursor != null &&
+          _cursorIdentity(nextCursor) != _cursorIdentity(requestCursor);
+      if (!mounted || requestGeneration != _requestGeneration) return;
       setState(() {
         if (reset) {
           _items = nextItems;
         } else {
           final known = _items.map(_itemKey).toSet();
-          _items.addAll(nextItems.where((item) => !known.contains(_itemKey(item))));
+          for (final item in nextItems) {
+            if (known.add(_itemKey(item))) _items.add(item);
+          }
         }
-        _cursor = result['next_cursor'] is Map
-            ? (result['next_cursor'] as Map).map(
-                (key, value) => MapEntry(key.toString(), value),
-              )
-            : null;
-        _hasMore = result['has_more'] == true;
+        _cursor = nextCursor;
+        _hasMore = result['has_more'] == true && cursorAdvanced;
         _loading = false;
         _loadingMore = false;
         _error = null;
+        _hasLoaded = true;
+        _paginationError = false;
       });
+      if (_hasMore) _checkViewportForMore();
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || requestGeneration != _requestGeneration) return;
       setState(() {
         _loading = false;
         _loadingMore = false;
-        _error = 'Could not load this section. Tap to retry.';
+        _error = reset || _items.isEmpty
+            ? 'Could not load this section. Tap to retry.'
+            : null;
+        _paginationError = !reset && _items.isNotEmpty;
       });
       debugPrint('[Zenora profile] ' + widget.type + ' tab failed: ' + error.toString());
     }
@@ -177,6 +251,10 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
   }
 
   String _fileName(Map<String, dynamic> item) {
+    if (widget.type == 'music') {
+      final title = (item['title'] ?? '').toString().trim();
+      if (title.isNotEmpty) return title;
+    }
     final name = (item['original_name'] ?? item['name'] ?? '').toString().trim();
     return name.isEmpty ? 'Shared file' : name;
   }
@@ -232,6 +310,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
 
   Widget _buildMediaGrid({required bool gifs}) {
     return GridView.builder(
+      controller: _scrollController,
       padding: const EdgeInsets.all(3),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
@@ -313,6 +392,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
 
   Widget _buildFileList() {
     return ListView.separated(
+      controller: _scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       itemCount: _items.length,
       separatorBuilder: (_, __) => const Divider(height: 1),
@@ -322,6 +402,8 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
         final size = _formatSize(item['size_bytes']);
         final date = (item['created_at'] ?? '').toString();
         final duration = _formatDuration(item['media_duration']);
+        final artist = (item['artist'] ?? '').toString().trim();
+        final album = (item['album'] ?? '').toString().trim();
         final kind = (item['media_kind'] ?? '').toString().toLowerCase();
         final isVideoNote = kind == 'video_note';
         return ListTile(
@@ -339,9 +421,13 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
           ),
           title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
           subtitle: Text(
-            <String>[size, duration, date]
-                .where((value) => value.isNotEmpty)
-                .join(' · '),
+            <String>[
+              if (widget.type == 'music' && artist.isNotEmpty) artist,
+              if (widget.type == 'music' && album.isNotEmpty) album,
+              size,
+              duration,
+              date,
+            ].where((value) => value.isNotEmpty).join(' · '),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -375,6 +461,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
 
   Widget _buildGroups() {
     return ListView.separated(
+      controller: _scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       itemCount: _items.length,
       separatorBuilder: (_, __) => const Divider(height: 1),
@@ -435,6 +522,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
 
   Widget _buildMembers() {
     return ListView.separated(
+      controller: _scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       itemCount: _items.length,
       separatorBuilder: (_, __) => const Divider(height: 1),
@@ -493,11 +581,13 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
+    if (!widget.enabled && !_hasLoaded) return const SizedBox.shrink();
     if (widget.type == 'members') {
       Widget content;
       if (_loading) {
         content = const Center(child: CircularProgressIndicator());
-      } else if (_error != null) {
+      } else if (_error != null && _items.isEmpty) {
         content = Center(
           child: TextButton.icon(
             onPressed: () => _load(reset: true),
@@ -538,7 +628,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('Load older members'),
+                      : Text(_paginationError ? 'Retry loading members' : 'Load older members'),
                 ),
               ),
             ),
@@ -549,7 +639,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (_error != null) {
+    if (_error != null && _items.isEmpty) {
       return Center(
         child: TextButton.icon(
           onPressed: () => _load(reset: true),
@@ -597,7 +687,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab> {
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Load older items'),
+                    : Text(_paginationError ? 'Retry loading items' : 'Load older items'),
               ),
             ),
           ),
