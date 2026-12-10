@@ -117,6 +117,7 @@ class AuthRemoteRepository {
 
     return UserModel(
       username: username,
+      publicUsername: (data['chat_id'] ?? '').toString(),
       screenFirstName: displayName.isEmpty ? username : displayName,
       screenLastName: '',
       email: '',
