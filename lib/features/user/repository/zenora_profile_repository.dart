@@ -120,12 +120,15 @@ class ZenoraProfileRepository {
     return UserModel(
       id: userId.toString(),
       username: username,
+      publicUsername: _string(row['chat_id']).trim(),
       screenFirstName: resolvedName,
       screenLastName: '',
       email: '',
       photo: avatarUrl.isEmpty ? null : avatarUrl,
       photoBytes: avatarBytes,
-      status: presenceLabel(row),
+      // The authenticated request itself refreshes the current user's
+      // presence heartbeat. For other users use the server-filtered presence.
+      status: isCurrentUser ? 'online' : presenceLabel(row),
       bio: _string(row['bio']),
       maxFileSize: 0,
       automaticDownloadEnable: false,
@@ -143,6 +146,67 @@ class ZenoraProfileRepository {
           : _string(row['account_status']),
     );
   }
+
+  /// Applies only the supplied profile fields. The Zenora PHP endpoint uses
+  /// patch semantics so an edit cannot clear unrelated profile/media settings.
+  Future<void> updateOwnProfile({
+    String? displayName,
+    String? bio,
+    String? publicUsername,
+  }) async {
+    final fields = <String, dynamic>{};
+    if (displayName != null) fields['display_name'] = displayName.trim();
+    if (bio != null) fields['bio'] = bio.trim();
+    if (publicUsername != null) fields['chat_id'] = publicUsername.trim();
+    if (fields.isEmpty) return;
+
+    final csrf = await _api.getCsrfToken();
+    final response = await _api.dio.post(
+      'profile_update.php',
+      data: FormData.fromMap(fields),
+      options: Options(
+        headers: <String, String>{'X-CSRF-Token': csrf},
+        contentType: Headers.multipartFormDataContentType,
+      ),
+    );
+    final payload = _map(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        _string(payload['error']).isEmpty
+            ? 'PROFILE_UPDATE_FAILED'
+            : _string(payload['error']),
+        response.statusCode ?? 502,
+      );
+    }
+  }
+
+  /// Server-authoritative availability check for the public profile handle.
+  Future<bool> isPublicUsernameAvailable(String username) async {
+    final value = username.trim();
+    if (value.isEmpty) return true;
+    final response = await _api.dio.get(
+      'profile_chat_id_check.php',
+      queryParameters: <String, dynamic>{'chat_id': value},
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _map(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        _string(payload['error']).isEmpty
+            ? 'USERNAME_CHECK_FAILED'
+            : _string(payload['error']),
+        response.statusCode ?? 502,
+      );
+    }
+    return _bool(payload['available']);
+  }
+
+  /// Reloads the authenticated profile from the same API contract used by
+  /// Settings and persists no stale Telware account fields.
+  Future<UserModel?> refreshCurrentUser(int userId) => fetchUserProfile(
+        userId: userId,
+        isCurrentUser: true,
+      );
 
   Future<int> findPrivateRoomId(int otherUserId) async {
     if (otherUserId <= 0) return 0;
@@ -583,6 +647,7 @@ class ZenoraProfileRepository {
         response.statusCode ?? 502,
       );
     }
+    ZenoraApiClient.invalidateAvatarCache();
   }
 
   Future<List<Map<String, dynamic>>> uploadProfilePhoto(File file) async {
@@ -614,6 +679,7 @@ class ZenoraProfileRepository {
         response.statusCode ?? 502,
       );
     }
+    ZenoraApiClient.invalidateAvatarCache();
     return _list(payload['photos']).map(_map).toList();
   }
 }
