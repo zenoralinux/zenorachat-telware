@@ -262,9 +262,14 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen> with SingleTic
     }
 
     final userViewModel = ref.read(userViewModelProvider.notifier);
-    await userViewModel.updateUserInfo(_firstNameController.text, _secondNameController.text, _bioController.text);
-
-    context.pop();
+    await userViewModel.updateUserInfo(
+      _firstNameController.text,
+      _secondNameController.text,
+      _bioController.text,
+    );
+    if (ref.read(userViewModelProvider).type == UserStateType.success && mounted) {
+      context.pop();
+    }
   }
 
   void _shakeAndVibrate(GlobalKey<ShakeWidgetState> shakeKey) {
