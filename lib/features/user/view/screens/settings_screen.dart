@@ -19,6 +19,7 @@ import 'package:telware_cross_platform/features/user/view/screens/profile_info_s
 import 'package:telware_cross_platform/features/user/repository/user_local_repository.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
 import 'package:telware_cross_platform/features/user/view/widget/profile_header_widget.dart';
+import 'package:telware_cross_platform/features/user/view/widget/zenora_profile_photo_viewer.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
 
@@ -70,6 +71,55 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
       if (mounted) showToastMessage('Could not update profile photo');
     } finally {
       if (mounted) setState(() => _profilePhotoUploadInProgress = false);
+    }
+  }
+
+  Future<void> _refreshCurrentProfile() async {
+    final localUser = ref.read(userLocalRepositoryProvider).getUser();
+    final userId = int.tryParse(localUser?.id ?? '') ?? 0;
+    if (userId <= 0) return;
+    final refreshed =
+        await ZenoraProfileRepository.instance.refreshCurrentUser(userId);
+    if (!mounted || refreshed == null) return;
+    await ref.read(userLocalRepositoryProvider).setUser(refreshed);
+    ref.read(userProvider.notifier).update((_) => refreshed);
+  }
+
+  /// Opens the existing native profile-photo viewer from the Settings header.
+  /// The viewer retains its original gestures and action menu; no new page or
+  /// visual surface is introduced.
+  Future<void> _openProfilePhotoGallery() async {
+    final localUser = ref.read(userLocalRepositoryProvider).getUser();
+    final userId = int.tryParse(localUser?.id ?? '') ?? 0;
+    if (userId <= 0) return;
+    try {
+      final photos =
+          await ZenoraProfileRepository.instance.fetchProfilePhotos(userId);
+      if (!mounted) return;
+      var initialIndex = photos.indexWhere((photo) {
+        final value = photo['is_current'];
+        return value == true || value == 1 || value == '1';
+      });
+      if (initialIndex < 0) initialIndex = 0;
+      if (photos.isEmpty) {
+        await _setProfilePhoto();
+        return;
+      }
+      await showZenoraProfilePhotoViewer(
+        context: context,
+        photos: photos,
+        initialIndex: initialIndex,
+        title: [
+          localUser?.screenFirstName ?? '',
+          localUser?.screenLastName ?? '',
+        ].join(' ').trim(),
+        ownerId: userId,
+        isOwnProfile: true,
+        onChanged: _refreshCurrentProfile,
+      );
+    } catch (error) {
+      debugPrint('[Zenora settings] could not open profile photos: $error');
+      if (mounted) showToastMessage('Could not open profile photos');
     }
   }
 
@@ -209,6 +259,7 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
                           photoBytes: user.photoBytes,
                           displayName: '${user.screenFirstName} ${user.screenLastName}',
                           substring: user.status,
+                          onPhotoTap: _openProfilePhotoGallery,
                         ),
                         centerTitle: true,
                         background: Container(
