@@ -65,7 +65,7 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen> with SingleTic
 
   void _checkForChanges() {
     final screenName = '${_firstNameController.text} ${_secondNameController.text}'.trim();
-    final hasChanged = (screenName != '${_user.screenFirstName} ${_user.screenFirstName}' || _bioController.text != _user.bio);
+    final hasChanged = (screenName != '${_user.screenFirstName} ${_user.screenLastName}'.trim() || _bioController.text != _user.bio);
 
     if (hasChanged != _showSaveButton) {
       setState(() {
