@@ -152,7 +152,7 @@ class _SelectChannelMembersState extends ConsumerState<SelectChannelMembers> {
     }
     if (_selectedUsers.length >= _maxSelection) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('You can add up to \$_maxSelection subscribers.')),
+        SnackBar(content: Text('You can add up to $_maxSelection subscribers.')),
       );
       return;
     }
@@ -269,7 +269,7 @@ class _SelectChannelMembersState extends ConsumerState<SelectChannelMembers> {
               color: Palette.primaryText, fontSize: Sizes.primaryText,
               fontWeight: FontWeight.w500,
             )),
-            Text('\${_selectedUsers.length} members', style: const TextStyle(
+            Text('${_selectedUsers.length} members', style: const TextStyle(
               color: Palette.accentText, fontSize: Sizes.secondaryText,
               fontWeight: FontWeight.w500,
             )),
