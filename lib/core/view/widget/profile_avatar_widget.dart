@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/user/view/widget/avatar_generator.dart';
 
@@ -13,6 +16,7 @@ class ProfileAvatarWidget extends StatelessWidget {
   final FontWeight? fontWeight;
   final double radius;
   final VoidCallback? onTap;
+  final bool authenticatedImage;
 
   const ProfileAvatarWidget({
     super.key,
@@ -25,6 +29,7 @@ class ProfileAvatarWidget extends StatelessWidget {
     this.fontWeight = FontWeight.normal,
     this.radius = 50,
     this.onTap,
+    this.authenticatedImage = false,
   });
 
   Widget _fallbackAvatar() {
@@ -32,6 +37,42 @@ class ProfileAvatarWidget extends StatelessWidget {
       name: text,
       backgroundColor: getRandomColor(text),
       size: imageWidth,
+    );
+  }
+
+  Widget _memoryAvatar(Uint8List bytes) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: Image.memory(
+        bytes,
+        width: imageWidth,
+        height: imageHeight,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => _fallbackAvatar(),
+      ),
+    );
+  }
+
+  Widget _pathAvatar(String path) {
+    if (authenticatedImage) {
+      return FutureBuilder<Uint8List?>(
+        future: ZenoraApiClient.instance.downloadAvatarBytes(path),
+        builder: (context, snapshot) {
+          final bytes = snapshot.data;
+          if (bytes == null || bytes.isEmpty) return _fallbackAvatar();
+          return _memoryAvatar(bytes);
+        },
+      );
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: Image.network(
+        path,
+        width: imageWidth,
+        height: imageHeight,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => _fallbackAvatar(),
+      ),
     );
   }
 
@@ -43,28 +84,9 @@ class ProfileAvatarWidget extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(right: 4.0),
       child: memory != null
-          ? ClipRRect(
-              borderRadius: BorderRadius.circular(radius),
-              child: Image.memory(
-                memory,
-                width: imageWidth,
-                height: imageHeight,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => _fallbackAvatar(),
-              ),
-            )
+          ? _memoryAvatar(memory)
           : path != null && path.isNotEmpty
-              ? ClipRRect(
-                  borderRadius: BorderRadius.circular(radius),
-                  child: Image.network(
-                    path,
-                    width: imageWidth,
-                    height: imageHeight,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        _fallbackAvatar(),
-                  ),
-                )
+              ? _pathAvatar(path)
               : _fallbackAvatar(),
     );
   }

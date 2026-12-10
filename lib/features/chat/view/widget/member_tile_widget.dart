@@ -11,6 +11,7 @@ class MemberTileWidget extends StatelessWidget {
   final VoidCallback? onTap;
   final bool showDivider;
   final bool showSelected;
+  final bool isOnline;
 
   const MemberTileWidget({
     super.key,
@@ -21,6 +22,7 @@ class MemberTileWidget extends StatelessWidget {
     this.onTap,
     this.showDivider = true,
     this.showSelected = false,
+    this.isOnline = false,
   });
 
   @override
@@ -29,17 +31,36 @@ class MemberTileWidget extends StatelessWidget {
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(
-            horizontal: Dimensions.optionsHorizontalPad,
-            vertical: 6.0
+          horizontal: Dimensions.optionsHorizontalPad,
+          vertical: 6.0,
         ),
         child: Row(
           children: [
             Stack(
+              clipBehavior: Clip.none,
               children: [
                 ProfileAvatarWidget(
                   text: text,
                   imagePath: imagePath,
+                  authenticatedImage: true,
                 ),
+                if (isOnline)
+                  Positioned(
+                    bottom: 0,
+                    left: 0,
+                    child: Container(
+                      width: 13,
+                      height: 13,
+                      decoration: BoxDecoration(
+                        color: Palette.valid,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Palette.secondary,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                  ),
                 if (showSelected)
                   Positioned(
                     bottom: 0,
@@ -55,7 +76,7 @@ class MemberTileWidget extends StatelessWidget {
                           width: 2,
                         ),
                       ),
-                      child: Icon(
+                      child: const Icon(
                         Icons.check,
                         color: Palette.primaryText,
                         size: 13,
@@ -71,16 +92,20 @@ class MemberTileWidget extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Text(
-                        text,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          color: Palette.primaryText,
+                      Expanded(
+                        child: Text(
+                          text,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            color: Palette.primaryText,
+                          ),
                         ),
                       ),
-                      const Spacer(),
                       if (moreInfo != null)
-                        Text(moreInfo!,
+                        Text(
+                          moreInfo!,
                           style: const TextStyle(
                             fontSize: 14,
                             color: Palette.accent,
@@ -99,7 +124,7 @@ class MemberTileWidget extends StatelessWidget {
                   if (showDivider) const Divider(color: Palette.secondary),
                 ],
               ),
-            )
+            ),
           ],
         ),
       ),

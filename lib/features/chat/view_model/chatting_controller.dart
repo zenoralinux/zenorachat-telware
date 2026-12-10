@@ -2600,6 +2600,17 @@ class ChattingController {
     debugPrint('!!! Call received: ${response['voiceCallId']}');
   }
 
+  Future<void> _refreshRoomsAfterCreation() async {
+    // Background polling can already own the single-flight room refresh.
+    // Wait for that request to release its lock, then perform a post-create fetch.
+    var attempts = 0;
+    while (_isFetchingRooms && attempts < 120) {
+      await Future.delayed(const Duration(milliseconds: 100));
+      attempts++;
+    }
+    await getUserChats();
+  }
+
   Future<bool> createGroup({
     required String type,
     required String name,
@@ -2645,7 +2656,7 @@ class ChattingController {
         roomBio: description,
         avatar: avatar,
       );
-      await getUserChats();
+      await _refreshRoomsAfterCreation();
 
       final memberRows = <Map<String, dynamic>>[
         {'user': (_ref.read(userProvider)?.id ?? '').toString()},

@@ -17,6 +17,8 @@ import '../../../chat/view/screens/chat_screen.dart';
 import '../../../chat/view/widget/member_tile_widget.dart';
 import '../../../chat/view_model/chatting_controller.dart';
 import '../../repository/zenora_room_contacts_repository.dart';
+import '../../utils/room_creation_navigation.dart';
+import '../../../../core/routes/routes.dart';
 
 class SelectChannelMembers extends ConsumerStatefulWidget {
   static const String route = '/select-channel-members';
@@ -191,7 +193,12 @@ class _SelectChannelMembersState extends ConsumerState<SelectChannelMembers> {
               photoBytes: imageBytes,
               id: (res['data']['_id'] ?? '').toString(),
             );
-            context.push(ChatScreen.route, extra: [chat, <MessageModel>[]]);
+            resetRoomCreationAndOpenChat(
+              context,
+              homeLocation: Routes.home,
+              chatLocation: ChatScreen.route,
+              chat: chat,
+            );
           } else {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(

@@ -30,6 +30,7 @@ on:
       - feat/zenora-telware-profile-crop-gestures-20261210
       - feat/zenora-telware-native-room-creation-20261211
       - fix/zenora-room-creation-polish-20261211
+      - fix/zenora-room-members-avatar-presence-nav-20261211
   pull_request:
     branches:
       - develop
@@ -95,6 +96,9 @@ jobs:
           lib/features/groups/view/screens/create_channel_screen.dart
           lib/features/groups/view/screens/channel_setting_screen.dart
           lib/features/groups/view/screens/select_channel_members.dart
+          lib/features/groups/view/screens/create_group_screen.dart
+          lib/features/chat/view/widget/member_tile_widget.dart
+          lib/core/view/widget/profile_avatar_widget.dart
           lib/features/auth/view/widget/circular_button.dart
           lib/features/auth/view/widget/auth_floating_action_button.dart
           lib/features/chat/repository/chat_remote_repository.dart

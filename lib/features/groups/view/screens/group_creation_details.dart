@@ -16,9 +16,11 @@ import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/stories/view/screens/add_my_image_screen.dart';
 
+import '../../../../core/routes/routes.dart';
 import '../../../../core/theme/palette.dart';
 import '../../../../core/theme/sizes.dart';
 import '../../../chat/view/screens/chat_screen.dart';
+import '../../utils/room_creation_navigation.dart';
 import '../../../chat/view/widget/member_tile_widget.dart';
 import '../../../chat/view_model/chatting_controller.dart';
 import '../../../stories/utils/utils_functions.dart';
@@ -215,9 +217,22 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
       return;
     }
     final memberIds = widget.members
-        .where((user) => user.id != null && user.id!.trim().isNotEmpty)
-        .map((user) => user.id!)
+        .map((user) => user.id?.trim() ?? '')
+        .where((id) => id.isNotEmpty)
+        .toSet()
         .toList();
+    if (memberIds.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Select at least one member.')),
+      );
+      return;
+    }
+    if (memberIds.length > 50) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('A group can contain up to 50 invited members.')),
+      );
+      return;
+    }
     setState(() => _isCreating = true);
     try {
       await ref.read(chattingControllerProvider).createGroup(
@@ -243,7 +258,12 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
               photoBytes: imageBytes,
               id: (res['data']['_id'] ?? '').toString(),
             );
-            context.push(ChatScreen.route, extra: [chat, <MessageModel>[]]);
+            resetRoomCreationAndOpenChat(
+              context,
+              homeLocation: Routes.home,
+              chatLocation: ChatScreen.route,
+              chat: chat,
+            );
           } else {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
