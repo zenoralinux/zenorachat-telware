@@ -57,8 +57,10 @@ class ZenoraProfileRepository {
     if (userId <= 0) return null;
 
     Map<String, dynamic> row = <String, dynamic>{};
+    var currentPresenceEnabled = true;
     if (isCurrentUser) {
       final rooms = await _api.fetchRooms();
+      currentPresenceEnabled = _bool(rooms['presence_enabled']);
       row = _map(rooms['me']);
     } else {
       final response = await _api.dio.get(
@@ -109,6 +111,9 @@ class ZenoraProfileRepository {
     final resolvedName = displayName.isNotEmpty
         ? displayName
         : (username.isNotEmpty ? username : 'ZenoraChat user');
+    final nameParts = resolvedName.trim().split(RegExp(r'\\s+'));
+    final firstName = nameParts.isEmpty ? resolvedName : nameParts.first;
+    final lastName = nameParts.length > 1 ? nameParts.skip(1).join(' ') : '';
     final avatarPath = _string(
       row['avatar_path'] ?? row['avatar_url'] ?? row['photo'],
     ).trim();
@@ -121,14 +126,16 @@ class ZenoraProfileRepository {
       id: userId.toString(),
       username: username,
       publicUsername: _string(row['chat_id']).trim(),
-      screenFirstName: resolvedName,
-      screenLastName: '',
+      screenFirstName: firstName,
+      screenLastName: lastName,
       email: '',
       photo: avatarUrl.isEmpty ? null : avatarUrl,
       photoBytes: avatarBytes,
       // The authenticated request itself refreshes the current user's
       // presence heartbeat. For other users use the server-filtered presence.
-      status: isCurrentUser ? 'online' : presenceLabel(row),
+      status: isCurrentUser
+          ? (currentPresenceEnabled ? 'online' : 'last seen a long time ago')
+          : presenceLabel(row),
       bio: _string(row['bio']),
       maxFileSize: 0,
       automaticDownloadEnable: false,
