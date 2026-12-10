@@ -132,7 +132,7 @@ class _CreateChannelScreenState extends State<CreateChannelScreen> {
                   extra: {
                     'channelName': channelName,
                     'channelDescription': channelDescription,
-                    'channelImage': groupImage,
+                    'channelImage': null,
                   },
                 );
               }

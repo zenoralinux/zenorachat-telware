@@ -29,16 +29,14 @@ class SelectChannelMembers extends ConsumerStatefulWidget {
   final String channelName;
   final String channelDiscription;
   final String privacy;
-  final File? channelImage;
-  final String chatId;
+  // final File? channelImage;
 
   const SelectChannelMembers({
     super.key,
     required this.channelName,
     required this.privacy,
     required this.channelDiscription,
-    required this.channelImage,
-    required this.chatId,
+    // required this.channelImage,
   });
 
   @override
@@ -166,10 +164,6 @@ class _SelectChannelMembers extends ConsumerState<SelectChannelMembers>
                 type: 'channel',
                 name: widget.channelName,
                 members: membersIds,
-                visibility: widget.privacy.toLowerCase() == 'public' ? 'public' : 'private',
-                chatId: widget.chatId,
-                description: widget.channelDiscription,
-                avatar: widget.channelImage,
                 onEventComplete: (res) async {
                   if (res['success'] == true) {
                     debugPrint('channel created successfully');
@@ -177,10 +171,14 @@ class _SelectChannelMembers extends ConsumerState<SelectChannelMembers>
                     List<String> userIds = members
                         .map((member) => member['user'] as String)
                         .toList();
-                    Uint8List? imageBytes;
-                    if (widget.channelImage != null) {
-                      imageBytes = await widget.channelImage!.readAsBytes();
-                    }
+                    // Uint8List? imageBytes;
+                    // if (widget.channelImage != null) {
+                    //   uploadChatImage(
+                    //       widget.channelImage!,
+                    //       '$API_URL/chats/picture/${res['data']['_id']}',
+                    //       ref.read(tokenProvider) ?? '');
+                    //   imageBytes = await widget.channelImage?.readAsBytes();
+                    // }
 
                     final ChatModel chat = ChatModel(
                       title: res['data']['name'],
@@ -189,7 +187,7 @@ class _SelectChannelMembers extends ConsumerState<SelectChannelMembers>
                           ? ChatType.group
                           : ChatType.channel,
                       messages: [],
-                      photoBytes: imageBytes,
+                      // photoBytes: imageBytes,
                       id: res['data']['_id'],
                     );
                     debugPrint('Opening Chat: $chat');

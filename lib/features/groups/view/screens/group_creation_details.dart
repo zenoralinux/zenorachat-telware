@@ -227,14 +227,18 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
             type: 'group',
             name: searchController.text,
             members: membersIds,
-            avatar: groupImage,
             onEventComplete: (res) async {
             if (res['success'] == true) {
               debugPrint('Group created successfully');
               final members = res['data']['members'] as List;
               List<String> userIds = members.map((member) => member['user'] as String).toList();
               Uint8List? imageBytes;
-              if (groupImage != null) imageBytes = await groupImage!.readAsBytes();
+              if(groupImage!=null) {
+                uploadChatImage(
+                    groupImage!, '$API_URL/chats/picture/${res['data']['_id']}',
+                    ref.read(tokenProvider) ?? '');
+                  imageBytes = await groupImage?.readAsBytes();
+              }
 
               final ChatModel chat = ChatModel(
                 title: res['data']['name'],

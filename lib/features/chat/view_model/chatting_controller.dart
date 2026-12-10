@@ -17,6 +17,7 @@ import 'package:telware_cross_platform/core/providers/token_provider.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/services/socket_service.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/features/groups/repository/zenora_room_repository.dart';
 
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 
@@ -2609,7 +2610,7 @@ class ChattingController {
   }) async {
     try {
       final requestId = const Uuid().v4().replaceAll('-', '').toLowerCase();
-      final created = await ZenoraApiClient.instance.createRoom(
+      final created = await ZenoraRoomRepository(ZenoraApiClient.instance).createRoom(
         type: type,
         name: name,
         userIds: members,
