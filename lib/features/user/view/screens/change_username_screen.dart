@@ -33,7 +33,7 @@ class _ChangeUsernameScreen extends ConsumerState<ChangeUsernameScreen> with Sin
   void initState() {
     super.initState();
     _user = ref.read(userLocalRepositoryProvider).getUser()!;
-    _usernameController.text = _user.username;
+    _usernameController.text = _user.publicUsername;
     _usernameController.addListener(_checkForChanges);
   }
 
@@ -48,7 +48,7 @@ class _ChangeUsernameScreen extends ConsumerState<ChangeUsernameScreen> with Sin
   Future<void> _checkForChanges() async {
     String newUsername = _usernameController.text;
 
-    bool hasChanged = newUsername != _user.username;
+    bool hasChanged = newUsername != _user.publicUsername;
 
 
     _showSaveButton = hasChanged;
@@ -71,18 +71,22 @@ class _ChangeUsernameScreen extends ConsumerState<ChangeUsernameScreen> with Sin
       // Check if the username is unique (remote call).
       _checkUsernameUniqueness(newUsername);
     }
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   /// Validates if the username follows allowed patterns.
   bool _isUsernameValid(String username) {
     final RegExp usernameRegExp = RegExp(r'^[a-zA-Z][a-zA-Z0-9_]*$');
-    return usernameRegExp.hasMatch(username);
+    return username.length <= 32 && usernameRegExp.hasMatch(username);
   }
 
   /// Asynchronously checks if the username is unique via remote repository.
   Future<void> _checkUsernameUniqueness(String username) async {
-    bool isUnique = await ref.read(userViewModelProvider.notifier).checkUsernameUniqueness(username);
+    final isUnique = await ref
+        .read(userViewModelProvider.notifier)
+        .checkUsernameUniqueness(username);
+    // Ignore stale responses when the user has typed a newer value.
+    if (!mounted || username != _usernameController.text) return;
 
     if (isUnique) {
       _validationMessage = "Username is available.";
