@@ -5,6 +5,7 @@ import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
+import 'package:telware_cross_platform/features/user/view/screens/zenora_profile_photo_crop_screen.dart';
 import 'package:vector_math/vector_math_64.dart' show Matrix4;
 
 Future<void> showZenoraProfilePhotoViewer({
@@ -216,15 +217,10 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
   Future<void> _addPhoto() async {
     if (!widget.isOwnProfile || _busy) return;
     try {
-      final picked = await _picker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 96,
-        maxWidth: 4096,
-        maxHeight: 4096,
-      );
-      if (picked == null || !mounted) return;
+      final cropped = await pickAndCropZenoraProfilePhoto(context, _picker);
+      if (cropped == null || !mounted) return;
       setState(() => _busy = true);
-      final uploaded = await _repository.uploadProfilePhoto(File(picked.path));
+      final uploaded = await _repository.uploadProfilePhoto(cropped);
       final newCurrent = uploaded.firstWhere(
         (photo) => _isCurrent(photo),
         orElse: () => uploaded.isEmpty ? <String, dynamic>{} : uploaded.first,
