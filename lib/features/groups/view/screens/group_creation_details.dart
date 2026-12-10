@@ -7,11 +7,9 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:telware_cross_platform/core/constants/server_constants.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
-import 'package:telware_cross_platform/core/providers/token_provider.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/stories/view/screens/add_my_image_screen.dart';
@@ -20,7 +18,8 @@ import '../../../../core/theme/palette.dart';
 import '../../../../core/theme/sizes.dart';
 import '../../../chat/view/screens/chat_screen.dart';
 import '../../../chat/view/widget/member_tile_widget.dart';
-import '../../../chat/view_model/chatting_controller.dart';
+import '../../repository/zenora_room_repository.dart';
+import '../../../../core/services/zenora_api_client.dart';
 import '../../../stories/utils/utils_functions.dart';
 import '../../../stories/view/widget/pick_from_gallery.dart';
 import '../widget/emoji_only_picker_widget.dart';
@@ -223,46 +222,46 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
               .where((user) => user.id != null)
               .map((user) => user.id!)
               .toList();
-          await ref.read(chattingControllerProvider).createGroup(
-            type: 'group',
-            name: searchController.text,
-            members: membersIds,
-            onEventComplete: (res) async {
-            if (res['success'] == true) {
-              debugPrint('Group created successfully');
-              final members = res['data']['members'] as List;
-              List<String> userIds = members.map((member) => member['user'] as String).toList();
-              Uint8List? imageBytes;
-              if(groupImage!=null) {
-                uploadChatImage(
-                    groupImage!, '$API_URL/chats/picture/${res['data']['_id']}',
-                    ref.read(tokenProvider) ?? '');
-                  imageBytes = await groupImage?.readAsBytes();
-              }
-
-              final ChatModel chat = ChatModel(
-                title: res['data']['name'],
-                userIds: userIds,
-                type: res['data']['type'] == 'group' ? ChatType.group : ChatType.channel,
-                messages: [],
-                photoBytes: imageBytes,
-                id: res['data']['_id'],
-              );
-              debugPrint('Opening Chat: $chat');
-              List<MessageModel> l=[];
-              context.push(ChatScreen.route, extra: [chat,l]);
-            } else {
-              debugPrint('Failed to create group');
-              // Show a SnackBar if group creation failed
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Failed to create group'),
-                  backgroundColor: Colors.red,
-                ),
-              );
-            }
-          },
-          );
+          try {
+            final selectedIds = membersIds
+                .map((id) => int.tryParse(id) ?? 0)
+                .where((id) => id > 0)
+                .toList();
+            final response = await ZenoraRoomRepository.instance.createRoom(
+              type: 'group',
+              name: searchController.text.trim(),
+              visibility: 'private',
+              memberIds: selectedIds,
+              avatar: groupImage,
+            );
+            final room = Map<String, dynamic>.from(response['room'] as Map);
+            final userIds = (room['member_ids'] as List? ?? const <dynamic>[])
+                .map((id) => id.toString())
+                .toList();
+            final imageBytes = groupImage == null
+                ? null
+                : await groupImage!.readAsBytes();
+            final ChatModel chat = ChatModel(
+              title: (room['name'] ?? searchController.text).toString(),
+              userIds: userIds,
+              admins: <String>[],
+              creators: <String>[],
+              type: ChatType.group,
+              messages: <MessageModel>[],
+              photo: ZenoraApiClient.instance.avatarThumbnailUrl(room['avatar_path']),
+              photoBytes: imageBytes,
+              id: (room['id'] ?? '').toString(),
+              description: (room['bio'] ?? '').toString(),
+              memberCount: userIds.length,
+            );
+            if (!mounted) return;
+            context.push(ChatScreen.route, extra: [chat, <MessageModel>[]]);
+          } catch (error) {
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Could not create group: $error')),
+            );
+          }
         },
         backgroundColor: Palette.primary,
         shape: const CircleBorder(),
