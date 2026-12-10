@@ -99,6 +99,8 @@ jobs:
           lib/features/groups/view/screens/create_group_screen.dart
           lib/features/chat/view/widget/member_tile_widget.dart
           lib/core/view/widget/profile_avatar_widget.dart
+          lib/features/groups/utils/room_creation_navigation.dart
+          lib/features/home/repository/home_remote_repository.dart
           lib/features/auth/view/widget/circular_button.dart
           lib/features/auth/view/widget/auth_floating_action_button.dart
           lib/features/chat/repository/chat_remote_repository.dart

@@ -255,6 +255,7 @@ class _SelectChannelMembersState extends ConsumerState<SelectChannelMembers> {
               .where((part) => part.trim().isNotEmpty).join(' '),
           subtext: user.status,
           imagePath: user.photo,
+          isOnline: user.status.toLowerCase() == 'online',
           onTap: () => _toggleSelectUser(user),
           showSelected: _selectedUsers.any((selected) => selected.id == user.id),
         );

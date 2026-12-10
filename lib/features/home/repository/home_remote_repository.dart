@@ -89,6 +89,9 @@ class HomeRemoteRepository {
   UserModel _user(Map<String, dynamic> row) {
     final display = _string(row['display_name'] ?? row['username'], 'User');
     final names = display.split(RegExp(r'\s+'));
+    final isOnline = row['is_online'] == true ||
+        row['is_online'] == 1 ||
+        row['is_online']?.toString() == '1';
     return UserModel(
       id: _string(row['id'] ?? row['user_id']),
       username: _string(row['username'], display),
@@ -99,7 +102,7 @@ class HomeRemoteRepository {
       photo: _api.avatarThumbnailUrl(row['avatar_path']).isEmpty
           ? null
           : _api.avatarThumbnailUrl(row['avatar_path']),
-      status: _string(row['account_status'], 'active'),
+      status: isOnline ? 'online' : 'offline',
       accountStatus: _string(row['account_status'], 'active'),
       bio: _string(row['bio']),
       maxFileSize: 0,
