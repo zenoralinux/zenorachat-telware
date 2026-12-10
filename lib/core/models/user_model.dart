@@ -51,6 +51,10 @@ class UserModel {
   final bool isAdmin;
   @HiveField(19)
   final String? accountStatus;
+  // Public profile handle (user_profiles.chat_id); username remains the
+  // private account identity from users.username.
+  @HiveField(20)
+  final String publicUsername;
 
   UserModel({
     required this.username,
@@ -73,6 +77,7 @@ class UserModel {
     this.blockedUsers,
     this.isAdmin = false,
     this.accountStatus,
+    this.publicUsername = '',
   });
 
   _setPhotoBytes() async {
@@ -142,11 +147,12 @@ class UserModel {
       invitePermissionsPrivacy.hashCode ^
       phone.hashCode ^
       id.hashCode ^
-      isAdmin.hashCode;
+      isAdmin.hashCode ^
+      publicUsername.hashCode;
 
   @override
   String toString() {
-    return 'UserModel{ username: $username, accountStatus: $accountStatus , isAdmin: $isAdmin , screenFirstName: $screenFirstName, screenLastName: $screenLastName, email: $email, photo: $photo, status: $status, bio: $bio, maxFileSize: $maxFileSize, automaticDownloadEnable: $automaticDownloadEnable, lastSeenPrivacy: $lastSeenPrivacy, readReceiptsEnablePrivacy: $readReceiptsEnablePrivacy, storiesPrivacy: $storiesPrivacy, picturePrivacy: $picturePrivacy, invitePermissionsPrivacy: $invitePermissionsPrivacy, phone: $phone, photoBytes: $photoBytes, id: $id, blockedUsers: $blockedUsers,}';
+    return 'UserModel{ username: $username, accountStatus: $accountStatus , publicUsername: $publicUsername , isAdmin: $isAdmin , screenFirstName: $screenFirstName, screenLastName: $screenLastName, email: $email, photo: $photo, status: $status, bio: $bio, maxFileSize: $maxFileSize, automaticDownloadEnable: $automaticDownloadEnable, lastSeenPrivacy: $lastSeenPrivacy, readReceiptsEnablePrivacy: $readReceiptsEnablePrivacy, storiesPrivacy: $storiesPrivacy, picturePrivacy: $picturePrivacy, invitePermissionsPrivacy: $invitePermissionsPrivacy, phone: $phone, photoBytes: $photoBytes, id: $id, blockedUsers: $blockedUsers,}';
   }
 
   UserModel copyWith({
@@ -170,6 +176,7 @@ class UserModel {
     Uint8List? photoBytes,
     List<UserModel>? blockedUsers,
     bool? isAdmin,
+    String? publicUsername,
   }) {
     return UserModel(
       username: username ?? this.username,
@@ -179,6 +186,7 @@ class UserModel {
       photo: photo ?? this.photo,
       status: status ?? this.status,
       accountStatus: accountStatus ?? this.accountStatus,
+      publicUsername: publicUsername ?? this.publicUsername,
       bio: bio ?? this.bio,
       maxFileSize: maxFileSize ?? this.maxFileSize,
       automaticDownloadEnable:
@@ -207,6 +215,7 @@ class UserModel {
       'photo': photo,
       'status': status,
       'accountStatus': accountStatus,
+      'publicUsername': publicUsername,
       'bio': bio,
       'maxFileSize': maxFileSize,
       'automaticDownloadEnable': automaticDownloadEnable,
@@ -250,6 +259,7 @@ class UserModel {
       phone: (map['phoneNumber'] as String?) ?? '',
       id: map['id'] as String,
       isAdmin: map['isAdmin'] ?? false,
+      publicUsername: (map['publicUsername'] ?? map['chat_id'] ?? '').toString(),
     );
     await user._setPhotoBytes();
     return user;
