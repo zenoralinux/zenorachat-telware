@@ -7,6 +7,7 @@ import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/features/user/repository/user_local_repository.dart';
+import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_input_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
 import 'package:telware_cross_platform/features/user/view/widget/toolbar_widget.dart';
@@ -36,6 +37,9 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen> with SingleTic
   late final TextEditingController _bioController;
 
   bool _showSaveButton = false;
+  String _personalChannelName = '';
+  bool _personalChannelBusy = false;
+  final ZenoraProfileRepository _profileRepository = ZenoraProfileRepository.instance;
 
   @override
   void initState() {
@@ -53,6 +57,7 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen> with SingleTic
     _firstNameController.addListener(_checkForChanges);
     _secondNameController.addListener(_checkForChanges);
     _bioController.addListener(_checkForChanges);
+    _loadPersonalChannel();
   }
 
   @override
@@ -61,6 +66,92 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen> with SingleTic
     _secondNameController.dispose();
     _bioController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadPersonalChannel() async {
+    final userId = int.tryParse(_user.id ?? '') ?? 0;
+    if (userId <= 0) return;
+    try {
+      final channel = await _profileRepository.fetchPersonalChannel(userId);
+      if (!mounted) return;
+      setState(() {
+        _personalChannelName = (channel?['name'] ?? '').toString();
+      });
+    } catch (error) {
+      debugPrint('[Zenora profile] personal channel fetch failed: $error');
+    }
+  }
+
+  Future<void> _selectPersonalChannel() async {
+    if (_personalChannelBusy) return;
+    setState(() => _personalChannelBusy = true);
+    try {
+      final channels = await _profileRepository.fetchAvailablePersonalChannels();
+      if (!mounted) return;
+      final selectedId = await showModalBottomSheet<int>(
+        context: context,
+        showDragHandle: true,
+        builder: (sheetContext) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const ListTile(
+                title: Text('Personal channel'),
+                subtitle: Text('Choose one of your public channels'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.link_off),
+                title: const Text('Remove personal channel'),
+                onTap: () => Navigator.pop(sheetContext, 0),
+              ),
+              for (final channel in channels)
+                ListTile(
+                  leading: const Icon(Icons.campaign_outlined),
+                  title: Text((channel['name'] ?? 'Channel').toString()),
+                  subtitle: Text(
+                    (channel['chat_id'] ?? '').toString().isEmpty
+                        ? ''
+                        : '@${channel['chat_id']}',
+                  ),
+                  trailing: (channel['is_connected'] == true ||
+                          channel['is_connected'] == 1 ||
+                          channel['is_connected'] == '1')
+                      ? const Icon(Icons.check_circle, color: Colors.green)
+                      : null,
+                  onTap: () => Navigator.pop(
+                    sheetContext,
+                    int.tryParse((channel['id'] ?? '').toString()) ?? -1,
+                  ),
+                ),
+              if (channels.isEmpty)
+                const ListTile(
+                  title: Text('No eligible public channels'),
+                  subtitle: Text('Create a public channel with a username first.'),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (selectedId == null) return;
+      if (selectedId < 0) {
+        throw const FormatException('Invalid channel selection.');
+      }
+      await _profileRepository.updatePersonalChannel(selectedId);
+      await _loadPersonalChannel();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Personal channel updated')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update personal channel: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _personalChannelBusy = false);
+    }
   }
 
   void _checkForChanges() {
@@ -121,10 +212,16 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen> with SingleTic
               ],
             ),
             const SizedBox(height: Dimensions.sectionGaps),
-            const SettingsSection(
+            SettingsSection(
               title: "Your channel",
               settingsOptions: [
-                {"text": "Personal channel", "trailing": "Add"}
+                {
+                  "text": "Personal channel",
+                  "trailing": _personalChannelBusy
+                      ? "Loading"
+                      : (_personalChannelName.isEmpty ? "Add" : _personalChannelName),
+                  "onTap": _selectPersonalChannel,
+                }
               ],
             ),
             const SizedBox(height: Dimensions.sectionGaps),
