@@ -139,6 +139,10 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
         _profileRepository.fetchProfilePhotos(targetId),
       ]);
       if (!mounted) return;
+      if (_isCurrentUser && profile != null) {
+        await ref.read(userLocalRepositoryProvider).setUser(profile);
+        ref.read(userProvider.notifier).update((_) => profile);
+      }
       setState(() {
         if (profile != null) _user = profile;
         _personalChannel = results[0] as Map<String, dynamic>?;
