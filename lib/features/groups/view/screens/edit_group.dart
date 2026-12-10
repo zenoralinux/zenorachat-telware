@@ -11,7 +11,7 @@ import '../../../../core/models/chat_model.dart';
 import '../../../../core/models/user_model.dart';
 import '../../../../core/providers/user_provider.dart';
 import '../../../../core/services/zenora_api_client.dart';
-import '../repository/zenora_room_repository.dart';
+import '../../repository/zenora_room_repository.dart';
 import '../../../../core/theme/dimensions.dart';
 import '../../../../core/theme/palette.dart';
 import '../../../../core/theme/sizes.dart';
