@@ -8,11 +8,13 @@ class AuthFloatingActionButton extends StatelessWidget {
     required this.onSubmit,
     this.formKey,
     this.buttonKey,
+    this.isLoading = false,
   });
 
   final VoidCallback onSubmit;
   final GlobalKey<FormState>? formKey;
   final GlobalKey<State>? buttonKey;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -20,6 +22,7 @@ class AuthFloatingActionButton extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 20),
       child: CircularButton(
         buttonKey: buttonKey,
+        isLoading: isLoading,
         icon: Icons.arrow_forward,
         iconSize: Sizes.iconSize,
         radius: Sizes.circleButtonRadius,

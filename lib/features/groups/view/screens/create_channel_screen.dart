@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 
+import '../../../user/view/screens/zenora_profile_photo_crop_screen.dart';
+
 import '../../../../core/theme/palette.dart';
 import '../../../../core/theme/sizes.dart';
 
@@ -61,17 +63,10 @@ class _CreateChannelScreenState extends State<CreateChannelScreen> {
     super.dispose();
   }
 
-  Future<File?> pickImageFromGallery() async {
-    final ImagePicker picker = ImagePicker();
-    final XFile? pickedImage = await picker.pickImage(source: ImageSource.gallery);
-
-    if (pickedImage != null) {
-      return File(pickedImage.path);
-    } else {
-      debugPrint("No image selected.");
-      return null;
-    }
+  Future<File?> pickImageFromGallery() {
+    return pickAndCropZenoraProfilePhoto(context, ImagePicker());
   }
+
 
   void _showAlert(BuildContext context, String message) {
     showDialog(
@@ -156,9 +151,8 @@ class _CreateChannelScreenState extends State<CreateChannelScreen> {
                     GestureDetector(
                       onTap: () async {
                         final image = await pickImageFromGallery();
-                        setState(() {
-                          groupImage = image;
-                        });
+                        if (!mounted || image == null) return;
+                        setState(() => groupImage = image);
                       },
                       child: CircleAvatar(
                         backgroundColor: Palette.primary,

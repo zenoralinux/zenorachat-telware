@@ -1,17 +1,14 @@
+import 'dart:async';
 import 'dart:io';
-import 'dart:math';
-import 'package:go_router/go_router.dart';
-import 'package:typed_data/typed_data.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:typed_data';
 
-import '../../../../core/constants/server_constants.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
 import '../../../../core/models/chat_model.dart';
 import '../../../../core/models/message_model.dart';
 import '../../../../core/models/user_model.dart';
-import '../../../../core/providers/token_provider.dart';
-import '../../../../core/providers/user_provider.dart';
 import '../../../../core/theme/palette.dart';
 import '../../../../core/theme/sizes.dart';
 import '../../../auth/view/widget/auth_floating_action_button.dart';
@@ -19,13 +16,10 @@ import '../../../chat/enum/chatting_enums.dart';
 import '../../../chat/view/screens/chat_screen.dart';
 import '../../../chat/view/widget/member_tile_widget.dart';
 import '../../../chat/view_model/chatting_controller.dart';
-import '../../../home/models/home_state.dart';
-import '../../../home/view_model/home_view_model.dart';
-import '../../../stories/utils/utils_functions.dart';
+import '../../repository/zenora_room_contacts_repository.dart';
 
 class SelectChannelMembers extends ConsumerStatefulWidget {
   static const String route = '/select-channel-members';
-
   final String channelName;
   final String channelDiscription;
   final String privacy;
@@ -42,77 +36,243 @@ class SelectChannelMembers extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<SelectChannelMembers> createState() => _SelectChannelMembers();
+  ConsumerState<SelectChannelMembers> createState() => _SelectChannelMembersState();
 }
 
-class _SelectChannelMembers extends ConsumerState<SelectChannelMembers>
-    with TickerProviderStateMixin {
+class _SelectChannelMembersState extends ConsumerState<SelectChannelMembers> {
   final TextEditingController searchController = TextEditingController();
-  List<UserModel> usersGlobalSearchResults = [];
-
-  int _numSelected = 0;
+  final ScrollController _scrollController = ScrollController();
+  final ZenoraRoomContactsRepository _contactsRepository = ZenoraRoomContactsRepository();
+  final List<UserModel> _availableUsers = <UserModel>[];
   final List<UserModel> _selectedUsers = <UserModel>[];
+
+  Timer? _searchDebounce;
+  int _searchRequestGeneration = 0;
+  int? _nextCursor;
+  bool _hasMore = false;
+  bool _isLoading = false;
+  bool _isCreating = false;
+  int _maxSelection = 50;
+  String? _loadError;
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_handleScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadUsers(reset: true);
+    });
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
-  void _toggleSelectUser(UserModel user) {
-    if (_selectedUsers.contains(user)) {
-      _selectedUsers.remove(user);
-      _numSelected--;
-    } else {
-      _selectedUsers.add(user);
-      _numSelected++;
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    ++_searchRequestGeneration;
+    setState(() {
+      _isLoading = true;
+      _availableUsers.clear();
+      _nextCursor = null;
+      _hasMore = false;
+      _loadError = null;
+    });
+    final generation = _searchRequestGeneration;
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (mounted && generation == _searchRequestGeneration) _loadUsers(reset: true);
+    });
+  }
+
+  void _handleScroll() {
+    if (!_scrollController.hasClients || _isLoading || !_hasMore) return;
+    if (_scrollController.position.extentAfter < 260) _loadUsers();
+  }
+
+  Future<void> _loadUsers({bool reset = false}) async {
+    if (_isLoading && !reset) return;
+    if (!reset && !_hasMore) return;
+    final generation = reset ? ++_searchRequestGeneration : _searchRequestGeneration;
+    final query = searchController.text.trim();
+    final scope = query.length >= 2 ? 'all' : 'contacts';
+    final beforeId = reset ? null : _nextCursor;
+
+    setState(() {
+      _isLoading = true;
+      _loadError = null;
+      if (reset) {
+        _availableUsers.clear();
+        _nextCursor = null;
+        _hasMore = false;
+      }
+    });
+
+    try {
+      final page = await _contactsRepository.fetchPage(
+        scope: scope,
+        query: query,
+        beforeId: beforeId,
+      );
+      if (!mounted || generation != _searchRequestGeneration) return;
+      setState(() {
+        if (reset) {
+          _availableUsers..clear()..addAll(page.users);
+        } else {
+          final knownIds = _availableUsers.map((user) => user.id)
+              .whereType<String>().toSet();
+          _availableUsers.addAll(page.users.where(
+            (user) => user.id != null && !knownIds.contains(user.id),
+          ));
+        }
+        _nextCursor = page.nextCursor;
+        _hasMore = page.hasMore;
+        _maxSelection = page.maxSelection;
+      });
+    } catch (error) {
+      if (!mounted || generation != _searchRequestGeneration) return;
+      setState(() => _loadError = error.toString());
+    } finally {
+      if (mounted && generation == _searchRequestGeneration) {
+        setState(() => _isLoading = false);
+      }
     }
-    setState(() {});
+  }
+
+  void _toggleSelectUser(UserModel user) {
+    final userId = user.id;
+    if (userId == null || userId.isEmpty) return;
+    final existingIndex = _selectedUsers.indexWhere((selected) => selected.id == userId);
+    if (existingIndex >= 0) {
+      setState(() => _selectedUsers.removeAt(existingIndex));
+      return;
+    }
+    if (_selectedUsers.length >= _maxSelection) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('You can add up to \$_maxSelection subscribers.')),
+      );
+      return;
+    }
+    setState(() => _selectedUsers.add(user));
+  }
+
+  Future<void> _createChannel() async {
+    if (_isCreating) return;
+    final memberIds = _selectedUsers.map((user) => user.id)
+        .whereType<String>().where((id) => id.trim().isNotEmpty).toList();
+    setState(() => _isCreating = true);
+    try {
+      await ref.read(chattingControllerProvider).createGroup(
+        type: 'channel',
+        name: widget.channelName,
+        members: memberIds,
+        visibility: widget.privacy.toLowerCase() == 'public' ? 'public' : 'private',
+        chatId: widget.privacy.toLowerCase() == 'public' ? widget.chatId : '',
+        description: widget.channelDiscription,
+        avatar: widget.channelImage,
+        onEventComplete: (res) async {
+          if (!mounted) return;
+          if (res['success'] == true) {
+            final members = res['data']['members'] as List? ?? const [];
+            final userIds = members.whereType<Map>()
+                .map((member) => (member['user'] ?? '').toString())
+                .where((id) => id.isNotEmpty).toList();
+            Uint8List? imageBytes;
+            if (widget.channelImage != null) imageBytes = await widget.channelImage!.readAsBytes();
+            if (!mounted) return;
+            final chat = ChatModel(
+              title: (res['data']['name'] ?? widget.channelName).toString(),
+              userIds: userIds,
+              type: ChatType.channel,
+              messages: [],
+              photoBytes: imageBytes,
+              id: (res['data']['_id'] ?? '').toString(),
+            );
+            context.push(ChatScreen.route, extra: [chat, <MessageModel>[]]);
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text((res['error'] ?? 'Failed to create channel').toString()),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+        },
+      );
+    } finally {
+      if (mounted) setState(() => _isCreating = false);
+    }
+  }
+
+  Widget _buildUsersList() {
+    if (_isLoading && _availableUsers.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_loadError != null && _availableUsers.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.cloud_off, color: Palette.accentText, size: 30),
+              const SizedBox(height: 10),
+              const Text('Could not load contacts.'),
+              const SizedBox(height: 8),
+              TextButton(onPressed: () => _loadUsers(reset: true), child: const Text('Retry')),
+            ],
+          ),
+        ),
+      );
+    }
+    if (_availableUsers.isEmpty) {
+      return const Center(child: Text('No contacts found',
+        style: TextStyle(color: Palette.accentText)));
+    }
+    return ListView.builder(
+      controller: _scrollController,
+      itemCount: _availableUsers.length + (_isLoading ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (index >= _availableUsers.length) {
+          return const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          );
+        }
+        final user = _availableUsers[index];
+        return MemberTileWidget(
+          text: [user.screenFirstName, user.screenLastName]
+              .where((part) => part.trim().isNotEmpty).join(' '),
+          subtext: user.status,
+          imagePath: user.photo,
+          onTap: () => _toggleSelectUser(user),
+          showSelected: _selectedUsers.any((selected) => selected.id == user.id),
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<HomeState>(
-      homeViewModelProvider,
-      (_, state) {
-        usersGlobalSearchResults = state.usersGlobalSearchResults;
-        setState(() {});
-      },
-    );
     return Scaffold(
       backgroundColor: Palette.background,
       appBar: AppBar(
         backgroundColor: Palette.secondary,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            context.pop(); // Navigate back when pressed
-          },
-        ),
+        leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.pop()),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Add Subscribers',
-              style: TextStyle(
-                color: Palette.primaryText,
-                fontSize: Sizes.primaryText,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            Text(
-              '$_numSelected members',
-              style: const TextStyle(
-                color: Palette.accentText,
-                fontSize: Sizes.secondaryText,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
+            const Text('Add Subscribers', style: TextStyle(
+              color: Palette.primaryText, fontSize: Sizes.primaryText,
+              fontWeight: FontWeight.w500,
+            )),
+            Text('\${_selectedUsers.length} members', style: const TextStyle(
+              color: Palette.accentText, fontSize: Sizes.secondaryText,
+              fontWeight: FontWeight.w500,
+            )),
           ],
         ),
       ),
@@ -122,9 +282,7 @@ class _SelectChannelMembers extends ConsumerState<SelectChannelMembers>
             padding: const EdgeInsets.symmetric(horizontal: 10.0),
             child: TextField(
               controller: searchController,
-              onSubmitted: (value) {
-                _filterView(value);
-              },
+              onChanged: _onSearchChanged,
               decoration: const InputDecoration(
                 hintText: 'Add contacts to your channel',
                 hintStyle: TextStyle(color: Palette.accentText),
@@ -135,105 +293,13 @@ class _SelectChannelMembers extends ConsumerState<SelectChannelMembers>
               ),
             ),
           ),
-          Expanded(
-            child: ListView.builder(
-              shrinkWrap: true,
-              // To allow proper layout within parent widgets
-              itemCount: usersGlobalSearchResults.length,
-              itemBuilder: (context, index) {
-                UserModel user = usersGlobalSearchResults[index];
-                return MemberTileWidget(
-                  text: '${user.screenFirstName} ${user.screenLastName}',
-                  subtext: user.status,
-                  imagePath: user.photo,
-                  onTap: () => _toggleSelectUser(user),
-                  showSelected: _selectedUsers.contains(user),
-                );
-              },
-            ),
-          ),
+          Expanded(child: _buildUsersList()),
         ],
       ),
       floatingActionButton: AuthFloatingActionButton(
-        onSubmit: () async {
-          print(
-              'channel name ${widget.channelName} \n members ${_selectedUsers} \n privacy ${widget.privacy}');
-          List<String> membersIds = _selectedUsers
-              .where((user) => user.id != null)
-              .map((user) => user.id!)
-              .toList();
-          await ref.read(chattingControllerProvider).createGroup(
-                type: 'channel',
-                name: widget.channelName,
-                members: membersIds,
-                visibility: widget.privacy.toLowerCase() == 'public' ? 'public' : 'private',
-                chatId: widget.chatId,
-                description: widget.channelDiscription,
-                avatar: widget.channelImage,
-                onEventComplete: (res) async {
-                  if (res['success'] == true) {
-                    debugPrint('channel created successfully');
-                    final members = res['data']['members'] as List;
-                    List<String> userIds = members
-                        .map((member) => member['user'] as String)
-                        .toList();
-                    Uint8List? imageBytes;
-                    if (widget.channelImage != null) {
-                      imageBytes = await widget.channelImage!.readAsBytes();
-                    }
-
-                    final ChatModel chat = ChatModel(
-                      title: res['data']['name'],
-                      userIds: userIds,
-                      type: res['data']['type'] == 'group'
-                          ? ChatType.group
-                          : ChatType.channel,
-                      messages: [],
-                      photoBytes: imageBytes,
-                      id: res['data']['_id'],
-                    );
-                    debugPrint('Opening Chat: $chat');
-                    List<MessageModel> l=[];
-                    context.push(ChatScreen.route, extra: [chat,l]);
-                  } else {
-                    debugPrint('Failed to create channel');
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Failed to create channel'),
-                        backgroundColor: Colors.red,
-                      ),
-                    );
-                  }
-                },
-              );
-        },
+        isLoading: _isCreating,
+        onSubmit: () { if (!_isCreating) _createChannel(); },
       ),
     );
-  }
-
-  void _getSearchResults(String query, List<String> searchSpace,
-      String filterType, bool isGlobalSearch) async {
-    ref
-        .read(homeViewModelProvider.notifier)
-        .fetchSearchResults(query, searchSpace, filterType, isGlobalSearch);
-  }
-
-  void _filterView(String query) {
-    List<String> allSearchSpace = ['channels', 'groups', 'chats'];
-    _getSearchResults(query, allSearchSpace, 'text', true);
-  }
-
-  String randomPrivacy() {
-    List<String> privacyOptions = ['Everyone', 'Contacts', 'Nobody'];
-    return privacyOptions[Random().nextInt(privacyOptions.length)];
-  }
-
-  Future<Uint8List?> loadAssetImageBytes(String path) async {
-    try {
-      ByteData data = await rootBundle.load(path);
-      return data.buffer.asUint8List();
-    } catch (e) {
-      return null; // Return null if image loading fails
-    }
   }
 }

@@ -77,6 +77,8 @@ class ChattingController {
   final Set<String> _albumSendInProgress = <String>{};
   final Set<String> _textEditInProgress = <String>{};
   final Set<String> _groupReadStateSyncInProgress = <String>{};
+  bool _roomCreationInProgress = false;
+  final Map<String, String> _roomCreationRequestIds = <String, String>{};
   final Map<String, int> _lastSyncedMessageIds = <String, int>{};
   final Map<String, bool> _hasMoreNewerHistory = <String, bool>{};
   final Map<String, int> _newerHistoryCursors = <String, int>{};
@@ -2608,31 +2610,51 @@ class ChattingController {
     String description = '',
     File? avatar,
   }) async {
+    if (_roomCreationInProgress) return false;
+
+    final normalizedMembers = members.map((id) => id.trim())
+        .where((id) => id.isNotEmpty).toSet().toList()..sort();
+    final fingerprint = <String>[
+      type.trim().toLowerCase(),
+      name.trim(),
+      visibility.trim().toLowerCase(),
+      chatId.trim().toLowerCase(),
+      description.trim(),
+      normalizedMembers.join(','),
+      avatar?.path ?? '',
+    ].join('\u001f');
+
+    if (!_roomCreationRequestIds.containsKey(fingerprint) &&
+        _roomCreationRequestIds.length >= 64) {
+      _roomCreationRequestIds.remove(_roomCreationRequestIds.keys.first);
+    }
+    final requestId = _roomCreationRequestIds.putIfAbsent(
+      fingerprint,
+      () => const Uuid().v4().replaceAll('-', '').toLowerCase(),
+    );
+
+    _roomCreationInProgress = true;
     try {
-      final requestId = const Uuid().v4().replaceAll('-', '').toLowerCase();
       final created = await ZenoraRoomRepository(ZenoraApiClient.instance).createRoom(
         type: type,
         name: name,
-        userIds: members,
+        userIds: normalizedMembers,
         clientRequestId: requestId,
         visibility: visibility,
         chatId: chatId,
         roomBio: description,
         avatar: avatar,
       );
-      // rooms.php is authoritative for the local chat model. Refresh it before
-      // notifying the UI so the newly-created conversation is immediately
-      // available to chat providers and persistent storage.
       await getUserChats();
-      final roomId = (created['id'] ?? '').toString();
+
       final memberRows = <Map<String, dynamic>>[
         {'user': (_ref.read(userProvider)?.id ?? '').toString()},
-        ...members.map((id) => <String, dynamic>{'user': id}),
+        ...normalizedMembers.map((id) => <String, dynamic>{'user': id}),
       ];
-      onEventComplete({
+      await Future.sync(() => onEventComplete({
         'success': true,
         'data': {
-          '_id': roomId,
+          '_id': (created['id'] ?? '').toString(),
           'name': (created['name'] ?? name).toString(),
           'type': (created['type'] ?? type).toString(),
           'members': memberRows,
@@ -2641,15 +2663,24 @@ class ChattingController {
           'invite_token': created['invite_token'],
           'avatar_error': created['avatar_error'],
         },
-      });
+      }));
+      _roomCreationRequestIds.remove(fingerprint);
       return true;
     } catch (error, stackTrace) {
-      debugPrint('Zenora room creation failed: $error\\n$stackTrace');
-      onEventComplete({
-        'success': false,
-        'error': error is ZenoraApiException ? error.message : error.toString(),
-      });
+      debugPrint('Zenora room creation failed: $error\n$stackTrace');
+      try {
+        await Future.sync(() => onEventComplete({
+          'success': false,
+          'error': error is ZenoraApiException ? error.message : error.toString(),
+        }));
+      } catch (callbackError) {
+        debugPrint('Room creation failure callback failed: $callbackError');
+      }
+      // Retain this key so retrying the same payload cannot create a duplicate
+      // if the server committed but the client did not receive its response.
       return false;
+    } finally {
+      _roomCreationInProgress = false;
     }
   }
 

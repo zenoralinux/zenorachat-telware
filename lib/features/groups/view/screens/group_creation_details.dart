@@ -23,6 +23,7 @@ import '../../../chat/view/widget/member_tile_widget.dart';
 import '../../../chat/view_model/chatting_controller.dart';
 import '../../../stories/utils/utils_functions.dart';
 import '../../../stories/view/widget/pick_from_gallery.dart';
+import '../../../user/view/screens/zenora_profile_photo_crop_screen.dart';
 import '../widget/emoji_only_picker_widget.dart';
 
 class GroupCreationDetails extends ConsumerStatefulWidget {
@@ -42,6 +43,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
   bool _isEmojiKeyboardVisible = false;
   bool _quickDeleteVisible = false;
   File? groupImage;
+  bool _isCreating = false;
   int autoDelete = -1;
   late RenderBox renderBox;
   late Offset offset;
@@ -199,16 +201,61 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
     );
   }
 
-  Future<File?> pickImageFromGallery() async {
-    final ImagePicker picker = ImagePicker();
-    final XFile? pickedImage =
-        await picker.pickImage(source: ImageSource.gallery);
+  Future<File?> pickImageFromGallery() {
+    return pickAndCropZenoraProfilePhoto(context, ImagePicker());
+  }
 
-    if (pickedImage != null) {
-      return File(pickedImage.path);
-    } else {
-      debugPrint("No image selected.");
-      return null;
+  Future<void> _createGroup() async {
+    if (_isCreating) return;
+    final groupName = searchController.text.trim();
+    if (groupName.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Group name cannot be empty')),
+      );
+      return;
+    }
+    final memberIds = widget.members
+        .where((user) => user.id != null && user.id!.trim().isNotEmpty)
+        .map((user) => user.id!)
+        .toList();
+    setState(() => _isCreating = true);
+    try {
+      await ref.read(chattingControllerProvider).createGroup(
+        type: 'group',
+        name: groupName,
+        members: memberIds,
+        avatar: groupImage,
+        onEventComplete: (res) async {
+          if (!mounted) return;
+          if (res['success'] == true) {
+            final members = res['data']['members'] as List? ?? const [];
+            final userIds = members.whereType<Map>()
+                .map((member) => (member['user'] ?? '').toString())
+                .where((id) => id.isNotEmpty).toList();
+            Uint8List? imageBytes;
+            if (groupImage != null) imageBytes = await groupImage!.readAsBytes();
+            if (!mounted) return;
+            final chat = ChatModel(
+              title: (res['data']['name'] ?? groupName).toString(),
+              userIds: userIds,
+              type: ChatType.group,
+              messages: [],
+              photoBytes: imageBytes,
+              id: (res['data']['_id'] ?? '').toString(),
+            );
+            context.push(ChatScreen.route, extra: [chat, <MessageModel>[]]);
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text((res['error'] ?? 'Failed to create group').toString()),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+        },
+      );
+    } finally {
+      if (mounted) setState(() => _isCreating = false);
     }
   }
 
@@ -216,53 +263,18 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
   Widget build(BuildContext context) {
     return Scaffold(
       floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          print(
-              'group name ${searchController.text} \n image ${groupImage} \n members ${widget.members}');
-          List<String> membersIds = widget.members
-              .where((user) => user.id != null)
-              .map((user) => user.id!)
-              .toList();
-          await ref.read(chattingControllerProvider).createGroup(
-            type: 'group',
-            name: searchController.text,
-            members: membersIds,
-            avatar: groupImage,
-            onEventComplete: (res) async {
-            if (res['success'] == true) {
-              debugPrint('Group created successfully');
-              final members = res['data']['members'] as List;
-              List<String> userIds = members.map((member) => member['user'] as String).toList();
-              Uint8List? imageBytes;
-              if (groupImage != null) imageBytes = await groupImage!.readAsBytes();
-
-              final ChatModel chat = ChatModel(
-                title: res['data']['name'],
-                userIds: userIds,
-                type: res['data']['type'] == 'group' ? ChatType.group : ChatType.channel,
-                messages: [],
-                photoBytes: imageBytes,
-                id: res['data']['_id'],
-              );
-              debugPrint('Opening Chat: $chat');
-              List<MessageModel> l=[];
-              context.push(ChatScreen.route, extra: [chat,l]);
-            } else {
-              debugPrint('Failed to create group');
-              // Show a SnackBar if group creation failed
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Failed to create group'),
-                  backgroundColor: Colors.red,
-                ),
-              );
-            }
-          },
-          );
-        },
+        onPressed: _isCreating ? null : _createGroup,
         backgroundColor: Palette.primary,
         shape: const CircleBorder(),
-        child: const Icon(Icons.check),
+        child: _isCreating
+            ? const SizedBox(
+                width: 23, height: 23,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.4,
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                ),
+              )
+            : const Icon(Icons.check),
       ),
       backgroundColor: Palette.background,
       appBar: AppBar(
@@ -308,10 +320,10 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                       child: Row(
                         children: [
                           GestureDetector(
-                            onTap: () {
-                              setState(() async {
-                                groupImage = await pickImageFromGallery();
-                              });
+                            onTap: () async {
+                              final image = await pickImageFromGallery();
+                              if (!mounted || image == null) return;
+                              setState(() => groupImage = image);
                             },
                             child: CircleAvatar(
                               backgroundColor: Palette.primary,

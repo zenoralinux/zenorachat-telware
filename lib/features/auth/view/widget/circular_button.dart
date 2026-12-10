@@ -14,6 +14,7 @@ class CircularButton extends StatelessWidget {
     this.formKey,
     this.handelClick,
     this.buttonKey,
+    this.isLoading = false,
   });
 
   final IconData icon;
@@ -26,6 +27,7 @@ class CircularButton extends StatelessWidget {
   final GlobalKey<FormState>? formKey;
   final Function? handelClick;
   final GlobalKey<State>? buttonKey;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +38,7 @@ class CircularButton extends StatelessWidget {
         children: [
           ElevatedButton(
             key: buttonKey,
-            onPressed: () {
+            onPressed: isLoading ? null : () {
               if (formKey != null) {
                 if (!(formKey!.currentState?.validate() ?? false)) {
                   // handle the case when the form is invalid
@@ -54,11 +56,16 @@ class CircularButton extends StatelessWidget {
               padding: EdgeInsets.all(radius),
               backgroundColor: Palette.primary, // Button color
             ),
-            child: Icon(
-              icon,
-              color: Palette.icons,
-              size: iconSize, // Icon size
-            ),
+            child: isLoading
+                ? SizedBox(
+                    width: iconSize,
+                    height: iconSize,
+                    child: const CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  )
+                : Icon(icon, color: Palette.icons, size: iconSize),
           )
         ],
       ),
