@@ -179,6 +179,47 @@ class ZenoraProfileRepository {
     return channel.isEmpty ? null : channel;
   }
 
+  Future<List<Map<String, dynamic>>> fetchAvailablePersonalChannels() async {
+    final response = await _api.dio.get(
+      'profile_channels_available.php',
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _map(response.data);
+    if (payload['ok'] != true || payload['channels'] is! List) {
+      throw ZenoraApiException(
+        _string(payload['error']).isEmpty
+            ? 'PERSONAL_CHANNELS_FETCH_FAILED'
+            : _string(payload['error']),
+        response.statusCode ?? 502,
+      );
+    }
+    return _list(payload['channels']).map(_map).toList(growable: false);
+  }
+
+  Future<void> updatePersonalChannel(int roomId) async {
+    if (roomId < 0) {
+      throw const ZenoraApiException('Invalid personal channel identifier.', 422);
+    }
+    final csrf = await _api.getCsrfToken();
+    final response = await _api.dio.post(
+      'profile_channel_update.php',
+      data: FormData.fromMap(<String, dynamic>{'room_id': roomId}),
+      options: Options(
+        headers: <String, String>{'X-CSRF-Token': csrf},
+        contentType: Headers.multipartFormDataContentType,
+      ),
+    );
+    final payload = _map(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        _string(payload['error']).isEmpty
+            ? 'PERSONAL_CHANNEL_UPDATE_FAILED'
+            : _string(payload['error']),
+        response.statusCode ?? 502,
+      );
+    }
+  }
+
   Future<List<Map<String, dynamic>>> fetchProfilePhotos(int userId) async {
     if (userId <= 0) return <Map<String, dynamic>>[];
     final response = await _api.dio.get(
