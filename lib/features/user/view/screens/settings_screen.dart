@@ -20,6 +20,7 @@ import 'package:telware_cross_platform/features/user/repository/user_local_repos
 import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
 import 'package:telware_cross_platform/features/user/view/widget/profile_header_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/zenora_profile_photo_viewer.dart';
+import 'package:telware_cross_platform/features/user/view/screens/zenora_profile_photo_crop_screen.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
 
@@ -41,17 +42,14 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
   Future<void> _setProfilePhoto() async {
     if (_profilePhotoUploadInProgress) return;
     try {
-      final picked = await _profilePhotoPicker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 96,
-        maxWidth: 4096,
-        maxHeight: 4096,
+      final cropped = await pickAndCropZenoraProfilePhoto(
+        context,
+        _profilePhotoPicker,
       );
-      if (picked == null || !mounted) return;
+      if (cropped == null || !mounted) return;
 
       setState(() => _profilePhotoUploadInProgress = true);
-      await ZenoraProfileRepository.instance
-          .uploadProfilePhoto(File(picked.path));
+      await ZenoraProfileRepository.instance.uploadProfilePhoto(cropped);
 
       final localUser = ref.read(userLocalRepositoryProvider).getUser();
       final userId = int.tryParse(localUser?.id ?? '') ?? 0;
