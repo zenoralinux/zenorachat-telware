@@ -155,7 +155,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fq 'distributionUrl=https://services.gradle.org/distributions/gradle-8.9-bin.zip' android/gradle/wrapper/gradle-wrapper.properties && echo 'Gradle wrapper URL validated.'
+          grep -Fq 'distributionUrl=https://services.gradle.org/distributions/gradle-8.10.2-bin.zip' android/gradle/wrapper/gradle-wrapper.properties && echo 'Gradle 8.10.2 wrapper URL validated.'
           if command -v gradle >/dev/null 2>&1; then
             gradle --version
           else
@@ -203,7 +203,7 @@ jobs:
           MAX_ATTEMPTS=5
           for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
             echo "Android arm64 release build attempt $attempt/$MAX_ATTEMPTS"
-            if flutter build apk --release --target-platform android-arm64 --split-per-abi --build-number "$BUILD_NUMBER" --verbose; then
+            if flutter build apk --no-pub --release --target-platform android-arm64 --split-per-abi --build-number "$BUILD_NUMBER"; then
               BUILD_OK=1
               break
             fi
