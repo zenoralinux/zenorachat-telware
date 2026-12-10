@@ -2602,20 +2602,54 @@ class ChattingController {
     required String name,
     required List<String> members,
     required Function(Map<String, dynamic> res) onEventComplete,
+    String visibility = 'private',
+    String chatId = '',
+    String description = '',
+    File? avatar,
   }) async {
-    Map<String, dynamic> payload = {
-      "type": type,
-      "name": name,
-      "members": members,
-    };
-    final msgEvent = CreateGroupEvent(payload,
-        controller: this,
-        msgId: '',
-        chatId: '',
-        onEventComplete: onEventComplete);
-    _eventHandler.addEvent(msgEvent);
-    getUserChats();
-    return true;
+    try {
+      final requestId = const Uuid().v4().replaceAll('-', '').toLowerCase();
+      final created = await ZenoraApiClient.instance.createRoom(
+        type: type,
+        name: name,
+        userIds: members,
+        clientRequestId: requestId,
+        visibility: visibility,
+        chatId: chatId,
+        roomBio: description,
+        avatar: avatar,
+      );
+      // rooms.php is authoritative for the local chat model. Refresh it before
+      // notifying the UI so the newly-created conversation is immediately
+      // available to chat providers and persistent storage.
+      await getUserChats();
+      final roomId = (created['id'] ?? '').toString();
+      final memberRows = <Map<String, dynamic>>[
+        {'user': (_ref.read(userProvider)?.id ?? '').toString()},
+        ...members.map((id) => <String, dynamic>{'user': id}),
+      ];
+      onEventComplete({
+        'success': true,
+        'data': {
+          '_id': roomId,
+          'name': (created['name'] ?? name).toString(),
+          'type': (created['type'] ?? type).toString(),
+          'members': memberRows,
+          'visibility': created['visibility'],
+          'chat_id': created['chat_id'],
+          'invite_token': created['invite_token'],
+          'avatar_error': created['avatar_error'],
+        },
+      });
+      return true;
+    } catch (error, stackTrace) {
+      debugPrint('Zenora room creation failed: $error\\n$stackTrace');
+      onEventComplete({
+        'success': false,
+        'error': error is ZenoraApiException ? error.message : error.toString(),
+      });
+      return false;
+    }
   }
 
   Future<bool> deleteGroup({
