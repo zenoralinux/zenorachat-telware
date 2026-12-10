@@ -42,6 +42,7 @@ on:
       - fix/zenora-profile-content-phase1-20261210
       - feat/zenora-telware-profile-backend-rebuild-20261210
       - feat/zenora-telware-profile-crop-gestures-20261210
+      - feat/zenora-telware-native-room-creation-20261211
   workflow_dispatch:
 
 permissions:

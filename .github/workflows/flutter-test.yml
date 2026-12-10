@@ -28,6 +28,7 @@ on:
       - fix/zenora-profile-content-phase1-20261210
       - feat/zenora-telware-profile-backend-rebuild-20261210
       - feat/zenora-telware-profile-crop-gestures-20261210
+      - feat/zenora-telware-native-room-creation-20261211
   pull_request:
     branches:
       - develop
@@ -87,6 +88,7 @@ jobs:
           lib/features/chat/utils/message_identity.dart
           lib/features/chat/view/screens/chat_screen.dart
           lib/core/services/zenora_api_client.dart
+          lib/features/groups/repository/zenora_room_repository.dart
           lib/features/chat/repository/chat_remote_repository.dart
           lib/features/chat/view_model/chats_view_model.dart
           lib/features/chat/view_model/chatting_controller.dart
