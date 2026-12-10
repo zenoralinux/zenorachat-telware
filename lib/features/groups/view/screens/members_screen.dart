@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
@@ -13,8 +14,6 @@ import '../../../../core/theme/palette.dart';
 import '../../../../core/theme/sizes.dart';
 import '../widget/member_tile_with_options.dart';
 import '../../../user/view/widget/settings_option_widget.dart';
-import '../../../chat/view_model/chats_view_model.dart';
-import '../../../chat/view/widget/member_tile_widget.dart';
 
 class MembersScreen extends ConsumerStatefulWidget {
   static const String route = '/members-screen';
@@ -92,15 +91,70 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
             onTap: () async {
               final roomId = int.tryParse(widget.chatModel.id ?? '') ?? 0;
               try {
-                await _roomRepository.fetchInvites(roomId);
+                final payload = await _roomRepository.fetchInvites(roomId);
+                final invites = payload['invites'] is List
+                    ? (payload['invites'] as List)
+                        .whereType<Map>()
+                        .map((item) => Map<String, dynamic>.from(item))
+                        .toList()
+                    : <Map<String, dynamic>>[];
+                final reusable = invites.firstWhere(
+                  (invite) => (invite['token'] ?? '').toString().isNotEmpty,
+                  orElse: () => <String, dynamic>{},
+                );
+
+                Map<String, dynamic> invite = reusable;
+                if (invite.isEmpty) {
+                  if (!mounted) return;
+                  final createNew = await showDialog<bool>(
+                    context: context,
+                    builder: (dialogContext) => AlertDialog(
+                      title: const Text('Create invite link?'),
+                      content: const Text(
+                        'No copyable active invite link is available. Create a new link for this room?',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext, false),
+                          child: const Text('Cancel'),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext, true),
+                          child: const Text('Create'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (createNew != true) return;
+                  final created = await _roomRepository.createInvite(
+                    roomId: roomId,
+                    label: 'Telware invite',
+                  );
+                  invite = created['invite'] is Map
+                      ? Map<String, dynamic>.from(created['invite'] as Map)
+                      : <String, dynamic>{};
+                }
+
+                final token = (invite['token'] ?? '').toString().trim();
+                if (token.isEmpty) {
+                  throw const ZenoraApiException(
+                    'The server did not return a recoverable invite token. Check the Zenora app_key configuration.',
+                    503,
+                  );
+                }
+                final base = Uri.parse(ZenoraApiClient.instance.webBaseUrl);
+                final inviteUrl = base.replace(
+                  queryParameters: <String, String>{'joinchat': token},
+                ).toString();
+                await Clipboard.setData(ClipboardData(text: inviteUrl));
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Invite links are managed by ZenoraChat.')),
+                  const SnackBar(content: Text('Invite link copied')),
                 );
               } catch (error) {
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Could not load invite links: $error')),
+                  SnackBar(content: Text('Could not create invite link: $error')),
                 );
               }
             },
