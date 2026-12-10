@@ -497,7 +497,8 @@ class Routes {
                   channelName: channelInfo['name']!,
                   privacy: channelInfo['privacy']!,
                   channelDiscription: channelInfo['channelDiscription']!,
-                  // channelImage: null,
+                  channelImage: channelInfo['channelImage'] as File?,
+                  chatId: (channelInfo['chatId'] ?? '').toString(),
                 ),
               );
             },
