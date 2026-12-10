@@ -100,7 +100,7 @@ class AuthRemoteRepository {
     return null;
   }
 
-  UserModel _userFromZenora(Map<String, dynamic> data) {
+  Future<UserModel> _userFromZenora(Map<String, dynamic> data) async {
     final client = ZenoraApiClient.instance;
     final id = (data['id'] ?? '').toString();
     final username = (data['username'] ?? '').toString();
@@ -108,11 +108,10 @@ class AuthRemoteRepository {
     final rawAvatar = (data['avatar_path'] ?? '').toString();
     final photo = rawAvatar.isEmpty
         ? null
-        : client.resolvePublicUrl(
-            rawAvatar.startsWith('/') || rawAvatar.startsWith('api/')
-                ? rawAvatar
-                : 'uploads/$rawAvatar',
-          );
+        : client.avatarThumbnailUrl(rawAvatar);
+    final photoBytes = rawAvatar.isEmpty
+        ? null
+        : await client.downloadAvatarBytes(rawAvatar);
     final role = (data['role'] ?? 'user').toString();
 
     return UserModel(
@@ -122,7 +121,8 @@ class AuthRemoteRepository {
       screenLastName: '',
       email: '',
       photo: photo,
-      status: role,
+      photoBytes: photoBytes,
+      status: 'online',
       bio: (data['bio'] ?? '').toString(),
       maxFileSize: 0,
       automaticDownloadEnable: false,
@@ -145,7 +145,7 @@ class AuthRemoteRepository {
       if (me is! Map) {
         return Left(AppError('ZenoraChat did not return the account profile.', code: 502));
       }
-      final user = _userFromZenora(Map<String, dynamic>.from(me));
+      final user = await _userFromZenora(Map<String, dynamic>.from(me));
       return Right(user);
     } on ZenoraApiException catch (error) {
       if (error.statusCode == 401) {
@@ -189,7 +189,7 @@ class AuthRemoteRepository {
       }
 
       return Right(AuthResponseModel(
-        user: _userFromZenora(Map<String, dynamic>.from(me)),
+        user: await _userFromZenora(Map<String, dynamic>.from(me)),
         token: token,
       ));
     } on ZenoraApiException catch (error) {
