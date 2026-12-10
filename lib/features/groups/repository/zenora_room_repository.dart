@@ -247,6 +247,22 @@ class ZenoraRoomRepository {
       'can_manage_admins',
       'can_invite_users',
     ];
+    // The existing Telware menu exposes a single "Promote to admin" action,
+    // not a granular rights editor. Grant the standard operational rights
+    // while keeping the ability to appoint other admins owner-controlled.
+    const standardPermissions = <String, dynamic>{
+      'can_ban': true,
+      'can_mute': true,
+      'can_delete_messages': true,
+      'can_pin_messages': true,
+      'can_post_messages': true,
+      'can_edit_messages': true,
+      'can_manage_admins': false,
+      'can_invite_users': true,
+    };
+    final effectivePermissions = permissions.isEmpty
+        ? standardPermissions
+        : permissions;
     return _post(
       'room_admins_update.php',
       <String, dynamic>{
@@ -255,7 +271,11 @@ class ZenoraRoomRepository {
         'action': 'add',
         'title': title,
         for (final key in keys)
-          key: permissions[key] == true || permissions[key] == 1 || permissions[key] == '1' ? 1 : 0,
+          key: effectivePermissions[key] == true ||
+                  effectivePermissions[key] == 1 ||
+                  effectivePermissions[key] == '1'
+              ? 1
+              : 0,
       },
     );
   }
