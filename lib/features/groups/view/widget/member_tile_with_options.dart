@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
-import '../repository/zenora_room_repository.dart';
+import '../../repository/zenora_room_repository.dart';
 import 'package:telware_cross_platform/core/view/widget/profile_avatar_widget.dart';
 import 'dart:typed_data';
 
