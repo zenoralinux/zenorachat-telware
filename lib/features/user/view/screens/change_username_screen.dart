@@ -33,7 +33,7 @@ class _ChangeUsernameScreen extends ConsumerState<ChangeUsernameScreen> with Sin
   void initState() {
     super.initState();
     _user = ref.read(userLocalRepositoryProvider).getUser()!;
-    _usernameController.text = _user.publicUsername;
+    _usernameController.text = _user.publicUsername ?? '';
     _usernameController.addListener(_checkForChanges);
   }
 
@@ -48,7 +48,7 @@ class _ChangeUsernameScreen extends ConsumerState<ChangeUsernameScreen> with Sin
   Future<void> _checkForChanges() async {
     String newUsername = _usernameController.text;
 
-    bool hasChanged = newUsername != _user.publicUsername;
+    bool hasChanged = newUsername != (_user.publicUsername ?? '');
 
 
     _showSaveButton = hasChanged;
