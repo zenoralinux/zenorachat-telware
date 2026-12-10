@@ -109,7 +109,7 @@ class ZenoraProfileRepository {
     final resolvedName = displayName.isNotEmpty
         ? displayName
         : (username.isNotEmpty ? username : 'ZenoraChat user');
-    final nameParts = resolvedName.trim().split(RegExp(r'\\s+'));
+    final nameParts = resolvedName.trim().split(RegExp(r'\s+'));
     final profileFirstName = nameParts.isEmpty ? resolvedName : nameParts.first;
     final profileLastName = nameParts.length > 1 ? nameParts.skip(1).join(' ') : '';
     final avatarPath = _string(
