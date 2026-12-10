@@ -160,10 +160,6 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen> with SingleTic
     if (_firstNameController.text.isEmpty) {
       return _shakeAndVibrate(Keys.profileInfoFirstNameShakeKey);
     }
-    if (_secondNameController.text.isEmpty) {
-      return _shakeAndVibrate(Keys.profileInfoLastNameShakeKey);
-    }
-
     final userViewModel = ref.read(userViewModelProvider.notifier);
     final saved = await userViewModel.updateUserInfo(
       _firstNameController.text.trim(),
