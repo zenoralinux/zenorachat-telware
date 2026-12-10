@@ -54,7 +54,7 @@ class UserModel {
   // Public profile handle (user_profiles.chat_id); username remains the
   // private account identity from users.username.
   @HiveField(20)
-  final String publicUsername;
+  final String? publicUsername;
 
   UserModel({
     required this.username,
@@ -77,7 +77,7 @@ class UserModel {
     this.blockedUsers,
     this.isAdmin = false,
     this.accountStatus,
-    this.publicUsername = '',
+    this.publicUsername,
   });
 
   _setPhotoBytes() async {
