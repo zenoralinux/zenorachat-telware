@@ -63,7 +63,8 @@ class _ChannelSettingScreenState extends State<ChannelSettingScreen> {
                 'name': widget.channelName,
                 'privacy': _channelType,
                 'channelDiscription': widget.channelDescription,
-                'channelImage': null,
+                'channelImage': widget.channelImage,
+                'chatId': _controller.text.trim().replaceFirst('t.me/', ''),
               });
             },
           ),
