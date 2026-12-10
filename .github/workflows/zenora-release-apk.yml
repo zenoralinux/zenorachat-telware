@@ -40,6 +40,7 @@ on:
       - feat/zenora-telware-profile-api-photo-viewer-20261210
       - feat/zenora-telware-profile-media-music-members-20261210
       - fix/zenora-profile-content-phase1-20261210
+      - feat/zenora-profile-room-backend-migration-20261210
   workflow_dispatch:
 
 permissions:
