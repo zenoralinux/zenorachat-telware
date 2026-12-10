@@ -126,7 +126,8 @@ class UserModel {
           photoBytes == other.photoBytes &&
           id == other.id &&
           blockedUsers == other.blockedUsers &&
-          isAdmin == other.isAdmin);
+          isAdmin == other.isAdmin &&
+          publicUsername == other.publicUsername);
 
   @override
   int get hashCode =>
