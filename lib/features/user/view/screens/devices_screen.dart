@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/routes/routes.dart';
 import '../../../../core/theme/dimensions.dart';
 import '../../../../core/theme/palette.dart';
 import '../../../../core/view/widget/lottie_viewer.dart';
+import '../../../auth/view_model/auth_view_model.dart';
 import '../../view_model/devices_view_model.dart';
+import '../../model/model.dart';
 import '../widget/section_title_widget.dart';
 import '../widget/toolbar_widget.dart';
 
@@ -13,22 +18,164 @@ class DevicesScreen extends ConsumerWidget {
 
   const DevicesScreen({super.key});
 
+  Future<void> _handleOptionTap(
+    BuildContext context,
+    WidgetRef ref,
+    SessionOption option,
+  ) async {
+    final action = option.action;
+    if (action == 'terminate_other_sessions') {
+      _confirm(
+        context,
+        title: 'Terminate other sessions',
+        body:
+            'All other devices will be signed out. This device will remain connected.',
+        confirmationText: 'Terminate',
+        onConfirmed: () async {
+          await ref.read(devicesViewModelProvider.notifier)
+              .revokeOtherSessions();
+          if (context.mounted) _showNotice(context, 'Other sessions terminated');
+        },
+      );
+      return;
+    }
+
+    if (action == 'terminate_all_sessions') {
+      _confirm(
+        context,
+        title: 'Terminate all sessions',
+        body:
+            'All devices, including this device, will be signed out of your ZenoraChat account.',
+        confirmationText: 'Terminate all',
+        onConfirmed: () async {
+          final completed =
+              await ref.read(authViewModelProvider.notifier)
+                  .terminateAllSessions();
+          if (!completed) {
+            throw Exception('The server could not terminate every session.');
+          }
+          if (context.mounted) context.go(Routes.logIn);
+        },
+      );
+      return;
+    }
+
+    if (option.isCurrent) {
+      _confirm(
+        context,
+        title: 'Log out from this device',
+        body: 'This device will be signed out of your ZenoraChat account.',
+        confirmationText: 'Log out',
+        onConfirmed: () async {
+          await ref.read(authViewModelProvider.notifier).logOut();
+          if (context.mounted) context.go(Routes.logIn);
+        },
+      );
+      return;
+    }
+
+    final sessionId = option.sessionId;
+    if (sessionId == null || sessionId <= 0) return;
+    _confirm(
+      context,
+      title: 'Terminate session',
+      body: 'This device will no longer have access to your ZenoraChat account.',
+      confirmationText: 'Terminate',
+      onConfirmed: () async {
+        await ref.read(devicesViewModelProvider.notifier)
+            .revokeSession(sessionId);
+        if (context.mounted) _showNotice(context, 'Session terminated');
+      },
+    );
+  }
+
+  void _confirm(
+    BuildContext context, {
+    required String title,
+    required String body,
+    required String confirmationText,
+    required Future<void> Function() onConfirmed,
+  }) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertTerminateSessionConformation(
+        title: title,
+        body: body,
+        conformationText: confirmationText,
+        functionOnConfirmed: () async {
+          try {
+            await onConfirmed();
+          } catch (error) {
+            if (context.mounted) {
+              _showNotice(context, 'Operation failed: $error', isError: true);
+            }
+          }
+        },
+      ),
+    );
+  }
+
+  static void _showNotice(
+    BuildContext context,
+    String message, {
+    bool isError = false,
+  }) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Colors.red.shade700 : null,
+      ),
+    );
+  }
+
+  String _formatDate(String value) {
+    final raw = value.trim();
+    if (raw.isEmpty) return '';
+    final parsed = DateTime.tryParse(raw.replaceFirst(' ', 'T'));
+    if (parsed == null) return raw;
+    final local = parsed.toLocal();
+    final two = (int number) => number.toString().padLeft(2, '0');
+    return '\${local.year}-\${two(local.month)}-\${two(local.day)} '
+        '\${two(local.hour)}:\${two(local.minute)}';
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sessionsAsync = ref.watch(devicesViewModelProvider);
 
-    if (sessionsAsync.isLoading) {
-      ref.read(devicesViewModelProvider.notifier).fetchSessions(context);
-    }
-
     return Scaffold(
-      appBar: const ToolbarWidget(title: "Devices"),
+      appBar: const ToolbarWidget(title: 'Devices'),
       body: sessionsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => Center(child: Text('Error: $error')),
+        error: (error, stack) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.error_outline, size: 36),
+                const SizedBox(height: 12),
+                const Text('Could not load active sessions.'),
+                const SizedBox(height: 8),
+                Text(
+                  error.toString(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Palette.accentText),
+                ),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: () => ref
+                      .read(devicesViewModelProvider.notifier)
+                      .fetchSessions(),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+        ),
         data: (sessions) {
           if (sessions.isEmpty) {
-            return const Center(child: Text('No sessions available'));
+            return const Center(child: Text('No active sessions available'));
           }
 
           return SingleChildScrollView(
@@ -43,7 +190,10 @@ class DevicesScreen extends ConsumerWidget {
                         width: 125,
                         height: 125,
                       ),
-                      Text('Track the current sessions of your account',style: TextStyle(color: Colors.white),),
+                      Text(
+                        'Track the current sessions of your account',
+                        style: TextStyle(color: Colors.white),
+                      ),
                       SizedBox(
                         height: Dimensions.sectionGaps,
                         width: double.infinity,
@@ -51,61 +201,70 @@ class DevicesScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 10,),
+                const SizedBox(height: 10),
                 ...sessions.asMap().entries.map((entry) {
-                  int sectionIndex = entry.key;
+                  final sectionIndex = entry.key;
                   final section = entry.value;
-                  final title = section.title;
-                  final options = section.options;
-                  final trailing = section.trailing;
-
                   return Column(
-                    key: Key("section_$sectionIndex"),
+                    key: Key('section_$sectionIndex'),
                     children: [
                       Container(
                         color: Palette.secondary,
                         child: Column(
                           children: [
                             SectionTitleWidget(
-                              title: title,
-                              key: Key("section_title_$sectionIndex"),
+                              title: section.title,
+                              key: Key('section_title_$sectionIndex'),
                             ),
                             Column(
-                              children: List.generate(options.length, (index) {
-                                final option = options[index];
-                                return SessionTile(
-                                  key: Key(
-                                      "session_tile_${sectionIndex}_$index"),
-                                  icon: option.icon,
-                                  text: option.phoneName,
-                                  telegramPlatform: option.telegramVersion,
-                                  location: option.location,
-                                  color: option.color ?? Palette.primaryText,
-                                  iconColor: option.color ?? Palette.accentText,
-                                  showDivider: index != options.length - 1,
-                                  showContainer: option.color == null,
-                                  onTap: option.onTap ?? () {},
-                                );
-                              }),
+                              children: List.generate(
+                                section.options.length,
+                                (index) {
+                                  final option = section.options[index];
+                                  return SessionTile(
+                                    key: Key(
+                                      'session_tile_\${sectionIndex}_$index',
+                                    ),
+                                    icon: option.icon,
+                                    text: option.phoneName,
+                                    telegramPlatform: option.telegramVersion,
+                                    location: option.location,
+                                    ipAddress: option.ipAddress,
+                                    createdAt: _formatDate(option.createdAt),
+                                    lastActiveAt:
+                                        _formatDate(option.lastActiveAt),
+                                    isCurrent: option.isCurrent,
+                                    color: option.color ?? Palette.primaryText,
+                                    iconColor:
+                                        option.color ?? Palette.accentText,
+                                    showDivider:
+                                        index != section.options.length - 1,
+                                    showContainer: option.color == null,
+                                    onTap: () =>
+                                        _handleOptionTap(context, ref, option),
+                                  );
+                                },
+                              ),
                             ),
                             const SizedBox(height: Dimensions.sectionGaps),
                           ],
                         ),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(11, 16, 11, 7),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            trailing,
-                            key: Key("section_trailing_$sectionIndex"),
-                            style: const TextStyle(
-                              fontSize: 14,
-                              color: Palette.accentText,
+                      if (section.trailing.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(11, 16, 11, 7),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              section.trailing,
+                              key: Key('section_trailing_$sectionIndex'),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: Palette.accentText,
+                              ),
                             ),
                           ),
                         ),
-                      ),
                     ],
                   );
                 }),
@@ -122,7 +281,8 @@ class AlertTerminateSessionConformation extends StatelessWidget {
   final String body;
   final String title;
   final String conformationText;
-  final Function functionOnConfirmed;
+  final Future<void> Function() functionOnConfirmed;
+
   const AlertTerminateSessionConformation({
     super.key,
     required this.body,
@@ -139,15 +299,13 @@ class AlertTerminateSessionConformation extends StatelessWidget {
       content: Text(body),
       actions: <Widget>[
         TextButton(
-          onPressed: () {
-            Navigator.of(context).pop();
-          },
+          onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
         ),
         TextButton(
-          onPressed: () {
-            functionOnConfirmed;
+          onPressed: () async {
             Navigator.of(context).pop();
+            await functionOnConfirmed();
           },
           child: Text(
             conformationText,
@@ -173,7 +331,7 @@ class LeadingIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color backgroundColor =
+    final backgroundColor =
         (icon == FontAwesomeIcons.android || icon == FontAwesomeIcons.apple)
             ? Colors.green
             : Colors.pinkAccent;
@@ -187,19 +345,11 @@ class LeadingIcon extends StatelessWidget {
               borderRadius: BorderRadius.circular(30),
             ),
             child: Center(
-              child: FaIcon(
-                icon,
-                color: Colors.white,
-                size: 30,
-              ),
+              child: FaIcon(icon, color: Colors.white, size: 30),
             ),
           )
         : Center(
-            child: FaIcon(
-              icon,
-              color: Colors.red,
-              size: 30,
-            ),
+            child: FaIcon(icon, color: Colors.red, size: 30),
           );
   }
 }
@@ -209,6 +359,10 @@ class SessionTile extends StatelessWidget {
   final String text;
   final String telegramPlatform;
   final String location;
+  final String ipAddress;
+  final String createdAt;
+  final String lastActiveAt;
+  final bool isCurrent;
   final double fontSize;
   final Color iconColor;
   final Color color;
@@ -220,8 +374,12 @@ class SessionTile extends StatelessWidget {
     super.key,
     this.icon,
     required this.text,
-    this.telegramPlatform = "",
-    this.location = "",
+    this.telegramPlatform = '',
+    this.location = '',
+    this.ipAddress = '',
+    this.createdAt = '',
+    this.lastActiveAt = '',
+    this.isCurrent = false,
     this.fontSize = 14,
     this.color = Palette.primaryText,
     this.iconColor = Palette.accentText,
@@ -230,65 +388,109 @@ class SessionTile extends StatelessWidget {
     required this.onTap,
   });
 
-  static void _defaultOnTap() {}
-
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-        child: Row(
-          children: [
-            LeadingIcon(icon: icon!, showContainer: showContainer),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                children: [
-                  ListTile(
-                    title: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Row(
+        children: [
+          LeadingIcon(
+            icon: icon!,
+            iconColor: iconColor,
+            showContainer: showContainer,
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              children: [
+                ListTile(
+                  title: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              text,
+                              style: TextStyle(
+                                color: color,
+                                fontSize: fontSize,
+                                fontWeight: FontWeight.normal,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
+                          ),
+                          if (isCurrent)
+                            const Text(
+                              'THIS DEVICE',
+                              style: TextStyle(
+                                color: Palette.primary,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (telegramPlatform.isNotEmpty)
                         Text(
-                          text,
+                          telegramPlatform,
                           style: TextStyle(
-                            color: color,
-                            fontSize: fontSize,
-                            fontWeight: FontWeight.normal,
+                            color: Colors.white,
+                            fontSize: fontSize * 0.8,
                           ),
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
                         ),
-                        if (telegramPlatform.isNotEmpty)
-                          Text(
-                            telegramPlatform,
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: fontSize * 0.8,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
+                      if (ipAddress.isNotEmpty)
+                        Text(
+                          'IP: $ipAddress',
+                          style: TextStyle(
+                            color: Palette.accentText,
+                            fontSize: fontSize * 0.8,
                           ),
-                        if (location.isNotEmpty)
-                          Text(
-                            location,
-                            style: TextStyle(
-                              color: Palette.accentText,
-                              fontSize: fontSize * 0.8,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
+                      if (createdAt.isNotEmpty)
+                        Text(
+                          'First login: $createdAt',
+                          style: TextStyle(
+                            color: Palette.accentText,
+                            fontSize: fontSize * 0.8,
                           ),
-                      ],
-                    ),
-                    onTap: () {},
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
+                      if (lastActiveAt.isNotEmpty)
+                        Text(
+                          'Last active: $lastActiveAt',
+                          style: TextStyle(
+                            color: Palette.accentText,
+                            fontSize: fontSize * 0.8,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
+                      if (location.isNotEmpty)
+                        Text(
+                          location,
+                          style: TextStyle(
+                            color: Palette.accentText,
+                            fontSize: fontSize * 0.8,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
+                    ],
                   ),
-                  if (showDivider) const Divider(),
-                ],
-              ),
+                  onTap: onTap,
+                ),
+                if (showDivider) const Divider(),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
