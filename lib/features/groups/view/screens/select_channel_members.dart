@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/models/chat_model.dart';
 import '../../../../core/models/message_model.dart';
 import '../../../../core/models/user_model.dart';
+import '../../../../core/utils/presence_status_label.dart';
 import '../../../../core/theme/palette.dart';
 import '../../../../core/theme/sizes.dart';
 import '../../../auth/view/widget/auth_floating_action_button.dart';
@@ -253,7 +254,10 @@ class _SelectChannelMembersState extends ConsumerState<SelectChannelMembers> {
         return MemberTileWidget(
           text: [user.screenFirstName, user.screenLastName]
               .where((part) => part.trim().isNotEmpty).join(' '),
-          subtext: user.status,
+          subtext: presenceStatusLabel(
+            isOnline: user.status.toLowerCase() == 'online',
+            lastSeenAt: user.lastSeenAt,
+          ),
           imagePath: user.photo,
           isOnline: user.status.toLowerCase() == 'online',
           onTap: () => _toggleSelectUser(user),

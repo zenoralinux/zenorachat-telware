@@ -7,6 +7,7 @@ import 'package:telware_cross_platform/core/models/app_error.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
+import 'package:telware_cross_platform/core/utils/presence_status_label.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
@@ -103,6 +104,7 @@ class HomeRemoteRepository {
           ? null
           : _api.avatarThumbnailUrl(row['avatar_path']),
       status: isOnline ? 'online' : 'offline',
+      lastSeenAt: parseLastSeenAt(row['last_seen_unix'], value: row['last_seen_at']),
       accountStatus: _string(row['account_status'], 'active'),
       bio: _string(row['bio']),
       maxFileSize: 0,

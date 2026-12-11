@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:hive/hive.dart';
 import 'package:telware_cross_platform/features/stories/utils/utils_functions.dart';
+import 'package:telware_cross_platform/core/utils/presence_status_label.dart';
 
 import '../constants/server_constants.dart';
 
@@ -55,6 +56,8 @@ class UserModel {
   // private account identity from users.username.
   @HiveField(20)
   final String? publicUsername;
+  @HiveField(21)
+  final DateTime? lastSeenAt;
 
   UserModel({
     required this.username,
@@ -78,6 +81,7 @@ class UserModel {
     this.isAdmin = false,
     this.accountStatus,
     this.publicUsername,
+    this.lastSeenAt,
   });
 
   _setPhotoBytes() async {
@@ -127,7 +131,8 @@ class UserModel {
           id == other.id &&
           blockedUsers == other.blockedUsers &&
           isAdmin == other.isAdmin &&
-          publicUsername == other.publicUsername);
+          publicUsername == other.publicUsername &&
+          lastSeenAt == other.lastSeenAt);
 
   @override
   int get hashCode =>
@@ -149,11 +154,12 @@ class UserModel {
       phone.hashCode ^
       id.hashCode ^
       isAdmin.hashCode ^
-      publicUsername.hashCode;
+      publicUsername.hashCode ^
+      lastSeenAt.hashCode;
 
   @override
   String toString() {
-    return 'UserModel{ username: $username, accountStatus: $accountStatus , publicUsername: $publicUsername , isAdmin: $isAdmin , screenFirstName: $screenFirstName, screenLastName: $screenLastName, email: $email, photo: $photo, status: $status, bio: $bio, maxFileSize: $maxFileSize, automaticDownloadEnable: $automaticDownloadEnable, lastSeenPrivacy: $lastSeenPrivacy, readReceiptsEnablePrivacy: $readReceiptsEnablePrivacy, storiesPrivacy: $storiesPrivacy, picturePrivacy: $picturePrivacy, invitePermissionsPrivacy: $invitePermissionsPrivacy, phone: $phone, photoBytes: $photoBytes, id: $id, blockedUsers: $blockedUsers,}';
+    return 'UserModel{ username: $username, accountStatus: $accountStatus , publicUsername: $publicUsername , lastSeenAt: $lastSeenAt , isAdmin: $isAdmin , screenFirstName: $screenFirstName, screenLastName: $screenLastName, email: $email, photo: $photo, status: $status, bio: $bio, maxFileSize: $maxFileSize, automaticDownloadEnable: $automaticDownloadEnable, lastSeenPrivacy: $lastSeenPrivacy, readReceiptsEnablePrivacy: $readReceiptsEnablePrivacy, storiesPrivacy: $storiesPrivacy, picturePrivacy: $picturePrivacy, invitePermissionsPrivacy: $invitePermissionsPrivacy, phone: $phone, photoBytes: $photoBytes, id: $id, blockedUsers: $blockedUsers,}';
   }
 
   UserModel copyWith({
@@ -178,6 +184,7 @@ class UserModel {
     List<UserModel>? blockedUsers,
     bool? isAdmin,
     String? publicUsername,
+    DateTime? lastSeenAt,
   }) {
     return UserModel(
       username: username ?? this.username,
@@ -188,6 +195,7 @@ class UserModel {
       status: status ?? this.status,
       accountStatus: accountStatus ?? this.accountStatus,
       publicUsername: publicUsername ?? this.publicUsername,
+      lastSeenAt: lastSeenAt ?? this.lastSeenAt,
       bio: bio ?? this.bio,
       maxFileSize: maxFileSize ?? this.maxFileSize,
       automaticDownloadEnable:
@@ -217,6 +225,7 @@ class UserModel {
       'status': status,
       'accountStatus': accountStatus,
       'publicUsername': publicUsername,
+      'lastSeenAt': lastSeenAt?.toIso8601String(),
       'bio': bio,
       'maxFileSize': maxFileSize,
       'automaticDownloadEnable': automaticDownloadEnable,
@@ -261,6 +270,10 @@ class UserModel {
       id: map['id'] as String,
       isAdmin: map['isAdmin'] ?? false,
       publicUsername: (map['publicUsername'] ?? map['chat_id'] ?? '').toString(),
+      lastSeenAt: parseLastSeenAt(
+        map['lastSeenUnix'] ?? map['last_seen_unix'],
+        value: map['lastSeenAt'] ?? map['last_seen_at'],
+      ),
     );
     await user._setPhotoBytes();
     return user;

@@ -45,6 +45,7 @@ on:
       - feat/zenora-telware-native-room-creation-20261211
       - fix/zenora-room-creation-polish-20261211
       - fix/zenora-room-members-avatar-presence-nav-20261211
+      - fix/zenora-room-members-last-seen-navigation-20261211
   workflow_dispatch:
 
 permissions:

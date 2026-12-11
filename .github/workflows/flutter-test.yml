@@ -31,6 +31,7 @@ on:
       - feat/zenora-telware-native-room-creation-20261211
       - fix/zenora-room-creation-polish-20261211
       - fix/zenora-room-members-avatar-presence-nav-20261211
+      - fix/zenora-room-members-last-seen-navigation-20261211
   pull_request:
     branches:
       - develop
@@ -128,6 +129,7 @@ jobs:
           lib/features/user/view/widget/profile_header_widget.dart
           lib/features/user/view/screens/user_profile_screen.dart
           lib/core/models/user_model.dart
+          lib/core/utils/presence_status_label.dart
           lib/core/services/zenora_api_client.dart
           lib/features/auth/repository/auth_remote_repository.dart
           lib/features/user/repository/zenora_profile_repository.dart

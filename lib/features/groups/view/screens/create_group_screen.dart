@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
+import 'package:telware_cross_platform/core/utils/presence_status_label.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/features/auth/view/widget/auth_floating_action_button.dart';
@@ -220,7 +221,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
         final isOnline = user.status.toLowerCase() == 'online';
         return MemberTileWidget(
           text: displayName.isNotEmpty ? displayName : user.username,
-          subtext: isOnline ? 'online' : 'offline',
+          subtext: presenceStatusLabel(isOnline: isOnline, lastSeenAt: user.lastSeenAt),
           imagePath: user.photo,
           isOnline: isOnline,
           onTap: () => _toggleSelectUser(user),

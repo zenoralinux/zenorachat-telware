@@ -29,7 +29,7 @@ import '../../../user/view/screens/zenora_profile_photo_crop_screen.dart';
 import '../widget/emoji_only_picker_widget.dart';
 
 class GroupCreationDetails extends ConsumerStatefulWidget {
-  static const String route = 'group-creation-details';
+  static const String route = '/group-creation-details';
   final List<UserModel> members;
   const GroupCreationDetails({super.key, required this.members});
 

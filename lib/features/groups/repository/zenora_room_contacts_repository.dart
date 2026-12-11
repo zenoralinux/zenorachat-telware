@@ -1,4 +1,5 @@
 import 'package:telware_cross_platform/core/models/user_model.dart';
+import 'package:telware_cross_platform/core/utils/presence_status_label.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 
 class ZenoraRoomContactsPage {
@@ -61,6 +62,7 @@ class ZenoraRoomContactsRepository {
       email: '',
       photo: photo.isEmpty ? null : photo,
       status: _bool(row['is_online']) ? 'online' : 'offline',
+      lastSeenAt: parseLastSeenAt(row['last_seen_unix'], value: row['last_seen_at']),
       accountStatus: 'active',
       bio: '',
       maxFileSize: 0,
