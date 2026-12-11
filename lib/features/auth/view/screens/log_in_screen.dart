@@ -165,7 +165,7 @@ class _LogInScreenState extends ConsumerState<LogInScreen> {
                           width: 250.0,
                         ),
                         ShakeMyAuthInput(
-                          name: 'Email',
+                          name: 'Username',
                           formKey: Keys.logInEmailKey,
                           shakeKey: Keys.logInemailShakeKey,
                           isFocused: isEmailFocused,

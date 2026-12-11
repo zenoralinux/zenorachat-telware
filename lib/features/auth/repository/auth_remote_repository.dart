@@ -210,9 +210,33 @@ class AuthRemoteRepository {
       final code = error.response?.statusCode;
       final data = error.response?.data;
       final errorCode = data is Map ? (data['error'] ?? '').toString() : '';
-      final message = errorCode == 'INVALID_CREDENTIALS'
-          ? 'Invalid username or password.'
-          : 'Could not sign in to ZenoraChat. Check your connection and try again.';
+      // Keep diagnostics useful without ever logging passwords, cookies or
+      // request bodies. The old generic toast hid 404/419/500 root causes.
+      debugPrint(
+        '[Zenora login] HTTP failure: '
+        'type=${error.type.name}, status=${code ?? 'no-response'}, '
+        'endpoint=${error.requestOptions.uri}, '
+        'apiError=${errorCode.isEmpty ? 'none' : errorCode}, '
+        'message=${error.message ?? 'none'}',
+      );
+
+      final message = switch (errorCode) {
+        'INVALID_CREDENTIALS' =>
+          'Invalid ZenoraChat username or password.',
+        'CREDENTIALS_REQUIRED' => 'Enter your ZenoraChat username and password.',
+        'CSRF_INVALID' =>
+          'The secure login session expired. Please try signing in again.',
+        'METHOD_NOT_ALLOWED' =>
+          'The ZenoraChat login endpoint is not configured correctly.',
+        'SESSION_CREATION_FAILED' =>
+          'ZenoraChat could not create your login session. Please try again.',
+        _ when code == 404 =>
+          'ZenoraChat login API was not found. The server API path needs to be checked.',
+        _ when code != null && code >= 500 =>
+          'ZenoraChat server error (HTTP $code). Please try again later.',
+        _ =>
+          'Could not reach the ZenoraChat login service. Check the API address and your connection.',
+      };
       return Left(AppError(message, code: code));
     } catch (error) {
       debugPrint('Zenora login error: $error');
