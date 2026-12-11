@@ -113,7 +113,12 @@ class _BlockedUsersScreenState extends ConsumerState<BlockedUsersScreen> {
         'color': Palette.primary,
         'fontSize': 15.5,
         'text': 'Block user',
-        'routes': '/block-user',
+        'onTap': () async {
+          await context.push(Routes.blockUser);
+          if (mounted) {
+            await ref.read(blockedUsersViewModelProvider.notifier).load();
+          }
+        },
       },
     ];
     final options = _options(users);

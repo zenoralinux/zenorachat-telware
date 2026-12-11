@@ -13,7 +13,8 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/user/view/widget/user_chats.dart';
 import 'package:flexible_scrollbar/flexible_scrollbar.dart';
 import 'package:telware_cross_platform/features/auth/view/widget/confirmation_dialog.dart';
-import 'package:telware_cross_platform/features/user/repository/zenora_security_repository.dart';
+import 'package:telware_cross_platform/features/user/view_model/user_state.dart';
+import 'package:telware_cross_platform/features/user/view_model/user_view_model.dart';
 
 class BlockUserScreen extends ConsumerStatefulWidget {
   static const String route = '/block-user';
@@ -61,7 +62,11 @@ class _BlockUserScreen extends ConsumerState<BlockUserScreen>
           return;
         }
         try {
-          await ZenoraSecurityRepository.instance.setUserBlocked(userId: targetId, blocked: true);
+          await ref.read(userViewModelProvider.notifier).blockUser(userId: targetId.toString());
+          final blockState = ref.read(userViewModelProvider);
+          if (blockState.type == UserStateType.fail) {
+            throw Exception(blockState.message ?? 'BLOCK_FAILED');
+          }
           if (!mounted) return;
           context.pop();
           context.pop();
