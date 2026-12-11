@@ -35,12 +35,14 @@ import '../../view_model/user_view_model.dart';
 class UserProfileScreen extends ConsumerStatefulWidget {
   static const String route = '/user-profile';
   final String? userId;
+  final UserModel? initialUser;
   final int? roomId;
   final int? presenceRoomId;
 
   const UserProfileScreen({
     super.key,
     this.userId,
+    this.initialUser,
     this.roomId,
     this.presenceRoomId,
   });
@@ -68,13 +70,15 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
   void initState() {
     super.initState();
     final localUser = ref.read(userLocalRepositoryProvider).getUser()!;
-    _isCurrentUser = widget.userId == null || widget.userId == localUser.id;
+    final targetUserId = widget.userId ?? widget.initialUser?.id;
+    _isCurrentUser = targetUserId == null || targetUserId == localUser.id;
     _tabController = TabController(length: _isCurrentUser ? 2 : 6, vsync: this);
     _tabController.addListener(_handleProfileTabChanged);
     _user = _isCurrentUser
         ? localUser
-        : ref.read(chatsViewModelProvider.notifier)
-            .getOtherUsers()[widget.userId];
+        : widget.initialUser ??
+            ref.read(chatsViewModelProvider.notifier)
+                .getOtherUsers()[targetUserId];
     _roomId = widget.roomId ?? 0;
     _presenceRoomId = widget.presenceRoomId ?? 0;
 
@@ -98,7 +102,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
   }
 
   int _profileUserId() {
-    return int.tryParse(widget.userId ?? _user?.id ?? '') ?? 0;
+    return int.tryParse(widget.userId ?? widget.initialUser?.id ?? _user?.id ?? '') ?? 0;
   }
 
   void _resolvePrivateRoom(UserModel profile) {
