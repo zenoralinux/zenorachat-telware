@@ -150,12 +150,12 @@ class ZenoraProfileUpdateDiagnostics {
       RegExp(r'Bearer\s+[^\s,;]+', caseSensitive: false),
       'Bearer [REDACTED]',
     );
-    safe = safe.replaceAll(
+    safe = safe.replaceAllMapped(
       RegExp(
         r'((?:csrf(?:[_-]?token)?|access[_-]?token|refresh[_-]?token|password|authorization|cookie|session[_-]?id|secret)\s*[:=]\s*)(?:Bearer\s+)?[^\s&,;]+',
         caseSensitive: false,
       ),
-      r'$1[REDACTED]',
+      (match) => '${match.group(1) ?? ''}[REDACTED]',
     );
     if (safe.length > maxLength) {
       safe = '${safe.substring(0, maxLength)}… [truncated]';
