@@ -105,14 +105,21 @@ class ZenoraProfileRepository {
 
     if (row.isEmpty) return null;
     final username = _string(row['username']).trim();
+    final hasProfileName =
+        row.containsKey('display_name') || row.containsKey('screenFirstName');
     final displayName = _string(
-      row['display_name'] ?? row['screenFirstName'] ?? username,
+      row['display_name'] ?? row['screenFirstName'] ?? '',
     ).trim();
-    final resolvedName = displayName.isNotEmpty
+    // An explicitly empty Zenora display_name is intentional and must remain
+    // empty in the editor; username is only a fallback when the API omits the
+    // profile-name field entirely.
+    final resolvedName = hasProfileName
         ? displayName
         : (username.isNotEmpty ? username : 'ZenoraChat user');
-    final nameParts = resolvedName.trim().split(RegExp(r'\s+'));
-    final firstName = nameParts.isEmpty ? resolvedName : nameParts.first;
+    final nameParts = resolvedName.isEmpty
+        ? <String>[]
+        : resolvedName.split(RegExp(r'\s+'));
+    final firstName = nameParts.isEmpty ? '' : nameParts.first;
     final lastName = nameParts.length > 1 ? nameParts.skip(1).join(' ') : '';
     final avatarPath = _string(
       row['avatar_path'] ?? row['avatar_url'] ?? row['photo'],
