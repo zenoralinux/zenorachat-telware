@@ -13,6 +13,7 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/user/view/widget/user_chats.dart';
 import 'package:flexible_scrollbar/flexible_scrollbar.dart';
 import 'package:telware_cross_platform/features/auth/view/widget/confirmation_dialog.dart';
+import 'package:telware_cross_platform/features/user/repository/zenora_security_repository.dart';
 import 'package:telware_cross_platform/features/user/view_model/user_state.dart';
 import 'package:telware_cross_platform/features/user/view_model/user_view_model.dart';
 
