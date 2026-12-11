@@ -257,14 +257,7 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen>
     if (selectedRoomId == null || !mounted) return;
     final saved = await viewModel.updatePersonalChannel(selectedRoomId);
     if (!mounted) return;
-    if (!saved) {
-      final message = ref.read(userViewModelProvider).message ??
-          'Could not update personal channel';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
-      return;
-    }
+    if (!saved) return;
 
     await _loadPersonalChannel();
     if (!mounted) return;
@@ -371,7 +364,6 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen>
                 {
                   'text': 'Date of birth',
                   'trailing': 'Coming Soon',
-                  'routes': 'locked',
                 },
               ],
               trailing: '',
