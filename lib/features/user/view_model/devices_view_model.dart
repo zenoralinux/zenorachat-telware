@@ -75,7 +75,7 @@ class DevicesViewModel extends StateNotifier<AsyncValue<List<Session>>> {
     }
   }
 
-  SessionOption _toOption(dynamic session) {
+  SessionOption _toOption(ZenoraActiveSession session) {
     final platform = session.platform.toString();
     final lowerPlatform = platform.toLowerCase();
     final icon = lowerPlatform.contains('android')
@@ -99,8 +99,8 @@ class DevicesViewModel extends StateNotifier<AsyncValue<List<Session>>> {
       telegramVersion: metadata,
       location: '',
       state: session.isCurrent ? 'This device' : '',
-      sessionId: session.id as int,
-      isCurrent: session.isCurrent as bool,
+      sessionId: session.id,
+      isCurrent: session.isCurrent,
       ipAddress: session.ipAddress.toString(),
       createdAt: session.createdAt.toString(),
       lastActiveAt: session.lastActiveAt.toString(),
