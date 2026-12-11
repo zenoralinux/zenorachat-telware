@@ -1,118 +1,141 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+
 import '../model/model.dart';
-import '../view/screens/devices_screen.dart';
+import '../repository/zenora_security_repository.dart';
 
 class DevicesViewModel extends StateNotifier<AsyncValue<List<Session>>> {
-  DevicesViewModel() : super(const AsyncValue.loading());
+  DevicesViewModel({
+    ZenoraSecurityRepository? repository,
+    bool autoLoad = true,
+  })  : _repository = repository ?? ZenoraSecurityRepository(),
+        super(const AsyncValue.loading()) {
+    if (autoLoad) unawaited(fetchSessions());
+  }
 
-  Future<void> fetchSessions(BuildContext context) async {
+  final ZenoraSecurityRepository _repository;
+  bool _loading = false;
+
+  Future<void> fetchSessions() async {
+    if (_loading) return;
+    _loading = true;
+    state = const AsyncValue.loading();
     try {
-      await Future.delayed(
-          const Duration(seconds: 2)); // Simulate network delay
-      final sessions = [
+      final serverSessions = await _repository.fetchActiveSessions();
+      if (serverSessions.isEmpty) {
+        state = const AsyncValue.data(<Session>[]);
+        return;
+      }
+
+      final current = serverSessions.where((item) => item.isCurrent).toList();
+      final others = serverSessions.where((item) => !item.isCurrent).toList();
+      final currentOptions = <SessionOption>[
+        ...current.map(_toOption),
+      ];
+
+      if (others.isNotEmpty) {
+        currentOptions.add(_actionOption(
+          icon: FontAwesomeIcons.hand,
+          title: 'Terminate All Other Sessions',
+          action: 'terminate_other_sessions',
+        ));
+      }
+      currentOptions.add(_actionOption(
+        icon: FontAwesomeIcons.xmark,
+        title: 'Terminate All Sessions',
+        action: 'terminate_all_sessions',
+      ));
+
+      final sections = <Session>[
         Session(
-          title: "Current session",
-          options: [
-            SessionOption(
-              icon: FontAwesomeIcons.android,
-              phoneName: 'Redmi Redmi Note 8 Pro',
-              telegramVersion: "Telegram Android 11.2.3",
-              location: "Cairo, Egypt",
-              state: "online",
-            ),
-          ],
-          trailing: "Logs out all devices except this one",
-        ),
-        Session(
-          title: "Active sessions",
-          options: [
-            SessionOption(
-              icon: FontAwesomeIcons.android,
-              phoneName: 'Redmi Redmi Note 8 Pro',
-              telegramVersion: "Telegram Android 11.2.3",
-              location: "Cairo, Egypt",
-              state: "online",
-            ),
-            SessionOption(
-              icon: FontAwesomeIcons.edge,
-              phoneName: 'Microsoft Edge 130',
-              telegramVersion: "Telegram Web 11.2.3",
-              location: "Texas, USA",
-              state: "8:33 PM",
-            ),
-            SessionOption(
-              icon: FontAwesomeIcons.apple,
-              phoneName: 'iPhone 15 Pro',
-              telegramVersion: "Telegram iOS 11.2.3",
-              location: "Texas, USA",
-              state: "online",
-            ),
-          ],
+          title: 'Current session',
+          options: currentOptions,
           trailing:
-              "The official Telegram app is available for Android, iPhone, iPad, Windows, macOS and Linux.",
+              'This device is the current ZenoraChat session. Other sessions can be terminated without signing out here.',
         ),
       ];
-      final currentSessionSection = sessions.firstWhere(
-        (section) => section.title == "Current session",
-        orElse: () => Session(
-            title: 'title',
-            options: [
-              SessionOption(
-                  icon: FontAwesomeIcons.apple,
-                  phoneName: 'phoneName',
-                  telegramVersion: 'telegramVersion',
-                  location: 'location',
-                  state: 'state')
-            ],
-            trailing: 'trailing'),
-      );
-      currentSessionSection.options.add(SessionOption(
-        icon: FontAwesomeIcons.hand,
-        phoneName: 'Terminate All Other Sessions',
-        color: Colors.red,
-        onTap: () {
-          showDialog(
-            context: context,
-            builder: (BuildContext context) {
-              return AlertTerminateSessionConformation(
-                body: "Are you sure you want to terminate all other sessions?",
-                title: "Terminate other sessions",
-                conformationText: "Terminate",
-                functionOnConfirmed: () {},
-              );
-            },
-          );
-        },
-        telegramVersion: '',
-        location: '',
-        state: '',
-      ));
-      currentSessionSection.options.add(SessionOption(
-        icon: FontAwesomeIcons.xmark,
-        phoneName: 'Terminate All Sessions',
-        color: Colors.red,
-        onTap: () {
-          showDialog(
-            context: context,
-            builder: (BuildContext context) {
-              return AlertTerminateSessionConformation(
-                body: "Are you sure you want to terminate all sessions?",
-                title: "Terminate all sessions",
-                conformationText: "Terminate",
-                functionOnConfirmed: () {},
-              );
-            },
-          );
-        },
-        telegramVersion: '',
-        location: '',
-        state: '',
-      ));
-      state = AsyncValue.data(sessions);
-    } catch (e) {
-      debugPrint(e.toString());
+
+      if (others.isNotEmpty) {
+        sections.add(Session(
+          title: 'Active sessions',
+          options: others.map(_toOption).toList(growable: false),
+          trailing:
+              'These sessions have access to your ZenoraChat account. Terminate any session you do not recognize.',
+        ));
+      }
+
+      state = AsyncValue.data(sections);
+    } catch (error, stackTrace) {
+      state = AsyncValue.error(error, stackTrace);
+    } finally {
+      _loading = false;
+    }
+  }
+
+  SessionOption _toOption(dynamic session) {
+    final platform = session.platform.toString();
+    final lowerPlatform = platform.toLowerCase();
+    final icon = lowerPlatform.contains('android')
+        ? FontAwesomeIcons.android
+        : lowerPlatform.contains('ios') ||
+                lowerPlatform.contains('iphone') ||
+                lowerPlatform.contains('ipad') ||
+                lowerPlatform.contains('mac')
+            ? FontAwesomeIcons.apple
+            : FontAwesomeIcons.laptop;
+    final deviceName = session.deviceName.toString().trim();
+    final metadata = <String>[
+      if (platform.trim().isNotEmpty) platform.trim(),
+      if (session.browser.toString().trim().isNotEmpty)
+        session.browser.toString().trim(),
+    ].join(' · ');
+
+    return SessionOption(
+      icon: icon,
+      phoneName: deviceName.isEmpty ? 'Unknown device' : deviceName,
+      telegramVersion: metadata,
+      location: '',
+      state: session.isCurrent ? 'This device' : '',
+      sessionId: session.id as int,
+      isCurrent: session.isCurrent as bool,
+      ipAddress: session.ipAddress.toString(),
+      createdAt: session.createdAt.toString(),
+      lastActiveAt: session.lastActiveAt.toString(),
+    );
+  }
+
+  SessionOption _actionOption({
+    required IconData icon,
+    required String title,
+    required String action,
+  }) {
+    return SessionOption(
+      icon: icon,
+      phoneName: title,
+      telegramVersion: '',
+      location: '',
+      state: '',
+      color: Colors.red,
+      action: action,
+    );
+  }
+
+  Future<void> revokeSession(int sessionId) async {
+    await _repository.revokeSession(sessionId);
+    await fetchSessions();
+    if (state.hasError) {
+      throw state.error ?? Exception('Could not reload active sessions');
+    }
+  }
+
+  Future<void> revokeOtherSessions() async {
+    await _repository.revokeOtherSessions();
+    await fetchSessions();
+    if (state.hasError) {
+      throw state.error ?? Exception('Could not reload active sessions');
     }
   }
 }
