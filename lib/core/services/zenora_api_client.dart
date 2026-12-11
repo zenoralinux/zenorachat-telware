@@ -24,7 +24,10 @@ class ZenoraApiClient {
         receiveTimeout: const Duration(seconds: 30),
         sendTimeout: const Duration(seconds: 30),
         followRedirects: true,
-        headers: const {'Accept': 'application/json'},
+        headers: <String, String>{
+          'Accept': 'application/json',
+          'User-Agent': _zenoraUserAgent,
+        },
       ),
     );
     dio.interceptors.add(_ZenoraCookieInterceptor(this));
@@ -42,6 +45,16 @@ class ZenoraApiClient {
       'https://miladalizadw.ir/telegram/';
   static const String _defaultApiBaseUrl =
       'https://miladalizadw.ir/telegram/api/';
+
+  static String get _zenoraUserAgent {
+    if (Platform.isAndroid) {
+      return 'ZenoraChat Telware Android \${Platform.operatingSystemVersion}';
+    }
+    if (Platform.isIOS) {
+      return 'ZenoraChat Telware iPhone \${Platform.operatingSystemVersion}';
+    }
+    return 'ZenoraChat Telware \${Platform.operatingSystem}';
+  }
 
   late final Dio dio;
   Map<String, String> _cookies = <String, String>{};
