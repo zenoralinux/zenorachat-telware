@@ -249,13 +249,35 @@ class ZenoraSecurityRepository {
     });
   }
 
-  Future<void> revokeOtherSessions() => _api.revokeOtherSessions();
+  Future<void> revokeOtherSessions() async {
+    await _postForm('active_sessions_revoke_others.php', <String, dynamic>{});
+  }
+
+  Future<void> revokeCurrentSession() async {
+    final sessions = await fetchActiveSessions();
+    ZenoraActiveSession? current;
+    for (final session in sessions) {
+      if (session.isCurrent) {
+        current = session;
+        break;
+      }
+    }
+    if (current == null) {
+      throw const ZenoraApiException('CURRENT_SESSION_NOT_FOUND', 401);
+    }
+    final result = await _postForm('active_session_revoke.php', {
+      'session_id': current.id,
+    });
+    if (!_asBool(result['current_revoked'])) {
+      throw const ZenoraApiException('CURRENT_SESSION_REVOKE_FAILED', 502);
+    }
+  }
 
   /// Revokes all other sessions first, then revokes the current server session.
   /// The caller clears the local identity only after both requests succeed.
   Future<void> revokeAllSessions() async {
-    await _api.revokeOtherSessions();
-    await _api.revokeCurrentSession();
+    await revokeOtherSessions();
+    await revokeCurrentSession();
   }
 }
 
