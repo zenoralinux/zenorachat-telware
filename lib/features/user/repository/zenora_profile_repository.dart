@@ -36,6 +36,15 @@ class ZenoraProfileRepository {
   bool _bool(dynamic value) =>
       value == true || value == 1 || value == '1' || value == 'true';
 
+  Never _throwDioAsApiException(DioException error, String fallback) {
+    final payload = _map(error.response?.data);
+    final code = _string(payload['error']).trim();
+    throw ZenoraApiException(
+      code.isEmpty ? fallback : code,
+      error.response?.statusCode ?? 502,
+    );
+  }
+
   String presenceLabel(Map<String, dynamic> row) {
     if (_bool(row['is_online'])) return 'online';
     final raw = _string(row['last_seen_at']).trim();
@@ -167,15 +176,12 @@ class ZenoraProfileRepository {
     if (publicUsername != null) fields['chat_id'] = publicUsername.trim();
     if (fields.isEmpty) return;
 
-    final csrf = await _api.getCsrfToken();
-    final response = await _api.dio.post(
-      'profile_update.php',
-      data: FormData.fromMap(fields),
-      options: Options(
-        headers: <String, String>{'X-CSRF-Token': csrf},
-        contentType: Headers.multipartFormDataContentType,
-      ),
-    );
+    late final Response<dynamic> response;
+    try {
+      response = await _api.postFormWithCsrf('profile_update.php', fields);
+    } on DioException catch (error) {
+      _throwDioAsApiException(error, 'PROFILE_UPDATE_FAILED');
+    }
     final payload = _map(response.data);
     if (payload['ok'] != true) {
       throw ZenoraApiException(
@@ -229,11 +235,16 @@ class ZenoraProfileRepository {
 
   Future<Map<String, dynamic>?> fetchPersonalChannel(int userId) async {
     if (userId <= 0) return null;
-    final response = await _api.dio.get(
-      'user_profile_channel.php',
-      queryParameters: <String, dynamic>{'user_id': userId},
-      options: Options(headers: const {'Cache-Control': 'no-cache'}),
-    );
+    late final Response<dynamic> response;
+    try {
+      response = await _api.dio.get(
+        'user_profile_channel.php',
+        queryParameters: <String, dynamic>{'user_id': userId},
+        options: Options(headers: const {'Cache-Control': 'no-cache'}),
+      );
+    } on DioException catch (error) {
+      _throwDioAsApiException(error, 'PERSONAL_CHANNEL_FETCH_FAILED');
+    }
     final payload = _map(response.data);
     if (payload['ok'] != true) {
       throw ZenoraApiException(
@@ -251,10 +262,15 @@ class ZenoraProfileRepository {
   /// attached to their Zenora profile. The server filters out private,
   /// blocked, ineligible, and non-owned channels.
   Future<List<Map<String, dynamic>>> fetchAvailableProfileChannels() async {
-    final response = await _api.dio.get(
-      'profile_channels_available.php',
-      options: Options(headers: const {'Cache-Control': 'no-cache'}),
-    );
+    late final Response<dynamic> response;
+    try {
+      response = await _api.dio.get(
+        'profile_channels_available.php',
+        options: Options(headers: const {'Cache-Control': 'no-cache'}),
+      );
+    } on DioException catch (error) {
+      _throwDioAsApiException(error, 'PROFILE_CHANNELS_FETCH_FAILED');
+    }
     final payload = _map(response.data);
     if (payload['ok'] != true || payload['channels'] is! List) {
       throw ZenoraApiException(
@@ -276,15 +292,15 @@ class ZenoraProfileRepository {
     if (roomId < 0) {
       throw const ZenoraApiException('INVALID_PERSONAL_CHANNEL', 422);
     }
-    final csrf = await _api.getCsrfToken();
-    final response = await _api.dio.post(
-      'profile_channel_update.php',
-      data: FormData.fromMap(<String, dynamic>{'room_id': roomId}),
-      options: Options(
-        headers: <String, String>{'X-CSRF-Token': csrf},
-        contentType: Headers.multipartFormDataContentType,
-      ),
-    );
+    late final Response<dynamic> response;
+    try {
+      response = await _api.postFormWithCsrf(
+        'profile_channel_update.php',
+        <String, dynamic>{'room_id': roomId},
+      );
+    } on DioException catch (error) {
+      _throwDioAsApiException(error, 'PERSONAL_CHANNEL_UPDATE_FAILED');
+    }
     final payload = _map(response.data);
     if (payload['ok'] != true) {
       throw ZenoraApiException(

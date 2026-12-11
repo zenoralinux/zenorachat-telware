@@ -33,6 +33,7 @@ on:
       - fix/zenora-room-members-avatar-presence-nav-20261211
       - fix/zenora-room-members-last-seen-navigation-20261211
       - feat/zenora-profile-info-integration-20261211
+      - fix/zenora-profile-info-web-parity-20261211
   pull_request:
     branches:
       - develop

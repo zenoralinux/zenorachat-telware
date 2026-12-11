@@ -41,6 +41,7 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen>
   bool _applyingServerProfile = false;
   bool _hasUserEditedDuringLoad = false;
   bool _channelBusy = false;
+  bool _personalChannelLoadFailed = false;
   Map<String, dynamic>? _personalChannel;
 
   @override
@@ -94,43 +95,59 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen>
       return;
     }
 
-    try {
-      final results = await Future.wait<dynamic>([
-        ref.read(userViewModelProvider.notifier)
-            .refreshOwnProfileInfo(userId: userId),
-        ZenoraProfileRepository.instance.fetchPersonalChannel(userId),
-      ]);
-      final refreshedUser = results[0] as UserModel?;
-      final channel = results[1] as Map<String, dynamic>?;
+    Object? channelError;
+    final channelFuture = () async {
+      try {
+        return await ZenoraProfileRepository.instance.fetchPersonalChannel(userId);
+      } catch (error) {
+        channelError = error;
+        debugPrint('[Zenora Profile Info] personal channel lookup failed: $error');
+        return null;
+      }
+    }();
 
-      if (!mounted) return;
-      _applyingServerProfile = true;
-      if (refreshedUser != null) {
-        _user = refreshedUser;
-        if (!_hasUserEditedDuringLoad) {
-          _firstNameController.text = refreshedUser.screenFirstName;
-          _secondNameController.text = refreshedUser.screenLastName;
-          _bioController.text = refreshedUser.bio;
-        }
-      }
-      setState(() {
-        _personalChannel = channel;
-        _loadingProfile = false;
-      });
-      _applyingServerProfile = false;
-      _checkForChanges();
+    UserModel? refreshedUser;
+    Object? profileError;
+    try {
+      // rooms.php is the canonical web/API snapshot for the signed-in user.
+      refreshedUser = await ref.read(userViewModelProvider.notifier)
+          .refreshOwnProfileInfo(userId: userId);
     } catch (error) {
-      _applyingServerProfile = false;
-      if (mounted) {
-        setState(() => _loadingProfile = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not refresh profile info: $error')),
-        );
+      profileError = error;
+      debugPrint('[Zenora Profile Info] profile snapshot failed: $error');
+    }
+
+    if (!mounted) return;
+    _applyingServerProfile = true;
+    if (refreshedUser != null) {
+      _user = refreshedUser;
+      if (!_hasUserEditedDuringLoad) {
+        _firstNameController.text = refreshedUser.screenFirstName;
+        _secondNameController.text = refreshedUser.screenLastName;
+        _bioController.text = refreshedUser.bio;
       }
+    }
+    setState(() => _loadingProfile = false);
+    _applyingServerProfile = false;
+    _checkForChanges();
+
+    // A channel API failure is isolated from the core profile fields.
+    final channel = await channelFuture;
+    if (!mounted) return;
+    setState(() {
+      _personalChannel = channel;
+      _personalChannelLoadFailed = channelError != null;
+    });
+
+    if (profileError != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not refresh profile info: $profileError')),
+      );
     }
   }
 
   String get _personalChannelTitle {
+    if (_personalChannelLoadFailed) return 'Could not load · Tap to retry';
     final name = (_personalChannel?['name'] ?? '').toString().trim();
     if (name.isNotEmpty) return name;
     final handle = (_personalChannel?['chat_id'] ?? '').toString().trim();
@@ -326,7 +343,9 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen>
                   "subtext": _personalChannelTitle,
                   "trailing": _channelBusy
                       ? "Saving..."
-                      : (_personalChannel == null ? "Add" : "Change"),
+                      : (_personalChannelLoadFailed
+                          ? "Retry"
+                          : (_personalChannel == null ? "Add" : "Change")),
                   "onTap": _channelBusy ? null : _openPersonalChannelPicker,
                 }
               ],

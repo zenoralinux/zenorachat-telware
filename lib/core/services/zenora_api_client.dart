@@ -146,6 +146,49 @@ class ZenoraApiClient {
     return csrf;
   }
 
+  bool _isCsrfInvalidResponse(Response<dynamic>? response) {
+    if (response?.statusCode == 419) return true;
+    final data = response?.data;
+    if (data is Map && data['error']?.toString() == 'CSRF_INVALID') {
+      return true;
+    }
+    return false;
+  }
+
+  /// Posts multipart data using the same CSRF contract as the web client.
+  /// The form body and header both carry the token; an expired token is
+  /// refreshed once and the FormData is rebuilt before retrying.
+  Future<Response<dynamic>> postFormWithCsrf(
+    String path,
+    Map<String, dynamic> fields,
+  ) async {
+    Future<Response<dynamic>> send(String token) {
+      final formFields = <String, dynamic>{...fields, 'csrf': token};
+      return dio.post<dynamic>(
+        path,
+        data: FormData.fromMap(formFields),
+        options: Options(
+          headers: <String, String>{'X-CSRF-Token': token},
+          contentType: Headers.multipartFormDataContentType,
+        ),
+      );
+    }
+
+    final token = await getCsrfToken();
+    try {
+      final response = await send(token);
+      if (_isCsrfInvalidResponse(response)) {
+        final refreshedToken = await getCsrfToken(forceRefresh: true);
+        return send(refreshedToken);
+      }
+      return response;
+    } on DioException catch (error) {
+      if (!_isCsrfInvalidResponse(error.response)) rethrow;
+      final refreshedToken = await getCsrfToken(forceRefresh: true);
+      return send(refreshedToken);
+    }
+  }
+
   /// Resolve paths emitted by PHP (web-absolute or API-relative) to absolute
   /// URLs that Flutter image and media widgets can consume.
   String resolvePublicUrl(dynamic rawValue) {
