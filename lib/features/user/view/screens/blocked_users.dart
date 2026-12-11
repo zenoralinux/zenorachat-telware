@@ -3,14 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
-import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
+import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
 import 'package:telware_cross_platform/features/user/view/widget/toolbar_widget.dart';
-import 'package:telware_cross_platform/core/theme/palette.dart';
-import 'package:telware_cross_platform/features/user/view_model/user_view_model.dart';
+import 'package:telware_cross_platform/features/user/view_model/blocked_users_view_model.dart';
 
 class BlockedUsersScreen extends ConsumerStatefulWidget {
   static const String route = '/blocked-users';
@@ -18,193 +17,190 @@ class BlockedUsersScreen extends ConsumerStatefulWidget {
   const BlockedUsersScreen({super.key});
 
   @override
-  ConsumerState<BlockedUsersScreen> createState() => _BlockedUsersScreen();
+  ConsumerState<BlockedUsersScreen> createState() => _BlockedUsersScreenState();
 }
 
-class _BlockedUsersScreen extends ConsumerState<BlockedUsersScreen> {
-  // Define a GlobalKey for the IconButton
+class _BlockedUsersScreenState extends ConsumerState<BlockedUsersScreen> {
+  late final List<Map<String, dynamic>> _fixedSections;
 
-  late List<Map<String, dynamic>> blockSections;
+  @override
+  void initState() {
+    super.initState();
+    _fixedSections = [
+      {
+        'trailingFontSize': 13.0,
+        'padding': const EdgeInsets.fromLTRB(25, 12, 9, 7),
+        'lineHeight': 1.2,
+        'options': <Map<String, dynamic>>[
+          {
+            'imagePath': 'assets/imgs/invite.png',
+            'imageHeight': 16.0,
+            'imageWidth': 16.0,
+            'imageRadius': 0.0,
+            'color': Palette.primary,
+            'fontSize': 15.5,
+            'text': 'Block user',
+            'routes': Routes.blockUser,
+            'tileKey': GlobalKeyCategoryManager.addKey('goToBlockUserScreenButton'),
+          }
+        ],
+        'trailing':
+            "Blocked users can't send you messages or add you to groups. They will not see your profile photos, stories, online and last seen status."
+      },
+    ];
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(blockedUsersViewModelProvider.notifier).refresh();
+    });
+  }
 
-  void unblockMenu(GlobalKey iconButtonKey, GlobalKey menuKey,
-      {required String userId}) {
-    // Get the position of the IconButton using the GlobalKey
-    final RenderBox renderBox =
-        iconButtonKey.currentContext!.findRenderObject() as RenderBox;
-    final Offset position = renderBox.localToGlobal(Offset.zero);
-    final Size size = renderBox.size;
-    showMenu(
+  void _showUnblockMenu(
+    GlobalKey anchorKey,
+    GlobalKey menuKey, {
+    required String userId,
+  }) {
+    final renderObject = anchorKey.currentContext?.findRenderObject();
+    if (renderObject is! RenderBox || !renderObject.hasSize) return;
+
+    final position = renderObject.localToGlobal(Offset.zero);
+    final size = renderObject.size;
+    showMenu<int>(
+      context: context,
       color: Palette.quaternary,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      menuPadding: const EdgeInsets.all(0),
+      menuPadding: EdgeInsets.zero,
       elevation: 0,
-      popUpAnimationStyle: AnimationStyle(curve: Curves.linear),
-      context: context,
       position: RelativeRect.fromLTRB(
-        position.dx, // X-coordinate of the button
-        position.dy + size.height, // Y-coordinate + button height to show below
-        position.dx + size.width, // To align the right side
-        0, // Bottom coordinate (ignored)
+        position.dx,
+        position.dy + size.height,
+        position.dx + size.width,
+        0,
       ),
       items: <PopupMenuEntry<int>>[
         PopupMenuItem<int>(
           key: menuKey,
           value: 0,
-          child: const Text(
-            ' Unblock user',
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.person_remove_alt_1, size: 18),
+              SizedBox(width: 10),
+              Text('Unblock user'),
+            ],
           ),
         ),
       ],
-    ).then((int? result) {
-      if (result == 0) {
-        ref.read(userViewModelProvider.notifier).unblockUser(userId: userId);
-        if (mounted) {
-          context.push(Routes.blockUser);
-        }
+    ).then((result) async {
+      if (result != 0 || !mounted) return;
+      try {
+        await ref.read(blockedUsersViewModelProvider.notifier)
+            .unblockUser(userId);
+        if (mounted) showToastMessage('User unblocked');
+      } catch (error) {
+        if (mounted) showToastMessage('Could not unblock user: $error');
       }
     });
   }
 
-  @override
-  void initState() {
-    super.initState();
-    blockSections = [
-      {
-        "trailingFontSize": 13.0,
-        "padding": const EdgeInsets.fromLTRB(25, 12, 9, 7),
-        "lineHeight": 1.2,
-        "options": <Map<String, dynamic>>[
-          {
-            "imagePath": 'assets/imgs/invite.png',
-            "imageHeight": 16.0,
-            "imageWidth": 16.0,
-            "imageRadius": 0.0,
-            "color": Palette.primary,
-            "fontSize": 15.5,
-            "text": 'Block user',
-            "routes": "/block-user",
-            'tileKey':
-                GlobalKeyCategoryManager.addKey('goToBlockUserScreenButton'),
+  List<Map<String, dynamic>> _blockedUserOptions(List<UserModel> users) {
+    return users.map((user) {
+      final fullName =
+          '\${user.screenFirstName} \${user.screenLastName}'.trim();
+      final displayName = fullName.isEmpty || fullName == 'No Name'
+          ? user.username
+          : fullName;
+      final tileKey = GlobalKey();
+      final menuKey = GlobalKey();
+      final userId = user.id ?? '';
+
+      return <String, dynamic>{
+        'text': displayName.isEmpty ? 'ZenoraChat user' : displayName,
+        'imageMemory': user.photoBytes,
+        'avatar': true,
+        'imageWidth': 47.0,
+        'imageHeight': 47.0,
+        'subtext': user.username.isEmpty ? '' : '@\${user.username}',
+        'userId': userId,
+        'tileKey': tileKey,
+        'iconKey': tileKey,
+        'color': Palette.primaryText,
+        'fontSize': 18.0,
+        'subtextFontSize': 14.0,
+        'fontWeight': FontWeight.w500,
+        'trailingIcon': Icons.more_vert_rounded,
+        'trailingColor': Palette.accentText,
+        'trailingIconAction': () => _showUnblockMenu(
+          tileKey,
+          menuKey,
+          userId: userId,
+        ),
+        'onLongPress': () => _showUnblockMenu(
+          tileKey,
+          menuKey,
+          userId: userId,
+        ),
+        'onTap': () {
+          if (userId.isNotEmpty) {
+            context.push(Routes.userProfile, extra: user);
           }
-        ],
-        "trailing":
-            "Blocked users can't send you messages or add you to groups. They will not see your profile photos, stories, online and last    seen status."
-      },
-      {
-        "title": "blocked users",
-        "titleFontSize": 15.0,
-        "options": <Map<String, dynamic>>[
-          // {
-          //   "text": 'Marwan Mohammed',
-          //   "imagePath": 'assets/imgs/marwan.jpg',
-          //   "subtext": "+201093401932",
-          // },
-          // {
-          //   "text": 'Ahmed Alaa',
-          //   "imagePath": 'assets/imgs/ahmed.jpeg',
-          //   "subtext": "+201093401932",
-          // },
-          // {
-          //   "text": 'Bishoy Wadea ',
-          //   "imagePath": 'assets/imgs/bishoy.jpeg',
-          //   "subtext": "+201093401932",
-          // },
-          // {
-          //   "text": 'Moamen Hefny',
-          //   "imagePath": 'assets/imgs/moamen.jpeg',
-          //   "subtext": "+201093401932",
-          // },
-        ],
-      },
-    ];
-  }
-
-  _updateBlockedUsers(UserModel? user) {
-    List<UserModel> blockedUsers = user?.blockedUsers ?? [];
-    blockSections[1]["options"] = blockedUsers.map((user) {
-      String displayName = '';
-      if ('${user.screenFirstName} ${user.screenLastName}' == 'No Name') {
-        displayName = user.username;
-      } else {
-        displayName =
-            (user.screenFirstName.isEmpty) && (user.screenLastName.isEmpty)
-                ? user.username
-                : '${user.screenFirstName} ${user.screenLastName}'.trim();
-      }
-
-      String? photo;
-      if (user.photo != null) {
-        if (user.photo!.isNotEmpty) {
-          photo = user.photo;
-        }
-      }
-      return {
-        "text": displayName,
-        "imagePath": null,
-        "subtext": user.phone,
-        "userId": user.id,
-        "iconKey": GlobalKeyCategoryManager.addKey('unblockUserMenuIcon'),
-      } as Map<String, dynamic>;
-    }).toList();
-
-    // Loop through each section and set the trailingIconAction
-    for (var option in blockSections[1]["options"]) {
-      option["avatar"] = true;
-      option["trailingIcon"] = Icons.more_vert_rounded;
-      option["trailingColor"] = Palette.accentText;
-      option["color"] = Palette.primaryText;
-      option["fontSize"] = 18.0;
-      option["subtextFontSize"] = 14.0;
-      option["fontWeight"] = FontWeight.w500;
-      option["trailingIconAction"] = () => unblockMenu(option["iconKey"],
-          GlobalKeyCategoryManager.addKey('unblockUserMenuConfirm'),
-          userId: option["userId"]);
-      option["subtext"] = formatPhoneNumber(option["subtext"]);
-    }
-
-    int optionsLength = blockSections[1]["options"].length;
-    blockSections[1]["title"] =
-        optionsLength == 1 ? "1 blocked user" : "$optionsLength blocked users";
+        },
+      };
+    }).toList(growable: false);
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = ref.watch(userProvider);
-    _updateBlockedUsers(user);
+    final blockedState = ref.watch(blockedUsersViewModelProvider);
+    final users = blockedState.valueOrNull ?? <UserModel>[];
+    final options = blockedState.isLoading && users.isEmpty
+        ? <Map<String, dynamic>>[
+            {'text': 'Loading blocked users...', 'fontSize': 14.0}
+          ]
+        : blockedState.hasError
+            ? <Map<String, dynamic>>[
+                {
+                  'text': 'Could not load blocked users. Tap to retry.',
+                  'fontSize': 14.0,
+                  'onTap': () => ref
+                      .read(blockedUsersViewModelProvider.notifier)
+                      .refresh(),
+                }
+              ]
+            : _blockedUserOptions(users);
+
+    final sections = <Map<String, dynamic>>[
+      ..._fixedSections,
+      {
+        'title': users.length == 1
+            ? '1 blocked user'
+            : '\${users.length} blocked users',
+        'titleFontSize': 15.0,
+        'options': options,
+      },
+    ];
+
     return Scaffold(
-      appBar: const ToolbarWidget(
-        title: "Blocked Users",
-      ),
+      appBar: const ToolbarWidget(title: 'Blocked Users'),
       body: SingleChildScrollView(
         child: Column(
           children: [
-            ...List.generate(
-              blockSections.length,
-              (index) {
-                final section = blockSections[index];
-                final title = section["title"] ?? "";
-                final trailingFontSize = section["trailingFontSize"];
-                final lineHeight = section["lineHeight"];
-                final padding = section["padding"];
-                final options = section["options"];
-                final trailing = section["trailing"] ?? "";
-                final titleFontSize = section["titleFontSize"];
-                return Column(
-                  children: [
-                    SettingsSection(
-                      titleFontSize: titleFontSize,
-                      title: title,
-                      padding: padding,
-                      trailingFontSize: trailingFontSize,
-                      trailingLineHeight: lineHeight,
-                      settingsOptions: options,
-                      trailing: trailing,
-                    ),
-                    const SizedBox(height: Dimensions.sectionGaps),
-                  ],
-                );
-              },
-            ),
+            ...List.generate(sections.length, (index) {
+              final section = sections[index];
+              return Column(
+                children: [
+                  SettingsSection(
+                    titleFontSize: section['titleFontSize'],
+                    title: section['title'] ?? '',
+                    padding: section['padding'],
+                    trailingFontSize: section['trailingFontSize'],
+                    trailingLineHeight: section['lineHeight'],
+                    settingsOptions:
+                        section['options'] as List<Map<String, dynamic>>,
+                    trailing: section['trailing'] ?? '',
+                  ),
+                  const SizedBox(height: Dimensions.sectionGaps),
+                ],
+              );
+            }),
           ],
         ),
       ),
