@@ -14,6 +14,8 @@ import 'package:telware_cross_platform/features/user/view_model/user_state.dart'
 import 'package:telware_cross_platform/features/user/view_model/user_view_model.dart';
 import 'package:vibration/vibration.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
+import 'package:telware_cross_platform/features/user/repository/profile_update_diagnostics.dart';
 
 class ProfileInfoScreen extends ConsumerStatefulWidget {
   static const String route = '/bio';
@@ -293,9 +295,14 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen>
           ),
         );
       } else if (next.type == UserStateType.fail) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(next.message ?? 'Failed to update profile')),
-        );
+        final message = next.message ?? 'Failed to update profile';
+        if (message.startsWith(ZenoraProfileUpdateDiagnostics.marker)) {
+          _showProfileUpdateDiagnostic(message);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(message)),
+          );
+        }
       }
     });
 
@@ -384,6 +391,50 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen>
         ),
       ),
     );
+  }
+
+  void _showProfileUpdateDiagnostic(String message) {
+    final details = message
+        .substring(ZenoraProfileUpdateDiagnostics.marker.length)
+        .trim();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Profile update failed'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: SelectableText(
+                '${details}\n\nSensitive request headers, cookies, CSRF tokens, and profile form values are not included.',
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Close'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: details));
+                if (dialogContext.mounted) {
+                  Navigator.of(dialogContext).pop();
+                }
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Diagnostic details copied')),
+                  );
+                }
+              },
+              child: const Text('Copy details'),
+            ),
+          ],
+        ),
+      );
+    });
   }
 
   Future<void> _updateUserData() async {

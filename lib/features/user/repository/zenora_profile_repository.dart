@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/features/user/repository/profile_update_diagnostics.dart';
 
 /// Profile and shared-content data access for the ZenoraChat PHP API.
 ///
@@ -180,14 +181,20 @@ class ZenoraProfileRepository {
     try {
       response = await _api.postFormWithCsrf('profile_update.php', fields);
     } on DioException catch (error) {
-      _throwDioAsApiException(error, 'PROFILE_UPDATE_FAILED');
+      throw ZenoraApiException(
+        ZenoraProfileUpdateDiagnostics.fromDio(error),
+        error.response?.statusCode ?? 502,
+      );
+    } catch (error) {
+      throw ZenoraApiException(
+        ZenoraProfileUpdateDiagnostics.fromUnexpected(error),
+        502,
+      );
     }
     final payload = _map(response.data);
     if (payload['ok'] != true) {
       throw ZenoraApiException(
-        _string(payload['error']).isEmpty
-            ? 'PROFILE_UPDATE_FAILED'
-            : _string(payload['error']),
+        ZenoraProfileUpdateDiagnostics.fromResponse(response),
         response.statusCode ?? 502,
       );
     }
