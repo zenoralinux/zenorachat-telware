@@ -172,7 +172,7 @@ jobs:
           grep -Fq 'terminateAllSessions' lib/features/auth/view_model/auth_view_model.dart
           grep -Fq 'onLongPress: option["onLongPress"]' lib/features/user/view/widget/settings_section.dart
           echo "Blocked Users and Devices are connected to Zenora security APIs."
-          grep -Fq "Coming Soon" lib/features/user/view/screens/profile_info_screen.dart
+          grep -Fq "title: 'Profile Info'" lib/features/user/view/screens/profile_info_screen.dart
           echo "Profile Info, Personal Channel and latest-post preview wiring verified."
 
       - name: Resolve Flutter dependencies
