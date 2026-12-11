@@ -135,8 +135,8 @@ class DevicesScreen extends ConsumerWidget {
     if (parsed == null) return raw;
     final local = parsed.toLocal();
     final two = (int number) => number.toString().padLeft(2, '0');
-    return '\${local.year}-\${two(local.month)}-\${two(local.day)} '
-        '\${two(local.hour)}:\${two(local.minute)}';
+    return '${local.year}-${two(local.month)}-${two(local.day)} '
+        '${two(local.hour)}:${two(local.minute)}';
   }
 
   @override
@@ -223,7 +223,7 @@ class DevicesScreen extends ConsumerWidget {
                                   final option = section.options[index];
                                   return SessionTile(
                                     key: Key(
-                                      'session_tile_\${sectionIndex}_$index',
+                                      'session_tile_${sectionIndex}_$index',
                                     ),
                                     icon: option.icon,
                                     text: option.phoneName,
