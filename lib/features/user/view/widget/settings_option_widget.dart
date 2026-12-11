@@ -33,6 +33,7 @@ class SettingsOptionWidget extends StatelessWidget {
   final bool showDivider;
   final bool? avatar;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
 
   const SettingsOptionWidget({
     super.key,
@@ -61,6 +62,7 @@ class SettingsOptionWidget extends StatelessWidget {
     this.subtextColor = Palette.accentText,
     this.showDivider = true,
     this.onTap,
+    this.onLongPress,
   });
 
   @override
@@ -171,6 +173,7 @@ class SettingsOptionWidget extends StatelessWidget {
                               )
                             : null,
                     onTap: onTap,
+                    onLongPress: onLongPress,
                   ),
                   if (showDivider) const Divider(),
                 ],
