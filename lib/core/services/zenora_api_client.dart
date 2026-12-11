@@ -47,13 +47,19 @@ class ZenoraApiClient {
       'https://miladalizadw.ir/telegram/api/';
 
   static String get _zenoraUserAgent {
+    String version = '';
+    if (Platform.isAndroid || Platform.isIOS) {
+      final match =
+          RegExp(r'\d+(?:\.\d+)?').firstMatch(Platform.operatingSystemVersion);
+      version = match?.group(0) ?? '';
+    }
     if (Platform.isAndroid) {
-      return 'ZenoraChat Telware Android \${Platform.operatingSystemVersion}';
+      return 'ZenoraChat Telware Android${version.isEmpty ? '' : ' $version'}';
     }
     if (Platform.isIOS) {
-      return 'ZenoraChat Telware iPhone \${Platform.operatingSystemVersion}';
+      return 'ZenoraChat Telware iPhone${version.isEmpty ? '' : ' $version'}';
     }
-    return 'ZenoraChat Telware \${Platform.operatingSystem}';
+    return 'ZenoraChat Telware ${Platform.operatingSystem}';
   }
 
   late final Dio dio;
