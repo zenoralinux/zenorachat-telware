@@ -14,6 +14,7 @@ import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/auth/repository/auth_local_repository.dart';
 import 'package:telware_cross_platform/features/auth/repository/auth_remote_repository.dart';
+import 'package:telware_cross_platform/features/user/repository/zenora_security_repository.dart';
 import 'package:telware_cross_platform/features/auth/view_model/auth_state.dart';
 import 'package:telware_cross_platform/core/models/app_error.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
@@ -288,13 +289,13 @@ class AuthViewModel extends _$AuthViewModel {
       return;
     }
 
-    final appError =
-        await ref.read(authRemoteRepositoryProvider).revokeCurrentSession();
-    if (appError != null) {
-      debugPrint('Zenora server-side logout warning: ${appError.error}');
+    try {
+      await ZenoraSecurityRepository().revokeCurrentSession();
+    } catch (error) {
+      debugPrint('Zenora server-side logout warning: $error');
     }
-    // Always clear the local credential and cookies so the user is signed out
-    // even when the server's optional active-session management is disabled.
+    // Always clear local credentials so the user can sign out even when
+    // server-side session management has been disabled by an administrator.
     await _handleLogOutState();
   }
 
@@ -311,20 +312,14 @@ class AuthViewModel extends _$AuthViewModel {
   Future<bool> terminateAllSessions() async {
     state = AuthState.loading;
     final repository = ref.read(authRemoteRepositoryProvider);
-    final otherSessionsError = await repository.revokeOtherSessions();
-    if (otherSessionsError != null) {
-      state = AuthState.fail(otherSessionsError.error);
+    try {
+      await ZenoraSecurityRepository().revokeAllSessions();
+      await _handleLogOutState();
+      return true;
+    } catch (error) {
+      state = AuthState.fail(error.toString());
       return false;
     }
-
-    final currentSessionError = await repository.revokeCurrentSession();
-    if (currentSessionError != null) {
-      state = AuthState.fail(currentSessionError.error);
-      return false;
-    }
-
-    await _handleLogOutState();
-    return true;
   }
 
   Future<void> logOutAll() async {
