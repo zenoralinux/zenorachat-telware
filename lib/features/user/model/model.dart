@@ -5,7 +5,11 @@ class Session {
   final List<SessionOption> options;
   final String trailing;
 
-  Session({required this.title, required this.options, required this.trailing});
+  Session({
+    required this.title,
+    required this.options,
+    required this.trailing,
+  });
 }
 
 class SessionOption {
@@ -15,7 +19,13 @@ class SessionOption {
   final String location;
   final String state;
   final Color? color;
-  final void Function()? onTap;
+  final VoidCallback? onTap;
+  final int? sessionId;
+  final bool isCurrent;
+  final String ipAddress;
+  final String createdAt;
+  final String lastActiveAt;
+  final String? action;
 
   SessionOption({
     required this.icon,
@@ -25,5 +35,11 @@ class SessionOption {
     required this.state,
     this.color,
     this.onTap,
+    this.sessionId,
+    this.isCurrent = false,
+    this.ipAddress = '',
+    this.createdAt = '',
+    this.lastActiveAt = '',
+    this.action,
   });
 }
