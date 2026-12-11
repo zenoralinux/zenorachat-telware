@@ -2,21 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
-import 'package:telware_cross_platform/core/contact_service.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
+import 'package:telware_cross_platform/features/user/repository/zenora_security_repository.dart';
+import 'package:telware_cross_platform/features/user/view_model/blocked_users_view_model.dart';
 import 'package:telware_cross_platform/features/user/view/widget/empty_chats.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/user/view/widget/user_chats.dart';
-import 'package:hive/hive.dart';
-import 'package:telware_cross_platform/core/models/contact_model.dart';
 import 'package:flexible_scrollbar/flexible_scrollbar.dart';
 import 'package:telware_cross_platform/features/auth/view/widget/confirmation_dialog.dart';
-import 'package:telware_cross_platform/features/user/view_model/user_view_model.dart';
 
 class BlockUserScreen extends ConsumerStatefulWidget {
   static const String route = '/block-user';
@@ -29,7 +27,7 @@ class BlockUserScreen extends ConsumerStatefulWidget {
 
 class _BlockUserScreen extends ConsumerState<BlockUserScreen>
     with TickerProviderStateMixin {
-  final ContactService _contactService = ContactService();
+  final ZenoraSecurityRepository _securityRepository = ZenoraSecurityRepository();
   late List<Map<String, dynamic>> userChats;
   late List<Map<String, dynamic>> userContacts;
   late TabController _tabController;
@@ -58,42 +56,56 @@ class _BlockUserScreen extends ConsumerState<BlockUserScreen>
       cancelColor: const Color.fromRGBO(100, 181, 239, 1),
       onCancelButtonKey: onCancelKey,
       onConfirmButtonKey: onConfirmKey,
-      onConfirm: () {
-        // Block the user
-        if (userId != null) {
-          ref.read(userViewModelProvider.notifier).blockUser(userId: userId);
+      onConfirm: () async {
+        final parsedId = int.tryParse(userId ?? '');
+        if (parsedId == null || parsedId <= 0) {
+          showToastMessage('This contact is not linked to a ZenoraChat account.');
+          return;
         }
-        context.pop();
-        // Close the dialog
-        context.pop();
-        // Return to Blocked Users screen which is the previous screen.
+        try {
+          await _securityRepository.setUserBlocked(
+            userId: parsedId,
+            blocked: true,
+          );
+          await ref.read(blockedUsersViewModelProvider.notifier).refresh();
+          if (!mounted) return;
+          context.pop();
+          context.pop();
+        } catch (error) {
+          if (mounted) showToastMessage('Could not block user: $error');
+        }
       },
-      onCancel: () => {context.pop()},
+      onCancel: () => context.pop(),
       actionsAlignment: MainAxisAlignment.end,
     );
   }
 
   Future<void> _initializeContacts() async {
     try {
-      await _contactService.fetchAndStoreContacts();
-      var box = Hive.box<ContactModelBlock>('contacts-block');
-      for (var contact in box.values) {
-        userContacts[0]["options"].add({
-          "text": contact.name,
-          "imageMemory": contact.photo,
-          "subtext": contact.phone,
-        });
-      }
-      for (var option in userContacts[0]["options"]) {
-        option["color"] = Palette.primaryText;
-        option["fontSize"] = 15.0;
-        option["fontWeight"] = FontWeight.w500;
-        option["avatar"] = true;
-        option["subtextFontSize"] = 14.0;
-        option["imageWidth"] = 47.0;
-        option["imageHeight"] = 47.0;
-        option["onTap"] = () => blockConfirmationDialog(
-              option["text"],
+      final contacts = await _securityRepository.fetchContacts();
+      if (!mounted) return;
+      userContacts[0]['options'] = contacts.map((contact) {
+        final fullName =
+            '\${contact.screenFirstName} \${contact.screenLastName}'.trim();
+        final displayName = fullName.isEmpty ? contact.username : fullName;
+        return <String, dynamic>{
+          'text': displayName,
+          'imageMemory': contact.photoBytes,
+          'avatar': true,
+          'subtext': contact.username.isEmpty ? '' : '@\${contact.username}',
+          'userId': contact.id,
+        };
+      }).toList();
+      for (final option in userContacts[0]['options']) {
+        option['color'] = Palette.primaryText;
+        option['fontSize'] = 15.0;
+        option['fontWeight'] = FontWeight.w500;
+        option['subtextFontSize'] = 14.0;
+        option['imageWidth'] = 47.0;
+        option['imageHeight'] = 47.0;
+        option['onTap'] = () => blockConfirmationDialog(
+              option['text'],
+              userId: option['userId'],
               onConfirmKey:
                   GlobalKeyCategoryManager.addKey('blockContactConfirm'),
               onCancelKey:
@@ -102,7 +114,8 @@ class _BlockUserScreen extends ConsumerState<BlockUserScreen>
       }
       setState(() {});
     } catch (error) {
-      debugPrint('Error fetching contacts: $error');
+      debugPrint('[Zenora block-user] contacts failed: $error');
+      if (mounted) showToastMessage('Could not load ZenoraChat contacts');
     }
   }
 
@@ -170,12 +183,16 @@ class _BlockUserScreen extends ConsumerState<BlockUserScreen>
               (otherUser.screenLastName.isEmpty)
           ? otherUser.username
           : '${otherUser.screenFirstName} ${otherUser.screenLastName}'.trim();
-      MessageContent? lastMessageContent = chat.messages.last.content;
-      MessageContentType lastMessageContentType =
-          chat.messages.last.messageContentType;
+      final lastMessageModel = chat.messages.isEmpty ? null : chat.messages.last;
+      MessageContent? lastMessageContent = lastMessageModel?.content;
+      MessageContentType? lastMessageContentType =
+          lastMessageModel?.messageContentType;
       String lastMessage = '';
       bool changeColor = false;
-      if (lastMessageContent != null) {
+      if (lastMessageModel == null) {
+        lastMessage = 'No messages yet';
+        changeColor = true;
+      } else if (lastMessageContent != null) {
         if (lastMessageContentType == MessageContentType.text) {
           lastMessage = (lastMessageContent as TextContent).text;
         } else {
@@ -192,7 +209,7 @@ class _BlockUserScreen extends ConsumerState<BlockUserScreen>
         "text": displayName,
         "imagePath": chat.photo,
         "subtext": lastMessage,
-        "trailing": formatTimestamp(chat.messages.last.timestamp),
+        "trailing": lastMessageModel == null ? '' : formatTimestamp(lastMessageModel.timestamp),
         "userId": otherUser.id,
         "changeColor": changeColor
       };
