@@ -199,6 +199,8 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen>
                               0;
                           final handle =
                               (channel['chat_id'] ?? '').toString().trim();
+                          final channelName =
+                              (channel['name'] ?? '').toString().trim();
                           final members = (channel['member_count'] ?? 0)
                               .toString();
                           final isSelected = id == currentId ||
@@ -208,12 +210,7 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen>
                           return ListTile(
                             leading: CircleAvatar(
                               child: Text(
-                                (channel['name'] ?? 'C')
-                                    .toString()
-                                    .trim()
-                                    .characters
-                                    .firstOrNull ??
-                                    'C',
+                                channelName.isEmpty ? 'C' : channelName.substring(0, 1),
                               ),
                             ),
                             title: Text(
