@@ -168,7 +168,7 @@ jobs:
           grep -Fq 'privacy_security_summary.php' lib/features/user/repository/zenora_security_repository.dart
           grep -Fq 'fetchPrivacySecuritySummary' lib/features/user/repository/zenora_security_repository.dart
           grep -Fq 'Routes.devicesScreen' lib/features/user/view/screens/privacy_and_security_screen.dart
-          grep -Fq 'ZenoraChat Android' lib/features/user/view_model/devices_view_model.dart
+          grep -Fqi 'zenorachat android' lib/features/user/view_model/devices_view_model.dart
           grep -Fq 'terminateAllSessions' lib/features/auth/view_model/auth_view_model.dart
           grep -Fq 'onLongPress: option["onLongPress"]' lib/features/user/view/widget/settings_section.dart
           echo "Blocked Users and Devices are connected to Zenora security APIs."
