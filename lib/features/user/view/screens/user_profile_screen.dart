@@ -130,11 +130,23 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
       if (!_isCurrentUser && _presenceRoomId <= 0) {
         _presenceRoomId = _roomId;
       }
-      final profile = await _profileRepository.fetchUserProfile(
+      var profile = await _profileRepository.fetchUserProfile(
         userId: targetId,
         isCurrentUser: _isCurrentUser,
         roomId: _presenceRoomId,
       );
+      // The public users list intentionally hides avatars from users who
+      // blocked the viewer. Keep the avatar supplied by blocked_users_list.php
+      // when this profile was opened from the Blocked Users screen.
+      if (profile != null && widget.initialUser != null) {
+        final initial = widget.initialUser!;
+        if (profile.photo == null && initial.photo != null) {
+          profile = profile.copyWith(
+            photo: initial.photo,
+            photoBytes: initial.photoBytes,
+          );
+        }
+      }
       if (profile != null && _roomId <= 0) {
         _resolvePrivateRoom(profile);
       }
