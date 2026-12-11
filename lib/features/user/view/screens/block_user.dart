@@ -26,7 +26,6 @@ class BlockUserScreen extends ConsumerStatefulWidget {
 
 class _BlockUserScreen extends ConsumerState<BlockUserScreen>
     with TickerProviderStateMixin {
-  final ContactService _contactService = ContactService();
   late List<Map<String, dynamic>> userChats;
   late List<Map<String, dynamic>> userContacts;
   late TabController _tabController;
