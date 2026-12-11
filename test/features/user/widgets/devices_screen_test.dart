@@ -41,9 +41,9 @@ void main() {
       await viewModel.fetchSessions();
 
       expect(repository.fetchCount, 1);
-      expect(viewModel.state.asData!.value.single.id, 42);
-      expect(viewModel.state.asData!.value.single.isCurrent, isTrue);
-      expect(viewModel.state.asData!.value.single.ipAddress, '203.0.113.10');
+      expect(viewModel.state.value!.single.id, 42);
+      expect(viewModel.state.value!.single.isCurrent, isTrue);
+      expect(viewModel.state.value!.single.ipAddress, '203.0.113.10');
     });
 
     test('revoke of another session refreshes the session list', () async {
