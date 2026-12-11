@@ -34,6 +34,7 @@ on:
       - fix/zenora-room-members-last-seen-navigation-20261211
       - feat/zenora-profile-info-personal-channel-api-20261211
       - feat/zenora-security-devices-blocked-users-20261211
+      - feat/zenora-privacy-security-counts-client-label-20261211
   pull_request:
     branches:
       - develop
@@ -126,6 +127,9 @@ jobs:
           lib/features/chat/view/screens/pinned_messages_screen.dart
           lib/features/chat/view/screens/thread_screen.dart
           lib/features/user/repository/zenora_profile_repository.dart
+          lib/features/user/repository/zenora_security_repository.dart
+          lib/features/user/view/screens/privacy_and_security_screen.dart
+          lib/features/user/view_model/devices_view_model.dart
           lib/features/user/view/widget/profile_shared_content_tab.dart
           lib/features/user/view/widget/zenora_profile_photo_viewer.dart
           lib/features/user/view/widget/profile_header_widget.dart

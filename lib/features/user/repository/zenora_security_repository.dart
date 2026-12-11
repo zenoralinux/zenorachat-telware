@@ -5,6 +5,31 @@ import 'package:flutter/foundation.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 
+/// Lightweight server-authoritative counters for Privacy and Security.
+class ZenoraPrivacySecuritySummary {
+  const ZenoraPrivacySecuritySummary({
+    required this.blockedUsersCount,
+    required this.activeSessionsEnabled,
+    required this.activeSessionsCount,
+  });
+
+  final int blockedUsersCount;
+  final bool activeSessionsEnabled;
+  final int? activeSessionsCount;
+
+  factory ZenoraPrivacySecuritySummary.fromMap(Map<String, dynamic> map) {
+    final enabled = _asBool(map['active_sessions_enabled']);
+    final rawSessionsCount = map['active_sessions_count'];
+    return ZenoraPrivacySecuritySummary(
+      blockedUsersCount: _asInt(map['blocked_users_count']),
+      activeSessionsEnabled: enabled,
+      activeSessionsCount: enabled
+          ? int.tryParse(rawSessionsCount?.toString() ?? '')
+          : null,
+    );
+  }
+}
+
 /// A server-authoritative ZenoraChat login session.
 class ZenoraActiveSession {
   const ZenoraActiveSession({
@@ -42,10 +67,12 @@ class ZenoraActiveSession {
 }
 
 class ZenoraSecurityRepository {
-  ZenoraSecurityRepository({ZenoraApiClient? api})
-      : _api = api ?? ZenoraApiClient.instance;
+  ZenoraSecurityRepository({ZenoraApiClient? api}) : _apiOverride = api;
 
-  final ZenoraApiClient _api;
+  // Resolve the singleton only when a real request is made. This keeps fake
+  // repositories and pure view-model tests independent of dotenv/Hive setup.
+  final ZenoraApiClient? _apiOverride;
+  ZenoraApiClient get _api => _apiOverride ?? ZenoraApiClient.instance;
 
   Map<String, dynamic> _map(dynamic value) {
     if (value is Map<String, dynamic>) return value;
@@ -174,6 +201,13 @@ class ZenoraSecurityRepository {
           _string(row['role']) == 'admin_viewer',
       accountStatus: 'active',
     );
+  }
+
+  /// Reads low-cost counters without loading full blocked-user profiles or
+  /// downloading any avatars.
+  Future<ZenoraPrivacySecuritySummary> fetchPrivacySecuritySummary() async {
+    final payload = await _getJson('privacy_security_summary.php');
+    return ZenoraPrivacySecuritySummary.fromMap(payload);
   }
 
   /// Reads the same blocked-user source used by the ZenoraChat web client.

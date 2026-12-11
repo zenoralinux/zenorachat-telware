@@ -10,6 +10,7 @@ import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/auth/view/widget/confirmation_dialog.dart';
 import 'package:telware_cross_platform/features/user/view/screens/invites_permissions_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/blocked_users.dart';
+import 'package:telware_cross_platform/features/user/repository/zenora_security_repository.dart';
 import 'package:telware_cross_platform/features/user/view/screens/last_seen_privacy_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/phone_privacy_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/profile_photo_privacy_screen.dart';
@@ -30,9 +31,57 @@ class PrivacySettingsScreen extends ConsumerStatefulWidget {
 class _PrivacySettingsScreen extends ConsumerState<PrivacySettingsScreen> {
   late List<Map<String, dynamic>> profileSections;
 
+  final ZenoraSecurityRepository _securityRepository =
+      ZenoraSecurityRepository();
+  int? _blockedUsersCount;
+  int? _activeSessionsCount;
+  bool _summaryLoading = true;
+  bool _summaryRequestInFlight = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _refreshSecuritySummary();
+    });
+  }
+
+  String _countLabel(int? count) {
+    if (count != null) return count.toString();
+    return _summaryLoading ? '…' : '—';
+  }
+
+  Future<void> _refreshSecuritySummary() async {
+    if (_summaryRequestInFlight || !mounted) return;
+    _summaryRequestInFlight = true;
+    setState(() => _summaryLoading = true);
+    try {
+      final summary =
+          await _securityRepository.fetchPrivacySecuritySummary();
+      if (!mounted) return;
+      setState(() {
+        _blockedUsersCount = summary.blockedUsersCount;
+        _activeSessionsCount = summary.activeSessionsEnabled
+            ? summary.activeSessionsCount
+            : null;
+        _summaryLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _blockedUsersCount = null;
+        _activeSessionsCount = null;
+        _summaryLoading = false;
+      });
+      debugPrint('[Zenora privacy] summary refresh failed: $error');
+    } finally {
+      _summaryRequestInFlight = false;
+    }
+  }
+
+  Future<void> _openAndRefresh(String route) async {
+    await context.push(route);
+    if (mounted) await _refreshSecuritySummary();
   }
 
   String _formatPrivacy(String privacy) {
@@ -103,10 +152,16 @@ class _PrivacySettingsScreen extends ConsumerState<PrivacySettingsScreen> {
             "key": "blocked-users-option",
             "icon": Icons.front_hand_outlined,
             "text": 'Blocked Users',
-            "routes": BlockedUsersScreen.route,
-            "trailing": "${user?.blockedUsers?.length ?? 0}"
+            "onTap": () => _openAndRefresh(BlockedUsersScreen.route),
+            "trailing": _countLabel(_blockedUsersCount)
           },
-          {"icon": Icons.devices, "text": 'Devices', "trailing": "1"},
+          {
+            "key": "privacy-devices-option",
+            "icon": Icons.devices,
+            "text": 'Devices',
+            "onTap": () => _openAndRefresh(Routes.devicesScreen),
+            "trailing": _countLabel(_activeSessionsCount)
+          },
         ],
         "trailing":
             "Review the list of devices where you are logged in to your TelWare account."

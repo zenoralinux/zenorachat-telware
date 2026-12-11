@@ -48,6 +48,7 @@ on:
       - fix/zenora-room-members-last-seen-navigation-20261211
       - feat/zenora-profile-info-personal-channel-api-20261211
       - feat/zenora-security-devices-blocked-users-20261211
+      - feat/zenora-privacy-security-counts-client-label-20261211
   workflow_dispatch:
 
 permissions:
@@ -164,6 +165,10 @@ jobs:
           grep -Fq 'active_sessions_list.php' lib/features/user/repository/zenora_security_repository.dart
           grep -Fq 'active_session_revoke.php' lib/features/user/repository/zenora_security_repository.dart
           grep -Fq 'active_sessions_revoke_others.php' lib/features/user/repository/zenora_security_repository.dart
+          grep -Fq 'privacy_security_summary.php' lib/features/user/repository/zenora_security_repository.dart
+          grep -Fq 'fetchPrivacySecuritySummary' lib/features/user/repository/zenora_security_repository.dart
+          grep -Fq 'Routes.devicesScreen' lib/features/user/view/screens/privacy_and_security_screen.dart
+          grep -Fq 'ZenoraChat Android' lib/features/user/view_model/devices_view_model.dart
           grep -Fq 'terminateAllSessions' lib/features/auth/view_model/auth_view_model.dart
           grep -Fq 'onLongPress: option["onLongPress"]' lib/features/user/view/widget/settings_section.dart
           echo "Blocked Users and Devices are connected to Zenora security APIs."

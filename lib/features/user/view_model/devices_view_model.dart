@@ -87,10 +87,12 @@ class DevicesViewModel extends StateNotifier<AsyncValue<List<Session>>> {
             ? FontAwesomeIcons.apple
             : FontAwesomeIcons.laptop;
     final deviceName = session.deviceName.toString().trim();
+    final browser = session.browser.toString().trim();
     final metadata = <String>[
       if (platform.trim().isNotEmpty) platform.trim(),
-      if (session.browser.toString().trim().isNotEmpty)
-        session.browser.toString().trim(),
+      if (browser.isNotEmpty &&
+          !browser.toLowerCase().contains('zenorachat android'))
+        browser,
     ].join(' · ');
 
     return SessionOption(
