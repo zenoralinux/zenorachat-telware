@@ -47,6 +47,7 @@ on:
       - fix/zenora-room-members-avatar-presence-nav-20261211
       - fix/zenora-room-members-last-seen-navigation-20261211
       - feat/zenora-profile-info-personal-channel-api-20261211
+      - feat/zenora-security-devices-blocked-users-20261211
   workflow_dispatch:
 
 permissions:
@@ -158,6 +159,14 @@ jobs:
           grep -Fq 'profile_channel_update.php' lib/features/user/repository/zenora_profile_repository.dart
           grep -Fq 'user_profile_channel.php' lib/features/user/repository/zenora_profile_repository.dart
           grep -Fq '_buildPersonalChannelLatestPost' lib/features/user/view/screens/user_profile_screen.dart
+          grep -Fq 'blocked_users_list.php' lib/features/user/repository/zenora_security_repository.dart
+          grep -Fq 'contacts_list.php' lib/features/user/repository/zenora_security_repository.dart
+          grep -Fq 'active_sessions_list.php' lib/features/user/repository/zenora_security_repository.dart
+          grep -Fq 'active_session_revoke.php' lib/features/user/repository/zenora_security_repository.dart
+          grep -Fq 'active_sessions_revoke_others.php' lib/features/user/repository/zenora_security_repository.dart
+          grep -Fq 'terminateAllSessions' lib/features/auth/view_model/auth_view_model.dart
+          grep -Fq 'onLongPress: option["onLongPress"]' lib/features/user/view/widget/settings_section.dart
+          echo "Blocked Users and Devices are connected to Zenora security APIs."
           grep -Fq "Coming Soon" lib/features/user/view/screens/profile_info_screen.dart
           echo "Profile Info, Personal Channel and latest-post preview wiring verified."
 
