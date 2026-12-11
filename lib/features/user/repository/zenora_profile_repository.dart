@@ -246,12 +246,14 @@ class ZenoraProfileRepository {
       _throwDioAsApiException(error, 'PERSONAL_CHANNEL_FETCH_FAILED');
     }
     final payload = _map(response.data);
-    if (payload['ok'] != true) {
+    if (payload['ok'] != true || payload['schema_ready'] == false) {
       throw ZenoraApiException(
         _string(payload['error']).isEmpty
-            ? 'PERSONAL_CHANNEL_FETCH_FAILED'
+            ? (payload['schema_ready'] == false
+                ? 'PERSONAL_CHANNEL_SCHEMA_NOT_READY'
+                : 'PERSONAL_CHANNEL_FETCH_FAILED')
             : _string(payload['error']),
-        response.statusCode ?? 502,
+        payload['schema_ready'] == false ? 503 : (response.statusCode ?? 502),
       );
     }
     final channel = _map(payload['channel']);

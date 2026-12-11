@@ -168,7 +168,10 @@ class ZenoraApiClient {
         path,
         data: FormData.fromMap(formFields),
         options: Options(
-          headers: <String, String>{'X-CSRF-Token': token},
+          headers: <String, String>{
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-CSRF-Token': token,
+          },
           contentType: Headers.multipartFormDataContentType,
         ),
       );
