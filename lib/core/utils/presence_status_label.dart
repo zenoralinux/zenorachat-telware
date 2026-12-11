@@ -27,7 +27,7 @@ String presenceStatusLabel({
   final elapsed = localNow.difference(localSeen);
   if (elapsed.isNegative) return 'offline';
 
-  final time = DateFormat.jm().format(localSeen);
+  final time = DateFormat.jm().format(localSeen).replaceAll('\u202f', ' ');
   final sameDay = localNow.year == localSeen.year &&
       localNow.month == localSeen.month &&
       localNow.day == localSeen.day;
