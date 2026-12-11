@@ -104,7 +104,7 @@ class _BlockedUsersScreenState extends ConsumerState<BlockedUsersScreen> {
   List<Map<String, dynamic>> _blockedUserOptions(List<UserModel> users) {
     return users.map((user) {
       final fullName =
-          '\${user.screenFirstName} \${user.screenLastName}'.trim();
+          '${user.screenFirstName} ${user.screenLastName}'.trim();
       final displayName = fullName.isEmpty || fullName == 'No Name'
           ? user.username
           : fullName;
@@ -118,7 +118,7 @@ class _BlockedUsersScreenState extends ConsumerState<BlockedUsersScreen> {
         'avatar': true,
         'imageWidth': 47.0,
         'imageHeight': 47.0,
-        'subtext': user.username.isEmpty ? '' : '@\${user.username}',
+        'subtext': user.username.isEmpty ? '' : '@${user.username}',
         'userId': userId,
         'tileKey': tileKey,
         'iconKey': tileKey,
@@ -172,7 +172,7 @@ class _BlockedUsersScreenState extends ConsumerState<BlockedUsersScreen> {
       {
         'title': users.length == 1
             ? '1 blocked user'
-            : '\${users.length} blocked users',
+            : '${users.length} blocked users',
         'titleFontSize': 15.0,
         'options': options,
       },
