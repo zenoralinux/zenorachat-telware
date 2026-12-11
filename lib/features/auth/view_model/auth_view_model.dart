@@ -306,6 +306,27 @@ class AuthViewModel extends _$AuthViewModel {
     }
   }
 
+  /// Terminate every Zenora session and clear local identity only after
+  /// both server-side revocation operations have succeeded.
+  Future<bool> terminateAllSessions() async {
+    state = AuthState.loading;
+    final repository = ref.read(authRemoteRepositoryProvider);
+    final otherSessionsError = await repository.revokeOtherSessions();
+    if (otherSessionsError != null) {
+      state = AuthState.fail(otherSessionsError.error);
+      return false;
+    }
+
+    final currentSessionError = await repository.revokeCurrentSession();
+    if (currentSessionError != null) {
+      state = AuthState.fail(currentSessionError.error);
+      return false;
+    }
+
+    await _handleLogOutState();
+    return true;
+  }
+
   Future<void> logOutAll() async {
     state = AuthState.loading;
     final repository = ref.read(authRemoteRepositoryProvider);
