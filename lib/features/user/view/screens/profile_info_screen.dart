@@ -3,10 +3,10 @@ import 'package:flutter_shakemywidget/flutter_shakemywidget.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:telware_cross_platform/core/constants/keys.dart';
-
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/features/user/repository/user_local_repository.dart';
+import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_input_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
 import 'package:telware_cross_platform/features/user/view/widget/toolbar_widget.dart';
@@ -24,35 +24,41 @@ class ProfileInfoScreen extends ConsumerStatefulWidget {
   ConsumerState<ProfileInfoScreen> createState() => _ProfileInfoScreen();
 }
 
-class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen> with SingleTickerProviderStateMixin {
-  late final UserModel _user;
+class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen>
+    with SingleTickerProviderStateMixin {
+  late UserModel _user;
 
   final firstNameShakeKey = GlobalKey<ShakeWidgetState>();
   final lastNameShakeKey = GlobalKey<ShakeWidgetState>();
-
 
   late final TextEditingController _firstNameController;
   late final TextEditingController _secondNameController;
   late final TextEditingController _bioController;
 
   bool _showSaveButton = false;
+  bool _saving = false;
+  bool _loadingProfile = true;
+  bool _applyingServerProfile = false;
+  bool _hasUserEditedDuringLoad = false;
+  bool _channelBusy = false;
+  Map<String, dynamic>? _personalChannel;
 
   @override
   void initState() {
     super.initState();
 
-    // Initialize controllers based on userViewModelProvider data
     _user = ref.read(userLocalRepositoryProvider).getUser()!;
-    final nameParts = [_user.screenFirstName, _user.screenLastName];
-    _firstNameController = TextEditingController(text: nameParts.isNotEmpty ? nameParts[0] : '');
-    _secondNameController = TextEditingController(
-      text: nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '',
-    );
+    _firstNameController =
+        TextEditingController(text: _user.screenFirstName);
+    _secondNameController =
+        TextEditingController(text: _user.screenLastName);
     _bioController = TextEditingController(text: _user.bio);
 
     _firstNameController.addListener(_checkForChanges);
     _secondNameController.addListener(_checkForChanges);
     _bioController.addListener(_checkForChanges);
+
+    _loadProfileInfo();
   }
 
   @override
@@ -64,13 +70,199 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen> with SingleTic
   }
 
   void _checkForChanges() {
-    final screenName = '${_firstNameController.text} ${_secondNameController.text}'.trim();
-    final hasChanged = (screenName != '${_user.screenFirstName} ${_user.screenLastName}' || _bioController.text != _user.bio);
+    if (_loadingProfile && !_applyingServerProfile) {
+      _hasUserEditedDuringLoad = true;
+    }
 
-    if (hasChanged != _showSaveButton) {
+    final screenName =
+        '${_firstNameController.text.trim()} ${_secondNameController.text.trim()}'
+            .trim();
+    final originalName =
+        '${_user.screenFirstName} ${_user.screenLastName}'.trim();
+    final hasChanged =
+        screenName != originalName || _bioController.text != _user.bio;
+
+    if (hasChanged != _showSaveButton && mounted) {
+      setState(() => _showSaveButton = hasChanged);
+    }
+  }
+
+  Future<void> _loadProfileInfo() async {
+    final userId = int.tryParse(_user.id ?? '') ?? 0;
+    if (userId <= 0) {
+      if (mounted) setState(() => _loadingProfile = false);
+      return;
+    }
+
+    try {
+      final results = await Future.wait<dynamic>([
+        ref.read(userViewModelProvider.notifier)
+            .refreshOwnProfileInfo(userId: userId),
+        ZenoraProfileRepository.instance.fetchPersonalChannel(userId),
+      ]);
+      final refreshedUser = results[0] as UserModel?;
+      final channel = results[1] as Map<String, dynamic>?;
+
+      if (!mounted) return;
+      _applyingServerProfile = true;
+      if (refreshedUser != null) {
+        _user = refreshedUser;
+        if (!_hasUserEditedDuringLoad) {
+          _firstNameController.text = refreshedUser.screenFirstName;
+          _secondNameController.text = refreshedUser.screenLastName;
+          _bioController.text = refreshedUser.bio;
+        }
+      }
       setState(() {
-        _showSaveButton = hasChanged;
+        _personalChannel = channel;
+        _loadingProfile = false;
       });
+      _applyingServerProfile = false;
+      _checkForChanges();
+    } catch (error) {
+      _applyingServerProfile = false;
+      if (mounted) {
+        setState(() => _loadingProfile = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not refresh profile info: $error')),
+        );
+      }
+    }
+  }
+
+  String get _personalChannelTitle {
+    final name = (_personalChannel?['name'] ?? '').toString().trim();
+    if (name.isNotEmpty) return name;
+    final handle = (_personalChannel?['chat_id'] ?? '').toString().trim();
+    return handle.isNotEmpty ? '@$handle' : '';
+  }
+
+  Future<void> _openPersonalChannelPicker() async {
+    if (_channelBusy) return;
+
+    try {
+      final channels = await ZenoraProfileRepository.instance
+          .fetchAvailableProfileChannels();
+      if (!mounted) return;
+
+      final selectedRoomId = await showModalBottomSheet<int>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (sheetContext) {
+          final currentId =
+              int.tryParse((_personalChannel?['id'] ?? '').toString()) ?? 0;
+          return SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(sheetContext).size.height * 0.68,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(20, 8, 20, 14),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Personal channel',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (_personalChannel != null)
+                    ListTile(
+                      leading: const Icon(Icons.link_off_outlined),
+                      title: const Text('Remove personal channel'),
+                      onTap: () => Navigator.of(sheetContext).pop(0),
+                    ),
+                  if (channels.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text('No eligible public channels found.'),
+                    )
+                  else
+                    Flexible(
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: channels.length,
+                        separatorBuilder: (_, __) =>
+                            const Divider(height: 1, indent: 64),
+                        itemBuilder: (context, index) {
+                          final channel = channels[index];
+                          final id = int.tryParse(
+                                (channel['id'] ?? '').toString(),
+                              ) ??
+                              0;
+                          final handle =
+                              (channel['chat_id'] ?? '').toString().trim();
+                          final members = (channel['member_count'] ?? 0)
+                              .toString();
+                          final isSelected = id == currentId ||
+                              channel['is_connected'] == true ||
+                              channel['is_connected'] == 1 ||
+                              channel['is_connected'] == '1';
+                          return ListTile(
+                            leading: CircleAvatar(
+                              child: Text(
+                                (channel['name'] ?? 'C')
+                                    .toString()
+                                    .trim()
+                                    .characters
+                                    .firstOrNull ??
+                                    'C',
+                              ),
+                            ),
+                            title: Text(
+                              (channel['name'] ?? 'Channel').toString(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              '${handle.isEmpty ? '' : '@$handle  ·  '}$members members',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: isSelected
+                                ? const Icon(Icons.check_circle)
+                                : const Icon(Icons.chevron_right),
+                            onTap: id > 0
+                                ? () => Navigator.of(sheetContext).pop(id)
+                                : null,
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+
+      if (selectedRoomId == null) return;
+      setState(() => _channelBusy = true);
+      await ZenoraProfileRepository.instance
+          .updatePersonalChannel(roomId: selectedRoomId);
+      final userId = int.tryParse(_user.id ?? '') ?? 0;
+      final refreshedChannel = await ZenoraProfileRepository.instance
+          .fetchPersonalChannel(userId);
+      if (!mounted) return;
+      setState(() => _personalChannel = refreshedChannel);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Personal channel updated')),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update personal channel: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _channelBusy = false);
     }
   }
 
@@ -79,7 +271,9 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen> with SingleTic
     ref.listen<UserState>(userViewModelProvider, (previous, next) {
       if (next.type == UserStateType.success) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(next.message ?? 'Profile updated successfully')),
+          SnackBar(
+            content: Text(next.message ?? 'Profile updated successfully'),
+          ),
         );
       } else if (next.type == UserStateType.fail) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -94,8 +288,14 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen> with SingleTic
         actions: [
           if (_showSaveButton)
             IconButton(
-              onPressed: _updateUserData,
-              icon: const Icon(Icons.check),
+              onPressed: _saving ? null : _updateUserData,
+              icon: _saving
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.check),
             )
         ],
       ),
@@ -121,10 +321,17 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen> with SingleTic
               ],
             ),
             const SizedBox(height: Dimensions.sectionGaps),
-            const SettingsSection(
+            SettingsSection(
               title: "Your channel",
               settingsOptions: [
-                {"text": "Personal channel", "trailing": "Add"}
+                {
+                  "text": "Personal channel",
+                  "subtext": _personalChannelTitle,
+                  "trailing": _channelBusy
+                      ? "Saving..."
+                      : (_personalChannel == null ? "Add" : "Change"),
+                  "onTap": _channelBusy ? null : _openPersonalChannelPicker,
+                }
               ],
             ),
             const SizedBox(height: Dimensions.sectionGaps),
@@ -136,7 +343,7 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen> with SingleTic
                   key: Keys.profileInfoBioInput,
                   controller: _bioController,
                   placeholder: "Write about yourself...",
-                  lettersCap: 70,
+                  lettersCap: 160,
                 )
               ],
               trailing: "You can add a few lines about yourself. Choose who can "
@@ -146,7 +353,11 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen> with SingleTic
             const SettingsSection(
               title: "Your birthday",
               settingsOptions: [
-                {"text": "Date of birth", "trailing": "Add"}
+                {
+                  "text": "Date of birth",
+                  "trailing": "Coming Soon",
+                  "routes": "locked"
+                }
               ],
               trailing: "Only your contacts can see your birthday. Change>",
             ),
@@ -157,16 +368,31 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen> with SingleTic
   }
 
   Future<void> _updateUserData() async {
-    if (_firstNameController.text.isEmpty) {
+    final firstName = _firstNameController.text.trim();
+    final lastName = _secondNameController.text.trim();
+    final bio = _bioController.text.trim();
+
+    if (firstName.isEmpty) {
       return _shakeAndVibrate(Keys.profileInfoFirstNameShakeKey);
     }
-    final userViewModel = ref.read(userViewModelProvider.notifier);
-    final saved = await userViewModel.updateUserInfo(
-      _firstNameController.text.trim(),
-      _secondNameController.text.trim(),
-      _bioController.text.trim(),
-    );
-    if (saved && mounted) context.pop();
+    if (firstName.length + (lastName.isEmpty ? 0 : lastName.length + 1) > 64) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Name must be 64 characters or fewer')),
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      final saved = await ref.read(userViewModelProvider.notifier).updateUserInfo(
+            firstName,
+            lastName,
+            bio,
+          );
+      if (saved && mounted) context.pop();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   void _shakeAndVibrate(GlobalKey<ShakeWidgetState> shakeKey) {

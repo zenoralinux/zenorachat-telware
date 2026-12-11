@@ -114,6 +114,20 @@ class UserViewModel extends _$UserViewModel {
     ref.read(userProvider.notifier).update((_) => updatedUser);
   }
 
+  /// Refreshes the current user's Zenora-backed identity fields before
+  /// opening Profile Info. Other Telware account state remains untouched.
+  Future<UserModel?> refreshOwnProfileInfo({int? userId}) async {
+    final current = ref.read(userProvider);
+    final resolvedUserId =
+        userId ?? int.tryParse(current?.id ?? '') ?? 0;
+    if (resolvedUserId <= 0) return null;
+
+    final refreshed = await ZenoraProfileRepository.instance
+        .refreshCurrentUser(resolvedUserId);
+    if (refreshed != null) await _persistZenoraProfile(refreshed);
+    return refreshed;
+  }
+
   Future<void> updateBio(String newBio) async {
     state = UserState.loading;
     if (USE_MOCK_DATA) {
