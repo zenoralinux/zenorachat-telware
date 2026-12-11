@@ -311,7 +311,6 @@ class AuthViewModel extends _$AuthViewModel {
   /// both server-side revocation operations have succeeded.
   Future<bool> terminateAllSessions() async {
     state = AuthState.loading;
-    final repository = ref.read(authRemoteRepositoryProvider);
     try {
       await ZenoraSecurityRepository().revokeAllSessions();
       await _handleLogOutState();
