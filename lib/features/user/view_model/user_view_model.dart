@@ -175,6 +175,37 @@ class UserViewModel extends _$UserViewModel {
     }
   }
 
+  /// Refreshes the signed-in profile from Zenora and updates both local
+  /// persistence and Riverpod state. Used when Profile Info is opened so the
+  /// editor never starts from stale Telware/Hive data.
+  Future<UserModel?> refreshOwnProfile(int userId) async {
+    if (userId <= 0) return null;
+    final refreshed =
+        await ZenoraProfileRepository.instance.refreshCurrentUser(userId);
+    if (refreshed != null) await _persistZenoraProfile(refreshed);
+    return refreshed;
+  }
+
+  Future<List<Map<String, dynamic>>> fetchAvailablePersonalChannels() {
+    return ZenoraProfileRepository.instance.fetchAvailablePersonalChannels();
+  }
+
+  Future<bool> updatePersonalChannel(int roomId) async {
+    state = UserState.loading;
+    try {
+      await ZenoraProfileRepository.instance.updatePersonalChannel(roomId);
+      state = UserState.success(
+        roomId == 0
+            ? 'Personal channel removed from profile'
+            : 'Personal channel connected to profile',
+      );
+      return true;
+    } catch (error) {
+      state = UserState.fail(error.toString());
+      return false;
+    }
+  }
+
   Future<void> updateEmail({required String newEmail}) async {
     state = UserState.loading;
 

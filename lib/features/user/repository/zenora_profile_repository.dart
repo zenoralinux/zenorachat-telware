@@ -105,14 +105,21 @@ class ZenoraProfileRepository {
 
     if (row.isEmpty) return null;
     final username = _string(row['username']).trim();
+    final hasProfileName =
+        row.containsKey('display_name') || row.containsKey('screenFirstName');
     final displayName = _string(
-      row['display_name'] ?? row['screenFirstName'] ?? username,
+      row['display_name'] ?? row['screenFirstName'] ?? '',
     ).trim();
-    final resolvedName = displayName.isNotEmpty
+    // An explicitly empty Zenora display_name is intentional and must remain
+    // empty in the editor; username is only a fallback when the API omits the
+    // profile-name field entirely.
+    final resolvedName = hasProfileName
         ? displayName
         : (username.isNotEmpty ? username : 'ZenoraChat user');
-    final nameParts = resolvedName.trim().split(RegExp(r'\s+'));
-    final firstName = nameParts.isEmpty ? resolvedName : nameParts.first;
+    final nameParts = resolvedName.isEmpty
+        ? <String>[]
+        : resolvedName.split(RegExp(r'\s+'));
+    final firstName = nameParts.isEmpty ? '' : nameParts.first;
     final lastName = nameParts.length > 1 ? nameParts.skip(1).join(' ') : '';
     final avatarPath = _string(
       row['avatar_path'] ?? row['avatar_url'] ?? row['photo'],
@@ -246,6 +253,59 @@ class ZenoraProfileRepository {
     final channel = _map(payload['channel']);
     return channel.isEmpty ? null : channel;
   }
+
+  /// Lists only public channels owned by the authenticated Zenora user.
+  Future<List<Map<String, dynamic>>> fetchAvailablePersonalChannels() async {
+    final response = await _api.dio.get(
+      'profile_channels_available.php',
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _map(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        _string(payload['error']).isEmpty
+            ? 'PERSONAL_CHANNELS_FETCH_FAILED'
+            : _string(payload['error']),
+        response.statusCode ?? 502,
+      );
+    }
+    return _list(payload['channels'])
+        .map(_map)
+        .where((channel) => _int(channel['id']) > 0)
+        .toList(growable: false);
+  }
+
+  /// Connects, changes or removes the personal channel using the same API
+  /// contract as the Zenora web client. roomId=0 removes the connection.
+  Future<void> updatePersonalChannel(int roomId) async {
+    if (roomId < 0) {
+      throw ArgumentError.value(roomId, 'roomId', 'Must be zero or positive.');
+    }
+    final csrf = await _api.getCsrfToken();
+    final response = await _api.dio.post(
+      'profile_channel_update.php',
+      data: FormData.fromMap(<String, dynamic>{
+        'room_id': roomId.toString(),
+      }),
+      options: Options(
+        headers: <String, String>{'X-CSRF-Token': csrf},
+        contentType: Headers.multipartFormDataContentType,
+      ),
+    );
+    final payload = _map(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        _string(payload['error']).isEmpty
+            ? 'PERSONAL_CHANNEL_UPDATE_FAILED'
+            : _string(payload['error']),
+        response.statusCode ?? 502,
+      );
+    }
+  }
+
+  /// Resolves public upload paths returned by profile/channel APIs against
+  /// the configured Zenora web root.
+  String publicMediaUrl(dynamic rawUrl) => _api.resolvePublicUrl(_string(rawUrl));
 
   Future<List<Map<String, dynamic>>> fetchProfilePhotos(int userId) async {
     if (userId <= 0) return <Map<String, dynamic>>[];
