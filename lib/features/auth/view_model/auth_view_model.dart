@@ -333,6 +333,10 @@ class AuthViewModel extends _$AuthViewModel {
     state = AuthState.unauthenticated;
   }
 
+  Future<void> handleExternalSessionRevoked() async {
+    await _handleLogOutState();
+  }
+
   Future<void> getMe() async {
     String? token = ref.read(tokenProvider);
 

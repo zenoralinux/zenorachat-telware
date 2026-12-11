@@ -14,6 +14,8 @@ import 'package:telware_cross_platform/features/chat/view_model/chats_view_model
 import 'package:telware_cross_platform/features/user/view_model/user_state.dart';
 import 'package:telware_cross_platform/features/user/repository/user_remote_repository.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
+import 'package:telware_cross_platform/features/user/repository/zenora_security_repository.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 
 part 'user_view_model.g.dart';
 
@@ -429,63 +431,53 @@ class UserViewModel extends _$UserViewModel {
 
   Future<void> blockUser({required String userId}) async {
     state = UserState.loading;
-
     if (USE_MOCK_DATA) {
       state = UserState.success('block user done successfully');
       return;
     }
-
-    final response =
-        await ref.read(userRemoteRepositoryProvider).blockUser(userId: userId);
-
-    response.fold(
-      (appError) {
-        state = UserState.fail(appError.error);
-      },
-      (_) async {
-        UserModel? blockedUser =
-            await ref.read(chatsViewModelProvider.notifier).getUser(userId);
-        if (blockedUser != null) {
-          UserModel user = ref.read(userProvider)!;
-          List<UserModel> blockedUsers = user.blockedUsers ?? [];
+    try {
+      final targetId = int.tryParse(userId) ?? 0;
+      if (targetId <= 0) throw const ZenoraApiException('INVALID_USER', 422);
+      await ZenoraSecurityRepository.instance.setUserBlocked(userId: targetId, blocked: true);
+      final blockedUser = await ref.read(chatsViewModelProvider.notifier).getUser(userId);
+      final current = ref.read(userProvider);
+      if (blockedUser != null && current != null) {
+        final blockedUsers = List<UserModel>.from(current.blockedUsers ?? []);
+        if (!blockedUsers.any((item) => item.id == userId)) {
           blockedUsers.add(blockedUser);
-          user = user.copyWith(blockedUsers: blockedUsers);
-          ref.read(userProvider.notifier).update((_) => user);
-          ref.read(authLocalRepositoryProvider).setUser(user);
+          final updated = current.copyWith(blockedUsers: blockedUsers);
+          ref.read(userProvider.notifier).update((_) => updated);
+          ref.read(authLocalRepositoryProvider).setUser(updated);
         }
-        state = UserState.success('block user done successfully');
-        return;
-      },
-    );
+      }
+      state = UserState.success('block user done successfully');
+    } catch (error) {
+      state = UserState.fail(error.toString());
+    }
   }
 
   Future<void> unblockUser({required String userId}) async {
     state = UserState.loading;
-
     if (USE_MOCK_DATA) {
       state = UserState.success('unblock user done successfully');
       return;
     }
-
-    final response = await ref
-        .read(userRemoteRepositoryProvider)
-        .unblockUser(userId: userId);
-
-    response.fold(
-      (appError) {
-        state = UserState.fail(appError.error);
-      },
-      (_) async {
-        UserModel user = ref.read(userProvider)!;
-        List<UserModel> blockedUsers = user.blockedUsers ?? [];
-        blockedUsers.removeWhere((element) => element.id == userId);
-        user = user.copyWith(blockedUsers: blockedUsers);
-        ref.read(userProvider.notifier).update((_) => user);
-        ref.read(authLocalRepositoryProvider).setUser(user);
-        state = UserState.success('unblock user done successfully');
-        return;
-      },
-    );
+    try {
+      final targetId = int.tryParse(userId) ?? 0;
+      if (targetId <= 0) throw const ZenoraApiException('INVALID_USER', 422);
+      await ZenoraSecurityRepository.instance.setUserBlocked(userId: targetId, blocked: false);
+      final current = ref.read(userProvider);
+      if (current != null) {
+        final blockedUsers = List<UserModel>.from(current.blockedUsers ?? [])
+          ..removeWhere((item) => item.id == userId);
+        final updated = current.copyWith(blockedUsers: blockedUsers);
+        ref.read(userProvider.notifier).update((_) => updated);
+        ref.read(authLocalRepositoryProvider).setUser(updated);
+      }
+      state = UserState.success('unblock user done successfully');
+    } catch (error) {
+      state = UserState.fail(error.toString());
+    }
   }
 
   Future<void> banUser({

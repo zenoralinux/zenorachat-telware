@@ -47,6 +47,7 @@ on:
       - fix/zenora-room-members-avatar-presence-nav-20261211
       - fix/zenora-room-members-last-seen-navigation-20261211
       - feat/zenora-profile-info-personal-channel-api-20261211
+      - feat/zenora-security-sessions-blocked-users-20261211
   workflow_dispatch:
 
 permissions:
@@ -160,6 +161,19 @@ jobs:
           grep -Fq '_buildPersonalChannelLatestPost' lib/features/user/view/screens/user_profile_screen.dart
           grep -Fq "Coming Soon" lib/features/user/view/screens/profile_info_screen.dart
           echo "Profile Info, Personal Channel and latest-post preview wiring verified."
+
+      - name: Verify Zenora security settings integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'blocked_users_list.php' lib/features/user/repository/zenora_security_repository.dart
+          grep -Fq 'contacts_list.php' lib/features/user/repository/zenora_security_repository.dart
+          grep -Fq 'user_block_toggle.php' lib/features/user/repository/zenora_security_repository.dart
+          grep -Fq 'active_sessions_list.php' lib/features/user/repository/zenora_security_repository.dart
+          grep -Fq 'active_sessions_revoke_others.php' lib/features/user/repository/zenora_security_repository.dart
+          grep -Fq 'active_sessions_revoke_all.php' lib/features/user/repository/zenora_security_repository.dart
+          grep -Fq 'onLongPress: onLongPress' lib/features/user/view/widget/settings_option_widget.dart
+          echo "Zenora security settings integration verified."
 
       - name: Resolve Flutter dependencies
         run: flutter pub get

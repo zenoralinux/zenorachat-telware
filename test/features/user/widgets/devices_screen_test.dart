@@ -1,55 +1,72 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:riverpod/riverpod.dart';
-import 'package:mockito/mockito.dart';
-import 'package:telware_cross_platform/features/user/model/model.dart';
+import 'package:telware_cross_platform/features/user/model/zenora_security_models.dart';
+import 'package:telware_cross_platform/features/user/repository/zenora_security_repository.dart';
 import 'package:telware_cross_platform/features/user/view_model/devices_view_model.dart';
 
-class MockDevicesViewModel extends StateNotifier<AsyncValue<List<Session>>> {
-  MockDevicesViewModel() : super(const AsyncValue.loading());
+class FakeSecurityRepository extends ZenoraSecurityRepository {
+  List<ActiveSession> sessions = <ActiveSession>[];
+  int fetchCount = 0;
+  int revokedOthers = 0;
 
-  void setData(List<Session> sessions) {
-    state = AsyncValue.data(sessions);
+  @override
+  Future<List<ActiveSession>> fetchActiveSessions() async {
+    fetchCount++;
+    return sessions;
   }
 
-  void fetchSessions() {
-    // Simulate successful data fetch after a delay
-    Future.delayed(const Duration(seconds: 1), () {
-      state = AsyncValue.data([
-        Session(title: 'Session 1', options: [], trailing: ''),
-        Session(title: 'Session 2', options: [], trailing: ''),
-      ]);
-    });
-  }
+  @override
+  Future<bool> revokeSession(int sessionId) async => false;
 
-  void setError(Object error,StackTrace stackTrace) {
-    state = AsyncValue.error(error,stackTrace);
-  }
+  @override
+  Future<int> revokeOtherSessions() async => revokedOthers;
 }
+
 void main() {
-  group('DevicesViewModel Tests', () {
-    late ProviderContainer container;
+  group('DevicesViewModel', () {
+    test('loads the server-provided active session fields', () async {
+      final repository = FakeSecurityRepository()
+        ..sessions = [
+          ActiveSession.fromMap({
+            'id': 42,
+            'is_current': 1,
+            'device_name': 'Android · ZenoraChat',
+            'platform': 'Android',
+            'browser': 'ZenoraChat Android',
+            'ip_address': '203.0.113.10',
+            'created_at': '2026-12-11 10:00:00',
+            'last_active_at': '2026-12-11 10:15:00',
+          }),
+        ];
+      final viewModel = DevicesViewModel(repository: repository);
+      await viewModel.fetchSessions();
 
-
-    setUp(() {
-      container = ProviderContainer();
+      expect(repository.fetchCount, 1);
+      expect(viewModel.state.asData!.value.single.id, 42);
+      expect(viewModel.state.asData!.value.single.isCurrent, isTrue);
+      expect(viewModel.state.asData!.value.single.ipAddress, '203.0.113.10');
     });
 
-    tearDown(() {
-      container.dispose();
+    test('revoke of another session refreshes the session list', () async {
+      final repository = FakeSecurityRepository()
+        ..sessions = [
+          ActiveSession.fromMap({
+            'id': 9,
+            'is_current': false,
+            'platform': 'Windows',
+          }),
+        ];
+      final viewModel = DevicesViewModel(repository: repository);
+      await viewModel.fetchSessions();
+      expect(await viewModel.revokeSession(9), isFalse);
+      expect(repository.fetchCount, 2);
     });
 
-    test('fetchSessions should load sessions successfully', () async {
-      final viewModel = container.read(devicesViewModelProvider.notifier);
-      final context = MockBuildContext();
-      await viewModel.fetchSessions(context);
-      final state = container.read(devicesViewModelProvider);
-      expect(state, isA<AsyncValue<List<Session>>>());
-      expect(state.value?.length, greaterThan(0));
+    test('terminate other sessions reports count and refreshes list', () async {
+      final repository = FakeSecurityRepository()
+        ..revokedOthers = 3;
+      final viewModel = DevicesViewModel(repository: repository);
+      expect(await viewModel.revokeOtherSessions(), 3);
+      expect(repository.fetchCount, 1);
     });
-
   });
 }
-
-class MockBuildContext extends Mock implements BuildContext {}

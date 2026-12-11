@@ -33,6 +33,7 @@ on:
       - fix/zenora-room-members-avatar-presence-nav-20261211
       - fix/zenora-room-members-last-seen-navigation-20261211
       - feat/zenora-profile-info-personal-channel-api-20261211
+      - feat/zenora-security-sessions-blocked-users-20261211
   pull_request:
     branches:
       - develop
@@ -138,3 +139,14 @@ jobs:
           lib/features/user/view/screens/settings_screen.dart
           lib/features/user/view/screens/profile_info_screen.dart
           lib/features/user/view/screens/change_username_screen.dart
+          lib/features/user/model/zenora_security_models.dart
+          lib/features/user/repository/zenora_security_repository.dart
+          lib/features/user/view_model/blocked_users_view_model.dart
+          lib/features/user/view_model/devices_view_model.dart
+          lib/features/user/view/screens/blocked_users.dart
+          lib/features/user/view/screens/block_user.dart
+          lib/features/user/view/screens/devices_screen.dart
+          lib/features/user/view/widget/settings_section.dart
+          lib/features/user/view/widget/settings_option_widget.dart
+          lib/features/user/view_model/user_view_model.dart
+          lib/features/auth/view_model/auth_view_model.dart
