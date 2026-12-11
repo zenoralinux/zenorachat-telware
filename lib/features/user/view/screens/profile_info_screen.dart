@@ -265,7 +265,10 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen>
       final refreshedChannel = await ZenoraProfileRepository.instance
           .fetchPersonalChannel(userId);
       if (!mounted) return;
-      setState(() => _personalChannel = refreshedChannel);
+      setState(() {
+        _personalChannel = refreshedChannel;
+        _personalChannelLoadFailed = false;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Personal channel updated')),
       );
