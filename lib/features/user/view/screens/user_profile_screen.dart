@@ -273,6 +273,182 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     context.push(ChatScreen.route, extra: chat);
   }
 
+  Future<void> _editCurrentProfile() async {
+    await context.push(Routes.profileInfo);
+    if (mounted) await _loadProfileData();
+  }
+
+  Widget _buildPersonalChannelLatestPost(Map<String, dynamic>? latestPost) {
+    final text = (latestPost?['text'] ?? '').toString().trim();
+    final rawMedia = latestPost?['media_items'];
+    final mediaItems = rawMedia is List
+        ? rawMedia.whereType<Map>().map((item) =>
+            Map<String, dynamic>.from(item)).take(4).toList()
+        : <Map<String, dynamic>>[];
+    final rawDate = (latestPost?['created_at'] ?? '').toString();
+    final parsedDate =
+        DateTime.tryParse(rawDate.replaceFirst(' ', 'T'))?.toLocal();
+    final dateLabel = parsedDate == null
+        ? rawDate
+        : '${parsedDate.year.toString().padLeft(4, '0')}/'
+            '${parsedDate.month.toString().padLeft(2, '0')}/'
+            '${parsedDate.day.toString().padLeft(2, '0')} '
+            '${parsedDate.hour.toString().padLeft(2, '0')}:'
+            '${parsedDate.minute.toString().padLeft(2, '0')}';
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+      child: Material(
+        color: Palette.secondary,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: _openPersonalChannel,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.campaign_outlined, size: 18),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Latest post',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    if (dateLabel.isNotEmpty)
+                      Text(
+                        dateLabel,
+                        style: TextStyle(
+                          color: Palette.accentText,
+                          fontSize: 11,
+                        ),
+                      ),
+                  ],
+                ),
+                if (text.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    text,
+                    maxLines: 5,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                ],
+                if (mediaItems.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final spacing = 6.0;
+                      final tileWidth = mediaItems.length == 1
+                          ? constraints.maxWidth
+                          : (constraints.maxWidth - spacing) / 2;
+                      return Wrap(
+                        spacing: spacing,
+                        runSpacing: spacing,
+                        children: mediaItems.map((item) {
+                          final visualType =
+                              (item['visual_type'] ?? 'icon').toString();
+                          final rawUrl =
+                              (item['preview_url'] ?? item['file_url'] ?? '')
+                                  .toString();
+                          final url = _profileRepository.publicMediaUrl(rawUrl);
+                          final label =
+                              (item['label'] ?? item['name'] ?? 'Media')
+                                  .toString();
+                          Widget visual;
+                          if (visualType == 'image' && url.isNotEmpty) {
+                            visual = Image.network(
+                              url,
+                              width: tileWidth,
+                              height: 116,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(
+                                width: tileWidth,
+                                height: 116,
+                                color: Palette.trinary,
+                                alignment: Alignment.center,
+                                child: const Icon(Icons.broken_image_outlined),
+                              ),
+                            );
+                          } else {
+                            final kind = (item['kind'] ?? '').toString();
+                            final icon = kind == 'video' || kind == 'video_note'
+                                ? Icons.play_circle_outline
+                                : kind == 'voice'
+                                    ? Icons.mic_none
+                                    : kind == 'audio'
+                                        ? Icons.music_note
+                                        : kind == 'sticker'
+                                            ? Icons.emoji_emotions_outlined
+                                            : Icons.insert_drive_file_outlined;
+                            visual = Container(
+                              width: tileWidth,
+                              height: 76,
+                              color: Palette.trinary,
+                              alignment: Alignment.center,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(icon, size: 25),
+                                  const SizedBox(height: 4),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8),
+                                    child: Text(
+                                      label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 11),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }
+                          return ClipRRect(
+                            borderRadius: BorderRadius.circular(9),
+                            child: visual,
+                          );
+                        }).toList(),
+                      );
+                    },
+                  ),
+                  if ((latestPost?['media_count'] ?? mediaItems.length)
+                          .toString() !=
+                      mediaItems.length.toString())
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        '${latestPost?['media_count']} media items',
+                        style: TextStyle(
+                          color: Palette.accentText,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                ],
+                if (latestPost == null)
+                  Text(
+                    'No posts in this channel yet.',
+                    style: TextStyle(color: Palette.accentText, fontSize: 13),
+                  )
+                else if (text.isEmpty && mediaItems.isEmpty)
+                  Text(
+                    'Post content',
+                    style: TextStyle(color: Palette.accentText, fontSize: 13),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _openSharedMedia(Map<String, dynamic> item) async {
     if (_roomId <= 0 || !mounted) return;
     try {
@@ -399,6 +575,10 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     final channelName = (_personalChannel?['name'] ?? '').toString();
     final channelHandle = (_personalChannel?['chat_id'] ?? '').toString();
     final channelMembers = (_personalChannel?['member_count'] ?? '').toString();
+    final rawLatestPost = _personalChannel?['latest_post'];
+    final latestPost = rawLatestPost is Map
+        ? Map<String, dynamic>.from(rawLatestPost)
+        : null;
 
     return Scaffold(
       body: Stack(
@@ -415,7 +595,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                   if (_isCurrentUser) ...[
                     IconButton(
                       icon: const Icon(Icons.edit),
-                      onPressed: () => context.push(Routes.profileInfo),
+                      onPressed: _editCurrentProfile,
                     ),
                   ] else ...[
                     IconButton(
@@ -522,6 +702,8 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                           ),
                         ],
                       ),
+                    if (_personalChannel != null)
+                      _buildPersonalChannelLatestPost(latestPost),
                     if (_profileBusy)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 8),
