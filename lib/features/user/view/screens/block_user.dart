@@ -86,13 +86,13 @@ class _BlockUserScreen extends ConsumerState<BlockUserScreen>
       if (!mounted) return;
       userContacts[0]['options'] = contacts.map((contact) {
         final fullName =
-            '\${contact.screenFirstName} \${contact.screenLastName}'.trim();
+            '${contact.screenFirstName} ${contact.screenLastName}'.trim();
         final displayName = fullName.isEmpty ? contact.username : fullName;
         return <String, dynamic>{
           'text': displayName,
           'imageMemory': contact.photoBytes,
           'avatar': true,
-          'subtext': contact.username.isEmpty ? '' : '@\${contact.username}',
+          'subtext': contact.username.isEmpty ? '' : '@${contact.username}',
           'userId': contact.id,
         };
       }).toList();
@@ -196,8 +196,11 @@ class _BlockUserScreen extends ConsumerState<BlockUserScreen>
         if (lastMessageContentType == MessageContentType.text) {
           lastMessage = (lastMessageContent as TextContent).text;
         } else {
-          lastMessage = lastMessageContentType.content[0].toUpperCase() +
-              lastMessageContentType.content.substring(1).toLowerCase();
+          final contentTypeLabel = lastMessageContentType?.content ?? 'message';
+          lastMessage = contentTypeLabel.isEmpty
+              ? 'Message'
+              : contentTypeLabel[0].toUpperCase() +
+                  contentTypeLabel.substring(1).toLowerCase();
 
           changeColor = true;
         }
