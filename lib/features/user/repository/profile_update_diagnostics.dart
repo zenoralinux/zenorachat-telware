@@ -146,18 +146,17 @@ class ZenoraProfileUpdateDiagnostics {
   }
 
   static String _safeText(String value, {required int maxLength}) {
-    var safe = value
-        .replaceAll(
-          RegExp(
-            r'((?:csrf(?:[_-]?token)?|access[_-]?token|refresh[_-]?token|password|authorization|cookie|session[_-]?id|secret)\s*[:=]\s*)[^\s&,;]+',
-            caseSensitive: false,
-          ),
-          r'$1[REDACTED]',
-        )
-        .replaceAll(
-          RegExp(r'Bearer\s+[^\s,;]+', caseSensitive: false),
-          'Bearer [REDACTED]',
-        );
+    var safe = value.replaceAll(
+      RegExp(r'Bearer\s+[^\s,;]+', caseSensitive: false),
+      'Bearer [REDACTED]',
+    );
+    safe = safe.replaceAll(
+      RegExp(
+        r'((?:csrf(?:[_-]?token)?|access[_-]?token|refresh[_-]?token|password|authorization|cookie|session[_-]?id|secret)\s*[:=]\s*)(?:Bearer\s+)?[^\s&,;]+',
+        caseSensitive: false,
+      ),
+      r'$1[REDACTED]',
+    );
     if (safe.length > maxLength) {
       safe = '${safe.substring(0, maxLength)}… [truncated]';
     }

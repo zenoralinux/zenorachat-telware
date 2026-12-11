@@ -72,7 +72,7 @@ void main() {
 
       expect(report, contains('PHP fatal'));
       expect(report, contains('csrf=[REDACTED]'));
-      expect(report, contains('Bearer [REDACTED]'));
+      expect(report, contains('Authorization: [REDACTED]'));
       expect(report, isNot(contains('private-value')));
       expect(report, isNot(contains('abc123')));
     });
