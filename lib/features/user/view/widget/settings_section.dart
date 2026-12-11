@@ -109,6 +109,7 @@ class SettingsSection extends StatelessWidget {
                                 option["subtextColor"] ?? Palette.accentText,
                             showDivider: index != settingsOptions.length - 1,
                             onTap: onTap,
+                            onLongPress: option["onLongPress"],
                           );
                         },
                       ),
