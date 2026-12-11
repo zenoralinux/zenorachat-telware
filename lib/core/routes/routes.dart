@@ -257,9 +257,13 @@ class Routes {
               path: Routes.userProfile,
               pageBuilder: (context, state) {
                 final extra = state.extra;
+                final UserModel? initialUser =
+                    extra is UserModel ? extra : null;
                 final String? userId = extra is Map
                     ? extra['userId']?.toString()
-                    : extra as String?;
+                    : extra is UserModel
+                        ? extra.id
+                        : extra as String?;
                 final int? presenceRoomId = extra is Map
                     ? int.tryParse((extra['presenceRoomId'] ?? '').toString())
                     : null;
@@ -267,6 +271,7 @@ class Routes {
                   state,
                   UserProfileScreen(
                     userId: userId,
+                    initialUser: initialUser,
                     presenceRoomId: presenceRoomId,
                   ),
                 );
