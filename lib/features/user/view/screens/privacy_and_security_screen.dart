@@ -1,13 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:telware_cross_platform/core/models/user_model.dart';
-import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
-import 'package:telware_cross_platform/features/auth/view/widget/confirmation_dialog.dart';
 import 'package:telware_cross_platform/features/user/view/screens/invites_permissions_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/blocked_users.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_security_repository.dart';
@@ -15,7 +12,6 @@ import 'package:telware_cross_platform/features/user/repository/zenora_privacy_r
 import 'package:telware_cross_platform/features/user/view/screens/last_seen_privacy_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/phone_privacy_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/profile_photo_privacy_screen.dart';
-import 'package:telware_cross_platform/features/user/view/screens/self_destruct_screen.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
 import 'package:telware_cross_platform/features/user/view/widget/toolbar_widget.dart';
 
@@ -131,34 +127,11 @@ class _PrivacySettingsScreen extends ConsumerState<PrivacySettingsScreen> {
     );
   }
 
-  void _updateDependencies(UserModel? user) {
+  void _updateDependencies() {
     profileSections = [
       {
         "title": "Security",
         "options": [
-          {
-            "icon": Icons.key_outlined,
-            "text": 'Two-Step Verification',
-            "trailing": "Off"
-          },
-          {
-            "icon": Icons.timelapse,
-            "text": 'Auto-Delete Messages',
-            "trailing": "Off",
-            "routes": SelfDestructScreen.route
-          },
-          {
-            "icon": Icons.lock_outline_rounded,
-            "text": 'Passcode Lock',
-            "trailing": "Off"
-          },
-          {
-            "icon": Icons.email_outlined,
-            "text": 'Login Email',
-            "trailing": user?.email ?? "moamen.hefny@TelWare.com",
-            "onTap": () => updateEmailConfirmationDialog(
-                user?.email ?? "moamen.hefny@TelWare.com")
-          },
           {
             "key": "blocked-users-option",
             "icon": Icons.front_hand_outlined,
@@ -175,7 +148,7 @@ class _PrivacySettingsScreen extends ConsumerState<PrivacySettingsScreen> {
           },
         ],
         "trailing":
-            "Review the list of devices where you are logged in to your TelWare account."
+            "Manage blocked accounts and review the devices signed in to your ZenoraChat account."
       },
       {
         "title": "Privacy",
@@ -196,21 +169,34 @@ class _PrivacySettingsScreen extends ConsumerState<PrivacySettingsScreen> {
             "routes": ProfilePhotoPrivacyScreen.route
           },
           {
-            "text": 'Forwarded Messages',
-            "trailing": "EveryBody",
-            "routes": "locked"
+            "text": 'Date of Birth',
+            "trailing": 'Coming Soon',
+            "color": Palette.accentText,
+            "trailingColor": Palette.accentText
           },
-          {"text": 'Calls', "trailing": "EveryBody", "routes": "locked"},
+          {
+            "text": 'Messages',
+            "trailing": 'Coming Soon',
+            "color": Palette.accentText,
+            "trailingColor": Palette.accentText
+          },
           {
             "text": 'Voice Messages',
-            "trailing": "EveryBody",
-            "routes": "locked"
+            "trailing": 'Coming Soon',
+            "color": Palette.accentText,
+            "trailingColor": Palette.accentText
           },
-          {"text": 'Messages', "trailing": "EveryBody", "routes": "locked"},
           {
-            "text": 'Date of Birth',
-            "trailing": "My Contacts",
-            "routes": "locked"
+            "text": 'Calls',
+            "trailing": 'Coming Soon',
+            "color": Palette.accentText,
+            "trailingColor": Palette.accentText
+          },
+          {
+            "text": 'Forwarded Messages',
+            "trailing": 'Coming Soon',
+            "color": Palette.accentText,
+            "trailingColor": Palette.accentText
           },
           {
             "text": 'Groups & Channels',
@@ -229,41 +215,15 @@ class _PrivacySettingsScreen extends ConsumerState<PrivacySettingsScreen> {
         ],
         "trailing": "If you do not come online at least once within this period,"
             " your account will be deleted along with all messages and contacts."
-      },
-      {
-        "title": "Bots and websites",
-        "options": [
-          {"text": 'Clear Payment and Shipping Info'},
-        ]
-      },
-      {
-        "title": "Contacts",
-        "options": [
-          {"text": 'Delete Synced Contacts'},
-          {"text": 'Sync Contacts'},
-          {"text": 'Suggest Frequent Contacts'},
-        ],
-        "trailing": "Display people you message frequently at the top of the "
-            "search section for quick access."
-      },
-      {
-        "title": "Secret Chats",
-        "options": [
-          {"text": 'Map Preview Provider', "trailing": "No Previews"},
-          {"text": 'Link Previews'},
-        ],
-        "trailing": "Link previews will be generated on TelWare servers. We "
-            "do not store any data about the links you send."
       }
     ];
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = ref.watch(userProvider);
     final privacyState = ref.watch(zenoraPrivacyControllerProvider);
     _privacySettings = privacyState.settings;
-    _updateDependencies(user);
+    _updateDependencies();
 
     return Scaffold(
       appBar: const ToolbarWidget(
