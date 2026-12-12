@@ -24,7 +24,7 @@ import 'package:telware_cross_platform/features/user/view/widget/settings_option
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
 
 class EditGroup extends ConsumerStatefulWidget {
-  static const String route = 'edit-chat';
+  static const String route = '/edit-chat';
   final ChatModel chatModel;
 
   const EditGroup({super.key, required this.chatModel});
