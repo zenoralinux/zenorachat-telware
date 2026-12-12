@@ -441,24 +441,39 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                 tooltip: 'Edit group or channel',
                 onPressed: () async {
                   // The room-profile API is the authority for management access.
-                  // Never infer ownership from a possibly stale local admins list.
-                  final saved = await context.push<bool>(
-                    Routes.editGroupScreen,
-                    extra: widget.chatModel,
-                  );
-                  if (saved != true || !mounted) return;
-                  await ref.read(chattingControllerProvider).getUserChats();
-                  if (!mounted) return;
-                  final latestChats = ref.read(chatsViewModelProvider);
-                  ChatModel? latest;
-                  for (final item in latestChats) {
-                    if (item.id == widget.chatModel.id) {
-                      latest = item;
-                      break;
+                  // Use the named absolute route so this action does not depend on
+                  // the current Chat Info location when resolving edit-chat.
+                  try {
+                    final saved = await context.pushNamed<bool>(
+                      Routes.editGroupRouteName,
+                      extra: chat,
+                    );
+                    if (saved != true || !mounted) return;
+
+                    await ref.read(chattingControllerProvider).getUserChats();
+                    if (!mounted) return;
+
+                    final latestChats = ref.read(chatsViewModelProvider);
+                    ChatModel? latest;
+                    for (final item in latestChats) {
+                      if (item.id == chat.id) {
+                        latest = item;
+                        break;
+                      }
                     }
-                  }
-                  if (latest != null) {
-                    setState(() => chat = latest!);
+                    if (latest != null) {
+                      setState(() => chat = latest!);
+                    }
+                  } catch (error, stackTrace) {
+                    debugPrint('[Zenora room management] edit navigation failed: $error');
+                    debugPrintStack(stackTrace: stackTrace);
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Could not open group or channel settings: $error'),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
                   }
                 },
               ),
