@@ -181,7 +181,7 @@ class _PrivacySettingsScreen extends ConsumerState<PrivacySettingsScreen> {
         "title": "Privacy",
         "options": [
           {
-            "text": 'Phone Number',
+            "text": 'Phone Number & Private Username',
             "trailing": "My Contacts",
             "routes": PhonePrivacyScreen.route
           },
@@ -213,7 +213,7 @@ class _PrivacySettingsScreen extends ConsumerState<PrivacySettingsScreen> {
             "routes": "locked"
           },
           {
-            "text": 'Invites',
+            "text": 'Groups & Channels',
             "trailing":
                 _formatPrivacy(_privacySettings['groups_channels'] ?? 'everybody'),
             "routes": InvitesPermissionScreen.route

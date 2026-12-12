@@ -93,11 +93,10 @@ class ZenoraProfileRepository {
     ).trim();
     // Do not fall back to the private login username when the server has
     // redacted it. A public display name or generic label is safer.
-    final resolvedName = displayName.isNotEmpty
-        ? displayName
-        : (isCurrentUser && username.isNotEmpty
-            ? username
-            : 'ZenoraChat user');
+    // Never use the private login identifier as a profile-name fallback,
+    // including on the owner's own profile.
+    final resolvedName =
+        displayName.isNotEmpty ? displayName : 'ZenoraChat user';
     final nameParts = resolvedName.isEmpty
         ? <String>[]
         : resolvedName.split(RegExp(r'\s+'));

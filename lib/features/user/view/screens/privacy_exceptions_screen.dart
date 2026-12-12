@@ -90,7 +90,10 @@ class _PrivacyExceptionsScreenState
 
   Future<void> _search(String query) async {
     if (_scope == 'all' && query.trim().length < 2) {
-      setState(() => _matches = <Map<String, dynamic>>[]);
+      setState(() {
+        _searching = false;
+        _matches = <Map<String, dynamic>>[];
+      });
       return;
     }
     setState(() {
@@ -122,9 +125,17 @@ class _PrivacyExceptionsScreenState
 
   void _toggleUser(int userId) {
     if (userId <= 0) return;
-    setState(() {
-      if (!_selected.add(userId)) _selected.remove(userId);
-    });
+    if (_selected.contains(userId)) {
+      setState(() => _selected.remove(userId));
+      return;
+    }
+    if (_selected.length >= 100) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('You can select up to 100 users.')),
+      );
+      return;
+    }
+    setState(() => _selected.add(userId));
   }
 
   Future<void> _saveSelected() async {
