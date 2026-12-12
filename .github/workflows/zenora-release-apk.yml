@@ -50,6 +50,7 @@ on:
       - feat/zenora-security-devices-blocked-users-20261211
       - feat/zenora-privacy-security-counts-client-label-20261211
       - feat/zenora-privacy-api-telegram-parity-20261212
+      - fix/zenora-privacy-settings-avatar-cache-20261212
   workflow_dispatch:
 
 permissions:
@@ -183,6 +184,16 @@ jobs:
           grep -Fq 'user_privacy_snapshot.php' lib/features/user/repository/zenora_profile_repository.dart
           grep -Fq 'PrivacyExceptionsScreen.route' lib/core/routes/routes.dart
           echo "Native privacy pages, exception flow and privacy-filtered profile snapshot verified."
+          grep -Fq 'downloadAvatarBytes(avatarSource)' lib/features/user/view/screens/privacy_exceptions_screen.dart
+          grep -Fq 'Coming Soon' lib/features/user/view/screens/privacy_and_security_screen.dart
+          ! grep -Fq 'Two-Step Verification' lib/features/user/view/screens/privacy_and_security_screen.dart
+          ! grep -Fq 'Auto-Delete Messages' lib/features/user/view/screens/privacy_and_security_screen.dart
+          ! grep -Fq 'Passcode Lock' lib/features/user/view/screens/privacy_and_security_screen.dart
+          ! grep -Fq 'Login Email' lib/features/user/view/screens/privacy_and_security_screen.dart
+          ! grep -Fq '"title": "Bots and websites"' lib/features/user/view/screens/privacy_and_security_screen.dart
+          ! grep -Fq '"title": "Contacts"' lib/features/user/view/screens/privacy_and_security_screen.dart
+          ! grep -Fq '"title": "Secret Chats"' lib/features/user/view/screens/privacy_and_security_screen.dart
+          echo "Privacy placeholder visibility and authenticated avatar cache integration verified."
 
       - name: Resolve Flutter dependencies
         run: flutter pub get
