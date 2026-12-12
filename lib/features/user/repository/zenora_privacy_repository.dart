@@ -325,11 +325,22 @@ class ZenoraPrivacyRepository {
     final ids = userIds.where((id) => id > 0).toSet().toList(growable: false);
     if (ids.isEmpty) throw const ZenoraApiException('USERS_REQUIRED', 422);
     if (ids.length > 100) throw const ZenoraApiException('TOO_MANY_USERS', 422);
-    return _postForm('privacy_exceptions_update.php', {
+    final response = await _postForm('privacy_exceptions_update.php', {
       'privacy_key': policyKey,
       'effect': effect,
       'action': action,
       'user_ids': jsonEncode(ids),
     });
+
+    // A successful HTTP/JSON envelope is not enough: older server schemas
+    // could acknowledge a write while a restrictive unique index discarded
+    // all but one target. Require the server's post-write verification count.
+    if (action == 'add' && _int(response['applied_count']) != ids.length) {
+      throw const ZenoraApiException(
+        'PRIVACY_EXCEPTION_WRITE_NOT_CONFIRMED',
+        502,
+      );
+    }
+    return response;
   }
 }
