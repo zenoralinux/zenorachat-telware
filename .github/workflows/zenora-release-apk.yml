@@ -52,6 +52,7 @@ on:
       - feat/zenora-privacy-api-telegram-parity-20261212
       - fix/zenora-privacy-settings-avatar-cache-20261212
       - fix/zenora-private-username-add-users-telegram-ui-20261212
+      - feat/zenora-room-management-telegram-ui-api-20261213
   workflow_dispatch:
 
 permissions:
@@ -205,6 +206,20 @@ jobs:
           ! grep -Fq '"title": "Contacts"' lib/features/user/view/screens/privacy_and_security_screen.dart
           ! grep -Fq '"title": "Secret Chats"' lib/features/user/view/screens/privacy_and_security_screen.dart
           echo "Privacy placeholder visibility and authenticated avatar cache integration verified."
+
+      - name: Verify native room management uses Zenora APIs
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'room_profile_get.php' lib/features/groups/repository/zenora_room_management_repository.dart
+          grep -Fq 'room_profile_update.php' lib/features/groups/repository/zenora_room_management_repository.dart
+          grep -Fq 'room_visibility_update.php' lib/features/groups/repository/zenora_room_management_repository.dart
+          grep -Fq 'room_username_check.php' lib/features/groups/repository/zenora_room_management_repository.dart
+          grep -Fq 'room_invites.php' lib/features/groups/repository/zenora_room_management_repository.dart
+          grep -Fq 'remove_avatar' lib/features/groups/repository/zenora_room_management_repository.dart
+          ! grep -Fq '/chats/privacy/' lib/features/groups/view/screens/edit_group.dart
+          ! grep -Fq '/chats/picture/' lib/features/groups/view/screens/edit_group.dart
+          echo "Room profile, photo, privacy, username and invite links use the Zenora PHP session/CSRF API."
 
       - name: Resolve Flutter dependencies
         run: flutter pub get

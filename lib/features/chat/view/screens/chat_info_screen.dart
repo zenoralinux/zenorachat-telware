@@ -14,6 +14,7 @@ import 'package:telware_cross_platform/core/view/widget/popup_menu_widget.dart';
 import 'package:telware_cross_platform/features/chat/providers/call_provider.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
+import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/user/view/widget/profile_header_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_toggle_switch_widget.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
@@ -436,35 +437,31 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                 onPressed: () => context.pop()),
             actions: [
               IconButton(
-                  icon: const Icon(Icons.edit),
-                  onPressed: () {
-                    if(chat.admins!.contains(ref.read(userProvider)?.id)) {
-                      context.push(Routes.editGroupScreen, extra: widget.chatModel);
+                icon: const Icon(Icons.edit),
+                tooltip: 'Edit group or channel',
+                onPressed: () async {
+                  // The room-profile API is the authority for management access.
+                  // Never infer ownership from a possibly stale local admins list.
+                  final saved = await context.push<bool>(
+                    Routes.editGroupScreen,
+                    extra: widget.chatModel,
+                  );
+                  if (saved != true || !mounted) return;
+                  await ref.read(chattingControllerProvider).getUserChats();
+                  if (!mounted) return;
+                  final latestChats = ref.read(chatsViewModelProvider);
+                  ChatModel? latest;
+                  for (final item in latestChats) {
+                    if (item.id == widget.chatModel.id) {
+                      latest = item;
+                      break;
                     }
-                    else{
-                      showDialog(
-                        context: context,
-                        builder: (BuildContext context) {
-                          return AlertDialog(
-                            title: const Text('Access Denied'),
-                            content: const Text('You do not have the necessary permissions to edit this group.'),
-                            actions: [
-                              TextButton(
-                                onPressed: () {
-                                  Navigator.of(context).pop();
-                                },
-                                child: const Text('OK'),
-                              ),
-                            ],
-                          );
-                        },
-                      );
-                    }
-                    // context.push(
-                    //   Routes.editGroupScreen,
-                    //   extra: widget.chatModel,
-                    // );
-                  }),
+                  }
+                  if (latest != null) {
+                    setState(() => chat = latest!);
+                  }
+                },
+              ),
               const SizedBox(width: 16),
               IconButton(
                   onPressed: _showMoreSettings,
