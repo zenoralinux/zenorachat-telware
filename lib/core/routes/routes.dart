@@ -100,18 +100,19 @@ class Routes {
   static const String selectChannelMembers = SelectChannelMembers.route;
   static const String callScreen = CallScreen.route;
   static const String editGroupScreen = EditGroup.route;
+  static const String editGroupRouteName = 'edit-group-channel';
   static const String addMembersScreen = AddMembersScreen.route;
   static const String membersScreen = MembersScreen.route;
   static const String captionScreen = CaptionScreen.route;
   static const String dataAndStorageScreen = DataAndStorageScreen.route;
   static const String wifiMediaScreen = WifiMediaScreen.route;
 
-  static TelegramSwipePage<void> _telegramPage(
+  static TelegramSwipePage<T> _telegramPage<T>(
     GoRouterState state,
     Widget child, {
     TelegramSwipeBackMode swipeBackMode = TelegramSwipeBackMode.fullScreen,
   }) {
-    return TelegramSwipePage<void>(
+    return TelegramSwipePage<T>(
       key: state.pageKey,
       child: child,
       swipeBackMode: swipeBackMode,
@@ -465,10 +466,11 @@ class Routes {
             },
           ),
           GoRoute(
+            name: Routes.editGroupRouteName,
             path: Routes.editGroupScreen,
             pageBuilder: (context, state) {
               final ChatModel chat = state.extra as ChatModel;
-              return _telegramPage(state, EditGroup(chatModel: chat));
+              return _telegramPage<bool>(state, EditGroup(chatModel: chat));
             },
           ),
           GoRoute(
