@@ -220,17 +220,12 @@ class _PrivacyExceptionsScreenState
     final userIds = _selected.toList(growable: false);
     setState(() => _saving = true);
     try {
-      final response = await _repository.updateExceptions(
+      await _repository.updateExceptions(
         policyKey: widget.policyKey,
         effect: widget.effect,
         action: 'add',
         userIds: userIds,
       );
-      final appliedCount =
-          int.tryParse((response['applied_count'] ?? '').toString()) ?? -1;
-      if (appliedCount != userIds.length) {
-        throw const ZenoraApiException('PRIVACY_EXCEPTION_WRITE_NOT_CONFIRMED', 502);
-      }
       await ref.read(zenoraPrivacyControllerProvider.notifier).refreshCounts();
       if (!mounted) return;
       setState(() {
