@@ -45,6 +45,7 @@ import 'package:telware_cross_platform/features/user/view/screens/phone_privacy_
 import 'package:telware_cross_platform/features/user/view/screens/privacy_and_security_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/profile_info_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/profile_photo_privacy_screen.dart';
+import 'package:telware_cross_platform/features/user/view/screens/privacy_exceptions_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/self_destruct_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/settings_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/user_profile_screen.dart';
@@ -83,6 +84,8 @@ class Routes {
   static const String profilePhotoPrivacySettings =
       ProfilePhotoPrivacyScreen.route;
   static const String invitePermissionsSettings = InvitesPermissionScreen.route;
+  static String privacyExceptions(String policyKey, String effect) =>
+      '/privacy/exceptions/$policyKey/$effect';
   static const String selfDestructTimer = SelfDestructScreen.route;
   static const String changeEmail = ChangeEmailScreen.route;
   static const String chatScreen = ChatScreen.route;
@@ -303,6 +306,16 @@ class Routes {
           GoRoute(
             path: Routes.invitePermissionsSettings,
             pageBuilder: (context, state) => _telegramPage(state, const InvitesPermissionScreen()),
+          ),
+          GoRoute(
+            path: PrivacyExceptionsScreen.route,
+            pageBuilder: (context, state) => _telegramPage(
+              state,
+              PrivacyExceptionsScreen(
+                policyKey: state.pathParameters['policyKey'] ?? '',
+                effect: state.pathParameters['effect'] ?? '',
+              ),
+            ),
           ),
           GoRoute(
             path: Routes.selfDestructTimer,

@@ -1,0 +1,413 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/features/user/repository/zenora_privacy_repository.dart';
+import 'package:telware_cross_platform/features/user/view/widget/toolbar_widget.dart';
+
+class PrivacyExceptionsScreen extends ConsumerStatefulWidget {
+  const PrivacyExceptionsScreen({
+    super.key,
+    required this.policyKey,
+    required this.effect,
+  });
+
+  static const route = '/privacy/exceptions/:policyKey/:effect';
+  final String policyKey;
+  final String effect;
+
+  @override
+  ConsumerState<PrivacyExceptionsScreen> createState() =>
+      _PrivacyExceptionsScreenState();
+}
+
+class _PrivacyExceptionsScreenState
+    extends ConsumerState<PrivacyExceptionsScreen> {
+  final ZenoraPrivacyRepository _repository = ZenoraPrivacyRepository.instance;
+  final TextEditingController _searchController = TextEditingController();
+  List<Map<String, dynamic>> _existing = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> _matches = <Map<String, dynamic>>[];
+  final Set<int> _selected = <int>{};
+  bool _loading = true;
+  bool _searching = false;
+  bool _saving = false;
+  bool _showPicker = false;
+  String _scope = 'contacts';
+  String? _error;
+
+  bool get _isAllow => widget.effect == 'allow';
+  String get _title {
+    if (widget.policyKey == ZenoraPrivacyPolicies.lastSeen) {
+      return _isAllow ? 'Always Share With' : 'Never Share With';
+    }
+    return _isAllow ? 'Always Allow' : 'Never Allow';
+  }
+
+  int _userId(Map<String, dynamic> row) =>
+      int.tryParse((row['user_id'] ?? row['id'] ?? '').toString()) ?? 0;
+
+  String _userName(Map<String, dynamic> row) {
+    final name = (row['display_name'] ?? '').toString().trim();
+    if (name.isNotEmpty) return name;
+    final handle = (row['chat_id'] ?? '').toString().trim();
+    return handle.isNotEmpty ? '@$handle' : 'ZenoraChat user';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadExisting();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadExisting() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final users = await _repository.fetchExceptions(
+        policyKey: widget.policyKey,
+        effect: widget.effect,
+      );
+      if (!mounted) return;
+      setState(() {
+        _existing = users;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = error.toString();
+      });
+    }
+  }
+
+  Future<void> _search(String query) async {
+    if (_scope == 'all' && query.trim().length < 2) {
+      setState(() => _matches = <Map<String, dynamic>>[]);
+      return;
+    }
+    setState(() {
+      _searching = true;
+      _error = null;
+    });
+    try {
+      final users = await _repository.searchTargets(
+        query: query,
+        scope: _scope,
+      );
+      if (!mounted || query != _searchController.text) return;
+      final existingIds = _existing.map(_userId).toSet();
+      setState(() {
+        _matches = users
+            .where((user) =>
+                _userId(user) > 0 && !existingIds.contains(_userId(user)))
+            .toList(growable: false);
+        _searching = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _searching = false;
+        _error = error.toString();
+      });
+    }
+  }
+
+  void _toggleUser(int userId) {
+    if (userId <= 0) return;
+    setState(() {
+      if (!_selected.add(userId)) _selected.remove(userId);
+    });
+  }
+
+  Future<void> _saveSelected() async {
+    if (_selected.isEmpty || _saving) return;
+    setState(() => _saving = true);
+    try {
+      await _repository.updateExceptions(
+        policyKey: widget.policyKey,
+        effect: widget.effect,
+        action: 'add',
+        userIds: _selected.toList(),
+      );
+      await ref.read(zenoraPrivacyControllerProvider.notifier).refreshCounts();
+      if (!mounted) return;
+      setState(() {
+        _selected.clear();
+        _matches = <Map<String, dynamic>>[];
+        _searchController.clear();
+        _showPicker = false;
+        _saving = false;
+      });
+      await _loadExisting();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = error.toString();
+      });
+    }
+  }
+
+  Future<void> _removeUser(int userId) async {
+    if (userId <= 0 || _saving) return;
+    setState(() => _saving = true);
+    try {
+      await _repository.updateExceptions(
+        policyKey: widget.policyKey,
+        effect: widget.effect,
+        action: 'remove',
+        userIds: [userId],
+      );
+      await ref.read(zenoraPrivacyControllerProvider.notifier).refreshCounts();
+      await _loadExisting();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _avatar(Map<String, dynamic> user) {
+    final url = (user['avatar_url'] ?? '').toString().trim();
+    return CircleAvatar(
+      radius: 22,
+      backgroundImage: url.isNotEmpty ? NetworkImage(url) : null,
+      child: url.isEmpty ? const Icon(Icons.person_outline_rounded) : null,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: ToolbarWidget(
+        title: _showPicker ? 'Add Users' : _title,
+        actions: [
+          if (!_showPicker)
+            IconButton(
+              tooltip: 'Add users',
+              onPressed: _saving
+                  ? null
+                  : () {
+                      setState(() {
+                        _showPicker = true;
+                        _selected.clear();
+                        _matches = <Map<String, dynamic>>[];
+                      });
+                      _search('');
+                    },
+              icon: const Icon(Icons.person_add_alt_1_outlined),
+            ),
+          if (_showPicker)
+            IconButton(
+              tooltip: 'Cancel',
+              onPressed: _saving
+                  ? null
+                  : () => setState(() {
+                        _showPicker = false;
+                        _selected.clear();
+                        _matches = <Map<String, dynamic>>[];
+                      }),
+              icon: const Icon(Icons.close),
+            ),
+        ],
+      ),
+      body: Column(
+        children: [
+          if (_showPicker) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: TextField(
+                controller: _searchController,
+                onChanged: _search,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Search contacts or users',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _searchController.text.isEmpty
+                      ? null
+                      : IconButton(
+                          onPressed: () {
+                            _searchController.clear();
+                            _search('');
+                          },
+                          icon: const Icon(Icons.clear),
+                        ),
+                  filled: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Wrap(
+                  spacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('Contacts'),
+                      selected: _scope == 'contacts',
+                      onSelected: (_) {
+                        setState(() => _scope = 'contacts');
+                        _search(_searchController.text);
+                      },
+                    ),
+                    ChoiceChip(
+                      label: const Text('All users'),
+                      selected: _scope == 'all',
+                      onSelected: (_) {
+                        setState(() => _scope = 'all');
+                        _search(_searchController.text);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_searching) const LinearProgressIndicator(minHeight: 2),
+          ] else if (_loading)
+            const LinearProgressIndicator(minHeight: 2),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                _error!,
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            ),
+          Expanded(
+            child: _showPicker
+                ? _matches.isEmpty
+                    ? Center(
+                        child: Text(
+                          _scope == 'all' && _searchController.text.length < 2
+                              ? 'Enter at least 2 characters to search all users'
+                              : 'No users found',
+                          style: TextStyle(color: Palette.accentText),
+                          textAlign: TextAlign.center,
+                        ),
+                      )
+                    : ListView.separated(
+                        itemCount: _matches.length,
+                        separatorBuilder: (_, __) =>
+                            const Divider(height: 1, indent: 72),
+                        itemBuilder: (context, index) {
+                          final user = _matches[index];
+                          final id = _userId(user);
+                          return CheckboxListTile(
+                            value: _selected.contains(id),
+                            onChanged: (_) => _toggleUser(id),
+                            secondary: _avatar(user),
+                            title: Text(
+                              _userName(user),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: (user['chat_id'] ?? '').toString().trim().isEmpty
+                                ? null
+                                : Text('@' + (user['chat_id'] ?? '').toString()),
+                            controlAffinity: ListTileControlAffinity.trailing,
+                          );
+                        },
+                      )
+                : _loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _existing.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(28),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.people_outline_rounded,
+                                    size: 42,
+                                    color: Palette.accentText,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    'No users added',
+                                    style: theme.textTheme.titleMedium,
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Add people whose access should override this privacy setting.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(color: Palette.accentText),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : ListView.separated(
+                            itemCount: _existing.length,
+                            separatorBuilder: (_, __) =>
+                                const Divider(height: 1, indent: 72),
+                            itemBuilder: (context, index) {
+                              final user = _existing[index];
+                              final id = _userId(user);
+                              return ListTile(
+                                leading: _avatar(user),
+                                title: Text(
+                                  _userName(user),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: (user['chat_id'] ?? '').toString().trim().isEmpty
+                                    ? null
+                                    : Text('@' + (user['chat_id'] ?? '').toString()),
+                                trailing: IconButton(
+                                  tooltip: 'Remove',
+                                  onPressed: _saving ? null : () => _removeUser(id),
+                                  icon: const Icon(Icons.close),
+                                ),
+                              );
+                            },
+                          ),
+          ),
+          if (_showPicker && _selected.isNotEmpty)
+            SafeArea(
+              top: false,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surface,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 12,
+                      offset: const Offset(0, -3),
+                    ),
+                  ],
+                ),
+                child: FilledButton(
+                  onPressed: _saving ? null : _saveSelected,
+                  child: Text(
+                    _saving
+                        ? 'Saving...'
+                        : 'Add ' +
+                            _selected.length.toString() +
+                            (_selected.length == 1 ? ' user' : ' users'),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

@@ -11,6 +11,7 @@ import 'package:telware_cross_platform/features/auth/view/widget/confirmation_di
 import 'package:telware_cross_platform/features/user/view/screens/invites_permissions_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/blocked_users.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_security_repository.dart';
+import 'package:telware_cross_platform/features/user/repository/zenora_privacy_repository.dart';
 import 'package:telware_cross_platform/features/user/view/screens/last_seen_privacy_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/phone_privacy_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/profile_photo_privacy_screen.dart';
@@ -37,12 +38,19 @@ class _PrivacySettingsScreen extends ConsumerState<PrivacySettingsScreen> {
   int? _activeSessionsCount;
   bool _summaryLoading = true;
   bool _summaryRequestInFlight = false;
+  Map<String, String> _privacySettings = const <String, String>{
+    'last_seen': 'everybody',
+    'profile_photo': 'everybody',
+    'private_username': 'everybody',
+    'groups_channels': 'everybody',
+  };
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshSecuritySummary();
+      ref.read(zenoraPrivacyControllerProvider.notifier).load();
     });
   }
 
@@ -81,13 +89,16 @@ class _PrivacySettingsScreen extends ConsumerState<PrivacySettingsScreen> {
 
   Future<void> _openAndRefresh(String route) async {
     await context.push(route);
-    if (mounted) await _refreshSecuritySummary();
+    if (mounted) {
+      await _refreshSecuritySummary();
+      await ref.read(zenoraPrivacyControllerProvider.notifier).refreshCounts();
+    }
   }
 
   String _formatPrivacy(String privacy) {
     return privacy == "contacts"
         ? "My Contacts"
-        : privacy == "everyone"
+        : (privacy == "everybody" || privacy == "everyone")
             ? "Everybody"
             : capitalizeEachWord(privacy);
   }
@@ -176,12 +187,12 @@ class _PrivacySettingsScreen extends ConsumerState<PrivacySettingsScreen> {
           },
           {
             "text": 'Last Seen & Online',
-            "trailing": _formatPrivacy(user?.lastSeenPrivacy ?? "everyone"),
+            "trailing": _formatPrivacy(_privacySettings['last_seen'] ?? 'everybody'),
             "routes": LastSeenPrivacyScreen.route
           },
           {
             "text": 'Profile Photos',
-            "trailing": _formatPrivacy(user?.picturePrivacy ?? "everyone"),
+            "trailing": _formatPrivacy(_privacySettings['profile_photo'] ?? 'everybody'),
             "routes": ProfilePhotoPrivacyScreen.route
           },
           {
@@ -204,7 +215,7 @@ class _PrivacySettingsScreen extends ConsumerState<PrivacySettingsScreen> {
           {
             "text": 'Invites',
             "trailing":
-                _formatPrivacy(user?.invitePermissionsPrivacy ?? "everyone"),
+                _formatPrivacy(_privacySettings['groups_channels'] ?? 'everybody'),
             "routes": InvitesPermissionScreen.route
           },
         ],
@@ -250,6 +261,8 @@ class _PrivacySettingsScreen extends ConsumerState<PrivacySettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(userProvider);
+    final privacyState = ref.watch(zenoraPrivacyControllerProvider);
+    _privacySettings = privacyState.settings;
     _updateDependencies(user);
 
     return Scaffold(

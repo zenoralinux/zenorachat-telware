@@ -49,6 +49,7 @@ on:
       - feat/zenora-profile-info-personal-channel-api-20261211
       - feat/zenora-security-devices-blocked-users-20261211
       - feat/zenora-privacy-security-counts-client-label-20261211
+      - feat/zenora-privacy-api-telegram-parity-20261212
   workflow_dispatch:
 
 permissions:
@@ -174,6 +175,14 @@ jobs:
           echo "Blocked Users and Devices are connected to Zenora security APIs."
           grep -Fq "title: 'Profile Info'" lib/features/user/view/screens/profile_info_screen.dart
           echo "Profile Info, Personal Channel and latest-post preview wiring verified."
+          grep -Fq 'privacy_settings_get.php' lib/features/user/repository/zenora_privacy_repository.dart
+          grep -Fq 'privacy_settings_update.php' lib/features/user/repository/zenora_privacy_repository.dart
+          grep -Fq 'privacy_exceptions_list.php' lib/features/user/repository/zenora_privacy_repository.dart
+          grep -Fq 'privacy_exceptions_update.php' lib/features/user/repository/zenora_privacy_repository.dart
+          grep -Fq 'privacy_targets_search.php' lib/features/user/repository/zenora_privacy_repository.dart
+          grep -Fq 'user_privacy_snapshot.php' lib/features/user/repository/zenora_profile_repository.dart
+          grep -Fq 'PrivacyExceptionsScreen.route' lib/core/routes/routes.dart
+          echo "Native privacy pages, exception flow and privacy-filtered profile snapshot verified."
 
       - name: Resolve Flutter dependencies
         run: flutter pub get

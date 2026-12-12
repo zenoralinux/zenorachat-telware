@@ -219,7 +219,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     if (user == null) return 'Profile';
     final fullName = user.screenFirstName + ' ' + user.screenLastName;
     final trimmedName = fullName.trim();
-    return trimmedName.isEmpty ? user.username : trimmedName;
+    return trimmedName.isEmpty ? 'ZenoraChat user' : trimmedName;
   }
 
   Future<void> _deleteCurrentPhoto() async {

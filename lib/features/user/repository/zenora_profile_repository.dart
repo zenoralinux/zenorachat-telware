@@ -63,12 +63,19 @@ class ZenoraProfileRepository {
       currentPresenceEnabled = _bool(rooms['presence_enabled']);
       row = _map(rooms['me']);
     } else {
+      // The privacy snapshot is the authoritative profile contract for other
+      // users. It returns private username, avatar and presence only when the
+      // target user's live privacy policy allows this viewer to see them.
       final response = await _api.dio.get(
-        'users_list.php',
-        options: Options(headers: const {'Cache-Control': 'no-cache'}),
+        'user_privacy_snapshot.php',
+        queryParameters: <String, dynamic>{'user_id': userId},
+        options: Options(headers: const {
+          'Cache-Control': 'no-cache',
+          'Pragma': 'no-cache',
+        }),
       );
       final payload = _map(response.data);
-      if (payload['ok'] != true || payload['users'] is! List) {
+      if (payload['ok'] != true || payload['user'] is! Map) {
         throw ZenoraApiException(
           _string(payload['error']).isEmpty
               ? 'PROFILE_FETCH_FAILED'
@@ -76,46 +83,21 @@ class ZenoraProfileRepository {
           response.statusCode ?? 502,
         );
       }
-      for (final value in _list(payload['users'])) {
-        final candidate = _map(value);
-        if (_int(candidate['id']) == userId) {
-          row = candidate;
-          break;
-        }
-      }
-    }
-
-    // The participant endpoint supplies the privacy-filtered online/last-seen
-    // state and, when available, the same profile fields for a known room.
-    if (roomId > 0) {
-      try {
-        final participants = await _api.fetchParticipants(roomId: roomId);
-        for (final value in _list(participants['users'])) {
-          final candidate = _map(value);
-          if (_int(candidate['id']) == userId) {
-            row = <String, dynamic>{...row, ...candidate};
-            break;
-          }
-        }
-      } catch (_) {
-        // A profile may be opened outside a room context. Identity data from
-        // users_list.php remains usable when participant access is unavailable.
-      }
+      row = _map(payload['user']);
     }
 
     if (row.isEmpty) return null;
     final username = _string(row['username']).trim();
-    final hasProfileName =
-        row.containsKey('display_name') || row.containsKey('screenFirstName');
     final displayName = _string(
       row['display_name'] ?? row['screenFirstName'] ?? '',
     ).trim();
-    // An explicitly empty Zenora display_name is intentional and must remain
-    // empty in the editor; username is only a fallback when the API omits the
-    // profile-name field entirely.
-    final resolvedName = hasProfileName
+    // Do not fall back to the private login username when the server has
+    // redacted it. A public display name or generic label is safer.
+    final resolvedName = displayName.isNotEmpty
         ? displayName
-        : (username.isNotEmpty ? username : 'ZenoraChat user');
+        : (isCurrentUser && username.isNotEmpty
+            ? username
+            : 'ZenoraChat user');
     final nameParts = resolvedName.isEmpty
         ? <String>[]
         : resolvedName.split(RegExp(r'\s+'));
@@ -124,10 +106,23 @@ class ZenoraProfileRepository {
     final avatarPath = _string(
       row['avatar_path'] ?? row['avatar_url'] ?? row['photo'],
     ).trim();
-    final avatarUrl = _api.avatarThumbnailUrl(avatarPath);
-    final avatarBytes = avatarPath.isEmpty
-        ? null
-        : await _api.downloadAvatarBytes(avatarPath);
+    final avatarUrl = avatarPath.isEmpty
+        ? ''
+        : (avatarPath.startsWith('http')
+            ? avatarPath
+            : _api.avatarThumbnailUrl(avatarPath));
+    Uint8List? avatarBytes;
+    if (avatarPath.isNotEmpty) {
+      try {
+        avatarBytes = await _api.downloadAvatarBytes(avatarPath);
+      } catch (error) {
+        debugPrint('[Zenora profile] protected avatar preload skipped: $error');
+      }
+    }
+
+    final phone = _string(
+      row['phone'] ?? row['phone_number'] ?? row['phoneNumber'],
+    ).trim();
 
     return UserModel(
       id: userId.toString(),
@@ -138,8 +133,6 @@ class ZenoraProfileRepository {
       email: '',
       photo: avatarUrl.isEmpty ? null : avatarUrl,
       photoBytes: avatarBytes,
-      // The authenticated request itself refreshes the current user's
-      // presence heartbeat. For other users use the server-filtered presence.
       status: isCurrentUser
           ? (currentPresenceEnabled ? 'online' : 'last seen a long time ago')
           : presenceLabel(row),
@@ -151,9 +144,7 @@ class ZenoraProfileRepository {
       storiesPrivacy: '',
       picturePrivacy: '',
       invitePermissionsPrivacy: '',
-      // Zenora does not expose a phone number in these profile-list APIs.
-      // Keep it empty instead of displaying stale Telware account data.
-      phone: '',
+      phone: phone,
       isAdmin: _string(row['role']) == 'admin',
       accountStatus: _string(row['account_status']).isEmpty
           ? 'active'

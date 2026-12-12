@@ -35,6 +35,7 @@ on:
       - feat/zenora-profile-info-personal-channel-api-20261211
       - feat/zenora-security-devices-blocked-users-20261211
       - feat/zenora-privacy-security-counts-client-label-20261211
+      - feat/zenora-privacy-api-telegram-parity-20261212
   pull_request:
     branches:
       - develop
@@ -128,6 +129,13 @@ jobs:
           lib/features/chat/view/screens/thread_screen.dart
           lib/features/user/repository/zenora_profile_repository.dart
           lib/features/user/repository/zenora_security_repository.dart
+          lib/features/user/repository/zenora_privacy_repository.dart
+          lib/features/user/view/screens/zenora_privacy_policy_screen.dart
+          lib/features/user/view/screens/privacy_exceptions_screen.dart
+          lib/features/user/view/screens/last_seen_privacy_screen.dart
+          lib/features/user/view/screens/invites_permissions_screen.dart
+          lib/features/user/view/screens/profile_photo_privacy_screen.dart
+          lib/features/user/view/screens/phone_privacy_screen.dart
           lib/features/user/view/screens/privacy_and_security_screen.dart
           lib/features/user/view_model/devices_view_model.dart
           lib/features/user/view/widget/profile_shared_content_tab.dart
