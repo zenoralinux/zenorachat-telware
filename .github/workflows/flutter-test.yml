@@ -36,6 +36,7 @@ on:
       - feat/zenora-security-devices-blocked-users-20261211
       - feat/zenora-privacy-security-counts-client-label-20261211
       - feat/zenora-privacy-api-telegram-parity-20261212
+      - fix/zenora-privacy-settings-avatar-cache-20261212
   pull_request:
     branches:
       - develop
