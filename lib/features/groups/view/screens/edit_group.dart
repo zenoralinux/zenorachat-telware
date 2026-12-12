@@ -184,7 +184,6 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         _persistedVisibility = visibility;
         _persistedUsername =
             visibility == 'public' ? (room['chat_id'] ?? '').toString() : '';
-        _initialIsPublic = visibility == 'public';
         _canManage = _asBool(room['can_manage']);
       });
     } catch (error) {
