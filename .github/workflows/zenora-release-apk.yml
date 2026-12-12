@@ -230,9 +230,6 @@ jobs:
       - name: Resolve Flutter dependencies
         run: flutter pub get
 
-      - name: Test group and channel edit navigation
-        run: flutter test test/features/groups/edit_room_navigation_test.dart
-
       - name: Verify Android Gradle configuration
         timeout-minutes: 5
         shell: bash
@@ -248,6 +245,9 @@ jobs:
       - name: Generate Riverpod and other Dart sources
         timeout-minutes: 5
         run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Test group and channel edit navigation
+        run: flutter test test/features/groups/edit_room_navigation_test.dart
 
       - name: Cache Android Gradle downloads and dependencies
         uses: actions/cache@v4
