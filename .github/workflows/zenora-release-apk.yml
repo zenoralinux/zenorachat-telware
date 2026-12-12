@@ -215,10 +215,11 @@ jobs:
           grep -Fq 'room_profile_get.php' lib/features/groups/repository/zenora_room_management_repository.dart
           grep -Fq 'room_profile_update.php' lib/features/groups/repository/zenora_room_management_repository.dart
           grep -Fq "'visibility': normalizedVisibility" lib/features/groups/repository/zenora_room_management_repository.dart
-          grep -Fq 'room_visibility_update.php' lib/features/groups/repository/zenora_room_management_repository.dart
+          ! grep -Fq '_repository.updateRoomVisibility(' lib/features/groups/view/screens/edit_group.dart
           grep -Fq 'Routes.editGroupRouteName' lib/core/routes/routes.dart
           grep -Fq "name: Routes.editGroupRouteName" lib/core/routes/routes.dart
           grep -Fq "static const String route = '/edit-chat';" lib/features/groups/view/screens/edit_group.dart
+          grep -Fq 'context.pushNamed<bool>' lib/features/chat/view/screens/chat_info_screen.dart
           grep -Fq 'room_username_check.php' lib/features/groups/repository/zenora_room_management_repository.dart
           grep -Fq 'room_invites.php' lib/features/groups/repository/zenora_room_management_repository.dart
           grep -Fq 'remove_avatar' lib/features/groups/repository/zenora_room_management_repository.dart
