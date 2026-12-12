@@ -169,7 +169,7 @@ class _PrivacyExceptionsScreenState
       if (!mounted || generation != _searchRequestGeneration) return;
       setState(() {
         _searching = false;
-        _error = error.toString();
+        _error = _friendlyError(error);
       });
     }
   }
