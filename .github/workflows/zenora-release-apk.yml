@@ -52,6 +52,7 @@ on:
       - feat/zenora-privacy-api-telegram-parity-20261212
       - fix/zenora-privacy-settings-avatar-cache-20261212
       - fix/zenora-private-username-add-users-telegram-ui-20261212
+      - fix/zenora-privacy-exceptions-multi-add-telegram-20261212
   workflow_dispatch:
 
 permissions:
@@ -191,7 +192,10 @@ jobs:
           ! grep -Fqi 'phone number' lib/features/user/view/screens/phone_privacy_screen.dart
           ! grep -Fq 'This public link opens a chat with you:' lib/features/user/view/screens/phone_privacy_screen.dart
           grep -Fq "MemberTileWidget(" lib/features/user/view/screens/privacy_exceptions_screen.dart
-          grep -Fq "AuthFloatingActionButton(" lib/features/user/view/screens/privacy_exceptions_screen.dart
+          grep -Fq "TextButton.icon(" lib/features/user/view/screens/privacy_exceptions_screen.dart
+          grep -Fq "label: const Text('Done')" lib/features/user/view/screens/privacy_exceptions_screen.dart
+          grep -Fq "_buildPickerErrorBanner" lib/features/user/view/screens/privacy_exceptions_screen.dart
+          grep -Fq "PRIVACY_EXCEPTION_WRITE_NOT_CONFIRMED" lib/features/user/repository/zenora_privacy_repository.dart
           grep -Fq "Add contacts to your privacy list" lib/features/user/view/screens/privacy_exceptions_screen.dart
           grep -Fq "Duration(milliseconds: 350)" lib/features/user/view/screens/privacy_exceptions_screen.dart
           grep -Fq 'Private Username' lib/features/user/view/screens/privacy_and_security_screen.dart
