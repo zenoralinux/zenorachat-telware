@@ -364,25 +364,16 @@ class _EditGroupState extends ConsumerState<EditGroup> {
 
     setState(() => _saving = true);
     try {
+      final targetVisibility = _isPublic ? 'public' : 'private';
       await _repository.updateRoomProfile(
         roomId: _roomId,
         name: name,
         bio: bio,
-        chatId: _persistedVisibility == 'public' ? _persistedUsername : '',
+        chatId: targetVisibility == 'public' ? username : '',
+        visibility: targetVisibility,
         avatar: _selectedAvatar,
         removeAvatar: _removeAvatar,
       );
-
-      final targetVisibility = _isPublic ? 'public' : 'private';
-      final usernameChanged =
-          targetVisibility == 'public' && username != _persistedUsername;
-      if (targetVisibility != _persistedVisibility || usernameChanged) {
-        await _repository.updateRoomVisibility(
-          roomId: _roomId,
-          visibility: targetVisibility,
-          chatId: targetVisibility == 'public' ? username : '',
-        );
-      }
 
       // Keep the existing Who-can-post interaction untouched. It continues
       // through its pre-existing Telware event only when the user changed it.
@@ -404,8 +395,6 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         );
       }
 
-      await _repository.fetchRoomProfile(_roomId);
-      await ref.read(chattingControllerProvider).getUserChats();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Group or channel information saved.')),
