@@ -126,8 +126,9 @@ class _PrivacySettingsScreen extends ConsumerState<PrivacySettingsScreen> {
         "title": "Privacy",
         "options": [
           {
-            "text": 'Phone Number & Private Username',
-            "trailing": "My Contacts",
+            "text": 'Private Username',
+            "trailing": _formatPrivacy(
+                _privacySettings['private_username'] ?? 'everybody'),
             "routes": PhonePrivacyScreen.route
           },
           {
