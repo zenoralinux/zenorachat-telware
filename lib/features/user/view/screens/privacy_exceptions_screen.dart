@@ -1,7 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_privacy_repository.dart';
+import 'package:telware_cross_platform/features/user/view/widget/avatar_generator.dart';
 import 'package:telware_cross_platform/features/user/view/widget/toolbar_widget.dart';
 
 class PrivacyExceptionsScreen extends ConsumerStatefulWidget {
@@ -188,11 +192,37 @@ class _PrivacyExceptionsScreenState
   }
 
   Widget _avatar(Map<String, dynamic> user) {
-    final url = (user['avatar_url'] ?? '').toString().trim();
-    return CircleAvatar(
-      radius: 22,
-      backgroundImage: url.isNotEmpty ? NetworkImage(url) : null,
-      child: url.isEmpty ? const Icon(Icons.person_outline_rounded) : null,
+    final avatarSource = (user['avatar_url'] ??
+            user['avatar_path'] ??
+            user['photo'] ??
+            '')
+        .toString()
+        .trim();
+    final displayName = _userName(user);
+    final fallback = AvatarGenerator(
+      name: displayName,
+      backgroundColor: Theme.of(context).colorScheme.primary,
+      size: 44,
+    );
+
+    if (avatarSource.isEmpty) return fallback;
+
+    // Zenora avatars are protected by the PHP session and privacy policy.
+    // Reuse the shared authenticated downloader/cache instead of NetworkImage,
+    // which cannot attach the user's Zenora session cookie.
+    return FutureBuilder<Uint8List?>(
+      future: ZenoraApiClient.instance.downloadAvatarBytes(avatarSource),
+      builder: (context, snapshot) {
+        final bytes = snapshot.data;
+        if (snapshot.hasError || bytes == null || bytes.isEmpty) {
+          return fallback;
+        }
+        return CircleAvatar(
+          radius: 22,
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+          backgroundImage: MemoryImage(bytes),
+        );
+      },
     );
   }
 
