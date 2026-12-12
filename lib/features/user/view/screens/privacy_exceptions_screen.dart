@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
-import 'package:telware_cross_platform/features/auth/view/widget/auth_floating_action_button.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/member_tile_widget.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_privacy_repository.dart';
 import 'package:telware_cross_platform/features/user/view/widget/avatar_generator.dart';
@@ -62,6 +61,26 @@ class _PrivacyExceptionsScreenState
     return handle.isNotEmpty ? '@$handle' : 'ZenoraChat user';
   }
 
+  String _friendlyError(Object error) {
+    final raw = error.toString().replaceFirst(RegExp(r'^Exception:\\s*'), '').trim();
+    if (raw.contains('PRIVACY_EXCEPTIONS_SCHEMA_UNAVAILABLE')) {
+      return 'The privacy list database needs to be updated on the server. Your selection is kept; try again after the server update.';
+    }
+    if (raw.contains('PRIVACY_EXCEPTION_WRITE_NOT_CONFIRMED')) {
+      return 'The server did not confirm every selected user. Nothing was marked as saved; please try again.';
+    }
+    if (raw.contains('CSRF_INVALID') || raw.contains('419')) {
+      return 'Your session expired. Please try again.';
+    }
+    if (raw.contains('USER_NOT_FOUND_OR_UNAVAILABLE')) {
+      return 'One or more selected users are no longer available.';
+    }
+    if (raw.contains('PRIVACY_EXCEPTIONS_UPDATE_FAILED')) {
+      return 'Could not update your privacy list. Your selection is kept so you can retry.';
+    }
+    return raw.isEmpty ? 'Something went wrong. Please try again.' : raw;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -94,7 +113,7 @@ class _PrivacyExceptionsScreenState
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = error.toString();
+        _error = _friendlyError(error);
       });
     }
   }
@@ -201,12 +220,17 @@ class _PrivacyExceptionsScreenState
     final userIds = _selected.toList(growable: false);
     setState(() => _saving = true);
     try {
-      await _repository.updateExceptions(
+      final response = await _repository.updateExceptions(
         policyKey: widget.policyKey,
         effect: widget.effect,
         action: 'add',
         userIds: userIds,
       );
+      final appliedCount =
+          int.tryParse((response['applied_count'] ?? '').toString()) ?? -1;
+      if (appliedCount != userIds.length) {
+        throw const ZenoraApiException('PRIVACY_EXCEPTION_WRITE_NOT_CONFIRMED', 502);
+      }
       await ref.read(zenoraPrivacyControllerProvider.notifier).refreshCounts();
       if (!mounted) return;
       setState(() {
@@ -218,6 +242,16 @@ class _PrivacyExceptionsScreenState
         _saving = false;
       });
       await _loadExisting();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            userIds.length == 1
+                ? '1 user added to the privacy list'
+                : '${userIds.length} users added to the privacy list',
+          ),
+        ),
+      );
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -241,7 +275,7 @@ class _PrivacyExceptionsScreenState
       await _loadExisting();
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = error.toString());
+      setState(() => _error = _friendlyError(error));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -286,27 +320,6 @@ class _PrivacyExceptionsScreenState
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (_error != null && _matches.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.cloud_off, color: Palette.accentText, size: 30),
-              const SizedBox(height: 10),
-              const Text('Could not load users.'),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: () => _search(_searchController.text),
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
     if (_matches.isEmpty) {
       final hasQuery = _searchController.text.trim().length >= 2;
       return Center(
@@ -341,6 +354,48 @@ class _PrivacyExceptionsScreenState
     );
   }
 
+  Widget _buildPickerErrorBanner() {
+    if (_error == null) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.errorContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.error_outline_rounded,
+            color: Theme.of(context).colorScheme.onErrorContainer,
+            size: 20,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              _error!,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onErrorContainer,
+                fontSize: 13,
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Dismiss',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => setState(() => _error = null),
+            icon: Icon(
+              Icons.close,
+              color: Theme.of(context).colorScheme.onErrorContainer,
+              size: 18,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPickerScreen() {
     return Scaffold(
       backgroundColor: Palette.background,
@@ -371,6 +426,14 @@ class _PrivacyExceptionsScreenState
             ),
           ],
         ),
+        actions: [
+          TextButton.icon(
+            onPressed: _saving || _selected.isEmpty ? null : _saveSelected,
+            icon: const Icon(Icons.check_rounded),
+            label: const Text('Done'),
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
       body: Column(
         children: [
@@ -390,14 +453,9 @@ class _PrivacyExceptionsScreenState
               ),
             ),
           ),
+          _buildPickerErrorBanner(),
           Expanded(child: _buildPickerUsers()),
         ],
-      ),
-      floatingActionButton: AuthFloatingActionButton(
-        isLoading: _saving,
-        onSubmit: () {
-          if (!_saving && _selected.isNotEmpty) _saveSelected();
-        },
       ),
     );
   }
