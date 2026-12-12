@@ -99,34 +99,6 @@ class _PrivacySettingsScreen extends ConsumerState<PrivacySettingsScreen> {
             : capitalizeEachWord(privacy);
   }
 
-  void updateEmailConfirmationDialog(String email) {
-    showConfirmationDialog(
-      context: context,
-      title: email,
-      titleFontWeight: FontWeight.bold,
-      titleColor: Palette.primaryText,
-      titleFontSize: 18.0,
-      subtitle:
-          'This email address will be used every time you log in to your Telegram account from a new device.',
-      subtitleFontWeight: FontWeight.normal,
-      subtitleFontSize: 16.0,
-      contentGap: 20.0,
-      confirmText: 'Change Email',
-      confirmColor: const Color.fromRGBO(100, 181, 239, 1),
-      confirmPadding: const EdgeInsets.only(left: 40.0),
-      cancelText: 'Cancel',
-      cancelColor: const Color.fromRGBO(100, 181, 239, 1),
-      onConfirm: () => {
-        context.pop(),
-        // Close the dialog
-        context.push(Routes.changeEmail),
-        // Return to Blocked Users screen which is the previous screen.
-      },
-      onCancel: () => {context.pop()},
-      actionsAlignment: MainAxisAlignment.end,
-    );
-  }
-
   void _updateDependencies() {
     profileSections = [
       {
