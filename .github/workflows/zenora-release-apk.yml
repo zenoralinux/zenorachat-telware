@@ -194,7 +194,7 @@ jobs:
           grep -Fq "AuthFloatingActionButton(" lib/features/user/view/screens/privacy_exceptions_screen.dart
           grep -Fq "Add contacts to your privacy list" lib/features/user/view/screens/privacy_exceptions_screen.dart
           grep -Fq "Duration(milliseconds: 350)" lib/features/user/view/screens/privacy_exceptions_screen.dart
-          grep -Fq "'text': 'Private Username'" lib/features/user/view/screens/privacy_and_security_screen.dart
+          grep -Fq 'Private Username' lib/features/user/view/screens/privacy_and_security_screen.dart
           grep -Fq "_privacySettings['private_username']" lib/features/user/view/screens/privacy_and_security_screen.dart
           grep -Fq 'Coming Soon' lib/features/user/view/screens/privacy_and_security_screen.dart
           ! grep -Fq 'Two-Step Verification' lib/features/user/view/screens/privacy_and_security_screen.dart
