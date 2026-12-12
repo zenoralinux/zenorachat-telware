@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/sizes.dart';
+import 'package:telware_cross_platform/features/auth/view/widget/auth_floating_action_button.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/member_tile_widget.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_privacy_repository.dart';
 import 'package:telware_cross_platform/features/user/view/widget/avatar_generator.dart';
 import 'package:telware_cross_platform/features/user/view/widget/toolbar_widget.dart';
@@ -31,14 +35,16 @@ class _PrivacyExceptionsScreenState
   List<Map<String, dynamic>> _existing = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _matches = <Map<String, dynamic>>[];
   final Set<int> _selected = <int>{};
+  Timer? _searchDebounce;
+  int _searchRequestGeneration = 0;
   bool _loading = true;
   bool _searching = false;
   bool _saving = false;
   bool _showPicker = false;
-  String _scope = 'contacts';
   String? _error;
 
   bool get _isAllow => widget.effect == 'allow';
+
   String get _title {
     if (widget.policyKey == ZenoraPrivacyPolicies.lastSeen) {
       return _isAllow ? 'Always Share With' : 'Never Share With';
@@ -64,6 +70,7 @@ class _PrivacyExceptionsScreenState
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -92,39 +99,86 @@ class _PrivacyExceptionsScreenState
     }
   }
 
+  void _onSearchChanged(String query) {
+    _searchDebounce?.cancel();
+    final generation = ++_searchRequestGeneration;
+    setState(() {
+      _searching = true;
+      _matches = <Map<String, dynamic>>[];
+      _error = null;
+    });
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (mounted && generation == _searchRequestGeneration) {
+        _search(query);
+      }
+    });
+  }
+
   Future<void> _search(String query) async {
-    if (_scope == 'all' && query.trim().length < 2) {
-      setState(() {
-        _searching = false;
-        _matches = <Map<String, dynamic>>[];
-      });
-      return;
-    }
+    final generation = ++_searchRequestGeneration;
+    final normalizedQuery = query.trim();
+    // Match Add Subscribers: show contacts by default and switch to global
+    // search once the user has entered at least two characters.
+    final scope = normalizedQuery.length >= 2 ? 'all' : 'contacts';
+
     setState(() {
       _searching = true;
       _error = null;
     });
+
     try {
       final users = await _repository.searchTargets(
-        query: query,
-        scope: _scope,
+        query: normalizedQuery,
+        scope: scope,
       );
-      if (!mounted || query != _searchController.text) return;
+      if (!mounted ||
+          generation != _searchRequestGeneration ||
+          normalizedQuery != _searchController.text.trim()) {
+        return;
+      }
       final existingIds = _existing.map(_userId).toSet();
       setState(() {
         _matches = users
-            .where((user) =>
-                _userId(user) > 0 && !existingIds.contains(_userId(user)))
+            .where(
+              (user) =>
+                  _userId(user) > 0 && !existingIds.contains(_userId(user)),
+            )
             .toList(growable: false);
         _searching = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _searchRequestGeneration) return;
       setState(() {
         _searching = false;
         _error = error.toString();
       });
     }
+  }
+
+  void _openPicker() {
+    _searchDebounce?.cancel();
+    ++_searchRequestGeneration;
+    setState(() {
+      _showPicker = true;
+      _selected.clear();
+      _matches = <Map<String, dynamic>>[];
+      _searchController.clear();
+      _error = null;
+    });
+    _search('');
+  }
+
+  void _closePicker() {
+    _searchDebounce?.cancel();
+    ++_searchRequestGeneration;
+    setState(() {
+      _showPicker = false;
+      _selected.clear();
+      _matches = <Map<String, dynamic>>[];
+      _searchController.clear();
+      _searching = false;
+      _error = null;
+    });
   }
 
   void _toggleUser(int userId) {
@@ -144,13 +198,14 @@ class _PrivacyExceptionsScreenState
 
   Future<void> _saveSelected() async {
     if (_selected.isEmpty || _saving) return;
+    final userIds = _selected.toList(growable: false);
     setState(() => _saving = true);
     try {
       await _repository.updateExceptions(
         policyKey: widget.policyKey,
         effect: widget.effect,
         action: 'add',
-        userIds: _selected.toList(),
+        userIds: userIds,
       );
       await ref.read(zenoraPrivacyControllerProvider.notifier).refreshCounts();
       if (!mounted) return;
@@ -159,6 +214,7 @@ class _PrivacyExceptionsScreenState
         _matches = <Map<String, dynamic>>[];
         _searchController.clear();
         _showPicker = false;
+        _searching = false;
         _saving = false;
       });
       await _loadExisting();
@@ -208,8 +264,7 @@ class _PrivacyExceptionsScreenState
     if (avatarSource.isEmpty) return fallback;
 
     // Zenora avatars are protected by the PHP session and privacy policy.
-    // Reuse the shared authenticated downloader/cache instead of NetworkImage,
-    // which cannot attach the user's Zenora session cookie.
+    // Reuse the shared authenticated downloader/cache instead of NetworkImage.
     return FutureBuilder<Uint8List?>(
       future: ZenoraApiClient.instance.downloadAvatarBytes(avatarSource),
       builder: (context, snapshot) {
@@ -226,101 +281,146 @@ class _PrivacyExceptionsScreenState
     );
   }
 
+  Widget _buildPickerUsers() {
+    if (_searching && _matches.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_error != null && _matches.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.cloud_off, color: Palette.accentText, size: 30),
+              const SizedBox(height: 10),
+              const Text('Could not load users.'),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => _search(_searchController.text),
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_matches.isEmpty) {
+      final hasQuery = _searchController.text.trim().length >= 2;
+      return Center(
+        child: Text(
+          hasQuery ? 'No users found' : 'No contacts found',
+          style: const TextStyle(color: Palette.accentText),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      itemCount: _matches.length,
+      itemBuilder: (context, index) {
+        final user = _matches[index];
+        final id = _userId(user);
+        final chatId = (user['chat_id'] ?? '').toString().trim();
+        final avatarSource = (user['avatar_url'] ??
+                user['avatar_path'] ??
+                user['photo'] ??
+                '')
+            .toString()
+            .trim();
+
+        return MemberTileWidget(
+          text: _userName(user),
+          subtext: chatId.isEmpty ? 'ZenoraChat user' : '@$chatId',
+          imagePath: avatarSource.isEmpty ? null : avatarSource,
+          showSelected: _selected.contains(id),
+          onTap: () => _toggleUser(id),
+        );
+      },
+    );
+  }
+
+  Widget _buildPickerScreen() {
+    return Scaffold(
+      backgroundColor: Palette.background,
+      appBar: AppBar(
+        backgroundColor: Palette.secondary,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: _saving ? null : _closePicker,
+        ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Add Users',
+              style: TextStyle(
+                color: Palette.primaryText,
+                fontSize: Sizes.primaryText,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            Text(
+              '${_selected.length} selected',
+              style: const TextStyle(
+                color: Palette.accentText,
+                fontSize: Sizes.secondaryText,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10.0),
+            child: TextField(
+              controller: _searchController,
+              onChanged: _onSearchChanged,
+              textInputAction: TextInputAction.search,
+              decoration: const InputDecoration(
+                hintText: 'Add contacts to your privacy list',
+                hintStyle: TextStyle(color: Palette.accentText),
+                prefixIcon: Icon(Icons.search, color: Palette.accentText),
+                border: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                enabledBorder: InputBorder.none,
+              ),
+            ),
+          ),
+          Expanded(child: _buildPickerUsers()),
+        ],
+      ),
+      floatingActionButton: AuthFloatingActionButton(
+        isLoading: _saving,
+        onSubmit: () {
+          if (!_saving && _selected.isNotEmpty) _saveSelected();
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (_showPicker) return _buildPickerScreen();
+
     return Scaffold(
       appBar: ToolbarWidget(
-        title: _showPicker ? 'Add Users' : _title,
+        title: _title,
         actions: [
-          if (!_showPicker)
-            IconButton(
-              tooltip: 'Add users',
-              onPressed: _saving
-                  ? null
-                  : () {
-                      setState(() {
-                        _showPicker = true;
-                        _selected.clear();
-                        _matches = <Map<String, dynamic>>[];
-                      });
-                      _search('');
-                    },
-              icon: const Icon(Icons.person_add_alt_1_outlined),
-            ),
-          if (_showPicker)
-            IconButton(
-              tooltip: 'Cancel',
-              onPressed: _saving
-                  ? null
-                  : () => setState(() {
-                        _showPicker = false;
-                        _selected.clear();
-                        _matches = <Map<String, dynamic>>[];
-                      }),
-              icon: const Icon(Icons.close),
-            ),
+          IconButton(
+            tooltip: 'Add users',
+            onPressed: _saving || _loading ? null : _openPicker,
+            icon: const Icon(Icons.person_add_alt_1_outlined),
+          ),
         ],
       ),
       body: Column(
         children: [
-          if (_showPicker) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: TextField(
-                controller: _searchController,
-                onChanged: _search,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Search contacts or users',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: _searchController.text.isEmpty
-                      ? null
-                      : IconButton(
-                          onPressed: () {
-                            _searchController.clear();
-                            _search('');
-                          },
-                          icon: const Icon(Icons.clear),
-                        ),
-                  filled: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Wrap(
-                  spacing: 8,
-                  children: [
-                    ChoiceChip(
-                      label: const Text('Contacts'),
-                      selected: _scope == 'contacts',
-                      onSelected: (_) {
-                        setState(() => _scope = 'contacts');
-                        _search(_searchController.text);
-                      },
-                    ),
-                    ChoiceChip(
-                      label: const Text('All users'),
-                      selected: _scope == 'all',
-                      onSelected: (_) {
-                        setState(() => _scope = 'all');
-                        _search(_searchController.text);
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (_searching) const LinearProgressIndicator(minHeight: 2),
-          ] else if (_loading)
-            const LinearProgressIndicator(minHeight: 2),
+          if (_loading) const LinearProgressIndicator(minHeight: 2),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.all(12),
@@ -330,123 +430,63 @@ class _PrivacyExceptionsScreenState
               ),
             ),
           Expanded(
-            child: _showPicker
-                ? _matches.isEmpty
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _existing.isEmpty
                     ? Center(
-                        child: Text(
-                          _scope == 'all' && _searchController.text.length < 2
-                              ? 'Enter at least 2 characters to search all users'
-                              : 'No users found',
-                          style: TextStyle(color: Palette.accentText),
-                          textAlign: TextAlign.center,
+                        child: Padding(
+                          padding: const EdgeInsets.all(28),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.people_outline_rounded,
+                                size: 42,
+                                color: Palette.accentText,
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'No users added',
+                                style: theme.textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Add people whose access should override this privacy setting.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: Palette.accentText),
+                              ),
+                            ],
+                          ),
                         ),
                       )
                     : ListView.separated(
-                        itemCount: _matches.length,
+                        itemCount: _existing.length,
                         separatorBuilder: (_, __) =>
                             const Divider(height: 1, indent: 72),
                         itemBuilder: (context, index) {
-                          final user = _matches[index];
+                          final user = _existing[index];
                           final id = _userId(user);
-                          return CheckboxListTile(
-                            value: _selected.contains(id),
-                            onChanged: (_) => _toggleUser(id),
-                            secondary: _avatar(user),
+                          return ListTile(
+                            leading: _avatar(user),
                             title: Text(
                               _userName(user),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            subtitle: (user['chat_id'] ?? '').toString().trim().isEmpty
-                                ? null
-                                : Text('@' + (user['chat_id'] ?? '').toString()),
-                            controlAffinity: ListTileControlAffinity.trailing,
+                            subtitle:
+                                (user['chat_id'] ?? '').toString().trim().isEmpty
+                                    ? null
+                                    : Text('@${user['chat_id']}'),
+                            trailing: IconButton(
+                              tooltip: 'Remove',
+                              onPressed:
+                                  _saving ? null : () => _removeUser(id),
+                              icon: const Icon(Icons.close),
+                            ),
                           );
                         },
-                      )
-                : _loading
-                    ? const Center(child: CircularProgressIndicator())
-                    : _existing.isEmpty
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(28),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.people_outline_rounded,
-                                    size: 42,
-                                    color: Palette.accentText,
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    'No users added',
-                                    style: theme.textTheme.titleMedium,
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    'Add people whose access should override this privacy setting.',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(color: Palette.accentText),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )
-                        : ListView.separated(
-                            itemCount: _existing.length,
-                            separatorBuilder: (_, __) =>
-                                const Divider(height: 1, indent: 72),
-                            itemBuilder: (context, index) {
-                              final user = _existing[index];
-                              final id = _userId(user);
-                              return ListTile(
-                                leading: _avatar(user),
-                                title: Text(
-                                  _userName(user),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                subtitle: (user['chat_id'] ?? '').toString().trim().isEmpty
-                                    ? null
-                                    : Text('@' + (user['chat_id'] ?? '').toString()),
-                                trailing: IconButton(
-                                  tooltip: 'Remove',
-                                  onPressed: _saving ? null : () => _removeUser(id),
-                                  icon: const Icon(Icons.close),
-                                ),
-                              );
-                            },
-                          ),
+                      ),
           ),
-          if (_showPicker && _selected.isNotEmpty)
-            SafeArea(
-              top: false,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surface,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.08),
-                      blurRadius: 12,
-                      offset: const Offset(0, -3),
-                    ),
-                  ],
-                ),
-                child: FilledButton(
-                  onPressed: _saving ? null : _saveSelected,
-                  child: Text(
-                    _saving
-                        ? 'Saving...'
-                        : 'Add ' +
-                            _selected.length.toString() +
-                            (_selected.length == 1 ? ' user' : ' users'),
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );
