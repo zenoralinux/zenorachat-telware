@@ -7,8 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
-import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
@@ -48,7 +48,6 @@ class _EditGroupState extends ConsumerState<EditGroup> {
   bool _saving = false;
   bool _canManage = false;
   bool _isPublic = false;
-  bool _initialIsPublic = false;
   bool _isOpen = true;
   bool _initialIsOpen = true;
   bool _isCheckingUsername = false;
@@ -149,8 +148,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         _loading = false;
         _loadError = null;
         _persistedVisibility = visibility;
-        _initialIsPublic = visibility == 'public';
-        _isPublic = _initialIsPublic;
+        _isPublic = visibility == 'public';
         _persistedUsername = username;
         _usernameController.text = username;
         searchController.text = (room['name'] ?? '').toString();
@@ -645,7 +643,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
               ),
               SettingsOptionWidget(
                 onTap: _pickAvatar,
-                key: const ValueKey('set-profile-photo'),
+                key: ValueKey('set-profile-photo${WidgetKeys.settingsOptionSuffix.value}'),
                 icon: Icons.camera_alt_outlined,
                 iconColor: Palette.primary,
                 text: 'Set Profile Photo',
@@ -784,6 +782,12 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                     'icon': FontAwesomeIcons.heart,
                     'text': 'Reactions',
                     'trailing': 'All',
+                    'routes': Routes.selfDestructTimer,
+                  },
+                  {
+                    'icon': FontAwesomeIcons.key,
+                    'text': 'Permissions',
+                    'trailing': '13/13',
                     'routes': Routes.selfDestructTimer,
                   },
                   {

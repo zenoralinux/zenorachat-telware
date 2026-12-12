@@ -67,20 +67,20 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
     var invites = <Map<String, dynamic>>[];
     var firstLoadStarted = false;
 
-    Future<void> loadLinks(StateSetter setModalState) async {
+    Future<void> loadLinks(StateSetter setModalState, BuildContext modalContext) async {
       setModalState(() {
         loading = true;
         loadError = '';
       });
       try {
         final result = await _roomManagement.fetchInviteLinks(roomId);
-        if (!mounted) return;
+        if (!mounted || !modalContext.mounted) return;
         setModalState(() {
           invites = result;
           loading = false;
         });
       } catch (error) {
-        if (!mounted) return;
+        if (!mounted || !modalContext.mounted) return;
         setModalState(() {
           loading = false;
           loadError = error.toString();
@@ -97,7 +97,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
           if (!firstLoadStarted) {
             firstLoadStarted = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (sheetContext.mounted) loadLinks(setModalState);
+              if (sheetContext.mounted) loadLinks(setModalState, sheetContext);
             });
           }
           return SafeArea(
@@ -214,7 +214,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                                     createdUrl = _roomManagement.buildInviteUrl(token);
                                     creating = false;
                                   });
-                                  await loadLinks(setModalState);
+                                  await loadLinks(setModalState, sheetContext);
                                 } catch (error) {
                                   setModalState(() => creating = false);
                                   if (mounted) {
@@ -277,7 +277,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                                     children: [
                                       Text(loadError, textAlign: TextAlign.center),
                                       TextButton(
-                                        onPressed: () => loadLinks(setModalState),
+                                        onPressed: () => loadLinks(setModalState, sheetContext),
                                         child: const Text('Retry'),
                                       ),
                                     ],
@@ -362,7 +362,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                                                         roomId: roomId,
                                                         inviteId: id,
                                                       );
-                                                      await loadLinks(setModalState);
+                                                      await loadLinks(setModalState, sheetContext);
                                                     } catch (error) {
                                                       if (mounted) {
                                                         ScaffoldMessenger.of(context)
