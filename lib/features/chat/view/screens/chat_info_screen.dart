@@ -443,13 +443,27 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                   // The room-profile API is the authority for management access.
                   // Use the named absolute route so this action does not depend on
                   // the current Chat Info location when resolving edit-chat.
+                  bool? saved;
                   try {
-                    final saved = await context.pushNamed<bool>(
+                    saved = await context.pushNamed<bool>(
                       Routes.editGroupRouteName,
                       extra: chat,
                     );
-                    if (saved != true || !mounted) return;
+                  } catch (error, stackTrace) {
+                    debugPrint('[Zenora room management] edit navigation failed: $error');
+                    debugPrintStack(stackTrace: stackTrace);
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Could not open group or channel settings: $error'),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
+                    return;
+                  }
+                  if (saved != true || !mounted) return;
 
+                  try {
                     await ref.read(chattingControllerProvider).getUserChats();
                     if (!mounted) return;
 
@@ -465,13 +479,12 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                       setState(() => chat = latest!);
                     }
                   } catch (error, stackTrace) {
-                    debugPrint('[Zenora room management] edit navigation failed: $error');
+                    debugPrint('[Zenora room management] saved room could not refresh: $error');
                     debugPrintStack(stackTrace: stackTrace);
                     if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('Could not open group or channel settings: $error'),
-                        backgroundColor: Colors.red,
+                        content: Text('Changes were saved, but the chat view could not refresh: $error'),
                       ),
                     );
                   }
