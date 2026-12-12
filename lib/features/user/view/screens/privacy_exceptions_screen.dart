@@ -251,7 +251,7 @@ class _PrivacyExceptionsScreenState
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = error.toString();
+        _error = _friendlyError(error);
       });
     }
   }
