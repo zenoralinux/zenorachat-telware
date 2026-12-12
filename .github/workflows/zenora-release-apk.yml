@@ -53,6 +53,7 @@ on:
       - fix/zenora-privacy-settings-avatar-cache-20261212
       - fix/zenora-private-username-add-users-telegram-ui-20261212
       - feat/zenora-room-management-telegram-ui-api-20261213
+      - fix/zenora-edit-room-navigation-atomic-save-20261213
   workflow_dispatch:
 
 permissions:
@@ -213,7 +214,11 @@ jobs:
           set -euo pipefail
           grep -Fq 'room_profile_get.php' lib/features/groups/repository/zenora_room_management_repository.dart
           grep -Fq 'room_profile_update.php' lib/features/groups/repository/zenora_room_management_repository.dart
+          grep -Fq "'visibility': normalizedVisibility" lib/features/groups/repository/zenora_room_management_repository.dart
           grep -Fq 'room_visibility_update.php' lib/features/groups/repository/zenora_room_management_repository.dart
+          grep -Fq 'Routes.editGroupRouteName' lib/core/routes/routes.dart
+          grep -Fq "name: Routes.editGroupRouteName" lib/core/routes/routes.dart
+          grep -Fq "path: '/edit-chat'" lib/features/groups/view/screens/edit_group.dart
           grep -Fq 'room_username_check.php' lib/features/groups/repository/zenora_room_management_repository.dart
           grep -Fq 'room_invites.php' lib/features/groups/repository/zenora_room_management_repository.dart
           grep -Fq 'remove_avatar' lib/features/groups/repository/zenora_room_management_repository.dart
@@ -223,6 +228,9 @@ jobs:
 
       - name: Resolve Flutter dependencies
         run: flutter pub get
+
+      - name: Test group and channel edit navigation
+        run: flutter test test/features/groups/edit_room_navigation_test.dart
 
       - name: Verify Android Gradle configuration
         timeout-minutes: 5
