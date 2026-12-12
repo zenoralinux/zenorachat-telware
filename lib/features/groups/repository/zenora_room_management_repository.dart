@@ -121,30 +121,38 @@ class ZenoraRoomManagementRepository {
     return payload;
   }
 
-  /// Update title, about text and room avatar using the Web multipart contract.
-  /// [chatId] must be the currently persisted public username, or empty for a
-  /// room that is currently private. Visibility transitions are a separate call.
+  /// Update the complete editable room profile in one server transaction:
+  /// title, about text, avatar, visibility and the public username.
   Future<Map<String, dynamic>> updateRoomProfile({
     required int roomId,
     required String name,
     required String bio,
     required String chatId,
+    required String visibility,
     File? avatar,
     bool removeAvatar = false,
   }) async {
+    final normalizedVisibility = visibility.trim().toLowerCase();
     if (roomId <= 0) {
       throw const ZenoraApiException('ROOM_ID_REQUIRED', 422);
+    }
+    if (!const <String>{'public', 'private'}.contains(normalizedVisibility)) {
+      throw const ZenoraApiException('VISIBILITY_INVALID', 422);
     }
     if (avatar != null && removeAvatar) {
       throw const ZenoraApiException('AVATAR_ACTION_CONFLICT', 422);
     }
+    final normalizedChatId = normalizedVisibility == 'public'
+        ? chatId.trim().replaceFirst(RegExp(r'^@'), '').toLowerCase()
+        : '';
     final result = await _postForm(
       'room_profile_update.php',
       <String, String>{
         'room_id': roomId.toString(),
         'name': name.trim(),
         'bio': bio.trim(),
-        'chat_id': chatId.trim().replaceFirst(RegExp(r'^@'), ''),
+        'chat_id': normalizedChatId,
+        'visibility': normalizedVisibility,
         'remove_avatar': removeAvatar ? '1' : '0',
       },
       avatar: avatar,
