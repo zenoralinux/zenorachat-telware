@@ -62,7 +62,7 @@ class _PrivacyExceptionsScreenState
   }
 
   String _friendlyError(Object error) {
-    final raw = error.toString().replaceFirst(RegExp(r'^Exception:\\s*'), '').trim();
+    final raw = error.toString().replaceFirst(RegExp(r'^Exception:\s*'), '').trim();
     if (raw.contains('PRIVACY_EXCEPTIONS_SCHEMA_UNAVAILABLE')) {
       return 'The privacy list database needs to be updated on the server. Your selection is kept; try again after the server update.';
     }
