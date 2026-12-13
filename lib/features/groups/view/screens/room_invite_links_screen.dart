@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
@@ -116,6 +117,21 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
     if (value.trim().isEmpty) return;
     await Clipboard.setData(ClipboardData(text: value));
     if (mounted) _showStatus('Invite link copied to clipboard.');
+  }
+
+  Future<void> _share(String value) async {
+    if (value.trim().isEmpty) return;
+    try {
+      await Share.share(
+        value,
+        subject: 'Join ${widget.chatModel.title}',
+      );
+    } catch (error) {
+      if (mounted) {
+        _showStatus('Could not open the system share sheet: $error',
+            isError: true);
+      }
+    }
   }
 
   Future<void> _createInvite() async {
@@ -349,10 +365,20 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
             ),
           Align(
             alignment: AlignmentDirectional.centerEnd,
-            child: TextButton.icon(
-              onPressed: () => _copy(_createdUrl),
-              icon: const Icon(Icons.copy, size: 16),
-              label: const Text('Copy link'),
+            child: Wrap(
+              spacing: 4,
+              children: [
+                TextButton.icon(
+                  onPressed: () => _share(_createdUrl),
+                  icon: const Icon(Icons.share, size: 16),
+                  label: const Text('Share'),
+                ),
+                TextButton.icon(
+                  onPressed: () => _copy(_createdUrl),
+                  icon: const Icon(Icons.copy, size: 16),
+                  label: const Text('Copy link'),
+                ),
+              ],
             ),
           ),
         ],
@@ -535,12 +561,18 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              if (url.isNotEmpty)
+              if (url.isNotEmpty) ...[
+                TextButton.icon(
+                  onPressed: () => _share(url),
+                  icon: const Icon(Icons.share, size: 16),
+                  label: const Text('Share'),
+                ),
                 TextButton.icon(
                   onPressed: () => _copy(url),
                   icon: const Icon(Icons.copy, size: 16),
                   label: const Text('Copy'),
                 ),
+              ],
               TextButton.icon(
                 onPressed: _creating || id <= 0
                     ? null
