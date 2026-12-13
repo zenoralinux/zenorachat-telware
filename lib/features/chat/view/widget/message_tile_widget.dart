@@ -332,7 +332,9 @@ class MessageTileWidget extends ConsumerWidget {
   }
 
   Widget _buildReactionBar(BuildContext context) {
-    if (!reactionPolicy.enabled || messageModel.reactions.isEmpty) {
+    if (!reactionPolicy.enabled ||
+        (messageModel.reactions.isEmpty && onReact == null) ||
+        int.tryParse(messageModel.id ?? '') == null) {
       return const SizedBox.shrink();
     }
     final identitiesHidden = chat?.type == ChatType.channel ||
@@ -419,6 +421,19 @@ class MessageTileWidget extends ConsumerWidget {
                     ],
                   ),
                 ),
+              ),
+            ),
+          if (onReact != null)
+            IconButton(
+              tooltip: 'Add reaction',
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+              padding: EdgeInsets.zero,
+              onPressed: () => unawaited(_openReactionPicker(context)),
+              icon: const Icon(
+                Icons.add_reaction_outlined,
+                size: 18,
+                color: Palette.accentText,
               ),
             ),
           if (onReactionDetails != null &&

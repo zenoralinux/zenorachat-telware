@@ -49,9 +49,16 @@ void main() {
       expect(changed.singleWhere((item) => item.emoji == '🔥').reacted, isTrue);
 
       final removed = MessageReaction.optimisticToggle(changed, '🔥');
-      expect(removed, hasLength(1));
-      expect(removed.single.emoji, '👍');
-      expect(removed.single.reacted, isFalse);
+      expect(removed, hasLength(2));
+      expect(
+        removed.singleWhere((item) => item.emoji == '👍').count,
+        2,
+      );
+      expect(
+        removed.singleWhere((item) => item.emoji == '🔥').count,
+        2,
+      );
+      expect(removed.every((item) => !item.reacted), isTrue);
     });
 
     test('copyWith preserves transient reactions on unrelated message edits', () {
