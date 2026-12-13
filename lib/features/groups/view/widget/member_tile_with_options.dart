@@ -18,6 +18,7 @@ class MemberTileWithOptions extends ConsumerStatefulWidget {
   final bool showDivider;
   final bool showSelected;
   final bool showMenu;
+  final bool authenticatedImage;
   final String userId;
   final String chatId;
   final BuildContext context;
@@ -32,6 +33,7 @@ class MemberTileWithOptions extends ConsumerStatefulWidget {
     this.showDivider = true,
     this.showSelected = false,
     this.showMenu = true,
+    this.authenticatedImage = false,
     required this.userId,
     required this.chatId,
     required this.context,
@@ -57,6 +59,7 @@ class _MemberTileWithOptionsState extends ConsumerState<MemberTileWithOptions> {
                 ProfileAvatarWidget(
                   text: widget.text,
                   imagePath: widget.imagePath,
+                  authenticatedImage: widget.authenticatedImage,
                 ),
                 if (widget.showSelected)
                   Positioned(
@@ -111,7 +114,9 @@ class _MemberTileWithOptionsState extends ConsumerState<MemberTileWithOptions> {
                     widget.subtext,
                     style: const TextStyle(
                       fontSize: 13,
-                      color: Palette.accentText,
+                      color: widget.subtext.trim().toLowerCase() == 'online'
+                          ? Colors.green
+                          : Palette.accentText,
                     ),
                     textAlign: TextAlign.left,
                   ),
