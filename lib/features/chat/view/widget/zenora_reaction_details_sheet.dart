@@ -43,6 +43,7 @@ class ZenoraReactionDetailsSheet extends StatefulWidget {
 class _ZenoraReactionDetailsSheetState
     extends State<ZenoraReactionDetailsSheet> {
   bool _loading = true;
+  int _requestGeneration = 0;
   bool _loadingMore = false;
   bool _identitiesHidden = false;
   String? _error;
@@ -79,10 +80,12 @@ class _ZenoraReactionDetailsSheetState
   }
 
   Future<void> _load({required bool reset}) async {
-    if (_loadingMore) return;
+    if (_loadingMore && !reset) return;
     if (reset) {
+      _requestGeneration += 1;
       setState(() {
         _loading = true;
+        _loadingMore = false;
         _error = null;
         _cursor = null;
         _users = <Map<String, dynamic>>[];
@@ -90,6 +93,7 @@ class _ZenoraReactionDetailsSheetState
     } else {
       setState(() => _loadingMore = true);
     }
+    final generation = _requestGeneration;
     try {
       final result =
           await ZenoraApiClient.instance.fetchMessageReactionDetails(
@@ -98,15 +102,16 @@ class _ZenoraReactionDetailsSheetState
         limit: 30,
         cursor: reset ? null : _cursor,
       );
-      if (!mounted) return;
+      if (!mounted || generation != _requestGeneration) return;
       final groups = _mapList(result['groups']);
       final users = _mapList(result['users']);
       setState(() {
         _groups = groups;
         _total = _asInt(result['total']);
         _filteredTotal = _asInt(result['filtered_total']);
-        _identitiesHidden =
-            _identitiesHidden || result['identities_hidden'] == true;
+        final hidden = result['identities_hidden'];
+        _identitiesHidden = _identitiesHidden ||
+            hidden == true || hidden.toString().trim() == '1';
         final next = (result['next_cursor'] ?? '').toString().trim();
         _cursor = next.isEmpty ? null : next;
         _users = reset ? users : <Map<String, dynamic>>[..._users, ...users];
@@ -115,7 +120,7 @@ class _ZenoraReactionDetailsSheetState
         _error = null;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _requestGeneration) return;
       setState(() {
         _loading = false;
         _loadingMore = false;

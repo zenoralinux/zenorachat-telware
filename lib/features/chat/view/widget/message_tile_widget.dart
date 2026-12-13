@@ -499,7 +499,7 @@ class MessageTileWidget extends ConsumerWidget {
       alignment: messageAlignment,
       child: GestureDetector(
         onDoubleTap: onPress == null &&
-                reactionPolicy.enabled &&
+                reactionPolicy.allows('❤️') &&
                 onReact != null &&
                 int.tryParse(messageModel.id ?? '') != null
             ? () => unawaited(onReact!('❤️'))

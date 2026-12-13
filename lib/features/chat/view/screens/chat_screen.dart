@@ -103,7 +103,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   List<MessageModel> selectedMessages = [];
   List<MessageModel> pinnedMessages = [];
   int indexInPinnedMessage = 0;
-  ZenoraReactionPolicy _reactionPolicy = const ZenoraReactionPolicy();
+  ZenoraReactionPolicy _reactionPolicy = const ZenoraReactionPolicy(
+    enabled: false,
+    canUseAnyEmoji: false,
+  );
   bool _reactionPolicyLoading = false;
   String _reactionPolicyRoomId = '';
 
@@ -142,7 +145,13 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       final roomId = widget.chatModel?.id ?? widget.chatId;
       if (roomId.isNotEmpty) {
         final controller = ref.read(chattingControllerProvider);
-        unawaited(_loadReactionPolicy(roomId));
+        final currentChat = _currentChatModel();
+        if (currentChat?.type == ChatType.group ||
+            currentChat?.type == ChatType.channel) {
+          unawaited(_loadReactionPolicy(roomId));
+        } else {
+          _reactionPolicy = const ZenoraReactionPolicy();
+        }
         // Initial history loading happens in the existing conversation view.
         final targetMessageId = widget.initialMessageId?.trim();
         if (targetMessageId != null && targetMessageId.isNotEmpty) {
