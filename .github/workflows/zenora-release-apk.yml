@@ -56,6 +56,7 @@ on:
       - fix/zenora-room-management-editor-navigation-20261213
       - feat/zenora-telegram-room-management-stage0-1-20261213
       - perf/zenora-release-build-cache-20261213
+      - feat/zenora-telegram-room-type-stage2-20261213
   workflow_dispatch:
 
 permissions:
@@ -240,6 +241,33 @@ jobs:
           grep -Fq 'room_profile_get.php' docs/zenora-room-management-stage0-contract.md
           grep -Fq 'room_profile_update.php' docs/zenora-room-management-stage0-contract.md
           echo "Stage 0 permission matrix and Stage 1 Telegram-style room profile screen verified."
+
+          # Stage 2: independent Telegram-style Public / Private page, real
+          # username availability and secure private invite-link management.
+          grep -Fq 'room_username_check.php' lib/features/groups/repository/zenora_room_profile_repository.dart
+          grep -Fq 'room_invites.php' lib/features/groups/repository/zenora_room_profile_repository.dart
+          grep -Fq 'checkPublicUsername' lib/features/groups/repository/zenora_room_profile_repository.dart
+          grep -Fq 'fetchInviteLinks' lib/features/groups/repository/zenora_room_profile_repository.dart
+          grep -Fq 'createInviteLink' lib/features/groups/repository/zenora_room_profile_repository.dart
+          grep -Fq 'revokeInviteLink' lib/features/groups/repository/zenora_room_profile_repository.dart
+          grep -Fq 'static const String route = \'/room-type\';' lib/features/groups/view/screens/room_type_screen.dart
+          grep -Fq 'static const String route = \'/room-invite-links\';' lib/features/groups/view/screens/room_invite_links_screen.dart
+          grep -Fq 'Routes.roomTypeScreen' lib/core/routes/routes.dart
+          grep -Fq 'Routes.roomInviteLinksScreen' lib/core/routes/routes.dart
+          grep -Fq 'RoomTypeScreen(chatModel: chat)' lib/core/routes/routes.dart
+          grep -Fq 'RoomInviteLinksScreen(chatModel: chat)' lib/core/routes/routes.dart
+          grep -Fq '_openRoomTypePage' lib/features/groups/view/screens/edit_group.dart
+          ! grep -Fq '_toggleVisibility' lib/features/groups/view/screens/edit_group.dart
+          ! grep -Fq 'updateVisibility(' lib/features/groups/view/screens/edit_group.dart
+          grep -Fq 'Manage Invite Links' lib/features/groups/view/screens/room_type_screen.dart
+          grep -Fq 'Request admin approval' lib/features/groups/view/screens/room_invite_links_screen.dart
+          grep -Fq 'token_recoverable' lib/features/groups/view/screens/room_invite_links_screen.dart
+          grep -Fq 'await _refreshRoomProfileInView()' lib/features/chat/view/screens/chat_info_screen.dart
+          grep -Fq 'public room usernames follow the Web validation contract' test/features/groups/zenora_room_profile_repository_test.dart
+          grep -Fq 'room_username_check.php' docs/zenora-room-management-stage2-contract.md
+          grep -Fq 'room_visibility_update.php' docs/zenora-room-management-stage2-contract.md
+          grep -Fq 'room_invites.php' docs/zenora-room-management-stage2-contract.md
+          echo "Stage 2 dedicated room type page, public username validation and private invite manager verified."
 
       - name: Resolve Flutter dependencies
         run: flutter pub get
