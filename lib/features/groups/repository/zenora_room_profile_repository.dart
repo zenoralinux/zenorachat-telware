@@ -290,6 +290,22 @@ class ZenoraRoomProfileRepository {
     return _asInt(permissions['can_manage_admins']) == 1;
   }
 
+  /// Determines whether the Telegram-style management home has at least one
+  /// independently authorized section. This deliberately does not equate
+  /// Change Info with administrator management or Recent Actions access.
+  static bool canOpenManagementHome(Map<String, dynamic> room) {
+    final permissions = _asMap(room['my_permissions']);
+    final isRecentActionsAdmin =
+        _asInt(permissions['is_super']) == 1 ||
+        (_asInt(permissions['is_room_admin']) == 1 &&
+            _asInt(room['is_member']) == 1 &&
+            _asInt(room['is_banned']) != 1);
+    return canEditRoomInfo(room) ||
+        canManageRoom(room) ||
+        canManageAdmins(room) ||
+        isRecentActionsAdmin;
+  }
+
   /// Mirrors the current Web add-member policy:
   /// explicit invite permission can add to group/channel; ordinary active group
   /// members can add only while allow_member_add is enabled and they are not banned.
