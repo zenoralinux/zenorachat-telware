@@ -49,6 +49,7 @@ on:
       - feat/zenora-telware-admin-actions-main-management-members-scroll-20261213
       - feat/zenora-telware-admin-change-info-stage1-20261213
       - feat/zenora-telware-management-stage3-4-invites-discussion-delete-20261213
+      - feat/zenora-telware-telegram-message-reactions-20261213
   pull_request:
     branches:
       - develop
@@ -179,3 +180,9 @@ jobs:
           lib/features/user/view/screens/settings_screen.dart
           lib/features/user/view/screens/profile_info_screen.dart
           lib/features/user/view/screens/change_username_screen.dart
+          lib/features/chat/models/zenora_reaction_policy.dart
+          lib/features/chat/view/widget/zenora_reaction_picker_sheet.dart
+          lib/features/chat/view/widget/zenora_reaction_details_sheet.dart
+          lib/features/chat/view/widget/floating_menu_overlay.dart
+          test/features/chat/reactions/message_reaction_model_test.dart
+          test/features/chat/reactions/zenora_reaction_policy_test.dart

@@ -80,21 +80,33 @@ class FloatingMenuOverlay extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                             children: [
-                              for (final emoji in quickReactions.take(6))
-                                InkWell(
-                                  borderRadius: BorderRadius.circular(22),
-                                  onTap: () => onQuickReact!(emoji),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(4),
-                                    child: Text(emoji,
-                                        style: const TextStyle(fontSize: 26)),
+                              Expanded(
+                                child: SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      for (final emoji in quickReactions.take(6))
+                                        InkWell(
+                                          borderRadius: BorderRadius.circular(22),
+                                          onTap: () => onQuickReact!(emoji),
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(5),
+                                            child: Text(
+                                              emoji,
+                                              style: const TextStyle(fontSize: 25),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
                                   ),
                                 ),
+                              ),
                               if (onMoreReactions != null)
                                 IconButton(
                                   tooltip: 'More reactions',
+                                  visualDensity: VisualDensity.compact,
                                   onPressed: onMoreReactions,
                                   icon: const Icon(Icons.add_circle_outline),
                                 ),
