@@ -11,7 +11,6 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/core/view/widget/profile_avatar_widget.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_members_repository.dart';
-import 'package:telware_cross_platform/features/groups/repository/zenora_room_activity_repository.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/room_admins_screen.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_profile_repository.dart';
 
@@ -42,7 +41,6 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
   bool _canAddMembers = false;
   bool _canManageRoom = false;
   bool _canManageAdmins = false;
-  bool _canViewRecentActions = false;
   bool _canBan = false;
   bool _canMute = false;
   bool _canViewMuted = false;
@@ -127,7 +125,6 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
         _canAddMembers = ZenoraRoomProfileRepository.canAddMembers(profile);
         _canManageRoom = ZenoraRoomProfileRepository.canManageRoom(profile);
         _canManageAdmins = ZenoraRoomProfileRepository.canManageAdmins(profile);
-        _canViewRecentActions = ZenoraRoomActivityRepository.canViewRecentActions(profile);
         final permissions = _asMap(profile['my_permissions']);
         _canBan = _asInt(permissions['can_ban']) == 1;
         _canMute = _isGroup && _asInt(permissions['can_mute']) == 1;
@@ -172,7 +169,6 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
         _isLoading = false;
         _isLoadingMore = false;
         _hasMore = false;
-        _canViewRecentActions = false;
         _error = _errorMessage(error);
       });
     }
@@ -182,6 +178,13 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
     if (_filter == filter) return;
     setState(() => _filter = filter);
     await _loadMembers(reset: true);
+    if (_scrollController.hasClients) {
+      await _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    }
   }
 
   Future<void> _openAddMembers() async {
@@ -191,20 +194,6 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
       extra: _roomId.toString(),
     );
     if (added == true && mounted) await _loadMembers(reset: true);
-  }
-
-  Future<void> _openAdmins() async {
-    if (!_canManageAdmins) return;
-    await context.push<bool>(Routes.roomAdminsScreen, extra: widget.chatModel);
-    if (mounted) await _loadMembers(reset: true);
-  }
-
-  Future<void> _openRecentActions() async {
-    if (!_canViewRecentActions) return;
-    await context.push<bool>(
-      Routes.roomRecentActionsScreen,
-      extra: widget.chatModel,
-    );
   }
 
   Future<void> _openMemberAdminRights(
@@ -320,22 +309,6 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
         title: 'Add Members',
         subtitle: 'Add people to this ${_isGroup ? 'group' : 'channel'}',
         onTap: _openAddMembers,
-      ));
-    }
-    if (_canManageAdmins) {
-      actions.add(_managementTile(
-        icon: Icons.admin_panel_settings_outlined,
-        title: 'Administrators',
-        subtitle: 'Manage admins and their privileges',
-        onTap: _openAdmins,
-      ));
-    }
-    if (_canViewRecentActions) {
-      actions.add(_managementTile(
-        icon: Icons.history_rounded,
-        title: 'Recent Actions',
-        subtitle: 'Review administrator activity from the last 48 hours',
-        onTap: _openRecentActions,
       ));
     }
     if (_canManageRoom) {
@@ -565,73 +538,93 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
     );
   }
 
-  Widget _memberList() {
+  List<Widget> _memberSlivers() {
     if (_isLoading && _members.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const <Widget>[
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ];
     }
     if (_error != null && _members.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.cloud_off_outlined,
-                  color: Palette.accentText, size: 34),
-              const SizedBox(height: 12),
-              Text(
-                _error!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Palette.accentText),
+      return <Widget>[
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.cloud_off_outlined,
+                      color: Palette.accentText, size: 34),
+                  const SizedBox(height: 12),
+                  Text(
+                    _error!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Palette.accentText),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton(
+                    onPressed: () => _loadMembers(reset: true),
+                    child: const Text('Try Again'),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: () => _loadMembers(reset: true),
-                child: const Text('Try Again'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    if (_members.isEmpty) {
-      return ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          const SizedBox(height: 90),
-          Icon(
-            _filter == 'banned'
-                ? Icons.person_off_outlined
-                : Icons.group_outlined,
-            size: 42,
-            color: Palette.accentText,
-          ),
-          const SizedBox(height: 12),
-          Center(
-            child: Text(
-              _searchController.text.trim().isNotEmpty
-                  ? 'No people match this search.'
-                  : _emptyText(),
-              style: const TextStyle(color: Palette.accentText),
             ),
           ),
-        ],
-      );
+        ),
+      ];
     }
-    return ListView.builder(
-      controller: _scrollController,
-      physics: const AlwaysScrollableScrollPhysics(),
-      itemCount: _members.length + (_isLoadingMore ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (index >= _members.length) {
-          return const Padding(
-            padding: EdgeInsets.all(18),
-            child: Center(child: CircularProgressIndicator()),
-          );
-        }
-        return _memberTile(_members[index]);
-      },
-    );
+    if (_members.isEmpty) {
+      return <Widget>[
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _filter == 'banned'
+                        ? Icons.person_off_outlined
+                        : Icons.group_outlined,
+                    size: 42,
+                    color: Palette.accentText,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    _searchController.text.trim().isNotEmpty
+                        ? 'No people match this search.'
+                        : _emptyText(),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Palette.accentText),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ];
+    }
+    return <Widget>[
+      SliverList(
+        delegate: SliverChildBuilderDelegate(
+          (context, index) {
+            if (index >= _members.length) {
+              return const Padding(
+                padding: EdgeInsets.all(18),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            return _memberTile(_members[index]);
+          },
+          childCount: _members.length + (_isLoadingMore ? 1 : 0),
+        ),
+      ),
+    ];
   }
 
   String _emptyText() {
@@ -693,30 +686,46 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
           ),
         ],
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ..._managementActions(),
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 0),
-            child: Text(
-              _filter == 'banned'
-                  ? '$_filteredTotal removed'
-                  : '$_totalMembers members',
-              style: const TextStyle(
-                color: Palette.accentText,
-                fontSize: 13,
-              ),
-            ),
-          ),
-          _filterBar(),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: () => _loadMembers(reset: true),
-              child: _memberList(),
-            ),
-          ),
-        ],
+      body: RefreshIndicator(
+        onRefresh: () => _loadMembers(reset: true),
+        child: Builder(
+          builder: (context) {
+            final managementActions = _managementActions();
+            return CustomScrollView(
+              controller: _scrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                if (managementActions.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: Column(children: managementActions),
+                  ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      16, 12, 16, 0,
+                    ),
+                    child: Text(
+                      _filter == 'banned'
+                          ? '$_filteredTotal removed'
+                          : '$_totalMembers members',
+                      style: const TextStyle(
+                        color: Palette.accentText,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ),
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _MembersFilterHeaderDelegate(
+                    child: _filterBar(),
+                  ),
+                ),
+                ..._memberSlivers(),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -817,4 +826,33 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
     if (value == false || value == null) return 0;
     return int.tryParse(value.toString()) ?? 0;
   }
+}
+
+class _MembersFilterHeaderDelegate extends SliverPersistentHeaderDelegate {
+  final Widget child;
+
+  const _MembersFilterHeaderDelegate({required this.child});
+
+  @override
+  double get minExtent => 54;
+
+  @override
+  double get maxExtent => 54;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return Material(
+      color: Palette.background,
+      elevation: overlapsContent ? 2 : 0,
+      child: SizedBox.expand(child: child),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _MembersFilterHeaderDelegate oldDelegate) =>
+      oldDelegate.child != child;
 }
