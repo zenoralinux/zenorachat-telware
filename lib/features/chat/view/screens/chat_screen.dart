@@ -109,6 +109,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   );
   bool _reactionPolicyLoading = false;
   String _reactionPolicyRoomId = '';
+  String _reactionPolicyAttemptedRoomId = '';
 
   late ChatModel chatModel;
   bool isSearching = false;
@@ -146,12 +147,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       if (roomId.isNotEmpty) {
         final controller = ref.read(chattingControllerProvider);
         final currentChat = _currentChatModel();
-        if (currentChat?.type == ChatType.group ||
-            currentChat?.type == ChatType.channel) {
-          unawaited(_loadReactionPolicy(roomId));
-        } else {
-          _reactionPolicy = const ZenoraReactionPolicy();
-        }
+        _ensureReactionPolicyForChat(currentChat);
         // Initial history loading happens in the existing conversation view.
         final targetMessageId = widget.initialMessageId?.trim();
         if (targetMessageId != null && targetMessageId.isNotEmpty) {
@@ -250,6 +246,40 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         indexInPinnedMessage = pinnedMessages.length - 1;
       }
     });
+  }
+
+  /// Loads reaction permissions once the actual conversation model is
+  /// available. Some entry points navigate with only a chat ID; in that case
+  /// the first frame is built before the provider has hydrated the chat.
+  /// Retrying from build prevents the reaction policy from remaining disabled
+  /// for the entire screen lifetime.
+  void _ensureReactionPolicyForChat(ChatModel? chat) {
+    final roomId = chat?.id ?? '';
+    if (chat == null ||
+        roomId.isEmpty ||
+        _reactionPolicyAttemptedRoomId == roomId) {
+      return;
+    }
+
+    _reactionPolicyAttemptedRoomId = roomId;
+    if (chat.type == ChatType.group || chat.type == ChatType.channel) {
+      unawaited(_loadReactionPolicy(roomId));
+      return;
+    }
+
+    if (chat.type == ChatType.private) {
+      _reactionPolicyRoomId = roomId;
+      if (_reactionPolicy.enabled && _reactionPolicy.canReact) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || (_currentChatModel()?.id ?? widget.chatId) != roomId) {
+          return;
+        }
+        if (_reactionPolicy.enabled && _reactionPolicy.canReact) return;
+        setState(() {
+          _reactionPolicy = const ZenoraReactionPolicy();
+        });
+      });
+    }
   }
 
   Future<void> _loadReactionPolicy(String roomId) async {
@@ -1202,6 +1232,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     // Prefer the latest provider instance so polling and history updates
     // are reflected in the already-open conversation.
     chatModel = chat ?? widget.chatModel!;
+    _ensureReactionPolicyForChat(chatModel);
     final type = chatModel.type;
     final String title = chatModel.title;
     final membersNumber = chatModel.memberCount > 0
