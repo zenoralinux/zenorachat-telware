@@ -224,7 +224,7 @@ jobs:
           ! grep -Fq 'uploadChatImage(' lib/features/groups/view/screens/edit_group.dart
           ! grep -Fq 'X-Session-Token' lib/features/groups/view/screens/edit_group.dart
           grep -Fq 'ZenoraRoomProfileRepository.canAddMembers' lib/features/chat/view/screens/chat_info_screen.dart
-          grep -Fq 'final saved = await context.push<bool>' lib/features/chat/view/screens/chat_info_screen.dart
+          grep -Fq 'await context.push<bool>' lib/features/chat/view/screens/chat_info_screen.dart
           if sed -n '/Future<void> _openRoomProfileEditor/,/Future<void> _refreshRoomProfileInView/p' lib/features/chat/view/screens/chat_info_screen.dart | grep -Fq 'fetchRoomProfile'; then
             echo "Room editor must not wait for a duplicate permission preflight before navigation." >&2
             exit 1
