@@ -2,8 +2,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
@@ -1057,7 +1057,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
-                onPressed: _isSaving ? null : _pickRoomPhoto,
+                onPressed: (_isSaving || _deletingRoom) ? null : _pickRoomPhoto,
                 icon: const Icon(Icons.photo_camera_outlined, size: 18),
                 label: const Text('Set profile photo'),
                 style: TextButton.styleFrom(
@@ -1196,9 +1196,9 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         ? (_isGroup ? 'Edit Group' : 'Edit Channel')
         : (_isGroup ? 'Manage Group' : 'Manage Channel');
     return PopScope<Object?>(
-      canPop: !_hasUnsavedChanges && !_isSaving,
+      canPop: !_hasUnsavedChanges && !_isSaving && !_deletingRoom,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && !_isSaving) {
+        if (!didPop && !_isSaving && !_deletingRoom) {
           _confirmDiscard();
         }
       },
@@ -1210,7 +1210,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
           leading: IconButton(
             tooltip: 'Back',
             icon: const Icon(Icons.arrow_back),
-            onPressed: _isSaving
+            onPressed: (_isSaving || _deletingRoom)
                 ? null
                 : () {
                     if (_hasUnsavedChanges) {
@@ -1231,7 +1231,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
           actions: [
             if (_hasUnsavedChanges)
               TextButton(
-                onPressed: _isSaving ? null : _saveProfile,
+                onPressed: (_isSaving || _deletingRoom) ? null : _saveProfile,
                 style: TextButton.styleFrom(
                   foregroundColor: Palette.primary,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
