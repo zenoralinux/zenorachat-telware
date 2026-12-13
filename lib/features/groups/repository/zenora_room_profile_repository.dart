@@ -188,7 +188,7 @@ class ZenoraRoomProfileRepository {
       throw const ZenoraApiException('INVITE_OPTIONS_INVALID', 422);
     }
 
-    final payload = await _postRoomForm(
+    final payload = await _client.postRoomManagementForm(
       'room_invites.php',
       <String, dynamic>{
         'action': 'create',
@@ -200,7 +200,8 @@ class ZenoraRoomProfileRepository {
       },
     );
     final invite = _asMap(payload['invite']);
-    if (invite.isEmpty || (invite['token'] ?? '').toString().isEmpty) {
+    if (invite.isEmpty ||
+        !isValidInviteToken((invite['token'] ?? '').toString())) {
       throw const ZenoraApiException('INVITE_TOKEN_MISSING', 502);
     }
     return invite;
@@ -214,7 +215,7 @@ class ZenoraRoomProfileRepository {
       throw const ZenoraApiException('INVITE_ID_REQUIRED', 422);
     }
 
-    await _postRoomForm(
+    await _client.postRoomManagementForm(
       'room_invites.php',
       <String, dynamic>{
         'action': 'revoke',
@@ -224,65 +225,106 @@ class ZenoraRoomProfileRepository {
     );
   }
 
+  /// Zenora issues a 48-character hexadecimal bearer token for each link.
+  /// Reject malformed tokens instead of constructing a non-functional URL.
+  static bool isValidInviteToken(String token) =>
+      RegExp(r'^[a-f0-9]{48}
+    return value.trim().replaceFirst(RegExp(r'^@'), '').toLowerCase();
+  }
+
+  /// Matches room_public_username_is_valid() in the Web API.
+  static bool isValidPublicUsername(String value) {
+    final username = normalizePublicUsername(value);
+    return RegExp(r'^[a-z][a-z0-9_]{3,31}$').hasMatch(username) &&
+        !username.endsWith('_');
+  }
+
+  /// Profile editing is intentionally separate from full room management.
+  ///
+  /// Newer Web responses expose can_manage_info for the Telegram-style
+  /// Change Info admin right. can_manage remains a valid grant for owners
+  /// and the main site administrator, and is retained for compatibility with
+  /// Web deployments that have not yet added can_manage_info.
+  static bool canEditRoomInfo(Map<String, dynamic> room) {
+    return _asInt(room['can_manage']) == 1 ||
+        _asInt(room['can_manage_info']) == 1;
+  }
+
+  /// Full owner/site-admin management. This is required by visibility and
+  /// group-default-permission APIs; delegated Change Info does not imply it.
+  static bool canManageRoom(Map<String, dynamic> room) {
+    return _asInt(room['can_manage']) == 1;
+  }
+
+  /// The visibility endpoint currently uses room_user_can_manage().
+  static bool canManageVisibility(Map<String, dynamic> room) {
+    return canManageRoom(room);
+  }
+
+  /// room_chat_permissions_update.php is group-only and currently requires
+  /// full room management, not merely the Change Info right.
+  static bool canEditGroupPermissions(Map<String, dynamic> room) {
+    return (room['type'] ?? '').toString() == 'group' &&
+        canManageRoom(room);
+  }
+
+  /// Administering other administrators is a separate delegated capability.
+  static bool canManageAdmins(Map<String, dynamic> room) {
+    final permissions = _asMap(room['my_permissions']);
+    return _asInt(permissions['can_manage_admins']) == 1;
+  }
+
+  /// Mirrors the current Web add-member policy:
+  /// explicit invite permission can add to group/channel; ordinary active group
+  /// members can add only while allow_member_add is enabled and they are not banned.
+  static bool canAddMembers(Map<String, dynamic> room) {
+    final permissions = _asMap(room['my_permissions']);
+    final chatPermissions = _asMap(room['chat_permissions']);
+
+    // The Web policy treats only super users as membership-independent.
+    if (_asInt(permissions['is_super']) == 1) return true;
+
+    final isMember = _asInt(room['is_member']) == 1;
+    final isBanned = _asInt(room['is_banned']) == 1;
+    if (!isMember || isBanned) return false;
+
+    if (_asInt(permissions['can_invite_users']) == 1) return true;
+
+    final isGroup = (room['type'] ?? '').toString() == 'group';
+    final memberAddEnabled =
+        _asInt(chatPermissions['allow_member_add'], fallback: 1) == 1;
+    return isGroup && memberAddEnabled;
+  }
+
+  static int memberCount(Map<String, dynamic> room) {
+    return _asInt(room['member_count']);
+  }
+
+  static Map<String, dynamic> _asMap(dynamic value) {
+    if (value is Map<String, dynamic>) return value;
+    if (value is Map) {
+      return value.map(
+        (key, item) => MapEntry(key.toString(), item),
+      );
+    }
+    return <String, dynamic>{};
+  }
+
+  static int _asInt(dynamic value, {int fallback = 0}) {
+    if (value == true) return 1;
+    if (value == false || value == null) return 0;
+    return int.tryParse(value.toString()) ?? fallback;
+  }
+}
+, caseSensitive: false).hasMatch(token.trim());
+
   /// Matches the Web app's ?joinchat=<bearer-token> URL format.
   String buildInviteUrl(String token) {
     final normalized = token.trim();
-    if (normalized.isEmpty) return '';
+    if (!isValidInviteToken(normalized)) return '';
     return Uri.parse(_client.webBaseUrl)
         .replace(queryParameters: <String, String>{'joinchat': normalized})
         .toString();
-  }
-
-  Future<Map<String, dynamic>> _postRoomForm(
-    String endpoint,
-    Map<String, dynamic> fields,
-  ) async {
-    Future<Response<dynamic>> send(String csrf) => _client.dio.post(
-          endpoint,
-          data: FormData.fromMap(<String, dynamic>{
-            ...fields,
-            'csrf': csrf,
-          }),
-          options: Options(
-            headers: <String, String>{'X-CSRF-Token': csrf},
-            contentType: Headers.multipartFormDataContentType,
-          ),
-        );
-
-    var csrf = await _client.getCsrfToken();
-    late Response<dynamic> response;
-
-    try {
-      response = await send(csrf);
-    } on DioException catch (error) {
-      if (error.response?.statusCode != 419) {
-        final payload = _asMap(error.response?.data);
-        throw ZenoraApiException(
-          (payload['error'] ?? 'ROOM_MANAGEMENT_REQUEST_FAILED').toString(),
-          error.response?.statusCode ?? 502,
-        );
-      }
-
-      csrf = await _client.getCsrfToken(forceRefresh: true);
-      try {
-        response = await send(csrf);
-      } on DioException catch (retryError) {
-        final payload = _asMap(retryError.response?.data);
-        throw ZenoraApiException(
-          (payload['error'] ?? 'ROOM_MANAGEMENT_REQUEST_FAILED').toString(),
-          retryError.response?.statusCode ?? 502,
-        );
-      }
-    }
-
-    final payload = _asMap(response.data);
-    if (payload['ok'] != true) {
-      throw ZenoraApiException(
-        (payload['error'] ?? 'ROOM_MANAGEMENT_REQUEST_FAILED').toString(),
-        response.statusCode ?? 502,
-      );
-    }
-    return payload;
   }
 
   static String normalizePublicUsername(String value) {

@@ -27,7 +27,7 @@ use fixed demo counts.
 
 | Capability | Web payload / server contract | Native use |
 |---|---|---|
-| Edit name, bio, avatar | can_manage_info (or can_manage for owners/site admins) and room_profile_update.php | Open the profile editor and enable identity fields |
+| Edit name, bio, avatar | can_manage in the current Web branch and room_profile_update.php | Open the profile editor only when the server grants write access |
 | Full room management | can_manage | Keep owner/site-admin-only operations separate |
 | Public/private visibility | can_manage; room_visibility_update.php calls room_user_can_manage() | Do not infer this from Change Info |
 | Default group permissions | can_manage, room type must be group; room_chat_permissions_update.php rejects channels | Show only for groups and full managers |
@@ -35,11 +35,11 @@ use fixed demo counts.
 | Add members | my_permissions.is_super, membership state, can_invite_users, and group chat_permissions.allow_member_add | Reuse canAddMembers; do not infer from being a room admin |
 | Members count | member_count | Use a live count only |
 
-The compatibility fallback in canEditRoomInfo treats can_manage as a valid
-profile-edit grant when an older Web payload does not include can_manage_info.
-A present can_manage_info=1 also allows a delegated Change Info administrator
-to edit identity fields without granting full visibility or group-permission
-management.
+The native adapter keeps a compatibility reader for can_manage_info, but the
+current Web branch does not return that field and room_profile_update.php
+authorizes can_manage only. A delegated Change Info administrator therefore
+does not receive profile-write access on this branch. Do not expose that grant
+until the Web API both returns and enforces it.
 
 ## Existing endpoints used by Stage 1
 
@@ -52,8 +52,22 @@ management.
 | Refresh local chat list | Existing getUserChats() native refresh | No API change |
 
 The native client uses the existing PHP cookie session and CSRF flow in
-ZenoraApiClient. Stage 1 does not introduce new endpoints, tables, columns,
-or migrations.
+ZenoraApiClient. Cookie headers and Set-Cookie responses are accepted only for
+the configured Zenora API/Web origin. If the Hive box is not open yet, session
+restoration remains retryable instead of permanently marking an empty session
+as loaded. Logout also defers persistent cookie/CSRF deletion until Hive is
+available.
+
+All room-management POST requests (profile, visibility, group permissions and
+invite-link mutations) share one CSRF transport. HTTP 419 triggers one token
+refresh and one retry; all other errors are returned without blind retries.
+
+The current Web branch exposes can_manage but does not yet return or enforce a
+delegated can_manage_info capability. Therefore native profile editing must
+treat the server's can_manage value as authoritative on this branch. A future
+Change Info grant must not be inferred from local UI state alone.
+
+Stage 1 does not introduce new endpoints, tables, columns, or migrations.
 
 ## UI boundaries for Stage 1
 
@@ -76,9 +90,9 @@ or migrations.
 
 1. Owner / main site administrator: can open and save profile; can see the
    current Group Type and group Who Can Post controls.
-2. Delegated Change Info administrator (can_manage_info=1, can_manage=0):
-   can open and save name, bio and avatar; cannot change visibility or default
-   group send policy.
+2. Delegated Change Info administrator without a matching server-side
+   can_manage_info implementation: cannot save profile fields; the API
+   remains authoritative and returns FORBIDDEN.
 3. Delegated Manage Admins administrator: does not automatically receive
    Change Info or full room management.
 4. Delegated Invite Users administrator: does not automatically receive

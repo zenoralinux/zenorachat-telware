@@ -99,6 +99,8 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
           : 'public';
 
   Future<void> _loadRoomProfile() async {
+    _usernameDebounce?.cancel();
+    _usernameRequestGeneration++;
     if (_roomId <= 0) {
       if (!mounted) return;
       setState(() {
@@ -158,6 +160,8 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
       return;
     }
     _usernameDebounce?.cancel();
+    // Invalidate any in-flight availability response from the previous mode.
+    _usernameRequestGeneration++;
     setState(() {
       _selectedVisibility = value;
       _usernameAvailable = null;
@@ -290,6 +294,12 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
         return 'Your permission to change this room type has been revoked.';
       case 'ROOM_NOT_FOUND':
         return 'This room could not be found. Refresh and try again.';
+      case 'USERNAME_CHECK_UNAVAILABLE':
+        return 'Could not verify the public username. Check your connection and try again.';
+      case 'SERVER_STATE_MISMATCH':
+        return 'The server returned a different room type or username. Refresh and try again.';
+      case 'ROOM_PRIVACY_SCHEMA_UNAVAILABLE':
+        return 'Invite and room privacy services are temporarily unavailable.';
       default:
         return 'Could not save room type: $code';
     }
@@ -300,24 +310,31 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
 
     final visibility = _selectedVisibility;
     final username = visibility == 'public' ? _username : '';
-    if (visibility == 'public') {
-      final available = await _checkUsernameAvailability();
-      if (!mounted) return;
-      if (!available) {
-        _showStatus(
-          _usernameError ?? 'Choose an available public username.',
-          isError: true,
-        );
-        return;
-      }
-    }
+    _usernameDebounce?.cancel();
+    final requestGeneration = ++_usernameRequestGeneration;
 
+    // Lock the form before the final server-side availability check. Without
+    // this, a user could edit the field while an older username was in flight
+    // and accidentally save the stale value captured above.
     setState(() {
       _saving = true;
       _statusMessage = null;
     });
 
     try {
+      if (visibility == 'public') {
+        final available =
+            await _checkUsernameAvailability(requestGeneration);
+        if (!mounted) return;
+        if (!available) {
+          _showStatus(
+            _usernameError ?? 'Choose an available public username.',
+            isError: true,
+          );
+          return;
+        }
+      }
+
       final result = await _repository.updateVisibility(
         roomId: _roomId,
         visibility: visibility,
@@ -328,13 +345,17 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
           ZenoraRoomProfileRepository.normalizePublicUsername(
         (result['chat_id'] ?? '').toString(),
       );
-      if (confirmedVisibility != visibility ||
+      final confirmedRoomId =
+          int.tryParse((result['room_id'] ?? '').toString()) ?? 0;
+      final usernameEnabled = _asBool(result['username_enabled']);
+      if (confirmedRoomId != _roomId ||
+          confirmedVisibility != visibility ||
           (visibility == 'public' && confirmedUsername != username) ||
-          (visibility == 'private' && confirmedUsername.isNotEmpty)) {
+          (visibility == 'private' && confirmedUsername.isNotEmpty) ||
+          usernameEnabled != (visibility == 'public')) {
         throw const ZenoraApiException('SERVER_STATE_MISMATCH', 502);
       }
 
-      // This endpoint atomically changes visibility and the public username.
       _persistedVisibility = confirmedVisibility;
       _selectedVisibility = confirmedVisibility;
       _persistedUsername =
@@ -342,25 +363,19 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
       _usernameController.text = _persistedUsername;
       _usernameAvailable = null;
       _usernameError = null;
+      _checkingUsername = false;
 
-      try {
-        final latest = await _repository.fetchRoomProfile(roomId: _roomId);
-        final latestVisibility = _visibilityFrom(latest['visibility']);
-        if (latestVisibility != confirmedVisibility) {
-          throw const ZenoraApiException('SERVER_STATE_MISMATCH', 502);
-        }
-        _persistedVisibility = latestVisibility;
-        _selectedVisibility = latestVisibility;
-        _persistedUsername = latestVisibility == 'public'
-            ? ZenoraRoomProfileRepository.normalizePublicUsername(
-                (latest['chat_id'] ?? '').toString(),
-              )
-            : '';
-        _usernameController.text = _persistedUsername;
-      } catch (error) {
-        // The visibility response is confirmed. The parent refreshes its
-        // server-backed room snapshot when this screen is closed.
-        debugPrint('[Zenora room type] post-save profile refresh failed: $error');
+      // Re-read the canonical profile before leaving this Telegram-style page.
+      final latest = await _repository.fetchRoomProfile(roomId: _roomId);
+      final latestVisibility = _visibilityFrom(latest['visibility']);
+      final latestUsername = latestVisibility == 'public'
+          ? ZenoraRoomProfileRepository.normalizePublicUsername(
+              (latest['chat_id'] ?? '').toString(),
+            )
+          : '';
+      if (latestVisibility != confirmedVisibility ||
+          latestUsername != _persistedUsername) {
+        throw const ZenoraApiException('SERVER_STATE_MISMATCH', 502);
       }
 
       try {
@@ -382,6 +397,8 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
   }
 
   Future<void> _restoreServerState() async {
+    _usernameDebounce?.cancel();
+    _usernameRequestGeneration++;
     try {
       final profile = await _repository.fetchRoomProfile(roomId: _roomId);
       if (!mounted) return;
@@ -391,7 +408,6 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
               (profile['chat_id'] ?? '').toString(),
             )
           : '';
-      _usernameDebounce?.cancel();
       _usernameController.text = username;
       setState(() {
         _persistedVisibility = visibility;

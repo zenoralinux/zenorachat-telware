@@ -65,6 +65,8 @@ class ZenoraApiClient {
   late final Dio dio;
   Map<String, String> _cookies = <String, String>{};
   bool _cookiesLoaded = false;
+  bool _clearSessionPending = false;
+  bool _pendingCookieWrite = false;
 
   Box<String> get _sessionBox => Hive.box<String>('zenora-session');
 
@@ -78,6 +80,21 @@ class ZenoraApiClient {
     return configured.endsWith('/') ? configured : '$configured/';
   }
 
+  /// Cookie-authenticated Zenora requests must stay on the same origin as
+  /// both configured application URLs. This prevents a future absolute Dio
+  /// request from receiving the persisted PHP session cookie on another host.
+  bool _isTrustedZenoraUri(Uri uri) {
+    final apiUri = Uri.tryParse(apiBaseUrl);
+    final webUri = Uri.tryParse(webBaseUrl);
+    return uri.hasScheme &&
+        apiUri != null &&
+        webUri != null &&
+        apiUri.hasAuthority &&
+        webUri.hasAuthority &&
+        uri.origin == apiUri.origin &&
+        apiUri.origin == webUri.origin;
+  }
+
   String get sessionToken =>
       _cookies['PHPSESSID'] ?? _cookies['zenorachat_auth'] ?? '';
 
@@ -85,21 +102,31 @@ class ZenoraApiClient {
       (_cookies['zenorachat_auth'] ?? '').isNotEmpty;
 
   Future<void> _ensureCookiesLoaded() async {
-    if (_cookiesLoaded) return;
-    _cookiesLoaded = true;
+    if (_cookiesLoaded || !Hive.isBoxOpen('zenora-session')) return;
     try {
-      final raw = _sessionBox.get('cookies');
-      if (raw != null && raw.isNotEmpty) {
-        final decoded = jsonDecode(raw);
-        if (decoded is Map) {
-          _cookies = decoded.map(
-            (key, value) => MapEntry(key.toString(), value.toString()),
-          );
+      if (_clearSessionPending) {
+        await _sessionBox.delete('cookies');
+        await _sessionBox.delete('csrf');
+        _clearSessionPending = false;
+      }
+      if (_pendingCookieWrite) {
+        await _sessionBox.put('cookies', jsonEncode(_cookies));
+        _pendingCookieWrite = false;
+      } else {
+        final raw = _sessionBox.get('cookies');
+        if (raw != null && raw.isNotEmpty) {
+          final decoded = jsonDecode(raw);
+          if (decoded is Map) {
+            _cookies = decoded.map(
+              (key, value) => MapEntry(key.toString(), value.toString()),
+            );
+          }
         }
       }
+      _cookiesLoaded = true;
     } catch (error) {
       debugPrint('Zenora cookie restore failed: $error');
-      _cookies = <String, String>{};
+      _cookiesLoaded = false;
     }
   }
 
@@ -107,7 +134,11 @@ class ZenoraApiClient {
       .map((entry) => '${entry.key}=${entry.value}')
       .join('; ');
 
-  Future<void> _captureCookies(List<String> setCookieHeaders) async {
+  Future<void> _captureCookies(
+    List<String> setCookieHeaders, {
+    required Uri sourceUri,
+  }) async {
+    if (!_isTrustedZenoraUri(sourceUri)) return;
     await _ensureCookiesLoaded();
     var changed = false;
 
@@ -120,10 +151,14 @@ class ZenoraApiClient {
       final value = firstPart.substring(separator + 1).trim();
       if (name.isEmpty) continue;
 
-      final lowerHeader = header.toLowerCase();
-      final shouldDelete = value.isEmpty ||
-          lowerHeader.contains('max-age=0') ||
-          lowerHeader.contains('max-age= -1');
+      final maxAgeMatch = RegExp(
+        r'(?:^|;)[ \t]*max-age[ \t]*=[ \t]*(-?\d+)',
+        caseSensitive: false,
+      ).firstMatch(header);
+      final maxAge = maxAgeMatch == null
+          ? null
+          : int.tryParse(maxAgeMatch.group(1) ?? '');
+      final shouldDelete = value.isEmpty || (maxAge != null && maxAge <= 0);
       if (shouldDelete) {
         changed = _cookies.remove(name) != null || changed;
       } else {
@@ -133,16 +168,22 @@ class ZenoraApiClient {
     }
 
     if (changed) {
-      await _sessionBox.put('cookies', jsonEncode(_cookies));
+      if (Hive.isBoxOpen('zenora-session')) {
+        await _sessionBox.put('cookies', jsonEncode(_cookies));
+        _pendingCookieWrite = false;
+      } else {
+        _pendingCookieWrite = true;
+      }
     }
   }
 
   Future<void> _saveCsrf(String token) async {
-    if (token.isEmpty) return;
+    if (token.isEmpty || !Hive.isBoxOpen('zenora-session')) return;
     await _sessionBox.put('csrf', token);
   }
 
   Future<String> _getSavedCsrf() async {
+    if (!Hive.isBoxOpen('zenora-session')) return '';
     return _sessionBox.get('csrf') ?? '';
   }
 
@@ -1699,7 +1740,14 @@ class ZenoraApiClient {
         response.statusCode ?? 502,
       );
     }
-    return _asStringMap(room);
+    final profile = _asStringMap(room);
+    final returnedRoomId = int.tryParse((profile['id'] ?? '').toString()) ?? 0;
+    final returnedType = (profile['type'] ?? '').toString().toLowerCase();
+    if (returnedRoomId != roomId ||
+        !const <String>{'group', 'channel'}.contains(returnedType)) {
+      throw const ZenoraApiException('ROOM_PROFILE_RESPONSE_MISMATCH', 502);
+    }
+    return profile;
   }
 
   /// Persists the existing profile fields through the same endpoint used by
@@ -1735,7 +1783,7 @@ class ZenoraApiClient {
         filename: filename,
       );
     }
-    return _postZenoraRoomForm(
+    return postRoomManagementForm(
       'room_profile_update.php',
       fields,
       onSendProgress: onSendProgress,
@@ -1743,6 +1791,8 @@ class ZenoraApiClient {
   }
 
   /// Updates public/private visibility using Zenora's owner-authorized API.
+  /// The response is checked before the UI is allowed to present the change as
+  /// saved; the Web endpoint remains the final authority for uniqueness.
   Future<Map<String, dynamic>> updateRoomVisibility({
     required int roomId,
     required String visibility,
@@ -1752,13 +1802,36 @@ class ZenoraApiClient {
     if (roomId <= 0 || !const {'public', 'private'}.contains(normalized)) {
       throw const ZenoraApiException('ROOM_VISIBILITY_INVALID', 422);
     }
-    return _postZenoraRoomForm('room_visibility_update.php', <String, dynamic>{
-      'room_id': roomId,
-      'visibility': normalized,
-      'chat_id': normalized == 'public'
-          ? chatId.trim().replaceFirst(RegExp(r'^@'), '')
-          : '',
-    });
+    final expectedChatId = normalized == 'public'
+        ? chatId.trim().replaceFirst(RegExp(r'^@'), '').toLowerCase()
+        : '';
+    if (normalized == 'public' && expectedChatId.isEmpty) {
+      throw const ZenoraApiException('PUBLIC_USERNAME_REQUIRED', 422);
+    }
+
+    final response = await postRoomManagementForm(
+      'room_visibility_update.php',
+      <String, dynamic>{
+        'room_id': roomId,
+        'visibility': normalized,
+        'chat_id': expectedChatId,
+      },
+    );
+    final responseRoomId =
+        int.tryParse((response['room_id'] ?? '').toString()) ?? 0;
+    final savedVisibility =
+        (response['visibility'] ?? '').toString().trim().toLowerCase();
+    final savedChatId =
+        (response['chat_id'] ?? '').toString().trim().toLowerCase();
+    final usernameEnabled = response['username_enabled'] == true ||
+        response['username_enabled'].toString().trim() == '1';
+    if (responseRoomId != roomId ||
+        savedVisibility != normalized ||
+        savedChatId != expectedChatId ||
+        usernameEnabled != (normalized == 'public')) {
+      throw const ZenoraApiException('SERVER_STATE_MISMATCH', 502);
+    }
+    return response;
   }
 
   /// Updates the existing group message policy through the web API.
@@ -1769,15 +1842,16 @@ class ZenoraApiClient {
     if (roomId <= 0 || permissions.isEmpty) {
       throw const ZenoraApiException('ROOM_PERMISSION_UPDATE_INVALID', 422);
     }
-    return _postZenoraRoomForm(
+    return postRoomManagementForm(
       'room_chat_permissions_update.php',
       <String, dynamic>{'room_id': roomId, ...permissions},
     );
   }
 
   /// Shared cookie-session + CSRF form transport for room-management APIs.
-  /// A 419 response refreshes the token once and retries the same operation.
-  Future<Map<String, dynamic>> _postZenoraRoomForm(
+  /// Profile, visibility, permissions and invite-link mutations all use this
+  /// one transport. A 419 refreshes the token and retries exactly once.
+  Future<Map<String, dynamic>> postRoomManagementForm(
     String endpoint,
     Map<String, dynamic> fields, {
     void Function(int sentBytes, int totalBytes)? onSendProgress,
@@ -2229,12 +2303,16 @@ class ZenoraApiClient {
 
   Future<void> clearSession() async {
     _cookies = <String, String>{};
-    _cookiesLoaded = true;
     _avatarBytesCache.clear();
-    // Unit tests and early startup paths may run before Hive is opened.
+    _pendingCookieWrite = false;
     if (Hive.isBoxOpen('zenora-session')) {
       await _sessionBox.delete('cookies');
       await _sessionBox.delete('csrf');
+      _clearSessionPending = false;
+      _cookiesLoaded = true;
+    } else {
+      _clearSessionPending = true;
+      _cookiesLoaded = false;
     }
   }
 
@@ -2269,9 +2347,15 @@ class _ZenoraCookieInterceptor extends Interceptor {
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
-    await owner._ensureCookiesLoaded();
-    final cookie = owner._cookieHeader();
-    if (cookie.isNotEmpty) options.headers['Cookie'] = cookie;
+    if (owner._isTrustedZenoraUri(options.uri)) {
+      await owner._ensureCookiesLoaded();
+      final cookie = owner._cookieHeader();
+      if (cookie.isNotEmpty) {
+        options.headers['Cookie'] = cookie;
+      }
+    } else {
+      options.headers.remove('Cookie');
+    }
     handler.next(options);
   }
 
@@ -2280,7 +2364,10 @@ class _ZenoraCookieInterceptor extends Interceptor {
     Response response,
     ResponseInterceptorHandler handler,
   ) async {
-    await owner._captureCookies(response.headers.map['set-cookie'] ?? const []);
+    await owner._captureCookies(
+      response.headers.map['set-cookie'] ?? const [],
+      sourceUri: response.requestOptions.uri,
+    );
     handler.next(response);
   }
 
@@ -2293,6 +2380,7 @@ class _ZenoraCookieInterceptor extends Interceptor {
     if (response != null) {
       await owner._captureCookies(
         response.headers.map['set-cookie'] ?? const [],
+        sourceUri: response.requestOptions.uri,
       );
     }
     handler.next(err);

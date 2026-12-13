@@ -197,6 +197,8 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         return 'Set a public username for this room on ZenoraChat Web before making it public.';
       case 'CHAT_ID_TAKEN':
         return 'This public username is already in use.';
+      case 'ROOM_PROFILE_STATE_MISMATCH':
+        return 'The server returned different room details. Refresh and try again.';
       case 'FORBIDDEN':
         return 'Your permission to make this change has been revoked.';
       case 'NAME_REQUIRED':
@@ -255,6 +257,10 @@ class _EditGroupState extends ConsumerState<EditGroup> {
       final latestName = (latestProfile['name'] ?? name).toString();
       final latestDescription =
           (latestProfile['bio'] ?? description).toString();
+      if (latestName.trim() != name ||
+          latestDescription.trim() != description) {
+        throw const ZenoraApiException('ROOM_PROFILE_STATE_MISMATCH', 502);
+      }
       final latestAvatarPath =
           (latestProfile['avatar_path'] ?? '').toString();
       Uint8List? latestAvatar;

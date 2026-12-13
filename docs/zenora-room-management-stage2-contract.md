@@ -16,6 +16,8 @@ Stage 2 replaces the inline Public/Private switch in the room profile editor wit
 - Username input is normalized to lowercase and checked against the shared Web rule: 4–32 characters, begins with an English letter, contains only English letters, digits or underscores, and does not end with an underscore.
 - Availability is debounced and verified by `room_username_check.php`; final uniqueness and permission checks remain server-authoritative.
 - Done is enabled only for dirty, valid state. Unchanged current usernames remain valid without being treated as conflicts.
+- Availability requests are generation-scoped: changing visibility or username invalidates stale in-flight responses.
+- The form is locked before the final server-side availability check and remains locked until the atomic update and canonical profile refresh finish.
 - The UI copies the actual available identifier format (`@username`) rather than inventing a public URL route that the Web contract does not expose.
 
 ## Private state and invitation links
@@ -42,7 +44,8 @@ Stage 2 replaces the inline Public/Private switch in the room profile editor wit
 
 - Server-confirmed visibility and username are kept separately from selected values.
 - A failed save reloads the room profile and restores the server-confirmed selection.
-- The save response is validated; mismatched server state is treated as an error.
+- The save response is validated against room ID, visibility, username and username-enabled state; the profile is fetched again and compared before success is reported.
+- Invite bearer tokens are accepted only in the server's 48-character hexadecimal format; no URL is constructed from missing or malformed tokens.
 - The chat list is refreshed after a confirmed change, and the parent room information screen refreshes after returning from nested room settings.
 - Loading, permission denial, availability checks, failed API calls and empty invite lists have explicit UI states.
 

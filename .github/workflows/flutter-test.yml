@@ -43,6 +43,7 @@ on:
       - feat/zenora-telegram-room-management-stage0-1-20261213
       - feat/zenora-telegram-room-type-stage2-20261213
       - feat/zenora-telegram-group-permissions-stage3-20261213
+      - fix/zenora-telware-room-management-stage0-2-hardening-20261213
   pull_request:
     branches:
       - develop

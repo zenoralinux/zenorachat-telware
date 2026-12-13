@@ -267,6 +267,45 @@ void main() {
         ZenoraRoomProfileRepository.isValidPublicUsername('a' * 33),
         isFalse,
       );
+      expect(
+        ZenoraRoomProfileRepository.isValidPublicUsername('zenora__room'),
+        isTrue,
+      );
+      expect(
+        ZenoraRoomProfileRepository.isValidPublicUsername('zenora-room'),
+        isFalse,
+      );
+      expect(
+        ZenoraRoomProfileRepository.isValidPublicUsername('zenora room'),
+        isFalse,
+      );
+      expect(
+        ZenoraRoomProfileRepository.isValidPublicUsername('A' * 4),
+        isTrue,
+      );
+    });
+
+    test('invite tokens follow the server 48-character bearer format', () {
+      expect(
+        ZenoraRoomProfileRepository.isValidInviteToken('a' * 48),
+        isTrue,
+      );
+      expect(
+        ZenoraRoomProfileRepository.isValidInviteToken('A' * 48),
+        isTrue,
+      );
+      expect(
+        ZenoraRoomProfileRepository.isValidInviteToken('a' * 47),
+        isFalse,
+      );
+      expect(
+        ZenoraRoomProfileRepository.isValidInviteToken('g' * 48),
+        isFalse,
+      );
+      expect(
+        ZenoraRoomProfileRepository.isValidInviteToken('a' * 48 + '/extra'),
+        isFalse,
+      );
     });
 
     test('member count comes from the live profile payload', () {
