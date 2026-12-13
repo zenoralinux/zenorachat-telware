@@ -61,6 +61,7 @@ on:
       - fix/zenora-telware-room-management-stage0-2-hardening-20261213
       - feat/zenora-telware-members-admins-management-stage3-20261213
       - feat/zenora-telware-group-recent-actions-stage6-20261213
+      - feat/zenora-telware-admin-actions-main-management-members-scroll-20261213
   workflow_dispatch:
 
 permissions:
@@ -303,7 +304,7 @@ jobs:
           grep -Fq 'room_add_members.php' lib/features/groups/repository/zenora_room_members_repository.dart
           grep -Fq 'room_banned_list.php' lib/features/groups/repository/zenora_room_members_repository.dart
           grep -Fq 'postRoomManagementForm' lib/features/groups/repository/zenora_room_members_repository.dart
-          grep -Fq 'Routes.roomAdminsScreen' lib/features/groups/view/screens/members_screen.dart
+          grep -Fq 'Routes.roomAdminsScreen' lib/features/groups/view/screens/edit_group.dart
           grep -Fq 'Routes.roomAdminRightsScreen' lib/features/groups/view/screens/room_admins_screen.dart
           grep -Fq 'can_manage_info' lib/features/groups/view/screens/room_admins_screen.dart
           grep -Fq 'myPermissions' lib/features/groups/repository/zenora_room_members_repository.dart
@@ -316,6 +317,7 @@ jobs:
           ! grep -Fq 'chattingControllerProvider).addMembers' lib/features/groups/view/screens/add_members_screen.dart
           grep -Fq 'room_members_list.php' docs/zenora-room-management-members-admins-stage3-contract.md
           grep -Fq 'can_manage_info' test/features/groups/zenora_room_profile_repository_test.dart
+          grep -Fq 'canOpenManagementHome' test/features/groups/zenora_room_profile_repository_test.dart
           grep -Fq 'normalizeMemberFilter' test/features/groups/zenora_room_members_repository_test.dart
           echo "Stage 3 live Members, Admins, add-member and moderation API integration verified."
 
@@ -323,7 +325,14 @@ jobs:
           grep -Fq 'room_activity_list.php' lib/features/groups/repository/zenora_room_activity_repository.dart
           grep -Fq 'room_activity_filters.php' lib/features/groups/repository/zenora_room_activity_repository.dart
           grep -Fq 'canViewRecentActions' lib/features/groups/repository/zenora_room_activity_repository.dart
-          grep -Fq 'Routes.roomRecentActionsScreen' lib/features/groups/view/screens/members_screen.dart
+          grep -Fq 'Routes.roomRecentActionsScreen' lib/features/groups/view/screens/edit_group.dart
+          grep -Fq 'Routes.roomAdminsScreen' lib/features/groups/view/screens/edit_group.dart
+          ! grep -Fq 'Routes.roomRecentActionsScreen' lib/features/groups/view/screens/members_screen.dart
+          ! grep -Fq "title: 'Administrators'" lib/features/groups/view/screens/members_screen.dart
+          grep -Fq 'SliverPersistentHeader(' lib/features/groups/view/screens/members_screen.dart
+          grep -Fq 'pinned: true' lib/features/groups/view/screens/members_screen.dart
+          grep -Fq '_memberSlivers()' lib/features/groups/view/screens/members_screen.dart
+          grep -Fq 'canOpenManagementHome' lib/features/groups/view/screens/edit_group.dart
           grep -Fq 'RoomRecentActionsScreen(chatModel: chat)' lib/core/routes/routes.dart
           grep -Fq 'Load older actions' lib/features/groups/view/screens/room_recent_actions_screen.dart
           grep -Fq 'Only the last ' lib/features/groups/view/screens/room_recent_actions_screen.dart
