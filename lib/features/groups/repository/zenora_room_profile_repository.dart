@@ -59,7 +59,6 @@ class ZenoraRoomProfileRepository {
     );
   }
 
-
   /// Checks a candidate public room username against the server's canonical
   /// uniqueness and validation rules. The server remains authoritative.
   Future<Map<String, dynamic>> checkPublicUsername({
@@ -69,6 +68,7 @@ class ZenoraRoomProfileRepository {
     if (roomId <= 0) {
       throw const ZenoraApiException('ROOM_ID_REQUIRED', 422);
     }
+
     final normalized = normalizePublicUsername(username);
     if (!isValidPublicUsername(normalized)) {
       return <String, dynamic>{
@@ -78,6 +78,7 @@ class ZenoraRoomProfileRepository {
         'error': 'USERNAME_INVALID',
       };
     }
+
     try {
       final response = await _client.dio.get(
         'room_username_check.php',
@@ -104,14 +105,15 @@ class ZenoraRoomProfileRepository {
     }
   }
 
-  /// Lists active invite links. The API intentionally redacts tokens when the
-  /// deployment cannot safely recover encrypted token copies.
+  /// Lists active invite links. The API intentionally redacts bearer tokens
+  /// that the server cannot safely recover from encrypted storage.
   Future<List<Map<String, dynamic>>> fetchInviteLinks({
     required int roomId,
   }) async {
     if (roomId <= 0) {
       throw const ZenoraApiException('ROOM_ID_REQUIRED', 422);
     }
+
     try {
       final response = await _client.dio.get(
         'room_invites.php',
@@ -151,14 +153,18 @@ class ZenoraRoomProfileRepository {
         usageLimit > 100000) {
       throw const ZenoraApiException('INVITE_OPTIONS_INVALID', 422);
     }
-    final payload = await _postRoomForm('room_invites.php', <String, dynamic>{
-      'action': 'create',
-      'room_id': roomId,
-      'label': label.trim(),
-      'expires_in_days': expiresInDays,
-      'usage_limit': usageLimit,
-      'requires_approval': requiresApproval ? 1 : 0,
-    });
+
+    final payload = await _postRoomForm(
+      'room_invites.php',
+      <String, dynamic>{
+        'action': 'create',
+        'room_id': roomId,
+        'label': label.trim(),
+        'expires_in_days': expiresInDays,
+        'usage_limit': usageLimit,
+        'requires_approval': requiresApproval ? 1 : 0,
+      },
+    );
     final invite = _asMap(payload['invite']);
     if (invite.isEmpty || (invite['token'] ?? '').toString().isEmpty) {
       throw const ZenoraApiException('INVITE_TOKEN_MISSING', 502);
@@ -173,11 +179,15 @@ class ZenoraRoomProfileRepository {
     if (roomId <= 0 || inviteId <= 0) {
       throw const ZenoraApiException('INVITE_ID_REQUIRED', 422);
     }
-    await _postRoomForm('room_invites.php', <String, dynamic>{
-      'action': 'revoke',
-      'room_id': roomId,
-      'invite_id': inviteId,
-    });
+
+    await _postRoomForm(
+      'room_invites.php',
+      <String, dynamic>{
+        'action': 'revoke',
+        'room_id': roomId,
+        'invite_id': inviteId,
+      },
+    );
   }
 
   /// Matches the Web app's ?joinchat=<bearer-token> URL format.
@@ -195,7 +205,10 @@ class ZenoraRoomProfileRepository {
   ) async {
     Future<Response<dynamic>> send(String csrf) => _client.dio.post(
           endpoint,
-          data: FormData.fromMap(<String, dynamic>{...fields, 'csrf': csrf}),
+          data: FormData.fromMap(<String, dynamic>{
+            ...fields,
+            'csrf': csrf,
+          }),
           options: Options(
             headers: <String, String>{'X-CSRF-Token': csrf},
             contentType: Headers.multipartFormDataContentType,
@@ -204,6 +217,7 @@ class ZenoraRoomProfileRepository {
 
     var csrf = await _client.getCsrfToken();
     late Response<dynamic> response;
+
     try {
       response = await send(csrf);
     } on DioException catch (error) {
@@ -214,6 +228,7 @@ class ZenoraRoomProfileRepository {
           error.response?.statusCode ?? 502,
         );
       }
+
       csrf = await _client.getCsrfToken(forceRefresh: true);
       try {
         response = await send(csrf);
@@ -240,86 +255,10 @@ class ZenoraRoomProfileRepository {
     return value.trim().replaceFirst(RegExp(r'^@'), '').toLowerCase();
   }
 
+  /// Matches room_public_username_is_valid() in the Web API.
   static bool isValidPublicUsername(String value) {
     final username = normalizePublicUsername(value);
-
-  ///
-  /// Newer Web responses expose can_manage_info for the Telegram-style
-  /// Change Info admin right. can_manage remains a valid grant for owners
-  /// and the main site administrator, and is retained for compatibility with
-  /// Web deployments that have not yet added can_manage_info.
-  static bool canEditRoomInfo(Map<String, dynamic> room) {
-    return _asInt(room['can_manage']) == 1 ||
-        _asInt(room['can_manage_info']) == 1;
-  }
-
-  /// Full owner/site-admin management. This is required by visibility and
-  /// group-default-permission APIs; delegated Change Info does not imply it.
-  static bool canManageRoom(Map<String, dynamic> room) {
-    return _asInt(room['can_manage']) == 1;
-  }
-
-  /// The visibility endpoint currently uses room_user_can_manage().
-  static bool canManageVisibility(Map<String, dynamic> room) {
-    return canManageRoom(room);
-  }
-
-  /// room_chat_permissions_update.php is group-only and currently requires
-  /// full room management, not merely the Change Info right.
-  static bool canEditGroupPermissions(Map<String, dynamic> room) {
-    return (room['type'] ?? '').toString() == 'group' &&
-        canManageRoom(room);
-  }
-
-  /// Administering other administrators is a separate delegated capability.
-  static bool canManageAdmins(Map<String, dynamic> room) {
-    final permissions = _asMap(room['my_permissions']);
-    return _asInt(permissions['can_manage_admins']) == 1;
-  }
-
-  /// Mirrors the current Web add-member policy:
-  /// explicit invite permission can add to group/channel; ordinary active group
-  /// members can add only while allow_member_add is enabled and they are not banned.
-  static bool canAddMembers(Map<String, dynamic> room) {
-    final permissions = _asMap(room['my_permissions']);
-    final chatPermissions = _asMap(room['chat_permissions']);
-
-    // The Web policy treats only super users as membership-independent.
-    if (_asInt(permissions['is_super']) == 1) return true;
-
-    final isMember = _asInt(room['is_member']) == 1;
-    final isBanned = _asInt(room['is_banned']) == 1;
-    if (!isMember || isBanned) return false;
-
-    if (_asInt(permissions['can_invite_users']) == 1) return true;
-
-    final isGroup = (room['type'] ?? '').toString() == 'group';
-    final memberAddEnabled =
-        _asInt(chatPermissions['allow_member_add'], fallback: 1) == 1;
-    return isGroup && memberAddEnabled;
-  }
-
-  static int memberCount(Map<String, dynamic> room) {
-    return _asInt(room['member_count']);
-  }
-
-  static Map<String, dynamic> _asMap(dynamic value) {
-    if (value is Map<String, dynamic>) return value;
-    if (value is Map) {
-      return value.map(
-        (key, item) => MapEntry(key.toString(), item),
-      );
-    }
-    return <String, dynamic>{};
-  }
-
-  static int _asInt(dynamic value, {int fallback = 0}) {
-    if (value == true) return 1;
-    if (value == false || value == null) return 0;
-    return int.tryParse(value.toString()) ?? fallback;
-  }
-}
-).hasMatch(username) &&
+    return RegExp(r'^[a-z][a-z0-9_]{3,31}$').hasMatch(username) &&
         !username.endsWith('_');
   }
 
@@ -400,5 +339,3 @@ class ZenoraRoomProfileRepository {
     return int.tryParse(value.toString()) ?? fallback;
   }
 }
-
-
