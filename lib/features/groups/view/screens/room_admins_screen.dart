@@ -550,8 +550,11 @@ class _RoomAdminRightsScreenState extends State<RoomAdminRightsScreen> {
   }
 
   bool _canEdit(String key) {
-    return widget.args.actorIsSuper ||
-        _asInt(widget.args.actorPermissions[key]) == 1;
+    return ZenoraRoomMembersRepository.canEditAdminPermission(
+      actorPermissions: widget.args.actorPermissions,
+      actorIsSuper: widget.args.actorIsSuper,
+      permission: key,
+    );
   }
 
   Widget _rightTile({

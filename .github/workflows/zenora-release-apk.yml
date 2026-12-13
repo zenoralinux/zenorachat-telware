@@ -62,6 +62,7 @@ on:
       - feat/zenora-telware-members-admins-management-stage3-20261213
       - feat/zenora-telware-group-recent-actions-stage6-20261213
       - feat/zenora-telware-admin-actions-main-management-members-scroll-20261213
+      - feat/zenora-telware-admin-change-info-stage1-20261213
   workflow_dispatch:
 
 permissions:
@@ -387,6 +388,19 @@ jobs:
           echo "Installed Gradle init script for root and included builds."
           echo "Maven mirrors are ordered ahead of Maven Central to avoid hosted-runner HTTP 429 responses."
 
+      - name: Verify delegated Change Info permission integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq "'can_manage_info'" lib/features/groups/repository/zenora_room_members_repository.dart
+          grep -Fq 'canEditAdminPermission' lib/features/groups/view/screens/room_admins_screen.dart
+          grep -Fq "'can_manage_info': _asInt(admin['can_manage_info'])" lib/features/groups/view/screens/room_admins_screen.dart
+          grep -Fq 'Change Group Info' lib/features/groups/view/screens/room_admins_screen.dart
+          grep -Fq 'Change Channel Info' lib/features/groups/view/screens/room_admins_screen.dart
+          grep -Fq 'Change Info requires the nested delegated permission snapshot' test/features/groups/zenora_room_members_repository_test.dart
+          grep -Fq 'room_admins_update.php' lib/features/groups/repository/zenora_room_members_repository.dart
+          echo "Delegated Change Group/Channel Info wiring verified."
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
@@ -469,4 +483,4 @@ jobs:
             "$APK_PATH" "$APK_PATH.sha256" \
             --target "$RELEASE_TARGET" \
             --title "ZenoraChat Telware Android v${APP_VERSION} (build ${BUILD_NUMBER})" \
-            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.29.3\n- Build: ${BUILD_NUMBER}\n- Artifact: Android arm64-v8a release APK\n- SHA-256 checksum is attached."
+            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.29.3\n- Build: ${BUILD_NUMBER}\n- Room management: delegated Change Group/Channel Info rights are wired to the Zenora API.\n- Backend prerequisite: deploy Web branch fix/zenora-admin-change-info-permission-20261213 before enabling delegated Change Info.\n- Artifact: Android arm64-v8a release APK\n- SHA-256 checksum is attached."

@@ -320,6 +320,28 @@ class ZenoraRoomMembersRepository {
     return false;
   }
 
+  /// Only permissions returned inside room_admins_list.php's my_permissions
+  /// snapshot can be delegated by a non-owner administrator.
+  static bool canEditAdminPermission({
+    required Map<String, dynamic> actorPermissions,
+    required bool actorIsSuper,
+    required String permission,
+  }) {
+    const supported = <String>{
+      'can_manage_info',
+      'can_ban',
+      'can_mute',
+      'can_delete_messages',
+      'can_pin_messages',
+      'can_post_messages',
+      'can_edit_messages',
+      'can_manage_admins',
+      'can_invite_users',
+    };
+    if (!supported.contains(permission)) return false;
+    return actorIsSuper || _asInt(actorPermissions[permission]) == 1;
+  }
+
   static bool canManageAdminTarget(Map<String, dynamic> target) {
     return _asInt(target['is_owner']) != 1 &&
         _asInt(target['is_site_admin']) != 1;
