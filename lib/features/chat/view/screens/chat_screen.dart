@@ -18,6 +18,7 @@ import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/popup_menu_widget.dart';
@@ -31,6 +32,8 @@ import 'package:telware_cross_platform/features/chat/view/widget/bottom_input_ba
 import 'package:telware_cross_platform/features/chat/view/widget/call_overlay_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_header_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_messages_list.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_details_sheet.dart';
+import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_dm_pin_scope_dialog.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/date_label_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/magic_recording_button.dart';
@@ -100,6 +103,9 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   List<MessageModel> selectedMessages = [];
   List<MessageModel> pinnedMessages = [];
   int indexInPinnedMessage = 0;
+  ZenoraReactionPolicy _reactionPolicy = const ZenoraReactionPolicy();
+  bool _reactionPolicyLoading = false;
+  String _reactionPolicyRoomId = '';
 
   late ChatModel chatModel;
   bool isSearching = false;
@@ -136,6 +142,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       final roomId = widget.chatModel?.id ?? widget.chatId;
       if (roomId.isNotEmpty) {
         final controller = ref.read(chattingControllerProvider);
+        unawaited(_loadReactionPolicy(roomId));
         // Initial history loading happens in the existing conversation view.
         final targetMessageId = widget.initialMessageId?.trim();
         if (targetMessageId != null && targetMessageId.isNotEmpty) {
@@ -234,6 +241,87 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         indexInPinnedMessage = pinnedMessages.length - 1;
       }
     });
+  }
+
+  Future<void> _loadReactionPolicy(String roomId) async {
+    final chat = _currentChatModel();
+    final parsedRoomId = int.tryParse(roomId) ?? 0;
+    if (parsedRoomId <= 0 ||
+        chat == null ||
+        (chat.type != ChatType.group && chat.type != ChatType.channel) ||
+        _reactionPolicyLoading ||
+        _reactionPolicyRoomId == roomId) {
+      return;
+    }
+    _reactionPolicyLoading = true;
+    try {
+      final profile =
+          await ZenoraApiClient.instance.fetchRoomProfile(roomId: parsedRoomId);
+      if (!mounted || (_currentChatModel()?.id ?? widget.chatId) != roomId) {
+        return;
+      }
+      final currentUser = ref.read(userProvider);
+      final next = ZenoraReactionPolicy.fromRoomProfile(
+        profile,
+        currentUserId: currentUser?.id ?? '',
+        isSiteAdmin: currentUser?.isAdmin == true,
+      );
+      setState(() {
+        _reactionPolicy = next;
+        _reactionPolicyRoomId = roomId;
+      });
+    } catch (error) {
+      debugPrint('[Zenora reactions] room policy preload failed: $error');
+      // Keep permissive presentation defaults for legacy data. The API still
+      // enforces allow_reactions and the emoji allowlist on every write.
+    } finally {
+      _reactionPolicyLoading = false;
+    }
+  }
+
+  Future<void> _onMessageReaction(
+    MessageModel message,
+    String emoji,
+  ) async {
+    final roomId = _currentChatModel()?.id ?? widget.chatId;
+    final messageId = int.tryParse(message.id ?? '') ?? 0;
+    if (!_reactionPolicy.allows(emoji) || roomId.isEmpty || messageId <= 0) {
+      return;
+    }
+    try {
+      await ref.read(chattingControllerProvider).reactToMessage(
+            chatId: roomId,
+            messageId: messageId,
+            emoji: emoji,
+          );
+    } catch (error) {
+      if (!mounted) return;
+      final detail = error is ZenoraApiException
+          ? error.message
+          : error.toString();
+      final messageText = switch (detail) {
+        'ROOM_REACTIONS_DISABLED' => 'Reactions are disabled in this chat.',
+        'REACTION_EMOJI_NOT_ALLOWED' => 'This reaction is not allowed here.',
+        'FORBIDDEN' => 'You are not allowed to react to this message.',
+        'MESSAGE_DELETED' || 'MESSAGE_NOT_FOUND' =>
+          'This message is no longer available.',
+        _ => 'Could not send reaction. Please try again.',
+      };
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(messageText)));
+    }
+  }
+
+  void _openReactionDetails(MessageModel message) {
+    final messageId = int.tryParse(message.id ?? '') ?? 0;
+    if (messageId <= 0 || !_reactionPolicy.enabled) return;
+    ZenoraReactionDetailsSheet.show(
+      context,
+      messageId: messageId,
+      identitiesHidden: _currentChatModel()?.type == ChatType.channel ||
+          message.reactionIdentitiesHidden,
+    );
   }
 
   ChatModel? _currentChatModel() {
@@ -1345,7 +1433,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                       onEdit: _onEdit,
                                       messageKeys: _messageKeys,
                                       highlightedMessageId: _highlightedPinnedMessageId,
-                                      chat: chat,),
+                                      chat: chat,
+                                      reactionPolicy: _reactionPolicy,
+                                      onReact: _onMessageReaction,
+                                      onReactionDetails: _openReactionDetails,
+                                    ),
                         ),
                         if (replyMessage != null)
                           ReplyEditFieldHeader(

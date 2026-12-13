@@ -31,6 +31,8 @@ import 'package:telware_cross_platform/features/chat/view/widget/sticker_message
 import 'package:telware_cross_platform/features/chat/view/widget/video_player_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_player_widget.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
+import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_picker_sheet.dart';
 
 
 import '../../../../core/models/chat_model.dart';
@@ -59,6 +61,9 @@ class MessageTileWidget extends ConsumerWidget {
   final List<MessageModel>? thread;
   final ChatModel? chat;
   final bool showExtention;
+  final ZenoraReactionPolicy reactionPolicy;
+  final Future<void> Function(String emoji)? onReact;
+  final VoidCallback? onReactionDetails;
 
   const MessageTileWidget(
       {super.key,
@@ -80,7 +85,10 @@ class MessageTileWidget extends ConsumerWidget {
       this.parentMessage,
       this.thread,
       this.chat,
-      this.showExtention=true});
+      this.showExtention=true,
+      this.reactionPolicy = const ZenoraReactionPolicy(),
+      this.onReact,
+      this.onReactionDetails});
 
 
   Future<void> _showGroupMessageReaders(
@@ -312,6 +320,124 @@ class MessageTileWidget extends ConsumerWidget {
     );
   }
 
+  Future<void> _openReactionPicker(BuildContext context) {
+    return ZenoraReactionPickerSheet.show(
+      context,
+      policy: reactionPolicy,
+      onSelected: (emoji) {
+        final callback = onReact;
+        if (callback != null) unawaited(callback(emoji));
+      },
+    );
+  }
+
+  Widget _buildReactionBar(BuildContext context) {
+    if (!reactionPolicy.enabled || messageModel.reactions.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final identitiesHidden = chat?.type == ChatType.channel ||
+        messageModel.reactionIdentitiesHidden;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(
+        start: 5, end: 5, top: 3, bottom: 1,
+      ),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 5,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (final reaction in messageModel.reactions)
+            Material(
+              color: reaction.reacted
+                  ? const Color(0xFF2F80D1).withOpacity(0.19)
+                  : Palette.secondary,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: onReact == null ||
+                        !reactionPolicy.allows(reaction.emoji) ||
+                        int.tryParse(messageModel.id ?? '') == null
+                    ? null
+                    : () => unawaited(onReact!(reaction.emoji)),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 30),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9, vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: reaction.reacted
+                          ? const Color(0xFF64A7F2)
+                          : Palette.trinary,
+                      width: reaction.reacted ? 1.2 : 0.7,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(reaction.emoji,
+                          style: const TextStyle(fontSize: 17)),
+                      const SizedBox(width: 5),
+                      Text(
+                        reaction.count.toString(),
+                        style: TextStyle(
+                          color: reaction.reacted
+                              ? const Color(0xFF64A7F2)
+                              : Palette.primaryText,
+                          fontSize: 12,
+                          fontWeight: reaction.reacted
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                      if (!identitiesHidden && reaction.avatars.isNotEmpty) ...[
+                        const SizedBox(width: 5),
+                        SizedBox(
+                          width: 25, height: 18,
+                          child: Stack(
+                            children: [
+                              for (var index = 0;
+                                  index < reaction.avatars.length && index < 2;
+                                  index++)
+                                Positioned(
+                                  left: index * 10,
+                                  child: CircleAvatar(
+                                    radius: 8,
+                                    backgroundColor: Palette.trinary,
+                                    backgroundImage: NetworkImage(
+                                      ZenoraApiClient.instance.resolvePublicUrl(
+                                        reaction.avatars[index].url,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          if (onReactionDetails != null &&
+              !identitiesHidden &&
+              messageModel.reactions.isNotEmpty)
+            IconButton(
+              tooltip: 'Reaction details',
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+              padding: EdgeInsets.zero,
+              onPressed: onReactionDetails,
+              icon: const Icon(Icons.people_outline_rounded,
+                  size: 17, color: Palette.accentText),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     String text = (messageModel.content?.toJson()['text'] ?? '').toString();
@@ -372,6 +498,12 @@ class MessageTileWidget extends ConsumerWidget {
     return Align(
       alignment: messageAlignment,
       child: GestureDetector(
+        onDoubleTap: onPress == null &&
+                reactionPolicy.enabled &&
+                onReact != null &&
+                int.tryParse(messageModel.id ?? '') != null
+            ? () => unawaited(onReact!('❤️'))
+            : null,
         onLongPress: () {
           onLongPress(messageModel);
         },
@@ -383,6 +515,21 @@ class MessageTileWidget extends ConsumerWidget {
                   builder: (context) => FloatingMenuOverlay(
                     isSentByMe:
                         messageModel.senderId == ref.read(userProvider)!.id,
+                    quickReactions: reactionPolicy.enabled &&
+                            messageModel.id != null &&
+                            onReact != null
+                        ? reactionPolicy.quickReactionEmojis
+                        : const <String>[],
+                    onQuickReact: (emoji) {
+                      overlayEntry.remove();
+                      unawaited(onReact!(emoji));
+                    },
+                    onMoreReactions: reactionPolicy.enabled && onReact != null
+                        ? () {
+                            overlayEntry.remove();
+                            unawaited(_openReactionPicker(context));
+                          }
+                        : null,
                     onDismiss: () {
                       overlayEntry.remove();
                     },
@@ -439,7 +586,12 @@ class MessageTileWidget extends ConsumerWidget {
             : () {
                 onLongPress(messageModel);
               }),
-        child: Container(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment:
+              isSentByMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          children: [
+            Container(
           margin: const EdgeInsets.symmetric(vertical: 2),
           padding: isVideoNote
               ? EdgeInsets.zero
@@ -567,6 +719,9 @@ class MessageTileWidget extends ConsumerWidget {
               ),
             ],
           ),
+            ),
+            _buildReactionBar(context),
+          ],
         ),
       ),
     );

@@ -15,6 +15,9 @@ class FloatingMenuOverlay extends StatelessWidget {
   final bool showGroupReaders;
   final int readByCount;
   final VoidCallback? onViewReaders;
+  final List<String> quickReactions;
+  final ValueChanged<String>? onQuickReact;
+  final VoidCallback? onMoreReactions;
 
   const FloatingMenuOverlay({
     super.key,
@@ -30,6 +33,9 @@ class FloatingMenuOverlay extends StatelessWidget {
     this.showGroupReaders = false,
     this.readByCount = 0,
     this.onViewReaders,
+    this.quickReactions = const <String>[],
+    this.onQuickReact,
+    this.onMoreReactions,
   });
 
   final textStyle = const TextStyle(fontSize: 14);
@@ -70,6 +76,31 @@ class FloatingMenuOverlay extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Column(
                     children: [
+                      if (quickReactions.isNotEmpty && onQuickReact != null)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            children: [
+                              for (final emoji in quickReactions.take(6))
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(22),
+                                  onTap: () => onQuickReact!(emoji),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(4),
+                                    child: Text(emoji,
+                                        style: const TextStyle(fontSize: 26)),
+                                  ),
+                                ),
+                              if (onMoreReactions != null)
+                                IconButton(
+                                  tooltip: 'More reactions',
+                                  onPressed: onMoreReactions,
+                                  icon: const Icon(Icons.add_circle_outline),
+                                ),
+                            ],
+                          ),
+                        ),
                       if (showGroupReaders && onViewReaders != null)
                         ListTile(
                           leading: const Icon(Icons.done_all, color: Color(0xFF4DA3FF)),

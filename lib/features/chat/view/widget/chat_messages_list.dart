@@ -15,6 +15,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/date_label_widg
 import 'package:telware_cross_platform/features/chat/view/widget/message_tile_widget.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/chat/utils/message_identity.dart';
+import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
 
 class ChatMessagesList extends ConsumerStatefulWidget {
   ChatMessagesList({
@@ -38,6 +39,9 @@ class ChatMessagesList extends ConsumerStatefulWidget {
     this.alwaysShow=false,
     this.messageKeys,
     this.highlightedMessageId,
+    this.reactionPolicy = const ZenoraReactionPolicy(),
+    this.onReact,
+    this.onReactionDetails,
   });
 
   final ScrollController scrollController;
@@ -59,6 +63,9 @@ class ChatMessagesList extends ConsumerStatefulWidget {
   final bool alwaysShow;
   final Map<String, GlobalKey>? messageKeys;
   final String? highlightedMessageId;
+  final ZenoraReactionPolicy reactionPolicy;
+  final Future<void> Function(MessageModel message, String emoji)? onReact;
+  final void Function(MessageModel message)? onReactionDetails;
 
   @override
   ConsumerState<ConsumerStatefulWidget> createState() =>
@@ -165,6 +172,13 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
           thread: thread,
           showExtention: widget.showExtention,
           chat: widget.chat,
+          reactionPolicy: widget.reactionPolicy,
+          onReact: widget.onReact == null
+              ? null
+              : (emoji) => widget.onReact!(item, emoji),
+          onReactionDetails: widget.onReactionDetails == null
+              ? null
+              : () => widget.onReactionDetails!(item),
         );
 
         final messageId = item.id;
