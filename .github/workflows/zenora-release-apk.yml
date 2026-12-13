@@ -54,6 +54,7 @@ on:
       - fix/zenora-private-username-add-users-telegram-ui-20261212
       - feat/zenora-room-profile-management-api-20261213
       - fix/zenora-room-management-editor-navigation-20261213
+      - feat/zenora-telegram-room-management-stage0-1-20261213
   workflow_dispatch:
 
 permissions:
@@ -216,7 +217,7 @@ jobs:
           grep -Fq 'room_profile_update.php' lib/core/services/zenora_api_client.dart
           grep -Fq 'room_visibility_update.php' lib/core/services/zenora_api_client.dart
           grep -Fq 'room_chat_permissions_update.php' lib/core/services/zenora_api_client.dart
-          grep -Fq 'ZenoraRoomProfileRepository.canManageRoom(profile)' lib/features/chat/view/screens/chat_info_screen.dart
+          grep -Fq 'ZenoraRoomProfileRepository.canEditRoomInfo(profile)' lib/features/chat/view/screens/chat_info_screen.dart
           grep -Fq '_saveRoomProfile' lib/features/groups/view/screens/edit_group.dart
           ! grep -Fq 'uploadChatImage(' lib/features/groups/view/screens/edit_group.dart
           ! grep -Fq 'X-Session-Token' lib/features/groups/view/screens/edit_group.dart
@@ -229,8 +230,15 @@ jobs:
           grep -Fq "static const String route = '/edit-chat';" lib/features/groups/view/screens/edit_group.dart
           grep -Fq '_profileLoadError' lib/features/groups/view/screens/edit_group.dart
           grep -Fq "label: const Text('Try Again')" lib/features/groups/view/screens/edit_group.dart
-          grep -Fq 'room profile management' test/features/groups/zenora_room_profile_repository_test.dart
-          echo "Room editor opens immediately, checks server authorization on entry and offers retry on transient load errors."
+          grep -Fq 'permission contract' test/features/groups/zenora_room_profile_repository_test.dart
+          grep -Fq 'can_manage_info' lib/features/groups/repository/zenora_room_profile_repository.dart
+          grep -Fq 'ZenoraRoomProfileRepository.canEditRoomInfo(profile)' lib/features/groups/view/screens/edit_group.dart
+          grep -Fq 'ZenoraRoomProfileRepository.memberCount(profile)' lib/features/groups/view/screens/edit_group.dart
+          ! grep -Fq 'SelfDestructScreen.route' lib/features/groups/view/screens/edit_group.dart
+          ! grep -Fq '"trailing": "13/13"' lib/features/groups/view/screens/edit_group.dart
+          grep -Fq 'room_profile_get.php' docs/zenora-room-management-stage0-contract.md
+          grep -Fq 'room_profile_update.php' docs/zenora-room-management-stage0-contract.md
+          echo "Stage 0 permission matrix and Stage 1 Telegram-style room profile screen verified."
 
       - name: Resolve Flutter dependencies
         run: flutter pub get
