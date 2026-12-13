@@ -211,7 +211,8 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                 );
               },
             ),
-          )        ],
+          ),
+        ],
       ),
     );
   }
