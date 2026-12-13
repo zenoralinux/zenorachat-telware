@@ -325,6 +325,36 @@ class ZenoraRoomMembersRepository {
         _asInt(target['is_site_admin']) != 1;
   }
 
+  /// Removing an administrator clears all delegated rights. A delegated actor
+  /// may dismiss only targets whose current rights do not exceed their own.
+  static bool canRemoveAdminTarget({
+    required Map<String, dynamic> target,
+    required Map<String, dynamic> actorPermissions,
+    required bool actorIsSuper,
+    required String roomType,
+  }) {
+    if (!canManageAdminTarget(target)) return false;
+    if (actorIsSuper) return true;
+    const permissionKeys = <String>[
+      'can_manage_info',
+      'can_ban',
+      'can_mute',
+      'can_delete_messages',
+      'can_pin_messages',
+      'can_post_messages',
+      'can_edit_messages',
+      'can_manage_admins',
+      'can_invite_users',
+    ];
+    for (final key in permissionKeys) {
+      if (roomType == 'channel' && key == 'can_mute') continue;
+      if (_asInt(target[key]) == 1 && _asInt(actorPermissions[key]) != 1) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   static Map<String, dynamic> _asMap(dynamic value) {
     if (value is Map<String, dynamic>) return value;
     if (value is Map) {

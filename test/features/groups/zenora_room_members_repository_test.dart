@@ -113,6 +113,36 @@ void main() {
       );
     });
 
+    test('delegated actor cannot dismiss an admin with stronger rights', () {
+      expect(
+        ZenoraRoomMembersRepository.canRemoveAdminTarget(
+          target: {'can_manage_admins': 1, 'can_ban': 1},
+          actorPermissions: {'can_manage_admins': 1, 'can_ban': 1},
+          actorIsSuper: false,
+          roomType: 'group',
+        ),
+        isTrue,
+      );
+      expect(
+        ZenoraRoomMembersRepository.canRemoveAdminTarget(
+          target: {'can_manage_admins': 1, 'can_ban': 1},
+          actorPermissions: {'can_manage_admins': 1, 'can_ban': 0},
+          actorIsSuper: false,
+          roomType: 'group',
+        ),
+        isFalse,
+      );
+      expect(
+        ZenoraRoomMembersRepository.canRemoveAdminTarget(
+          target: {'can_mute': 1},
+          actorPermissions: {'can_mute': 0},
+          actorIsSuper: false,
+          roomType: 'channel',
+        ),
+        isTrue,
+      );
+    });
+
     test('room owner and site-admin records cannot be managed as delegated admins', () {
       expect(
         ZenoraRoomMembersRepository.canManageAdminTarget({'is_owner': 1}),

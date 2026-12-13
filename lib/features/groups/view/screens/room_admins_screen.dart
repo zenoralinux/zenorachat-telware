@@ -184,7 +184,12 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
 
   Future<void> _removeAdmin(Map<String, dynamic> admin) async {
     final id = _asInt(admin['id']);
-    if (!ZenoraRoomMembersRepository.canManageAdminTarget(admin) ||
+    if (!ZenoraRoomMembersRepository.canRemoveAdminTarget(
+          target: admin,
+          actorPermissions: _myPermissions,
+          actorIsSuper: _isSuper,
+          roomType: widget.chatModel.getChatTypeString().toLowerCase(),
+        ) ||
         (id == _currentUserId && !_isSuper)) {
       _message('This administrator cannot be removed.');
       return;
@@ -243,6 +248,14 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
         !owner &&
         !siteAdmin &&
         (!self || _isSuper);
+    final canDismiss = !candidate &&
+        !self &&
+        ZenoraRoomMembersRepository.canRemoveAdminTarget(
+          target: item,
+          actorPermissions: _myPermissions,
+          actorIsSuper: _isSuper,
+          roomType: widget.chatModel.getChatTypeString().toLowerCase(),
+        );
     final title = (item['admin_title'] ?? '').toString().trim();
     final subtitle = candidate
         ? 'Member'
@@ -294,16 +307,17 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
                         _openRights(item, admin: item);
                       }
                     },
-                    itemBuilder: (ctx) => const [
-                      PopupMenuItem(
+                    itemBuilder: (ctx) => <PopupMenuEntry<String>>[
+                      const PopupMenuItem(
                         value: 'edit',
                         child: Text('Edit Admin Rights'),
                       ),
-                      PopupMenuItem(
-                        value: 'remove',
-                        child: Text('Dismiss Admin',
-                            style: TextStyle(color: Colors.red)),
-                      ),
+                      if (canDismiss)
+                        const PopupMenuItem(
+                          value: 'remove',
+                          child: Text('Dismiss Admin',
+                              style: TextStyle(color: Colors.red)),
+                        ),
                     ],
                   )
                 : (roomAdmin || owner || siteAdmin)

@@ -47,3 +47,5 @@ The mobile application can call the admin endpoints against the current Web back
 ## Runtime configuration
 
 The Android app remains configured for `https://miladalizadw.ir/telegram/api/` and `https://miladalizadw.ir/telegram/`. All management writes go through `ZenoraApiClient.postRoomManagementForm` so PHP cookies, CSRF refresh and the one-time 419 retry remain centralized.
+
+- Dismiss Admin is hidden for delegated actors when the target holds any permission the actor does not hold; the server's permission-escalation guard remains authoritative.
