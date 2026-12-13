@@ -40,6 +40,7 @@ on:
       - fix/zenora-private-username-add-users-telegram-ui-20261212
       - feat/zenora-room-profile-management-api-20261213
       - fix/zenora-room-management-editor-navigation-20261213
+      - feat/zenora-telegram-room-management-stage0-1-20261213
   pull_request:
     branches:
       - develop
@@ -101,6 +102,7 @@ jobs:
           lib/core/services/zenora_api_client.dart
           lib/features/groups/repository/zenora_room_repository.dart
           lib/features/groups/repository/zenora_room_profile_repository.dart
+          test/features/groups/zenora_room_profile_repository_test.dart
           lib/features/groups/view/screens/edit_group.dart
           lib/features/chat/view/screens/chat_info_screen.dart
           lib/features/groups/repository/zenora_room_contacts_repository.dart
