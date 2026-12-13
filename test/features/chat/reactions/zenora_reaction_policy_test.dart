@@ -7,6 +7,7 @@ void main() {
       final policy = ZenoraReactionPolicy.fromRoomProfile(
         <String, dynamic>{
           'type': 'group',
+          'is_member': 1,
           'chat_permissions': <String, dynamic>{'allow_reactions': 1},
           'reaction_emoji_allowlist': <String>[],
         },
@@ -23,6 +24,7 @@ void main() {
       final policy = ZenoraReactionPolicy.fromRoomProfile(
         <String, dynamic>{
           'type': 'group',
+          'is_member': 1,
           'chat_permissions': <String, dynamic>{'allow_reactions': '1'},
           'reaction_emoji_allowlist': '["🔥","❤️","🔥"]',
           'owner_user_id': '99',
@@ -79,10 +81,36 @@ void main() {
       expect(disabled.quickReactionEmojis, isEmpty);
     });
 
+    test('non-members and banned viewers cannot react even on public rooms', () {
+      final nonMember = ZenoraReactionPolicy.fromRoomProfile(
+        <String, dynamic>{
+          'owner_user_id': '99',
+          'is_member': 0,
+          'reaction_emoji_allowlist': <String>[],
+        },
+        currentUserId: '5',
+      );
+      final bannedMember = ZenoraReactionPolicy.fromRoomProfile(
+        <String, dynamic>{
+          'owner_user_id': '99',
+          'is_member': 1,
+          'is_banned': 1,
+          'reaction_emoji_allowlist': <String>[],
+        },
+        currentUserId: '5',
+      );
+
+      expect(nonMember.enabled, isTrue);
+      expect(nonMember.canReact, isFalse);
+      expect(nonMember.allows('👍'), isFalse);
+      expect(bannedMember.canReact, isFalse);
+    });
+
     test('normal member receives quick reactions only from configured list', () {
       final policy = ZenoraReactionPolicy.fromRoomProfile(
         <String, dynamic>{
           'owner_user_id': '99',
+          'is_member': 1,
           'reaction_emoji_allowlist': <String>['🎉', '👏', '💯', '🔥', '❤️', '👍', '😮'],
         },
         currentUserId: '5',

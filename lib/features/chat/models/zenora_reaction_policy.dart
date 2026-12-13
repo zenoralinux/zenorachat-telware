@@ -8,22 +8,24 @@ class ZenoraReactionPolicy {
     this.enabled = true,
     this.allowedEmojis = const <String>[],
     this.canUseAnyEmoji = true,
+    this.canReact = true,
   });
 
   final bool enabled;
   final List<String> allowedEmojis;
   final bool canUseAnyEmoji;
+  final bool canReact;
 
   bool get isCustom => allowedEmojis.isNotEmpty && !canUseAnyEmoji;
 
   bool allows(String emoji) {
-    if (!enabled) return false;
+    if (!enabled || !canReact) return false;
     if (canUseAnyEmoji || allowedEmojis.isEmpty) return true;
     return allowedEmojis.contains(emoji.trim());
   }
 
   List<String> get quickReactionEmojis {
-    if (!enabled) return const <String>[];
+    if (!enabled || !canReact) return const <String>[];
     const defaults = <String>['👍', '❤️', '🔥', '👏', '😂', '😮', '😢', '🙏'];
     final candidates = <String>[...defaults, ...allowedEmojis];
     final unique = <String>[];
@@ -56,16 +58,23 @@ class ZenoraReactionPolicy {
     final rawAllowlist = profile['reaction_emoji_allowlist'] ??
         permissions['reaction_emoji_allowlist'];
     final ownerId = (profile['owner_user_id'] ?? '').toString().trim();
-    final mayUseAny = isSiteAdmin ||
+    final isRoomAdmin = _asBool(mine['is_super']) ||
+        _asBool(mine['is_room_admin']);
+    final isOwner = currentUserId.trim().isNotEmpty &&
+        ownerId == currentUserId.trim();
+    final canManage = isSiteAdmin ||
         _asBool(profile['can_manage']) ||
-        _asBool(mine['is_super']) ||
-        _asBool(mine['is_room_admin']) ||
-        (currentUserId.trim().isNotEmpty &&
-            ownerId == currentUserId.trim());
+        isRoomAdmin ||
+        isOwner;
+    final isMember = _asBool(profile['is_member']) || canManage;
+    final isBanned = _asBool(profile['is_banned']);
+    final mayReact = isMember && (!isBanned || canManage);
+    final mayUseAny = canManage;
     return ZenoraReactionPolicy(
       enabled: enabled,
       allowedEmojis: List<String>.unmodifiable(_parseAllowlist(rawAllowlist)),
       canUseAnyEmoji: mayUseAny,
+      canReact: mayReact,
     );
   }
 

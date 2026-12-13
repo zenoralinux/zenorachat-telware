@@ -333,7 +333,8 @@ class MessageTileWidget extends ConsumerWidget {
 
   Widget _buildReactionBar(BuildContext context) {
     if (!reactionPolicy.enabled ||
-        (messageModel.reactions.isEmpty && onReact == null) ||
+        (messageModel.reactions.isEmpty &&
+            (onReact == null || !reactionPolicy.canReact)) ||
         int.tryParse(messageModel.id ?? '') == null) {
       return const SizedBox.shrink();
     }
@@ -357,6 +358,7 @@ class MessageTileWidget extends ConsumerWidget {
               child: InkWell(
                 borderRadius: BorderRadius.circular(16),
                 onTap: onReact == null ||
+                        !reactionPolicy.canReact ||
                         !reactionPolicy.allows(reaction.emoji) ||
                         int.tryParse(messageModel.id ?? '') == null
                     ? null
@@ -423,7 +425,7 @@ class MessageTileWidget extends ConsumerWidget {
                 ),
               ),
             ),
-          if (onReact != null)
+          if (onReact != null && reactionPolicy.canReact)
             IconButton(
               tooltip: 'Add reaction',
               visualDensity: VisualDensity.compact,
@@ -520,6 +522,7 @@ class MessageTileWidget extends ConsumerWidget {
       alignment: messageAlignment,
       child: GestureDetector(
         onDoubleTap: onPress == null &&
+                reactionPolicy.canReact &&
                 reactionPolicy.allows('❤️') &&
                 onReact != null &&
                 int.tryParse(messageModel.id ?? '') != null
@@ -537,6 +540,7 @@ class MessageTileWidget extends ConsumerWidget {
                     isSentByMe:
                         messageModel.senderId == ref.read(userProvider)!.id,
                     quickReactions: reactionPolicy.enabled &&
+                            reactionPolicy.canReact &&
                             messageModel.id != null &&
                             onReact != null
                         ? reactionPolicy.quickReactionEmojis
@@ -545,7 +549,9 @@ class MessageTileWidget extends ConsumerWidget {
                       overlayEntry.remove();
                       unawaited(onReact!(emoji));
                     },
-                    onMoreReactions: reactionPolicy.enabled && onReact != null
+                    onMoreReactions: reactionPolicy.enabled &&
+                            reactionPolicy.canReact &&
+                            onReact != null
                         ? () {
                             overlayEntry.remove();
                             unawaited(_openReactionPicker(context));

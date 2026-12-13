@@ -18,7 +18,7 @@ class ZenoraReactionPickerSheet extends StatefulWidget {
     required ZenoraReactionPolicy policy,
     required ValueChanged<String> onSelected,
   }) {
-    if (!policy.enabled) return Future<void>.value();
+    if (!policy.enabled || !policy.canReact) return Future<void>.value();
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
