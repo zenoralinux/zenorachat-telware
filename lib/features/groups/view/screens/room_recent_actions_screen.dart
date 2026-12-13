@@ -117,6 +117,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
         _error = null;
         _hasMore = false;
         _hasLoadedOlderPages = false;
+        _isLoadingOlder = false;
         _nextCursor = null;
       });
     }
