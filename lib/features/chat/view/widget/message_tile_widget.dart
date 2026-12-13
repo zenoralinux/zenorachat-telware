@@ -437,16 +437,22 @@ class MessageTileWidget extends ConsumerWidget {
               ),
             ),
           if (onReactionDetails != null &&
-              !identitiesHidden &&
               messageModel.reactions.isNotEmpty)
             IconButton(
-              tooltip: 'Reaction details',
+              tooltip: identitiesHidden
+                  ? 'Reaction details · identities hidden'
+                  : 'Reaction details',
               visualDensity: VisualDensity.compact,
               constraints: const BoxConstraints.tightFor(width: 30, height: 30),
               padding: EdgeInsets.zero,
               onPressed: onReactionDetails,
-              icon: const Icon(Icons.people_outline_rounded,
-                  size: 17, color: Palette.accentText),
+              icon: Icon(
+                identitiesHidden
+                    ? Icons.privacy_tip_outlined
+                    : Icons.people_outline_rounded,
+                size: 17,
+                color: Palette.accentText,
+              ),
             ),
         ],
       ),

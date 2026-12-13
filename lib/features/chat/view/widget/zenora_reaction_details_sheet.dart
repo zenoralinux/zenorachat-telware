@@ -307,7 +307,7 @@ class _ZenoraReactionDetailsSheetState
             ),
             const SizedBox(height: 8),
             const Text(
-              'Reactor identities are hidden for channel posts to protect privacy.',
+              'Individual reactor identities are hidden for this post to protect privacy.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Palette.accentText, height: 1.4),
             ),
