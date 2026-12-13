@@ -844,15 +844,39 @@ class ChattingController {
         }
         final reactionModels = update['reaction_models'];
         if (reactionModels is List) {
-          final reactions = reactionModels.whereType<MessageReaction>().toList();
+          final reactions =
+              reactionModels.whereType<MessageReaction>().toList();
           final hiddenValue = update['reaction_identities_hidden'] ??
               update['is_channel_group_mirror'];
-          final identitiesHidden = hiddenValue == true ||
+          final serverHidesIdentities = hiddenValue == true ||
               hiddenValue.toString().trim() == '1';
+          final cachedChat = viewModel.getChatById(chatId);
+          MessageModel? cachedMessage;
+          for (final candidate
+              in cachedChat?.messages ?? const <MessageModel>[]) {
+            if (candidate.id == messageId) {
+              cachedMessage = candidate;
+              break;
+            }
+          }
+          // Preserve an already-known channel-mirror privacy marker when a
+          // status-only polling row omits it. Never reintroduce avatar paths
+          // into local reaction state for a message that was marked private.
+          final identitiesHidden =
+              serverHidesIdentities || cachedMessage?.reactionIdentitiesHidden == true;
+          final safeReactions = identitiesHidden
+              ? reactions
+                  .map((reaction) => MessageReaction(
+                        emoji: reaction.emoji,
+                        count: reaction.count,
+                        reacted: reaction.reacted,
+                      ))
+                  .toList(growable: false)
+              : reactions;
           viewModel.setMessageReactions(
             chatId: chatId,
             messageId: messageId,
-            reactions: reactions,
+            reactions: safeReactions,
             reactionIdentitiesHidden: identitiesHidden,
           );
         }
