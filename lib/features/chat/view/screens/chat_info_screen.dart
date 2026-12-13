@@ -91,11 +91,14 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
     // and independently enforces the Web Change Info capability.
     setState(() => _isOpeningRoomEditor = true);
     try {
-      final saved = await context.push<bool>(
+      await context.push<bool>(
         Routes.editGroupScreen,
         extra: chat,
       );
-      if (saved == true && mounted) {
+      // A child page such as Group Type can persist data independently from the
+      // profile editor. Refresh on return even when the editor itself returns
+      // false or null, so the header and capability summary cannot stay stale.
+      if (mounted) {
         await _refreshRoomProfileInView();
       }
     } catch (error) {
