@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
@@ -76,7 +78,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
   }
 
   bool _isLocallyValidUsername(String value) =>
-      RegExp(r'^[a-z][a-z0-9_]{3,31}$').hasMatch(value) &&
+      RegExp(r'^[a-z][a-z0-9_]{4,31}$').hasMatch(value) &&
       !value.endsWith('_');
 
   @override
@@ -260,7 +262,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
       setState(() {
         _usernameAvailable = false;
         _usernameError =
-            'Use 4–32 characters, start with a letter, and do not end with _.';
+            'Use 5–32 characters, start with a letter, and do not end with _.';
       });
       return;
     }
@@ -416,7 +418,31 @@ class _EditGroupState extends ConsumerState<EditGroup> {
     }
   }
 
-  void _updateVisibilityChoice() {
+  Future<void> _updateVisibilityChoice() async {
+    if (_saving) return;
+    if (_isPublic) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: Palette.secondary,
+          title: const Text('Make this room private?'),
+          content: const Text(
+            'The public username will stop being available. Members will need an invite link or an invitation to join.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Make Private'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
     setState(() {
       _isPublic = !_isPublic;
       _usernameAvailable = null;
@@ -426,6 +452,21 @@ class _EditGroupState extends ConsumerState<EditGroup> {
     if (_isPublic && _usernameController.text.trim().isNotEmpty) {
       _onUsernameChanged(_usernameController.text);
     }
+  }
+
+  Future<void> _copyPublicUsername() async {
+    final username = _normalizedUsername;
+    if (username.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: '@$username'));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Public username copied.')),
+    );
+  }
+
+  Future<void> _sharePublicUsername() async {
+    final username = _normalizedUsername;
+    if (username.isNotEmpty) await Share.share('@$username');
   }
 
   void _showEmojiKeyboard() {
@@ -685,78 +726,123 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                   ],
                 ),
               ),
-              _infoRow(
-                icon: Icons.group,
-                title: _isChannel ? 'Channel Type' : 'Group Type',
-                trailing: _isPublic ? 'Public' : 'Private',
-                onTap: _updateVisibilityChoice,
+              Container(
+                margin: const EdgeInsets.fromLTRB(15, 0, 15, 15),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Palette.secondary,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _isChannel ? 'Channel type' : 'Group type',
+                      style: const TextStyle(color: Palette.primary, fontSize: 15, fontWeight: FontWeight.w600),
+                    ),
+                    RadioListTile<bool>(
+                      value: false,
+                      groupValue: _isPublic,
+                      activeColor: Palette.primary,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(_isChannel ? 'Private Channel' : 'Private Group'),
+                      subtitle: const Text(
+                        'Private rooms can only be joined if you were invited or have an invite link.',
+                        style: TextStyle(color: Palette.accentText, fontSize: 13),
+                      ),
+                      onChanged: _saving ? null : (_) => _updateVisibilityChoice(),
+                    ),
+                    RadioListTile<bool>(
+                      value: true,
+                      groupValue: _isPublic,
+                      activeColor: Palette.primary,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(_isChannel ? 'Public Channel' : 'Public Group'),
+                      subtitle: const Text(
+                        'Public rooms can be found in search and anyone on ZenoraChat can join.',
+                        style: TextStyle(color: Palette.accentText, fontSize: 13),
+                      ),
+                      onChanged: _saving ? null : (_) => _updateVisibilityChoice(),
+                    ),
+                  ],
+                ),
               ),
               if (_isPublic)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(15, 0, 15, 15),
+                Container(
+                  margin: const EdgeInsets.fromLTRB(15, 0, 15, 15),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Palette.secondary,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Public link',
-                        style: TextStyle(
-                          color: Palette.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
+                      const Text('Permanent link', style: TextStyle(color: Palette.primary, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 10),
                       TextField(
                         controller: _usernameController,
                         textCapitalization: TextCapitalization.none,
                         autocorrect: false,
                         onChanged: _onUsernameChanged,
                         decoration: const InputDecoration(
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.link),
+                          filled: true,
+                          border: InputBorder.none,
                           prefixText: '@',
                           hintText: 'group_username',
                         ),
                       ),
                       const SizedBox(height: 7),
                       if (_isCheckingUsername)
-                        const Row(
-                          children: [
-                            SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                            SizedBox(width: 8),
-                            Text(
-                              'Checking availability...',
-                              style: TextStyle(
-                                color: Palette.accentText,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
-                        )
+                        const Text('Checking availability...', style: TextStyle(color: Palette.accentText, fontSize: 11))
                       else if (_usernameAvailable == true)
-                        const Text(
-                          'This public username is available.',
-                          style: TextStyle(color: Colors.green, fontSize: 11),
-                        )
+                        const Text('This public username is available.', style: TextStyle(color: Colors.green, fontSize: 11))
                       else if (_usernameError != null)
-                        Text(
-                          _usernameError!,
-                          style: const TextStyle(color: Colors.red, fontSize: 11),
-                        )
+                        Text(_usernameError!, style: const TextStyle(color: Colors.red, fontSize: 11))
                       else
-                        const Text(
-                          'Use 4–32 lowercase letters, numbers or underscores. Start with a letter and do not end with an underscore.',
-                          style: TextStyle(
-                            color: Palette.accentText,
-                            fontSize: 11,
-                          ),
-                        ),
+                        const Text('Use 5–32 lowercase letters, numbers or underscores. Start with a letter and do not end with an underscore.', style: TextStyle(color: Palette.accentText, fontSize: 11)),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(child: FilledButton.icon(onPressed: _normalizedUsername.isEmpty ? null : _copyPublicUsername, icon: const Icon(Icons.copy), label: const Text('Copy'))),
+                          const SizedBox(width: 10),
+                          Expanded(child: FilledButton.icon(onPressed: _normalizedUsername.isEmpty ? null : _sharePublicUsername, icon: const Icon(Icons.share), label: const Text('Share'))),
+                        ],
+                      ),
                     ],
                   ),
                 ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(15, 0, 15, 15),
+                child: Column(
+                  children: [
+                    Material(
+                      color: Palette.secondary,
+                      borderRadius: BorderRadius.circular(18),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: _saving ? null : () => context.push(Routes.inviteLinksScreen, extra: widget.chatModel),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+                          child: Row(
+                            children: [
+                              Icon(Icons.link, color: Palette.accentText),
+                              SizedBox(width: 14),
+                              Expanded(child: Text('Manage Invite Links', style: TextStyle(color: Palette.primaryText, fontSize: 16))),
+                              Icon(Icons.chevron_right, color: Palette.accentText),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 15),
+                      child: Text('You can create additional invite links that have a limited time or number of uses.', style: TextStyle(color: Palette.accentText, fontSize: 13)),
+                    ),
+                  ],
+                ),
+              ),
               _infoRow(
                 icon: Icons.key,
                 title: 'Who can Post',
@@ -777,13 +863,6 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                     'text': 'Permissions',
                     'trailing': '13/13',
                     'routes': Routes.selfDestructTimer,
-                  },
-                  {
-                    'icon': FontAwesomeIcons.link,
-                    'text': 'Invite Links',
-                    'trailing': 'Manage',
-                    'routes': MembersScreen.route,
-                    'extra': widget.chatModel,
                   },
                   {
                     'icon': Icons.group,
