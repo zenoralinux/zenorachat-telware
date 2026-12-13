@@ -278,7 +278,6 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
     final display = (request['display_name'] ?? '').toString().trim();
     if (display.isNotEmpty) return display;
     final username = (request['username'] ?? '').toString().trim();
-    if (username.isNotEmpty) return '@$username';
     return 'User ${request['user_id'] ?? ''}';
   }
 
@@ -556,11 +555,6 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
           'Anyone using this link will no longer be able to join with it. Pending requests created through this link will also be cancelled.',
         ),
         actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: _creating ? null : _refreshInvites,
-            icon: const Icon(Icons.refresh),
-          ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('Cancel'),
@@ -991,6 +985,13 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
             fontWeight: FontWeight.w600,
           ),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _creating ? null : _refreshInvites,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
