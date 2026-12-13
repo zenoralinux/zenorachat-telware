@@ -52,6 +52,24 @@ void main() {
       expect(
         ZenoraRoomProfileRepository.canAddMembers(<String, dynamic>{
           'type': 'channel',
+          'is_member': 0,
+          'is_banned': 0,
+          'my_permissions': <String, dynamic>{'can_invite_users': 1},
+        }),
+        isFalse,
+      );
+      expect(
+        ZenoraRoomProfileRepository.canAddMembers(<String, dynamic>{
+          'type': 'channel',
+          'is_member': 1,
+          'is_banned': 1,
+          'my_permissions': <String, dynamic>{'can_invite_users': 1},
+        }),
+        isFalse,
+      );
+      expect(
+        ZenoraRoomProfileRepository.canAddMembers(<String, dynamic>{
+          'type': 'channel',
           'is_member': 1,
           'my_permissions': <String, dynamic>{'is_room_admin': 1},
         }),

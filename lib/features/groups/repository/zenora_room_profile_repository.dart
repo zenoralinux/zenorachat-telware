@@ -70,16 +70,19 @@ class ZenoraRoomProfileRepository {
   static bool canAddMembers(Map<String, dynamic> room) {
     final permissions = _asMap(room['my_permissions']);
     final chatPermissions = _asMap(room['chat_permissions']);
-    final canInvite = _asInt(permissions['is_super']) == 1 ||
-        _asInt(permissions['can_invite_users']) == 1;
-    if (canInvite) return true;
+    // The web policy treats only super users as membership-independent.
+    if (_asInt(permissions['is_super']) == 1) return true;
 
-    final isGroup = (room['type'] ?? '').toString() == 'group';
     final isMember = _asInt(room['is_member']) == 1;
     final isBanned = _asInt(room['is_banned']) == 1;
+    if (!isMember || isBanned) return false;
+
+    if (_asInt(permissions['can_invite_users']) == 1) return true;
+
+    final isGroup = (room['type'] ?? '').toString() == 'group';
     final memberAddEnabled =
         _asInt(chatPermissions['allow_member_add'], fallback: 1) == 1;
-    return isGroup && isMember && !isBanned && memberAddEnabled;
+    return isGroup && memberAddEnabled;
   }
 
   static Map<String, dynamic> _asMap(dynamic value) {
