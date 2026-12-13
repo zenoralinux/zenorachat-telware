@@ -1,121 +1,107 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:telware_cross_platform/features/groups/view/screens/members_screen.dart';
-import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
+import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/utils.dart';
+import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_profile_repository.dart';
-import 'dart:typed_data';
-import '../../../../core/constants/keys.dart';
-import '../../../../core/models/chat_model.dart';
-import '../../../../core/models/user_model.dart';
-import '../../../../core/providers/user_provider.dart';
-import '../../../../core/theme/dimensions.dart';
-import '../../../../core/theme/palette.dart';
-import '../../../../core/theme/sizes.dart';
-import '../../../../core/utils.dart';
-import '../../../chat/view/widget/member_tile_widget.dart';
-import '../../../chat/view_model/chats_view_model.dart';
-import '../../../stories/utils/utils_functions.dart';
-import '../../../user/view/screens/blocked_users.dart';
-import '../../../user/view/screens/invites_permissions_screen.dart';
-import '../../../user/view/screens/last_seen_privacy_screen.dart';
-import '../../../user/view/screens/phone_privacy_screen.dart';
-import '../../../user/view/screens/profile_photo_privacy_screen.dart';
-import '../../../user/view/screens/self_destruct_screen.dart';
-import '../../../user/view/widget/settings_option_widget.dart';
-import '../../../user/view/widget/settings_section.dart';
-import '../../../user/view/widget/toolbar_widget.dart';
-import '../widget/emoji_only_picker_widget.dart';
-import 'add_members_screen.dart';
-
+import 'package:telware_cross_platform/features/groups/view/screens/members_screen.dart';
 
 class EditGroup extends ConsumerStatefulWidget {
   static const String route = '/edit-chat';
+
   final ChatModel chatModel;
-  const EditGroup({super.key, required this.chatModel});
+
+  const EditGroup({
+    super.key,
+    required this.chatModel,
+  });
 
   @override
   ConsumerState<EditGroup> createState() => _EditGroupState();
 }
 
 class _EditGroupState extends ConsumerState<EditGroup> {
-  late List<Map<String, dynamic>> profileSections;
-  final GlobalKey _widgetKey = GlobalKey();
-  late FocusNode _textFieldFocusNode;
-  late FocusNode _descriptionTextFieldFocusNode;
-  final TextEditingController searchController = TextEditingController();
-  final TextEditingController descriptionController = TextEditingController();
-  bool _isEmojiKeyboardVisible = false;
-  bool _quickDeleteVisible = false;
-  Uint8List? imageBytes;
-  bool isPublic = true;
-  bool isOpen = true;
-  bool _originalAllowMessages = true;
-  bool _isProfileLoading = true;
-  bool _isSavingProfile = false;
-  String? _profileLoadError;
-  File? _pendingAvatar;
-  Map<String, dynamic>? _roomProfile;
-  final ZenoraRoomProfileRepository _roomProfileRepository =
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _descriptionController = TextEditingController();
+  final ZenoraRoomProfileRepository _repository =
       ZenoraRoomProfileRepository.instance;
-  late RenderBox renderBox;
-  late Offset offset;
 
-  String _makeIntialName(List<UserModel> members) {
-    String name = "";
-    if (ref.read(userProvider)?.screenFirstName == null) {
-      name += 'noName';
-    } else {
-      name += ref.read(userProvider)!.screenFirstName;
-    }
-    for (var user in members) {
-      name += " and ";
-      name += user.screenFirstName;
-    }
-    return name;
-  }
+  Map<String, dynamic>? _roomProfile;
+  Uint8List? _avatarBytes;
+  File? _pendingAvatar;
 
-  Future<List<UserModel?>> getUsersInfo() async {
-    final ChatModel chat = widget.chatModel;
-    final List<UserModel?> users = [];
-    for (final String userId in chat.userIds) {
-      final UserModel? user =
-          await ref.read(chatsViewModelProvider.notifier).getUser(userId);
-      users.add(user);
-    }
-    return users;
+  String _initialName = '';
+  String _initialDescription = '';
+
+  bool _isLoading = true;
+  bool _isSaving = false;
+  bool _canEditInfo = false;
+  bool _canManageRoom = false;
+  bool _isPublic = true;
+  bool _allowMessages = true;
+  bool _initialAllowMessages = true;
+  bool _updatingControllers = false;
+  bool _discardDialogOpen = false;
+  String? _loadError;
+  int _memberCount = 0;
+  bool _initialIsPublic = true;
+
+  bool get _isGroup => _roomType == 'group';
+
+  String get _roomType =>
+      (_roomProfile?['type'] ?? widget.chatModel.getChatTypeString())
+          .toString()
+          .toLowerCase();
+
+  bool get _hasUnsavedChanges {
+    if (_roomProfile == null || _isLoading) return false;
+    final profileChanged = _nameController.text.trim() != _initialName ||
+        _descriptionController.text.trim() != _initialDescription ||
+        _pendingAvatar != null;
+    final visibilityChanged =
+        _canManageRoom && _isPublic != _initialIsPublic;
+    final messagePolicyChanged =
+        _canManageRoom && _isGroup && _allowMessages != _initialAllowMessages;
+    return profileChanged || visibilityChanged || messagePolicyChanged;
   }
 
   @override
   void initState() {
     super.initState();
-    imageBytes = widget.chatModel.photoBytes;
-    searchController.text = widget.chatModel.title;
-    descriptionController.text = widget.chatModel.description ?? '';
-    _textFieldFocusNode = FocusNode();
-    _descriptionTextFieldFocusNode = FocusNode();
-    _textFieldFocusNode.addListener(() {
-      if (_textFieldFocusNode.hasFocus) {
-        setState(() {
-          _isEmojiKeyboardVisible = false;
-        });
-      }
-    });
+    _nameController.addListener(_onFormChanged);
+    _descriptionController.addListener(_onFormChanged);
     _loadRoomProfile();
   }
 
   @override
   void dispose() {
-    _textFieldFocusNode.dispose();
-    _descriptionTextFieldFocusNode.dispose();
-    searchController.dispose();
-    descriptionController.dispose();
+    _nameController.removeListener(_onFormChanged);
+    _descriptionController.removeListener(_onFormChanged);
+    _nameController.dispose();
+    _descriptionController.dispose();
     super.dispose();
+  }
+
+  void _onFormChanged() {
+    if (!mounted || _updatingControllers) return;
+    setState(() {});
+  }
+
+  void _setProfileText({
+    required String name,
+    required String description,
+  }) {
+    _updatingControllers = true;
+    _nameController.text = name;
+    _descriptionController.text = description;
+    _updatingControllers = false;
   }
 
   Future<void> _loadRoomProfile() async {
@@ -123,93 +109,109 @@ class _EditGroupState extends ConsumerState<EditGroup> {
     if (roomId <= 0) {
       if (!mounted) return;
       setState(() {
-        _isProfileLoading = false;
-        _profileLoadError = 'This room could not be identified. Return and try again.';
+        _isLoading = false;
+        _loadError = 'This room could not be identified. Return and try again.';
       });
       return;
     }
 
-    if (mounted && !_isProfileLoading) {
+    if (mounted) {
       setState(() {
-        _isProfileLoading = true;
-        _profileLoadError = null;
+        _isLoading = true;
+        _loadError = null;
       });
-    } else {
-      _profileLoadError = null;
     }
 
     try {
-      final profile =
-          await _roomProfileRepository.fetchRoomProfile(roomId: roomId);
+      final profile = await _repository.fetchRoomProfile(roomId: roomId);
       if (!mounted) return;
-      if (!ZenoraRoomProfileRepository.canManageRoom(profile)) {
+
+      // Change Info is deliberately distinct from visibility and moderation.
+      if (!ZenoraRoomProfileRepository.canEditRoomInfo(profile)) {
         showToastMessage('You do not have permission to edit this room.');
-        context.pop();
+        context.pop(false);
         return;
       }
 
-      final chatPermissions =
-          profile['chat_permissions'] is Map
-              ? Map<String, dynamic>.from(profile['chat_permissions'] as Map)
-              : <String, dynamic>{};
+      final chatPermissions = profile['chat_permissions'] is Map
+          ? Map<String, dynamic>.from(profile['chat_permissions'] as Map)
+          : <String, dynamic>{};
       final avatarPath = (profile['avatar_path'] ?? '').toString();
-      Uint8List? remoteAvatar;
+      Uint8List? avatar;
       if (avatarPath.isNotEmpty) {
         try {
-          remoteAvatar =
-              await ZenoraApiClient.instance.downloadAvatarBytes(avatarPath);
+          avatar = await ZenoraApiClient.instance.downloadAvatarBytes(
+            avatarPath,
+          );
         } catch (error) {
-          debugPrint('[Zenora room profile] avatar preload failed: $error');
+          debugPrint('[Zenora room editor] avatar preload failed: $error');
         }
       }
       if (!mounted) return;
+
+      final name = (profile['name'] ?? widget.chatModel.title).toString();
+      final description =
+          (profile['bio'] ?? widget.chatModel.description ?? '').toString();
+      final visibility =
+          (profile['visibility'] ?? 'public').toString().toLowerCase();
+      final allowMessages =
+          _asInt(chatPermissions['allow_messages'], fallback: 1) == 1;
+
+      _setProfileText(name: name, description: description);
       setState(() {
         _roomProfile = profile;
-        searchController.text =
-            (profile['name'] ?? widget.chatModel.title).toString();
-        descriptionController.text =
-            (profile['bio'] ?? widget.chatModel.description ?? '').toString();
-        isPublic = (profile['visibility'] ?? 'public').toString() != 'private';
-        _originalAllowMessages =
-            (int.tryParse((chatPermissions['allow_messages'] ?? 1).toString()) ??
-                    1) ==
-                1;
-        isOpen = _originalAllowMessages;
-        imageBytes = remoteAvatar ?? widget.chatModel.photoBytes;
-        _profileLoadError = null;
-        _isProfileLoading = false;
+        _canEditInfo = ZenoraRoomProfileRepository.canEditRoomInfo(profile);
+        _canManageRoom = ZenoraRoomProfileRepository.canManageRoom(profile);
+        _initialName = name.trim();
+        _initialDescription = description.trim();
+        _isPublic = visibility != 'private';
+        _initialIsPublic = _isPublic;
+        _allowMessages = allowMessages;
+        _initialAllowMessages = allowMessages;
+        _memberCount = ZenoraRoomProfileRepository.memberCount(profile);
+        _avatarBytes = avatar ?? widget.chatModel.photoBytes;
+        _pendingAvatar = null;
+        _isLoading = false;
+        _loadError = null;
       });
     } catch (error) {
-      debugPrint('[Zenora room profile] initial load failed: $error');
+      debugPrint('[Zenora room editor] profile load failed: $error');
       if (!mounted) return;
 
-      final isAccessDenied = error is ZenoraApiException &&
+      final denied = error is ZenoraApiException &&
           (error.statusCode == 403 ||
               error.message == 'FORBIDDEN' ||
               error.message == 'ROOM_NOT_FOUND');
-      if (isAccessDenied) {
+      if (denied) {
         showToastMessage('You do not have permission to edit this room.');
-        context.pop();
+        context.pop(false);
         return;
       }
 
       setState(() {
-        _isProfileLoading = false;
-        _profileLoadError =
+        _isLoading = false;
+        _loadError =
             'Could not load this room. Check your connection and try again.';
       });
     }
   }
 
-  String _roomSaveErrorMessage(Object error) {
-    final code = error is ZenoraApiException ? error.message : error.toString();
+  int _asInt(dynamic value, {int fallback = 0}) {
+    if (value == true) return 1;
+    if (value == false || value == null) return fallback;
+    return int.tryParse(value.toString()) ?? fallback;
+  }
+
+  String _saveErrorMessage(Object error) {
+    final code =
+        error is ZenoraApiException ? error.message : error.toString();
     switch (code) {
       case 'PUBLIC_USERNAME_REQUIRED':
         return 'Set a public username for this room on ZenoraChat Web before making it public.';
       case 'CHAT_ID_TAKEN':
         return 'This public username is already in use.';
       case 'FORBIDDEN':
-        return 'You no longer have permission to edit this room.';
+        return 'Your permission to make this change has been revoked.';
       case 'NAME_REQUIRED':
       case 'ROOM_ID_AND_NAME_REQUIRED':
         return 'Enter a room name.';
@@ -218,428 +220,573 @@ class _EditGroupState extends ConsumerState<EditGroup> {
     }
   }
 
-  Future<void> _saveRoomProfile() async {
-    if (_isProfileLoading || _isSavingProfile || _roomProfile == null) return;
+  Future<void> _saveProfile() async {
+    if (_isLoading || _isSaving || _roomProfile == null) return;
+
     final roomId = int.tryParse(widget.chatModel.id ?? '') ?? 0;
-    final name = searchController.text.trim();
+    final name = _nameController.text.trim();
+    final description = _descriptionController.text.trim();
     if (name.isEmpty) {
-      showToastMessage('Room name cannot be empty.');
+      _showMessage('Room name cannot be empty.');
       return;
     }
 
-    final currentProfile = _roomProfile!;
+    final profile = _roomProfile!;
     final currentVisibility =
-        (currentProfile['visibility'] ?? 'public').toString();
-    final nextVisibility = isPublic ? 'public' : 'private';
-    final currentChatId = (currentProfile['chat_id'] ?? '').toString();
-    final roomType = widget.chatModel.getChatTypeString();
+        (profile['visibility'] ?? 'public').toString().toLowerCase();
+    final nextVisibility = _isPublic ? 'public' : 'private';
+    final chatId = (profile['chat_id'] ?? '').toString().trim();
+    final profileChanged = name != _initialName ||
+        description != _initialDescription ||
+        _pendingAvatar != null;
+    final visibilityChanged =
+        _canManageRoom && nextVisibility != currentVisibility;
+    final messagePolicyChanged =
+        _canManageRoom && _isGroup &&
+        _allowMessages != _initialAllowMessages;
 
-    // The existing screen has no public-username editor. Do not send an
-    // impossible private -> public transition; the web API requires a unique
-    // public username and remains the final authority.
-    if (currentVisibility == 'private' &&
-        nextVisibility == 'public' &&
-        currentChatId.trim().isEmpty) {
-      showToastMessage(
+    if (!profileChanged && !visibilityChanged && !messagePolicyChanged) {
+      return;
+    }
+
+    // Private profiles intentionally do not disclose the public username.
+    // Stage 2 adds its own username editor; do not send an incomplete
+    // private -> public transition from this profile page.
+    if (visibilityChanged && nextVisibility == 'public' && chatId.isEmpty) {
+      _showMessage(
         'Set a public username for this room on ZenoraChat Web first.',
       );
       return;
     }
 
-    if (roomType != 'group' && isOpen != _originalAllowMessages) {
-      showToastMessage(
-        'The message policy control is available for groups only.',
+    if (messagePolicyChanged &&
+        !ZenoraRoomProfileRepository.canEditGroupPermissions(profile)) {
+      _showMessage(
+        'Only a group owner or main site administrator can change this setting.',
       );
       return;
     }
 
-    setState(() => _isSavingProfile = true);
-    try {
-      // Keep bio and public identity from the authoritative profile because
-      // this Telware screen does not currently expose editors for those fields.
-      final hasAvatarChange = _pendingAvatar != null;
-      await _roomProfileRepository.updateRoomProfile(
-        roomId: roomId,
-        name: name,
-        chatId: currentChatId,
-        bio: (currentProfile['bio'] ?? '').toString(),
-        avatar: _pendingAvatar,
-      );
-      if (hasAvatarChange) ZenoraApiClient.invalidateAvatarCache();
-      // The upload is now committed. Keep the local preview but do not upload
-      // the same file a second time if a later independent setting fails.
-      _pendingAvatar = null;
+    setState(() => _isSaving = true);
+    var aWriteSucceeded = false;
 
-      if (nextVisibility != currentVisibility) {
-        await _roomProfileRepository.updateVisibility(
+    try {
+      if (profileChanged) {
+        final avatarChanged = _pendingAvatar != null;
+        await _repository.updateRoomProfile(
+          roomId: roomId,
+          name: name,
+          chatId: chatId,
+          bio: description,
+          avatar: _pendingAvatar,
+        );
+        aWriteSucceeded = true;
+        if (avatarChanged) {
+          ZenoraApiClient.invalidateAvatarCache();
+          _pendingAvatar = null;
+        }
+      }
+
+      if (visibilityChanged) {
+        await _repository.updateVisibility(
           roomId: roomId,
           visibility: nextVisibility,
-          chatId: currentChatId,
+          chatId: chatId,
         );
+        aWriteSucceeded = true;
       }
 
-      if (roomType == 'group' && isOpen != _originalAllowMessages) {
-        await _roomProfileRepository.updateGroupPermissions(
+      if (messagePolicyChanged) {
+        await _repository.updateGroupPermissions(
           roomId: roomId,
-          permissions: <String, int>{'allow_messages': isOpen ? 1 : 0},
+          permissions: <String, int>{
+            'allow_messages': _allowMessages ? 1 : 0,
+          },
         );
+        aWriteSucceeded = true;
       }
 
-      _pendingAvatar = null;
-      final latest =
-          await _roomProfileRepository.fetchRoomProfile(roomId: roomId);
-      final latestAvatar = (latest['avatar_path'] ?? '').toString();
-      Uint8List? latestBytes;
-      if (latestAvatar.isNotEmpty) {
-        latestBytes =
-            await ZenoraApiClient.instance.downloadAvatarBytes(latestAvatar);
+      final latestProfile = await _repository.fetchRoomProfile(
+        roomId: roomId,
+      );
+      if (!mounted) return;
+
+      final latestName = (latestProfile['name'] ?? name).toString();
+      final latestDescription =
+          (latestProfile['bio'] ?? description).toString();
+      final latestAvatarPath =
+          (latestProfile['avatar_path'] ?? '').toString();
+      Uint8List? latestAvatar;
+      if (latestAvatarPath.isNotEmpty) {
+        try {
+          latestAvatar = await ZenoraApiClient.instance.downloadAvatarBytes(
+            latestAvatarPath,
+          );
+        } catch (error) {
+          debugPrint('[Zenora room editor] refreshed avatar load failed: $error');
+        }
       }
       if (!mounted) return;
+
+      _setProfileText(
+        name: latestName,
+        description: latestDescription,
+      );
       setState(() {
-        _roomProfile = latest;
-        imageBytes = latestBytes;
-        _originalAllowMessages = isOpen;
-        _isProfileLoading = false;
+        _roomProfile = latestProfile;
+        _initialName = latestName.trim();
+        _initialDescription = latestDescription.trim();
+        _initialIsPublic =
+            (latestProfile['visibility'] ?? 'public').toString() != 'private';
+        _isPublic = _initialIsPublic;
+        final permissions = latestProfile['chat_permissions'] is Map
+            ? Map<String, dynamic>.from(
+                latestProfile['chat_permissions'] as Map,
+              )
+            : <String, dynamic>{};
+        _initialAllowMessages =
+            _asInt(permissions['allow_messages'], fallback: 1) == 1;
+        _allowMessages = _initialAllowMessages;
+        _memberCount = ZenoraRoomProfileRepository.memberCount(latestProfile);
+        _avatarBytes = latestAvatar ?? _avatarBytes;
+        _pendingAvatar = null;
       });
-      await ref.read(chattingControllerProvider).getUserChats();
+
+      try {
+        await ref.read(chattingControllerProvider).getUserChats();
+      } catch (error) {
+        debugPrint('[Zenora room editor] local chat list refresh failed: $error');
+      }
       if (mounted) context.pop(true);
     } catch (error) {
-      debugPrint('[Zenora room profile] save failed: $error');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_roomSaveErrorMessage(error))),
-        );
+      debugPrint('[Zenora room editor] save failed: $error');
+      if (!mounted) return;
+
+      if (aWriteSucceeded) {
+        // One of several independent existing Web endpoints may have
+        // committed before a later request failed. Reload the server snapshot
+        // so the next Save cannot unknowingly replay stale values.
+        await _loadRoomProfile();
       }
+      if (mounted) _showMessage(_saveErrorMessage(error));
     } finally {
-      if (mounted) setState(() => _isSavingProfile = false);
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
-  Future<File?> pickImageFromGallery() async {
-    final ImagePicker picker = ImagePicker();
-    final XFile? pickedImage =
-        await picker.pickImage(source: ImageSource.gallery);
+  Future<void> _pickRoomPhoto() async {
+    if (!_canEditInfo || _isSaving) return;
+    try {
+      final image = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 90,
+        maxWidth: 1600,
+      );
+      if (image == null || !mounted) return;
 
-    if (pickedImage != null) {
-      return File(pickedImage.path);
-    } else {
-      debugPrint("No image selected.");
-      return null;
+      final file = File(image.path);
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _pendingAvatar = file;
+        _avatarBytes = bytes;
+      });
+    } catch (error) {
+      debugPrint('[Zenora room editor] photo selection failed: $error');
+      if (mounted) _showMessage('Could not read the selected room photo.');
     }
   }
 
-  void _updateDependencies(UserModel? user) {
-    profileSections = [
-      {
-        "title": "",
-        "options": [
-          {
-            "icon": FontAwesomeIcons.heart,
-            "text": 'Reactions',
-            "trailing": "All",
-            "routes": SelfDestructScreen.route
-          },
-          {
-            "icon": FontAwesomeIcons.key,
-            "text": 'Permissions',
-            "trailing": "13/13",
-            "routes": SelfDestructScreen.route
-          },
-          {
-            "icon": FontAwesomeIcons.link,
-            "text": 'Invite Links',
-            "trailing": "1",
-            "routes": SelfDestructScreen.route
-          },
-          {
-            "icon": Icons.group,
-            "text": 'Members',
-            "trailing": "3",
-            "routes": MembersScreen.route,
-            "extra": widget.chatModel,
-          },
-        ],
-        "trailing": ""
-      },
-    ];
+  void _toggleVisibility(bool value) {
+    if (value &&
+        ((_roomProfile?['chat_id'] ?? '').toString().trim().isEmpty)) {
+      _showMessage(
+        'Set a public username for this room on ZenoraChat Web before making it public.',
+      );
+      return;
+    }
+    setState(() => _isPublic = value);
   }
 
-
-  @override
-  Widget build(BuildContext context) {
-    final user = ref.watch(userProvider);
-    _updateDependencies(user);
-
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Palette.secondary,
-        title: const Text(
-          'Edit',
-          style: TextStyle(
-            color: Palette.primaryText,
-            fontSize: Sizes.primaryText,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
+  Future<void> _confirmDiscard() async {
+    if (_discardDialogOpen || _isSaving || !_hasUnsavedChanges) return;
+    _discardDialogOpen = true;
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Discard changes?'),
+        content: const Text('Your unsaved room changes will be lost.'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.check),
-            onPressed: _isProfileLoading ||
-                    _isSavingProfile ||
-                    _roomProfile == null
-                ? null
-                : _saveRoomProfile,
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Keep editing'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Discard'),
           ),
         ],
       ),
-      body: _isProfileLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _profileLoadError != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.cloud_off_outlined,
-                          color: Palette.accentText,
-                          size: 32,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          _profileLoadError!,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: Palette.primaryText),
-                        ),
-                        const SizedBox(height: 12),
-                        TextButton.icon(
-                          onPressed: _loadRoomProfile,
-                          icon: const Icon(Icons.refresh),
-                          label: const Text('Try Again'),
-                        ),
-                      ],
+    );
+    _discardDialogOpen = false;
+    if (discard == true && mounted) context.pop(false);
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Widget _sectionCaption(String title) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          title.toUpperCase(),
+          style: const TextStyle(
+            color: Palette.accentText,
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            letterSpacing: 0.35,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _managementRow({
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    String? value,
+    Widget? trailing,
+    VoidCallback? onTap,
+    bool showDivider = true,
+  }) {
+    return Material(
+      color: Palette.secondary,
+      child: Column(
+        children: [
+          ListTile(
+            minVerticalPadding: 8,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+            leading: Icon(icon, size: 23, color: Palette.accentText),
+            title: Text(
+              title,
+              style: const TextStyle(
+                color: Palette.primaryText,
+                fontSize: 16,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+            subtitle: subtitle == null
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      subtitle,
+                      style: const TextStyle(
+                        color: Palette.accentText,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
-                )
-              : SingleChildScrollView(
-        child: Column(
-          children: [
-            Container(
-              color: Palette.secondary,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 15,
-                  vertical: 15,
+            trailing: trailing ??
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (value != null)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: Text(
+                          value,
+                          style: const TextStyle(
+                            color: Palette.accentText,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                    if (onTap != null)
+                      const Icon(
+                        Icons.chevron_right,
+                        color: Palette.accentText,
+                      ),
+                  ],
                 ),
-                child: Row(
+            onTap: _isSaving ? null : onTap,
+          ),
+          if (showDivider)
+            const Padding(
+              padding: EdgeInsetsDirectional.only(start: 56),
+              child: Divider(height: 1, thickness: 0.5, color: Palette.trinary),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _profileHeader() {
+    final title = _isGroup ? 'Group name' : 'Channel name';
+    return Container(
+      color: Palette.secondary,
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
+      child: Column(
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              GestureDetector(
+                onTap: _pickRoomPhoto,
+                child: Stack(
+                  clipBehavior: Clip.none,
                   children: [
                     CircleAvatar(
-                      radius: 20,
-                      backgroundImage:
-                          imageBytes != null ? MemoryImage(imageBytes!) : null,
-                      backgroundColor: imageBytes == null
-                          ? getRandomColor(widget.chatModel.title)
+                      radius: 34,
+                      backgroundColor: _avatarBytes == null
+                          ? getRandomColor(_nameController.text)
                           : null,
-                      child: imageBytes == null
+                      backgroundImage: _avatarBytes == null
+                          ? null
+                          : MemoryImage(_avatarBytes!),
+                      child: _avatarBytes == null
                           ? Text(
-                              getInitials(widget.chatModel.title),
+                              getInitials(_nameController.text),
                               style: const TextStyle(
-                                fontWeight: FontWeight.w500,
                                 color: Palette.primaryText,
+                                fontSize: 20,
+                                fontWeight: FontWeight.w600,
                               ),
                             )
                           : null,
                     ),
-                    const SizedBox(width: 15),
-                    Expanded(
-                      child: Column(
-                        children: [
-                          TextField(
-                            focusNode: _textFieldFocusNode,
-                            controller: searchController,
-                            decoration: InputDecoration(
-                              border: InputBorder.none, // No border
-                              enabledBorder: InputBorder
-                                  .none, // No border when not focused
-                              focusedBorder:
-                                  InputBorder.none, // No border when focused
-                              hintStyle: const TextStyle(color: Colors.white54),
-                              contentPadding: const EdgeInsets.symmetric(
-                                  vertical: 8.0, horizontal: 10.0),
-                              suffixIcon: IconButton(
-                                icon: Icon(
-                                  _isEmojiKeyboardVisible == true
-                                      ? Icons.keyboard
-                                      : Icons.emoji_emotions_outlined,
-                                  color: Palette.accentText,
-                                ),
-                                onPressed: () {
-                                  setState(() {
-                                    _isEmojiKeyboardVisible =
-                                        !_isEmojiKeyboardVisible;
-                                    if (_isEmojiKeyboardVisible) {
-                                      FocusScope.of(context).unfocus();
-                                      if (_isEmojiKeyboardVisible) {
-                                        FocusScope.of(context)
-                                            .unfocus(); // Hide system keyboard
-                                      }
-                                    }
-                                  });
-                                },
-                              ),
-                            ),
-                          ),
-                          Container(
-                            width: double.infinity,
-                            height: 2,
-                            color: Palette.primary,
-                          ),
-                        ],
+                    PositionedDirectional(
+                      end: -2,
+                      bottom: -2,
+                      child: CircleAvatar(
+                        radius: 14,
+                        backgroundColor: Palette.primary,
+                        child: const Icon(
+                          Icons.camera_alt,
+                          size: 15,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
-            SettingsOptionWidget(
-              onTap: () async {
-                File? file = await pickImageFromGallery();
-                if (file != null) {
-                  try {
-                    final localImageBytes = await file.readAsBytes();
-                    if (!mounted) return;
-                    setState(() {
-                      _pendingAvatar = file;
-                      imageBytes = localImageBytes;
-                    });
-                  } catch (error) {
-                    debugPrint('[Zenora room profile] selected avatar read failed: $error');
-                    if (mounted) {
-                      showToastMessage('Could not read the selected room photo.');
-                    }
-                  }
-                }
-              },
-              key: ValueKey(
-                  "set-profile-photo${WidgetKeys.settingsOptionSuffix.value}"),
-              icon: Icons.camera_alt_outlined,
-              iconColor: Palette.primary,
-              text: "Set Profile Photo",
-              color: Palette.primary,
-              showDivider: true,
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 15),
-              child: Container(
-                color: Palette.secondary,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 15,
-                    vertical: 15,
+              const SizedBox(width: 17),
+              Expanded(
+                child: TextField(
+                  controller: _nameController,
+                  enabled: !_isSaving,
+                  maxLength: 128,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: const TextStyle(
+                    color: Palette.primaryText,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w500,
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(
-                            Icons.group,
-                            color: Palette.accentText,
-                          ),
-                          SizedBox(width: 15),
-                          Text(
-                            'Group Type',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w400,
-                            ),
-                          )
-                        ],
+                  decoration: InputDecoration(
+                    hintText: title,
+                    hintStyle: const TextStyle(color: Palette.accentText),
+                    counterText: '',
+                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                    enabledBorder: const UnderlineInputBorder(
+                      borderSide: BorderSide(color: Palette.primary),
+                    ),
+                    focusedBorder: const UnderlineInputBorder(
+                      borderSide: BorderSide(
+                        color: Palette.primary,
+                        width: 2,
                       ),
-                      GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            isPublic = !isPublic;
-                            print(isPublic ? 'Public' : 'Private');
-                          });
-                        },
-                        child: Text(
-                          isPublic == true ? 'Public' : 'Private',
-                          style: const TextStyle(
-                            color: Palette.primary,
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _descriptionController,
+            enabled: !_isSaving,
+            minLines: 2,
+            maxLines: 5,
+            maxLength: 255,
+            textCapitalization: TextCapitalization.sentences,
+            style: const TextStyle(
+              color: Palette.primaryText,
+              fontSize: 15,
+              height: 1.35,
             ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 15),
-              child: Container(
-                color: Palette.secondary,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 15,
-                    vertical: 15,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(
-                            Icons.key,
-                            color: Palette.accentText,
-                          ),
-                          SizedBox(width: 15),
-                          Text(
-                            'Who can Post',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w400,
-                            ),
-                          )
-                        ],
-                      ),
-                      GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            isOpen = !isOpen;
-                          });
-                        },
-                        child: Text(
-                          isOpen == true ? 'Anyone' : 'Admins',
-                          style: const TextStyle(
-                            color: Palette.primary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+            decoration: const InputDecoration(
+              hintText: 'Description',
+              hintStyle: TextStyle(color: Palette.accentText),
+              counterStyle: TextStyle(
+                color: Palette.accentText,
+                fontSize: 11,
+              ),
+              isDense: true,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+            ),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: _isSaving ? null : _pickRoomPhoto,
+              icon: const Icon(Icons.photo_camera_outlined, size: 18),
+              label: const Text('Set profile photo'),
+              style: TextButton.styleFrom(
+                foregroundColor: Palette.primary,
+                padding: EdgeInsets.zero,
               ),
             ),
-            ...List.generate(profileSections.length, (index) {
-              final section = profileSections[index];
-              final title = section["title"] ?? "";
-              final options = section["options"];
-              final trailing = section["trailing"] ?? "";
-              return Column(
-                children: [
-                  SettingsSection(
-                    title: title,
-                    settingsOptions: options,
-                    trailing: trailing,
-                  ),
-                  const SizedBox(height: Dimensions.sectionGaps),
-                ],
-              );
-            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildContent() {
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 28),
+      children: [
+        _profileHeader(),
+        if (_canManageRoom) ...[
+          _sectionCaption('Group Settings'),
+          _managementRow(
+            icon: Icons.public,
+            title: 'Group Type',
+            subtitle: _isPublic
+                ? 'Anyone can find this ' + (_isGroup ? 'group' : 'channel')
+                : 'Private ' + (_isGroup ? 'group' : 'channel'),
+            trailing: Switch.adaptive(
+              value: _isPublic,
+              activeColor: Palette.primary,
+              onChanged: _isSaving ? null : _toggleVisibility,
+            ),
+            onTap: () => _toggleVisibility(!_isPublic),
+            showDivider: _isGroup,
+          ),
+          if (_isGroup)
+            _managementRow(
+              icon: Icons.key_outlined,
+              title: 'Who can post',
+              subtitle: _allowMessages ? 'All members' : 'Admins only',
+              trailing: Switch.adaptive(
+                value: _allowMessages,
+                activeColor: Palette.primary,
+                onChanged: _isSaving
+                    ? null
+                    : (value) => setState(() => _allowMessages = value),
+              ),
+              onTap: () => setState(() => _allowMessages = !_allowMessages),
+              showDivider: false,
+            ),
+        ],
+        _sectionCaption('Members'),
+        _managementRow(
+          icon: Icons.group_outlined,
+          title: _isGroup ? 'Members' : 'Subscribers',
+          subtitle: 'View and manage the people in this conversation',
+          value: _memberCount.toString(),
+          onTap: () => context.push(
+            MembersScreen.route,
+            extra: widget.chatModel,
+          ),
+          showDivider: false,
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = _isGroup ? 'Edit Group' : 'Edit Channel';
+    return PopScope<Object?>(
+      canPop: !_hasUnsavedChanges && !_isSaving,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && !_isSaving) {
+          _confirmDiscard();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: Palette.background,
+        appBar: AppBar(
+          backgroundColor: Palette.secondary,
+          elevation: 0,
+          title: Text(
+            title,
+            style: const TextStyle(
+              color: Palette.primaryText,
+              fontSize: 20,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          actions: [
+            if (_hasUnsavedChanges)
+              TextButton(
+                onPressed: _isSaving ? null : _saveProfile,
+                style: TextButton.styleFrom(
+                  foregroundColor: Palette.primary,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                ),
+                child: _isSaving
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text(
+                        'Save',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+              ),
           ],
         ),
+        body: _isLoading
+            ? const Center(
+                child: CircularProgressIndicator(color: Palette.primary),
+              )
+            : _loadError != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.cloud_off_outlined,
+                            color: Palette.accentText,
+                            size: 36,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            _loadError!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Palette.primaryText,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextButton.icon(
+                            onPressed: _loadRoomProfile,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Try Again'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : _buildContent(),
       ),
     );
   }
