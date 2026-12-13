@@ -41,6 +41,7 @@ on:
       - feat/zenora-room-profile-management-api-20261213
       - fix/zenora-room-management-editor-navigation-20261213
       - feat/zenora-telegram-room-management-stage0-1-20261213
+      - feat/zenora-telegram-room-type-stage2-20261213
   pull_request:
     branches:
       - develop
@@ -104,6 +105,8 @@ jobs:
           lib/features/groups/repository/zenora_room_profile_repository.dart
           test/features/groups/zenora_room_profile_repository_test.dart
           lib/features/groups/view/screens/edit_group.dart
+          lib/features/groups/view/screens/room_type_screen.dart
+          lib/features/groups/view/screens/room_invite_links_screen.dart
           lib/features/chat/view/screens/chat_info_screen.dart
           lib/features/groups/repository/zenora_room_contacts_repository.dart
           lib/features/groups/view/screens/group_creation_details.dart
