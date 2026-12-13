@@ -54,6 +54,7 @@ on:
       - fix/zenora-private-username-add-users-telegram-ui-20261212
       - feat/zenora-room-management-telegram-ui-api-20261213
       - fix/zenora-edit-room-navigation-atomic-save-20261213
+      - feat/zenora-telegram-group-settings-members-invites-20261213
   workflow_dispatch:
 
 permissions:
@@ -223,6 +224,18 @@ jobs:
           grep -Fq 'room_username_check.php' lib/features/groups/repository/zenora_room_management_repository.dart
           grep -Fq 'room_invites.php' lib/features/groups/repository/zenora_room_management_repository.dart
           grep -Fq 'remove_avatar' lib/features/groups/repository/zenora_room_management_repository.dart
+          grep -Fq 'Routes.inviteLinksScreen' lib/core/routes/routes.dart
+          grep -Fq 'class InviteLinksScreen' lib/features/groups/view/screens/invite_links_screen.dart
+          grep -Fq 'fetchInviteLinks' lib/features/groups/view/screens/invite_links_screen.dart
+          grep -Fq 'createInviteLink' lib/features/groups/view/screens/invite_links_screen.dart
+          grep -Fq 'revokeInviteLink' lib/features/groups/view/screens/invite_links_screen.dart
+          grep -Fq 'Share.share' lib/features/groups/view/screens/invite_links_screen.dart
+          grep -Fq 'fetchRoomMembersPage' lib/features/groups/view/screens/members_screen.dart
+          grep -Fq 'authenticatedImage: avatar.isNotEmpty' lib/features/groups/view/screens/members_screen.dart
+          ! grep -Fq 'chat.userIds' lib/features/groups/view/screens/members_screen.dart
+          grep -Fq 'RadioListTile<bool>' lib/features/groups/view/screens/edit_group.dart
+          grep -Fq 'Manage Invite Links' lib/features/groups/view/screens/edit_group.dart
+          grep -Fq 'share_plus:' pubspec.yaml
           ! grep -Fq '/chats/privacy/' lib/features/groups/view/screens/edit_group.dart
           ! grep -Fq '/chats/picture/' lib/features/groups/view/screens/edit_group.dart
           echo "Room profile, photo, privacy, username and invite links use the Zenora PHP session/CSRF API."
@@ -248,6 +261,9 @@ jobs:
 
       - name: Test group and channel edit navigation
         run: flutter test test/features/groups/edit_room_navigation_test.dart
+
+      - name: Test Telegram room management routes
+        run: flutter test test/features/groups/telegram_room_management_contract_test.dart
 
       - name: Cache Android Gradle downloads and dependencies
         uses: actions/cache@v4
