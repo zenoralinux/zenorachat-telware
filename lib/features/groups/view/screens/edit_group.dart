@@ -12,6 +12,8 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_profile_repository.dart';
+import 'package:telware_cross_platform/features/groups/repository/zenora_room_activity_repository.dart';
+import 'package:telware_cross_platform/features/groups/repository/zenora_room_members_repository.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/members_screen.dart';
 
 class EditGroup extends ConsumerStatefulWidget {
@@ -45,6 +47,9 @@ class _EditGroupState extends ConsumerState<EditGroup> {
   bool _isSaving = false;
   bool _canEditInfo = false;
   bool _canManageRoom = false;
+  bool _canManageAdmins = false;
+  bool _canViewRecentActions = false;
+  bool _canViewMembers = false;
   bool _roomTypeWasUpdated = false;
   bool _updatingControllers = false;
   bool _discardDialogOpen = false;
@@ -125,9 +130,11 @@ class _EditGroupState extends ConsumerState<EditGroup> {
       final profile = await _repository.fetchRoomProfile(roomId: roomId);
       if (!mounted) return;
 
-      // Change Info is deliberately distinct from visibility and moderation.
-      if (!ZenoraRoomProfileRepository.canEditRoomInfo(profile)) {
-        showToastMessage('You do not have permission to edit this room.');
+      // This is the management home, not only the profile editor. A user
+      // with Manage Admins or Recent Actions may enter without Change Info;
+      // each section and mutation is still gated by its own server permission.
+      if (!ZenoraRoomProfileRepository.canOpenManagementHome(profile)) {
+        showToastMessage('You do not have permission to manage this room.');
         context.pop(false);
         return;
       }
@@ -153,6 +160,10 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         _roomProfile = profile;
         _canEditInfo = ZenoraRoomProfileRepository.canEditRoomInfo(profile);
         _canManageRoom = ZenoraRoomProfileRepository.canManageRoom(profile);
+        _canManageAdmins = ZenoraRoomProfileRepository.canManageAdmins(profile);
+        _canViewRecentActions =
+            ZenoraRoomActivityRepository.canViewRecentActions(profile);
+        _canViewMembers = ZenoraRoomMembersRepository.canViewMembers(profile);
         _initialName = name.trim();
         _initialDescription = description.trim();
         _memberCount = ZenoraRoomProfileRepository.memberCount(profile);
@@ -354,10 +365,19 @@ class _EditGroupState extends ConsumerState<EditGroup> {
     try {
       final profile = await _repository.fetchRoomProfile(roomId: roomId);
       if (!mounted) return;
+      if (!ZenoraRoomProfileRepository.canOpenManagementHome(profile)) {
+        showToastMessage('Your room-management permissions have changed.');
+        if (mounted) context.pop(false);
+        return;
+      }
       setState(() {
         _roomProfile = profile;
         _canEditInfo = ZenoraRoomProfileRepository.canEditRoomInfo(profile);
         _canManageRoom = ZenoraRoomProfileRepository.canManageRoom(profile);
+        _canManageAdmins = ZenoraRoomProfileRepository.canManageAdmins(profile);
+        _canViewRecentActions =
+            ZenoraRoomActivityRepository.canViewRecentActions(profile);
+        _canViewMembers = ZenoraRoomMembersRepository.canViewMembers(profile);
         _memberCount = ZenoraRoomProfileRepository.memberCount(profile);
       });
     } catch (error) {
@@ -378,6 +398,23 @@ class _EditGroupState extends ConsumerState<EditGroup> {
     );
     if (updated != true || !mounted) return;
     await _refreshRoomTypeSnapshot();
+  }
+
+  Future<void> _openAdministrators() async {
+    if (!_canManageAdmins || _isSaving) return;
+    await context.push<bool>(
+      Routes.roomAdminsScreen,
+      extra: widget.chatModel,
+    );
+    if (mounted) await _refreshRoomTypeSnapshot();
+  }
+
+  Future<void> _openRecentActions() async {
+    if (!_canViewRecentActions || _isSaving) return;
+    await context.push<void>(
+      Routes.roomRecentActionsScreen,
+      extra: widget.chatModel,
+    );
   }
 
   Future<void> _confirmDiscard() async {
@@ -513,7 +550,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               GestureDetector(
-                onTap: _pickRoomPhoto,
+                onTap: _canEditInfo ? _pickRoomPhoto : null,
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -536,19 +573,20 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                             )
                           : null,
                     ),
-                    PositionedDirectional(
-                      end: -2,
-                      bottom: -2,
-                      child: CircleAvatar(
-                        radius: 14,
-                        backgroundColor: Palette.primary,
-                        child: const Icon(
-                          Icons.camera_alt,
-                          size: 15,
-                          color: Colors.white,
+                    if (_canEditInfo)
+                      PositionedDirectional(
+                        end: -2,
+                        bottom: -2,
+                        child: CircleAvatar(
+                          radius: 14,
+                          backgroundColor: Palette.primary,
+                          child: const Icon(
+                            Icons.camera_alt,
+                            size: 15,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -556,7 +594,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
               Expanded(
                 child: TextField(
                   controller: _nameController,
-                  enabled: !_isSaving,
+                  enabled: !_isSaving && _canEditInfo,
                   maxLength: 128,
                   textCapitalization: TextCapitalization.sentences,
                   style: const TextStyle(
@@ -586,7 +624,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
           const SizedBox(height: 16),
           TextField(
             controller: _descriptionController,
-            enabled: !_isSaving,
+            enabled: !_isSaving && _canEditInfo,
             minLines: 2,
             maxLines: 5,
             maxLength: 255,
@@ -609,18 +647,19 @@ class _EditGroupState extends ConsumerState<EditGroup> {
               focusedBorder: InputBorder.none,
             ),
           ),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: _isSaving ? null : _pickRoomPhoto,
-              icon: const Icon(Icons.photo_camera_outlined, size: 18),
-              label: const Text('Set profile photo'),
-              style: TextButton.styleFrom(
-                foregroundColor: Palette.primary,
-                padding: EdgeInsets.zero,
+          if (_canEditInfo)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: _isSaving ? null : _pickRoomPhoto,
+                icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                label: const Text('Set profile photo'),
+                style: TextButton.styleFrom(
+                  foregroundColor: Palette.primary,
+                  padding: EdgeInsets.zero,
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -652,25 +691,48 @@ class _EditGroupState extends ConsumerState<EditGroup> {
               showDivider: false,
             ),
         ],
-        _sectionCaption('Members'),
-        _managementRow(
-          icon: Icons.group_outlined,
-          title: _isGroup ? 'Members' : 'Subscribers',
-          subtitle: 'View and manage the people in this conversation',
-          value: _memberCount.toString(),
-          onTap: () => context.push(
-            MembersScreen.route,
-            extra: widget.chatModel,
+        if (_canViewMembers) ...[
+          _sectionCaption('Members'),
+          _managementRow(
+            icon: Icons.group_outlined,
+            title: _isGroup ? 'Members' : 'Subscribers',
+            subtitle: 'View and manage the people in this conversation',
+            value: _memberCount.toString(),
+            onTap: () => context.push(
+              MembersScreen.route,
+              extra: widget.chatModel,
+            ),
+            showDivider: false,
           ),
-          showDivider: false,
-        ),
+        ],
+        if (_canManageAdmins || _canViewRecentActions) ...[
+          _sectionCaption('Administration'),
+          if (_canManageAdmins)
+            _managementRow(
+              icon: Icons.admin_panel_settings_outlined,
+              title: 'Administrators',
+              subtitle: 'Manage administrators and their privileges',
+              onTap: _openAdministrators,
+              showDivider: _canViewRecentActions,
+            ),
+          if (_canViewRecentActions)
+            _managementRow(
+              icon: Icons.history_rounded,
+              title: 'Recent Actions',
+              subtitle: 'Review administrator activity from the last 48 hours',
+              onTap: _openRecentActions,
+              showDivider: false,
+            ),
+        ],
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final title = _isGroup ? 'Edit Group' : 'Edit Channel';
+    final title = _canEditInfo
+        ? (_isGroup ? 'Edit Group' : 'Edit Channel')
+        : (_isGroup ? 'Manage Group' : 'Manage Channel');
     return PopScope<Object?>(
       canPop: !_hasUnsavedChanges && !_isSaving,
       onPopInvokedWithResult: (didPop, result) {
