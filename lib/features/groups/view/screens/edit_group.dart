@@ -762,7 +762,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                         'Public rooms can be found in search and anyone on ZenoraChat can join.',
                         style: TextStyle(color: Palette.accentText, fontSize: 13),
                       ),
-                      onChanged: _saving ? null : (_) => _updateVisibilityChoice(),
+                      onChanged: _saving ? null : (value) { if (value == true) _updateVisibilityChoice(true); },
                     ),
                   ],
                 ),
