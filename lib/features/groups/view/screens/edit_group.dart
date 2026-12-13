@@ -422,22 +422,13 @@ class _EditGroupState extends ConsumerState<EditGroup> {
     if (!makePublic && _isPublic) {
       final confirmed = await showDialog<bool>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
+        builder: (context) => AlertDialog(
           backgroundColor: Palette.secondary,
           title: const Text('Make this room private?'),
-          content: const Text(
-            'The public username will stop being available for discovery. '
-            'People will need an invite link or an invitation to join.',
-          ),
+          content: const Text('The public username will stop being available. Members will need an invite link or an invitation to join.'),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Make Private'),
-            ),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Make Private')),
           ],
         ),
       );
@@ -461,94 +452,49 @@ class _EditGroupState extends ConsumerState<EditGroup> {
   Future<void> _copyPublicUsername() async {
     final username = _normalizedUsername;
     if (username.isEmpty) return;
-    await Clipboard.setData(ClipboardData(text: 't.me/$username'));
+    await Clipboard.setData(ClipboardData(text: '@$username'));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Public link copied.')),
+      const SnackBar(content: Text('Public username copied.')),
     );
   }
 
   Future<void> _sharePublicUsername() async {
     final username = _normalizedUsername;
-    if (username.isEmpty) return;
-    await Share.share('t.me/$username');
-  }
-
-  Widget _buildManageInviteLinksRow() {
-    return Material(
-      color: Palette.secondary,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: _saving ? null : _openInviteLinks,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
-          child: Row(
-            children: [
-              const Icon(Icons.link, color: Palette.accentText),
-              const SizedBox(width: 14),
-              const Expanded(
-                child: Text(
-                  'Manage Invite Links',
-                  style: TextStyle(color: Palette.primaryText, fontSize: 16),
-                ),
-              ),
-              const Icon(Icons.chevron_right, color: Palette.accentText),
-            ],
-          ),
-        ),
-      ),
-    );
+    if (username.isNotEmpty) await Share.share('@$username');
   }
 
   Widget _buildRoomTypeSettings() {
-    final roomLabel = _isChannel ? 'Channel' : 'Group';
+    final label = _isChannel ? 'Channel' : 'Group';
     return Column(
       children: [
         Container(
           margin: const EdgeInsets.fromLTRB(15, 0, 15, 15),
-          padding: const EdgeInsets.fromLTRB(12, 14, 12, 10),
-          decoration: BoxDecoration(
-            color: Palette.secondary,
-            borderRadius: BorderRadius.circular(20),
-          ),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: Palette.secondary, borderRadius: BorderRadius.circular(20)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(
-                  '$roomLabel type',
-                  style: const TextStyle(
-                    color: Palette.primary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                child: Text('$label type', style: const TextStyle(color: Palette.primary, fontSize: 15, fontWeight: FontWeight.w600)),
               ),
-              const SizedBox(height: 8),
               RadioListTile<bool>(
                 value: false,
                 groupValue: _isPublic,
                 activeColor: Palette.primary,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-                title: Text('Private $roomLabel'),
-                subtitle: const Text(
-                  'Private rooms can only be joined if you were invited or have an invite link.',
-                  style: TextStyle(color: Palette.accentText, fontSize: 13, height: 1.35),
-                ),
+                contentPadding: EdgeInsets.zero,
+                title: Text('Private $label'),
+                subtitle: const Text('Private rooms can only be joined if you were invited or have an invite link.', style: TextStyle(color: Palette.accentText, fontSize: 13)),
                 onChanged: _saving ? null : (_) => _updateVisibilityChoice(false),
               ),
               RadioListTile<bool>(
                 value: true,
                 groupValue: _isPublic,
                 activeColor: Palette.primary,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-                title: Text('Public $roomLabel'),
-                subtitle: const Text(
-                  'Public rooms can be found in search and anyone on ZenoraChat can join.',
-                  style: TextStyle(color: Palette.accentText, fontSize: 13, height: 1.35),
-                ),
+                contentPadding: EdgeInsets.zero,
+                title: Text('Public $label'),
+                subtitle: const Text('Public rooms can be found in search and anyone on ZenoraChat can join.', style: TextStyle(color: Palette.accentText, fontSize: 13)),
                 onChanged: _saving ? null : (_) => _updateVisibilityChoice(true),
               ),
             ],
@@ -558,66 +504,34 @@ class _EditGroupState extends ConsumerState<EditGroup> {
           Container(
             margin: const EdgeInsets.fromLTRB(15, 0, 15, 15),
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Palette.secondary,
-              borderRadius: BorderRadius.circular(20),
-            ),
+            decoration: BoxDecoration(color: Palette.secondary, borderRadius: BorderRadius.circular(20)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Permanent link',
-                  style: TextStyle(color: Palette.primary, fontSize: 15, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 12),
+                const Text('Permanent link', style: TextStyle(color: Palette.primary, fontSize: 15, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 10),
                 TextField(
                   controller: _usernameController,
                   textCapitalization: TextCapitalization.none,
                   autocorrect: false,
                   onChanged: _onUsernameChanged,
-                  decoration: const InputDecoration(
-                    border: InputBorder.none,
-                    filled: true,
-                    prefixText: 't.me/',
-                    hintText: 'group_username',
-                  ),
+                  decoration: const InputDecoration(filled: true, border: InputBorder.none, prefixText: '@', hintText: 'group_username'),
                 ),
                 const SizedBox(height: 6),
                 if (_isCheckingUsername)
-                  const Row(
-                    children: [
-                      SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
-                      SizedBox(width: 8),
-                      Text('Checking availability...', style: TextStyle(color: Palette.accentText, fontSize: 11)),
-                    ],
-                  )
+                  const Text('Checking availability...', style: TextStyle(color: Palette.accentText, fontSize: 11))
                 else if (_usernameAvailable == true)
                   const Text('This public username is available.', style: TextStyle(color: Colors.green, fontSize: 11))
                 else if (_usernameError != null)
                   Text(_usernameError!, style: const TextStyle(color: Colors.red, fontSize: 11))
                 else
-                  const Text(
-                    'Use 5–32 lowercase letters, numbers or underscores. Start with a letter and do not end with an underscore.',
-                    style: TextStyle(color: Palette.accentText, fontSize: 11),
-                  ),
+                  const Text('Use 5–32 lowercase letters, numbers or underscores. Start with a letter and do not end with an underscore.', style: TextStyle(color: Palette.accentText, fontSize: 11)),
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: _normalizedUsername.isEmpty ? null : _copyPublicUsername,
-                        icon: const Icon(Icons.copy),
-                        label: const Text('Copy'),
-                      ),
-                    ),
+                    Expanded(child: FilledButton.icon(onPressed: _normalizedUsername.isEmpty ? null : _copyPublicUsername, icon: const Icon(Icons.copy), label: const Text('Copy'))),
                     const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: _normalizedUsername.isEmpty ? null : _sharePublicUsername,
-                        icon: const Icon(Icons.share),
-                        label: const Text('Share'),
-                      ),
-                    ),
+                    Expanded(child: FilledButton.icon(onPressed: _normalizedUsername.isEmpty ? null : _sharePublicUsername, icon: const Icon(Icons.share), label: const Text('Share'))),
                   ],
                 ),
               ],
@@ -626,16 +540,30 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         Padding(
           padding: const EdgeInsets.fromLTRB(15, 0, 15, 15),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildManageInviteLinksRow(),
-              const SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 15),
-                child: Text(
-                  'You can create additional invite links that have a limited time or number of uses.',
-                  style: TextStyle(color: Palette.accentText.withOpacity(0.9), fontSize: 13),
+              Material(
+                color: Palette.secondary,
+                borderRadius: BorderRadius.circular(18),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: _saving ? null : _openInviteLinks,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+                    child: Row(
+                      children: [
+                        Icon(Icons.link, color: Palette.accentText),
+                        SizedBox(width: 14),
+                        Expanded(child: Text('Manage Invite Links', style: TextStyle(color: Palette.primaryText, fontSize: 16))),
+                        Icon(Icons.chevron_right, color: Palette.accentText),
+                      ],
+                    ),
+                  ),
                 ),
+              ),
+              const SizedBox(height: 10),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 15),
+                child: Text('You can create additional invite links that have a limited time or number of uses.', style: TextStyle(color: Palette.accentText, fontSize: 13)),
               ),
             ],
           ),
@@ -922,13 +850,6 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                     'text': 'Permissions',
                     'trailing': '13/13',
                     'routes': Routes.selfDestructTimer,
-                  },
-                  {
-                    'icon': FontAwesomeIcons.link,
-                    'text': 'Invite Links',
-                    'trailing': 'Manage',
-                    'routes': MembersScreen.route,
-                    'extra': widget.chatModel,
                   },
                   {
                     'icon': Icons.group,
