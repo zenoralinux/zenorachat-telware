@@ -18,6 +18,7 @@ import 'package:telware_cross_platform/features/user/view/widget/settings_toggle
 import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_profile_repository.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_members_repository.dart';
+import 'package:telware_cross_platform/features/groups/repository/zenora_room_activity_repository.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
 import 'package:telware_cross_platform/features/user/view/widget/profile_shared_content_tab.dart';
@@ -41,8 +42,17 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
   bool showAutoDeleteOptions = false;
   bool _canAddMembers = false;
   bool _canViewMembers = false;
+  bool _canEditRoomInfo = false;
   bool _canManageRoom = false;
+  bool _canManageAdmins = false;
+  bool _canViewRecentActions = false;
   bool _isOpeningRoomEditor = false;
+
+  bool get _canOpenRoomManagement =>
+      _canEditRoomInfo ||
+      _canManageRoom ||
+      _canManageAdmins ||
+      _canViewRecentActions;
   final ZenoraRoomProfileRepository _roomProfileRepository =
       ZenoraRoomProfileRepository.instance;
 
@@ -64,8 +74,14 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
           await _roomProfileRepository.fetchRoomProfile(roomId: roomId);
       if (!mounted) return;
       setState(() {
-        _canManageRoom =
+        _canEditRoomInfo =
             ZenoraRoomProfileRepository.canEditRoomInfo(profile);
+        _canManageRoom =
+            ZenoraRoomProfileRepository.canManageRoom(profile);
+        _canManageAdmins =
+            ZenoraRoomProfileRepository.canManageAdmins(profile);
+        _canViewRecentActions =
+            ZenoraRoomActivityRepository.canViewRecentActions(profile);
         _canAddMembers =
             ZenoraRoomProfileRepository.canAddMembers(profile);
         _canViewMembers =
@@ -75,7 +91,10 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
       debugPrint('[Zenora room management] permission refresh failed: $error');
       if (mounted) {
         setState(() {
+          _canEditRoomInfo = false;
           _canManageRoom = false;
+          _canManageAdmins = false;
+          _canViewRecentActions = false;
           _canAddMembers = false;
           _canViewMembers = false;
         });
@@ -84,7 +103,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
   }
 
   Future<void> _openRoomProfileEditor() async {
-    if (_isOpeningRoomEditor) return;
+    if (!_canOpenRoomManagement || _isOpeningRoomEditor) return;
 
     final roomId = int.tryParse(chat.id ?? '') ?? 0;
     if (roomId <= 0) {
@@ -537,9 +556,9 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () => context.pop()),
             actions: [
-              if (_canManageRoom) ...[
+              if (_canOpenRoomManagement) ...[
                 IconButton(
-                  tooltip: 'Edit group or channel information',
+                  tooltip: 'Manage group or channel',
                   icon: _isOpeningRoomEditor
                       ? const SizedBox(
                           width: 22,
