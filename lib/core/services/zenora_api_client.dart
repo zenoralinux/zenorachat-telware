@@ -1982,6 +1982,91 @@ class ZenoraApiClient {
     return payload;
   }
 
+  /// Loads the canonical room profile and the current user's effective
+  /// management access from the same endpoint used by ZenoraChat Web.
+  Future<Map<String, dynamic>> fetchRoomProfile({required int roomId}) async {
+    if (roomId <= 0) {
+      throw const ZenoraApiException('Invalid conversation identifier.', 422);
+    }
+    final response = await dio.get(
+      'room_profile_get.php',
+      queryParameters: {'room_id': roomId},
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true || payload['room'] is! Map) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'ROOM_PROFILE_FETCH_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return _asStringMap(payload['room']);
+  }
+
+  /// Updates only the room profile fields supported by the existing Web API.
+  /// Visibility and posting permissions are intentionally not sent or changed.
+  Future<Map<String, dynamic>> updateRoomProfile({
+    required int roomId,
+    required String name,
+    required String bio,
+    required String chatId,
+    File? avatar,
+    void Function(int sent, int total)? onSendProgress,
+  }) async {
+    if (roomId <= 0 || name.trim().isEmpty) {
+      throw const ZenoraApiException('A valid room and title are required.', 422);
+    }
+    if (name.trim().length > 120 || bio.trim().length > 255) {
+      throw const ZenoraApiException('Room profile text exceeds the allowed length.', 422);
+    }
+
+    Future<Response<dynamic>> send(String csrf) async {
+      final fields = <String, dynamic>{
+        'room_id': roomId,
+        'name': name.trim(),
+        'bio': bio.trim(),
+        'chat_id': chatId.trim(),
+      };
+      if (avatar != null) {
+        fields['avatar'] = await MultipartFile.fromFile(
+          avatar.path,
+          filename: avatar.uri.pathSegments.isNotEmpty
+              ? avatar.uri.pathSegments.last
+              : 'room-avatar.jpg',
+        );
+      }
+      return dio.post(
+        'room_profile_update.php',
+        data: FormData.fromMap(fields),
+        options: Options(
+          headers: {'X-CSRF-Token': csrf},
+          contentType: Headers.multipartFormDataContentType,
+        ),
+        onSendProgress: onSendProgress,
+      );
+    }
+
+    var csrf = await getCsrfToken();
+    Response<dynamic> response;
+    try {
+      response = await send(csrf);
+    } on DioException catch (error) {
+      if (error.response?.statusCode != 419) rethrow;
+      csrf = await getCsrfToken(forceRefresh: true);
+      response = await send(csrf);
+    }
+
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'ROOM_PROFILE_UPDATE_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    invalidateAvatarCache();
+    return payload;
+  }
+
   /// Revokes the authenticated PHP session on the Zenora server.
   /// The current session ID is resolved from the server, never inferred from
   /// the PHPSESSID cookie (which is a different identifier).
