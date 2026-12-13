@@ -64,6 +64,7 @@ on:
       - feat/zenora-telware-admin-actions-main-management-members-scroll-20261213
       - feat/zenora-telware-admin-change-info-stage1-20261213
       - feat/zenora-telware-management-stage3-4-invites-discussion-delete-20261213
+      - feat/zenora-telware-telegram-message-reactions-20261213
   workflow_dispatch:
 
 permissions:
@@ -419,6 +420,29 @@ jobs:
           grep -Fq 'join request page parses the server after-id cursor contract' test/features/groups/zenora_room_profile_repository_test.dart
           echo "Room management stages 3 and 4 verified."
 
+      - name: Verify Zenora message and channel-post reactions
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'message_react.php' lib/core/services/zenora_api_client.dart
+          grep -Fq 'message_reaction_details.php' lib/core/services/zenora_api_client.dart
+          grep -Fq 'reaction_models' lib/features/chat/repository/chat_remote_repository.dart
+          grep -Fq 'hideAvatars: identitiesHidden' lib/features/chat/repository/chat_remote_repository.dart
+          grep -Fq 'reactionIdentitiesHidden' lib/core/models/message_model.dart
+          grep -Fq 'reactToMessage' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'reactions_updated_at' lib/features/chat/view_model/chatting_controller.dart || grep -Fq "final reactionModels = update['reaction_models']" lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'ZenoraReactionPolicy.fromRoomProfile' lib/features/chat/models/zenora_reaction_policy.dart
+          grep -Fq 'allow_reactions' lib/features/chat/models/zenora_reaction_policy.dart
+          grep -Fq 'reaction_emoji_allowlist' lib/features/chat/models/zenora_reaction_policy.dart
+          grep -Fq '_buildReactionBar' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'onDoubleTap:' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'ZenoraReactionPickerSheet' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'ZenoraReactionDetailsSheet' lib/features/chat/view/screens/chat_screen.dart
+          grep -Fq 'message_reaction_model_test.dart' .github/workflows/flutter-test.yml
+          grep -Fq 'zenora_reaction_policy_test.dart' .github/workflows/flutter-test.yml
+          grep -Fq 'Zenora Web reaction policy' test/features/chat/reactions/zenora_reaction_policy_test.dart
+          echo "Zenora Telegram-style message and channel-post reactions integration verified."
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
@@ -501,4 +525,4 @@ jobs:
             "$APK_PATH" "$APK_PATH.sha256" \
             --target "$RELEASE_TARGET" \
             --title "ZenoraChat Telware Android v${APP_VERSION} (build ${BUILD_NUMBER})" \
-            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.29.3\n- Build: ${BUILD_NUMBER}\n- Room management: delegated Change Group/Channel Info rights are wired to the Zenora API.\n- Backend prerequisite: deploy Web branch fix/zenora-admin-change-info-permission-20261213 at /telegram for join requests, linked discussion groups and room deletion.\n- Stage 3: pending membership requests are managed inside the existing Invite Links screen.\n- Stage 4: channel discussion-group links and typed-confirmation room deletion are available in the existing management screen.\n- Artifact: Android arm64-v8a release APK\n- SHA-256 checksum is attached."
+            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.29.3\n- Build: ${BUILD_NUMBER}\n- Room management: delegated Change Group/Channel Info rights are wired to the Zenora API.\n- Backend prerequisite: deploy Web branch fix/zenora-admin-change-info-permission-20261213 at /telegram for join requests, linked discussion groups and room deletion.\n- Stage 3: pending membership requests are managed inside the existing Invite Links screen.\n- Stage 4: channel discussion-group links and typed-confirmation room deletion are available in the existing management screen.\n- Reactions: Telegram-like message/channel-post reaction chips, quick reactions, emoji picker, details/privacy, and live polling sync use existing Zenora Web APIs.\n- Artifact: Android arm64-v8a release APK\n- SHA-256 checksum is attached."
