@@ -227,8 +227,22 @@ class ZenoraRoomProfileRepository {
 
   /// Zenora issues a 48-character hexadecimal bearer token for each link.
   /// Reject malformed tokens instead of constructing a non-functional URL.
-  static bool isValidInviteToken(String token) =>
-      RegExp(r'^[a-f0-9]{48}
+  static bool isValidInviteToken(String token) {
+    final value = token.trim();
+    return value.length == 48 &&
+        RegExp(r'^[a-f0-9]+', caseSensitive: false).stringMatch(value) == value;
+  }
+
+  /// Matches the Web app's ?joinchat=<bearer-token> URL format.
+  String buildInviteUrl(String token) {
+    final normalized = token.trim();
+    if (!isValidInviteToken(normalized)) return '';
+    return Uri.parse(_client.webBaseUrl)
+        .replace(queryParameters: <String, String>{'joinchat': normalized})
+        .toString();
+  }
+
+  static String normalizePublicUsername(String value) {
     return value.trim().replaceFirst(RegExp(r'^@'), '').toLowerCase();
   }
 
