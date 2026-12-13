@@ -250,8 +250,8 @@ jobs:
           grep -Fq 'fetchInviteLinks' lib/features/groups/repository/zenora_room_profile_repository.dart
           grep -Fq 'createInviteLink' lib/features/groups/repository/zenora_room_profile_repository.dart
           grep -Fq 'revokeInviteLink' lib/features/groups/repository/zenora_room_profile_repository.dart
-          grep -Fq 'static const String route = \'/room-type\';' lib/features/groups/view/screens/room_type_screen.dart
-          grep -Fq 'static const String route = \'/room-invite-links\';' lib/features/groups/view/screens/room_invite_links_screen.dart
+          grep -Fq "static const String route = '/room-type';" lib/features/groups/view/screens/room_type_screen.dart
+          grep -Fq "static const String route = '/room-invite-links';" lib/features/groups/view/screens/room_invite_links_screen.dart
           grep -Fq 'Routes.roomTypeScreen' lib/core/routes/routes.dart
           grep -Fq 'Routes.roomInviteLinksScreen' lib/core/routes/routes.dart
           grep -Fq 'RoomTypeScreen(chatModel: chat)' lib/core/routes/routes.dart
