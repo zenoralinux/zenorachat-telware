@@ -1,7 +1,6 @@
 // Applied to the root Android build and Flutter's included Gradle build.
-// Maven Central can return HTTP 429 on hosted runners. Add mirrors only to
-// plugin-management and buildscript repositories; do not mutate project
-// repositories because Android/Flutter builds may enforce settings-only repos.
+// Maven Central can return HTTP 429 on hosted runners. Keep mirrors ahead of
+// Central for plugin, settings-managed dependency, and buildscript resolution.
 def zenoraMavenMirrors = [
     "https://maven-central.storage-download.googleapis.com/maven2/",
     "https://maven.aliyun.com/repository/central/",
@@ -13,6 +12,19 @@ gradle.beforeSettings { settings ->
         zenoraMavenMirrors.eachWithIndex { mirror, index ->
             maven {
                 name = "ZenoraPluginMirror${index}"
+                url = mirror
+            }
+        }
+    }
+
+    // Flutter's included Gradle build resolves Kotlin and Android build
+    // dependencies through dependencyResolutionManagement, not buildscript.
+    // Register the same mirrors here so FAIL_ON_PROJECT_REPOS builds can use
+    // them without mutating project-level repositories.
+    settings.dependencyResolutionManagement.repositories {
+        zenoraMavenMirrors.eachWithIndex { mirror, index ->
+            maven {
+                name = "ZenoraDependencyMirror${index}"
                 url = mirror
             }
         }
