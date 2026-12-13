@@ -235,6 +235,9 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         bio: (currentProfile['bio'] ?? '').toString(),
         avatar: _pendingAvatar,
       );
+      // The upload is now committed. Keep the local preview but do not upload
+      // the same file a second time if a later independent setting fails.
+      _pendingAvatar = null;
 
       if (nextVisibility != currentVisibility) {
         await _roomProfileRepository.updateVisibility(
