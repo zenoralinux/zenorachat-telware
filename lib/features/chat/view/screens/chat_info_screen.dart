@@ -17,6 +17,7 @@ import 'package:telware_cross_platform/features/user/view/widget/profile_header_
 import 'package:telware_cross_platform/features/user/view/widget/settings_toggle_switch_widget.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_profile_repository.dart';
+import 'package:telware_cross_platform/features/groups/repository/zenora_room_members_repository.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
 import 'package:telware_cross_platform/features/user/view/widget/profile_shared_content_tab.dart';

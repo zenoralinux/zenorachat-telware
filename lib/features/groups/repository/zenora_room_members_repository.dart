@@ -114,7 +114,11 @@ class ZenoraRoomMembersRepository {
       },
       'ROOM_ADD_MEMBERS_SEARCH_FAILED',
     );
-    _assertRoomId(response, roomId);
+    // The Web API intentionally returns {requires_query:true} without
+    // room_id when the all-users scope is opened before the minimum query.
+    if (!_asBool(response['requires_query'])) {
+      _assertRoomId(response, roomId);
+    }
     return ZenoraRoomMemberPage(
       roomId: roomId,
       users: _listOfMaps(response['users']),
