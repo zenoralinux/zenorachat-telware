@@ -38,6 +38,7 @@ on:
       - feat/zenora-privacy-api-telegram-parity-20261212
       - fix/zenora-privacy-settings-avatar-cache-20261212
       - fix/zenora-private-username-add-users-telegram-ui-20261212
+      - feat/zenora-native-room-management-zenora-api-20261213
   pull_request:
     branches:
       - develop
