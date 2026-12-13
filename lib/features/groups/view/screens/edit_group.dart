@@ -418,9 +418,9 @@ class _EditGroupState extends ConsumerState<EditGroup> {
     }
   }
 
-  Future<void> _updateVisibilityChoice() async {
-    if (_saving) return;
-    if (_isPublic) {
+  Future<void> _updateVisibilityChoice(bool makePublic) async {
+    if (_saving || makePublic == _isPublic) return;
+    if (!makePublic && _isPublic) {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
@@ -444,7 +444,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
       if (confirmed != true || !mounted) return;
     }
     setState(() {
-      _isPublic = !_isPublic;
+      _isPublic = makePublic;
       _usernameAvailable = null;
       _usernameError = null;
       _isCheckingUsername = false;
@@ -750,7 +750,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                         'Private rooms can only be joined if you were invited or have an invite link.',
                         style: TextStyle(color: Palette.accentText, fontSize: 13),
                       ),
-                      onChanged: _saving ? null : (_) => _updateVisibilityChoice(),
+                      onChanged: _saving ? null : (value) { if (value != null) _updateVisibilityChoice(value); },
                     ),
                     RadioListTile<bool>(
                       value: true,
