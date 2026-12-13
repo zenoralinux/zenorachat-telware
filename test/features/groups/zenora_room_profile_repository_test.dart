@@ -13,6 +13,24 @@ void main() {
         isTrue,
       );
       expect(
+        ZenoraRoomProfileRepository.canEditRoomInfo(<String, dynamic>{
+          'can_manage': 0,
+          'my_permissions': <String, dynamic>{
+            'can_manage_info': 1,
+          },
+        }),
+        isTrue,
+      );
+      expect(
+        ZenoraRoomProfileRepository.canEditRoomInfo(<String, dynamic>{
+          'can_manage': 0,
+          'my_permissions': <String, dynamic>{
+            'can_manage_info': 0,
+          },
+        }),
+        isFalse,
+      );
+      expect(
         ZenoraRoomProfileRepository.canManageRoom(<String, dynamic>{
           'can_manage': 0,
           'can_manage_info': 1,

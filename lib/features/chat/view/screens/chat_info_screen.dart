@@ -592,26 +592,50 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
           SliverToBoxAdapter(
             child: Container(
               color: Palette.secondary,
-              child: _canAddMembers
-                  ? Padding(
-                      padding: const EdgeInsets.only(left: 22, top: 8),
-                      child: ListTile(
-                        leading: const Icon(
-                          Icons.person_add_outlined,
-                          color: Palette.primary,
-                        ),
-                        title: const Text(
-                          'Add Members',
-                          style: TextStyle(
-                            color: Palette.primary,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w400,
-                          ),
-                        ),
-                        onTap: _addMembers,
+              child: Column(
+                children: [
+                  ListTile(
+                    contentPadding: const EdgeInsetsDirectional.fromSTEB(22, 0, 16, 0),
+                    leading: const Icon(
+                      Icons.people_outline,
+                      color: Palette.primary,
+                    ),
+                    title: const Text(
+                      'Members',
+                      style: TextStyle(
+                        color: Palette.primary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w400,
                       ),
-                    )
-                  : const SizedBox.shrink(),
+                    ),
+                    subtitle: const Text(
+                      'View members and administrator permissions',
+                      style: TextStyle(
+                        color: Palette.accentText,
+                        fontSize: 12,
+                      ),
+                    ),
+                    onTap: () => context.push(Routes.membersScreen, extra: chat),
+                  ),
+                  if (_canAddMembers)
+                    ListTile(
+                      contentPadding: const EdgeInsetsDirectional.fromSTEB(22, 0, 16, 0),
+                      leading: const Icon(
+                        Icons.person_add_outlined,
+                        color: Palette.primary,
+                      ),
+                      title: const Text(
+                        'Add Members',
+                        style: TextStyle(
+                          color: Palette.primary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                      onTap: _addMembers,
+                    ),
+                ],
+              ),
             ),
           ),
           SliverToBoxAdapter(

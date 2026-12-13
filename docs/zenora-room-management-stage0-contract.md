@@ -27,7 +27,7 @@ use fixed demo counts.
 
 | Capability | Web payload / server contract | Native use |
 |---|---|---|
-| Edit name, bio, avatar | can_manage in the current Web branch and room_profile_update.php | Open the profile editor only when the server grants write access |
+| Edit name, bio, avatar | can_manage or my_permissions.can_manage_info; room_profile_update.php enforces either capability on the Web Change Info branch | Open the profile editor only when the server grants write access |
 | Full room management | can_manage | Keep owner/site-admin-only operations separate |
 | Public/private visibility | can_manage; room_visibility_update.php calls room_user_can_manage() | Do not infer this from Change Info |
 | Default group permissions | can_manage, room type must be group; room_chat_permissions_update.php rejects channels | Show only for groups and full managers |
@@ -35,11 +35,12 @@ use fixed demo counts.
 | Add members | my_permissions.is_super, membership state, can_invite_users, and group chat_permissions.allow_member_add | Reuse canAddMembers; do not infer from being a room admin |
 | Members count | member_count | Use a live count only |
 
-The native adapter keeps a compatibility reader for can_manage_info, but the
-current Web branch does not return that field and room_profile_update.php
-authorizes can_manage only. A delegated Change Info administrator therefore
-does not receive profile-write access on this branch. Do not expose that grant
-until the Web API both returns and enforces it.
+The Web Change Info branch returns my_permissions.can_manage_info, includes the
+right in room_admins_list.php / room_admins_update.php, and enforces it in both
+the initial and in-transaction authorization checks of room_profile_update.php.
+The native adapter reads this nested field; it does not infer a grant from the
+local account or a stale chat-list snapshot. The Web branch must be deployed
+before delegated Change Info becomes available in production.
 
 ## Existing endpoints used by Stage 1
 
@@ -90,9 +91,9 @@ Stage 1 does not introduce new endpoints, tables, columns, or migrations.
 
 1. Owner / main site administrator: can open and save profile; can see the
    current Group Type and group Who Can Post controls.
-2. Delegated Change Info administrator without a matching server-side
-   can_manage_info implementation: cannot save profile fields; the API
-   remains authoritative and returns FORBIDDEN.
+2. Delegated Change Info administrator: can save profile fields only after the
+   Web Change Info branch is deployed; cannot change visibility or default
+   group permissions without the separate can_manage capability.
 3. Delegated Manage Admins administrator: does not automatically receive
    Change Info or full room management.
 4. Delegated Invite Users administrator: does not automatically receive

@@ -260,8 +260,10 @@ class ZenoraRoomProfileRepository {
   /// and the main site administrator, and is retained for compatibility with
   /// Web deployments that have not yet added can_manage_info.
   static bool canEditRoomInfo(Map<String, dynamic> room) {
+    final myPermissions = _asMap(room['my_permissions']);
     return _asInt(room['can_manage']) == 1 ||
-        _asInt(room['can_manage_info']) == 1;
+        _asInt(room['can_manage_info']) == 1 ||
+        _asInt(myPermissions['can_manage_info']) == 1;
   }
 
   /// Full owner/site-admin management. This is required by visibility and

@@ -59,6 +59,7 @@ on:
       - feat/zenora-telegram-room-type-stage2-20261213
       - feat/zenora-telegram-group-permissions-stage3-20261213
       - fix/zenora-telware-room-management-stage0-2-hardening-20261213
+      - feat/zenora-telware-members-admins-management-stage3-20261213
   workflow_dispatch:
 
 permissions:
@@ -290,6 +291,32 @@ jobs:
           grep -Fq 'group permissions default to the server-compatible enabled state' test/features/groups/zenora_room_profile_repository_test.dart
           grep -Fq 'room_chat_permissions_update.php' docs/zenora-room-management-stage3-contract.md
           echo "Stage 3 group permissions page and API-backed permission contract verified."
+
+          # Members and Administrators: live Zenora endpoints, native routes,
+          # server-enforced member moderation, invite privacy and admin rights.
+          grep -Fq 'room_members_list.php' lib/features/groups/repository/zenora_room_members_repository.dart
+          grep -Fq 'room_admins_list.php' lib/features/groups/repository/zenora_room_members_repository.dart
+          grep -Fq 'room_admins_update.php' lib/features/groups/repository/zenora_room_members_repository.dart
+          grep -Fq 'room_member_moderate.php' lib/features/groups/repository/zenora_room_members_repository.dart
+          grep -Fq 'room_add_members_search.php' lib/features/groups/repository/zenora_room_members_repository.dart
+          grep -Fq 'room_add_members.php' lib/features/groups/repository/zenora_room_members_repository.dart
+          grep -Fq 'room_banned_list.php' lib/features/groups/repository/zenora_room_members_repository.dart
+          grep -Fq 'postRoomManagementForm' lib/features/groups/repository/zenora_room_members_repository.dart
+          grep -Fq 'Routes.roomAdminsScreen' lib/features/groups/view/screens/members_screen.dart
+          grep -Fq 'Routes.roomAdminRightsScreen' lib/features/groups/view/screens/room_admins_screen.dart
+          grep -Fq 'can_manage_info' lib/features/groups/view/screens/room_admins_screen.dart
+          grep -Fq 'myPermissions' lib/features/groups/repository/zenora_room_members_repository.dart
+          grep -Fq 'Routes.membersScreen' lib/features/chat/view/screens/chat_info_screen.dart
+          grep -Fq 'MembersScreen(chatModel: chat)' lib/core/routes/routes.dart
+          grep -Fq 'RoomAdminsScreen(chatModel: chat)' lib/core/routes/routes.dart
+          grep -Fq 'RoomAdminRightsScreen(args: args)' lib/core/routes/routes.dart
+          ! grep -Fq 'addAdmin(' lib/features/groups/view/screens/members_screen.dart
+          ! grep -Fq 'removeMember(' lib/features/groups/view/screens/members_screen.dart
+          ! grep -Fq 'chattingControllerProvider).addMembers' lib/features/groups/view/screens/add_members_screen.dart
+          grep -Fq 'room_members_list.php' docs/zenora-room-management-members-admins-stage3-contract.md
+          grep -Fq 'can_manage_info' test/features/groups/zenora_room_profile_repository_test.dart
+          grep -Fq 'normalizeMemberFilter' test/features/groups/zenora_room_members_repository_test.dart
+          echo "Stage 3 live Members, Admins, add-member and moderation API integration verified."
 
       - name: Resolve Flutter dependencies
         run: flutter pub get

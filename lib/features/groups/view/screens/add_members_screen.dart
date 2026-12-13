@@ -1,94 +1,343 @@
-import 'dart:math';
-import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
-import 'package:typed_data/typed_data.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:telware_cross_platform/core/models/chat_model.dart';
-import 'package:telware_cross_platform/features/chat/view/screens/chat_info_screen.dart';
+import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/sizes.dart';
+import 'package:telware_cross_platform/core/view/widget/profile_avatar_widget.dart';
+import 'package:telware_cross_platform/features/groups/repository/zenora_room_members_repository.dart';
 
-import '../../../../core/models/user_model.dart';
-import '../../../../core/providers/user_provider.dart';
-import '../../../../core/theme/palette.dart';
-import '../../../../core/theme/sizes.dart';
-import '../../../../core/view/widget/lottie_viewer.dart';
-import '../../../auth/view/widget/auth_floating_action_button.dart';
-import '../../../chat/view/widget/member_tile_widget.dart';
-import '../../../home/models/home_state.dart';
-import '../../../home/view_model/home_view_model.dart';
-import '../../../stories/utils/utils_functions.dart';
-import '../../../user/view_model/user_view_model.dart';
-
-class AddMembersScreen extends ConsumerStatefulWidget {
+class AddMembersScreen extends StatefulWidget {
   static const String route = '/create-group';
   final String chatId;
-  const AddMembersScreen({
-    super.key,
-    required this.chatId,
-  });
+
+  const AddMembersScreen({super.key, required this.chatId});
 
   @override
-  ConsumerState<AddMembersScreen> createState() => _AddMembersScreen();
+  State<AddMembersScreen> createState() => _AddMembersScreenState();
 }
 
-class _AddMembersScreen extends ConsumerState<AddMembersScreen>
-    with TickerProviderStateMixin {
-  final List<UserModel> fullUserChats = [];
-  late List<UserModel> userChats;
-  final TextEditingController searchController = TextEditingController();
-  List<UserModel> usersGlobalSearchResults = [];
+class _AddMembersScreenState extends State<AddMembersScreen> {
+  final ZenoraRoomMembersRepository _repository =
+      ZenoraRoomMembersRepository.instance;
+  final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
+  final List<Map<String, dynamic>> _candidates = <Map<String, dynamic>>[];
+  final Set<int> _selectedIds = <int>{};
 
-  final List<UserModel> _selectedUsers = <UserModel>[];
+  Timer? _searchDebounce;
+  String _scope = 'contacts';
+  bool _isLoading = true;
+  bool _isLoadingMore = false;
+  bool _isAdding = false;
+  bool _hasMore = false;
+  bool _requiresQuery = false;
+  String? _error;
+  int? _nextCursor;
+  int _requestGeneration = 0;
+
+  int get _roomId => int.tryParse(widget.chatId) ?? 0;
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
+    _loadCandidates(reset: true);
   }
 
   @override
   void dispose() {
-    searchController.dispose();
+    _searchDebounce?.cancel();
+    _searchController.dispose();
+    _scrollController
+      ..removeListener(_onScroll)
+      ..dispose();
     super.dispose();
   }
 
-  void _toggleSelectUser(UserModel user) {
-    if (_selectedUsers.contains(user)) {
-      _selectedUsers.remove(user);
-    } else {
-      _selectedUsers.add(user);
+  void _onScroll() {
+    if (!_scrollController.hasClients || _isLoadingMore || !_hasMore) return;
+    if (_scrollController.position.extentAfter < 320) {
+      _loadCandidates(reset: false);
     }
-    setState(() {});
+  }
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      _loadCandidates(reset: true);
+    });
+  }
+
+  Future<void> _loadCandidates({required bool reset}) async {
+    if (_roomId <= 0) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _error = 'This room could not be identified.';
+      });
+      return;
+    }
+    if (!reset && (_isLoadingMore || !_hasMore || _nextCursor == null)) return;
+
+    final generation = reset ? ++_requestGeneration : _requestGeneration;
+    final cursor = reset ? null : _nextCursor;
+    setState(() {
+      if (reset) {
+        _isLoading = true;
+        _hasMore = false;
+        _nextCursor = null;
+        _error = null;
+      } else {
+        _isLoadingMore = true;
+      }
+    });
+
+    try {
+      final page = await _repository.searchAddableMembers(
+        roomId: _roomId,
+        scope: _scope,
+        query: _searchController.text.trim(),
+        beforeId: cursor,
+        limit: 40,
+      );
+      if (!mounted || generation != _requestGeneration) return;
+      setState(() {
+        if (reset) _candidates.clear();
+        final seen = _candidates.map((item) => _asInt(item['id'])).toSet();
+        for (final user in page.users) {
+          final id = _asInt(user['id']);
+          if (id > 0 && !seen.contains(id)) {
+            _candidates.add(user);
+            seen.add(id);
+          }
+        }
+        _hasMore = page.hasMore;
+        _nextCursor = page.nextCursor;
+        _requiresQuery = page.requiresQuery;
+        _isLoading = false;
+        _isLoadingMore = false;
+        _error = null;
+      });
+    } catch (error) {
+      if (!mounted || generation != _requestGeneration) return;
+      setState(() {
+        _isLoading = false;
+        _isLoadingMore = false;
+        _hasMore = false;
+        _error = _errorMessage(error);
+      });
+    }
+  }
+
+  Future<void> _setScope(String scope) async {
+    if (_scope == scope || _isAdding) return;
+    setState(() => _scope = scope);
+    await _loadCandidates(reset: true);
+  }
+
+  void _toggleSelection(Map<String, dynamic> user) {
+    final id = _asInt(user['id']);
+    if (id <= 0 || _isAdding) return;
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+      } else if (_selectedIds.length < 50) {
+        _selectedIds.add(id);
+      } else {
+        _showMessage('You can add up to 50 people at once.');
+      }
+    });
+  }
+
+  Future<void> _addSelectedMembers() async {
+    if (_selectedIds.isEmpty || _isAdding) return;
+    setState(() => _isAdding = true);
+    try {
+      final result = await _repository.addMembers(
+        roomId: _roomId,
+        userIds: _selectedIds.toList(growable: false),
+      );
+      if (!mounted) return;
+      final addedCount = _asInt(result['added_count']);
+      final already = result['already_member_user_ids'] is List
+          ? (result['already_member_user_ids'] as List).length
+          : 0;
+      _showMessage(
+        addedCount > 0
+            ? '$addedCount ${addedCount == 1 ? 'member' : 'members'} added.'
+            : already > 0
+                ? 'These people are already members.'
+                : 'No members were added.',
+      );
+      Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(_errorMessage(error));
+    } finally {
+      if (mounted) setState(() => _isAdding = false);
+    }
+  }
+
+  Widget _candidateTile(Map<String, dynamic> user) {
+    final id = _asInt(user['id']);
+    final selected = _selectedIds.contains(id);
+    final displayName = (user['display_name'] ?? '').toString().trim();
+    final username = (user['username'] ?? '').toString().trim();
+    final name = displayName.isNotEmpty
+        ? displayName
+        : username.isNotEmpty
+            ? '@$username'
+            : 'User $id';
+    final customName = (user['custom_name'] ?? '').toString().trim();
+    final subtitle = customName.isNotEmpty
+        ? customName
+        : username.isNotEmpty
+            ? '@$username'
+            : (_asInt(user['is_online']) == 1 ? 'Online' : 'Member');
+
+    return Material(
+      color: Palette.secondary,
+      child: ListTile(
+        onTap: () => _toggleSelection(user),
+        contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 3, 16, 3),
+        leading: ProfileAvatarWidget(
+          text: name,
+          imagePath: (user['avatar_path'] ?? '').toString(),
+          authenticatedImage: true,
+          imageWidth: 48,
+          imageHeight: 48,
+        ),
+        title: Text(
+          name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: Palette.primaryText,
+            fontSize: 15,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        subtitle: Text(
+          subtitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: _asInt(user['is_online']) == 1
+                ? Palette.valid
+                : Palette.accentText,
+            fontSize: 12,
+          ),
+        ),
+        trailing: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(
+            color: selected ? Palette.primary : Colors.transparent,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: selected ? Palette.primary : Palette.accentText,
+              width: 1.5,
+            ),
+          ),
+          child: selected
+              ? const Icon(Icons.check, color: Colors.white, size: 16)
+              : null,
+        ),
+      ),
+    );
+  }
+
+  Widget _candidateList() {
+    if (_requiresQuery) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(28),
+          child: Text(
+            'Enter at least 2 characters to search all users.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Palette.accentText),
+          ),
+        ),
+      );
+    }
+    if (_isLoading && _candidates.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null && _candidates.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Palette.accentText),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () => _loadCandidates(reset: true),
+                child: const Text('Try Again'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (_candidates.isEmpty) {
+      return const Center(
+        child: Text(
+          'No people available to add.',
+          style: TextStyle(color: Palette.accentText),
+        ),
+      );
+    }
+    return ListView.builder(
+      controller: _scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
+      itemCount: _candidates.length + (_isLoadingMore ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (index >= _candidates.length) {
+          return const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        return _candidateTile(_candidates[index]);
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<HomeState>(
-      homeViewModelProvider,
-      (_, state) {
-        usersGlobalSearchResults = state.usersGlobalSearchResults;
-        setState(() {});
-      },
-    );
     return Scaffold(
       backgroundColor: Palette.background,
       appBar: AppBar(
         backgroundColor: Palette.secondary,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            context.pop(); // Navigate back when pressed
-          },
+          icon: const Icon(Icons.arrow_back, color: Palette.primaryText),
+          onPressed: _isAdding ? null : () => context.pop(false),
         ),
-        title: const Column(
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
+            const Text(
               'Add Members',
               style: TextStyle(
                 color: Palette.primaryText,
                 fontSize: Sizes.primaryText,
                 fontWeight: FontWeight.w500,
+              ),
+            ),
+            Text(
+              '${_selectedIds.length}/50 selected',
+              style: const TextStyle(
+                color: Palette.accentText,
+                fontSize: 11,
+                fontWeight: FontWeight.normal,
               ),
             ),
           ],
@@ -97,99 +346,110 @@ class _AddMembersScreen extends ConsumerState<AddMembersScreen>
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10.0),
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 4),
             child: TextField(
-              controller: searchController,
-              onSubmitted: (value) {
-                _filterView(value);
-              },
-              decoration: const InputDecoration(
-                hintText: 'Search for people',
-                hintStyle: TextStyle(color: Palette.accentText),
-                prefixIcon: Icon(Icons.search, color: Palette.accentText),
+              controller: _searchController,
+              onChanged: _onSearchChanged,
+              enabled: !_isAdding,
+              style: const TextStyle(color: Palette.primaryText),
+              decoration: InputDecoration(
+                hintText: _scope == 'all'
+                    ? 'Search all users'
+                    : 'Search your contacts',
+                hintStyle: const TextStyle(color: Palette.accentText),
+                prefixIcon: const Icon(Icons.search, color: Palette.accentText),
+                suffixIcon: _searchController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () {
+                          _searchController.clear();
+                          _loadCandidates(reset: true);
+                        },
+                      ),
                 border: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                enabledBorder: InputBorder.none,
               ),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            child: Row(
+              children: [
+                ChoiceChip(
+                  label: const Text('Contacts'),
+                  selected: _scope == 'contacts',
+                  onSelected: (_) => _setScope('contacts'),
+                  showCheckmark: false,
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: const Text('All Users'),
+                  selected: _scope == 'all',
+                  onSelected: (_) => _setScope('all'),
+                  showCheckmark: false,
+                ),
+              ],
+            ),
+          ),
           Expanded(
-            child: ListView.builder(
-              shrinkWrap: true,
-              // To allow proper layout within parent widgets
-              itemCount: usersGlobalSearchResults.length,
-              itemBuilder: (context, index) {
-                UserModel user = usersGlobalSearchResults[index];
-                return MemberTileWidget(
-                  text: '${user.screenFirstName} ${user.screenLastName}',
-                  subtext: user.status,
-                  imagePath: user.photo,
-                  onTap: () => _toggleSelectUser(user),
-                  showSelected: _selectedUsers.contains(user),
-                );
-              },
+            child: RefreshIndicator(
+              onRefresh: () => _loadCandidates(reset: true),
+              child: _candidateList(),
             ),
           ),
         ],
       ),
-      floatingActionButton: AuthFloatingActionButton(
-        onSubmit: () {
-          print(_selectedUsers);
-          List<String> userIds = [];
-          for (var user in _selectedUsers) {
-            userIds.add(user.id ?? '');
-          }
-          print(widget.chatId);
-          ref.read(chattingControllerProvider).addMembers(
-                chatId: widget.chatId,
-                members: userIds,
-                onEventComplete: (res) async {
-                  if (res['success'] == true) {
-                    ref.read(chattingControllerProvider).getUserChats();
-                    Navigator.pop(context);
-                  } else {
-                    debugPrint('Failed to add members to group');
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Failed to add members to group'),
-                        backgroundColor: Colors.red,
+      floatingActionButton: _selectedIds.isEmpty
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _isAdding ? null : _addSelectedMembers,
+              backgroundColor: Palette.primary,
+              foregroundColor: Colors.white,
+              icon: _isAdding
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
                       ),
-                    );
-                  }
-                },
-              );
-        },
-      ),
+                    )
+                  : const Icon(Icons.person_add_alt_1),
+              label: Text(_isAdding ? 'Adding...' : 'Add (${_selectedIds.length})'),
+            ),
     );
   }
 
-
-
-  void _getSearchResults(String query, List<String> searchSpace,
-      String filterType, bool isGlobalSearch) async {
-    ref
-        .read(homeViewModelProvider.notifier)
-        .fetchSearchResults(query, searchSpace, filterType, isGlobalSearch);
-  }
-
-  void _filterView(String query) {
-    List<String> allSearchSpace = ['channels', 'groups', 'chats'];
-    _getSearchResults(query, allSearchSpace, 'text', true);
-  }
-
-  String randomPrivacy() {
-    List<String> privacyOptions = ['Everyone', 'Contacts', 'Nobody'];
-    return privacyOptions[Random().nextInt(privacyOptions.length)];
-  }
-
-  Future<Uint8List?> loadAssetImageBytes(String path) async {
-    try {
-      ByteData data = await rootBundle.load(path);
-      return data.buffer.asUint8List();
-    } catch (e) {
-      return null; // Return null if image loading fails
+  String _errorMessage(Object error) {
+    final code = error is ZenoraApiException
+        ? error.message
+        : error.toString().replaceFirst('Exception: ', '');
+    switch (code) {
+      case 'FORBIDDEN':
+        return 'You do not have permission to add people to this room.';
+      case 'USER_PRIVACY_RESTRICTED':
+        return 'One or more selected users do not allow being added to groups or channels.';
+      case 'USER_BANNED_FROM_ROOM':
+        return 'A selected person is banned from this room.';
+      case 'TOO_MANY_USERS':
+        return 'You can add up to 50 people at once.';
+      case 'CANNOT_ADD_SELF':
+        return 'You cannot add yourself to the room.';
+      default:
+        return 'Could not add members: $code';
     }
   }
 
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
 
+  static int _asInt(dynamic value) {
+    if (value == true) return 1;
+    if (value == false || value == null) return 0;
+    return int.tryParse(value.toString()) ?? 0;
+  }
 }
