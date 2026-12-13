@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'dart:ui' as ui;
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
@@ -691,7 +692,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
           const SizedBox(height: 10),
           SelectableText(
             _createdUrl,
-            textDirection: TextDirection.ltr,
+            textDirection: ui.TextDirection.ltr,
             style: const TextStyle(
               color: Palette.primaryText,
               fontSize: 12,
@@ -886,7 +887,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
           if (url.isNotEmpty)
             SelectableText(
               url,
-              textDirection: TextDirection.ltr,
+              textDirection: ui.TextDirection.ltr,
               style: const TextStyle(
                 color: Palette.primaryText,
                 fontSize: 12,
