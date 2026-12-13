@@ -39,6 +39,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
       ZenoraProfileRepository.instance;
   bool showAutoDeleteOptions = false;
   bool _canAddMembers = false;
+  bool _canManageRoom = false;
   final ZenoraRoomProfileRepository _roomProfileRepository =
       ZenoraRoomProfileRepository.instance;
 
@@ -60,12 +61,19 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
           await _roomProfileRepository.fetchRoomProfile(roomId: roomId);
       if (!mounted) return;
       setState(() {
+        _canManageRoom =
+            ZenoraRoomProfileRepository.canManageRoom(profile);
         _canAddMembers =
             ZenoraRoomProfileRepository.canAddMembers(profile);
       });
     } catch (error) {
       debugPrint('[Zenora room management] permission refresh failed: $error');
-      if (mounted) setState(() => _canAddMembers = false);
+      if (mounted) {
+        setState(() {
+          _canManageRoom = false;
+          _canAddMembers = false;
+        });
+      }
     }
   }
 
@@ -529,11 +537,13 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () => context.pop()),
             actions: [
-              IconButton(
-                icon: const Icon(Icons.edit),
-                onPressed: _openRoomProfileEditor,
-              ),
-              const SizedBox(width: 16),
+              if (_canManageRoom) ...[
+                IconButton(
+                  icon: const Icon(Icons.edit),
+                  onPressed: _openRoomProfileEditor,
+                ),
+                const SizedBox(width: 16),
+              ],
               IconButton(
                   onPressed: _showMoreSettings,
                   icon: const Icon(Icons.more_vert)),

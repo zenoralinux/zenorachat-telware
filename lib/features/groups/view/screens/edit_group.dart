@@ -228,6 +228,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
     try {
       // Keep bio and public identity from the authoritative profile because
       // this Telware screen does not currently expose editors for those fields.
+      final hasAvatarChange = _pendingAvatar != null;
       await _roomProfileRepository.updateRoomProfile(
         roomId: roomId,
         name: name,
@@ -235,6 +236,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         bio: (currentProfile['bio'] ?? '').toString(),
         avatar: _pendingAvatar,
       );
+      if (hasAvatarChange) ZenoraApiClient.invalidateAvatarCache();
       // The upload is now committed. Keep the local preview but do not upload
       // the same file a second time if a later independent setting fails.
       _pendingAvatar = null;
