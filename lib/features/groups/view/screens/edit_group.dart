@@ -379,7 +379,32 @@ class _EditGroupState extends ConsumerState<EditGroup> {
     );
     if (updated != true || !mounted) return;
     _roomTypeWasUpdated = true;
-    await _loadRoomProfile();
+    await _refreshRoomTypeSnapshot();
+  }
+
+  /// Refresh only server-owned room capabilities and visibility metadata.
+  /// Do not reload the whole profile editor here: the user may have unsaved
+  /// name, description, photo or posting-policy changes in this screen.
+  Future<void> _refreshRoomTypeSnapshot() async {
+    final roomId = int.tryParse(widget.chatModel.id ?? '') ?? 0;
+    if (roomId <= 0) return;
+    try {
+      final profile = await _repository.fetchRoomProfile(roomId: roomId);
+      if (!mounted) return;
+      setState(() {
+        _roomProfile = profile;
+        _canEditInfo = ZenoraRoomProfileRepository.canEditRoomInfo(profile);
+        _canManageRoom = ZenoraRoomProfileRepository.canManageRoom(profile);
+        _memberCount = ZenoraRoomProfileRepository.memberCount(profile);
+      });
+    } catch (error) {
+      debugPrint('[Zenora room editor] room type snapshot refresh failed: $error');
+      if (mounted) {
+        _showMessage(
+          'Room type was saved, but the latest room details could not be refreshed.',
+        );
+      }
+    }
   }
 
   Future<void> _confirmDiscard() async {
