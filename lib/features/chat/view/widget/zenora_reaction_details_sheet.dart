@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_avatar.dart';
 
 class ZenoraReactionDetailsSheet extends StatefulWidget {
   const ZenoraReactionDetailsSheet({
@@ -253,21 +254,19 @@ class _ZenoraReactionDetailsSheetState
         final name =
             (user['display_name'] ?? user['username'] ?? 'User').toString();
         final username = (user['username'] ?? '').toString();
-        final rawAvatar = (user['avatar_url'] ?? '').toString();
-        final avatarUrl = rawAvatar.isEmpty
-            ? ''
-            : ZenoraApiClient.instance.resolvePublicUrl(rawAvatar);
+        final rawAvatar = (user['avatar_url'] ??
+                user['avatar_path'] ??
+                user['url'] ??
+                '')
+            .toString();
         return ListTile(
           onTap: userId > 0
               ? () => context.push(Routes.userProfile, extra: userId.toString())
               : null,
-          leading: CircleAvatar(
-            backgroundColor: Palette.trinary,
-            backgroundImage:
-                avatarUrl.isEmpty ? null : NetworkImage(avatarUrl),
-            child: avatarUrl.isEmpty
-                ? Text(name.isEmpty ? '?' : name.characters.first)
-                : null,
+          leading: ZenoraReactionAvatar(
+            avatarPath: rawAvatar,
+            radius: 20,
+            fallbackLabel: name,
           ),
           title: Text(
             name,

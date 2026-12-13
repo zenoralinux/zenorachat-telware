@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 
 class FloatingMenuOverlay extends StatelessWidget {
+  final Rect targetRect;
   final VoidCallback onDismiss;
   final VoidCallback onReply;
   final VoidCallback onCopy;
@@ -21,6 +24,7 @@ class FloatingMenuOverlay extends StatelessWidget {
 
   const FloatingMenuOverlay({
     super.key,
+    required this.targetRect,
     required this.onDismiss,
     required this.onReply,
     required this.onCopy,
@@ -38,134 +42,247 @@ class FloatingMenuOverlay extends StatelessWidget {
     this.onMoreReactions,
   });
 
-  final textStyle = const TextStyle(fontSize: 14);
-
   @override
   Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final screenSize = media.size;
+    final safeTop = media.padding.top + 8.0;
+    final safeBottom = media.padding.bottom + 8.0;
+    final availableHeight =
+        math.max(220.0, screenSize.height - safeTop - safeBottom);
+
+    final visibleReactions = quickReactions.take(6).toList(growable: false);
+    final hasReactionCapsule =
+        visibleReactions.isNotEmpty && onQuickReact != null;
+    const capsuleHeight = 48.0;
+    const capsuleGap = 8.0;
+
+    final actionCount = 5 +
+        (isSentByMe ? 1 : 0) +
+        (showGroupReaders && onViewReaders != null ? 1 : 0);
+    final naturalMenuHeight = actionCount * 49.0 + 8.0;
+    final menuHeight = math.min(naturalMenuHeight, availableHeight * 0.58);
+    final groupHeight = menuHeight +
+        (hasReactionCapsule ? capsuleHeight + capsuleGap : 0.0);
+
+    final roomForCapsuleAbove =
+        targetRect.top >= safeTop + capsuleHeight + capsuleGap;
+    final rawGroupTop = hasReactionCapsule
+        ? (roomForCapsuleAbove
+            ? targetRect.top - capsuleHeight - capsuleGap
+            : targetRect.bottom + capsuleGap)
+        : targetRect.top;
+    final latestAllowedTop =
+        math.max(safeTop, screenSize.height - safeBottom - groupHeight);
+    final groupTop = rawGroupTop.clamp(safeTop, latestAllowedTop).toDouble();
+    final menuTop =
+        groupTop + (hasReactionCapsule ? capsuleHeight + capsuleGap : 0.0);
+
+    final menuWidth = math.min(292.0, screenSize.width - 20.0);
+    final menuMaxLeft = math.max(10.0, screenSize.width - menuWidth - 10.0);
+    final rawMenuLeft =
+        isSentByMe ? targetRect.right - menuWidth : targetRect.left;
+    final menuLeft = rawMenuLeft.clamp(10.0, menuMaxLeft).toDouble();
+
+    final capsuleWidth = math.min(
+      screenSize.width - 20.0,
+      visibleReactions.length * 40.0 + (onMoreReactions != null ? 48.0 : 12.0),
+    );
+    final capsuleMaxLeft = math.max(10.0, screenSize.width - capsuleWidth - 10.0);
+    final capsuleLeft =
+        (targetRect.center.dx - capsuleWidth / 2)
+            .clamp(10.0, capsuleMaxLeft)
+            .toDouble();
+
     return Stack(
       children: [
-        // Background overlay
         Positioned.fill(
           child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: onDismiss,
-            child: Container(color: Colors.black.withOpacity(0.3)),
+            child: Container(color: Colors.black.withOpacity(0.28)),
           ),
         ),
-        // Floating menu
-        Positioned(
-          top: MediaQuery.of(context).size.height * 0.4,
-          left: MediaQuery.of(context).size.width * 0.25,
-          right: MediaQuery.of(context).size.width * 0.25,
-          child: Material(
-            // color: Colors.green,
-            child: Center(
-              child: Container(
-                // width: 200,
-                decoration: BoxDecoration(
-                  color: Palette.secondary,
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
-                      blurRadius: 10,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Column(
-                    children: [
-                      if (quickReactions.isNotEmpty && onQuickReact != null)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      for (final emoji in quickReactions.take(6))
-                                        InkWell(
-                                          borderRadius: BorderRadius.circular(22),
-                                          onTap: () => onQuickReact!(emoji),
-                                          child: Padding(
-                                            padding: const EdgeInsets.all(5),
-                                            child: Text(
-                                              emoji,
-                                              style: const TextStyle(fontSize: 25),
-                                            ),
-                                          ),
-                                        ),
-                                    ],
+
+        // Independent reaction capsule: visually separate from the action
+        // menu, anchored to the selected message just like Telegram.
+        if (hasReactionCapsule)
+          Positioned(
+            top: groupTop,
+            left: capsuleLeft,
+            width: capsuleWidth,
+            height: capsuleHeight,
+            child: Material(
+              color: Palette.secondary,
+              elevation: 12,
+              shadowColor: Colors.black.withOpacity(0.24),
+              borderRadius: BorderRadius.circular(26),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final emoji in visibleReactions)
+                              SizedBox(
+                                width: 39,
+                                height: 40,
+                                child: Material(
+                                  color: Colors.transparent,
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(20),
+                                    onTap: () => onQuickReact!(emoji),
+                                    child: Center(
+                                      child: Text(
+                                        emoji,
+                                        style: const TextStyle(fontSize: 25),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                              if (onMoreReactions != null)
-                                IconButton(
-                                  tooltip: 'More reactions',
-                                  visualDensity: VisualDensity.compact,
-                                  onPressed: onMoreReactions,
-                                  icon: const Icon(Icons.add_circle_outline),
-                                ),
-                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (onMoreReactions != null)
+                      SizedBox(
+                        width: 36,
+                        height: 36,
+                        child: Material(
+                          color: Palette.trinary,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: onMoreReactions,
+                            child: const Icon(
+                              Icons.add_rounded,
+                              size: 22,
+                              color: Palette.accentText,
+                            ),
                           ),
                         ),
-                      if (showGroupReaders && onViewReaders != null)
-                        ListTile(
-                          leading: const Icon(Icons.done_all, color: Color(0xFF4DA3FF)),
-                          title: const Text('Read by'),
-                          trailing: Text(readByCount.toString()),
-                          onTap: onViewReaders,
-                        ),
-                      ListTile(
-                        leading: const Icon(Icons.reply),
-                        trailing: const Text('Reply'),
-                        leadingAndTrailingTextStyle: textStyle,
-                        onTap: onReply,
                       ),
-                      ListTile(
-                        leading: const Icon(Icons.copy),
-                        trailing: const Text('Copy'),
-                        leadingAndTrailingTextStyle: textStyle,
-                        onTap: onCopy,
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+        // Context actions remain a separate surface from the reaction capsule.
+        Positioned(
+          top: menuTop,
+          left: menuLeft,
+          width: menuWidth,
+          child: Material(
+            color: Palette.secondary,
+            elevation: 14,
+            shadowColor: Colors.black.withOpacity(0.25),
+            borderRadius: BorderRadius.circular(16),
+            clipBehavior: Clip.antiAlias,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: menuHeight),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (showGroupReaders && onViewReaders != null)
+                      _action(
+                        icon: Icons.done_all,
+                        title: 'Read by',
+                        trailing: readByCount.toString(),
+                        onTap: onViewReaders!,
+                        iconColor: const Color(0xFF4DA3FF),
                       ),
-                      ListTile(
-                        leading: const Icon(FontAwesomeIcons.share),
-                        trailing: const Text('Forward'),
-                        leadingAndTrailingTextStyle: textStyle,
-                        onTap: onForward,
+                    _action(
+                      icon: Icons.reply_rounded,
+                      title: 'Reply',
+                      onTap: onReply,
+                    ),
+                    _action(
+                      icon: Icons.copy_rounded,
+                      title: 'Copy',
+                      onTap: onCopy,
+                    ),
+                    _action(
+                      icon: FontAwesomeIcons.share,
+                      title: 'Forward',
+                      onTap: onForward,
+                    ),
+                    _action(
+                      icon: Icons.push_pin_outlined,
+                      title: pinned ? 'Unpin' : 'Pin',
+                      onTap: onPin,
+                    ),
+                    if (isSentByMe)
+                      _action(
+                        icon: Icons.edit_outlined,
+                        title: 'Edit',
+                        onTap: onEdit,
                       ),
-                      ListTile(
-                        leading: const Icon(Icons.push_pin_outlined),
-                        trailing:
-                            pinned ? const Text('Unpin') : const Text('Pin'),
-                        leadingAndTrailingTextStyle: textStyle,
-                        onTap: onPin,
-                      ),
-                      if (isSentByMe)
-                        ListTile(
-                          leading: const Icon(Icons.edit),
-                          trailing: const Text('Edit'),
-                          leadingAndTrailingTextStyle: textStyle,
-                          onTap: onEdit,
-                        ),
-                      ListTile(
-                        leading: const Icon(Icons.delete),
-                        trailing: const Text('Delete'),
-                        leadingAndTrailingTextStyle: textStyle,
-                        onTap: onDelete,
-                      ),
-                    ],
-                  ),
+                    _action(
+                      icon: Icons.delete_outline_rounded,
+                      title: 'Delete',
+                      onTap: onDelete,
+                      destructive: true,
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _action({
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+    String? trailing,
+    Color? iconColor,
+    bool destructive = false,
+  }) {
+    final color = destructive ? const Color(0xFFE45B62) : Palette.primaryText;
+    return SizedBox(
+      height: 49,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Icon(icon, size: 19, color: iconColor ?? color),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              if (trailing != null)
+                Text(
+                  trailing,
+                  style: const TextStyle(
+                    color: Palette.accentText,
+                    fontSize: 12,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

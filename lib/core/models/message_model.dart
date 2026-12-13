@@ -18,7 +18,9 @@ class MessageReactionAvatar {
   factory MessageReactionAvatar.fromMap(Map<String, dynamic> map) {
     return MessageReactionAvatar(
       userId: _reactionInt(map['user_id'] ?? map['userId']),
-      url: (map['url'] ?? map['avatar_url'] ?? '').toString().trim(),
+      url: (map['url'] ?? map['avatar_url'] ?? map['avatar_path'] ?? '')
+          .toString()
+          .trim(),
     );
   }
 

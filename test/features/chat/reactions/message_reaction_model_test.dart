@@ -23,6 +23,22 @@ void main() {
       expect(reaction.avatars.first.userId, 12);
     });
 
+    test('accepts legacy avatar_path keys from compatible API payloads', () {
+      final reaction = MessageReaction.fromMap(<String, dynamic>{
+        'emoji': '🔥',
+        'count': 2,
+        'avatars': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'user_id': 21,
+            'avatar_path': '/telegram/uploads/avatar-21.jpg',
+          },
+        ],
+      });
+
+      expect(reaction.avatars, hasLength(1));
+      expect(reaction.avatars.single.url, '/telegram/uploads/avatar-21.jpg');
+    });
+
     test('ignores malformed avatar and reaction counts safely', () {
       final reaction = MessageReaction.fromMap(<String, dynamic>{
         'emoji': '❤️',

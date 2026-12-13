@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -33,6 +34,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/video_note_play
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_picker_sheet.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_avatar.dart';
 
 
 import '../../../../core/models/chat_model.dart';
@@ -332,131 +334,113 @@ class MessageTileWidget extends ConsumerWidget {
   }
 
   Widget _buildReactionBar(BuildContext context) {
+    // Telegram keeps the reaction strip visually attached to the lower edge
+    // of the message bubble. There is deliberately no permanent add/details
+    // button here: the long-press reaction capsule is the add affordance.
     if (!reactionPolicy.enabled ||
-        (messageModel.reactions.isEmpty &&
-            (onReact == null || !reactionPolicy.canReact)) ||
+        messageModel.reactions.isEmpty ||
         int.tryParse(messageModel.id ?? '') == null) {
       return const SizedBox.shrink();
     }
+
     final identitiesHidden = chat?.type == ChatType.channel ||
         messageModel.reactionIdentitiesHidden;
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(
-        start: 5, end: 5, top: 3, bottom: 1,
-      ),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 5,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          for (final reaction in messageModel.reactions)
-            Material(
-              color: reaction.reacted
-                  ? const Color(0xFF2F80D1).withOpacity(0.19)
-                  : Palette.secondary,
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: onReact == null ||
-                        !reactionPolicy.canReact ||
-                        !reactionPolicy.allows(reaction.emoji) ||
-                        int.tryParse(messageModel.id ?? '') == null
-                    ? null
-                    : () => unawaited(onReact!(reaction.emoji)),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 30),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9, vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: reaction.reacted
-                          ? const Color(0xFF64A7F2)
-                          : Palette.trinary,
-                      width: reaction.reacted ? 1.2 : 0.7,
+
+    return Transform.translate(
+      offset: const Offset(0, -9),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(
+          start: 5,
+          end: 5,
+          top: 0,
+          bottom: 0,
+        ),
+        child: Wrap(
+          spacing: 5,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            for (final reaction in messageModel.reactions)
+              Material(
+                color: reaction.reacted
+                    ? const Color(0xFF2F80D1).withOpacity(0.20)
+                    : Palette.secondary,
+                borderRadius: BorderRadius.circular(15),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(15),
+                  onTap: onReact == null ||
+                          !reactionPolicy.canReact ||
+                          !reactionPolicy.allows(reaction.emoji)
+                      ? null
+                      : () => unawaited(onReact!(reaction.emoji)),
+                  onLongPress: onReactionDetails,
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 27),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
                     ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(reaction.emoji,
-                          style: const TextStyle(fontSize: 17)),
-                      const SizedBox(width: 5),
-                      Text(
-                        reaction.count.toString(),
-                        style: TextStyle(
-                          color: reaction.reacted
-                              ? const Color(0xFF64A7F2)
-                              : Palette.primaryText,
-                          fontSize: 12,
-                          fontWeight: reaction.reacted
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(15),
+                      border: Border.all(
+                        color: reaction.reacted
+                            ? const Color(0xFF64A7F2)
+                            : Palette.trinary,
+                        width: reaction.reacted ? 1.2 : 0.7,
                       ),
-                      if (!identitiesHidden && reaction.avatars.isNotEmpty) ...[
-                        const SizedBox(width: 5),
-                        SizedBox(
-                          width: 25, height: 18,
-                          child: Stack(
-                            children: [
-                              for (var index = 0;
-                                  index < reaction.avatars.length && index < 2;
-                                  index++)
-                                Positioned(
-                                  left: index * 10,
-                                  child: CircleAvatar(
-                                    radius: 8,
-                                    backgroundColor: Palette.trinary,
-                                    backgroundImage: NetworkImage(
-                                      ZenoraApiClient.instance.resolvePublicUrl(
-                                        reaction.avatars[index].url,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          reaction.emoji,
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          reaction.count.toString(),
+                          style: TextStyle(
+                            color: reaction.reacted
+                                ? const Color(0xFF64A7F2)
+                                : Palette.primaryText,
+                            fontSize: 11.5,
+                            fontWeight: reaction.reacted
+                                ? FontWeight.w700
+                                : FontWeight.w500,
                           ),
                         ),
+                        if (!identitiesHidden && reaction.avatars.isNotEmpty) ...[
+                          const SizedBox(width: 5),
+                          SizedBox(
+                            width: 27,
+                            height: 19,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                for (var index = 0;
+                                    index < reaction.avatars.length && index < 2;
+                                    index++)
+                                  Positioned(
+                                    left: index * 10,
+                                    top: 0,
+                                    child: ZenoraReactionAvatar(
+                                      avatarPath: reaction.avatars[index].url,
+                                      radius: 9,
+                                      fallbackLabel:
+                                          reaction.avatars[index].userId.toString(),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          if (onReact != null && reactionPolicy.canReact)
-            IconButton(
-              tooltip: 'Add reaction',
-              visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-              padding: EdgeInsets.zero,
-              onPressed: () => unawaited(_openReactionPicker(context)),
-              icon: const Icon(
-                Icons.add_reaction_outlined,
-                size: 18,
-                color: Palette.accentText,
-              ),
-            ),
-          if (onReactionDetails != null &&
-              messageModel.reactions.isNotEmpty)
-            IconButton(
-              tooltip: identitiesHidden
-                  ? 'Reaction details · identities hidden'
-                  : 'Reaction details',
-              visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-              padding: EdgeInsets.zero,
-              onPressed: onReactionDetails,
-              icon: Icon(
-                identitiesHidden
-                    ? Icons.privacy_tip_outlined
-                    : Icons.people_outline_rounded,
-                size: 17,
-                color: Palette.accentText,
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -529,90 +513,114 @@ class MessageTileWidget extends ConsumerWidget {
             ? () => unawaited(onReact!('❤️'))
             : null,
         onLongPress: () {
-          onLongPress(messageModel);
-        },
-        onTap: onTapOverride ?? (onPress == null
-            ? () {
-                SystemChannels.textInput.invokeMethod('TextInput.hide');
-                late OverlayEntry overlayEntry;
-                overlayEntry = OverlayEntry(
-                  builder: (context) => FloatingMenuOverlay(
-                    isSentByMe:
-                        messageModel.senderId == ref.read(userProvider)!.id,
-                    quickReactions: reactionPolicy.enabled &&
-                            reactionPolicy.canReact &&
-                            messageModel.id != null &&
-                            onReact != null
-                        ? reactionPolicy.quickReactionEmojis
-                        : const <String>[],
-                    onQuickReact: (emoji) {
+          if (onPress != null) {
+            // Keep the existing multi-select interaction once selection mode
+            // has started; otherwise long-press opens the message action menu.
+            onLongPress(messageModel);
+            return;
+          }
+
+          SystemChannels.textInput.invokeMethod('TextInput.hide');
+          final rootOverlay = Overlay.of(context, rootOverlay: true);
+          final tileRenderObject = context.findRenderObject();
+          final overlayRenderObject = rootOverlay.context.findRenderObject();
+          var targetRect = Rect.fromLTWH(
+            12,
+            MediaQuery.of(context).size.height * 0.4,
+            120,
+            56,
+          );
+          if (tileRenderObject is RenderBox &&
+              overlayRenderObject is RenderBox) {
+            final topLeft = tileRenderObject.localToGlobal(
+              Offset.zero,
+              ancestor: overlayRenderObject,
+            );
+            final bottomRight = tileRenderObject.localToGlobal(
+              tileRenderObject.size.bottomRight(Offset.zero),
+              ancestor: overlayRenderObject,
+            );
+            targetRect = Rect.fromPoints(topLeft, bottomRight);
+          }
+
+          late OverlayEntry overlayEntry;
+          overlayEntry = OverlayEntry(
+            builder: (overlayContext) => FloatingMenuOverlay(
+              targetRect: targetRect,
+              isSentByMe: isSentByMe,
+              quickReactions: reactionPolicy.enabled &&
+                      reactionPolicy.canReact &&
+                      messageModel.id != null &&
+                      onReact != null
+                  ? reactionPolicy.quickReactionEmojis
+                  : const <String>[],
+              onQuickReact: (emoji) {
+                overlayEntry.remove();
+                unawaited(onReact!(emoji));
+              },
+              onMoreReactions: reactionPolicy.enabled &&
+                      reactionPolicy.canReact &&
+                      onReact != null
+                  ? () {
                       overlayEntry.remove();
-                      unawaited(onReact!(emoji));
-                    },
-                    onMoreReactions: reactionPolicy.enabled &&
-                            reactionPolicy.canReact &&
-                            onReact != null
-                        ? () {
-                            overlayEntry.remove();
-                            unawaited(_openReactionPicker(context));
-                          }
-                        : null,
-                    onDismiss: () {
-                      overlayEntry.remove();
-                    },
-                    onReply: () {
-                      overlayEntry.remove();
-                      onReply(messageModel);
-                    },
-                    onCopy: () {
-                      overlayEntry.remove();
-                    },
-                    onForward: () {
-                      overlayEntry.remove();
-                      List<MessageModel> messageList = [messageModel];
-                      context.push(Routes.createChatScreen, extra: messageList);
-                    },
-                    onPin: () {
-                      overlayEntry.remove();
-                      onPin(messageModel);
-                    },
-                    onEdit: () {
-                      overlayEntry.remove();
-                      onEdit(messageModel);
-                    },
-                    onDelete: () {
-                      overlayEntry.remove();
-                      final msgId = messageModel.id ?? messageModel.localId;
-                      showDeleteMessageAlert(
-                        context: context,
-                        msgId: msgId,
-                        chatId: chatId,
-                        isUsingMsgLocalId: msgId == messageModel.localId,
-                      );
-                    },
-                    pinned: messageModel.isPinned,
-                    showGroupReaders: chat?.type == ChatType.group &&
-                        isSentByMe &&
-                        (int.tryParse(messageModel.id ?? '') ?? 0) > 0 &&
-                        (messageModel.readByCount > 0 ||
-                            messageModel.isReadBySomeone),
-                    readByCount: messageModel.readByCount,
-                    onViewReaders: () {
-                      overlayEntry.remove();
-                      unawaited(_showGroupMessageReaders(
-                        context,
-                        roomId: int.tryParse(chatId) ?? 0,
-                        messageId: int.tryParse(messageModel.id ?? '') ?? 0,
-                        readByCount: messageModel.readByCount,
-                      ));
-                    },
-                  ),
+                      unawaited(_openReactionPicker(context));
+                    }
+                  : null,
+              onDismiss: () => overlayEntry.remove(),
+              onReply: () {
+                overlayEntry.remove();
+                onReply(messageModel);
+              },
+              onCopy: () {
+                overlayEntry.remove();
+              },
+              onForward: () {
+                overlayEntry.remove();
+                context.push(
+                  Routes.createChatScreen,
+                  extra: <MessageModel>[messageModel],
                 );
-                Overlay.of(context).insert(overlayEntry);
-              }
-            : () {
-                onLongPress(messageModel);
-              }),
+              },
+              onPin: () {
+                overlayEntry.remove();
+                onPin(messageModel);
+              },
+              onEdit: () {
+                overlayEntry.remove();
+                onEdit(messageModel);
+              },
+              onDelete: () {
+                overlayEntry.remove();
+                final msgId = messageModel.id ?? messageModel.localId;
+                showDeleteMessageAlert(
+                  context: context,
+                  msgId: msgId,
+                  chatId: chatId,
+                  isUsingMsgLocalId: msgId == messageModel.localId,
+                );
+              },
+              pinned: messageModel.isPinned,
+              showGroupReaders: chat?.type == ChatType.group &&
+                  isSentByMe &&
+                  (int.tryParse(messageModel.id ?? '') ?? 0) > 0 &&
+                  (messageModel.readByCount > 0 ||
+                      messageModel.isReadBySomeone),
+              readByCount: messageModel.readByCount,
+              onViewReaders: () {
+                overlayEntry.remove();
+                unawaited(_showGroupMessageReaders(
+                  context,
+                  roomId: int.tryParse(chatId) ?? 0,
+                  messageId: int.tryParse(messageModel.id ?? '') ?? 0,
+                  readByCount: messageModel.readByCount,
+                ));
+              },
+            ),
+          );
+          rootOverlay.insert(overlayEntry);
+        },
+        onTap: onTapOverride ??
+            (onPress != null ? () => onLongPress(messageModel) : null),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment:
