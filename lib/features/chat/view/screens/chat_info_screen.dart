@@ -4,6 +4,7 @@ import 'package:flutter_cupertino_datetime_picker/flutter_cupertino_datetime_pic
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
@@ -37,11 +38,33 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
   final ZenoraProfileRepository _profileRepository =
       ZenoraProfileRepository.instance;
   bool showAutoDeleteOptions = false;
+  bool _roomManagementAccessLoading = true;
+  bool _canManageRoom = false;
+
+  Future<void> _loadRoomManagementAccess() async {
+    final roomId = int.tryParse((chat.id ?? '').toString()) ?? 0;
+    if (roomId <= 0 || (chat.type != ChatType.group && chat.type != ChatType.channel)) {
+      if (mounted) setState(() { _roomManagementAccessLoading = false; _canManageRoom = false; });
+      return;
+    }
+    try {
+      final room = await ZenoraApiClient.instance.fetchRoomProfile(roomId: roomId);
+      if (!mounted) return;
+      setState(() {
+        _canManageRoom = room['can_manage'] == true || room['can_manage'].toString() == '1';
+        _roomManagementAccessLoading = false;
+      });
+    } catch (error) {
+      debugPrint('[Zenora room management] access check failed: $error');
+      if (mounted) setState(() { _canManageRoom = false; _roomManagementAccessLoading = false; });
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 6, vsync: this);
+    _loadRoomManagementAccess();
   }
 
   @override
@@ -435,40 +458,24 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () => context.pop()),
             actions: [
-              IconButton(
+              if (_canManageRoom && !_roomManagementAccessLoading)
+                IconButton(
+                  tooltip: 'Edit group or channel',
                   icon: const Icon(Icons.edit),
-                  onPressed: () {
-                    if(chat.admins!.contains(ref.read(userProvider)?.id)) {
-                      context.push(Routes.editGroupScreen, extra: widget.chatModel);
+                  onPressed: () async {
+                    final updated = await context.push<ChatModel>(
+                      Routes.editGroupScreen,
+                      extra: chat,
+                    );
+                    if (updated != null && mounted) {
+                      setState(() => chat = updated);
                     }
-                    else{
-                      showDialog(
-                        context: context,
-                        builder: (BuildContext context) {
-                          return AlertDialog(
-                            title: const Text('Access Denied'),
-                            content: const Text('You do not have the necessary permissions to edit this group.'),
-                            actions: [
-                              TextButton(
-                                onPressed: () {
-                                  Navigator.of(context).pop();
-                                },
-                                child: const Text('OK'),
-                              ),
-                            ],
-                          );
-                        },
-                      );
-                    }
-                    // context.push(
-                    //   Routes.editGroupScreen,
-                    //   extra: widget.chatModel,
-                    // );
-                  }),
-              const SizedBox(width: 16),
+                  },
+                ),
               IconButton(
-                  onPressed: _showMoreSettings,
-                  icon: const Icon(Icons.more_vert)),
+                onPressed: _showMoreSettings,
+                icon: const Icon(Icons.more_vert),
+              ),
             ],
             flexibleSpace: LayoutBuilder(
               builder: (context, constraints) {
