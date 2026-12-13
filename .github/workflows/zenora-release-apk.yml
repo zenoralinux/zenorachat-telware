@@ -262,6 +262,8 @@ jobs:
           grep -Fq 'Manage Invite Links' lib/features/groups/view/screens/room_type_screen.dart
           grep -Fq 'Request admin approval' lib/features/groups/view/screens/room_invite_links_screen.dart
           grep -Fq 'token_recoverable' lib/features/groups/view/screens/room_invite_links_screen.dart
+          grep -Fq 'share_plus: ^10.1.4' pubspec.yaml
+          grep -Fq 'Share.share(' lib/features/groups/view/screens/room_invite_links_screen.dart
           grep -Fq 'await _refreshRoomProfileInView()' lib/features/chat/view/screens/chat_info_screen.dart
           grep -Fq 'public room usernames follow the Web validation contract' test/features/groups/zenora_room_profile_repository_test.dart
           grep -Fq 'room_username_check.php' docs/zenora-room-management-stage2-contract.md
