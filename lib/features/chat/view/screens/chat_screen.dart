@@ -281,8 +281,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       });
     } catch (error) {
       debugPrint('[Zenora reactions] room policy preload failed: $error');
-      // Keep permissive presentation defaults for legacy data. The API still
-      // enforces allow_reactions and the emoji allowlist on every write.
+      // Keep reaction controls disabled until a canonical room policy can be
+      // loaded. The server remains authoritative for every reaction write.
     } finally {
       _reactionPolicyLoading = false;
     }

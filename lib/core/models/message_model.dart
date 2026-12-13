@@ -300,7 +300,7 @@ class MessageModel {
         readByCount.hashCode ^
         isReadBySomeone.hashCode ^
         viewCount.hashCode ^
-        reactions.hashCode ^
+        Object.hashAll(reactions) ^
         reactionIdentitiesHidden.hashCode;
   }
 
