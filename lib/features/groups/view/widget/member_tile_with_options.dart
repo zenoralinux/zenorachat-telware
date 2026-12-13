@@ -112,7 +112,7 @@ class _MemberTileWithOptionsState extends ConsumerState<MemberTileWithOptions> {
                   ),
                   Text(
                     widget.subtext,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       color: widget.subtext.trim().toLowerCase() == 'online'
                           ? Colors.green
