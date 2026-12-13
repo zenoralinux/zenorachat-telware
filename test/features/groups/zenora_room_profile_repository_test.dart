@@ -196,6 +196,37 @@ void main() {
       );
     });
 
+    test('public room usernames follow the Web validation contract', () {
+      expect(
+        ZenoraRoomProfileRepository.normalizePublicUsername(' @Zenora_Room '),
+        'zenora_room',
+      );
+      expect(
+        ZenoraRoomProfileRepository.isValidPublicUsername('zenora_room'),
+        isTrue,
+      );
+      expect(
+        ZenoraRoomProfileRepository.isValidPublicUsername('@zenora_room'),
+        isTrue,
+      );
+      expect(
+        ZenoraRoomProfileRepository.isValidPublicUsername('abc'),
+        isFalse,
+      );
+      expect(
+        ZenoraRoomProfileRepository.isValidPublicUsername('1zenora'),
+        isFalse,
+      );
+      expect(
+        ZenoraRoomProfileRepository.isValidPublicUsername('zenora_'),
+        isFalse,
+      );
+      expect(
+        ZenoraRoomProfileRepository.isValidPublicUsername('a' * 33),
+        isFalse,
+      );
+    });
+
     test('member count comes from the live profile payload', () {
       expect(
         ZenoraRoomProfileRepository.memberCount(<String, dynamic>{
