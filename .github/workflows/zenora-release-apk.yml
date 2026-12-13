@@ -55,6 +55,7 @@ on:
       - feat/zenora-room-profile-management-api-20261213
       - fix/zenora-room-management-editor-navigation-20261213
       - feat/zenora-telegram-room-management-stage0-1-20261213
+      - perf/zenora-release-build-cache-20261213
   workflow_dispatch:
 
 permissions:
@@ -243,6 +244,15 @@ jobs:
       - name: Resolve Flutter dependencies
         run: flutter pub get
 
+      - name: Restore Dart build_runner cache
+        uses: actions/cache@v4
+        with:
+          path: .dart_tool/build
+          key: ${{ runner.os }}-dart-build-${{ hashFiles('pubspec.yaml', 'pubspec.lock', 'build.yaml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ${{ runner.os }}-dart-build-${{ hashFiles('pubspec.yaml', 'pubspec.lock', 'build.yaml') }}-
+            ${{ runner.os }}-dart-build-
+
       - name: Verify Android Gradle configuration
         timeout-minutes: 5
         shell: bash
@@ -265,7 +275,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/settings.gradle', 'android/build.gradle', 'android/ci-maven-mirror.init.gradle') }}
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/settings.gradle', 'android/build.gradle', 'android/ci-maven-mirror.init.gradle', 'android/gradle.properties') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             ${{ runner.os }}-gradle-
 
@@ -292,20 +302,31 @@ jobs:
           APP_VERSION="${VERSION_RAW%%+*}"
           BUILD_NUMBER="$GITHUB_RUN_NUMBER"
 
+          BUILD_LOG="$RUNNER_TEMP/zenora-arm64-release-build.log"
+          MAX_ATTEMPTS=2
           BUILD_OK=0
-          MAX_ATTEMPTS=5
           for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
             echo "Android arm64 release build attempt $attempt/$MAX_ATTEMPTS"
-            if flutter build apk --no-pub --release --target-platform android-arm64 --split-per-abi --build-number "$BUILD_NUMBER"; then
+            set +e
+            flutter build apk --no-pub --release --target-platform android-arm64 --split-per-abi --build-number "$BUILD_NUMBER" 2>&1 | tee "$BUILD_LOG"
+            build_status=${PIPESTATUS[0]}
+            set -e
+            if [[ "$build_status" -eq 0 ]]; then
               BUILD_OK=1
               break
             fi
-            if [[ "$attempt" -lt "$MAX_ATTEMPTS" ]]; then
-              # Exponential backoff for transient Maven Central rate limiting.
-              wait_seconds=$((attempt * 60))
-              echo "Build failed; waiting ${wait_seconds}s before retrying with alternate Maven mirrors."
-              sleep "$wait_seconds"
+
+            # Retry only failures that may recover without changing source.
+            if grep -Eiq 'HTTP (429|5[0-9][0-9])|status code (429|5[0-9][0-9])|Too Many Requests|temporarily unavailable|UnknownHostException|ConnectException|Connection reset|Read timed out|timed out' "$BUILD_LOG"; then
+              if [[ "$attempt" -lt "$MAX_ATTEMPTS" ]]; then
+                echo "Transient dependency/network failure detected; retrying once after 20 seconds."
+                sleep 20
+                continue
+              fi
+            else
+              echo "Build failed for a non-transient reason; skipping pointless retries." >&2
             fi
+            exit "$build_status"
           done
           if [[ "$BUILD_OK" -ne 1 ]]; then
             echo "Android arm64 release build failed after $MAX_ATTEMPTS attempts." >&2
