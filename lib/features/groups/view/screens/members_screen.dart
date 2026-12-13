@@ -99,10 +99,13 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
         children: [
           SettingsOptionWidget(
             onTap: () async {
-              context.push(
+              await context.push(
                 Routes.addMembersScreen,
                 extra: widget.chatModel.id ?? '',
               );
+              if (mounted) {
+                setState(() => _membersFuture = _loadRoomMembers());
+              }
             },
             icon: Icons.person_add_outlined,
             iconColor: Palette.primary,
@@ -125,86 +128,90 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
               style: TextStyle(fontSize: 13),
             ),
           ),
-          FutureBuilder<List<Map<String, dynamic>>>(
-            future: _membersFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (snapshot.hasError) {
-                return Center(
-                  child: TextButton.icon(
-                    onPressed: () {
-                      setState(() => _membersFuture = _loadRoomMembers());
-                    },
-                    icon: const Icon(Icons.refresh),
-                    label: Text('Could not load members: ${snapshot.error}'),
-                  ),
-                );
-              }
-              final members =
-                  snapshot.data ?? const <Map<String, dynamic>>[];
-              if (members.isEmpty) {
-                return const Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Center(child: Text('No members to display.')),
-                );
-              }
-              return Column(
-                children: [
-                  for (final member in members)
-                    Builder(
-                      builder: (tileContext) {
-                        final userId = (member['id'] ?? '').toString();
-                        final displayName =
-                            (member['display_name'] ?? '').toString().trim();
-                        final username =
-                            (member['username'] ?? '').toString().trim();
-                        final title = displayName.isNotEmpty
-                            ? displayName
-                            : username.isNotEmpty
-                                ? username
-                                : 'ZenoraChat user';
-                        final avatar = (member['avatar_path'] ??
-                                member['avatar_url'] ??
-                                '')
-                            .toString()
-                            .trim();
-                        final presence =
-                            _profileRepository.presenceLabel(member);
-                        return Container(
-                          color: Palette.secondary,
-                          child: MemberTileWithOptions(
-                            showMenu: userId.isNotEmpty &&
-                                userId != currentUserId,
-                            imagePath: avatar.isEmpty ? null : avatar,
-                            authenticatedImage: avatar.isNotEmpty,
-                            text: title,
-                            subtext: presence,
-                            showDivider: false,
-                            onTap: userId.isEmpty
-                                ? null
-                                : () {
-                                    context.push(
-                                      Routes.userProfile,
-                                      extra: <String, dynamic>{
-                                        'userId': userId,
-                                        'presenceRoomId': _roomId,
-                                      },
-                                    );
-                                  },
-                            userId: userId,
-                            chatId: widget.chatModel.id ?? '',
-                            context: tileContext,
-                          ),
-                        );
+          Expanded(
+            child: FutureBuilder<List<Map<String, dynamic>>>(
+              future: _membersFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return Center(
+                    child: TextButton.icon(
+                      onPressed: () {
+                        setState(() => _membersFuture = _loadRoomMembers());
                       },
+                      icon: const Icon(Icons.refresh),
+                      label: Text('Could not load members: ${snapshot.error}'),
                     ),
-                ],
-              );
-            },
-          ),
-        ],
+                  );
+                }
+                final members =
+                    snapshot.data ?? const <Map<String, dynamic>>[];
+                if (members.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Center(child: Text('No members to display.')),
+                  );
+                }
+                // The roster is scrollable without changing the existing
+                // MemberTile layout or menu behavior.
+                return ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    for (final member in members)
+                      Builder(
+                        builder: (tileContext) {
+                          final userId = (member['id'] ?? '').toString();
+                          final displayName =
+                              (member['display_name'] ?? '').toString().trim();
+                          final username =
+                              (member['username'] ?? '').toString().trim();
+                          final title = displayName.isNotEmpty
+                              ? displayName
+                              : username.isNotEmpty
+                                  ? username
+                                  : 'ZenoraChat user';
+                          final avatar = (member['avatar_path'] ??
+                                  member['avatar_url'] ??
+                                  '')
+                              .toString()
+                              .trim();
+                          final presence =
+                              _profileRepository.presenceLabel(member);
+                          return Container(
+                            color: Palette.secondary,
+                            child: MemberTileWithOptions(
+                              showMenu: userId.isNotEmpty &&
+                                  userId != currentUserId,
+                              imagePath: avatar.isEmpty ? null : avatar,
+                              authenticatedImage: avatar.isNotEmpty,
+                              text: title,
+                              subtext: presence,
+                              showDivider: false,
+                              onTap: userId.isEmpty
+                                  ? null
+                                  : () {
+                                      context.push(
+                                        Routes.userProfile,
+                                        extra: <String, dynamic>{
+                                          'userId': userId,
+                                          'presenceRoomId': _roomId,
+                                        },
+                                      );
+                                    },
+                              userId: userId,
+                              chatId: widget.chatModel.id ?? '',
+                              context: tileContext,
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                );
+              },
+            ),
+          )        ],
       ),
     );
   }
