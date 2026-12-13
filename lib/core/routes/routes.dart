@@ -24,6 +24,7 @@ import 'package:telware_cross_platform/features/chat/view/screens/create_chat_sc
 import 'package:telware_cross_platform/features/chat/view/screens/thread_screen.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/channel_setting_screen.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/members_screen.dart';
+import 'package:telware_cross_platform/features/groups/view/screens/invite_links_screen.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/add_members_screen.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/create_group_screen.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/group_creation_details.dart';
@@ -103,6 +104,7 @@ class Routes {
   static const String editGroupRouteName = 'edit-group-channel';
   static const String addMembersScreen = AddMembersScreen.route;
   static const String membersScreen = MembersScreen.route;
+  static const String inviteLinksScreen = InviteLinksScreen.route;
   static const String captionScreen = CaptionScreen.route;
   static const String dataAndStorageScreen = DataAndStorageScreen.route;
   static const String wifiMediaScreen = WifiMediaScreen.route;
@@ -485,6 +487,13 @@ class Routes {
             pageBuilder: (context, state) {
               final ChatModel chat = state.extra as ChatModel;
               return _telegramPage(state, MembersScreen(chatModel: chat));
+            },
+          ),
+          GoRoute(
+            path: Routes.inviteLinksScreen,
+            pageBuilder: (context, state) {
+              final ChatModel chat = state.extra as ChatModel;
+              return _telegramPage(state, InviteLinksScreen(chatModel: chat));
             },
           ),
           GoRoute(
