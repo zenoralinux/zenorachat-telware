@@ -65,13 +65,12 @@ class FloatingMenuOverlay extends StatelessWidget {
     final groupHeight = menuHeight +
         (hasReactionCapsule ? capsuleHeight + capsuleGap : 0.0);
 
-    final roomForCapsuleAbove =
-        targetRect.top >= safeTop + capsuleHeight + capsuleGap;
-    final rawGroupTop = hasReactionCapsule
-        ? (roomForCapsuleAbove
-            ? targetRect.top - capsuleHeight - capsuleGap
-            : targetRect.bottom + capsuleGap)
-        : targetRect.top;
+    // Keep the selected bubble visible: place the complete capsule + menu
+    // above it when there is room, otherwise open below and clamp to safe area.
+    final roomForGroupAbove = targetRect.top >= safeTop + groupHeight + capsuleGap;
+    final rawGroupTop = roomForGroupAbove
+        ? targetRect.top - groupHeight - capsuleGap
+        : targetRect.bottom + capsuleGap;
     final latestAllowedTop =
         math.max(safeTop, screenSize.height - safeBottom - groupHeight);
     final groupTop = rawGroupTop.clamp(safeTop, latestAllowedTop).toDouble();
