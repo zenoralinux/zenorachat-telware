@@ -282,6 +282,8 @@ class _EditGroupState extends ConsumerState<EditGroup> {
           : SingleChildScrollView(
         child: Column(
           children: [
+            if (_uploadProgress != null)
+              LinearProgressIndicator(value: _uploadProgress),
             Container(
               color: Palette.secondary,
               child: Padding(
