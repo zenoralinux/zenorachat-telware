@@ -35,7 +35,7 @@ import 'add_members_screen.dart';
 
 
 class EditGroup extends ConsumerStatefulWidget {
-  static const String route = 'edit-chat';
+  static const String route = '/edit-chat';
   final ChatModel chatModel;
   const EditGroup({super.key, required this.chatModel});
 
@@ -58,6 +58,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
   bool _originalAllowMessages = true;
   bool _isProfileLoading = true;
   bool _isSavingProfile = false;
+  String? _profileLoadError;
   File? _pendingAvatar;
   Map<String, dynamic>? _roomProfile;
   final ZenoraRoomProfileRepository _roomProfileRepository =
@@ -120,9 +121,23 @@ class _EditGroupState extends ConsumerState<EditGroup> {
   Future<void> _loadRoomProfile() async {
     final roomId = int.tryParse(widget.chatModel.id ?? '') ?? 0;
     if (roomId <= 0) {
-      if (mounted) context.pop();
+      if (!mounted) return;
+      setState(() {
+        _isProfileLoading = false;
+        _profileLoadError = 'This room could not be identified. Return and try again.';
+      });
       return;
     }
+
+    if (mounted && !_isProfileLoading) {
+      setState(() {
+        _isProfileLoading = true;
+        _profileLoadError = null;
+      });
+    } else {
+      _profileLoadError = null;
+    }
+
     try {
       final profile =
           await _roomProfileRepository.fetchRoomProfile(roomId: roomId);
@@ -161,14 +176,28 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                 1;
         isOpen = _originalAllowMessages;
         imageBytes = remoteAvatar ?? widget.chatModel.photoBytes;
+        _profileLoadError = null;
         _isProfileLoading = false;
       });
     } catch (error) {
       debugPrint('[Zenora room profile] initial load failed: $error');
-      if (mounted) {
-        showToastMessage('Could not load the current room profile.');
+      if (!mounted) return;
+
+      final isAccessDenied = error is ZenoraApiException &&
+          (error.statusCode == 403 ||
+              error.message == 'FORBIDDEN' ||
+              error.message == 'ROOM_NOT_FOUND');
+      if (isAccessDenied) {
+        showToastMessage('You do not have permission to edit this room.');
         context.pop();
+        return;
       }
+
+      setState(() {
+        _isProfileLoading = false;
+        _profileLoadError =
+            'Could not load this room. Check your connection and try again.';
+      });
     }
   }
 
@@ -355,13 +384,45 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         actions: [
           IconButton(
             icon: const Icon(Icons.check),
-            onPressed: _isProfileLoading || _isSavingProfile
+            onPressed: _isProfileLoading ||
+                    _isSavingProfile ||
+                    _roomProfile == null
                 ? null
                 : _saveRoomProfile,
           ),
         ],
       ),
-      body: SingleChildScrollView(
+      body: _isProfileLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _profileLoadError != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.cloud_off_outlined,
+                          color: Palette.accentText,
+                          size: 32,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          _profileLoadError!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Palette.primaryText),
+                        ),
+                        const SizedBox(height: 12),
+                        TextButton.icon(
+                          onPressed: _loadRoomProfile,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Try Again'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : SingleChildScrollView(
         child: Column(
           children: [
             Container(
