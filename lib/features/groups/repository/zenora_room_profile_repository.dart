@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 
 /// Native adapter for the group/channel profile and access contract exposed by
-/// ZenoraChat Web. UI widgets do not call legacy Telware room endpoints.
+/// ZenoraChat Web. The server remains the final authority for every operation.
 class ZenoraRoomProfileRepository {
   ZenoraRoomProfileRepository._();
 
@@ -58,10 +58,39 @@ class ZenoraRoomProfileRepository {
     );
   }
 
-  /// Matches the Web distinction between editing room identity and delegated
-  /// moderator rights. Only the room owner or site role "admin" has can_manage.
+  /// Profile editing is intentionally separate from full room management.
+  ///
+  /// Newer Web responses expose can_manage_info for the Telegram-style
+  /// Change Info admin right. can_manage remains a valid grant for owners
+  /// and the main site administrator, and is retained for compatibility with
+  /// Web deployments that have not yet added can_manage_info.
+  static bool canEditRoomInfo(Map<String, dynamic> room) {
+    return _asInt(room['can_manage']) == 1 ||
+        _asInt(room['can_manage_info']) == 1;
+  }
+
+  /// Full owner/site-admin management. This is required by visibility and
+  /// group-default-permission APIs; delegated Change Info does not imply it.
   static bool canManageRoom(Map<String, dynamic> room) {
     return _asInt(room['can_manage']) == 1;
+  }
+
+  /// The visibility endpoint currently uses room_user_can_manage().
+  static bool canManageVisibility(Map<String, dynamic> room) {
+    return canManageRoom(room);
+  }
+
+  /// room_chat_permissions_update.php is group-only and currently requires
+  /// full room management, not merely the Change Info right.
+  static bool canEditGroupPermissions(Map<String, dynamic> room) {
+    return (room['type'] ?? '').toString() == 'group' &&
+        canManageRoom(room);
+  }
+
+  /// Administering other administrators is a separate delegated capability.
+  static bool canManageAdmins(Map<String, dynamic> room) {
+    final permissions = _asMap(room['my_permissions']);
+    return _asInt(permissions['can_manage_admins']) == 1;
   }
 
   /// Mirrors the current Web add-member policy:
@@ -70,7 +99,8 @@ class ZenoraRoomProfileRepository {
   static bool canAddMembers(Map<String, dynamic> room) {
     final permissions = _asMap(room['my_permissions']);
     final chatPermissions = _asMap(room['chat_permissions']);
-    // The web policy treats only super users as membership-independent.
+
+    // The Web policy treats only super users as membership-independent.
     if (_asInt(permissions['is_super']) == 1) return true;
 
     final isMember = _asInt(room['is_member']) == 1;
@@ -83,6 +113,10 @@ class ZenoraRoomProfileRepository {
     final memberAddEnabled =
         _asInt(chatPermissions['allow_member_add'], fallback: 1) == 1;
     return isGroup && memberAddEnabled;
+  }
+
+  static int memberCount(Map<String, dynamic> room) {
+    return _asInt(room['member_count']);
   }
 
   static Map<String, dynamic> _asMap(dynamic value) {
