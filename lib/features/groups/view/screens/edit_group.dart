@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -8,12 +7,12 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/members_screen.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/features/groups/repository/zenora_room_profile_repository.dart';
 import 'dart:typed_data';
 import '../../../../core/constants/keys.dart';
-import '../../../../core/constants/server_constants.dart';
 import '../../../../core/models/chat_model.dart';
 import '../../../../core/models/user_model.dart';
-import '../../../../core/providers/token_provider.dart';
 import '../../../../core/providers/user_provider.dart';
 import '../../../../core/theme/dimensions.dart';
 import '../../../../core/theme/palette.dart';
@@ -33,7 +32,6 @@ import '../../../user/view/widget/settings_section.dart';
 import '../../../user/view/widget/toolbar_widget.dart';
 import '../widget/emoji_only_picker_widget.dart';
 import 'add_members_screen.dart';
-import 'package:http/http.dart' as http;
 
 
 class EditGroup extends ConsumerStatefulWidget {
@@ -57,6 +55,13 @@ class _EditGroupState extends ConsumerState<EditGroup> {
   Uint8List? imageBytes;
   bool isPublic = true;
   bool isOpen = true;
+  bool _originalAllowMessages = true;
+  bool _isProfileLoading = true;
+  bool _isSavingProfile = false;
+  File? _pendingAvatar;
+  Map<String, dynamic>? _roomProfile;
+  final ZenoraRoomProfileRepository _roomProfileRepository =
+      ZenoraRoomProfileRepository.instance;
   late RenderBox renderBox;
   late Offset offset;
 
@@ -90,6 +95,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
     super.initState();
     imageBytes = widget.chatModel.photoBytes;
     searchController.text = widget.chatModel.title;
+    descriptionController.text = widget.chatModel.description ?? '';
     _textFieldFocusNode = FocusNode();
     _descriptionTextFieldFocusNode = FocusNode();
     _textFieldFocusNode.addListener(() {
@@ -99,12 +105,180 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         });
       }
     });
+    _loadRoomProfile();
   }
 
   @override
   void dispose() {
     _textFieldFocusNode.dispose();
+    _descriptionTextFieldFocusNode.dispose();
+    searchController.dispose();
+    descriptionController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadRoomProfile() async {
+    final roomId = int.tryParse(widget.chatModel.id ?? '') ?? 0;
+    if (roomId <= 0) {
+      if (mounted) context.pop();
+      return;
+    }
+    try {
+      final profile =
+          await _roomProfileRepository.fetchRoomProfile(roomId: roomId);
+      if (!mounted) return;
+      if (!ZenoraRoomProfileRepository.canManageRoom(profile)) {
+        showToastMessage('You do not have permission to edit this room.');
+        context.pop();
+        return;
+      }
+
+      final chatPermissions =
+          profile['chat_permissions'] is Map
+              ? Map<String, dynamic>.from(profile['chat_permissions'] as Map)
+              : <String, dynamic>{};
+      final avatarPath = (profile['avatar_path'] ?? '').toString();
+      Uint8List? remoteAvatar;
+      if (avatarPath.isNotEmpty) {
+        try {
+          remoteAvatar =
+              await ZenoraApiClient.instance.downloadAvatarBytes(avatarPath);
+        } catch (error) {
+          debugPrint('[Zenora room profile] avatar preload failed: $error');
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _roomProfile = profile;
+        searchController.text =
+            (profile['name'] ?? widget.chatModel.title).toString();
+        descriptionController.text =
+            (profile['bio'] ?? widget.chatModel.description ?? '').toString();
+        isPublic = (profile['visibility'] ?? 'public').toString() != 'private';
+        _originalAllowMessages =
+            (int.tryParse((chatPermissions['allow_messages'] ?? 1).toString()) ??
+                    1) ==
+                1;
+        isOpen = _originalAllowMessages;
+        imageBytes = remoteAvatar ?? widget.chatModel.photoBytes;
+        _isProfileLoading = false;
+      });
+    } catch (error) {
+      debugPrint('[Zenora room profile] initial load failed: $error');
+      if (mounted) {
+        showToastMessage('Could not load the current room profile.');
+        context.pop();
+      }
+    }
+  }
+
+  String _roomSaveErrorMessage(Object error) {
+    final code = error is ZenoraApiException ? error.message : error.toString();
+    switch (code) {
+      case 'PUBLIC_USERNAME_REQUIRED':
+        return 'Set a public username for this room on ZenoraChat Web before making it public.';
+      case 'CHAT_ID_TAKEN':
+        return 'This public username is already in use.';
+      case 'FORBIDDEN':
+        return 'You no longer have permission to edit this room.';
+      case 'NAME_REQUIRED':
+      case 'ROOM_ID_AND_NAME_REQUIRED':
+        return 'Enter a room name.';
+      default:
+        return 'Could not save room changes: $code';
+    }
+  }
+
+  Future<void> _saveRoomProfile() async {
+    if (_isProfileLoading || _isSavingProfile || _roomProfile == null) return;
+    final roomId = int.tryParse(widget.chatModel.id ?? '') ?? 0;
+    final name = searchController.text.trim();
+    if (name.isEmpty) {
+      showToastMessage('Room name cannot be empty.');
+      return;
+    }
+
+    final currentProfile = _roomProfile!;
+    final currentVisibility =
+        (currentProfile['visibility'] ?? 'public').toString();
+    final nextVisibility = isPublic ? 'public' : 'private';
+    final currentChatId = (currentProfile['chat_id'] ?? '').toString();
+    final roomType = widget.chatModel.getChatTypeString();
+
+    // The existing screen has no public-username editor. Do not send an
+    // impossible private -> public transition; the web API requires a unique
+    // public username and remains the final authority.
+    if (currentVisibility == 'private' &&
+        nextVisibility == 'public' &&
+        currentChatId.trim().isEmpty) {
+      showToastMessage(
+        'Set a public username for this room on ZenoraChat Web first.',
+      );
+      return;
+    }
+
+    if (roomType != 'group' && isOpen != _originalAllowMessages) {
+      showToastMessage(
+        'The message policy control is available for groups only.',
+      );
+      return;
+    }
+
+    setState(() => _isSavingProfile = true);
+    try {
+      // Keep bio and public identity from the authoritative profile because
+      // this Telware screen does not currently expose editors for those fields.
+      await _roomProfileRepository.updateRoomProfile(
+        roomId: roomId,
+        name: name,
+        chatId: currentChatId,
+        bio: (currentProfile['bio'] ?? '').toString(),
+        avatar: _pendingAvatar,
+      );
+
+      if (nextVisibility != currentVisibility) {
+        await _roomProfileRepository.updateVisibility(
+          roomId: roomId,
+          visibility: nextVisibility,
+          chatId: currentChatId,
+        );
+      }
+
+      if (roomType == 'group' && isOpen != _originalAllowMessages) {
+        await _roomProfileRepository.updateGroupPermissions(
+          roomId: roomId,
+          permissions: <String, int>{'allow_messages': isOpen ? 1 : 0},
+        );
+      }
+
+      _pendingAvatar = null;
+      final latest =
+          await _roomProfileRepository.fetchRoomProfile(roomId: roomId);
+      final latestAvatar = (latest['avatar_path'] ?? '').toString();
+      Uint8List? latestBytes;
+      if (latestAvatar.isNotEmpty) {
+        latestBytes =
+            await ZenoraApiClient.instance.downloadAvatarBytes(latestAvatar);
+      }
+      if (!mounted) return;
+      setState(() {
+        _roomProfile = latest;
+        imageBytes = latestBytes;
+        _originalAllowMessages = isOpen;
+        _isProfileLoading = false;
+      });
+      await ref.read(chattingControllerProvider).getUserChats();
+      if (mounted) context.pop(true);
+    } catch (error) {
+      debugPrint('[Zenora room profile] save failed: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_roomSaveErrorMessage(error))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSavingProfile = false);
+    }
   }
 
   Future<File?> pickImageFromGallery() async {
@@ -156,30 +330,6 @@ class _EditGroupState extends ConsumerState<EditGroup> {
     ];
   }
 
-  Future<void> updatePrivacy() async {
-    final String url = '$API_URL/chats/privacy/${widget.chatModel.id!}';
-    try {
-      Map<String, dynamic> data = {
-        "privacy": isPublic ==true ? "public":"private",
-      };
-      final response = await http.patch(
-        Uri.parse(url),
-        headers: {
-          'X-Session-Token': ref.read(tokenProvider)??''
-        },
-        body: json.encode(data),
-      );
-      if (response.statusCode == 200) {
-        print('Privacy updated successfully: ${response.body}');
-      } else {
-        print('Privacy updated Failed: ${response.body}');
-        print('Failed to update privacy: ${response.statusCode}');
-      }
-    } catch (e) {
-      // Handle errors, such as no internet connection
-      print('Error occurred: $e');
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -200,27 +350,9 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         actions: [
           IconButton(
             icon: const Icon(Icons.check),
-            onPressed: () {
-              ref.read(chattingControllerProvider).setPermissions(
-                  chatId: widget.chatModel.id!,
-                  type: 'post',
-                  who: isOpen == true ? "everyone" : "admin",
-                  onEventComplete: (res) {
-                    if (res['success'] == true) {
-                      debugPrint('Group premissions set successfully');
-                    } else {
-                      debugPrint('Failed to Edit group settings');
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Failed to Edit group settings'),
-                          backgroundColor: Colors.red,
-                        ),
-                      );
-                    }
-                  });
-              updatePrivacy();
-              context.pop();
-            },
+            onPressed: _isProfileLoading || _isSavingProfile
+                ? null
+                : _saveRoomProfile,
           ),
         ],
       ),
@@ -308,16 +440,19 @@ class _EditGroupState extends ConsumerState<EditGroup> {
               onTap: () async {
                 File? file = await pickImageFromGallery();
                 if (file != null) {
-                  Uint8List localImageBytes = await file.readAsBytes();
-                  await uploadChatImage(
-                      file,
-                      '$API_URL/chats/picture/${widget.chatModel.id}',
-                      ref.read(tokenProvider) ?? '');
-                  setState(() {
-                    imageBytes = localImageBytes;
-                    widget.chatModel.copyWith(photoBytes: imageBytes);
-                    ref.read(chattingControllerProvider).getUserChats();
-                  });
+                  try {
+                    final localImageBytes = await file.readAsBytes();
+                    if (!mounted) return;
+                    setState(() {
+                      _pendingAvatar = file;
+                      imageBytes = localImageBytes;
+                    });
+                  } catch (error) {
+                    debugPrint('[Zenora room profile] selected avatar read failed: $error');
+                    if (mounted) {
+                      showToastMessage('Could not read the selected room photo.');
+                    }
+                  }
                 }
               },
               key: ValueKey(

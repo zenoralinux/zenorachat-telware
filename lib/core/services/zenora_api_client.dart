@@ -1669,6 +1669,165 @@ class ZenoraApiClient {
     return payload;
   }
 
+  /// Loads the server-authoritative management profile for a group or channel.
+  /// The response is deliberately fetched on demand so stale room-list snapshots
+  /// never grant or deny management access.
+  Future<Map<String, dynamic>> fetchRoomProfile({required int roomId}) async {
+    if (roomId <= 0) {
+      throw const ZenoraApiException('Invalid conversation identifier.', 422);
+    }
+    await _ensureCookiesLoaded();
+    Response<dynamic> response;
+    try {
+      response = await dio.get(
+        'room_profile_get.php',
+        queryParameters: <String, dynamic>{'room_id': roomId},
+        options: Options(headers: const {'Cache-Control': 'no-cache'}),
+      );
+    } on DioException catch (error) {
+      final payload = _asStringMap(error.response?.data);
+      throw ZenoraApiException(
+        (payload['error'] ?? 'ROOM_PROFILE_FETCH_FAILED').toString(),
+        error.response?.statusCode ?? 502,
+      );
+    }
+    final payload = _asStringMap(response.data);
+    final room = payload['room'];
+    if (payload['ok'] != true || room is! Map) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'ROOM_PROFILE_FETCH_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return _asStringMap(room);
+  }
+
+  /// Persists the existing profile fields through the same endpoint used by
+  /// ZenoraChat Web. A caller must supply the currently stored public chat ID
+  /// when the room is public; bio and chat ID can be preserved without adding
+  /// new native controls to the existing Telware screen.
+  Future<Map<String, dynamic>> updateRoomProfile({
+    required int roomId,
+    required String name,
+    required String chatId,
+    required String bio,
+    File? avatar,
+    void Function(int sentBytes, int totalBytes)? onSendProgress,
+  }) async {
+    if (roomId <= 0 || name.trim().isEmpty) {
+      throw const ZenoraApiException('ROOM_ID_AND_NAME_REQUIRED', 422);
+    }
+    final fields = <String, dynamic>{
+      'room_id': roomId,
+      'name': name.trim(),
+      'chat_id': chatId.trim().replaceFirst(RegExp(r'^@'), ''),
+      'bio': bio.trim(),
+    };
+    if (avatar != null) {
+      if (!await avatar.exists()) {
+        throw const ZenoraApiException('AVATAR_FILE_NOT_FOUND', 404);
+      }
+      final filename = avatar.uri.pathSegments.isNotEmpty
+          ? avatar.uri.pathSegments.last
+          : 'room-avatar.jpg';
+      fields['avatar'] = await MultipartFile.fromFile(
+        avatar.path,
+        filename: filename,
+      );
+    }
+    return _postZenoraRoomForm(
+      'room_profile_update.php',
+      fields,
+      onSendProgress: onSendProgress,
+    );
+  }
+
+  /// Updates public/private visibility using Zenora's owner-authorized API.
+  Future<Map<String, dynamic>> updateRoomVisibility({
+    required int roomId,
+    required String visibility,
+    required String chatId,
+  }) async {
+    final normalized = visibility.trim().toLowerCase();
+    if (roomId <= 0 || !const {'public', 'private'}.contains(normalized)) {
+      throw const ZenoraApiException('ROOM_VISIBILITY_INVALID', 422);
+    }
+    return _postZenoraRoomForm('room_visibility_update.php', <String, dynamic>{
+      'room_id': roomId,
+      'visibility': normalized,
+      'chat_id': normalized == 'public'
+          ? chatId.trim().replaceFirst(RegExp(r'^@'), '')
+          : '',
+    });
+  }
+
+  /// Updates the existing group message policy through the web API.
+  Future<Map<String, dynamic>> updateRoomChatPermissions({
+    required int roomId,
+    required Map<String, int> permissions,
+  }) async {
+    if (roomId <= 0 || permissions.isEmpty) {
+      throw const ZenoraApiException('ROOM_PERMISSION_UPDATE_INVALID', 422);
+    }
+    return _postZenoraRoomForm(
+      'room_chat_permissions_update.php',
+      <String, dynamic>{'room_id': roomId, ...permissions},
+    );
+  }
+
+  /// Shared cookie-session + CSRF form transport for room-management APIs.
+  /// A 419 response refreshes the token once and retries the same operation.
+  Future<Map<String, dynamic>> _postZenoraRoomForm(
+    String endpoint,
+    Map<String, dynamic> fields, {
+    void Function(int sentBytes, int totalBytes)? onSendProgress,
+  }) async {
+    Future<Response<dynamic>> send(String csrf) {
+      return dio.post(
+        endpoint,
+        data: FormData.fromMap(<String, dynamic>{...fields, 'csrf': csrf}),
+        options: Options(
+          headers: {'X-CSRF-Token': csrf},
+          contentType: Headers.multipartFormDataContentType,
+        ),
+        onSendProgress: onSendProgress,
+      );
+    }
+
+    var csrf = await getCsrfToken();
+    late Response<dynamic> response;
+    try {
+      response = await send(csrf);
+    } on DioException catch (error) {
+      if (error.response?.statusCode != 419) {
+        final payload = _asStringMap(error.response?.data);
+        throw ZenoraApiException(
+          (payload['error'] ?? 'ROOM_MANAGEMENT_REQUEST_FAILED').toString(),
+          error.response?.statusCode ?? 502,
+        );
+      }
+      csrf = await getCsrfToken(forceRefresh: true);
+      try {
+        response = await send(csrf);
+      } on DioException catch (retryError) {
+        final payload = _asStringMap(retryError.response?.data);
+        throw ZenoraApiException(
+          (payload['error'] ?? 'ROOM_MANAGEMENT_REQUEST_FAILED').toString(),
+          retryError.response?.statusCode ?? 502,
+        );
+      }
+    }
+
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'ROOM_MANAGEMENT_REQUEST_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
   /// rooms.php is the canonical snapshot endpoint for DMs, groups, channels
   /// and Saved Messages. It also includes the authenticated user profile.
   Future<Map<String, dynamic>> fetchRooms() async {

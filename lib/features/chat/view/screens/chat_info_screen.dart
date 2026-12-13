@@ -17,6 +17,8 @@ import 'package:telware_cross_platform/features/chat/view_model/chatting_control
 import 'package:telware_cross_platform/features/user/view/widget/profile_header_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_toggle_switch_widget.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
+import 'package:telware_cross_platform/features/groups/repository/zenora_room_profile_repository.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
 import 'package:telware_cross_platform/features/user/view/widget/profile_shared_content_tab.dart';
 
@@ -37,11 +39,104 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
   final ZenoraProfileRepository _profileRepository =
       ZenoraProfileRepository.instance;
   bool showAutoDeleteOptions = false;
+  bool _canAddMembers = false;
+  final ZenoraRoomProfileRepository _roomProfileRepository =
+      ZenoraRoomProfileRepository.instance;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 6, vsync: this);
+    _refreshRoomCapabilities();
+  }
+
+  Future<void> _refreshRoomCapabilities() async {
+    final roomId = int.tryParse(chat.id ?? '') ?? 0;
+    if (roomId <= 0 ||
+        !const {'group', 'channel'}.contains(chat.getChatTypeString())) {
+      return;
+    }
+    try {
+      final profile =
+          await _roomProfileRepository.fetchRoomProfile(roomId: roomId);
+      if (!mounted) return;
+      setState(() {
+        _canAddMembers =
+            ZenoraRoomProfileRepository.canAddMembers(profile);
+      });
+    } catch (error) {
+      debugPrint('[Zenora room management] permission refresh failed: $error');
+      if (mounted) setState(() => _canAddMembers = false);
+    }
+  }
+
+  Future<void> _openRoomProfileEditor() async {
+    final roomId = int.tryParse(chat.id ?? '') ?? 0;
+    if (roomId <= 0) return;
+    try {
+      // Always ask the server. Cached admins arrays from the old Telware
+      // backend are not an authorization source for Zenora rooms.
+      final profile =
+          await _roomProfileRepository.fetchRoomProfile(roomId: roomId);
+      if (!mounted) return;
+      if (!ZenoraRoomProfileRepository.canManageRoom(profile)) {
+        showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Access Denied'),
+            content: const Text(
+              'Only the room owner or the main site administrator can edit this group or channel.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
+
+      final saved = await context.push<bool>(
+        Routes.editGroupScreen,
+        extra: chat,
+      );
+      if (saved == true && mounted) {
+        await _refreshRoomProfileInView();
+      }
+    } catch (error) {
+      debugPrint('[Zenora room management] edit access check failed: $error');
+      if (mounted) showToastMessage('Could not verify room management access.');
+    }
+  }
+
+  Future<void> _refreshRoomProfileInView() async {
+    final roomId = int.tryParse(chat.id ?? '') ?? 0;
+    if (roomId <= 0) return;
+    try {
+      final profile =
+          await _roomProfileRepository.fetchRoomProfile(roomId: roomId);
+      final rawAvatar = (profile['avatar_path'] ?? '').toString();
+      final client = ZenoraApiClient.instance;
+      final photoBytes = rawAvatar.isEmpty
+          ? null
+          : await client.downloadAvatarBytes(rawAvatar);
+      if (!mounted) return;
+      setState(() {
+        chat = chat.copyWith(
+          title: (profile['name'] ?? chat.title).toString(),
+          description: (profile['bio'] ?? chat.description ?? '').toString(),
+          photo: rawAvatar.isEmpty ? chat.photo : client.resolvePublicUrl(rawAvatar),
+          photoBytes: photoBytes ?? chat.photoBytes,
+        );
+      });
+      await ref.read(chattingControllerProvider).getUserChats();
+      await _refreshRoomCapabilities();
+    } catch (error) {
+      debugPrint('[Zenora room management] refreshed room profile failed: $error');
+      if (mounted) showToastMessage('Room was saved, but its latest profile could not be refreshed.');
+    }
   }
 
   @override
@@ -436,35 +531,9 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                 onPressed: () => context.pop()),
             actions: [
               IconButton(
-                  icon: const Icon(Icons.edit),
-                  onPressed: () {
-                    if(chat.admins!.contains(ref.read(userProvider)?.id)) {
-                      context.push(Routes.editGroupScreen, extra: widget.chatModel);
-                    }
-                    else{
-                      showDialog(
-                        context: context,
-                        builder: (BuildContext context) {
-                          return AlertDialog(
-                            title: const Text('Access Denied'),
-                            content: const Text('You do not have the necessary permissions to edit this group.'),
-                            actions: [
-                              TextButton(
-                                onPressed: () {
-                                  Navigator.of(context).pop();
-                                },
-                                child: const Text('OK'),
-                              ),
-                            ],
-                          );
-                        },
-                      );
-                    }
-                    // context.push(
-                    //   Routes.editGroupScreen,
-                    //   extra: widget.chatModel,
-                    // );
-                  }),
+                icon: const Icon(Icons.edit),
+                onPressed: _openRoomProfileEditor,
+              ),
               const SizedBox(width: 16),
               IconButton(
                   onPressed: _showMoreSettings,
@@ -511,7 +580,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
           SliverToBoxAdapter(
             child: Container(
               color: Palette.secondary,
-              child: chat.admins!.contains(ref.read(userProvider)?.id)
+              child: _canAddMembers
                   ? Padding(
                       padding: const EdgeInsets.only(left: 22, top: 8),
                       child: ListTile(
