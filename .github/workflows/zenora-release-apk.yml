@@ -218,7 +218,7 @@ jobs:
           grep -Fq 'room_visibility_update.php' lib/core/services/zenora_api_client.dart
           grep -Fq 'room_chat_permissions_update.php' lib/core/services/zenora_api_client.dart
           grep -Fq 'ZenoraRoomProfileRepository.canEditRoomInfo(profile)' lib/features/chat/view/screens/chat_info_screen.dart
-          grep -Fq '_saveRoomProfile' lib/features/groups/view/screens/edit_group.dart
+          grep -Fq '_saveProfile' lib/features/groups/view/screens/edit_group.dart
           ! grep -Fq 'uploadChatImage(' lib/features/groups/view/screens/edit_group.dart
           ! grep -Fq 'X-Session-Token' lib/features/groups/view/screens/edit_group.dart
           grep -Fq 'ZenoraRoomProfileRepository.canAddMembers' lib/features/chat/view/screens/chat_info_screen.dart
@@ -228,7 +228,7 @@ jobs:
             exit 1
           fi
           grep -Fq "static const String route = '/edit-chat';" lib/features/groups/view/screens/edit_group.dart
-          grep -Fq '_profileLoadError' lib/features/groups/view/screens/edit_group.dart
+          grep -Fq '_loadError' lib/features/groups/view/screens/edit_group.dart
           grep -Fq "label: const Text('Try Again')" lib/features/groups/view/screens/edit_group.dart
           grep -Fq 'permission contract' test/features/groups/zenora_room_profile_repository_test.dart
           grep -Fq 'can_manage_info' lib/features/groups/repository/zenora_room_profile_repository.dart
