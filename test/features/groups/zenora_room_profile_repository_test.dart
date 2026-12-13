@@ -140,6 +140,44 @@ void main() {
       );
     });
 
+    test('management home opens for independently authorized administrators', () {
+      expect(
+        ZenoraRoomProfileRepository.canOpenManagementHome(<String, dynamic>{
+          'my_permissions': <String, dynamic>{'can_manage_admins': 1},
+        }),
+        isTrue,
+      );
+      expect(
+        ZenoraRoomProfileRepository.canOpenManagementHome(<String, dynamic>{
+          'is_member': 1,
+          'is_banned': 0,
+          'my_permissions': <String, dynamic>{'is_room_admin': 1},
+        }),
+        isTrue,
+      );
+      expect(
+        ZenoraRoomProfileRepository.canOpenManagementHome(<String, dynamic>{
+          'my_permissions': <String, dynamic>{'is_super': 1},
+        }),
+        isTrue,
+      );
+      expect(
+        ZenoraRoomProfileRepository.canOpenManagementHome(<String, dynamic>{
+          'is_member': 1,
+          'my_permissions': <String, dynamic>{},
+        }),
+        isFalse,
+      );
+      expect(
+        ZenoraRoomProfileRepository.canOpenManagementHome(<String, dynamic>{
+          'is_member': 0,
+          'is_banned': 1,
+          'my_permissions': <String, dynamic>{'is_room_admin': 1},
+        }),
+        isFalse,
+      );
+    });
+
     test('Add Members policy follows the Web permission payload', () {
       expect(
         ZenoraRoomProfileRepository.canAddMembers(<String, dynamic>{
