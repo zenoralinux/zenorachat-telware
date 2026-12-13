@@ -21,14 +21,24 @@ class ChatRemoteRepository {
 
   ChatRemoteRepository({required Dio dio}) : _dio = dio;
 
-  List<MessageReaction> _parseReactions(dynamic value) {
+  List<MessageReaction> _parseReactions(
+    dynamic value, {
+    bool hideAvatars = false,
+  }) {
     if (value is! List) return const <MessageReaction>[];
     final grouped = <String, MessageReaction>{};
     for (final item in value) {
       if (item is! Map) continue;
-      final reaction = MessageReaction.fromMap(
+      final parsed = MessageReaction.fromMap(
         item.map((key, entry) => MapEntry(key.toString(), entry)),
       );
+      final reaction = hideAvatars
+          ? MessageReaction(
+              emoji: parsed.emoji,
+              count: parsed.count,
+              reacted: parsed.reacted,
+            )
+          : parsed;
       if (reaction.emoji.isEmpty || reaction.count <= 0) continue;
       final previous = grouped[reaction.emoji];
       if (previous == null) {
@@ -831,9 +841,16 @@ class ChatRemoteRepository {
         final messageId = _asInt(row['id']);
         if (messageId <= 0) continue;
         if (_asBool(row['is_update_only'])) {
+          final identitiesHidden = _asBool(
+            row['reaction_identities_hidden'] ?? row['is_channel_group_mirror'],
+          );
           messageUpdates.add(<String, dynamic>{
             ...row,
-            'reaction_models': _parseReactions(row['reactions']),
+            'reaction_identities_hidden': identitiesHidden,
+            'reaction_models': _parseReactions(
+              row['reactions'],
+              hideAvatars: identitiesHidden,
+            ),
           });
           continue;
         }
@@ -1041,7 +1058,12 @@ class ChatRemoteRepository {
           readByCount: _asInt(row['read_by_count']),
           isReadBySomeone: _asBool(row['is_read_by_someone']),
           viewCount: _asInt(row['view_count']),
-          reactions: _parseReactions(row['reactions']),
+          reactions: _parseReactions(
+            row['reactions'],
+            hideAvatars: _asBool(
+              row['reaction_identities_hidden'] ?? row['is_channel_group_mirror'],
+            ),
+          ),
           reactionIdentitiesHidden: _asBool(
             row['reaction_identities_hidden'] ?? row['is_channel_group_mirror'],
           ),
