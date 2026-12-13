@@ -63,7 +63,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
       if (!mounted) return;
       setState(() {
         _canManageRoom =
-            ZenoraRoomProfileRepository.canManageRoom(profile);
+            ZenoraRoomProfileRepository.canEditRoomInfo(profile);
         _canAddMembers =
             ZenoraRoomProfileRepository.canAddMembers(profile);
       });
@@ -88,7 +88,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
     }
 
     // Open the editor immediately. EditGroup loads the latest server profile
-    // and independently enforces can_manage before exposing editable content.
+    // and independently enforces the Web Change Info capability.
     setState(() => _isOpeningRoomEditor = true);
     try {
       final saved = await context.push<bool>(
@@ -531,7 +531,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
             actions: [
               if (_canManageRoom) ...[
                 IconButton(
-                  tooltip: 'Manage group',
+                  tooltip: 'Edit group or channel information',
                   icon: _isOpeningRoomEditor
                       ? const SizedBox(
                           width: 22,
