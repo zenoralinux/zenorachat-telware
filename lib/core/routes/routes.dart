@@ -56,6 +56,7 @@ import '../../features/groups/view/screens/create_channel_screen.dart';
 import '../../features/groups/view/screens/edit_group.dart';
 import '../../features/groups/view/screens/room_type_screen.dart';
 import '../../features/groups/view/screens/room_invite_links_screen.dart';
+import '../../features/groups/view/screens/premissions_screen.dart';
 import '../../features/stories/view/screens/crop_image_screen.dart';
 import '../../features/user/view/screens/devices_screen.dart';
 
@@ -104,6 +105,7 @@ class Routes {
   static const String editGroupScreen = EditGroup.route;
   static const String roomTypeScreen = RoomTypeScreen.route;
   static const String roomInviteLinksScreen = RoomInviteLinksScreen.route;
+  static const String groupPermissionsScreen = GroupPermissionsScreen.route;
   static const String addMembersScreen = AddMembersScreen.route;
   static const String membersScreen = MembersScreen.route;
   static const String captionScreen = CaptionScreen.route;
@@ -492,6 +494,16 @@ class Routes {
               return _telegramPage(
                 state,
                 RoomInviteLinksScreen(chatModel: chat),
+              );
+            },
+          ),
+          GoRoute(
+            path: Routes.groupPermissionsScreen,
+            pageBuilder: (context, state) {
+              final ChatModel chat = state.extra as ChatModel;
+              return _telegramPage(
+                state,
+                GroupPermissionsScreen(chatModel: chat),
               );
             },
           ),

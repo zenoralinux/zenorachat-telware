@@ -57,6 +57,7 @@ on:
       - feat/zenora-telegram-room-management-stage0-1-20261213
       - perf/zenora-release-build-cache-20261213
       - feat/zenora-telegram-room-type-stage2-20261213
+      - feat/zenora-telegram-group-permissions-stage3-20261213
   workflow_dispatch:
 
 permissions:
@@ -270,6 +271,24 @@ jobs:
           grep -Fq 'room_visibility_update.php' docs/zenora-room-management-stage2-contract.md
           grep -Fq 'room_invites.php' docs/zenora-room-management-stage2-contract.md
           echo "Stage 2 dedicated room type page, public username validation and private invite manager verified."
+
+          # Stage 3: dedicated Telegram-style group member permissions page.
+          grep -Fq 'groupPermissionsScreen' lib/core/routes/routes.dart
+          grep -Fq 'GroupPermissionsScreen(chatModel: chat)' lib/core/routes/routes.dart
+          grep -Fq "static const String route = '/group-permissions';" lib/features/groups/view/screens/premissions_screen.dart
+          grep -Fq 'groupPermissionsFromRoom' lib/features/groups/repository/zenora_room_profile_repository.dart
+          grep -Fq 'updateGroupPermissions' lib/features/groups/view/screens/premissions_screen.dart
+          grep -Fq 'allow_messages' lib/features/groups/view/screens/premissions_screen.dart
+          grep -Fq 'allow_member_add' lib/features/groups/view/screens/premissions_screen.dart
+          grep -Fq 'allow_video_notes' lib/features/groups/view/screens/premissions_screen.dart
+          grep -Fq 'Forward Messages' lib/features/groups/view/screens/premissions_screen.dart
+          grep -Fq 'Send Reactions' lib/features/groups/view/screens/premissions_screen.dart
+          grep -Fq '_openGroupPermissionsPage' lib/features/groups/view/screens/edit_group.dart
+          ! grep -Fq 'Who can post' lib/features/groups/view/screens/edit_group.dart
+          ! grep -Fq '_allowMessages' lib/features/groups/view/screens/edit_group.dart
+          grep -Fq 'group permissions default to the server-compatible enabled state' test/features/groups/zenora_room_profile_repository_test.dart
+          grep -Fq 'room_chat_permissions_update.php' docs/zenora-room-management-stage3-contract.md
+          echo "Stage 3 group permissions page and API-backed permission contract verified."
 
       - name: Resolve Flutter dependencies
         run: flutter pub get

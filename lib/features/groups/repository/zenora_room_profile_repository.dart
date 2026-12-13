@@ -13,6 +13,40 @@ class ZenoraRoomProfileRepository {
 
   final ZenoraApiClient _client = ZenoraApiClient.instance;
 
+  /// Flags currently exposed and enforced by ZenoraChat's group permission API.
+  /// Unknown/missing fields retain the server's permissive legacy default.
+  static const Map<String, int> groupPermissionDefaults = <String, int>{
+    'allow_messages': 1,
+    'allow_photos': 1,
+    'allow_videos': 1,
+    'allow_voice': 1,
+    'allow_video_notes': 1,
+    'allow_music': 1,
+    'allow_stickers': 1,
+    'allow_gifs': 1,
+    'allow_reactions': 1,
+    'allow_forwards': 1,
+    'allow_member_add': 1,
+  };
+
+  /// Converts the nested profile response into a complete, stable permission
+  /// snapshot. Booleans, integers and numeric strings are accepted.
+  static Map<String, int> groupPermissionsFromRoom(
+    Map<String, dynamic> room,
+  ) {
+    final raw = _asMap(room['chat_permissions']);
+    return groupPermissionDefaults.map((key, defaultValue) {
+      final value = raw[key];
+      if (value == null) return MapEntry(key, defaultValue);
+      if (value == true) return MapEntry(key, 1);
+      if (value == false) return MapEntry(key, 0);
+      final parsed = value is num
+          ? value.toInt()
+          : int.tryParse(value.toString().trim());
+      return MapEntry(key, parsed == null ? defaultValue : (parsed == 1 ? 1 : 0));
+    });
+  }
+
   Future<Map<String, dynamic>> fetchRoomProfile({
     required int roomId,
   }) {

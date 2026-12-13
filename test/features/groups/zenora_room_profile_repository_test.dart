@@ -196,6 +196,48 @@ void main() {
       );
     });
 
+    test('group permissions default to the server-compatible enabled state', () {
+      expect(
+        ZenoraRoomProfileRepository.groupPermissionsFromRoom(<String, dynamic>{
+          'type': 'group',
+        }),
+        ZenoraRoomProfileRepository.groupPermissionDefaults,
+      );
+    });
+
+    test('group permissions normalize values without merging media controls', () {
+      expect(
+        ZenoraRoomProfileRepository.groupPermissionsFromRoom(<String, dynamic>{
+          'chat_permissions': <String, dynamic>{
+            'allow_messages': false,
+            'allow_photos': 0,
+            'allow_videos': '1',
+            'allow_voice': true,
+            'allow_video_notes': '0',
+            'allow_music': 0,
+            'allow_stickers': 1,
+            'allow_gifs': false,
+            'allow_reactions': '0',
+            'allow_forwards': 1,
+            'allow_member_add': '0',
+          },
+        }),
+        <String, int>{
+          'allow_messages': 0,
+          'allow_photos': 0,
+          'allow_videos': 1,
+          'allow_voice': 1,
+          'allow_video_notes': 0,
+          'allow_music': 0,
+          'allow_stickers': 1,
+          'allow_gifs': 0,
+          'allow_reactions': 0,
+          'allow_forwards': 1,
+          'allow_member_add': 0,
+        },
+      );
+    });
+
     test('public room usernames follow the Web validation contract', () {
       expect(
         ZenoraRoomProfileRepository.normalizePublicUsername(' @Zenora_Room '),

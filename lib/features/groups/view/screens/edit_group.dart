@@ -46,8 +46,6 @@ class _EditGroupState extends ConsumerState<EditGroup> {
   bool _canEditInfo = false;
   bool _canManageRoom = false;
   bool _roomTypeWasUpdated = false;
-  bool _allowMessages = true;
-  bool _initialAllowMessages = true;
   bool _updatingControllers = false;
   bool _discardDialogOpen = false;
   String? _loadError;
@@ -68,12 +66,9 @@ class _EditGroupState extends ConsumerState<EditGroup> {
 
   bool get _hasUnsavedChanges {
     if (_roomProfile == null || _isLoading) return false;
-    final profileChanged = _nameController.text.trim() != _initialName ||
+    return _nameController.text.trim() != _initialName ||
         _descriptionController.text.trim() != _initialDescription ||
         _pendingAvatar != null;
-    final messagePolicyChanged =
-        _canManageRoom && _isGroup && _allowMessages != _initialAllowMessages;
-    return profileChanged || messagePolicyChanged;
   }
 
   @override
@@ -137,9 +132,6 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         return;
       }
 
-      final chatPermissions = profile['chat_permissions'] is Map
-          ? Map<String, dynamic>.from(profile['chat_permissions'] as Map)
-          : <String, dynamic>{};
       final avatarPath = (profile['avatar_path'] ?? '').toString();
       Uint8List? avatar;
       if (avatarPath.isNotEmpty) {
@@ -156,9 +148,6 @@ class _EditGroupState extends ConsumerState<EditGroup> {
       final name = (profile['name'] ?? widget.chatModel.title).toString();
       final description =
           (profile['bio'] ?? widget.chatModel.description ?? '').toString();
-      final allowMessages =
-          _asInt(chatPermissions['allow_messages'], fallback: 1) == 1;
-
       _setProfileText(name: name, description: description);
       setState(() {
         _roomProfile = profile;
@@ -166,8 +155,6 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         _canManageRoom = ZenoraRoomProfileRepository.canManageRoom(profile);
         _initialName = name.trim();
         _initialDescription = description.trim();
-        _allowMessages = allowMessages;
-        _initialAllowMessages = allowMessages;
         _memberCount = ZenoraRoomProfileRepository.memberCount(profile);
         _avatarBytes = avatar ?? widget.chatModel.photoBytes;
         _pendingAvatar = null;
@@ -236,19 +223,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
     final profileChanged = name != _initialName ||
         description != _initialDescription ||
         _pendingAvatar != null;
-    final messagePolicyChanged =
-        _canManageRoom && _isGroup &&
-        _allowMessages != _initialAllowMessages;
-
-    if (!profileChanged && !messagePolicyChanged) {
-      return;
-    }
-
-    if (messagePolicyChanged &&
-        !ZenoraRoomProfileRepository.canEditGroupPermissions(profile)) {
-      _showMessage(
-        'Only a group owner or main site administrator can change this setting.',
-      );
+    if (!profileChanged) {
       return;
     }
 
@@ -270,16 +245,6 @@ class _EditGroupState extends ConsumerState<EditGroup> {
           ZenoraApiClient.invalidateAvatarCache();
           _pendingAvatar = null;
         }
-      }
-
-      if (messagePolicyChanged) {
-        await _repository.updateGroupPermissions(
-          roomId: roomId,
-          permissions: <String, int>{
-            'allow_messages': _allowMessages ? 1 : 0,
-          },
-        );
-        aWriteSucceeded = true;
       }
 
       final latestProfile = await _repository.fetchRoomProfile(
@@ -313,14 +278,6 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         _initialName = latestName.trim();
         _initialDescription = latestDescription.trim();
         _roomProfile = latestProfile;
-        final permissions = latestProfile['chat_permissions'] is Map
-            ? Map<String, dynamic>.from(
-                latestProfile['chat_permissions'] as Map,
-              )
-            : <String, dynamic>{};
-        _initialAllowMessages =
-            _asInt(permissions['allow_messages'], fallback: 1) == 1;
-        _allowMessages = _initialAllowMessages;
         _memberCount = ZenoraRoomProfileRepository.memberCount(latestProfile);
         _avatarBytes = latestAvatar ?? _avatarBytes;
         _pendingAvatar = null;
@@ -405,6 +362,16 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         );
       }
     }
+  }
+
+  Future<void> _openGroupPermissionsPage() async {
+    if (!_canManageRoom || !_isGroup || _isSaving) return;
+    final updated = await context.push<bool>(
+      Routes.groupPermissionsScreen,
+      extra: widget.chatModel,
+    );
+    if (updated != true || !mounted) return;
+    await _refreshRoomTypeSnapshot();
   }
 
   Future<void> _confirmDiscard() async {
@@ -672,17 +639,10 @@ class _EditGroupState extends ConsumerState<EditGroup> {
           ),
           if (_isGroup)
             _managementRow(
-              icon: Icons.key_outlined,
-              title: 'Who can post',
-              subtitle: _allowMessages ? 'All members' : 'Admins only',
-              trailing: Switch.adaptive(
-                value: _allowMessages,
-                activeColor: Palette.primary,
-                onChanged: _isSaving
-                    ? null
-                    : (value) => setState(() => _allowMessages = value),
-              ),
-              onTap: () => setState(() => _allowMessages = !_allowMessages),
+              icon: Icons.tune_rounded,
+              title: 'Permissions',
+              subtitle: 'Manage what members can send and do',
+              onTap: _openGroupPermissionsPage,
               showDivider: false,
             ),
         ],
