@@ -88,7 +88,7 @@ void main() {
         currentUserId: '5',
       );
 
-      expect(policy.quickReactionEmojis, <String>['👏', '🔥', '❤️', '👍', '😮', '🎉']);
+      expect(policy.quickReactionEmojis, <String>['👍', '❤️', '🔥', '👏', '😮', '🎉']);
     });
   });
 }
