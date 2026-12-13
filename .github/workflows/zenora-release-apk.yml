@@ -60,6 +60,7 @@ on:
       - feat/zenora-telegram-group-permissions-stage3-20261213
       - fix/zenora-telware-room-management-stage0-2-hardening-20261213
       - feat/zenora-telware-members-admins-management-stage3-20261213
+      - feat/zenora-telware-group-recent-actions-stage6-20261213
   workflow_dispatch:
 
 permissions:
@@ -317,6 +318,18 @@ jobs:
           grep -Fq 'can_manage_info' test/features/groups/zenora_room_profile_repository_test.dart
           grep -Fq 'normalizeMemberFilter' test/features/groups/zenora_room_members_repository_test.dart
           echo "Stage 3 live Members, Admins, add-member and moderation API integration verified."
+
+          # Stage 6: Telegram-style Recent Actions / Admin Log.
+          grep -Fq 'room_activity_list.php' lib/features/groups/repository/zenora_room_activity_repository.dart
+          grep -Fq 'room_activity_filters.php' lib/features/groups/repository/zenora_room_activity_repository.dart
+          grep -Fq 'canViewRecentActions' lib/features/groups/repository/zenora_room_activity_repository.dart
+          grep -Fq 'Routes.roomRecentActionsScreen' lib/features/groups/view/screens/members_screen.dart
+          grep -Fq 'RoomRecentActionsScreen(chatModel: chat)' lib/core/routes/routes.dart
+          grep -Fq 'Load older actions' lib/features/groups/view/screens/room_recent_actions_screen.dart
+          grep -Fq 'Only the last ' lib/features/groups/view/screens/room_recent_actions_screen.dart
+          grep -Fq 'encodeEventTypes' test/features/groups/zenora_room_activity_repository_test.dart
+          grep -Fq 'Recent Actions / Admin Log' docs/zenora-room-management-stage6-contract.md
+          echo "Stage 6 Recent Actions / Admin Log API integration verified."
 
       - name: Resolve Flutter dependencies
         run: flutter pub get

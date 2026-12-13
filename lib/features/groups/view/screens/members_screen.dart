@@ -11,6 +11,7 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/core/view/widget/profile_avatar_widget.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_members_repository.dart';
+import 'package:telware_cross_platform/features/groups/repository/zenora_room_activity_repository.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/room_admins_screen.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_profile_repository.dart';
 
@@ -41,6 +42,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
   bool _canAddMembers = false;
   bool _canManageRoom = false;
   bool _canManageAdmins = false;
+  bool _canViewRecentActions = false;
   bool _canBan = false;
   bool _canMute = false;
   bool _canViewMuted = false;
@@ -125,6 +127,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
         _canAddMembers = ZenoraRoomProfileRepository.canAddMembers(profile);
         _canManageRoom = ZenoraRoomProfileRepository.canManageRoom(profile);
         _canManageAdmins = ZenoraRoomProfileRepository.canManageAdmins(profile);
+        _canViewRecentActions = ZenoraRoomActivityRepository.canViewRecentActions(profile);
         final permissions = _asMap(profile['my_permissions']);
         _canBan = _asInt(permissions['can_ban']) == 1;
         _canMute = _isGroup && _asInt(permissions['can_mute']) == 1;
@@ -169,6 +172,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
         _isLoading = false;
         _isLoadingMore = false;
         _hasMore = false;
+        _canViewRecentActions = false;
         _error = _errorMessage(error);
       });
     }
@@ -193,6 +197,14 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
     if (!_canManageAdmins) return;
     await context.push<bool>(Routes.roomAdminsScreen, extra: widget.chatModel);
     if (mounted) await _loadMembers(reset: true);
+  }
+
+  Future<void> _openRecentActions() async {
+    if (!_canViewRecentActions) return;
+    await context.push<bool>(
+      Routes.roomRecentActionsScreen,
+      extra: widget.chatModel,
+    );
   }
 
   Future<void> _openMemberAdminRights(
@@ -316,6 +328,14 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
         title: 'Administrators',
         subtitle: 'Manage admins and their privileges',
         onTap: _openAdmins,
+      ));
+    }
+    if (_canViewRecentActions) {
+      actions.add(_managementTile(
+        icon: Icons.history_rounded,
+        title: 'Recent Actions',
+        subtitle: 'Review administrator activity from the last 48 hours',
+        onTap: _openRecentActions,
       ));
     }
     if (_canManageRoom) {

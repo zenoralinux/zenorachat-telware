@@ -58,6 +58,7 @@ import '../../features/groups/view/screens/room_type_screen.dart';
 import '../../features/groups/view/screens/room_invite_links_screen.dart';
 import '../../features/groups/view/screens/premissions_screen.dart';
 import '../../features/groups/view/screens/room_admins_screen.dart';
+import '../../features/groups/view/screens/room_recent_actions_screen.dart';
 import '../../features/stories/view/screens/crop_image_screen.dart';
 import '../../features/user/view/screens/devices_screen.dart';
 
@@ -111,6 +112,7 @@ class Routes {
   static const String membersScreen = MembersScreen.route;
   static const String roomAdminsScreen = RoomAdminsScreen.route;
   static const String roomAdminRightsScreen = RoomAdminRightsScreen.route;
+  static const String roomRecentActionsScreen = RoomRecentActionsScreen.route;
   static const String captionScreen = CaptionScreen.route;
   static const String dataAndStorageScreen = DataAndStorageScreen.route;
   static const String wifiMediaScreen = WifiMediaScreen.route;
@@ -536,6 +538,16 @@ class Routes {
             pageBuilder: (context, state) {
               final args = state.extra as RoomAdminRightsArgs;
               return _telegramPage(state, RoomAdminRightsScreen(args: args));
+            },
+          ),
+          GoRoute(
+            path: Routes.roomRecentActionsScreen,
+            pageBuilder: (context, state) {
+              final ChatModel chat = state.extra as ChatModel;
+              return _telegramPage(
+                state,
+                RoomRecentActionsScreen(chatModel: chat),
+              );
             },
           ),
           GoRoute(

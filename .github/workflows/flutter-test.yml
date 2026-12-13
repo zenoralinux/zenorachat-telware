@@ -45,6 +45,7 @@ on:
       - feat/zenora-telegram-group-permissions-stage3-20261213
       - fix/zenora-telware-room-management-stage0-2-hardening-20261213
       - feat/zenora-telware-members-admins-management-stage3-20261213
+      - feat/zenora-telware-group-recent-actions-stage6-20261213
   pull_request:
     branches:
       - develop
@@ -107,11 +108,14 @@ jobs:
           lib/features/groups/repository/zenora_room_repository.dart
           lib/features/groups/repository/zenora_room_profile_repository.dart
           lib/features/groups/repository/zenora_room_members_repository.dart
+          lib/features/groups/repository/zenora_room_activity_repository.dart
           test/features/groups/zenora_room_profile_repository_test.dart
+          test/features/groups/zenora_room_activity_repository_test.dart
           test/features/groups/zenora_room_members_repository_test.dart
           lib/features/groups/view/screens/members_screen.dart
           lib/features/groups/view/screens/add_members_screen.dart
           lib/features/groups/view/screens/room_admins_screen.dart
+          lib/features/groups/view/screens/room_recent_actions_screen.dart
           lib/features/groups/view/screens/edit_group.dart
           lib/features/groups/view/screens/room_type_screen.dart
           lib/features/groups/view/screens/room_invite_links_screen.dart
