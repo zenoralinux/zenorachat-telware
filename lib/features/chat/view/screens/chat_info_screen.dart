@@ -40,6 +40,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
   bool showAutoDeleteOptions = false;
   bool _canAddMembers = false;
   bool _canManageRoom = false;
+  bool _isOpeningRoomEditor = false;
   final ZenoraRoomProfileRepository _roomProfileRepository =
       ZenoraRoomProfileRepository.instance;
 
@@ -78,33 +79,18 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
   }
 
   Future<void> _openRoomProfileEditor() async {
-    final roomId = int.tryParse(chat.id ?? '') ?? 0;
-    if (roomId <= 0) return;
-    try {
-      // Always ask the server. Cached admins arrays from the old Telware
-      // backend are not an authorization source for Zenora rooms.
-      final profile =
-          await _roomProfileRepository.fetchRoomProfile(roomId: roomId);
-      if (!mounted) return;
-      if (!ZenoraRoomProfileRepository.canManageRoom(profile)) {
-        showDialog<void>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Access Denied'),
-            content: const Text(
-              'Only the room owner or the main site administrator can edit this group or channel.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('OK'),
-              ),
-            ],
-          ),
-        );
-        return;
-      }
+    if (_isOpeningRoomEditor) return;
 
+    final roomId = int.tryParse(chat.id ?? '') ?? 0;
+    if (roomId <= 0) {
+      showToastMessage('This room cannot be managed right now.');
+      return;
+    }
+
+    // Open the editor immediately. EditGroup loads the latest server profile
+    // and independently enforces can_manage before exposing editable content.
+    setState(() => _isOpeningRoomEditor = true);
+    try {
       final saved = await context.push<bool>(
         Routes.editGroupScreen,
         extra: chat,
@@ -113,8 +99,14 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
         await _refreshRoomProfileInView();
       }
     } catch (error) {
-      debugPrint('[Zenora room management] edit access check failed: $error');
-      if (mounted) showToastMessage('Could not verify room management access.');
+      debugPrint('[Zenora room management] editor navigation failed: $error');
+      if (mounted) {
+        showToastMessage('Could not open room management. Please try again.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isOpeningRoomEditor = false);
+      }
     }
   }
 
@@ -539,8 +531,16 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
             actions: [
               if (_canManageRoom) ...[
                 IconButton(
-                  icon: const Icon(Icons.edit),
-                  onPressed: _openRoomProfileEditor,
+                  tooltip: 'Manage group',
+                  icon: _isOpeningRoomEditor
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.edit),
+                  onPressed:
+                      _isOpeningRoomEditor ? null : _openRoomProfileEditor,
                 ),
                 const SizedBox(width: 16),
               ],
