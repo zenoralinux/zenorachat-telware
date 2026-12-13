@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/view/widget/profile_avatar_widget.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_profile_repository.dart';
 
@@ -36,6 +38,13 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
   String _createdUrl = '';
   bool _createdTokenRecoverable = true;
   List<Map<String, dynamic>> _invites = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> _joinRequests = <Map<String, dynamic>>[];
+  final Set<int> _busyRequestIds = <int>{};
+  int _pendingRequestCount = 0;
+  int? _joinRequestCursor;
+  bool _joinRequestsHasMore = false;
+  bool _joinRequestsLoading = false;
+  String? _joinRequestsError;
 
   int get _roomId => int.tryParse(widget.chatModel.id ?? '') ?? 0;
   bool get _isChannel => widget.chatModel.type == ChatType.channel;
@@ -79,11 +88,32 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
       if (!ZenoraRoomProfileRepository.canManageVisibility(profile)) {
         throw const ZenoraApiException('FORBIDDEN', 403);
       }
-      final invites = await _repository.fetchInviteLinks(roomId: _roomId);
+      final snapshot =
+          await _repository.fetchInviteLinksSnapshot(roomId: _roomId);
+      ZenoraRoomJoinRequestPage? requestPage;
+      String? requestError;
+      if (snapshot.pendingRequests > 0) {
+        try {
+          requestPage = await _repository.fetchJoinRequests(
+            roomId: _roomId,
+            afterId: 0,
+            limit: 30,
+          );
+        } catch (error) {
+          requestError = error is ZenoraApiException
+              ? error.message
+              : 'ROOM_JOIN_REQUESTS_FETCH_FAILED';
+        }
+      }
       if (!mounted) return;
       setState(() {
         _canManage = true;
-        _invites = invites;
+        _invites = snapshot.invites;
+        _pendingRequestCount = snapshot.pendingRequests;
+        _joinRequests = requestPage?.requests ?? <Map<String, dynamic>>[];
+        _joinRequestCursor = requestPage?.nextCursor;
+        _joinRequestsHasMore = requestPage?.hasMore ?? false;
+        _joinRequestsError = requestError;
         _loading = false;
         _loadError = null;
       });
@@ -100,9 +130,23 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
 
   Future<void> _refreshInvites() async {
     try {
-      final invites = await _repository.fetchInviteLinks(roomId: _roomId);
+      final snapshot =
+          await _repository.fetchInviteLinksSnapshot(roomId: _roomId);
       if (!mounted) return;
-      setState(() => _invites = invites);
+      setState(() {
+        _invites = snapshot.invites;
+        _pendingRequestCount = snapshot.pendingRequests;
+      });
+      if (snapshot.pendingRequests > 0) {
+        await _refreshJoinRequests(reset: true);
+      } else {
+        setState(() {
+          _joinRequests = <Map<String, dynamic>>[];
+          _joinRequestCursor = null;
+          _joinRequestsHasMore = false;
+          _joinRequestsError = null;
+        });
+      }
     } catch (error) {
       if (!mounted) return;
       _showStatus(
@@ -112,6 +156,306 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
         isError: true,
       );
     }
+  }
+
+  Future<void> _refreshJoinRequests({required bool reset}) async {
+    if (_joinRequestsLoading || !_canManage) return;
+    if (!reset && (!_joinRequestsHasMore || _joinRequestCursor == null)) {
+      return;
+    }
+    final cursor = reset ? 0 : _joinRequestCursor!;
+    setState(() {
+      _joinRequestsLoading = true;
+      _joinRequestsError = null;
+    });
+    try {
+      final page = await _repository.fetchJoinRequests(
+        roomId: _roomId,
+        afterId: cursor,
+        limit: 30,
+      );
+      if (!mounted) return;
+      setState(() {
+        if (reset) _joinRequests = <Map<String, dynamic>>[];
+        final known = _joinRequests
+            .map((item) => int.tryParse((item['id'] ?? '').toString()) ?? 0)
+            .where((id) => id > 0)
+            .toSet();
+        for (final request in page.requests) {
+          final id =
+              int.tryParse((request['id'] ?? '').toString()) ?? 0;
+          if (id > 0 && !known.contains(id)) {
+            _joinRequests.add(request);
+            known.add(id);
+          }
+        }
+        _pendingRequestCount = page.total;
+        _joinRequestCursor = page.nextCursor;
+        _joinRequestsHasMore = page.hasMore;
+        _joinRequestsLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _joinRequestsLoading = false;
+        _joinRequestsError = error is ZenoraApiException
+            ? error.message
+            : 'ROOM_JOIN_REQUESTS_FETCH_FAILED';
+      });
+    }
+  }
+
+  Future<void> _decideJoinRequest(
+    Map<String, dynamic> request,
+    String decision,
+  ) async {
+    final requestId =
+        int.tryParse((request['id'] ?? '').toString()) ?? 0;
+    if (!_canManage ||
+        _creating ||
+        requestId <= 0 ||
+        _busyRequestIds.contains(requestId)) {
+      return;
+    }
+    setState(() => _busyRequestIds.add(requestId));
+    try {
+      await _repository.decideJoinRequest(
+        roomId: _roomId,
+        requestId: requestId,
+        decision: decision,
+      );
+      if (!mounted) return;
+      setState(() {
+        _joinRequests.removeWhere(
+          (item) =>
+              (int.tryParse((item['id'] ?? '').toString()) ?? 0) ==
+              requestId,
+        );
+        _pendingRequestCount =
+            (_pendingRequestCount - 1).clamp(0, 1 << 30).toInt();
+      });
+      _showStatus(
+        decision == 'approve'
+            ? 'Join request approved.'
+            : 'Join request declined.',
+      );
+      await _refreshInvites();
+    } catch (error) {
+      if (!mounted) return;
+      final code =
+          error is ZenoraApiException ? error.message : error.toString();
+      _showStatus(_joinRequestErrorMessage(code), isError: true);
+    } finally {
+      if (mounted) setState(() => _busyRequestIds.remove(requestId));
+    }
+  }
+
+  String _joinRequestErrorMessage(String code) {
+    switch (code) {
+      case 'JOIN_REQUEST_NOT_PENDING':
+        return 'This request has already been handled. Refresh the list.';
+      case 'BANNED_FROM_ROOM':
+        return 'This person is banned from the room and cannot be approved.';
+      case 'INVITE_EXPIRED':
+      case 'INVITE_REVOKED':
+      case 'INVITE_LIMIT_REACHED':
+        return 'The invite link is no longer valid. Revoke or replace it first.';
+      case 'FORBIDDEN':
+        return 'Your permission to manage requests has been revoked.';
+      default:
+        return 'Could not process the join request: $code';
+    }
+  }
+
+  String _requestDate(Map<String, dynamic> request) {
+    final raw = (request['requested_at'] ?? '').toString().trim();
+    final parsed = DateTime.tryParse(raw.replaceFirst(' ', 'T'));
+    if (parsed == null) return raw;
+    return DateFormat('MMM d, HH:mm').format(parsed.toLocal());
+  }
+
+  String _requestDisplayName(Map<String, dynamic> request) {
+    final display = (request['display_name'] ?? '').toString().trim();
+    if (display.isNotEmpty) return display;
+    final username = (request['username'] ?? '').toString().trim();
+    if (username.isNotEmpty) return '@$username';
+    return 'User ${request['user_id'] ?? ''}';
+  }
+
+  Widget _buildJoinRequestCard(Map<String, dynamic> request) {
+    final id = int.tryParse((request['id'] ?? '').toString()) ?? 0;
+    final username = (request['username'] ?? '').toString().trim();
+    final busy = _busyRequestIds.contains(id);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 9),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+      decoration: BoxDecoration(
+        color: Palette.secondary,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              ProfileAvatarWidget(
+                text: _requestDisplayName(request),
+                imagePath: (request['avatar_path'] ?? '').toString(),
+                authenticatedImage: true,
+                imageWidth: 46,
+                imageHeight: 46,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _requestDisplayName(request),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Palette.primaryText,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      (username.isEmpty ? '' : '@$username · ') +
+                          _requestDate(request),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Palette.accentText,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (busy)
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: busy
+                      ? null
+                      : () => _decideJoinRequest(request, 'decline'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.redAccent,
+                    side: const BorderSide(color: Colors.redAccent),
+                  ),
+                  child: const Text('Decline'),
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: FilledButton(
+                  onPressed: busy
+                      ? null
+                      : () => _decideJoinRequest(request, 'approve'),
+                  child: const Text('Approve'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildJoinRequestsSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sectionTitle(
+          'Join Requests',
+          subtitle: _pendingRequestCount == 0
+              ? 'No pending requests'
+              : '$_pendingRequestCount people are waiting for approval.',
+        ),
+        if (_joinRequestsError != null)
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Palette.secondary,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Could not load join requests: $_joinRequestsError',
+                  style: const TextStyle(
+                    color: Palette.accentText,
+                    fontSize: 12,
+                  ),
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton.icon(
+                    onPressed: _joinRequestsLoading
+                        ? null
+                        : () => _refreshJoinRequests(reset: true),
+                    icon: const Icon(Icons.refresh, size: 16),
+                    label: const Text('Retry'),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else if (_pendingRequestCount == 0)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Palette.secondary,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.check_circle_outline,
+                    color: Palette.accentText, size: 20),
+                SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    'There are no pending membership requests.',
+                    style: TextStyle(color: Palette.accentText, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else if (_joinRequests.isEmpty && _joinRequestsLoading)
+          const Padding(
+            padding: EdgeInsets.all(20),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else ...[
+          ..._joinRequests.map(_buildJoinRequestCard),
+          if (_joinRequestsLoading)
+            const Padding(
+              padding: EdgeInsets.all(14),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            ),
+          if (_joinRequestsHasMore && !_joinRequestsLoading)
+            Align(
+              alignment: AlignmentDirectional.center,
+              child: TextButton(
+                onPressed: () => _refreshJoinRequests(reset: false),
+                child: const Text('Load more requests'),
+              ),
+            ),
+        ],
+      ],
+    );
   }
 
   Future<void> _copy(String value) async {
@@ -212,6 +556,11 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
           'Anyone using this link will no longer be able to join with it. Pending requests created through this link will also be cancelled.',
         ),
         actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _creating ? null : _refreshInvites,
+            icon: const Icon(Icons.refresh),
+          ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('Cancel'),
@@ -647,9 +996,22 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
           ? const Center(child: CircularProgressIndicator())
           : !_canManage
               ? _buildUnavailable()
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-                  children: [
+              : RefreshIndicator(
+                  onRefresh: _refreshInvites,
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: (notification) {
+                      if (notification is ScrollUpdateNotification &&
+                          notification.metrics.extentAfter < 260 &&
+                          _joinRequestsHasMore &&
+                          !_joinRequestsLoading) {
+                        _refreshJoinRequests(reset: false);
+                      }
+                      return false;
+                    },
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                      children: [
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
@@ -678,6 +1040,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                       const SizedBox(height: 12),
                       _buildCreatedLinkCard(),
                     ],
+                    _buildJoinRequestsSection(),
                     _sectionTitle(
                       'Create a new link',
                       subtitle:
@@ -717,7 +1080,9 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                         ),
                       ),
                     ],
-                  ],
+                      ],
+                    ),
+                  ),
                 ),
     );
   }

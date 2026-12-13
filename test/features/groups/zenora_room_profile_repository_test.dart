@@ -382,5 +382,104 @@ void main() {
         0,
       );
     });
+    test('invite snapshot exposes pending request count from the server', () {
+      final snapshot = ZenoraRoomInviteLinksSnapshot.fromJson({
+        'ok': true,
+        'invites': [
+          {'id': 5, 'is_primary': 1},
+        ],
+        'pending_requests': 3,
+        'visibility': 'private',
+      });
+      expect(snapshot.invites, hasLength(1));
+      expect(snapshot.pendingRequests, 3);
+      expect(snapshot.visibility, 'private');
+    });
+
+    test('join request page parses the server after-id cursor contract', () {
+      final page = ZenoraRoomJoinRequestPage.fromJson({
+        'requests': [
+          {'id': 101, 'user_id': 9, 'username': 'member'},
+        ],
+        'total': 4,
+        'has_more': true,
+        'next_cursor': 101,
+      });
+      expect(page.requests.single['id'], 101);
+      expect(page.total, 4);
+      expect(page.hasMore, isTrue);
+      expect(page.nextCursor, 101);
+    });
+
+    test('channel discussion management is owner-scoped and channel-only', () {
+      expect(
+        ZenoraRoomProfileRepository.canManageChannelDiscussion({
+          'type': 'channel',
+          'can_manage': 1,
+          'owner_user_id': 7,
+        }, 7),
+        isTrue,
+      );
+      expect(
+        ZenoraRoomProfileRepository.canManageChannelDiscussion({
+          'type': 'channel',
+          'can_manage': 1,
+          'owner_user_id': 7,
+        }, 8),
+        isFalse,
+      );
+      expect(
+        ZenoraRoomProfileRepository.canManageChannelDiscussion({
+          'type': 'group',
+          'can_manage': 1,
+          'owner_user_id': 7,
+        }, 7),
+        isFalse,
+      );
+    });
+
+    test('room deletion is restricted to manageable group or channel rooms', () {
+      expect(
+        ZenoraRoomProfileRepository.canDeleteRoom({
+          'type': 'group',
+          'can_manage': 1,
+        }),
+        isTrue,
+      );
+      expect(
+        ZenoraRoomProfileRepository.canDeleteRoom({
+          'type': 'channel',
+          'can_manage': 1,
+        }),
+        isTrue,
+      );
+      expect(
+        ZenoraRoomProfileRepository.canDeleteRoom({
+          'type': 'channel',
+          'can_manage': 0,
+        }),
+        isFalse,
+      );
+      expect(
+        ZenoraRoomProfileRepository.canDeleteRoom({
+          'type': 'private',
+          'can_manage': 1,
+        }),
+        isFalse,
+      );
+    });
+
+    test('channel-group link snapshot preserves the linked group and choices', () {
+      final snapshot = ZenoraChannelGroupLinksSnapshot.fromJson({
+        'linked_group': {'id': 3, 'name': 'Discussion', 'member_count': 12},
+        'groups': [
+          {'id': 3, 'name': 'Discussion', 'is_connected': 1},
+          {'id': 4, 'name': 'News Chat', 'is_connected': 0},
+        ],
+      });
+      expect(snapshot.linkedGroup?['id'], 3);
+      expect(snapshot.groups, hasLength(2));
+    });
+
   });
 }

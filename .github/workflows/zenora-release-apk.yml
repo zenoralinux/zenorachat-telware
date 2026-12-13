@@ -63,6 +63,7 @@ on:
       - feat/zenora-telware-group-recent-actions-stage6-20261213
       - feat/zenora-telware-admin-actions-main-management-members-scroll-20261213
       - feat/zenora-telware-admin-change-info-stage1-20261213
+      - feat/zenora-telware-management-stage3-4-invites-discussion-delete-20261213
   workflow_dispatch:
 
 permissions:
@@ -401,6 +402,23 @@ jobs:
           grep -Fq 'room_admins_update.php' lib/features/groups/repository/zenora_room_members_repository.dart
           echo "Delegated Change Group/Channel Info wiring verified."
 
+      - name: Verify room management stages 3 and 4 integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'room_join_requests.php' lib/features/groups/repository/zenora_room_profile_repository.dart
+          grep -Fq "'after_id': afterId" lib/features/groups/repository/zenora_room_profile_repository.dart
+          grep -Fq 'Join Requests' lib/features/groups/view/screens/room_invite_links_screen.dart
+          grep -Fq 'Approve' lib/features/groups/view/screens/room_invite_links_screen.dart
+          grep -Fq 'Decline' lib/features/groups/view/screens/room_invite_links_screen.dart
+          grep -Fq 'channel_group_link_get.php' lib/features/groups/repository/zenora_room_profile_repository.dart
+          grep -Fq 'channel_group_link_update.php' lib/features/groups/repository/zenora_room_profile_repository.dart
+          grep -Fq 'Discussion Group' lib/features/groups/view/screens/edit_group.dart
+          grep -Fq 'room_delete.php' lib/features/groups/repository/zenora_room_profile_repository.dart
+          grep -Fq 'Delete permanently' lib/features/groups/view/screens/edit_group.dart
+          grep -Fq 'join request page parses the server after-id cursor contract' test/features/groups/zenora_room_profile_repository_test.dart
+          echo "Room management stages 3 and 4 verified."
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
@@ -483,4 +501,4 @@ jobs:
             "$APK_PATH" "$APK_PATH.sha256" \
             --target "$RELEASE_TARGET" \
             --title "ZenoraChat Telware Android v${APP_VERSION} (build ${BUILD_NUMBER})" \
-            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.29.3\n- Build: ${BUILD_NUMBER}\n- Room management: delegated Change Group/Channel Info rights are wired to the Zenora API.\n- Backend prerequisite: deploy Web branch fix/zenora-admin-change-info-permission-20261213 before enabling delegated Change Info.\n- Artifact: Android arm64-v8a release APK\n- SHA-256 checksum is attached."
+            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.29.3\n- Build: ${BUILD_NUMBER}\n- Room management: delegated Change Group/Channel Info rights are wired to the Zenora API.\n- Backend prerequisite: deploy Web branch fix/zenora-admin-change-info-permission-20261213 at /telegram for join requests, linked discussion groups and room deletion.\n- Stage 3: pending membership requests are managed inside the existing Invite Links screen.\n- Stage 4: channel discussion-group links and typed-confirmation room deletion are available in the existing management screen.\n- Artifact: Android arm64-v8a release APK\n- SHA-256 checksum is attached."

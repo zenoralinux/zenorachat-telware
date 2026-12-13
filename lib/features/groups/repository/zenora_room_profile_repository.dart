@@ -139,15 +139,14 @@ class ZenoraRoomProfileRepository {
     }
   }
 
-  /// Lists active invite links. The API intentionally redacts bearer tokens
-  /// that the server cannot safely recover from encrypted storage.
-  Future<List<Map<String, dynamic>>> fetchInviteLinks({
+  /// Loads active invite links and the pending-request badge from one
+  /// authoritative response. Revoked bearer tokens are never re-exposed.
+  Future<ZenoraRoomInviteLinksSnapshot> fetchInviteLinksSnapshot({
     required int roomId,
   }) async {
     if (roomId <= 0) {
       throw const ZenoraApiException('ROOM_ID_REQUIRED', 422);
     }
-
     try {
       final response = await _client.dio.get(
         'room_invites.php',
@@ -161,10 +160,7 @@ class ZenoraRoomProfileRepository {
           response.statusCode ?? 502,
         );
       }
-      return (payload['invites'] as List)
-          .whereType<Map>()
-          .map(_asMap)
-          .toList(growable: false);
+      return ZenoraRoomInviteLinksSnapshot.fromJson(payload);
     } on DioException catch (error) {
       final payload = _asMap(error.response?.data);
       throw ZenoraApiException(
@@ -172,6 +168,13 @@ class ZenoraRoomProfileRepository {
         error.response?.statusCode ?? 502,
       );
     }
+  }
+
+  /// Backward-compatible convenience API for existing invite-link callers.
+  Future<List<Map<String, dynamic>>> fetchInviteLinks({
+    required int roomId,
+  }) async {
+    return (await fetchInviteLinksSnapshot(roomId: roomId)).invites;
   }
 
   Future<Map<String, dynamic>> createInviteLink({
@@ -223,6 +226,153 @@ class ZenoraRoomProfileRepository {
         'invite_id': inviteId,
       },
     );
+  }
+
+
+  /// The Web endpoint uses an ascending after_id cursor, not before_id.
+  Future<ZenoraRoomJoinRequestPage> fetchJoinRequests({
+    required int roomId,
+    int afterId = 0,
+    int limit = 30,
+  }) async {
+    if (roomId <= 0 || afterId < 0 || limit < 10 || limit > 100) {
+      throw const ZenoraApiException('JOIN_REQUEST_QUERY_INVALID', 422);
+    }
+    try {
+      final response = await _client.dio.get(
+        'room_join_requests.php',
+        queryParameters: <String, dynamic>{
+          'room_id': roomId,
+          'limit': limit,
+          'after_id': afterId,
+        },
+        options: Options(headers: const {'Cache-Control': 'no-cache'}),
+      );
+      final payload = _asMap(response.data);
+      if (payload['ok'] != true || payload['requests'] is! List) {
+        throw ZenoraApiException(
+          (payload['error'] ?? 'ROOM_JOIN_REQUESTS_FETCH_FAILED').toString(),
+          response.statusCode ?? 502,
+        );
+      }
+      return ZenoraRoomJoinRequestPage.fromJson(payload);
+    } on DioException catch (error) {
+      final payload = _asMap(error.response?.data);
+      throw ZenoraApiException(
+        (payload['error'] ?? 'ROOM_JOIN_REQUESTS_FETCH_FAILED').toString(),
+        error.response?.statusCode ?? 502,
+      );
+    }
+  }
+
+  Future<Map<String, dynamic>> decideJoinRequest({
+    required int roomId,
+    required int requestId,
+    required String decision,
+  }) async {
+    if (roomId <= 0 ||
+        requestId <= 0 ||
+        !const <String>{'approve', 'decline'}.contains(decision)) {
+      throw const ZenoraApiException('JOIN_REQUEST_DECISION_INVALID', 422);
+    }
+    final payload = await _client.postRoomManagementForm(
+      'room_join_requests.php',
+      <String, dynamic>{
+        'room_id': roomId,
+        'request_id': requestId,
+        'decision': decision,
+      },
+    );
+    if (payload['ok'] != true ||
+        (payload['decision'] ?? '').toString() != decision) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'JOIN_REQUEST_DECISION_FAILED').toString(),
+        502,
+      );
+    }
+    return payload;
+  }
+
+  /// The Web contract offers only groups owned by the channel owner. Existing
+  /// stale links are returned so they can be disconnected safely.
+  Future<ZenoraChannelGroupLinksSnapshot> fetchChannelGroupLinks({
+    required int channelRoomId,
+  }) async {
+    if (channelRoomId <= 0) {
+      throw const ZenoraApiException('CHANNEL_REQUIRED', 422);
+    }
+    try {
+      final response = await _client.dio.get(
+        'channel_group_link_get.php',
+        queryParameters: <String, dynamic>{'channel_room_id': channelRoomId},
+        options: Options(headers: const {'Cache-Control': 'no-cache'}),
+      );
+      final payload = _asMap(response.data);
+      if (payload['ok'] != true ||
+          _asInt(payload['channel_room_id']) != channelRoomId ||
+          payload['groups'] is! List) {
+        throw ZenoraApiException(
+          (payload['error'] ?? 'CHANNEL_GROUP_LINK_GET_FAILED').toString(),
+          response.statusCode ?? 502,
+        );
+      }
+      return ZenoraChannelGroupLinksSnapshot.fromJson(payload);
+    } on DioException catch (error) {
+      final payload = _asMap(error.response?.data);
+      throw ZenoraApiException(
+        (payload['error'] ?? 'CHANNEL_GROUP_LINK_GET_FAILED').toString(),
+        error.response?.statusCode ?? 502,
+      );
+    }
+  }
+
+  Future<Map<String, dynamic>> updateChannelGroupLink({
+    required int channelRoomId,
+    required int groupRoomId,
+  }) async {
+    if (channelRoomId <= 0 || groupRoomId < 0) {
+      throw const ZenoraApiException('CHANNEL_GROUP_LINK_INVALID_INPUT', 422);
+    }
+    final payload = await _client.postRoomManagementForm(
+      'channel_group_link_update.php',
+      <String, dynamic>{
+        'channel_room_id': channelRoomId,
+        'group_room_id': groupRoomId,
+      },
+    );
+    final connected = _asBool(payload['connected']);
+    if (payload['ok'] != true ||
+        _asInt(payload['channel_room_id']) != channelRoomId ||
+        connected != (groupRoomId > 0)) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'CHANNEL_GROUP_LINK_UPDATE_FAILED').toString(),
+        502,
+      );
+    }
+    return payload;
+  }
+
+  /// Deletes a room only after the user confirms its exact current server name.
+  Future<void> deleteRoom({
+    required int roomId,
+    required String confirmationName,
+  }) async {
+    if (roomId <= 0 || confirmationName.trim().isEmpty) {
+      throw const ZenoraApiException('ROOM_CONFIRMATION_REQUIRED', 422);
+    }
+    final payload = await _client.postRoomManagementForm(
+      'room_delete.php',
+      <String, dynamic>{
+        'room_id': roomId,
+        'confirmation_name': confirmationName.trim(),
+      },
+    );
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'ROOM_DELETE_FAILED').toString(),
+        502,
+      );
+    }
   }
 
   /// Zenora issues a 48-character hexadecimal bearer token for each link.
@@ -290,6 +440,25 @@ class ZenoraRoomProfileRepository {
     return _asInt(permissions['can_manage_admins']) == 1;
   }
 
+  /// The linked-discussion API is owner-scoped: both the channel and candidate
+  /// groups must belong to the signed-in user.
+  static bool canManageChannelDiscussion(
+    Map<String, dynamic> room,
+    int currentUserId,
+  ) {
+    return (room['type'] ?? '').toString().toLowerCase() == 'channel' &&
+        currentUserId > 0 &&
+        canManageRoom(room) &&
+        _asInt(room['owner_user_id']) == currentUserId;
+  }
+
+  /// Only owner/site-admin managed groups and channels can be deleted.
+  static bool canDeleteRoom(Map<String, dynamic> room) {
+    final type = (room['type'] ?? '').toString().toLowerCase();
+    return const <String>{'group', 'channel'}.contains(type) &&
+        canManageRoom(room);
+  }
+
   /// Determines whether the Telegram-style management home has at least one
   /// independently authorized section. This deliberately does not equate
   /// Change Info with administrator management or Recent Actions access.
@@ -342,9 +511,91 @@ class ZenoraRoomProfileRepository {
     return <String, dynamic>{};
   }
 
+  static int? _asNullableInt(dynamic value) {
+    final parsed = int.tryParse((value ?? '').toString());
+    return parsed == null || parsed <= 0 ? null : parsed;
+  }
+
+  static bool _asBool(dynamic value) {
+    if (value == true) return true;
+    if (value == false || value == null) return false;
+    return const <String>{'1', 'true', 'yes'}
+        .contains(value.toString().trim().toLowerCase());
+  }
+
+  static List<Map<String, dynamic>> _listOfMaps(dynamic value) {
+    if (value is! List) return <Map<String, dynamic>>[];
+    return value.whereType<Map>().map(_asMap).toList(growable: false);
+  }
+
   static int _asInt(dynamic value, {int fallback = 0}) {
     if (value == true) return 1;
     if (value == false || value == null) return 0;
     return int.tryParse(value.toString()) ?? fallback;
+  }
+}
+
+class ZenoraRoomInviteLinksSnapshot {
+  final List<Map<String, dynamic>> invites;
+  final int pendingRequests;
+  final String visibility;
+
+  const ZenoraRoomInviteLinksSnapshot({
+    required this.invites,
+    required this.pendingRequests,
+    required this.visibility,
+  });
+
+  factory ZenoraRoomInviteLinksSnapshot.fromJson(Map<String, dynamic> json) {
+    return ZenoraRoomInviteLinksSnapshot(
+      invites: ZenoraRoomProfileRepository._listOfMaps(json['invites']),
+      pendingRequests:
+          ZenoraRoomProfileRepository._asInt(json['pending_requests']),
+      visibility: (json['visibility'] ?? 'private').toString(),
+    );
+  }
+}
+
+class ZenoraRoomJoinRequestPage {
+  final List<Map<String, dynamic>> requests;
+  final int total;
+  final bool hasMore;
+  final int? nextCursor;
+
+  const ZenoraRoomJoinRequestPage({
+    required this.requests,
+    required this.total,
+    required this.hasMore,
+    required this.nextCursor,
+  });
+
+  factory ZenoraRoomJoinRequestPage.fromJson(Map<String, dynamic> json) {
+    return ZenoraRoomJoinRequestPage(
+      requests: ZenoraRoomProfileRepository._listOfMaps(json['requests']),
+      total: ZenoraRoomProfileRepository._asInt(json['total']),
+      hasMore: ZenoraRoomProfileRepository._asBool(json['has_more']),
+      nextCursor:
+          ZenoraRoomProfileRepository._asNullableInt(json['next_cursor']),
+    );
+  }
+}
+
+class ZenoraChannelGroupLinksSnapshot {
+  final Map<String, dynamic>? linkedGroup;
+  final List<Map<String, dynamic>> groups;
+
+  const ZenoraChannelGroupLinksSnapshot({
+    required this.linkedGroup,
+    required this.groups,
+  });
+
+  factory ZenoraChannelGroupLinksSnapshot.fromJson(Map<String, dynamic> json) {
+    final rawLinkedGroup = json['linked_group'];
+    return ZenoraChannelGroupLinksSnapshot(
+      linkedGroup: rawLinkedGroup is Map
+          ? ZenoraRoomProfileRepository._asMap(rawLinkedGroup)
+          : null,
+      groups: ZenoraRoomProfileRepository._listOfMaps(json['groups']),
+    );
   }
 }

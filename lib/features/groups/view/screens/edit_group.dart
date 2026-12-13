@@ -1,4 +1,6 @@
 import 'dart:io';
+
+import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -55,6 +57,14 @@ class _EditGroupState extends ConsumerState<EditGroup> {
   bool _discardDialogOpen = false;
   String? _loadError;
   int _memberCount = 0;
+  Map<String, dynamic>? _linkedDiscussionGroup;
+  List<Map<String, dynamic>> _availableDiscussionGroups =
+      <Map<String, dynamic>>[];
+  bool _linkedDiscussionGroupLoaded = false;
+  bool _loadingDiscussionGroups = false;
+  bool _savingDiscussionGroup = false;
+  bool _deletingRoom = false;
+  String? _discussionGroupError;
 
   bool get _isGroup => _roomType == 'group';
 
@@ -68,6 +78,23 @@ class _EditGroupState extends ConsumerState<EditGroup> {
       (_roomProfile?['type'] ?? widget.chatModel.getChatTypeString())
           .toString()
           .toLowerCase();
+
+  int get _roomId => int.tryParse(widget.chatModel.id ?? '') ?? 0;
+
+  bool get _canManageChannelDiscussion {
+    final currentUserId =
+        int.tryParse(ref.read(userProvider)?.id ?? '') ?? 0;
+    return _roomProfile != null &&
+        ZenoraRoomProfileRepository.canManageChannelDiscussion(
+          _roomProfile!,
+          currentUserId,
+        );
+  }
+
+  bool get _canDeleteRoom {
+    return _roomProfile != null &&
+        ZenoraRoomProfileRepository.canDeleteRoom(_roomProfile!);
+  }
 
   bool get _hasUnsavedChanges {
     if (_roomProfile == null || _isLoading) return false;
@@ -172,6 +199,9 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         _isLoading = false;
         _loadError = null;
       });
+      if (_canManageChannelDiscussion) {
+        await _refreshDiscussionGroupSnapshot(showError: false);
+      }
     } catch (error) {
       debugPrint('[Zenora room editor] profile load failed: $error');
       if (!mounted) return;
@@ -380,6 +410,9 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         _canViewMembers = ZenoraRoomMembersRepository.canViewMembers(profile);
         _memberCount = ZenoraRoomProfileRepository.memberCount(profile);
       });
+      if (_canManageChannelDiscussion) {
+        await _refreshDiscussionGroupSnapshot(showError: false);
+      }
     } catch (error) {
       debugPrint('[Zenora room editor] room type snapshot refresh failed: $error');
       if (mounted) {
@@ -415,6 +448,380 @@ class _EditGroupState extends ConsumerState<EditGroup> {
       Routes.roomRecentActionsScreen,
       extra: widget.chatModel,
     );
+  }
+
+
+  Future<void> _refreshDiscussionGroupSnapshot({
+    bool showError = true,
+  }) async {
+    if (!_canManageChannelDiscussion || _roomId <= 0) return;
+    setState(() {
+      _loadingDiscussionGroups = true;
+      _discussionGroupError = null;
+    });
+    try {
+      final snapshot = await _repository.fetchChannelGroupLinks(
+        channelRoomId: _roomId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _linkedDiscussionGroup = snapshot.linkedGroup;
+        _availableDiscussionGroups = snapshot.groups;
+        _linkedDiscussionGroupLoaded = true;
+        _loadingDiscussionGroups = false;
+        _discussionGroupError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      final code =
+          error is ZenoraApiException ? error.message : error.toString();
+      setState(() {
+        _linkedDiscussionGroupLoaded = false;
+        _loadingDiscussionGroups = false;
+        _discussionGroupError = code;
+      });
+      if (showError) _showMessage(_discussionGroupErrorMessage(code));
+    }
+  }
+
+  Future<void> _openDiscussionGroupPicker() async {
+    if (!_canManageChannelDiscussion ||
+        _savingDiscussionGroup ||
+        _isSaving ||
+        _deletingRoom) {
+      return;
+    }
+    if (!_linkedDiscussionGroupLoaded) {
+      await _refreshDiscussionGroupSnapshot();
+    }
+    if (!mounted || !_linkedDiscussionGroupLoaded) return;
+
+    final currentId =
+        int.tryParse((_linkedDiscussionGroup?['id'] ?? '').toString()) ?? 0;
+    final groups = _availableDiscussionGroups;
+    var selectedId = currentId;
+    final result = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Palette.background,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (sheetContext, setSheetState) {
+            return SafeArea(
+              child: SizedBox(
+                height: MediaQuery.of(sheetContext).size.height * 0.72,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 18, 12, 8),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Discussion Group',
+                              style: TextStyle(
+                                color: Palette.primaryText,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Close',
+                            onPressed: () =>
+                                Navigator.of(sheetContext).pop(),
+                            icon: const Icon(Icons.close),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
+                      child: Text(
+                        'Choose one of your groups to link to this channel. Channel posts can then be discussed in the linked group.',
+                        style: TextStyle(
+                          color: Palette.accentText,
+                          fontSize: 13,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    Expanded(
+                      child: groups.isEmpty && currentId == 0
+                          ? const Center(
+                              child: Padding(
+                                padding: EdgeInsets.all(24),
+                                child: Text(
+                                  'You do not have an eligible group to link yet.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: Palette.accentText),
+                                ),
+                              ),
+                            )
+                          : ListView(
+                              children: [
+                                RadioListTile<int>(
+                                  value: 0,
+                                  groupValue: selectedId,
+                                  onChanged: (value) {
+                                    if (value != null) {
+                                      setSheetState(
+                                          () => selectedId = value);
+                                    }
+                                  },
+                                  title: const Text(
+                                    'No discussion group',
+                                    style: TextStyle(
+                                        color: Palette.primaryText),
+                                  ),
+                                  subtitle: const Text(
+                                    'Disconnect the current group',
+                                    style: TextStyle(
+                                        color: Palette.accentText,
+                                        fontSize: 12),
+                                  ),
+                                ),
+                                if (currentId > 0 &&
+                                    !groups.any((group) =>
+                                        (int.tryParse(
+                                            (group['id'] ?? '').toString()) ??
+                                        0) == currentId))
+                                  ListTile(
+                                    leading: const Icon(
+                                      Icons.warning_amber_outlined,
+                                      color: Palette.accentText,
+                                    ),
+                                    title: Text(
+                                      (_linkedDiscussionGroup?['name'] ??
+                                              'Current linked group')
+                                          .toString(),
+                                      style: const TextStyle(
+                                          color: Palette.primaryText),
+                                    ),
+                                    subtitle: const Text(
+                                      'This group is no longer eligible. Disconnect it to clear the link.',
+                                      style: TextStyle(
+                                        color: Palette.accentText,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                ...groups.map((group) {
+                                  final groupId = int.tryParse(
+                                          (group['id'] ?? '').toString()) ??
+                                      0;
+                                  final name =
+                                      (group['name'] ?? '').toString();
+                                  final members = int.tryParse(
+                                          (group['member_count'] ?? '0')
+                                              .toString()) ??
+                                      0;
+                                  return RadioListTile<int>(
+                                    value: groupId,
+                                    groupValue: selectedId,
+                                    onChanged: groupId <= 0
+                                        ? null
+                                        : (value) {
+                                            if (value != null) {
+                                              setSheetState(
+                                                  () => selectedId = value);
+                                            }
+                                          },
+                                    title: Text(
+                                      name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          color: Palette.primaryText),
+                                    ),
+                                    subtitle: Text(
+                                      '$members members',
+                                      style: const TextStyle(
+                                        color: Palette.accentText,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  );
+                                }),
+                              ],
+                            ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+                      child: FilledButton(
+                        onPressed: () =>
+                            Navigator.of(sheetContext).pop(selectedId),
+                        child: const Text('Save'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+    if (result == null || !mounted || result == currentId) return;
+
+    setState(() => _savingDiscussionGroup = true);
+    try {
+      await _repository.updateChannelGroupLink(
+        channelRoomId: _roomId,
+        groupRoomId: result,
+      );
+      await _refreshDiscussionGroupSnapshot(showError: false);
+      if (mounted) {
+        _showMessage(
+          result == 0
+              ? 'Discussion group disconnected.'
+              : 'Discussion group linked.',
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      final code =
+          error is ZenoraApiException ? error.message : error.toString();
+      _showMessage(_discussionGroupErrorMessage(code));
+    } finally {
+      if (mounted) setState(() => _savingDiscussionGroup = false);
+    }
+  }
+
+  String _discussionGroupErrorMessage(String code) {
+    switch (code) {
+      case 'FORBIDDEN':
+        return 'Only the channel owner can change its discussion group.';
+      case 'GROUP_ALREADY_LINKED':
+        return 'This group is already linked to another channel.';
+      case 'GROUP_NOT_ELIGIBLE':
+        return 'This group is not available for this channel.';
+      case 'CHANNEL_NOT_FOUND':
+        return 'The channel could not be found.';
+      default:
+        return 'Could not update the discussion group: $code';
+    }
+  }
+
+  Future<void> _confirmDeleteRoom() async {
+    if (!_canDeleteRoom || _isSaving || _deletingRoom) return;
+    final serverName = _initialName.trim();
+    if (serverName.isEmpty || _roomId <= 0) {
+      _showMessage('The current room name could not be verified.');
+      return;
+    }
+    final controller = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        var matches = false;
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            return AlertDialog(
+              backgroundColor: Palette.secondary,
+              title: Text(
+                'Delete ${_isGroup ? 'group' : 'channel'}?',
+                style: const TextStyle(color: Palette.primaryText),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'This permanently deletes the room, its messages, members, invite links and room media. This action cannot be undone.',
+                    style: TextStyle(
+                      color: Palette.accentText,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Type "$serverName" to confirm.',
+                    style: const TextStyle(
+                      color: Palette.primaryText,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: controller,
+                    autofocus: true,
+                    onChanged: (value) =>
+                        setDialogState(() => matches = value.trim() == serverName),
+                    decoration: const InputDecoration(
+                      hintText: 'Room name',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  child: const Text('Cancel'),
+                ),
+                TextButton(
+                  onPressed: matches
+                      ? () => Navigator.of(dialogContext).pop(true)
+                      : null,
+                  child: const Text(
+                    'Delete permanently',
+                    style: TextStyle(color: Colors.redAccent),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    controller.dispose();
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _deletingRoom = true);
+    try {
+      await _repository.deleteRoom(
+        roomId: _roomId,
+        confirmationName: serverName,
+      );
+      try {
+        await ref.read(chattingControllerProvider).getUserChats();
+      } catch (error) {
+        debugPrint('[Zenora room delete] chat list refresh failed: $error');
+      }
+      if (!mounted) return;
+      showToastMessage('${_isGroup ? 'Group' : 'Channel'} deleted.');
+      context.go(Routes.home);
+    } catch (error) {
+      if (!mounted) return;
+      final code =
+          error is ZenoraApiException ? error.message : error.toString();
+      _showMessage(_deleteRoomErrorMessage(code));
+    } finally {
+      if (mounted) setState(() => _deletingRoom = false);
+    }
+  }
+
+  String _deleteRoomErrorMessage(String code) {
+    switch (code) {
+      case 'FORBIDDEN':
+        return 'Only the room owner or main site administrator can delete this room.';
+      case 'ROOM_CONFIRMATION_MISMATCH':
+        return 'The room name changed. Reload the page and confirm the current name.';
+      case 'ROOM_NOT_FOUND':
+        return 'This room no longer exists.';
+      case 'MEDIA_SCHEMA_UNAVAILABLE':
+      case 'MEDIA_UPLOAD_SCHEMA_UNAVAILABLE':
+        return 'Room deletion is temporarily unavailable because media storage is not ready.';
+      default:
+        return 'Could not delete the room: $code';
+    }
   }
 
   Future<void> _confirmDiscard() async {
@@ -690,6 +1097,25 @@ class _EditGroupState extends ConsumerState<EditGroup> {
               onTap: _openGroupPermissionsPage,
               showDivider: false,
             ),
+          if (_canManageChannelDiscussion)
+            _managementRow(
+              icon: Icons.forum_outlined,
+              title: 'Discussion Group',
+              subtitle: _loadingDiscussionGroups
+                  ? 'Loading linked group…'
+                  : (_linkedDiscussionGroup?['name'] ??
+                          (_discussionGroupError == null
+                              ? 'Link a discussion group'
+                              : 'Tap to retry loading'))
+                      .toString(),
+              value: _savingDiscussionGroup
+                  ? 'Saving'
+                  : (_linkedDiscussionGroup == null ? 'Set' : 'Linked'),
+              onTap: _savingDiscussionGroup
+                  ? null
+                  : _openDiscussionGroupPicker,
+              showDivider: false,
+            ),
         ],
         if (_canViewMembers) ...[
           _sectionCaption('Members'),
@@ -723,6 +1149,43 @@ class _EditGroupState extends ConsumerState<EditGroup> {
               onTap: _openRecentActions,
               showDivider: false,
             ),
+        ],
+        if (_canDeleteRoom) ...[
+          _sectionCaption('Danger Zone'),
+          Container(
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            decoration: BoxDecoration(
+              color: Palette.secondary,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: ListTile(
+              leading: const Icon(
+                Icons.delete_forever_outlined,
+                color: Colors.redAccent,
+              ),
+              title: Text(
+                'Delete ${_isGroup ? 'Group' : 'Channel'}',
+                style: const TextStyle(
+                  color: Colors.redAccent,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              subtitle: const Text(
+                'Permanently remove this room and its content',
+                style: TextStyle(
+                  color: Palette.accentText,
+                  fontSize: 12,
+                ),
+              ),
+              trailing: const Icon(
+                Icons.chevron_right,
+                color: Palette.accentText,
+              ),
+              enabled: !_deletingRoom && !_isSaving,
+              onTap: _confirmDeleteRoom,
+            ),
+          ),
         ],
       ],
     );
