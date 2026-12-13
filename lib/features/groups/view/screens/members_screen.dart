@@ -11,6 +11,7 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/core/view/widget/profile_avatar_widget.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_members_repository.dart';
+import 'package:telware_cross_platform/features/groups/view/screens/room_admins_screen.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_profile_repository.dart';
 
 class MembersScreen extends ConsumerStatefulWidget {
@@ -192,6 +193,49 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
     if (!_canManageAdmins) return;
     await context.push<bool>(Routes.roomAdminsScreen, extra: widget.chatModel);
     if (mounted) await _loadMembers(reset: true);
+  }
+
+  Future<void> _openMemberAdminRights(
+    Map<String, dynamic> member,
+  ) async {
+    if (!_canManageAdmins) return;
+    final userId = _asInt(member['id']);
+    if (userId <= 0 || userId == _currentUserId) return;
+
+    Map<String, dynamic>? canonicalAdmin;
+    if (_asInt(member['is_room_admin']) == 1) {
+      final displayName = (member['display_name'] ?? '').toString().trim();
+      final username = (member['username'] ?? '').toString().trim();
+      final query = displayName.isNotEmpty ? displayName : username;
+      final page = await _membersRepository.fetchAdmins(
+        roomId: _roomId,
+        view: 'admins',
+        query: query,
+        limit: 80,
+      );
+      for (final admin in page.admins) {
+        if (_asInt(admin['id']) == userId) {
+          canonicalAdmin = admin;
+          break;
+        }
+      }
+      if (canonicalAdmin == null) {
+        _showMessage('Could not load the current administrator rights.');
+        return;
+      }
+    }
+
+    final saved = await context.push<bool>(
+      Routes.roomAdminRightsScreen,
+      extra: RoomAdminRightsArgs(
+        chatModel: widget.chatModel,
+        user: member,
+        admin: canonicalAdmin,
+        actorPermissions: _asMap(_profile['my_permissions']),
+        actorIsSuper: _actorIsSuper,
+      ),
+    );
+    if (saved == true && mounted) await _loadMembers(reset: true);
   }
 
   Future<void> _openInviteLinks() async {
@@ -451,7 +495,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                 icon: const Icon(Icons.more_vert, color: Palette.accentText),
                 onSelected: (action) {
                   if (action == 'admin') {
-                    _openAdmins();
+                    _openMemberAdminRights(member);
                   } else {
                     _performMemberAction(member, action);
                   }

@@ -300,6 +300,22 @@ class ZenoraRoomMembersRepository {
     return canBan || canMute;
   }
 
+  /// Mirrors room_members_list.php access policy before exposing the UI route.
+  static bool canViewMembers(Map<String, dynamic> room) {
+    final permissions = _asMap(room['my_permissions']);
+    final canManage = _asInt(room['can_manage']) == 1;
+    final type = (room['type'] ?? '').toString();
+    if (type == 'group') {
+      return canManage || _asInt(room['is_member']) == 1;
+    }
+    if (type == 'channel') {
+      return canManage ||
+          _asInt(permissions['is_room_admin']) == 1 ||
+          _asInt(permissions['can_invite_users']) == 1;
+    }
+    return false;
+  }
+
   static bool canManageAdminTarget(Map<String, dynamic> target) {
     return _asInt(target['is_owner']) != 1 &&
         _asInt(target['is_site_admin']) != 1;

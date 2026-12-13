@@ -39,6 +39,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
       ZenoraProfileRepository.instance;
   bool showAutoDeleteOptions = false;
   bool _canAddMembers = false;
+  bool _canViewMembers = false;
   bool _canManageRoom = false;
   bool _isOpeningRoomEditor = false;
   final ZenoraRoomProfileRepository _roomProfileRepository =
@@ -66,6 +67,8 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
             ZenoraRoomProfileRepository.canEditRoomInfo(profile);
         _canAddMembers =
             ZenoraRoomProfileRepository.canAddMembers(profile);
+        _canViewMembers =
+            ZenoraRoomMembersRepository.canViewMembers(profile);
       });
     } catch (error) {
       debugPrint('[Zenora room management] permission refresh failed: $error');
@@ -73,6 +76,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
         setState(() {
           _canManageRoom = false;
           _canAddMembers = false;
+          _canViewMembers = false;
         });
       }
     }
@@ -594,29 +598,30 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
               color: Palette.secondary,
               child: Column(
                 children: [
-                  ListTile(
-                    contentPadding: const EdgeInsetsDirectional.fromSTEB(22, 0, 16, 0),
-                    leading: const Icon(
-                      Icons.people_outline,
-                      color: Palette.primary,
-                    ),
-                    title: const Text(
-                      'Members',
-                      style: TextStyle(
+                  if (_canViewMembers)
+                    ListTile(
+                      contentPadding: const EdgeInsetsDirectional.fromSTEB(22, 0, 16, 0),
+                      leading: const Icon(
+                        Icons.people_outline,
                         color: Palette.primary,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w400,
                       ),
-                    ),
-                    subtitle: const Text(
-                      'View members and administrator permissions',
-                      style: TextStyle(
-                        color: Palette.accentText,
-                        fontSize: 12,
+                      title: const Text(
+                        'Members',
+                        style: TextStyle(
+                          color: Palette.primary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w400,
+                        ),
                       ),
+                      subtitle: const Text(
+                        'View members and administrator permissions',
+                        style: TextStyle(
+                          color: Palette.accentText,
+                          fontSize: 12,
+                        ),
+                      ),
+                      onTap: () => context.push(Routes.membersScreen, extra: chat),
                     ),
-                    onTap: () => context.push(Routes.membersScreen, extra: chat),
-                  ),
                   if (_canAddMembers)
                     ListTile(
                       contentPadding: const EdgeInsetsDirectional.fromSTEB(22, 0, 16, 0),

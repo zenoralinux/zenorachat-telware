@@ -63,10 +63,14 @@ All room-management POST requests (profile, visibility, group permissions and
 invite-link mutations) share one CSRF transport. HTTP 419 triggers one token
 refresh and one retry; all other errors are returned without blind retries.
 
-The current Web branch exposes can_manage but does not yet return or enforce a
-delegated can_manage_info capability. Therefore native profile editing must
-treat the server's can_manage value as authoritative on this branch. A future
-Change Info grant must not be inferred from local UI state alone.
+The Web Change Info branch returns and enforces
+`my_permissions.can_manage_info`. Delegated Change Info covers the room name,
+description and photo only; the backend preserves the current public username
+for delegated administrators. Changing visibility or the public username,
+invite-link ownership, and default group permissions still requires full
+`can_manage`. Deploy Web branch
+`fix/zenora-admin-change-info-permission-20261213` before enabling delegated
+Change Info in production.
 
 Stage 1 does not introduce new endpoints, tables, columns, or migrations.
 

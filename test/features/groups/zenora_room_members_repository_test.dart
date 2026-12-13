@@ -70,6 +70,49 @@ void main() {
       );
     });
 
+    test('member-list visibility follows the Web endpoint access policy', () {
+      expect(
+        ZenoraRoomMembersRepository.canViewMembers({
+          'type': 'group',
+          'is_member': 1,
+          'can_manage': 0,
+        }),
+        isTrue,
+      );
+      expect(
+        ZenoraRoomMembersRepository.canViewMembers({
+          'type': 'group',
+          'is_member': 0,
+          'can_manage': 0,
+        }),
+        isFalse,
+      );
+      expect(
+        ZenoraRoomMembersRepository.canViewMembers({
+          'type': 'channel',
+          'can_manage': 0,
+          'my_permissions': {'can_invite_users': 1},
+        }),
+        isTrue,
+      );
+      expect(
+        ZenoraRoomMembersRepository.canViewMembers({
+          'type': 'channel',
+          'can_manage': 0,
+          'my_permissions': {'is_room_admin': 1},
+        }),
+        isTrue,
+      );
+      expect(
+        ZenoraRoomMembersRepository.canViewMembers({
+          'type': 'channel',
+          'can_manage': 0,
+          'my_permissions': {},
+        }),
+        isFalse,
+      );
+    });
+
     test('room owner and site-admin records cannot be managed as delegated admins', () {
       expect(
         ZenoraRoomMembersRepository.canManageAdminTarget({'is_owner': 1}),
