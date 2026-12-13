@@ -39,6 +39,8 @@ on:
       - fix/zenora-privacy-settings-avatar-cache-20261212
       - fix/zenora-private-username-add-users-telegram-ui-20261212
       - feat/zenora-room-management-telegram-ui-api-20261213
+      - fix/zenora-edit-room-navigation-atomic-save-20261213
+      - feat/zenora-telegram-group-settings-members-invites-20261213
   pull_request:
     branches:
       - develop
