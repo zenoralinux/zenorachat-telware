@@ -46,6 +46,7 @@ on:
       - fix/zenora-telware-room-management-stage0-2-hardening-20261213
       - feat/zenora-telware-members-admins-management-stage3-20261213
       - feat/zenora-telware-group-recent-actions-stage6-20261213
+      - feat/zenora-telware-admin-actions-main-management-members-scroll-20261213
   pull_request:
     branches:
       - develop
