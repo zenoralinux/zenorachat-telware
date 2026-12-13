@@ -1,9 +1,8 @@
 import 'dart:io';
-
-import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
