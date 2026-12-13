@@ -2106,6 +2106,67 @@ class ZenoraApiClient {
     return payload;
   }
 
+  /// Toggles the current user's reaction using Zenora Web's CSRF/session contract.
+  /// The server decides whether the tap adds, changes or removes the reaction.
+  Future<Map<String, dynamic>> toggleMessageReaction({
+    required int messageId,
+    required String emoji,
+  }) async {
+    final normalizedEmoji = emoji.trim();
+    if (messageId <= 0 || normalizedEmoji.isEmpty) {
+      throw const ZenoraApiException('INVALID_REACTION_REQUEST', 422);
+    }
+    final payload = await postRoomManagementForm(
+      'message_react.php',
+      <String, dynamic>{
+        'message_id': messageId,
+        'emoji': normalizedEmoji,
+      },
+    );
+    final responseMessageId =
+        int.tryParse((payload['message_id'] ?? '').toString()) ?? 0;
+    if (responseMessageId != messageId || payload['reactions'] is! List) {
+      throw const ZenoraApiException('REACTION_RESPONSE_MISMATCH', 502);
+    }
+    return payload;
+  }
+
+  /// Loads the existing Zenora reaction-details contract. Channel and
+  /// channel-mirror privacy rules remain authoritative on the server.
+  Future<Map<String, dynamic>> fetchMessageReactionDetails({
+    required int messageId,
+    String emoji = '',
+    int limit = 30,
+    String? cursor,
+  }) async {
+    if (messageId <= 0 || limit < 1 || limit > 50) {
+      throw const ZenoraApiException('INVALID_REACTION_DETAILS_QUERY', 422);
+    }
+    final normalizedEmoji = emoji.trim();
+    final normalizedCursor = (cursor ?? '').trim();
+    final response = await dio.get(
+      'message_reaction_details.php',
+      queryParameters: <String, dynamic>{
+        'message_id': messageId,
+        'limit': limit,
+        if (normalizedEmoji.isNotEmpty) 'emoji': normalizedEmoji,
+        if (normalizedCursor.isNotEmpty) 'cursor': normalizedCursor,
+      },
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true ||
+        int.tryParse((payload['message_id'] ?? '').toString()) != messageId ||
+        payload['groups'] is! List ||
+        payload['users'] is! List) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'MESSAGE_REACTION_DETAILS_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
   /// Reads room-scoped message mutation events. Personal DM pins are filtered
   /// by the server and only returned to the account that created them.
   Future<Map<String, dynamic>> fetchMessageMutationEvents({

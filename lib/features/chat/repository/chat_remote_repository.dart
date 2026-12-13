@@ -21,6 +21,63 @@ class ChatRemoteRepository {
 
   ChatRemoteRepository({required Dio dio}) : _dio = dio;
 
+  List<MessageReaction> _parseReactions(dynamic value) {
+    if (value is! List) return const <MessageReaction>[];
+    final grouped = <String, MessageReaction>{};
+    for (final item in value) {
+      if (item is! Map) continue;
+      final reaction = MessageReaction.fromMap(
+        item.map((key, entry) => MapEntry(key.toString(), entry)),
+      );
+      if (reaction.emoji.isEmpty || reaction.count <= 0) continue;
+      final previous = grouped[reaction.emoji];
+      if (previous == null) {
+        grouped[reaction.emoji] = reaction;
+      } else {
+        final avatars = <MessageReactionAvatar>[
+          ...previous.avatars,
+          ...reaction.avatars.where(
+            (avatar) => !previous.avatars.any((old) => old.userId == avatar.userId),
+          ),
+        ].take(2).toList(growable: false);
+        grouped[reaction.emoji] = MessageReaction(
+          emoji: reaction.emoji,
+          count: previous.count + reaction.count,
+          reacted: previous.reacted || reaction.reacted,
+          avatars: avatars,
+        );
+      }
+    }
+    final result = grouped.values.toList()
+      ..sort((a, b) => b.count.compareTo(a.count));
+    return List<MessageReaction>.unmodifiable(result);
+  }
+
+  Future<List<MessageReaction>> toggleMessageReaction({
+    required int messageId,
+    required String emoji,
+  }) async {
+    final payload = await ZenoraApiClient.instance.toggleMessageReaction(
+      messageId: messageId,
+      emoji: emoji,
+    );
+    return _parseReactions(payload['reactions']);
+  }
+
+  Future<Map<String, dynamic>> fetchMessageReactionDetails({
+    required int messageId,
+    String emoji = '',
+    int limit = 30,
+    String? cursor,
+  }) {
+    return ZenoraApiClient.instance.fetchMessageReactionDetails(
+      messageId: messageId,
+      emoji: emoji,
+      limit: limit,
+      cursor: cursor,
+    );
+  }
+
   Future<
       ({
         AppError? appError,
@@ -774,7 +831,10 @@ class ChatRemoteRepository {
         final messageId = _asInt(row['id']);
         if (messageId <= 0) continue;
         if (_asBool(row['is_update_only'])) {
-          messageUpdates.add(row);
+          messageUpdates.add(<String, dynamic>{
+            ...row,
+            'reaction_models': _parseReactions(row['reactions']),
+          });
           continue;
         }
         final senderId = _asInt(row['user_id']);
@@ -981,6 +1041,10 @@ class ChatRemoteRepository {
           readByCount: _asInt(row['read_by_count']),
           isReadBySomeone: _asBool(row['is_read_by_someone']),
           viewCount: _asInt(row['view_count']),
+          reactions: _parseReactions(row['reactions']),
+          reactionIdentitiesHidden: _asBool(
+            row['reaction_identities_hidden'] ?? row['is_channel_group_mirror'],
+          ),
           editVersion: _asInt(row['edit_version']) > 0
               ? _asInt(row['edit_version'])
               : 1,

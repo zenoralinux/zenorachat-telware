@@ -8,6 +8,146 @@ import 'package:telware_cross_platform/features/chat/classes/message_content.dar
 
 part 'message_model.g.dart';
 
+class MessageReactionAvatar {
+  final int userId;
+  final String url;
+
+  const MessageReactionAvatar({required this.userId, required this.url});
+
+  factory MessageReactionAvatar.fromMap(Map<String, dynamic> map) {
+    return MessageReactionAvatar(
+      userId: _reactionInt(map['user_id'] ?? map['userId']),
+      url: (map['url'] ?? map['avatar_url'] ?? '').toString().trim(),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is MessageReactionAvatar &&
+      other.userId == userId &&
+      other.url == url;
+
+  @override
+  int get hashCode => Object.hash(userId, url);
+}
+
+class MessageReaction {
+  final String emoji;
+  final int count;
+  final bool reacted;
+  final List<MessageReactionAvatar> avatars;
+
+  const MessageReaction({
+    required this.emoji,
+    required this.count,
+    this.reacted = false,
+    this.avatars = const <MessageReactionAvatar>[],
+  });
+
+  factory MessageReaction.fromMap(Map<String, dynamic> map) {
+    final rawAvatars = map['avatars'];
+    final avatars = rawAvatars is List
+        ? rawAvatars
+            .whereType<Map>()
+            .map((value) => MessageReactionAvatar.fromMap(
+                  value.map((key, item) => MapEntry(key.toString(), item)),
+                ))
+            .where((avatar) => avatar.userId > 0 && avatar.url.isNotEmpty)
+            .take(2)
+            .toList(growable: false)
+        : const <MessageReactionAvatar>[];
+    return MessageReaction(
+      emoji: (map['emoji'] ?? '').toString().trim(),
+      count: _reactionInt(map['count']),
+      reacted: _reactionBool(map['reacted']),
+      avatars: avatars,
+    );
+  }
+
+  MessageReaction copyWith({int? count, bool? reacted}) => MessageReaction(
+        emoji: emoji,
+        count: count ?? this.count,
+        reacted: reacted ?? this.reacted,
+        avatars: avatars,
+      );
+
+  /// Mirrors Zenora Web's one-reaction-per-user toggle semantics.
+  static List<MessageReaction> optimisticToggle(
+    List<MessageReaction> current,
+    String emoji,
+  ) {
+    final targetEmoji = emoji.trim();
+    if (targetEmoji.isEmpty) return current;
+    final next = List<MessageReaction>.from(current);
+    final currentIndex = next.indexWhere((reaction) => reaction.reacted);
+    final currentEmoji =
+        currentIndex >= 0 ? next[currentIndex].emoji : '';
+
+    if (currentEmoji == targetEmoji) {
+      final currentReaction = next[currentIndex];
+      final nextCount = currentReaction.count - 1;
+      if (nextCount <= 0) {
+        next.removeAt(currentIndex);
+      } else {
+        next[currentIndex] =
+            currentReaction.copyWith(count: nextCount, reacted: false);
+      }
+    } else {
+      if (currentIndex >= 0) {
+        final currentReaction = next[currentIndex];
+        final nextCount = currentReaction.count - 1;
+        if (nextCount <= 0) {
+          next.removeAt(currentIndex);
+        } else {
+          next[currentIndex] =
+              currentReaction.copyWith(count: nextCount, reacted: false);
+        }
+      }
+      final targetIndex =
+          next.indexWhere((reaction) => reaction.emoji == targetEmoji);
+      if (targetIndex >= 0) {
+        next[targetIndex] = next[targetIndex].copyWith(
+          count: next[targetIndex].count + 1,
+          reacted: true,
+        );
+      } else {
+        next.add(MessageReaction(
+          emoji: targetEmoji,
+          count: 1,
+          reacted: true,
+        ));
+      }
+    }
+
+    next.removeWhere((reaction) => reaction.count <= 0 || reaction.emoji.isEmpty);
+    next.sort((a, b) => b.count.compareTo(a.count));
+    return List<MessageReaction>.unmodifiable(next);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is MessageReaction &&
+      other.emoji == emoji &&
+      other.count == count &&
+      other.reacted == reacted &&
+      listEquals(other.avatars, avatars);
+
+  @override
+  int get hashCode => Object.hash(emoji, count, reacted, Object.hashAll(avatars));
+}
+
+int _reactionInt(dynamic value) {
+  if (value is num) return value.toInt();
+  return int.tryParse((value ?? '').toString().trim()) ?? 0;
+}
+
+bool _reactionBool(dynamic value) {
+  if (value is bool) return value;
+  if (value is num) return value != 0;
+  final normalized = (value ?? '').toString().trim().toLowerCase();
+  return normalized == '1' || normalized == 'true' || normalized == 'yes';
+}
+
 @HiveType(typeId: 6)
 class MessageModel {
   @HiveField(0)
@@ -57,6 +197,11 @@ class MessageModel {
   @HiveField(22)
   final int viewCount;
 
+  /// Server-hydrated reaction aggregates are transient and are intentionally
+  /// not added to the legacy Hive schema. They refresh from messages_fetch.php.
+  final List<MessageReaction> reactions;
+  final bool reactionIdentitiesHidden;
+
 //<editor-fold desc="Data Methods">
   MessageModel({
     this.autoDeleteTimestamp,
@@ -81,6 +226,8 @@ class MessageModel {
     this.readByCount = 0,
     this.isReadBySomeone = false,
     this.viewCount = 0,
+    this.reactions = const <MessageReaction>[],
+    this.reactionIdentitiesHidden = false,
     List<String>? threadMessages,
   }) : threadMessages = threadMessages ?? [];
 
@@ -123,7 +270,9 @@ class MessageModel {
         other.userStates == userStates &&
         other.readByCount == readByCount &&
         other.isReadBySomeone == isReadBySomeone &&
-        other.viewCount == viewCount;
+        other.viewCount == viewCount &&
+        other.reactionIdentitiesHidden == reactionIdentitiesHidden &&
+        listEquals(other.reactions, reactions);
   }
 
   @override
@@ -149,7 +298,9 @@ class MessageModel {
         userStates.hashCode ^
         readByCount.hashCode ^
         isReadBySomeone.hashCode ^
-        viewCount.hashCode;
+        viewCount.hashCode ^
+        reactions.hashCode ^
+        reactionIdentitiesHidden.hashCode;
   }
 
   @override
@@ -200,6 +351,8 @@ class MessageModel {
     int? readByCount,
     bool? isReadBySomeone,
     int? viewCount,
+    List<MessageReaction>? reactions,
+    bool? reactionIdentitiesHidden,
     bool clearEditOperation = false,
   }) {
     return MessageModel(
@@ -230,6 +383,9 @@ class MessageModel {
       readByCount: readByCount ?? this.readByCount,
       isReadBySomeone: isReadBySomeone ?? this.isReadBySomeone,
       viewCount: viewCount ?? this.viewCount,
+      reactions: reactions ?? this.reactions,
+      reactionIdentitiesHidden:
+          reactionIdentitiesHidden ?? this.reactionIdentitiesHidden,
     );
   }
 

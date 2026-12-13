@@ -503,6 +503,39 @@ class ChatsViewModel extends _$ChatsViewModel {
   }
 
 
+  void setMessageReactions({
+    required String chatId,
+    required String messageId,
+    required List<MessageReaction> reactions,
+    bool? reactionIdentitiesHidden,
+  }) {
+    final chatIndex = getChatIndex(chatId);
+    if (chatIndex < 0 || messageId.isEmpty) return;
+    final chat = state[chatIndex];
+    final messageIndex =
+        chat.messages.indexWhere((message) => message.id == messageId);
+    if (messageIndex < 0) return;
+    final current = chat.messages[messageIndex];
+    final normalized = List<MessageReaction>.unmodifiable(
+      reactions.where((reaction) => reaction.emoji.isNotEmpty && reaction.count > 0),
+    );
+    final hidden = reactionIdentitiesHidden ?? current.reactionIdentitiesHidden;
+    if (listEquals(current.reactions, normalized) &&
+        current.reactionIdentitiesHidden == hidden) {
+      return;
+    }
+    final updatedMessages = List<MessageModel>.from(chat.messages);
+    updatedMessages[messageIndex] = current.copyWith(
+      reactions: normalized,
+      reactionIdentitiesHidden: hidden,
+    );
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(messages: updatedMessages),
+      ...state.sublist(chatIndex + 1),
+    ];
+  }
+
   void setMessageReadReceiptState({
     required String chatId,
     required String messageId,

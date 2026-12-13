@@ -77,6 +77,8 @@ class ChattingController {
   final Set<String> _albumSendInProgress = <String>{};
   final Set<String> _textEditInProgress = <String>{};
   final Set<String> _groupReadStateSyncInProgress = <String>{};
+  final Map<String, Future<void>> _reactionRequestQueues =
+      <String, Future<void>>{};
   bool _roomCreationInProgress = false;
   final Map<String, String> _roomCreationRequestIds = <String, String>{};
   final Map<String, int> _lastSyncedMessageIds = <String, int>{};
@@ -840,6 +842,20 @@ class ChattingController {
           viewModel.removeZenoraMessageById(chatId, messageId);
           continue;
         }
+        final reactionModels = update['reaction_models'];
+        if (reactionModels is List) {
+          final reactions = reactionModels.whereType<MessageReaction>().toList();
+          final hiddenValue = update['reaction_identities_hidden'] ??
+              update['is_channel_group_mirror'];
+          final identitiesHidden = hiddenValue == true ||
+              hiddenValue.toString().trim() == '1';
+          viewModel.setMessageReactions(
+            chatId: chatId,
+            messageId: messageId,
+            reactions: reactions,
+            reactionIdentitiesHidden: identitiesHidden,
+          );
+        }
         final editedAt = (update['edited_at'] ?? '').toString().trim();
         if (editedAt.isNotEmpty) {
           viewModel.applyRemoteTextEdit(
@@ -971,6 +987,74 @@ class ChattingController {
       await syncMessageMutationEvents(chatId);
     } finally {
       _messageSyncInProgress.remove(chatId);
+    }
+  }
+
+  /// Toggles a reaction through the Zenora Web endpoint. Requests for the
+  /// same message are serialized so rapid taps cannot race or roll back a
+  /// newer reaction. The server response always replaces the optimistic view.
+  Future<void> reactToMessage({
+    required String chatId,
+    required int messageId,
+    required String emoji,
+  }) async {
+    final normalizedEmoji = emoji.trim();
+    if (chatId.trim().isEmpty || messageId <= 0 || normalizedEmoji.isEmpty) {
+      throw const ZenoraApiException('INVALID_REACTION_REQUEST', 422);
+    }
+    final operationKey = '$chatId:$messageId';
+    final previous = _reactionRequestQueues[operationKey] ?? Future<void>.value();
+    late Future<void> operation;
+    operation = previous.catchError((_) {}).then((_) async {
+      final viewModel = _ref.read(chatsViewModelProvider.notifier);
+      final chat = viewModel.getChatById(chatId);
+      if (chat == null) {
+        throw const ZenoraApiException('ROOM_NOT_FOUND', 404);
+      }
+      final message = chat.messages.cast<MessageModel?>().firstWhere(
+            (candidate) => candidate?.id == messageId.toString(),
+            orElse: () => null,
+          );
+      if (message == null) {
+        throw const ZenoraApiException('MESSAGE_NOT_FOUND', 404);
+      }
+
+      final previousReactions = message.reactions;
+      final optimistic = MessageReaction.optimisticToggle(
+        previousReactions,
+        normalizedEmoji,
+      );
+      viewModel.setMessageReactions(
+        chatId: chatId,
+        messageId: messageId.toString(),
+        reactions: optimistic,
+      );
+      try {
+        final authoritative = await _remoteRepository.toggleMessageReaction(
+          messageId: messageId,
+          emoji: normalizedEmoji,
+        );
+        viewModel.setMessageReactions(
+          chatId: chatId,
+          messageId: messageId.toString(),
+          reactions: authoritative,
+        );
+      } catch (_) {
+        viewModel.setMessageReactions(
+          chatId: chatId,
+          messageId: messageId.toString(),
+          reactions: previousReactions,
+        );
+        rethrow;
+      }
+    });
+    _reactionRequestQueues[operationKey] = operation;
+    try {
+      await operation;
+    } finally {
+      if (identical(_reactionRequestQueues[operationKey], operation)) {
+        _reactionRequestQueues.remove(operationKey);
+      }
     }
   }
 
