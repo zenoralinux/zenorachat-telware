@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
+import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
@@ -44,16 +45,21 @@ class _EditGroupState extends ConsumerState<EditGroup> {
   bool _isSaving = false;
   bool _canEditInfo = false;
   bool _canManageRoom = false;
-  bool _isPublic = true;
+  bool _roomTypeWasUpdated = false;
   bool _allowMessages = true;
   bool _initialAllowMessages = true;
   bool _updatingControllers = false;
   bool _discardDialogOpen = false;
   String? _loadError;
   int _memberCount = 0;
-  bool _initialIsPublic = true;
 
   bool get _isGroup => _roomType == 'group';
+
+  bool get _isPublic =>
+      (_roomProfile?['visibility'] ?? 'public').toString().toLowerCase() !=
+      'private';
+
+  String get _roomLabel => _isGroup ? 'group' : 'channel';
 
   String get _roomType =>
       (_roomProfile?['type'] ?? widget.chatModel.getChatTypeString())
@@ -65,11 +71,9 @@ class _EditGroupState extends ConsumerState<EditGroup> {
     final profileChanged = _nameController.text.trim() != _initialName ||
         _descriptionController.text.trim() != _initialDescription ||
         _pendingAvatar != null;
-    final visibilityChanged =
-        _canManageRoom && _isPublic != _initialIsPublic;
     final messagePolicyChanged =
         _canManageRoom && _isGroup && _allowMessages != _initialAllowMessages;
-    return profileChanged || visibilityChanged || messagePolicyChanged;
+    return profileChanged || messagePolicyChanged;
   }
 
   @override
@@ -152,8 +156,6 @@ class _EditGroupState extends ConsumerState<EditGroup> {
       final name = (profile['name'] ?? widget.chatModel.title).toString();
       final description =
           (profile['bio'] ?? widget.chatModel.description ?? '').toString();
-      final visibility =
-          (profile['visibility'] ?? 'public').toString().toLowerCase();
       final allowMessages =
           _asInt(chatPermissions['allow_messages'], fallback: 1) == 1;
 
@@ -164,8 +166,6 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         _canManageRoom = ZenoraRoomProfileRepository.canManageRoom(profile);
         _initialName = name.trim();
         _initialDescription = description.trim();
-        _isPublic = visibility != 'private';
-        _initialIsPublic = _isPublic;
         _allowMessages = allowMessages;
         _initialAllowMessages = allowMessages;
         _memberCount = ZenoraRoomProfileRepository.memberCount(profile);
@@ -232,30 +232,15 @@ class _EditGroupState extends ConsumerState<EditGroup> {
     }
 
     final profile = _roomProfile!;
-    final currentVisibility =
-        (profile['visibility'] ?? 'public').toString().toLowerCase();
-    final nextVisibility = _isPublic ? 'public' : 'private';
     final chatId = (profile['chat_id'] ?? '').toString().trim();
     final profileChanged = name != _initialName ||
         description != _initialDescription ||
         _pendingAvatar != null;
-    final visibilityChanged =
-        _canManageRoom && nextVisibility != currentVisibility;
     final messagePolicyChanged =
         _canManageRoom && _isGroup &&
         _allowMessages != _initialAllowMessages;
 
-    if (!profileChanged && !visibilityChanged && !messagePolicyChanged) {
-      return;
-    }
-
-    // Private profiles intentionally do not disclose the public username.
-    // Stage 2 adds its own username editor; do not send an incomplete
-    // private -> public transition from this profile page.
-    if (visibilityChanged && nextVisibility == 'public' && chatId.isEmpty) {
-      _showMessage(
-        'Set a public username for this room on ZenoraChat Web first.',
-      );
+    if (!profileChanged && !messagePolicyChanged) {
       return;
     }
 
@@ -285,15 +270,6 @@ class _EditGroupState extends ConsumerState<EditGroup> {
           ZenoraApiClient.invalidateAvatarCache();
           _pendingAvatar = null;
         }
-      }
-
-      if (visibilityChanged) {
-        await _repository.updateVisibility(
-          roomId: roomId,
-          visibility: nextVisibility,
-          chatId: chatId,
-        );
-        aWriteSucceeded = true;
       }
 
       if (messagePolicyChanged) {
@@ -336,9 +312,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         _roomProfile = latestProfile;
         _initialName = latestName.trim();
         _initialDescription = latestDescription.trim();
-        _initialIsPublic =
-            (latestProfile['visibility'] ?? 'public').toString() != 'private';
-        _isPublic = _initialIsPublic;
+        _roomProfile = latestProfile;
         final permissions = latestProfile['chat_permissions'] is Map
             ? Map<String, dynamic>.from(
                 latestProfile['chat_permissions'] as Map,
@@ -397,15 +371,15 @@ class _EditGroupState extends ConsumerState<EditGroup> {
     }
   }
 
-  void _toggleVisibility(bool value) {
-    if (value &&
-        ((_roomProfile?['chat_id'] ?? '').toString().trim().isEmpty)) {
-      _showMessage(
-        'Set a public username for this room on ZenoraChat Web before making it public.',
-      );
-      return;
-    }
-    setState(() => _isPublic = value);
+  Future<void> _openRoomTypePage() async {
+    if (!_canManageRoom || _isSaving) return;
+    final updated = await context.push<bool>(
+      Routes.roomTypeScreen,
+      extra: widget.chatModel,
+    );
+    if (updated != true || !mounted) return;
+    _roomTypeWasUpdated = true;
+    await _loadRoomProfile();
   }
 
   Future<void> _confirmDiscard() async {
@@ -429,7 +403,9 @@ class _EditGroupState extends ConsumerState<EditGroup> {
       ),
     );
     _discardDialogOpen = false;
-    if (discard == true && mounted) context.pop(false);
+    if (discard == true && mounted) {
+      context.pop(_roomTypeWasUpdated);
+    }
   }
 
   void _showMessage(String message) {
@@ -660,17 +636,13 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         if (_canManageRoom) ...[
           _sectionCaption('Group Settings'),
           _managementRow(
-            icon: Icons.public,
-            title: 'Group Type',
+            icon: _isPublic ? Icons.public : Icons.lock_outline,
+            title: _isGroup ? 'Group Type' : 'Channel Type',
             subtitle: _isPublic
-                ? 'Anyone can find this ' + (_isGroup ? 'group' : 'channel')
-                : 'Private ' + (_isGroup ? 'group' : 'channel'),
-            trailing: Switch.adaptive(
-              value: _isPublic,
-              activeColor: Palette.primary,
-              onChanged: _isSaving ? null : _toggleVisibility,
-            ),
-            onTap: () => _toggleVisibility(!_isPublic),
+                ? 'Anyone can find this ' + _roomLabel
+                : 'Private ' + _roomLabel,
+            value: _isPublic ? 'Public' : 'Private',
+            onTap: _openRoomTypePage,
             showDivider: _isGroup,
           ),
           if (_isGroup)
@@ -720,6 +692,19 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         appBar: AppBar(
           backgroundColor: Palette.secondary,
           elevation: 0,
+          leading: IconButton(
+            tooltip: 'Back',
+            icon: const Icon(Icons.arrow_back),
+            onPressed: _isSaving
+                ? null
+                : () {
+                    if (_hasUnsavedChanges) {
+                      _confirmDiscard();
+                    } else {
+                      context.pop(_roomTypeWasUpdated);
+                    }
+                  },
+          ),
           title: Text(
             title,
             style: const TextStyle(
