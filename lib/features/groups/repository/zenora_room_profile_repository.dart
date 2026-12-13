@@ -242,9 +242,6 @@ class ZenoraRoomProfileRepository {
 
   static bool isValidPublicUsername(String value) {
     final username = normalizePublicUsername(value);
-    return RegExp(r'^[a-z][a-z0-9_]{3,31}$').hasMatch(username) &&
-        !username.endsWith('_');
-  }
 
   ///
   /// Newer Web responses expose can_manage_info for the Telegram-style
@@ -403,4 +400,5 @@ class ZenoraRoomProfileRepository {
     return int.tryParse(value.toString()) ?? fallback;
   }
 }
+
 
