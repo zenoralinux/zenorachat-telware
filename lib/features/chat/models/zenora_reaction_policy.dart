@@ -69,7 +69,9 @@ class ZenoraReactionPolicy {
     final isMember = _asBool(profile['is_member']) || canManage;
     final isBanned = _asBool(profile['is_banned']);
     final mayReact = isMember && (!isBanned || canManage);
-    final mayUseAny = canManage;
+    // Management rights do not bypass the room's configured emoji policy.
+    // Owners and admins can edit the allowlist, but their reactions obey it too.
+    const mayUseAny = false;
     // A missing/empty allowlist means the room uses the server's default
     // reaction set. A malformed configured value is different: fail closed
     // until the room profile can be fetched again instead of silently
@@ -79,7 +81,7 @@ class ZenoraReactionPolicy {
       enabled: enabled,
       allowedEmojis: List<String>.unmodifiable(_parseAllowlist(rawAllowlist)),
       canUseAnyEmoji: mayUseAny,
-      canReact: mayReact && (canManage || !malformedAllowlist),
+      canReact: mayReact && !malformedAllowlist,
     );
   }
 

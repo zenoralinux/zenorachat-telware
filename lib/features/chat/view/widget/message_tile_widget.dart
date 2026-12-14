@@ -354,7 +354,7 @@ class MessageTileWidget extends ConsumerWidget {
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: reaction.reacted
-                        ? const Color(0xFF64A7F2).withOpacity(.72)
+                        ? Palette.accent.withOpacity(.72)
                         : Palette.trinary,
                     width: 1,
                   ),
@@ -431,12 +431,12 @@ class MessageTileWidget extends ConsumerWidget {
                     ),
                     decoration: BoxDecoration(
                       color: reaction.reacted
-                          ? const Color(0xFF2F80D1).withOpacity(0.19)
+                          ? Palette.primary.withOpacity(0.19)
                           : Palette.secondary,
                       borderRadius: BorderRadius.circular(13),
                       border: Border.all(
                         color: reaction.reacted
-                            ? const Color(0xFF64A7F2)
+                            ? Palette.accent
                             : Palette.trinary,
                         width: reaction.reacted ? 1.2 : 0.7,
                       ),
@@ -466,7 +466,7 @@ class MessageTileWidget extends ConsumerWidget {
                             key: ValueKey<int>(reaction.count),
                             style: TextStyle(
                               color: reaction.reacted
-                                  ? const Color(0xFF64A7F2)
+                                  ? Palette.accent
                                   : Palette.primaryText,
                               fontSize: 11,
                               fontWeight: reaction.reacted

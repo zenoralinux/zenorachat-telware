@@ -3,6 +3,62 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 
 final appTheme = ThemeData.dark().copyWith(
+  colorScheme: const ColorScheme.dark(
+    primary: Palette.primary,
+    secondary: Palette.accent,
+    surface: Palette.secondary,
+    error: Palette.error,
+    onPrimary: Palette.background,
+    onSecondary: Palette.primaryText,
+    onSurface: Palette.primaryText,
+    onError: Colors.white,
+  ),
+  chipTheme: ChipThemeData(
+    backgroundColor: Palette.trinary,
+    selectedColor: Palette.primary.withOpacity(.20),
+    disabledColor: Palette.trinary.withOpacity(.55),
+    labelStyle: const TextStyle(color: Palette.primaryText, fontSize: 13),
+    secondaryLabelStyle: const TextStyle(color: Palette.primaryText, fontSize: 13),
+    checkmarkColor: Palette.primaryText,
+    side: const BorderSide(color: Palette.trinary),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    showCheckmark: false,
+  ),
+  switchTheme: SwitchThemeData(
+    thumbColor: MaterialStateProperty.resolveWith((states) =>
+      states.contains(MaterialState.selected) ? Palette.primaryText : Palette.accentText),
+    trackColor: MaterialStateProperty.resolveWith((states) =>
+      states.contains(MaterialState.selected) ? Palette.primary.withOpacity(.48) : Palette.inactiveSwitch.withOpacity(.35)),
+    trackOutlineColor: MaterialStateProperty.all(Palette.trinary),
+  ),
+  outlinedButtonTheme: OutlinedButtonThemeData(
+    style: OutlinedButton.styleFrom(
+      foregroundColor: Palette.accent,
+      side: const BorderSide(color: Palette.trinary),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+    ),
+  ),
+  filledButtonTheme: FilledButtonThemeData(
+    style: FilledButton.styleFrom(
+      foregroundColor: Palette.background,
+      backgroundColor: Palette.primary,
+      disabledForegroundColor: Palette.accentText,
+      disabledBackgroundColor: Palette.trinary,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+    ),
+  ),
+  textButtonTheme: TextButtonThemeData(
+    style: TextButton.styleFrom(
+      foregroundColor: Palette.accent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      textStyle: const TextStyle(fontWeight: FontWeight.w600),
+    ),
+  ),
   scaffoldBackgroundColor: Palette.background,
   snackBarTheme: const SnackBarThemeData(
       backgroundColor: Palette.trinary,
