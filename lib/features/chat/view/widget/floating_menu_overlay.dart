@@ -62,7 +62,7 @@ class FloatingMenuOverlay extends StatelessWidget {
         final desiredMenuHeight =
             (size.height * .58).clamp(220.0, 430.0).toDouble();
         final showQuick = quickReactions.isNotEmpty && onQuickReact != null;
-        final quickWidth = (size.width - 24).clamp(180.0, 344.0).toDouble();
+        final quickWidth = (size.width - 24).clamp(0.0, 344.0).toDouble();
         final quickLeft = (anchor.center.dx - quickWidth / 2)
             .clamp(12.0, size.width - quickWidth - 12.0)
             .toDouble();
