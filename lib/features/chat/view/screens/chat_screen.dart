@@ -193,7 +193,6 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   void _startChatMessagePolling(String roomId) {
-    _reactionPolicyRetryTimer?.cancel();
     _messageSyncTimer?.cancel();
     _messageSyncTimer = Timer.periodic(const Duration(seconds: 3), (_) {
       if (!mounted) return;
@@ -324,8 +323,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       if (mounted && (_currentChatModel()?.id ?? widget.chatId) == roomId) {
         _reactionPolicyAttemptedRoomId = '';
         _reactionPolicyRetryTimer?.cancel();
-        final delaySeconds = (2 << _reactionPolicyRetryAttempt).clamp(2, 30);
-        _reactionPolicyRetryAttempt = (_reactionPolicyRetryAttempt + 1).clamp(0, 4);
+        final delaySeconds = (2 << _reactionPolicyRetryAttempt).clamp(2, 30).toInt();
+        _reactionPolicyRetryAttempt = (_reactionPolicyRetryAttempt + 1).clamp(0, 4).toInt();
         _reactionPolicyRetryTimer = Timer(
           Duration(seconds: delaySeconds),
           () {
@@ -810,6 +809,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
   @override
   void dispose() {
+    _reactionPolicyRetryTimer?.cancel();
     _messageSyncTimer?.cancel();
     _messageSyncTimer = null;
     _groupReadStateTimer?.cancel();
