@@ -381,7 +381,7 @@ class MessageTileWidget extends ConsumerWidget {
               child: Container(
                 width: 18,
                 height: 18,
-                                decoration: BoxDecoration(
+                decoration: BoxDecoration(
                   color: Palette.secondary,
                   shape: BoxShape.circle,
                   border: Border.all(
