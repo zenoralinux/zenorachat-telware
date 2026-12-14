@@ -7,6 +7,7 @@ import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/features/user/repository/user_local_repository.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
+import 'package:telware_cross_platform/features/user/view/screens/change_username_screen.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_input_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
 import 'package:telware_cross_platform/features/user/view/widget/toolbar_widget.dart';
@@ -286,8 +287,12 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen>
         (_personalChannel?['name'] ?? '').toString().trim();
     final channelHandle =
         (_personalChannel?['chat_id'] ?? '').toString().trim();
+    final channelBio =
+        (_personalChannel?['bio'] ?? '').toString().trim();
     final channelMembers =
         (_personalChannel?['member_count'] ?? '').toString();
+    final publicUsername = (_user.publicUsername ?? '').trim();
+    final privateUsername = _user.username.trim();
 
     return Scaffold(
       appBar: ToolbarWidget(
@@ -324,6 +329,35 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen>
             ),
             const SizedBox(height: Dimensions.sectionGaps),
             SettingsSection(
+              title: 'Public username',
+              settingsOptions: [
+                {
+                  'text': publicUsername.isEmpty
+                      ? 'Set a public username'
+                      : '@$publicUsername',
+                  'trailing': 'Change',
+                  'subtext':
+                      'People can find your profile using this username.',
+                  'onTap': () => context.push(ChangeUsernameScreen.route),
+                },
+              ],
+            ),
+            if (privateUsername.isNotEmpty) ...[
+              const SizedBox(height: Dimensions.sectionGaps),
+              SettingsSection(
+                title: 'Private username',
+                settingsOptions: [
+                  {
+                    'text': privateUsername,
+                    'trailing': 'Private',
+                    'subtext':
+                        'Login identifier. It is separate from your public profile username.',
+                  },
+                ],
+              ),
+            ],
+            const SizedBox(height: Dimensions.sectionGaps),
+            SettingsSection(
               title: 'Your channel',
               settingsOptions: [
                 {
@@ -336,7 +370,8 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen>
                       : [
                           if (channelHandle.isNotEmpty) '@$channelHandle',
                           if (channelMembers.isNotEmpty)
-                            '$channelMembers members',
+                            '$channelMembers subscribers',
+                          if (channelBio.isNotEmpty) channelBio,
                         ].join(' · '),
                   'onTap': _loadingChannel ? null : _openPersonalChannelPicker,
                 },
