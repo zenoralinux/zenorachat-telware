@@ -5,6 +5,7 @@ on:
     branches:
       - develop
       - main
+      - fix/zenora-telware-reactions-avatar-bubble-settings-20261214
       - fix/zenora-telware-chat-open-filter-gesture-20261205
       - feat/zenora-telware-chat-open-history-sync-20261205
       - feat/zenora-telware-send-edit-composer-fix-20261205
