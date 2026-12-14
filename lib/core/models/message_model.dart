@@ -47,14 +47,18 @@ class MessageReaction {
 
   factory MessageReaction.fromMap(Map<String, dynamic> map) {
     final rawAvatars = map['avatars'];
+    final seenAvatarIds = <int>{};
     final avatars = rawAvatars is List
         ? rawAvatars
             .whereType<Map>()
             .map((value) => MessageReactionAvatar.fromMap(
                   value.map((key, item) => MapEntry(key.toString(), item)),
                 ))
-            .where((avatar) => avatar.userId > 0 && avatar.url.isNotEmpty)
-            .take(2)
+            .where((avatar) =>
+                avatar.userId > 0 &&
+                avatar.url.isNotEmpty &&
+                seenAvatarIds.add(avatar.userId))
+            .take(3)
             .toList(growable: false)
         : const <MessageReactionAvatar>[];
     return MessageReaction(
@@ -71,6 +75,24 @@ class MessageReaction {
         reacted: reacted ?? this.reacted,
         avatars: avatars,
       );
+
+  /// Uses a deterministic order so equal-count reactions do not jump around
+  /// between server refreshes. The current user's selected reaction wins ties,
+  /// then the emoji code-point order is the final stable tie-breaker.
+  static int compareForDisplay(MessageReaction a, MessageReaction b) {
+    final byCount = b.count.compareTo(a.count);
+    if (byCount != 0) return byCount;
+    if (a.reacted != b.reacted) return a.reacted ? -1 : 1;
+    return a.emoji.compareTo(b.emoji);
+  }
+
+  static List<MessageReaction> sortedForDisplay(
+    Iterable<MessageReaction> reactions,
+  ) {
+    final sorted = reactions.toList(growable: true)
+      ..sort(compareForDisplay);
+    return List<MessageReaction>.unmodifiable(sorted);
+  }
 
   /// Mirrors Zenora Web's one-reaction-per-user toggle semantics.
   static List<MessageReaction> optimisticToggle(
@@ -121,8 +143,7 @@ class MessageReaction {
     }
 
     next.removeWhere((reaction) => reaction.count <= 0 || reaction.emoji.isEmpty);
-    next.sort((a, b) => b.count.compareTo(a.count));
-    return List<MessageReaction>.unmodifiable(next);
+    return sortedForDisplay(next);
   }
 
   @override
