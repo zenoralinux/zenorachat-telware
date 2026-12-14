@@ -128,9 +128,28 @@ class HomeRemoteRepository {
       fileName: _string(row['original_name'] ?? row['stored_name']),
       mediaUrl: _api.mediaDownloadUrl(row['stored_name']),
     );
+    final senderDisplayName = _string(row['display_name']).trim();
+    final senderUsername = _string(row['username']).trim();
+    final senderAvatarPath = _string(row['avatar_path']).trim();
+    final senderType = _string(row['sender_type']).trim();
+    final senderRoomId = _string(
+      row['sender_room_id'] ?? row['channel_source_room'],
+    ).trim();
+
     return MessageModel(
       id: _string(row['id']),
       senderId: _string(row['user_id'] ?? row['sender_id'], '0'),
+      // Search-only sender data is already hydrated by api/search.php.
+      // Keep it on this transient message instead of resolving /users/{id}
+      // again from the global search result tile.
+      searchSenderDisplayName:
+          senderDisplayName.isEmpty ? null : senderDisplayName,
+      searchSenderUsername: senderUsername.isEmpty ? null : senderUsername,
+      searchSenderAvatarUrl: senderAvatarPath.isEmpty
+          ? null
+          : _api.avatarThumbnailUrl(senderAvatarPath),
+      searchSenderType: senderType.isEmpty ? null : senderType,
+      searchSenderRoomId: senderRoomId.isEmpty ? null : senderRoomId,
       messageType: MessageType.normal,
       messageContentType: contentType,
       content: content ?? TextContent(body),
