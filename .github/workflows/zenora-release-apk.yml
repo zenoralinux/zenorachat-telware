@@ -69,6 +69,7 @@ on:
       - feat/zenora-telware-telegram-reactions-stage1-2-20261214
       - feat/zenora-telware-reactions-visual-polish-stage3-20261214
       - feat/zenora-telware-reactions-live-sync-stage4-20261214
+      - feat/zenora-telware-reactions-bubble-menu-management-stage5-20261214
   workflow_dispatch:
 
 permissions:
@@ -459,7 +460,15 @@ jobs:
           grep -Fq 'Clipboard.setData' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'showCopy' lib/features/chat/view/widget/floating_menu_overlay.dart
           grep -Fq 'malformed allowlists fail closed' test/features/chat/reactions/zenora_reaction_policy_test.dart
-          echo "Zenora Telegram-style reaction stages 1-4 verified."
+          grep -Fq 'bubbleAnchorContext?.findRenderObject' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'ZenoraReactionSettingsSheet.show' lib/features/groups/view/screens/edit_group.dart
+          grep -Fq 'updateRoomReactionSettings' lib/core/services/zenora_api_client.dart
+          grep -Fq 'reactionEmojiAllowlistFromRoom' lib/features/groups/repository/zenora_room_profile_repository.dart
+          grep -Fq 'ZenoraReactionPolicyRefresh.notifyRoomChanged' lib/features/groups/view/screens/edit_group.dart
+          grep -Fq '_onReactionPolicyRevisionChanged' lib/features/chat/view/screens/chat_screen.dart
+          grep -Fq 'reaction capsule is always above the action menu' test/features/chat/reactions/reaction_context_menu_layout_test.dart
+          grep -Fq 'zenora_reaction_settings_sheet_test.dart' .github/workflows/flutter-test.yml
+          echo "Zenora Telegram-style reaction stages 1-5 verified."
 
       - name: Build release APK
         id: apk
@@ -543,4 +552,4 @@ jobs:
             "$APK_PATH" "$APK_PATH.sha256" \
             --target "$RELEASE_TARGET" \
             --title "ZenoraChat Telware Android v${APP_VERSION} (build ${BUILD_NUMBER})" \
-            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.29.3\n- Build: ${BUILD_NUMBER}\n- Room management: delegated Change Group/Channel Info rights are wired to the Zenora API.\n- Backend prerequisite: deploy Web branch fix/zenora-admin-change-info-permission-20261213 at /telegram for join requests, linked discussion groups and room deletion.\n- Stage 3: pending membership requests are managed inside the existing Invite Links screen.\n- Stage 4: channel discussion-group links and typed-confirmation room deletion are available in the existing management screen.\n- Reactions: Telegram-like message/channel-post reaction chips, quick reactions, emoji picker, details/privacy, stable ordering, animated counters, up to three privacy-safe avatars, cursor auto-pagination, pull-to-refresh, and lossless update-only polling sync use existing Zenora Web APIs.\n- Reaction state stays transient and outside the legacy Hive schema; omitted polling fields preserve the last snapshot, while an explicit empty snapshot clears it.\n- Artifact: Android arm64-v8a release APK\n- SHA-256 checksum is attached."
+            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.29.3\n- Build: ${BUILD_NUMBER}\n- Room management: delegated Change Group/Channel Info rights are wired to the Zenora API.\n- Backend prerequisite: deploy Web branch fix/zenora-admin-change-info-permission-20261213 at /telegram for join requests, linked discussion groups and room deletion.\n- Stage 3: pending membership requests are managed inside the existing Invite Links screen.\n- Stage 4: channel discussion-group links and typed-confirmation room deletion are available in the existing management screen.\n- Reactions stages 1-4: Telegram-like message/channel-post reactions, quick reactions, details/privacy, stable ordering, animated counters, cursor auto-pagination, and lossless polling sync.\n- Reaction stage 5: compact reaction chips are rendered inside message bubbles; the quick-reaction capsule is always above the animated action menu and both move as one anchored layout.\n- Reaction management: the existing group/channel management screen includes enable/disable, all-emojis or selected-emoji modes, and an in-place emoji selector.\n- Backend prerequisite for channel reaction-setting writes: deploy Web branch fix/zenora-channel-reaction-settings-api-20261214 to /telegram. Group reaction settings use the existing endpoint.\n- Reaction state stays transient and outside the legacy Hive schema; omitted polling fields preserve the last snapshot, while an explicit empty snapshot clears it.\n- Artifact: Android arm64-v8a release APK\n- SHA-256 checksum is attached."
