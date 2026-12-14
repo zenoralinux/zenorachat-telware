@@ -843,14 +843,22 @@ class ChatRemoteRepository {
           final identitiesHidden = _asBool(
             row['reaction_identities_hidden'] ?? row['is_channel_group_mirror'],
           );
-          messageUpdates.add(<String, dynamic>{
+          final update = <String, dynamic>{
             ...row,
             'reaction_identities_hidden': identitiesHidden,
-            'reaction_models': _parseReactions(
+          };
+
+          // Update-only rows also carry edit/delete/read metadata. Only add
+          // reaction_models when the server actually sent the reactions key;
+          // an omitted key is not an authoritative empty reaction snapshot.
+          if (row.containsKey('reactions')) {
+            update['reaction_snapshot_available'] = true;
+            update['reaction_models'] = _parseReactions(
               row['reactions'],
               hideAvatars: identitiesHidden,
-            ),
-          });
+            );
+          }
+          messageUpdates.add(update);
           continue;
         }
         final senderId = _asInt(row['user_id']);
@@ -1066,6 +1074,7 @@ class ChatRemoteRepository {
           reactionIdentitiesHidden: _asBool(
             row['reaction_identities_hidden'] ?? row['is_channel_group_mirror'],
           ),
+          reactionSnapshotAvailable: row.containsKey('reactions'),
           editVersion: _asInt(row['edit_version']) > 0
               ? _asInt(row['edit_version'])
               : 1,
