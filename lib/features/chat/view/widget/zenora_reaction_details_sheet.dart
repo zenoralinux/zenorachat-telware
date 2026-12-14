@@ -46,6 +46,8 @@ class _ZenoraReactionDetailsSheetState
   int _requestGeneration = 0;
   bool _loadingMore = false;
   bool _identitiesHidden = false;
+  String? _loadMoreError;
+  final ScrollController _scrollController = ScrollController();
   String? _error;
   String? _cursor;
   String _selectedEmoji = '';
@@ -58,7 +60,52 @@ class _ZenoraReactionDetailsSheetState
   void initState() {
     super.initState();
     _identitiesHidden = widget.identitiesInitiallyHidden;
+    _scrollController.addListener(_onScroll);
     _load(reset: true);
+  }
+
+  @override
+  void dispose() {
+    _scrollController
+      ..removeListener(_onScroll)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients || _loading || _loadingMore || _cursor == null) {
+      return;
+    }
+    if (_scrollController.position.extentAfter < 180) {
+      _load(reset: false);
+    }
+  }
+
+  void _maybeLoadMoreAfterLayout() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients ||
+          _loading || _loadingMore || _cursor == null) {
+        return;
+      }
+      if (_scrollController.position.extentAfter < 180) {
+        _load(reset: false);
+      }
+    });
+  }
+
+  List<Map<String, dynamic>> _mergeUsers(
+    List<Map<String, dynamic>> existing,
+    List<Map<String, dynamic>> incoming,
+  ) {
+    final merged = <Map<String, dynamic>>[];
+    final seen = <String>{};
+    for (final user in <Map<String, dynamic>>[...existing, ...incoming]) {
+      final id = (user['id'] ?? '').toString().trim();
+      final username = (user['username'] ?? '').toString().trim();
+      final key = id.isNotEmpty ? id : username;
+      if (key.isEmpty || seen.add(key)) merged.add(user);
+    }
+    return merged;
   }
 
   Map<String, dynamic> _asMap(dynamic value) {
@@ -81,17 +128,22 @@ class _ZenoraReactionDetailsSheetState
 
   Future<void> _load({required bool reset}) async {
     if (_loadingMore && !reset) return;
+    final requestedCursor = reset ? null : _cursor;
     if (reset) {
       _requestGeneration += 1;
       setState(() {
         _loading = true;
         _loadingMore = false;
+        _loadMoreError = null;
         _error = null;
         _cursor = null;
         _users = <Map<String, dynamic>>[];
       });
     } else {
-      setState(() => _loadingMore = true);
+      setState(() {
+        _loadingMore = true;
+        _loadMoreError = null;
+      });
     }
     final generation = _requestGeneration;
     try {
@@ -100,7 +152,7 @@ class _ZenoraReactionDetailsSheetState
         messageId: widget.messageId,
         emoji: _selectedEmoji,
         limit: 30,
-        cursor: reset ? null : _cursor,
+        cursor: requestedCursor,
       );
       if (!mounted || generation != _requestGeneration) return;
       final groups = _mapList(result['groups']);
@@ -113,18 +165,24 @@ class _ZenoraReactionDetailsSheetState
         _identitiesHidden = _identitiesHidden ||
             hidden == true || hidden.toString().trim() == '1';
         final next = (result['next_cursor'] ?? '').toString().trim();
-        _cursor = next.isEmpty ? null : next;
-        _users = reset ? users : <Map<String, dynamic>>[..._users, ...users];
+        _cursor = next.isEmpty || next == requestedCursor ? null : next;
+        _users = reset ? _mergeUsers(<Map<String, dynamic>>[], users) : _mergeUsers(_users, users);
         _loading = false;
         _loadingMore = false;
+        _loadMoreError = null;
         _error = null;
       });
+      if (!reset) _maybeLoadMoreAfterLayout();
     } catch (error) {
       if (!mounted || generation != _requestGeneration) return;
       setState(() {
         _loading = false;
         _loadingMore = false;
-        _error = error.toString();
+        if (reset) {
+          _error = error.toString();
+        } else {
+          _loadMoreError = error.toString();
+        }
       });
     }
   }
@@ -132,6 +190,7 @@ class _ZenoraReactionDetailsSheetState
   void _selectEmoji(String emoji) {
     if (_selectedEmoji == emoji) return;
     setState(() => _selectedEmoji = emoji);
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
     _load(reset: true);
   }
 
@@ -187,25 +246,33 @@ class _ZenoraReactionDetailsSheetState
                 ? const Center(child: CircularProgressIndicator())
                 : _error != null
                     ? _errorView()
-                    : _identitiesHidden
-                        ? _hiddenView(visibleCount)
-                        : _userList(),
+                    : RefreshIndicator(
+                        onRefresh: () => _load(reset: true),
+                        child: _identitiesHidden
+                            ? _hiddenView(visibleCount)
+                            : _userList(),
+                      ),
           ),
           if (!_loading && !_identitiesHidden && _cursor != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
               child: SizedBox(
                 width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: _loadingMore ? null : () => _load(reset: false),
-                  child: _loadingMore
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text('Load more'),
-                ),
+                child: _loadMoreError != null
+                    ? TextButton(
+                        onPressed: _loadingMore ? null : () => _load(reset: false),
+                        child: const Text('Could not load more. Tap to retry'),
+                      )
+                    : OutlinedButton(
+                        onPressed: _loadingMore ? null : () => _load(reset: false),
+                        child: _loadingMore
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Text('Load more'),
+                      ),
               ),
             ),
         ],
@@ -235,14 +302,23 @@ class _ZenoraReactionDetailsSheetState
 
   Widget _userList() {
     if (_users.isEmpty) {
-      return const Center(
-        child: Text(
-          'No reactions yet',
-          style: TextStyle(color: Palette.accentText),
-        ),
+      return ListView(
+        controller: _scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: const [
+          SizedBox(height: 96),
+          Center(
+            child: Text(
+              'No reactions yet',
+              style: TextStyle(color: Palette.accentText),
+            ),
+          ),
+        ],
       );
     }
     return ListView.separated(
+      controller: _scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(vertical: 8),
       itemCount: _users.length,
       separatorBuilder: (_, __) =>
@@ -303,31 +379,36 @@ class _ZenoraReactionDetailsSheetState
   }
 
   Widget _hiddenView(int count) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.privacy_tip_outlined,
-                size: 38, color: Palette.accentText),
-            const SizedBox(height: 12),
-            Text(
-              count > 0 ? '$count reactions' : 'No reactions yet',
-              style: const TextStyle(
-                color: Palette.primaryText,
-                fontWeight: FontWeight.w600,
+    return ListView(
+      controller: _scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
+      children: [
+        SizedBox(height: MediaQuery.of(context).size.height * .18),
+        Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.privacy_tip_outlined,
+                  size: 38, color: Palette.accentText),
+              const SizedBox(height: 12),
+              Text(
+                count > 0 ? '$count reactions' : 'No reactions yet',
+                style: const TextStyle(
+                  color: Palette.primaryText,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Individual reactor identities are hidden for this post to protect privacy.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Palette.accentText, height: 1.4),
-            ),
-          ],
+              const SizedBox(height: 8),
+              const Text(
+                'Individual reactor identities are hidden for this post to protect privacy.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Palette.accentText, height: 1.4),
+              ),
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 
