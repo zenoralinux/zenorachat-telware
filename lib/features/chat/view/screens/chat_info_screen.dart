@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_cupertino_datetime_picker/flutter_cupertino_datetime_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -47,6 +48,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
   bool _canManageAdmins = false;
   bool _canViewRecentActions = false;
   bool _isOpeningRoomEditor = false;
+  Map<String, dynamic> _roomProfileSnapshot = <String, dynamic>{};
 
   bool get _canOpenRoomManagement =>
       _canEditRoomInfo ||
@@ -55,6 +57,170 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
       _canViewRecentActions;
   final ZenoraRoomProfileRepository _roomProfileRepository =
       ZenoraRoomProfileRepository.instance;
+
+  int get _roomMemberCount =>
+      int.tryParse((_roomProfileSnapshot['member_count'] ?? '').toString()) ??
+      chat.memberCount;
+
+  String get _roomMemberCountLabel =>
+      chat.getChatTypeString() == 'channel' ? 'subscribers' : 'members';
+
+  Widget _buildRoomIdentitySection() {
+    final isChannel = chat.getChatTypeString() == 'channel';
+    final username = (_roomProfileSnapshot['chat_id'] ?? '').toString().trim();
+    final bio = (_roomProfileSnapshot['bio'] ?? chat.description ?? '')
+        .toString()
+        .trim();
+    final visibility =
+        (_roomProfileSnapshot['visibility'] ?? 'public').toString();
+    final memberCount = _roomMemberCount;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      child: Material(
+        color: Palette.secondary,
+        borderRadius: BorderRadius.circular(15),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    username.isNotEmpty
+                        ? Icons.alternate_email_rounded
+                        : Icons.lock_outline_rounded,
+                    color: Palette.primary,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          username.isNotEmpty ? 'Username' : 'Private access',
+                          style: const TextStyle(
+                            color: Palette.primaryText,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          username.isNotEmpty
+                              ? '@${username}'
+                              : (visibility == 'private'
+                                  ? 'This ${isChannel ? 'channel' : 'group'} is private'
+                                  : 'No public username is set'),
+                          textDirection: username.isNotEmpty
+                              ? TextDirection.ltr
+                              : null,
+                          style: const TextStyle(
+                            color: Palette.accentText,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (username.isNotEmpty)
+                    IconButton(
+                      tooltip: 'Copy username',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: '@${username}'),
+                        );
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            const SnackBar(content: Text('Username copied')),
+                          );
+                      },
+                      icon: const Icon(
+                        Icons.copy_rounded,
+                        size: 18,
+                        color: Palette.accentText,
+                      ),
+                    ),
+                ],
+              ),
+              if (bio.isNotEmpty) ...[
+                const Divider(height: 22, color: Palette.trinary),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.info_outline_rounded,
+                      color: Palette.accentText,
+                      size: 19,
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'About',
+                            style: TextStyle(
+                              color: Palette.primaryText,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            bio,
+                            style: const TextStyle(
+                              color: Palette.accentText,
+                              fontSize: 13,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              if (memberCount > 0) ...[
+                const Divider(height: 22, color: Palette.trinary),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.people_outline_rounded,
+                      color: Palette.accentText,
+                      size: 19,
+                    ),
+                    const SizedBox(width: 11),
+                    Text(
+                      isChannel ? 'Subscribers' : 'Members',
+                      style: const TextStyle(
+                        color: Palette.primaryText,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      memberCount.toString(),
+                      style: const TextStyle(
+                        color: Palette.accentText,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -74,6 +240,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
           await _roomProfileRepository.fetchRoomProfile(roomId: roomId);
       if (!mounted) return;
       setState(() {
+        _roomProfileSnapshot = Map<String, dynamic>.from(profile);
         _canEditRoomInfo =
             ZenoraRoomProfileRepository.canEditRoomInfo(profile);
         _canManageRoom =
@@ -150,6 +317,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
           : await client.downloadAvatarBytes(rawAvatar);
       if (!mounted) return;
       setState(() {
+        _roomProfileSnapshot = Map<String, dynamic>.from(profile);
         chat = chat.copyWith(
           title: (profile['name'] ?? chat.title).toString(),
           description: (profile['bio'] ?? chat.description ?? '').toString(),
@@ -582,7 +750,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                     constraints: constraints,
                     photoBytes: chat.photoBytes,
                     displayName: chat.title,
-                    substring: '${chat.userIds.length} members',
+                    substring: '$_roomMemberCount $_roomMemberCountLabel',
                   ),
                   centerTitle: true,
                   background: Container(
@@ -607,6 +775,9 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
               showDivider: false,
             ),
           )),
+          SliverToBoxAdapter(
+            child: _buildRoomIdentitySection(),
+          ),
           SliverToBoxAdapter(
             child: Container(
               color: Palette.background,
