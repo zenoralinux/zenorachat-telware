@@ -312,6 +312,14 @@ class _ZenoraReactionSettingsSheetState
                         ChoiceChip(
                           label: const Text('All emojis'),
                           selected: _allEmojis,
+                          selectedColor: Palette.primary.withOpacity(.18),
+                          backgroundColor: Palette.trinary,
+                          side: BorderSide(
+                            color: _allEmojis ? Palette.primary : Palette.trinary,
+                          ),
+                          labelStyle: TextStyle(
+                            color: _allEmojis ? Palette.primary : Palette.primaryText,
+                          ),
                           onSelected: _isSaving
                               ? null
                               : (_) => setState(() {
@@ -322,6 +330,14 @@ class _ZenoraReactionSettingsSheetState
                         ChoiceChip(
                           label: const Text('Selected emojis'),
                           selected: !_allEmojis,
+                          selectedColor: Palette.primary.withOpacity(.18),
+                          backgroundColor: Palette.trinary,
+                          side: BorderSide(
+                            color: !_allEmojis ? Palette.primary : Palette.trinary,
+                          ),
+                          labelStyle: TextStyle(
+                            color: !_allEmojis ? Palette.primary : Palette.primaryText,
+                          ),
                           onSelected: _isSaving
                               ? null
                               : (_) => setState(() {
@@ -360,6 +376,10 @@ class _ZenoraReactionSettingsSheetState
                           ),
                           OutlinedButton.icon(
                             onPressed: _isSaving ? null : _openEmojiSelector,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Palette.primaryText,
+                              side: const BorderSide(color: Palette.trinary),
+                            ),
                             icon: const Icon(Icons.add, size: 18),
                             label: const Text('Add emojis'),
                           ),
@@ -389,7 +409,10 @@ class _ZenoraReactionSettingsSheetState
                               InputChip(
                                 label: Text(
                                   emoji,
-                                  style: const TextStyle(fontSize: 19),
+                                  style: const TextStyle(
+                                    color: Palette.primaryText,
+                                    fontSize: 19,
+                                  ),
                                 ),
                                 onDeleted: _isSaving
                                     ? null
@@ -430,6 +453,9 @@ class _ZenoraReactionSettingsSheetState
                       onPressed: _isSaving
                           ? null
                           : () => Navigator.of(context).pop(false),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Palette.accentText,
+                      ),
                       child: const Text('Cancel'),
                     ),
                   ),
@@ -440,6 +466,12 @@ class _ZenoraReactionSettingsSheetState
                               (!_allEmojis && _selectedEmojis.isEmpty)
                           ? null
                           : _save,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Palette.primary,
+                        foregroundColor: Palette.background,
+                        disabledBackgroundColor: Palette.trinary,
+                        disabledForegroundColor: Palette.accentText,
+                      ),
                       child: _isSaving
                           ? const SizedBox(
                               width: 18,
