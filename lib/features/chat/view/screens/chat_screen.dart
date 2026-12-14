@@ -395,7 +395,15 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   ) async {
     final roomId = _currentChatModel()?.id ?? widget.chatId;
     final messageId = int.tryParse(message.id ?? '') ?? 0;
-    if (!_reactionPolicy.allows(emoji) || roomId.isEmpty || messageId <= 0) {
+    // A user must still be able to remove their own reaction if the room's
+    // allowlist changed after that reaction was stored. New selections remain
+    // subject to the latest policy snapshot and the server-side check.
+    final removingExistingReaction = message.reactions.any(
+      (reaction) => reaction.emoji == emoji && reaction.reacted,
+    );
+    if ((!_reactionPolicy.allows(emoji) && !removingExistingReaction) ||
+        roomId.isEmpty ||
+        messageId <= 0) {
       return;
     }
     try {
