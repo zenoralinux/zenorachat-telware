@@ -143,13 +143,21 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
 
         final menuWidth =
             math.min(236.0, math.max(0.0, size.width - 24.0)).toDouble();
-        final quickWidth =
-            math.min(344.0, math.max(0.0, size.width - 24.0)).toDouble();
+        final quickReactionCount = math.min(widget.quickReactions.length, 5);
+        const quickHorizontalPadding = 14.0;
+        const quickEmojiButtonWidth = 43.0;
+        const quickMoreButtonWidth = 40.0;
+        final desiredQuickWidth = quickHorizontalPadding +
+            (quickReactionCount * quickEmojiButtonWidth) +
+            (widget.onMoreReactions != null ? quickMoreButtonWidth : 0.0);
+        final quickWidth = math
+            .min(desiredQuickWidth, math.max(0.0, size.width - 24.0))
+            .toDouble();
         final menuLeft = (anchor.center.dx - menuWidth / 2)
             .clamp(8.0, math.max(8.0, size.width - menuWidth - 8.0))
             .toDouble();
         final quickLeft = (anchor.center.dx - quickWidth / 2)
-            .clamp(8.0, math.max(8.0, size.width - quickWidth - 8.0))
+            .clamp(12.0, math.max(12.0, size.width - quickWidth - 12.0))
             .toDouble();
         final menuTop =
             groupTop + capsuleHeight + (showQuick ? capsuleMenuGap : 0);
@@ -186,6 +194,7 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                             scale: 0.94 + (0.06 * value),
                             alignment: Alignment.bottomCenter,
                             child: Material(
+                              key: const ValueKey<String>('quick-reaction-capsule'),
                               color: Palette.secondary,
                               elevation: 16,
                               shadowColor: Colors.black.withOpacity(.28),
@@ -205,7 +214,7 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                                           children: [
                                             for (final emoji
                                                 in widget.quickReactions
-                                                    .take(6))
+                                                    .take(5))
                                               SizedBox(
                                                 width: 43,
                                                 height: 44,
