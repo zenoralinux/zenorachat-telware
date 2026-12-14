@@ -70,6 +70,7 @@ on:
       - feat/zenora-telware-reactions-visual-polish-stage3-20261214
       - feat/zenora-telware-reactions-live-sync-stage4-20261214
       - feat/zenora-telware-reactions-bubble-menu-management-stage5-20261214
+      - fix/zenora-telware-reactions-avatar-bubble-settings-20261214
   workflow_dispatch:
 
 permissions:
@@ -465,6 +466,21 @@ jobs:
           grep -Fq 'updateRoomReactionSettings' lib/core/services/zenora_api_client.dart
           grep -Fq 'reactionEmojiAllowlistFromRoom' lib/features/groups/repository/zenora_room_profile_repository.dart
           grep -Fq 'ZenoraReactionPolicyRefresh.notifyRoomChanged' lib/features/groups/view/screens/edit_group.dart
+          grep -Fq 'downloadReactionAvatarBytes' lib/core/services/zenora_api_client.dart
+          grep -Fq 'reactionAvatarUrl' lib/core/services/zenora_api_client.dart
+          grep -Fq 'MemoryImage(bytes)' lib/features/chat/view/widget/zenora_reaction_details_sheet.dart
+          grep -Fq 'downloadReactionAvatarBytes(rawAvatarUrl)' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'Palette.deactivated' lib/features/groups/view/widget/zenora_reaction_settings_sheet.dart
+          grep -Fq 'Palette.error' lib/features/groups/view/widget/zenora_reaction_settings_sheet.dart
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path('lib/features/chat/view/widget/message_tile_widget.dart').read_text()
+          reaction = source.index('_buildReactionBar(context)')
+          timestamp = source.index('MessageKeys.messageTimePostfix.value', reaction)
+          assert reaction < timestamp, 'ReactionBar must render before message timestamp/read status'
+          print('Message bubble order verified: content -> reactions -> timestamp/read status.')
+          PY
+
           grep -Fq '_onReactionPolicyRevisionChanged' lib/features/chat/view/screens/chat_screen.dart
           grep -Fq 'reaction capsule is always above the action menu' test/features/chat/reactions/reaction_context_menu_layout_test.dart
           grep -Fq 'zenora_reaction_settings_sheet_test.dart' .github/workflows/flutter-test.yml
@@ -552,4 +568,4 @@ jobs:
             "$APK_PATH" "$APK_PATH.sha256" \
             --target "$RELEASE_TARGET" \
             --title "ZenoraChat Telware Android v${APP_VERSION} (build ${BUILD_NUMBER})" \
-            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.29.3\n- Build: ${BUILD_NUMBER}\n- Room management: delegated Change Group/Channel Info rights are wired to the Zenora API.\n- Backend prerequisite: deploy Web branch fix/zenora-admin-change-info-permission-20261213 at /telegram for join requests, linked discussion groups and room deletion.\n- Stage 3: pending membership requests are managed inside the existing Invite Links screen.\n- Stage 4: channel discussion-group links and typed-confirmation room deletion are available in the existing management screen.\n- Reactions stages 1-4: Telegram-like message/channel-post reactions, quick reactions, details/privacy, stable ordering, animated counters, cursor auto-pagination, and lossless polling sync.\n- Reaction stage 5: compact reaction chips are rendered inside message bubbles; the quick-reaction capsule is always above the animated action menu and both move as one anchored layout.\n- Reaction management: the existing group/channel management screen includes enable/disable, all-emojis or selected-emoji modes, and an in-place emoji selector.\n- Backend prerequisite for channel reaction-setting writes: deploy Web branch fix/zenora-channel-reaction-settings-api-20261214 to /telegram. Group reaction settings use the existing endpoint.\n- Reaction state stays transient and outside the legacy Hive schema; omitted polling fields preserve the last snapshot, while an explicit empty snapshot clears it.\n- Artifact: Android arm64-v8a release APK\n- SHA-256 checksum is attached."
+            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.29.3\n- Build: ${BUILD_NUMBER}\n- Room management: delegated Change Group/Channel Info rights are wired to the Zenora API.\n- Backend prerequisite: deploy Web branch fix/zenora-admin-change-info-permission-20261213 at /telegram for join requests, linked discussion groups and room deletion.\n- Stage 3: pending membership requests are managed inside the existing Invite Links screen.\n- Stage 4: channel discussion-group links and typed-confirmation room deletion are available in the existing management screen.\n- Reactions stages 1-4: Telegram-like message/channel-post reactions, quick reactions, details/privacy, stable ordering, animated counters, cursor auto-pagination, and lossless polling sync.\n- Reaction stage 5: compact reaction chips are rendered inside message bubbles; the quick-reaction capsule is always above the animated action menu and both move as one anchored layout.\n- Reaction management: the existing group/channel management screen includes enable/disable, all-emojis or selected-emoji modes, and an in-place emoji selector.\n- Reaction avatar thumbnails use the authenticated PHP session and preserve the 48px reaction-size endpoint; their bytes are cached by the Zenora API client.\n- Reaction chips render before message time/read status inside the existing bubble; polling keeps channel posts and discussion mirrors anonymous before avatar hydration.\n- Backend prerequisite: deploy Web branch fix/zenora-reactions-privacy-channel-settings-20261214 to /telegram for channel reaction settings and polling identity privacy. Group reaction settings use the existing endpoint.\n- Reaction state stays transient and outside the legacy Hive schema; omitted polling fields preserve the last snapshot, while an explicit empty snapshot clears it.\n- Artifact: Android arm64-v8a release APK\n- SHA-256 checksum is attached."
