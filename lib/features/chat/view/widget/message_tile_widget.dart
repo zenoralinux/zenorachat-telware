@@ -386,8 +386,7 @@ class MessageTileWidget extends ConsumerWidget {
 
   Widget _buildReactionBar(BuildContext context) {
     if (!reactionPolicy.enabled ||
-        (messageModel.reactions.isEmpty &&
-            (onReact == null || !reactionPolicy.canReact)) ||
+        messageModel.reactions.isEmpty ||
         int.tryParse(messageModel.id ?? '') == null) {
       return const SizedBox.shrink();
     }
