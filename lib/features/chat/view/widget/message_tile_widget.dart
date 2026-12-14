@@ -365,7 +365,7 @@ class MessageTileWidget extends ConsumerWidget {
                     width: 12,
                     height: 12,
                     fit: BoxFit.cover,
-                    cacheWidth: 36,
+                    cacheWidth: 30,
                     filterQuality: FilterQuality.low,
                     errorBuilder: (_, __, ___) => const ColoredBox(
                       color: Palette.trinary,
