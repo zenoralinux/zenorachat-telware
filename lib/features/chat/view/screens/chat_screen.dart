@@ -34,6 +34,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/chat_header_wid
 import 'package:telware_cross_platform/features/chat/view/widget/chat_messages_list.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_details_sheet.dart';
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
+import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy_refresh.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_dm_pin_scope_dialog.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/date_label_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/magic_recording_button.dart';
@@ -112,6 +113,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   String _reactionPolicyAttemptedRoomId = '';
   Timer? _reactionPolicyRetryTimer;
   int _reactionPolicyRetryAttempt = 0;
+  int _reactionPolicyGeneration = 0;
 
   late ChatModel chatModel;
   bool isSearching = false;
@@ -139,6 +141,9 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     _scrollController.addListener(_scheduleAutoHistoryLoadCheck);
     _scrollController.addListener(_scheduleVisibleReadReceiptSync);
     _scrollController.addListener(_scheduleScrollPositionSave);
+    ZenoraReactionPolicyRefresh.revision.addListener(
+      _onReactionPolicyRevisionChanged,
+    );
 
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -285,6 +290,31 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     }
   }
 
+  void _onReactionPolicyRevisionChanged() {
+    final changedRoomId = ZenoraReactionPolicyRefresh.changedRoomId;
+    final activeRoomId = _currentChatModel()?.id ?? widget.chatId;
+    if (!mounted || changedRoomId == null || changedRoomId != activeRoomId) {
+      return;
+    }
+
+    // Invalidate any in-flight response too; it must not overwrite the newer
+    // policy snapshot loaded after the settings change.
+    _reactionPolicyGeneration++;
+    _reactionPolicyLoading = false;
+    _reactionPolicyRetryTimer?.cancel();
+    _reactionPolicyRetryAttempt = 0;
+    _reactionPolicyRoomId = '';
+    _reactionPolicyAttemptedRoomId = '';
+    setState(() {
+      _reactionPolicy = const ZenoraReactionPolicy(
+        enabled: false,
+        canUseAnyEmoji: false,
+        canReact: false,
+      );
+    });
+    _ensureReactionPolicyForChat(_currentChatModel());
+  }
+
   Future<void> _loadReactionPolicy(String roomId) async {
     final chat = _currentChatModel();
     final parsedRoomId = int.tryParse(roomId) ?? 0;
@@ -295,11 +325,14 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         _reactionPolicyRoomId == roomId) {
       return;
     }
+    final requestGeneration = ++_reactionPolicyGeneration;
     _reactionPolicyLoading = true;
     try {
       final profile =
           await ZenoraApiClient.instance.fetchRoomProfile(roomId: parsedRoomId);
-      if (!mounted || (_currentChatModel()?.id ?? widget.chatId) != roomId) {
+      if (!mounted ||
+          requestGeneration != _reactionPolicyGeneration ||
+          (_currentChatModel()?.id ?? widget.chatId) != roomId) {
         return;
       }
       final currentUser = ref.read(userProvider);
@@ -316,6 +349,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         _reactionPolicyRoomId = roomId;
       });
     } catch (error) {
+      if (requestGeneration != _reactionPolicyGeneration) return;
       debugPrint('[Zenora reactions] room policy preload failed: $error');
       // A failed attempt must not permanently poison this room's lifecycle.
       // Retry with bounded exponential backoff; the server remains
@@ -334,20 +368,22 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         );
       }
     } finally {
-      _reactionPolicyLoading = false;
-      // If navigation changed rooms while the previous policy request was
-      // still in flight, the new room's first attempt may have been skipped.
-      // Re-arm the new room now rather than leaving its reactions disabled.
-      if (mounted) {
-        final currentRoomId = _currentChatModel()?.id ?? widget.chatId;
-        if (currentRoomId.isNotEmpty &&
-            currentRoomId != roomId &&
-            _reactionPolicyAttemptedRoomId == currentRoomId &&
-            _reactionPolicyRoomId != currentRoomId) {
-          _reactionPolicyAttemptedRoomId = '';
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _ensureReactionPolicyForChat(_currentChatModel());
-          });
+      if (requestGeneration == _reactionPolicyGeneration) {
+        _reactionPolicyLoading = false;
+        // If navigation changed rooms while the previous policy request was
+        // still in flight, the new room's first attempt may have been skipped.
+        // Re-arm the new room now rather than leaving its reactions disabled.
+        if (mounted) {
+          final currentRoomId = _currentChatModel()?.id ?? widget.chatId;
+          if (currentRoomId.isNotEmpty &&
+              currentRoomId != roomId &&
+              _reactionPolicyAttemptedRoomId == currentRoomId &&
+              _reactionPolicyRoomId != currentRoomId) {
+            _reactionPolicyAttemptedRoomId = '';
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _ensureReactionPolicyForChat(_currentChatModel());
+            });
+          }
         }
       }
     }
@@ -824,6 +860,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
   @override
   void dispose() {
+    ZenoraReactionPolicyRefresh.revision.removeListener(
+      _onReactionPolicyRevisionChanged,
+    );
+    _reactionPolicyGeneration++;
     _reactionPolicyRetryTimer?.cancel();
     _messageSyncTimer?.cancel();
     _messageSyncTimer = null;
