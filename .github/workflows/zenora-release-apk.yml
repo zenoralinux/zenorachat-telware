@@ -478,6 +478,24 @@ jobs:
           grep -Fq 'showDragHandle: true' lib/features/chat/view/widget/zenora_reaction_details_sheet.dart
           grep -Fq 'Palette.accent' lib/features/chat/view/widget/message_tile_widget.dart
           echo "Stage 6 reaction avatar display, admin allowlist policy and Telegram-style surface theme verified."
+ 
+      - name: Run Stage 6 reaction regression tests and analysis
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter test test/features/chat/reactions/message_reaction_model_test.dart
+          flutter test test/features/chat/reactions/zenora_reaction_policy_test.dart
+          flutter test test/features/chat/reactions/reaction_context_menu_layout_test.dart
+          flutter test test/features/groups/zenora_reaction_settings_sheet_test.dart
+          flutter analyze --no-fatal-warnings --no-fatal-infos
+            lib/core/theme/zenora_reaction_theme.dart
+            lib/features/chat/models/zenora_reaction_policy.dart
+            lib/features/chat/view/widget/message_tile_widget.dart
+            lib/features/chat/view/widget/zenora_reaction_picker_sheet.dart
+            lib/features/chat/view/widget/zenora_reaction_details_sheet.dart
+            lib/features/groups/view/widget/zenora_reaction_settings_sheet.dart
+            test/features/chat/reactions/zenora_reaction_policy_test.dart
+            test/features/groups/zenora_reaction_settings_sheet_test.dart
 
       - name: Build release APK
         id: apk
