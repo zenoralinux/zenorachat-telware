@@ -79,8 +79,12 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     final localUser = ref.read(userLocalRepositoryProvider).getUser()!;
     final targetUserId = _normalizedProfileUserId(widget.userId) ??
         _normalizedProfileUserId(widget.initialUser?.id);
-    _isCurrentUser = targetUserId == null ||
-        targetUserId == _normalizedProfileUserId(localUser.id);
+    final hasExplicitProfileTarget =
+        (widget.userId?.trim().isNotEmpty ?? false) ||
+            widget.initialUser != null;
+    _isCurrentUser = targetUserId == null
+        ? !hasExplicitProfileTarget
+        : targetUserId == _normalizedProfileUserId(localUser.id);
     _privateUsernameVisible = _isCurrentUser;
     _tabController = TabController(length: _isCurrentUser ? 2 : 6, vsync: this);
     _tabController.addListener(_handleProfileTabChanged);
