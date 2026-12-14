@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_reaction_theme.dart';
 
 class ZenoraReactionSettingsSheet extends StatefulWidget {
   const ZenoraReactionSettingsSheet({
@@ -28,13 +29,18 @@ class ZenoraReactionSettingsSheet extends StatefulWidget {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Palette.secondary,
+      showDragHandle: true,
+      dragHandleColor: Palette.accentText,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      builder: (sheetContext) => ZenoraReactionSettingsSheet(
+      builder: (sheetContext) => Theme(
+        data: zenoraReactionTheme(Theme.of(sheetContext)),
+        child: ZenoraReactionSettingsSheet(
         initialEnabled: initialEnabled,
         initialAllowedEmojis: initialAllowedEmojis,
         onSave: onSave,
+        ),
       ),
     );
   }
@@ -82,6 +88,8 @@ class _ZenoraReactionSettingsSheetState
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Palette.secondary,
+      showDragHandle: true,
+      dragHandleColor: Palette.accentText,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),

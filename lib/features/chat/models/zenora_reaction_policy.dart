@@ -69,7 +69,10 @@ class ZenoraReactionPolicy {
     final isMember = _asBool(profile['is_member']) || canManage;
     final isBanned = _asBool(profile['is_banned']);
     final mayReact = isMember && (!isBanned || canManage);
-    final mayUseAny = canManage;
+    // Room managers retain management rights, but their reaction choices
+    // follow the same room allowlist as every member. Platform admins keep
+    // the global moderation bypass.
+    final mayUseAny = isSiteAdmin;
     // A missing/empty allowlist means the room uses the server's default
     // reaction set. A malformed configured value is different: fail closed
     // until the room profile can be fetched again instead of silently
@@ -79,7 +82,7 @@ class ZenoraReactionPolicy {
       enabled: enabled,
       allowedEmojis: List<String>.unmodifiable(_parseAllowlist(rawAllowlist)),
       canUseAnyEmoji: mayUseAny,
-      canReact: mayReact && (canManage || !malformedAllowlist),
+      canReact: mayReact && (isSiteAdmin || !malformedAllowlist),
     );
   }
 

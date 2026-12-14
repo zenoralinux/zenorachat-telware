@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_reaction_theme.dart';
 
 class ZenoraReactionDetailsSheet extends StatefulWidget {
   const ZenoraReactionDetailsSheet({
@@ -25,12 +26,17 @@ class ZenoraReactionDetailsSheet extends StatefulWidget {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Palette.secondary,
+      showDragHandle: true,
+      dragHandleColor: Palette.accentText,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      builder: (_) => ZenoraReactionDetailsSheet(
-        messageId: messageId,
-        identitiesInitiallyHidden: identitiesHidden,
+      builder: (sheetContext) => Theme(
+        data: zenoraReactionTheme(Theme.of(sheetContext)),
+        child: ZenoraReactionDetailsSheet(
+          messageId: messageId,
+          identitiesInitiallyHidden: identitiesHidden,
+        ),
       ),
     );
   }

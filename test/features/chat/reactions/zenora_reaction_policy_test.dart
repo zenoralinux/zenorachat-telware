@@ -38,7 +38,7 @@ void main() {
       expect(policy.isCustom, isTrue);
     });
 
-    test('malformed allowlists fail closed for members but admins still bypass', () {
+    test('malformed allowlists fail closed for members and room admins', () {
       final malformedJson = ZenoraReactionPolicy.fromRoomProfile(
         <String, dynamic>{
           'is_member': 1,
@@ -64,11 +64,11 @@ void main() {
       expect(malformedJson.canReact, isFalse);
       expect(malformedJson.allows('👍'), isFalse);
       expect(malformedItems.canReact, isFalse);
-      expect(roomAdmin.canReact, isTrue);
-      expect(roomAdmin.allows('👍'), isTrue);
+      expect(roomAdmin.canReact, isFalse);
+      expect(roomAdmin.allows('👍'), isFalse);
     });
 
-    test('owner and site admin bypass the allowlist like Zenora Web', () {
+    test('room owners follow the allowlist while site admins retain the global bypass', () {
       final owner = ZenoraReactionPolicy.fromRoomProfile(
         <String, dynamic>{
           'owner_user_id': '5',
@@ -85,11 +85,12 @@ void main() {
         isSiteAdmin: true,
       );
 
-      expect(owner.allows('👍'), isTrue);
+      expect(owner.allows('🔥'), isTrue);
+      expect(owner.allows('👍'), isFalse);
       expect(siteAdmin.allows('👍'), isTrue);
     });
 
-    test('room admins bypass allowlist but disabled reactions stay disabled', () {
+    test('room admins obey the configured allowlist while disabled reactions stay disabled', () {
       final admin = ZenoraReactionPolicy.fromRoomProfile(
         <String, dynamic>{
           'my_permissions': <String, dynamic>{'is_room_admin': 1},
@@ -105,7 +106,8 @@ void main() {
         currentUserId: '5',
       );
 
-      expect(admin.allows('👍'), isTrue);
+      expect(admin.allows('🔥'), isTrue);
+      expect(admin.allows('👍'), isFalse);
       expect(disabled.enabled, isFalse);
       expect(disabled.allows('🔥'), isFalse);
       expect(disabled.quickReactionEmojis, isEmpty);

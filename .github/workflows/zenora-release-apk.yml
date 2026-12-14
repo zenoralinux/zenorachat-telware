@@ -70,6 +70,7 @@ on:
       - feat/zenora-telware-reactions-visual-polish-stage3-20261214
       - feat/zenora-telware-reactions-live-sync-stage4-20261214
       - feat/zenora-telware-reactions-bubble-menu-management-stage5-20261214
+      - feat/zenora-telware-reactions-avatar-policy-ui-stage6-20261214
   workflow_dispatch:
 
 permissions:
@@ -469,6 +470,13 @@ jobs:
           grep -Fq 'reaction capsule is always above the action menu' test/features/chat/reactions/reaction_context_menu_layout_test.dart
           grep -Fq 'zenora_reaction_settings_sheet_test.dart' .github/workflows/flutter-test.yml
           echo "Zenora Telegram-style reaction stages 1-5 verified."
+          grep -Fq 'mayUseAny = isSiteAdmin' lib/features/chat/models/zenora_reaction_policy.dart
+          grep -Fq "room admins obey the configured allowlist" test/features/chat/reactions/zenora_reaction_policy_test.dart
+          grep -Fq 'zenoraReactionTheme' lib/features/groups/view/widget/zenora_reaction_settings_sheet.dart
+          grep -Fq 'zenoraReactionTheme' lib/features/chat/view/widget/zenora_reaction_picker_sheet.dart
+          grep -Fq 'showDragHandle: true' lib/features/chat/view/widget/zenora_reaction_details_sheet.dart
+          grep -Fq 'Palette.accent' lib/features/chat/view/widget/message_tile_widget.dart
+          echo "Stage 6 reaction avatar display, admin allowlist policy and Telegram-style surface theme verified."
 
       - name: Build release APK
         id: apk
@@ -552,4 +560,4 @@ jobs:
             "$APK_PATH" "$APK_PATH.sha256" \
             --target "$RELEASE_TARGET" \
             --title "ZenoraChat Telware Android v${APP_VERSION} (build ${BUILD_NUMBER})" \
-            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.29.3\n- Build: ${BUILD_NUMBER}\n- Room management: delegated Change Group/Channel Info rights are wired to the Zenora API.\n- Backend prerequisite: deploy Web branch fix/zenora-admin-change-info-permission-20261213 at /telegram for join requests, linked discussion groups and room deletion.\n- Stage 3: pending membership requests are managed inside the existing Invite Links screen.\n- Stage 4: channel discussion-group links and typed-confirmation room deletion are available in the existing management screen.\n- Reactions stages 1-4: Telegram-like message/channel-post reactions, quick reactions, details/privacy, stable ordering, animated counters, cursor auto-pagination, and lossless polling sync.\n- Reaction stage 5: compact reaction chips are rendered inside message bubbles; the quick-reaction capsule is always above the animated action menu and both move as one anchored layout.\n- Reaction management: the existing group/channel management screen includes enable/disable, all-emojis or selected-emoji modes, and an in-place emoji selector.\n- Backend prerequisite for channel reaction-setting writes: deploy Web branch fix/zenora-channel-reaction-settings-api-20261214 to /telegram. Group reaction settings use the existing endpoint.\n- Reaction state stays transient and outside the legacy Hive schema; omitted polling fields preserve the last snapshot, while an explicit empty snapshot clears it.\n- Artifact: Android arm64-v8a release APK\n- SHA-256 checksum is attached."
+            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.29.3\n- Build: ${BUILD_NUMBER}\n- Room management: delegated Change Group/Channel Info rights are wired to the Zenora API.\n- Backend prerequisite: deploy Web branch fix/zenora-admin-change-info-permission-20261213 at /telegram for join requests, linked discussion groups and room deletion.\n- Stage 3: pending membership requests are managed inside the existing Invite Links screen.\n- Stage 4: channel discussion-group links and typed-confirmation room deletion are available in the existing management screen.\n- Reactions stages 1-4: Telegram-like message/channel-post reactions, quick reactions, details/privacy, stable ordering, animated counters, cursor auto-pagination, and lossless polling sync.\n- Reaction stage 5: compact reaction chips are rendered inside message bubbles; the quick-reaction capsule is always above the animated action menu and both move as one anchored layout.\n- Reaction management: the existing group/channel management screen includes enable/disable, all-emojis or selected-emoji modes, and an in-place emoji selector.\n- Stage 6: reaction avatars use a dedicated 48px thumbnail with a 96px compatibility fallback; up to three identities are hydrated; room owners and admins follow the configured emoji allowlist, while platform administrators retain the global bypass.\n- Stage 6 UI: reaction settings, picker and details sheets share the local Telware palette, consistent chips/buttons/switches and Telegram-style drag handles.\n- Backend prerequisite: deploy Web branch fix/zenora-reaction-avatar-fallback-policy-stage6-20261214 to /telegram. It includes the channel reaction-settings endpoint plus thumbnail fallback and server-side allowlist enforcement.\n- Reaction state stays transient and outside the legacy Hive schema; omitted polling fields preserve the last snapshot, while an explicit empty snapshot clears it.\n- Artifact: Android arm64-v8a release APK\n- SHA-256 checksum is attached."

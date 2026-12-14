@@ -1,6 +1,7 @@
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_reaction_theme.dart';
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
 
 class ZenoraReactionPickerSheet extends StatefulWidget {
@@ -24,15 +25,20 @@ class ZenoraReactionPickerSheet extends StatefulWidget {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Palette.secondary,
+      showDragHandle: true,
+      dragHandleColor: Palette.accentText,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      builder: (sheetContext) => ZenoraReactionPickerSheet(
-        policy: policy,
-        onSelected: (emoji) {
-          Navigator.of(sheetContext).pop();
-          onSelected(emoji);
-        },
+      builder: (sheetContext) => Theme(
+        data: zenoraReactionTheme(Theme.of(sheetContext)),
+        child: ZenoraReactionPickerSheet(
+          policy: policy,
+          onSelected: (emoji) {
+            Navigator.of(sheetContext).pop();
+            onSelected(emoji);
+          },
+        ),
       ),
     );
   }
