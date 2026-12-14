@@ -224,6 +224,11 @@ class MessageModel {
   final List<MessageReaction> reactions;
   final bool reactionIdentitiesHidden;
 
+  /// True only when the latest server row actually contained a reaction
+  /// snapshot. Update-only rows that omit the key must not clear live state.
+  /// This marker is transient too; a cold start obtains a fresh snapshot.
+  final bool reactionSnapshotAvailable;
+
 //<editor-fold desc="Data Methods">
   MessageModel({
     this.autoDeleteTimestamp,
@@ -250,6 +255,7 @@ class MessageModel {
     this.viewCount = 0,
     this.reactions = const <MessageReaction>[],
     this.reactionIdentitiesHidden = false,
+    this.reactionSnapshotAvailable = false,
     List<String>? threadMessages,
   }) : threadMessages = threadMessages ?? [];
 
@@ -294,6 +300,7 @@ class MessageModel {
         other.isReadBySomeone == isReadBySomeone &&
         other.viewCount == viewCount &&
         other.reactionIdentitiesHidden == reactionIdentitiesHidden &&
+        other.reactionSnapshotAvailable == reactionSnapshotAvailable &&
         listEquals(other.reactions, reactions);
   }
 
@@ -322,7 +329,8 @@ class MessageModel {
         isReadBySomeone.hashCode ^
         viewCount.hashCode ^
         Object.hashAll(reactions) ^
-        reactionIdentitiesHidden.hashCode;
+        reactionIdentitiesHidden.hashCode ^
+        reactionSnapshotAvailable.hashCode;
   }
 
   @override
@@ -375,6 +383,7 @@ class MessageModel {
     int? viewCount,
     List<MessageReaction>? reactions,
     bool? reactionIdentitiesHidden,
+    bool? reactionSnapshotAvailable,
     bool clearEditOperation = false,
   }) {
     return MessageModel(
@@ -408,6 +417,21 @@ class MessageModel {
       reactions: reactions ?? this.reactions,
       reactionIdentitiesHidden:
           reactionIdentitiesHidden ?? this.reactionIdentitiesHidden,
+      reactionSnapshotAvailable:
+          reactionSnapshotAvailable ?? this.reactionSnapshotAvailable,
+    );
+  }
+
+  /// Keeps the last known transient reaction state when a partial remote
+  /// row replaces a message but does not contain a reactions field. An
+  /// explicitly supplied empty snapshot is authoritative and is never kept.
+  MessageModel preserveReactionSnapshotFrom(MessageModel existing) {
+    if (reactionSnapshotAvailable) return this;
+    return copyWith(
+      reactions: existing.reactions,
+      reactionIdentitiesHidden:
+          existing.reactionIdentitiesHidden || reactionIdentitiesHidden,
+      reactionSnapshotAvailable: existing.reactionSnapshotAvailable,
     );
   }
 
