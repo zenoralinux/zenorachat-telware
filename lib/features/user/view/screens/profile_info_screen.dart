@@ -126,6 +126,13 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen>
     }
   }
 
+  Future<void> _openPublicUsernameSettings() async {
+    await context.push<void>(ChangeUsernameScreen.route);
+    if (!mounted) return;
+    final refreshed = ref.read(userLocalRepositoryProvider).getUser();
+    if (refreshed != null) setState(() => _user = refreshed);
+  }
+
   Future<void> _openPersonalChannelPicker() async {
     final viewModel = ref.read(userViewModelProvider.notifier);
     List<Map<String, dynamic>> channels;
@@ -338,7 +345,7 @@ class _ProfileInfoScreen extends ConsumerState<ProfileInfoScreen>
                   'trailing': 'Change',
                   'subtext':
                       'People can find your profile using this username.',
-                  'onTap': () => context.push(ChangeUsernameScreen.route),
+                  'onTap': _openPublicUsernameSettings,
                 },
               ],
             ),
