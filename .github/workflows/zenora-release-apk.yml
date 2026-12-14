@@ -471,6 +471,7 @@ jobs:
           grep -Fq 'zenora_reaction_settings_sheet_test.dart' .github/workflows/flutter-test.yml
           echo "Zenora Telegram-style reaction stages 1-5 verified."
           grep -Fq 'mayUseAny = isSiteAdmin' lib/features/chat/models/zenora_reaction_policy.dart
+          grep -Fq 'ThemeData zenoraReactionTheme' lib/core/theme/zenora_reaction_theme.dart
           grep -Fq "room admins obey the configured allowlist" test/features/chat/reactions/zenora_reaction_policy_test.dart
           grep -Fq 'zenoraReactionTheme' lib/features/groups/view/widget/zenora_reaction_settings_sheet.dart
           grep -Fq 'zenoraReactionTheme' lib/features/chat/view/widget/zenora_reaction_picker_sheet.dart

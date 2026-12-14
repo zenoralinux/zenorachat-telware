@@ -55,6 +55,7 @@ on:
       - feat/zenora-telware-reactions-visual-polish-stage3-20261214
       - feat/zenora-telware-reactions-live-sync-stage4-20261214
       - feat/zenora-telware-reactions-bubble-menu-management-stage5-20261214
+      - feat/zenora-telware-reactions-avatar-policy-ui-stage6-20261214
   pull_request:
     branches:
       - develop
@@ -131,6 +132,7 @@ jobs:
           lib/features/chat/view_model/chats_view_model.dart
           lib/core/models/message_model.dart
           lib/features/chat/models/zenora_reaction_policy.dart
+          lib/core/theme/zenora_reaction_theme.dart
           test/features/chat/reactions/message_reaction_model_test.dart
           test/features/chat/reactions/zenora_reaction_policy_test.dart
           test/features/chat/reactions/reaction_context_menu_layout_test.dart
