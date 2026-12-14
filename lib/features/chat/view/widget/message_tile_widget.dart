@@ -756,7 +756,7 @@ class MessageTileWidget extends ConsumerWidget {
                           if (reactionPolicy.enabled &&
                               messageModel.reactions.isNotEmpty &&
                               int.tryParse(messageModel.id ?? '') != null)
-                            const SizedBox(height: 17),
+                            const SizedBox(height: 18),
                         ],
                       ),
                       Positioned(
