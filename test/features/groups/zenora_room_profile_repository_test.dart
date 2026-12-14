@@ -294,6 +294,69 @@ void main() {
       );
     });
 
+    test('reaction allowlists parse JSON, deduplicate and preserve all mode', () {
+      expect(
+        ZenoraRoomProfileRepository.reactionEmojiAllowlistFromRoom({
+          'reaction_emoji_allowlist': '["👍","❤️","👍"]',
+        }),
+        <String>['👍', '❤️'],
+      );
+      expect(
+        ZenoraRoomProfileRepository.reactionEmojiAllowlistFromRoom({
+          'chat_permissions': {
+            'reaction_emoji_allowlist': ['🔥', '👏'],
+          },
+        }),
+        <String>['🔥', '👏'],
+      );
+      expect(
+        ZenoraRoomProfileRepository.reactionEmojiAllowlistFromRoom({
+          'reaction_emoji_allowlist': '',
+        }),
+        isEmpty,
+      );
+    });
+
+    test('malformed reaction allowlists never silently become all emojis', () {
+      expect(
+        () => ZenoraRoomProfileRepository.reactionEmojiAllowlistFromRoom({
+          'reaction_emoji_allowlist': '{bad json',
+        }),
+        throwsFormatException,
+      );
+      expect(
+        () => ZenoraRoomProfileRepository.reactionEmojiAllowlistFromRoom({
+          'reaction_emoji_allowlist': {'not': 'a list'},
+        }),
+        throwsFormatException,
+      );
+    });
+
+    test('reaction enabled flag supports nested and legacy room fields', () {
+      expect(
+        ZenoraRoomProfileRepository.reactionsEnabledFromRoom({
+          'chat_permissions': {'allow_reactions': 0},
+        }),
+        isFalse,
+      );
+      expect(
+        ZenoraRoomProfileRepository.reactionsEnabledFromRoom({
+          'allow_reactions': '0',
+        }),
+        isFalse,
+      );
+      expect(
+        ZenoraRoomProfileRepository.reactionsEnabledFromRoom({
+          'chat_permissions': {'allow_reactions': true},
+        }),
+        isTrue,
+      );
+      expect(
+        ZenoraRoomProfileRepository.reactionsEnabledFromRoom({}),
+        isTrue,
+      );
+    });
+
     test('public room usernames follow the Web validation contract', () {
       expect(
         ZenoraRoomProfileRepository.normalizePublicUsername(' @Zenora_Room '),
