@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -47,6 +48,55 @@ class ZenoraRoomProfileRepository {
     });
   }
 
+  /// Reads the server's normalized room-level emoji allowlist. An empty
+  /// list is the intentional "all supported emojis" configuration.
+  static List<String> reactionEmojiAllowlistFromRoom(
+    Map<String, dynamic> room,
+  ) {
+    final permissions = _asMap(room['chat_permissions']);
+    dynamic raw = room['reaction_emoji_allowlist'] ??
+        permissions['reaction_emoji_allowlist'];
+    if (raw == null || raw.toString().trim().isEmpty) {
+      return const <String>[];
+    }
+    if (raw is String) {
+      try {
+        raw = jsonDecode(raw);
+      } catch (_) {
+        throw const FormatException('The room reaction allowlist is malformed.');
+      }
+    }
+    if (raw is! List) {
+      throw const FormatException('The room reaction allowlist is malformed.');
+    }
+    final result = <String>[];
+    for (final item in raw) {
+      if (item is! String || item.trim().isEmpty) {
+        throw const FormatException('The room reaction allowlist is malformed.');
+      }
+      final emoji = item.trim();
+      if (!result.contains(emoji)) result.add(emoji);
+      if (result.length > 64) {
+        throw const FormatException('The room reaction allowlist is too large.');
+      }
+    }
+    return List<String>.unmodifiable(result);
+  }
+
+  static bool reactionsEnabledFromRoom(Map<String, dynamic> room) {
+    final permissions = _asMap(room['chat_permissions']);
+    final raw =
+        permissions['allow_reactions'] ?? room['allow_reactions'];
+    if (raw == null) return true;
+    if (raw == true || raw.toString().trim().toLowerCase() == 'true') {
+      return true;
+    }
+    if (raw == false || raw.toString().trim().toLowerCase() == 'false') {
+      return false;
+    }
+    return _asInt(raw, fallback: 1) == 1;
+  }
+
   Future<Map<String, dynamic>> fetchRoomProfile({
     required int roomId,
   }) {
@@ -90,6 +140,18 @@ class ZenoraRoomProfileRepository {
     return _client.updateRoomChatPermissions(
       roomId: roomId,
       permissions: permissions,
+    );
+  }
+
+  Future<Map<String, dynamic>> updateReactionSettings({
+    required int roomId,
+    required bool enabled,
+    required List<String> allowedEmojis,
+  }) {
+    return _client.updateRoomReactionSettings(
+      roomId: roomId,
+      enabled: enabled,
+      allowedEmojis: allowedEmojis,
     );
   }
 
