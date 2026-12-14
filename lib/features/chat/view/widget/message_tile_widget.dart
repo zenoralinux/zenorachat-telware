@@ -363,6 +363,7 @@ class MessageTileWidget extends ConsumerWidget {
                         int.tryParse(messageModel.id ?? '') == null
                     ? null
                     : () => unawaited(onReact!(reaction.emoji)),
+                onLongPress: onReactionDetails,
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 30),
                   padding: const EdgeInsets.symmetric(
@@ -435,24 +436,6 @@ class MessageTileWidget extends ConsumerWidget {
               icon: const Icon(
                 Icons.add_reaction_outlined,
                 size: 18,
-                color: Palette.accentText,
-              ),
-            ),
-          if (onReactionDetails != null &&
-              messageModel.reactions.isNotEmpty)
-            IconButton(
-              tooltip: identitiesHidden
-                  ? 'Reaction details · identities hidden'
-                  : 'Reaction details',
-              visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-              padding: EdgeInsets.zero,
-              onPressed: onReactionDetails,
-              icon: Icon(
-                identitiesHidden
-                    ? Icons.privacy_tip_outlined
-                    : Icons.people_outline_rounded,
-                size: 17,
                 color: Palette.accentText,
               ),
             ),
@@ -534,9 +517,14 @@ class MessageTileWidget extends ConsumerWidget {
         onTap: onTapOverride ?? (onPress == null
             ? () {
                 SystemChannels.textInput.invokeMethod('TextInput.hide');
+                final renderObject = context.findRenderObject();
+                final anchorRect = renderObject is RenderBox
+                    ? (renderObject.localToGlobal(Offset.zero) & renderObject.size)
+                    : null;
                 late OverlayEntry overlayEntry;
                 overlayEntry = OverlayEntry(
                   builder: (context) => FloatingMenuOverlay(
+                    anchorRect: anchorRect,
                     isSentByMe:
                         messageModel.senderId == ref.read(userProvider)!.id,
                     quickReactions: reactionPolicy.enabled &&
