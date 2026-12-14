@@ -331,6 +331,59 @@ class MessageTileWidget extends ConsumerWidget {
     );
   }
 
+  Widget _buildReactionAvatarStack(MessageReaction reaction) {
+    final avatars = reaction.avatars.take(3).toList(growable: false);
+    if (avatars.isEmpty) return const SizedBox.shrink();
+
+    return SizedBox(
+      width: 32,
+      height: 18,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          for (var index = 0; index < avatars.length; index++)
+            PositionedDirectional(
+              start: index * 8.0,
+              top: 0,
+              child: Container(
+                width: 17,
+                height: 17,
+                padding: const EdgeInsets.all(1),
+                decoration: BoxDecoration(
+                  color: Palette.secondary,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: reaction.reacted
+                        ? const Color(0xFF64A7F2).withOpacity(.72)
+                        : Palette.trinary,
+                    width: 1,
+                  ),
+                ),
+                child: ClipOval(
+                  child: Image.network(
+                    ZenoraApiClient.instance.resolvePublicUrl(avatars[index].url),
+                    width: 15,
+                    height: 15,
+                    fit: BoxFit.cover,
+                    cacheWidth: 48,
+                    filterQuality: FilterQuality.low,
+                    errorBuilder: (_, __, ___) => const ColoredBox(
+                      color: Palette.trinary,
+                      child: Icon(
+                        Icons.person,
+                        size: 10,
+                        color: Palette.accentText,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildReactionBar(BuildContext context) {
     if (!reactionPolicy.enabled ||
         (messageModel.reactions.isEmpty &&
@@ -340,106 +393,113 @@ class MessageTileWidget extends ConsumerWidget {
     }
     final identitiesHidden = chat?.type == ChatType.channel ||
         messageModel.reactionIdentitiesHidden;
+    final orderedReactions =
+        MessageReaction.sortedForDisplay(messageModel.reactions);
+
     return Padding(
       padding: const EdgeInsetsDirectional.only(
         start: 5, end: 5, top: 3, bottom: 1,
       ),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 5,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          for (final reaction in messageModel.reactions)
-            Material(
-              color: reaction.reacted
-                  ? const Color(0xFF2F80D1).withOpacity(0.19)
-                  : Palette.secondary,
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        alignment: AlignmentDirectional.topStart,
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 5,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            for (final reaction in orderedReactions)
+              Material(
+                key: ValueKey<String>('reaction-\${reaction.emoji}'),
+                color: Colors.transparent,
                 borderRadius: BorderRadius.circular(16),
-                onTap: onReact == null ||
-                        !reactionPolicy.canReact ||
-                        !reactionPolicy.allows(reaction.emoji) ||
-                        int.tryParse(messageModel.id ?? '') == null
-                    ? null
-                    : () => unawaited(onReact!(reaction.emoji)),
-                onLongPress: onReactionDetails,
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 30),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9, vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: reaction.reacted
-                          ? const Color(0xFF64A7F2)
-                          : Palette.trinary,
-                      width: reaction.reacted ? 1.2 : 0.7,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: onReact == null ||
+                          !reactionPolicy.canReact ||
+                          !reactionPolicy.allows(reaction.emoji) ||
+                          int.tryParse(messageModel.id ?? '') == null
+                      ? null
+                      : () => unawaited(onReact!(reaction.emoji)),
+                  onLongPress: onReactionDetails,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    constraints: const BoxConstraints(minHeight: 30),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9, vertical: 4,
                     ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(reaction.emoji,
-                          style: const TextStyle(fontSize: 17)),
-                      const SizedBox(width: 5),
-                      Text(
-                        reaction.count.toString(),
-                        style: TextStyle(
-                          color: reaction.reacted
-                              ? const Color(0xFF64A7F2)
-                              : Palette.primaryText,
-                          fontSize: 12,
-                          fontWeight: reaction.reacted
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
+                    decoration: BoxDecoration(
+                      color: reaction.reacted
+                          ? const Color(0xFF2F80D1).withOpacity(0.19)
+                          : Palette.secondary,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: reaction.reacted
+                            ? const Color(0xFF64A7F2)
+                            : Palette.trinary,
+                        width: reaction.reacted ? 1.2 : 0.7,
                       ),
-                      if (!identitiesHidden && reaction.avatars.isNotEmpty) ...[
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          reaction.emoji,
+                          style: const TextStyle(fontSize: 17),
+                        ),
                         const SizedBox(width: 5),
-                        SizedBox(
-                          width: 25, height: 18,
-                          child: Stack(
-                            children: [
-                              for (var index = 0;
-                                  index < reaction.avatars.length && index < 2;
-                                  index++)
-                                Positioned(
-                                  left: index * 10,
-                                  child: CircleAvatar(
-                                    radius: 8,
-                                    backgroundColor: Palette.trinary,
-                                    backgroundImage: NetworkImage(
-                                      ZenoraApiClient.instance.resolvePublicUrl(
-                                        reaction.avatars[index].url,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 180),
+                          switchInCurve: Curves.easeOutBack,
+                          switchOutCurve: Curves.easeIn,
+                          transitionBuilder: (child, animation) =>
+                              FadeTransition(
+                            opacity: animation,
+                            child: ScaleTransition(
+                              scale: animation,
+                              child: child,
+                            ),
+                          ),
+                          child: Text(
+                            reaction.count.toString(),
+                            key: ValueKey<int>(reaction.count),
+                            style: TextStyle(
+                              color: reaction.reacted
+                                  ? const Color(0xFF64A7F2)
+                                  : Palette.primaryText,
+                              fontSize: 12,
+                              fontWeight: reaction.reacted
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
                           ),
                         ),
+                        if (!identitiesHidden && reaction.avatars.isNotEmpty) ...[
+                          const SizedBox(width: 5),
+                          _buildReactionAvatarStack(reaction),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          if (onReact != null && reactionPolicy.canReact)
-            IconButton(
-              tooltip: 'Add reaction',
-              visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-              padding: EdgeInsets.zero,
-              onPressed: () => unawaited(_openReactionPicker(context)),
-              icon: const Icon(
-                Icons.add_reaction_outlined,
-                size: 18,
-                color: Palette.accentText,
+            if (onReact != null && reactionPolicy.canReact)
+              IconButton(
+                tooltip: 'Add reaction',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+                padding: EdgeInsets.zero,
+                onPressed: () => unawaited(_openReactionPicker(context)),
+                icon: const Icon(
+                  Icons.add_reaction_outlined,
+                  size: 18,
+                  color: Palette.accentText,
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
