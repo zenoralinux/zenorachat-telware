@@ -59,17 +59,32 @@ class FloatingMenuOverlay extends StatelessWidget {
         final menuLeft = (anchor.center.dx - menuWidth / 2)
             .clamp(12.0, size.width - menuWidth - 12.0)
             .toDouble();
-        final menuHeight = (size.height * .58).clamp(220.0, 430.0).toDouble();
-        final below = anchor.bottom + 8;
-        final menuTop = below + menuHeight <= size.height - 12
-            ? below
-            : (anchor.top - menuHeight - 8).clamp(12.0, size.height - menuHeight - 12).toDouble();
+        final desiredMenuHeight =
+            (size.height * .58).clamp(220.0, 430.0).toDouble();
         final showQuick = quickReactions.isNotEmpty && onQuickReact != null;
-        final quickWidth = (size.width - 24).clamp(220.0, 344.0).toDouble();
+        final quickWidth = (size.width - 24).clamp(180.0, 344.0).toDouble();
         final quickLeft = (anchor.center.dx - quickWidth / 2)
             .clamp(12.0, size.width - quickWidth - 12.0)
             .toDouble();
-        final quickTop = (anchor.top - 58).clamp(12.0, size.height - 58).toDouble();
+        final quickTop = (anchor.top - 58)
+            .clamp(12.0, (size.height - 58).clamp(12.0, size.height))
+            .toDouble();
+
+        // Keep the action panel and reaction capsule in separate vertical
+        // zones. The previous fixed-height fallback could overlap the two
+        // surfaces when neither side of the message had 430 px available.
+        final below = anchor.bottom + 8;
+        final spaceBelow = (size.height - below - 12).clamp(0.0, size.height).toDouble();
+        final aboveBoundary = showQuick ? quickTop - 8 : anchor.top - 8;
+        final spaceAbove = (aboveBoundary - 12).clamp(0.0, size.height).toDouble();
+        final placeBelow = spaceBelow >= spaceAbove;
+        final availableMenuHeight = placeBelow ? spaceBelow : spaceAbove;
+        final menuHeight = desiredMenuHeight < availableMenuHeight
+            ? desiredMenuHeight
+            : availableMenuHeight;
+        final menuTop = placeBelow
+            ? below
+            : (aboveBoundary - menuHeight).clamp(12.0, size.height).toDouble();
 
         return Stack(
           children: [
