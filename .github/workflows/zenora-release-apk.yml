@@ -184,7 +184,8 @@ jobs:
           grep -Fq 'profile_channels_available.php' lib/features/user/repository/zenora_profile_repository.dart
           grep -Fq 'profile_channel_update.php' lib/features/user/repository/zenora_profile_repository.dart
           grep -Fq 'user_profile_channel.php' lib/features/user/repository/zenora_profile_repository.dart
-          grep -Fq '_buildPersonalChannelLatestPost' lib/features/user/view/screens/user_profile_screen.dart
+          grep -Fq '_buildPersonalChannelCard' lib/features/user/view/screens/user_profile_screen.dart
+          grep -Fq 'publicUsername' lib/features/user/view/screens/user_profile_screen.dart
           grep -Fq 'blocked_users_list.php' lib/features/user/repository/zenora_security_repository.dart
           grep -Fq 'contacts_list.php' lib/features/user/repository/zenora_security_repository.dart
           grep -Fq 'active_sessions_list.php' lib/features/user/repository/zenora_security_repository.dart
