@@ -169,7 +169,10 @@ void main() {
         currentUserId: '5',
       );
 
-      expect(policy.quickReactionEmojis, <String>['👍', '❤️', '🔥', '👏', '😮', '🎉']);
+      expect(policy.quickReactionEmojis, <String>['👍', '❤️', '🔥', '👏', '😮']);
+      expect(policy.allowedEmojis, hasLength(7));
+      expect(policy.allows('🎉'), isTrue);
+      expect(policy.quickReactionEmojis, hasLength(5));
     });
   });
 }
