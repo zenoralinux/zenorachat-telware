@@ -70,12 +70,31 @@ class ZenoraReactionPolicy {
     final isBanned = _asBool(profile['is_banned']);
     final mayReact = isMember && (!isBanned || canManage);
     final mayUseAny = canManage;
+    // A missing/empty allowlist means the room uses the server's default
+    // reaction set. A malformed configured value is different: fail closed
+    // until the room profile can be fetched again instead of silently
+    // treating corrupted policy data as unrestricted.
+    final malformedAllowlist = _isMalformedAllowlist(rawAllowlist);
     return ZenoraReactionPolicy(
       enabled: enabled,
       allowedEmojis: List<String>.unmodifiable(_parseAllowlist(rawAllowlist)),
       canUseAnyEmoji: mayUseAny,
-      canReact: mayReact,
+      canReact: mayReact && !malformedAllowlist,
     );
+  }
+
+  static bool _isMalformedAllowlist(dynamic raw) {
+    if (raw == null) return false;
+    if (raw is String) {
+      if (raw.trim().isEmpty) return false;
+      try {
+        final decoded = jsonDecode(raw);
+        return decoded is! List;
+      } catch (_) {
+        return true;
+      }
+    }
+    return raw is! List;
   }
 
   static List<String> _parseAllowlist(dynamic raw) {
