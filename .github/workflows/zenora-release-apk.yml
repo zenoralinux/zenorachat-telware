@@ -73,6 +73,7 @@ on:
       - fix/zenora-telware-reactions-avatar-bubble-settings-20261214
       - fix/zenora-telware-reaction-sizing-allowlist-20261214
       - fix/zenora-telware-quick-reaction-capsule-dynamic-width-20261214
+      - fix/zenora-telware-profile-personal-channel-info-20261215
   workflow_dispatch:
 
 permissions:
@@ -184,6 +185,11 @@ jobs:
           grep -Fq 'profile_channel_update.php' lib/features/user/repository/zenora_profile_repository.dart
           grep -Fq 'user_profile_channel.php' lib/features/user/repository/zenora_profile_repository.dart
           grep -Fq '_buildPersonalChannelLatestPost' lib/features/user/view/screens/user_profile_screen.dart
+          grep -Fq '_buildPersonalChannelCard' lib/features/user/view/screens/user_profile_screen.dart
+          grep -Fq '_loadPersonalChannel' lib/features/user/view/screens/user_profile_screen.dart
+          grep -Fq 'Future.wait<void>' lib/features/user/view/screens/user_profile_screen.dart
+          grep -Fq 'publicUsernameOf' lib/features/user/repository/zenora_profile_repository.dart
+          grep -Fq 'privateUsernameOf' lib/features/user/repository/zenora_profile_repository.dart
           grep -Fq 'blocked_users_list.php' lib/features/user/repository/zenora_security_repository.dart
           grep -Fq 'contacts_list.php' lib/features/user/repository/zenora_security_repository.dart
           grep -Fq 'active_sessions_list.php' lib/features/user/repository/zenora_security_repository.dart
@@ -204,6 +210,10 @@ jobs:
           grep -Fq 'privacy_exceptions_update.php' lib/features/user/repository/zenora_privacy_repository.dart
           grep -Fq 'privacy_targets_search.php' lib/features/user/repository/zenora_privacy_repository.dart
           grep -Fq 'user_privacy_snapshot.php' lib/features/user/repository/zenora_profile_repository.dart
+          grep -Fq 'roomPublicUsername' lib/features/chat/view/screens/chat_info_screen.dart
+          grep -Fq 'roomBio' lib/features/chat/view/screens/chat_info_screen.dart
+          grep -Fq 'roomMemberCount' lib/features/chat/view/screens/chat_info_screen.dart
+          grep -Fq 'zenora_profile_identity_test.dart' .github/workflows/flutter-test.yml
           grep -Fq 'PrivacyExceptionsScreen.route' lib/core/routes/routes.dart
           echo "Native privacy pages, exception flow and privacy-filtered profile snapshot verified."
           grep -Fq 'downloadAvatarBytes(avatarSource)' lib/features/user/view/screens/privacy_exceptions_screen.dart
@@ -501,6 +511,12 @@ jobs:
           grep -Fq 'if (unique.length == 5) break;' lib/features/chat/models/zenora_reaction_policy.dart
           grep -Fq 'zenora_reaction_settings_sheet_test.dart' .github/workflows/flutter-test.yml
           echo "Zenora Telegram-style reaction stages 1-5 verified."
+
+      - name: Run profile identity and room info regression tests
+        timeout-minutes: 10
+        run: |
+          flutter test test/features/user/zenora_profile_identity_test.dart
+          flutter test test/features/groups/zenora_room_profile_repository_test.dart
 
       - name: Build release APK
         id: apk
