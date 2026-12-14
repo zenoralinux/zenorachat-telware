@@ -8,6 +8,7 @@ on:
       - fix/zenora-telware-reactions-avatar-bubble-settings-20261214
       - fix/zenora-telware-reaction-sizing-allowlist-20261214
       - fix/zenora-telware-quick-reaction-capsule-dynamic-width-20261214
+      - fix/zenora-telware-profile-identity-channel-20261215
       - fix/zenora-telware-chat-open-filter-gesture-20261205
       - feat/zenora-telware-chat-open-history-sync-20261205
       - feat/zenora-telware-send-edit-composer-fix-20261205
@@ -93,6 +94,7 @@ jobs:
           flutter test test/features/chat/reactions/reaction_context_menu_layout_test.dart
           flutter test test/features/groups/zenora_reaction_settings_sheet_test.dart
           flutter test test/features/groups/zenora_room_profile_repository_test.dart
+          flutter test test/features/user/zenora_profile_identity_model_test.dart
 
       - name: Run tests
         run: |
@@ -211,6 +213,7 @@ jobs:
           lib/features/user/view_model/user_view_model.dart
           lib/features/user/view/screens/settings_screen.dart
           lib/features/user/view/screens/profile_info_screen.dart
+          test/features/user/zenora_profile_identity_model_test.dart
           lib/features/user/view/screens/change_username_screen.dart
           lib/features/chat/models/zenora_reaction_policy.dart
           lib/features/chat/view/widget/zenora_reaction_picker_sheet.dart
