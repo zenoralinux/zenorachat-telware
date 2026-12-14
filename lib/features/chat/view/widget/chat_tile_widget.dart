@@ -36,6 +36,7 @@ class ChatTileWidget extends ConsumerStatefulWidget {
     this.openMessageId,
     this.onChatSelectedWithMessage,
     this.forceSelectionCallback = false,
+    this.senderNameOverride,
   });
 
   final ChatModel chatModel;
@@ -49,6 +50,7 @@ class ChatTileWidget extends ConsumerStatefulWidget {
   final String? openMessageId;
   final Function(ChatModel, String)? onChatSelectedWithMessage;
   final bool forceSelectionCallback;
+  final String? senderNameOverride;
 
   final List<MapEntry<int, int>> highlights;
   final List<MapEntry<int, int>> titleHighlights;
@@ -235,6 +237,14 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final senderOverride = widget.senderNameOverride?.trim();
+    if (senderOverride != null && senderOverride.isNotEmpty) {
+      // Global message-search rows already contain sender identity from
+      // search.php. Do not start a second /users/{id} request or skeletonize
+      // the result while that unrelated request is pending.
+      return _buildResolvedTile(senderOverride);
+    }
+
     return FutureBuilder<UserModel?>(
       future:
           ref.watch(chatsViewModelProvider.notifier).getUser(widget.senderID),
@@ -253,110 +263,112 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                 false,
                 displayMessage.messageContentType,
                 isSkeleton: true),
-          ); // Or any placeholder widget
-        } else if (snapshot.hasError) {
-          return Text('Error: ${snapshot.error}');
-        } else if (snapshot.hasData) {
-          final UserModel sender = snapshot.data!;
+          );
+        }
+        if (snapshot.hasData) {
+          final sender = snapshot.data!;
           final senderName = sender.screenFirstName.isEmpty
               ? sender.username
               : sender.screenFirstName;
-          final keyValue = (widget.key as ValueKey).value;
-          final imageBytes = chatModel.photoBytes;
-          final hasDraft = chatModel.draft?.isNotEmpty ?? false;
-          final isGroupChat = chatModel.type == ChatType.group;
-          final unreadCount = _getUnreadMessageCount();
-          final isMuted = chatModel.isMuted;
-          final isMentioned = chatModel.isMentioned;
-          final displayMessageContentType = displayMessage.messageContentType;
-          const avatarWidth = 28.0;
-
-          return widget.isForwarding
-              ? _tileBody(
-                  keyValue,
-                  avatarWidth,
-                  imageBytes,
-                  isMuted,
-                  hasDraft,
-                  isGroupChat,
-                  senderName,
-                  unreadCount,
-                  isMentioned,
-                  displayMessageContentType,
-                )
-              : InkWell(
-                  onTap: () {
-                    if (widget.forceSelectionCallback) {
-                      widget.onChatSelected(chatModel);
-                      return;
-                    }
-                    final screenWidth = MediaQuery.of(context).size.width;
-                    final targetMessageId = widget.openMessageId?.trim();
-                    if (targetMessageId != null &&
-                        targetMessageId.isNotEmpty) {
-                      final onMessageSelected =
-                          widget.onChatSelectedWithMessage;
-                      if (onMessageSelected != null) {
-                        onMessageSelected(chatModel, targetMessageId);
-                        return;
-                      }
-                      final roomId = chatModel.id?.trim() ?? '';
-                      final chats = ref.read(chatsViewModelProvider.notifier);
-                      final cachedChat =
-                          roomId.isEmpty ? null : chats.getChatById(roomId);
-                      final targetChat = cachedChat ?? chatModel;
-                      if (cachedChat == null && roomId.isNotEmpty) {
-                        // History requests require the room in the native cache.
-                        chats.addChat(targetChat);
-                      }
-                      final extra = <String, dynamic>{
-                        'chat': targetChat,
-                        'message_id': targetMessageId,
-                      };
-                      if (screenWidth > 600) {
-                        context.pushReplacement(
-                          Routes.chatScreen,
-                          extra: extra,
-                        );
-                      } else {
-                        context.push(Routes.chatScreen, extra: extra);
-                      }
-                      return;
-                    }
-                    if (screenWidth > 600) {
-                      widget.onChatSelected(chatModel);
-                      return;
-                    }
-                    context.push(Routes.chatScreen, extra: chatModel);
-                  },
-                  onLongPress: () {
-                    // Keep the existing admin filter action available without
-                    // intercepting the normal tap-to-open gesture.
-                    if (ref.read(userProvider)?.isAdmin != true) return;
-
-                    filterConfirmationDialog(
-                      chatModel.isFiltered ? 'UnFilter' : 'Filter',
-                      chatModel.title,
-                      chatId: chatModel.id,
-                    );
-                  },
-                  child: _tileBody(
-                    keyValue,
-                    avatarWidth,
-                    imageBytes,
-                    isMuted,
-                    hasDraft,
-                    isGroupChat,
-                    senderName,
-                    unreadCount,
-                    isMentioned,
-                    displayMessageContentType,
-                  ),
-                );
-        } else {
-          return const Text('No user data available'); // Handle no data state
+          return _buildResolvedTile(
+            senderName.trim().isEmpty ? 'Unknown sender' : senderName,
+          );
         }
+
+        // A missing/failed sender lookup must not hide an otherwise valid
+        // chat or message row behind an error widget.
+        return _buildResolvedTile('Unknown sender');
       },
+    );
+  }
+
+  Widget _buildResolvedTile(String senderName) {
+    final keyValue = (widget.key as ValueKey).value;
+    final imageBytes = chatModel.photoBytes;
+    final hasDraft = chatModel.draft?.isNotEmpty ?? false;
+    final isGroupChat = chatModel.type == ChatType.group;
+    final unreadCount = _getUnreadMessageCount();
+    final isMuted = chatModel.isMuted;
+    final isMentioned = chatModel.isMentioned;
+    final displayMessageContentType = displayMessage.messageContentType;
+    const avatarWidth = 28.0;
+
+    if (widget.isForwarding) {
+      return _tileBody(
+        keyValue,
+        avatarWidth,
+        imageBytes,
+        isMuted,
+        hasDraft,
+        isGroupChat,
+        senderName,
+        unreadCount,
+        isMentioned,
+        displayMessageContentType,
+      );
+    }
+
+    return InkWell(
+      onTap: () {
+        if (widget.forceSelectionCallback) {
+          widget.onChatSelected(chatModel);
+          return;
+        }
+        final screenWidth = MediaQuery.of(context).size.width;
+        final targetMessageId = widget.openMessageId?.trim();
+        if (targetMessageId != null && targetMessageId.isNotEmpty) {
+          final onMessageSelected = widget.onChatSelectedWithMessage;
+          if (onMessageSelected != null) {
+            onMessageSelected(chatModel, targetMessageId);
+            return;
+          }
+          final roomId = chatModel.id?.trim() ?? '';
+          final chats = ref.read(chatsViewModelProvider.notifier);
+          final cachedChat = roomId.isEmpty ? null : chats.getChatById(roomId);
+          final targetChat = cachedChat ?? chatModel;
+          if (cachedChat == null && roomId.isNotEmpty) {
+            // History requests require the room in the native cache.
+            chats.addChat(targetChat);
+          }
+          final extra = <String, dynamic>{
+            'chat': targetChat,
+            'message_id': targetMessageId,
+          };
+          if (screenWidth > 600) {
+            context.pushReplacement(Routes.chatScreen, extra: extra);
+          } else {
+            context.push(Routes.chatScreen, extra: extra);
+          }
+          return;
+        }
+        if (screenWidth > 600) {
+          widget.onChatSelected(chatModel);
+          return;
+        }
+        context.push(Routes.chatScreen, extra: chatModel);
+      },
+      onLongPress: () {
+        // Keep the existing admin filter action available without
+        // intercepting the normal tap-to-open gesture.
+        if (ref.read(userProvider)?.isAdmin != true) return;
+        filterConfirmationDialog(
+          chatModel.isFiltered ? 'UnFilter' : 'Filter',
+          chatModel.title,
+          chatId: chatModel.id,
+        );
+      },
+      child: _tileBody(
+        keyValue,
+        avatarWidth,
+        imageBytes,
+        isMuted,
+        hasDraft,
+        isGroupChat,
+        senderName,
+        unreadCount,
+        isMentioned,
+        displayMessageContentType,
+      ),
     );
   }
 
