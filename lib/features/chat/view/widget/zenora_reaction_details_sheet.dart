@@ -172,7 +172,7 @@ class _ZenoraReactionDetailsSheetState
         _loadMoreError = null;
         _error = null;
       });
-      if (!reset) _maybeLoadMoreAfterLayout();
+      _maybeLoadMoreAfterLayout();
     } catch (error) {
       if (!mounted || generation != _requestGeneration) return;
       setState(() {
@@ -249,7 +249,7 @@ class _ZenoraReactionDetailsSheetState
                     : RefreshIndicator(
                         onRefresh: () => _load(reset: true),
                         child: _identitiesHidden
-                            ? _hiddenView(visibleCount)
+                            ? _hiddenView(context, visibleCount)
                             : _userList(),
                       ),
           ),
@@ -378,7 +378,7 @@ class _ZenoraReactionDetailsSheetState
     );
   }
 
-  Widget _hiddenView(int count) {
+  Widget _hiddenView(BuildContext context, int count) {
     return ListView(
       controller: _scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
