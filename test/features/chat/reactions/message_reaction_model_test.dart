@@ -99,6 +99,53 @@ void main() {
       );
     });
 
+    test('partial message replacements preserve the last reaction snapshot', () {
+      final current = MessageModel(
+        senderId: '4',
+        messageType: MessageType.normal,
+        messageContentType: MessageContentType.text,
+        timestamp: DateTime.utc(2026, 12, 14),
+        userStates: <String, MessageState>{},
+        reactions: const <MessageReaction>[
+          MessageReaction(emoji: '👍', count: 7, reacted: true),
+        ],
+        reactionSnapshotAvailable: true,
+      );
+
+      final partialRemoteRow = current.copyWith(
+        isPinned: true,
+        reactions: const <MessageReaction>[],
+        reactionSnapshotAvailable: false,
+      );
+      final merged = partialRemoteRow.preserveReactionSnapshotFrom(current);
+
+      expect(merged.reactions, hasLength(1));
+      expect(merged.reactions.single.emoji, '👍');
+      expect(merged.reactionSnapshotAvailable, isTrue);
+    });
+
+    test('an explicit empty reaction snapshot clears previously cached reactions', () {
+      final current = MessageModel(
+        senderId: '4',
+        messageType: MessageType.normal,
+        messageContentType: MessageContentType.text,
+        timestamp: DateTime.utc(2026, 12, 14),
+        userStates: <String, MessageState>{},
+        reactions: const <MessageReaction>[
+          MessageReaction(emoji: '🔥', count: 2),
+        ],
+        reactionSnapshotAvailable: true,
+      );
+
+      final explicitEmpty = current.copyWith(
+        reactions: const <MessageReaction>[],
+        reactionSnapshotAvailable: true,
+      ).preserveReactionSnapshotFrom(current);
+
+      expect(explicitEmpty.reactions, isEmpty);
+      expect(explicitEmpty.reactionSnapshotAvailable, isTrue);
+    });
+
     test('copyWith preserves transient reactions on unrelated message edits', () {
       final message = MessageModel(
         senderId: '4',
