@@ -14,6 +14,8 @@ import 'package:telware_cross_platform/features/chat/providers/call_provider.dar
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/user/view/widget/profile_header_widget.dart';
+import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
+import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_toggle_switch_widget.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_profile_repository.dart';
@@ -47,6 +49,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
   bool _canManageAdmins = false;
   bool _canViewRecentActions = false;
   bool _isOpeningRoomEditor = false;
+  Map<String, dynamic> _roomProfile = <String, dynamic>{};
 
   bool get _canOpenRoomManagement =>
       _canEditRoomInfo ||
@@ -74,6 +77,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
           await _roomProfileRepository.fetchRoomProfile(roomId: roomId);
       if (!mounted) return;
       setState(() {
+        _roomProfile = Map<String, dynamic>.from(profile);
         _canEditRoomInfo =
             ZenoraRoomProfileRepository.canEditRoomInfo(profile);
         _canManageRoom =
@@ -150,6 +154,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
           : await client.downloadAvatarBytes(rawAvatar);
       if (!mounted) return;
       setState(() {
+        _roomProfile = Map<String, dynamic>.from(profile);
         chat = chat.copyWith(
           title: (profile['name'] ?? chat.title).toString(),
           description: (profile['bio'] ?? chat.description ?? '').toString(),
@@ -542,6 +547,15 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
   @override
   Widget build(BuildContext context) {
     print("Chat: $chat");
+    final roomPublicUsername =
+        ZenoraRoomProfileRepository.roomPublicUsername(_roomProfile);
+    final roomBio = ZenoraRoomProfileRepository.roomBio(_roomProfile);
+    final roomMemberCount = ZenoraRoomProfileRepository.roomMemberCount(
+      _roomProfile,
+      fallback: chat.userIds.length,
+    );
+    final hasRoomInfo =
+        roomPublicUsername.isNotEmpty || roomBio.isNotEmpty;
     return Scaffold(
       backgroundColor: Palette.background,
       body: CustomScrollView(
@@ -582,7 +596,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                     constraints: constraints,
                     photoBytes: chat.photoBytes,
                     displayName: chat.title,
-                    substring: '${chat.userIds.length} members',
+                    substring: '$roomMemberCount members',
                   ),
                   centerTitle: true,
                   background: Container(
@@ -594,6 +608,29 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
               },
             ),
           ),
+          if (hasRoomInfo)
+            SliverToBoxAdapter(
+              child: SettingsSection(
+                title: 'Info',
+                settingsOptions: const [],
+                actions: [
+                  if (roomPublicUsername.isNotEmpty)
+                    SettingsOptionWidget(
+                      icon: null,
+                      text: '@$roomPublicUsername',
+                      subtext: 'Username',
+                      showDivider: roomBio.isNotEmpty,
+                    ),
+                  if (roomBio.isNotEmpty)
+                    SettingsOptionWidget(
+                      icon: null,
+                      text: roomBio,
+                      subtext: 'Bio',
+                      showDivider: false,
+                    ),
+                ],
+              ),
+            ),
           SliverToBoxAdapter(
               child: Container(
             color: Palette.secondary,
