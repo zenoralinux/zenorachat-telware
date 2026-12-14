@@ -110,6 +110,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   bool _reactionPolicyLoading = false;
   String _reactionPolicyRoomId = '';
   String _reactionPolicyAttemptedRoomId = '';
+  Timer? _reactionPolicyRetryTimer;
+  int _reactionPolicyRetryAttempt = 0;
 
   late ChatModel chatModel;
   bool isSearching = false;
@@ -191,6 +193,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   void _startChatMessagePolling(String roomId) {
+    _reactionPolicyRetryTimer?.cancel();
     _messageSyncTimer?.cancel();
     _messageSyncTimer = Timer.periodic(const Duration(seconds: 3), (_) {
       if (!mounted) return;
@@ -257,7 +260,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     final roomId = chat?.id ?? '';
     if (chat == null ||
         roomId.isEmpty ||
-        _reactionPolicyAttemptedRoomId == roomId) {
+        _reactionPolicyAttemptedRoomId == roomId ||
+        (_reactionPolicyRoomId == roomId && !_reactionPolicyLoading)) {
       return;
     }
 
@@ -305,14 +309,31 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         currentUserId: currentUser?.id ?? '',
         isSiteAdmin: currentUser?.isAdmin == true,
       );
+      _reactionPolicyRetryTimer?.cancel();
+      _reactionPolicyRetryAttempt = 0;
+      _reactionPolicyAttemptedRoomId = roomId;
       setState(() {
         _reactionPolicy = next;
         _reactionPolicyRoomId = roomId;
       });
     } catch (error) {
       debugPrint('[Zenora reactions] room policy preload failed: $error');
-      // Keep reaction controls disabled until a canonical room policy can be
-      // loaded. The server remains authoritative for every reaction write.
+      // A failed attempt must not permanently poison this room's lifecycle.
+      // Retry with bounded exponential backoff; the server remains
+      // authoritative for every reaction write.
+      if (mounted && (_currentChatModel()?.id ?? widget.chatId) == roomId) {
+        _reactionPolicyAttemptedRoomId = '';
+        _reactionPolicyRetryTimer?.cancel();
+        final delaySeconds = (2 << _reactionPolicyRetryAttempt).clamp(2, 30);
+        _reactionPolicyRetryAttempt = (_reactionPolicyRetryAttempt + 1).clamp(0, 4);
+        _reactionPolicyRetryTimer = Timer(
+          Duration(seconds: delaySeconds),
+          () {
+            if (!mounted || (_currentChatModel()?.id ?? widget.chatId) != roomId) return;
+            _ensureReactionPolicyForChat(_currentChatModel());
+          },
+        );
+      }
     } finally {
       _reactionPolicyLoading = false;
     }
