@@ -142,9 +142,9 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
         final groupTop = proposedTop.clamp(safeTop, maxTop).toDouble();
 
         final menuWidth =
-            math.min(236.0, math.max(0.0, size.width - 24.0));
+            math.min(236.0, math.max(0.0, size.width - 24.0)).toDouble();
         final quickWidth =
-            math.min(344.0, math.max(0.0, size.width - 24.0));
+            math.min(344.0, math.max(0.0, size.width - 24.0)).toDouble();
         final menuLeft = (anchor.center.dx - menuWidth / 2)
             .clamp(8.0, math.max(8.0, size.width - menuWidth - 8.0))
             .toDouble();
