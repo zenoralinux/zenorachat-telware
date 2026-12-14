@@ -63,6 +63,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
   int _presenceRoomId = 0;
   List<Map<String, dynamic>> _profilePhotos = <Map<String, dynamic>>[];
   Map<String, dynamic>? _personalChannel;
+  bool _identitySnapshotLoaded = false;
   bool _profileBusy = false;
   int _activeProfileTabIndex = 0;
 
@@ -120,7 +121,12 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
   Future<void> _loadProfileData() async {
     final targetId = _profileUserId();
     if (targetId <= 0) return;
-    if (mounted) setState(() => _profileBusy = true);
+    if (mounted) {
+      setState(() {
+        _profileBusy = true;
+        if (!_isCurrentUser) _identitySnapshotLoaded = false;
+      });
+    }
 
     UserModel? profile;
     Map<String, dynamic>? personalChannel;
@@ -188,6 +194,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     if (!mounted) return;
     setState(() {
       if (profile != null) _user = profile;
+      if (!_isCurrentUser && profile != null) _identitySnapshotLoaded = true;
       if (personalChannelLoaded) _personalChannel = personalChannel;
       if (profilePhotos != null) {
         _profilePhotos = profilePhotos;
@@ -683,7 +690,8 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     final publicUsername = (user.publicUsername ?? '').trim();
     // The API returns this field only when the viewer is permitted to see the
     // private login identity. Never substitute it for the public username.
-    final privateUsername = user.username.trim();
+    final privateUsername =
+        (_isCurrentUser || _identitySnapshotLoaded) ? user.username.trim() : '';
     final bio = user.bio.trim();
     final rawLatestPost = _personalChannel?['latest_post'];
     final latestPost = rawLatestPost is Map
