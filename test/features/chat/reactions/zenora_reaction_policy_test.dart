@@ -38,7 +38,7 @@ void main() {
       expect(policy.isCustom, isTrue);
     });
 
-    test('malformed allowlists fail closed for members but admins still bypass', () {
+    test('malformed allowlists fail closed for members and room admins', () {
       final malformedJson = ZenoraReactionPolicy.fromRoomProfile(
         <String, dynamic>{
           'is_member': 1,
@@ -64,11 +64,11 @@ void main() {
       expect(malformedJson.canReact, isFalse);
       expect(malformedJson.allows('👍'), isFalse);
       expect(malformedItems.canReact, isFalse);
-      expect(roomAdmin.canReact, isTrue);
-      expect(roomAdmin.allows('👍'), isTrue);
+      expect(roomAdmin.canReact, isFalse);
+      expect(roomAdmin.allows('👍'), isFalse);
     });
 
-    test('owner and site admin bypass the allowlist like Zenora Web', () {
+    test('owner and site admin remain subject to the room allowlist', () {
       final owner = ZenoraReactionPolicy.fromRoomProfile(
         <String, dynamic>{
           'owner_user_id': '5',
@@ -85,11 +85,15 @@ void main() {
         isSiteAdmin: true,
       );
 
-      expect(owner.allows('👍'), isTrue);
-      expect(siteAdmin.allows('👍'), isTrue);
+      expect(owner.allows('🔥'), isTrue);
+      expect(owner.allows('👍'), isFalse);
+      expect(siteAdmin.allows('🔥'), isTrue);
+      expect(siteAdmin.allows('👍'), isFalse);
+      expect(owner.isCustom, isTrue);
+      expect(siteAdmin.isCustom, isTrue);
     });
 
-    test('room admins bypass allowlist but disabled reactions stay disabled', () {
+    test('room admins respect allowlist while disabled reactions stay disabled', () {
       final admin = ZenoraReactionPolicy.fromRoomProfile(
         <String, dynamic>{
           'my_permissions': <String, dynamic>{'is_room_admin': 1},
@@ -105,7 +109,9 @@ void main() {
         currentUserId: '5',
       );
 
-      expect(admin.allows('👍'), isTrue);
+      expect(admin.allows('🔥'), isTrue);
+      expect(admin.allows('👍'), isFalse);
+      expect(admin.quickReactionEmojis, <String>['🔥']);
       expect(disabled.enabled, isFalse);
       expect(disabled.allows('🔥'), isFalse);
       expect(disabled.quickReactionEmojis, isEmpty);
@@ -134,6 +140,23 @@ void main() {
       expect(nonMember.canReact, isFalse);
       expect(nonMember.allows('👍'), isFalse);
       expect(bannedMember.canReact, isFalse);
+    });
+
+    test('delegated managers cannot bypass a configured reaction allowlist', () {
+      final manager = ZenoraReactionPolicy.fromRoomProfile(
+        <String, dynamic>{
+          'can_manage': 1,
+          'is_member': 1,
+          'reaction_emoji_allowlist': <String>['🧡'],
+        },
+        currentUserId: '5',
+      );
+
+      expect(manager.canReact, isTrue);
+      expect(manager.allows('🧡'), isTrue);
+      expect(manager.allows('👍'), isFalse);
+      expect(manager.quickReactionEmojis, <String>['🧡']);
+      expect(manager.isCustom, isTrue);
     });
 
     test('normal member receives quick reactions only from configured list', () {
