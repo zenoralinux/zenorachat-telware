@@ -331,6 +331,37 @@ class MessageTileWidget extends ConsumerWidget {
     );
   }
 
+  Widget _buildReactionAvatarImage(String rawAvatarUrl) {
+    final avatarFuture =
+        ZenoraApiClient.instance.downloadReactionAvatarBytes(rawAvatarUrl);
+    return FutureBuilder<Uint8List?>(
+      future: avatarFuture,
+      builder: (context, snapshot) {
+        final bytes = snapshot.data;
+        if (bytes == null) {
+          return const ColoredBox(
+            color: Palette.trinary,
+            child: Center(
+              child: Icon(
+                Icons.person,
+                size: 8,
+                color: Palette.accentText,
+              ),
+            ),
+          );
+        }
+        return Image.memory(
+          bytes,
+          width: 12,
+          height: 12,
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.low,
+          gaplessPlayback: true,
+        );
+      },
+    );
+  }
+
   Widget _buildReactionAvatarStack(MessageReaction reaction) {
     final avatars = reaction.avatars.take(3).toList(growable: false);
     if (avatars.isEmpty) return const SizedBox.shrink();
@@ -360,22 +391,7 @@ class MessageTileWidget extends ConsumerWidget {
                   ),
                 ),
                 child: ClipOval(
-                  child: Image.network(
-                    ZenoraApiClient.instance.resolvePublicUrl(avatars[index].url),
-                    width: 12,
-                    height: 12,
-                    fit: BoxFit.cover,
-                    cacheWidth: 36,
-                    filterQuality: FilterQuality.low,
-                    errorBuilder: (_, __, ___) => const ColoredBox(
-                      color: Palette.trinary,
-                      child: Icon(
-                        Icons.person,
-                        size: 8,
-                        color: Palette.accentText,
-                      ),
-                    ),
-                  ),
+                  child: _buildReactionAvatarImage(avatars[index].url),
                 ),
               ),
             ),
@@ -527,8 +543,6 @@ class MessageTileWidget extends ConsumerWidget {
     bool isPinned = messageModel.isPinned;
     bool isEdited = messageModel.isEdited;
     bool isForwarded = messageModel.isForward;
-    if (text.length <= 35 && isPinned) text += '   ';
-    if (text.length <= 35 && isEdited) text += '        ';
     Alignment messageAlignment =
         isSentByMe ? Alignment.centerRight : Alignment.centerLeft;
     IconData messageState = getMessageStateIcon(messageModel);
@@ -701,109 +715,116 @@ class MessageTileWidget extends ConsumerWidget {
                 children: [
                   Stack(
                     children: [
-              if (isForwarded)
-                const Positioned(
-                  top: 0,
-                  left: 0,
-                  child: Row(
-                    children: [
-                      Icon(
-                        FontAwesomeIcons.share,
-                        size: 13,
-                      ),
-                      Text(
-                        '  Forwarded',
-                        style: TextStyle(
-                          fontStyle: FontStyle.italic,
-                          color: Palette.icons,
-                          fontSize: 15,
+                      if (isForwarded)
+                        const Positioned(
+                          top: 0,
+                          left: 0,
+                          child: Row(
+                            children: [
+                              Icon(
+                                FontAwesomeIcons.share,
+                                size: 13,
+                              ),
+                              Text(
+                                '  Forwarded',
+                                style: TextStyle(
+                                  fontStyle: FontStyle.italic,
+                                  color: Palette.icons,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      Padding(
+                        padding: EdgeInsets.only(top: isForwarded ? 25 : 0),
+                        child: _createMessageTile(
+                          context,
+                          messageModel.messageContentType,
+                          keyValue,
+                          ref,
+                          messageModel.isAppropriate
+                              ? text
+                              : 'This message has inappropriate content.',
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              Padding(
-                padding: EdgeInsets.only(top: isForwarded ? 25 : 0),
-                child: _createMessageTile(
-                  context,
-                  messageModel.messageContentType,
-                  keyValue,
-                  ref,
-                  messageModel.isAppropriate
-                      ? text
-                      : 'This message has inappropriate content.',
-                ),
-              ),
-              // The timestamp is always in the bottom-right corner if there's space
-              Positioned(
-                bottom: 0,
-                right: 0,
-                child: Container(
-                  padding: const EdgeInsets.only(top: 5),
-                  // Add some space above the timestamp
-                  child: Row(
-                    children: [
-                      if (isPinned) ...[
-                        Transform.rotate(
-                          angle: 45 *
-                              (3.141592653589793 /
-                                  180), // Convert degrees to radians
-                          child: const Icon(Icons.push_pin_rounded, size: 12),
-                        ),
-                        const SizedBox(
-                          width: 2,
-                        )
-                      ],
-                      if (isEdited) ...[
-                        const Text("edited",
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Palette.primaryText,
-                            )),
-                        const SizedBox(
-                          width: 2,
-                        )
-                      ],
-                      if (chat?.type == ChatType.channel || messageModel.viewCount > 0) ...[
-                        const Icon(
-                          Icons.remove_red_eye_outlined,
-                          size: 12,
-                          color: Palette.primaryText,
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          messageModel.viewCount.toString(),
-                          style: const TextStyle(fontSize: 10, color: Palette.primaryText),
-                        ),
-                        const SizedBox(width: 4),
-                      ],
-                      Text(
-                        key: ValueKey(
-                            '$keyValue${MessageKeys.messageTimePostfix.value}'),
-                        formatTimestamp(messageModel.timestamp),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Palette.primaryText,
-                        ),
-                      ),
-                      if (isSentByMe) ...[
-                        const SizedBox(width: 4),
-                        Icon(
-                            key: ValueKey(
-                                '$keyValue${MessageKeys.messageStatusPostfix.value}'),
-                            messageState,
-                            size: 12,
-                            color: messageModel.hasReadReceipt
-                                ? const Color(0xFF4DA3FF)
-                                : Palette.primaryText),
-                      ]
-                    ],
-                  ),
-                ),
-              ),
                     ],
                   ),
                   _buildReactionBar(context),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    widthFactor: 1,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        start: 3,
+                        top: 3,
+                        end: 3,
+                        bottom: 1,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (isPinned) ...[
+                            Transform.rotate(
+                              angle: 45 * (3.141592653589793 / 180),
+                              child: const Icon(Icons.push_pin_rounded, size: 12),
+                            ),
+                            const SizedBox(width: 2),
+                          ],
+                          if (isEdited) ...[
+                            const Text(
+                              "edited",
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Palette.primaryText,
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                          ],
+                          if (chat?.type == ChatType.channel ||
+                              messageModel.viewCount > 0) ...[
+                            const Icon(
+                              Icons.remove_red_eye_outlined,
+                              size: 12,
+                              color: Palette.primaryText,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              messageModel.viewCount.toString(),
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: Palette.primaryText,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Text(
+                            key: ValueKey(
+                              '$keyValue${MessageKeys.messageTimePostfix.value}',
+                            ),
+                            formatTimestamp(messageModel.timestamp),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Palette.primaryText,
+                            ),
+                          ),
+                          if (isSentByMe) ...[
+                            const SizedBox(width: 4),
+                            Icon(
+                              key: ValueKey(
+                                '$keyValue${MessageKeys.messageStatusPostfix.value}',
+                              ),
+                              messageState,
+                              size: 12,
+                              color: messageModel.hasReadReceipt
+                                  ? const Color(0xFF4DA3FF)
+                                  : Palette.primaryText,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               );
             },
