@@ -772,6 +772,77 @@ class ChattingController {
     );
   }
 
+  void _applyRemoteMessageUpdates(
+    String chatId,
+    List<Map<String, dynamic>> updates,
+  ) {
+    final viewModel = _ref.read(chatsViewModelProvider.notifier);
+    for (final update in updates) {
+      final messageId = (update['id'] ?? '').toString();
+      if (messageId.isEmpty) continue;
+
+      final deletedAt = (update['deleted_at'] ?? '').toString().trim();
+      if (deletedAt.isNotEmpty) {
+        viewModel.removeZenoraMessageById(chatId, messageId);
+        continue;
+      }
+
+      // An update-only row may describe an edit/read state without including
+      // reactions. Never turn that omission into an empty reaction snapshot.
+      final reactionModels = update['reaction_models'];
+      if (update['reaction_snapshot_available'] == true &&
+          reactionModels is List) {
+        final reactions =
+            reactionModels.whereType<MessageReaction>().toList();
+        final hiddenValue = update['reaction_identities_hidden'] ??
+            update['is_channel_group_mirror'];
+        final serverHidesIdentities = hiddenValue == true ||
+            hiddenValue.toString().trim() == '1';
+        final cachedChat = viewModel.getChatById(chatId);
+        MessageModel? cachedMessage;
+        for (final candidate
+            in cachedChat?.messages ?? const <MessageModel>[]) {
+          if (candidate.id == messageId) {
+            cachedMessage = candidate;
+            break;
+          }
+        }
+
+        // Channel posts and linked channel mirrors never retain user avatar
+        // paths in reaction state, even if a partial endpoint omits its flag.
+        final identitiesHidden = serverHidesIdentities ||
+            cachedChat?.type == ChatType.channel ||
+            cachedMessage?.reactionIdentitiesHidden == true;
+        final safeReactions = identitiesHidden
+            ? reactions
+                .map((reaction) => MessageReaction(
+                      emoji: reaction.emoji,
+                      count: reaction.count,
+                      reacted: reaction.reacted,
+                    ))
+                .toList(growable: false)
+            : reactions;
+        viewModel.setMessageReactions(
+          chatId: chatId,
+          messageId: messageId,
+          reactions: safeReactions,
+          reactionIdentitiesHidden: identitiesHidden,
+          reactionSnapshotAvailable: true,
+        );
+      }
+
+      final editedAt = (update['edited_at'] ?? '').toString().trim();
+      if (editedAt.isNotEmpty) {
+        viewModel.applyRemoteTextEdit(
+          chatId: chatId,
+          messageId: messageId,
+          text: (update['body'] ?? '').toString(),
+          editVersion: int.tryParse((update['edit_version'] ?? '').toString()) ?? 0,
+        );
+      }
+    }
+  }
+
   Future<bool> loadOldMsgs({
     required String chatId,
     int count = 50,
@@ -834,62 +905,6 @@ class ChattingController {
         chat,
         currentUserId,
       );
-      for (final update in response.messageUpdates) {
-        final messageId = (update['id'] ?? '').toString();
-        if (messageId.isEmpty) continue;
-        final deletedAt = (update['deleted_at'] ?? '').toString().trim();
-        if (deletedAt.isNotEmpty) {
-          viewModel.removeZenoraMessageById(chatId, messageId);
-          continue;
-        }
-        final reactionModels = update['reaction_models'];
-        if (reactionModels is List) {
-          final reactions =
-              reactionModels.whereType<MessageReaction>().toList();
-          final hiddenValue = update['reaction_identities_hidden'] ??
-              update['is_channel_group_mirror'];
-          final serverHidesIdentities = hiddenValue == true ||
-              hiddenValue.toString().trim() == '1';
-          final cachedChat = viewModel.getChatById(chatId);
-          MessageModel? cachedMessage;
-          for (final candidate
-              in cachedChat?.messages ?? const <MessageModel>[]) {
-            if (candidate.id == messageId) {
-              cachedMessage = candidate;
-              break;
-            }
-          }
-          // Preserve an already-known channel-mirror privacy marker when a
-          // status-only polling row omits it. Never reintroduce avatar paths
-          // into local reaction state for a message that was marked private.
-          final identitiesHidden =
-              serverHidesIdentities || cachedMessage?.reactionIdentitiesHidden == true;
-          final safeReactions = identitiesHidden
-              ? reactions
-                  .map((reaction) => MessageReaction(
-                        emoji: reaction.emoji,
-                        count: reaction.count,
-                        reacted: reaction.reacted,
-                      ))
-                  .toList(growable: false)
-              : reactions;
-          viewModel.setMessageReactions(
-            chatId: chatId,
-            messageId: messageId,
-            reactions: safeReactions,
-            reactionIdentitiesHidden: identitiesHidden,
-          );
-        }
-        final editedAt = (update['edited_at'] ?? '').toString().trim();
-        if (editedAt.isNotEmpty) {
-          viewModel.applyRemoteTextEdit(
-            chatId: chatId,
-            messageId: messageId,
-            text: (update['body'] ?? '').toString(),
-            editVersion: int.tryParse((update['edit_version'] ?? '').toString()) ?? 0,
-          );
-        }
-      }
       if (response.users.isNotEmpty) {
         final mergedUsers = <String, UserModel>{
           ...viewModel.getOtherUsers(),
@@ -950,6 +965,11 @@ class ChattingController {
           oldestMessageId: response.oldestMessageId,
         );
       }
+
+      // Apply update-only deltas after the requested message page has merged.
+      // Otherwise a reaction for a message in that same response can be lost
+      // because the message does not exist in local state yet.
+      _applyRemoteMessageUpdates(chatId, response.messageUpdates);
 
       // Read cursors are advanced by the viewport synchronizer after the
       // visible message widgets have settled. Fetching/prefetching history is
