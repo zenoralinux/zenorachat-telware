@@ -411,7 +411,7 @@ class MessageTileWidget extends ConsumerWidget {
           children: [
             for (final reaction in orderedReactions)
               Material(
-                key: ValueKey<String>('reaction-\${reaction.emoji}'),
+                key: ValueKey<String>('reaction-${reaction.emoji}'),
                 color: Colors.transparent,
                 borderRadius: BorderRadius.circular(16),
                 child: InkWell(
