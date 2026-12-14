@@ -33,7 +33,7 @@ class ZenoraReactionPolicy {
       final emoji = item.trim();
       if (emoji.isEmpty || unique.contains(emoji) || !allows(emoji)) continue;
       unique.add(emoji);
-      if (unique.length == 6) break;
+      if (unique.length == 5) break;
     }
     return List<String>.unmodifiable(unique);
   }
