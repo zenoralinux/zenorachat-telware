@@ -54,6 +54,7 @@ on:
       - feat/zenora-telware-telegram-reactions-stage1-2-20261214
       - feat/zenora-telware-reactions-visual-polish-stage3-20261214
       - feat/zenora-telware-reactions-live-sync-stage4-20261214
+      - feat/zenora-telware-reactions-bubble-menu-management-stage5-20261214
   pull_request:
     branches:
       - develop
@@ -86,6 +87,8 @@ jobs:
           flutter test test/features/chat/reactions/message_reaction_model_test.dart
           flutter test test/features/chat/reactions/zenora_reaction_policy_test.dart
           flutter test test/features/chat/reactions/reaction_context_menu_layout_test.dart
+          flutter test test/features/groups/zenora_reaction_settings_sheet_test.dart
+          flutter test test/features/groups/zenora_room_profile_repository_test.dart
 
       - name: Run tests
         run: |
@@ -118,6 +121,7 @@ jobs:
           lib/features/chat/view/widget/chat_messages_list.dart
           lib/features/chat/utils/message_identity.dart
           lib/features/chat/view/screens/chat_screen.dart
+          lib/features/chat/models/zenora_reaction_policy_refresh.dart
           lib/features/chat/view/widget/message_tile_widget.dart
           lib/features/chat/view/widget/floating_menu_overlay.dart
           lib/features/chat/view/widget/zenora_reaction_details_sheet.dart
@@ -130,6 +134,7 @@ jobs:
           test/features/chat/reactions/message_reaction_model_test.dart
           test/features/chat/reactions/zenora_reaction_policy_test.dart
           test/features/chat/reactions/reaction_context_menu_layout_test.dart
+          test/features/groups/zenora_reaction_settings_sheet_test.dart
           lib/core/services/zenora_api_client.dart
           lib/features/groups/repository/zenora_room_repository.dart
           lib/features/groups/repository/zenora_room_profile_repository.dart
@@ -143,6 +148,7 @@ jobs:
           lib/features/groups/view/screens/room_admins_screen.dart
           lib/features/groups/view/screens/room_recent_actions_screen.dart
           lib/features/groups/view/screens/edit_group.dart
+          lib/features/groups/view/widget/zenora_reaction_settings_sheet.dart
           lib/features/groups/view/screens/room_type_screen.dart
           lib/features/groups/view/screens/room_invite_links_screen.dart
           lib/features/groups/view/screens/premissions_screen.dart
