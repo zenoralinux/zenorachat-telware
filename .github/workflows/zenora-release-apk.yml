@@ -67,6 +67,7 @@ on:
       - feat/zenora-telware-telegram-message-reactions-20261213
       - fix/zenora-telware-reactions-policy-lifecycle-20261214
       - feat/zenora-telware-telegram-reactions-stage1-2-20261214
+      - feat/zenora-telware-reactions-visual-polish-stage3-20261214
   workflow_dispatch:
 
 permissions:
@@ -442,8 +443,13 @@ jobs:
           grep -Fq 'ZenoraReactionDetailsSheet' lib/features/chat/view/screens/chat_screen.dart
           grep -Fq 'message_reaction_model_test.dart' .github/workflows/flutter-test.yml
           grep -Fq 'zenora_reaction_policy_test.dart' .github/workflows/flutter-test.yml
+          grep -Fq 'sortedForDisplay' lib/core/models/message_model.dart
+          grep -Fq '_buildReactionAvatarStack' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'AnimatedSwitcher' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'hasLength(3)' test/features/chat/reactions/message_reaction_model_test.dart
+          grep -Fq 'equal-count reactions use deterministic order' test/features/chat/reactions/message_reaction_model_test.dart
           grep -Fq 'Zenora Web reaction policy' test/features/chat/reactions/zenora_reaction_policy_test.dart
-          echo "Zenora Telegram-style message and channel-post reactions integration verified."
+          echo "Zenora Telegram-style reaction visual polish stage 3 verified."
 
       - name: Build release APK
         id: apk
