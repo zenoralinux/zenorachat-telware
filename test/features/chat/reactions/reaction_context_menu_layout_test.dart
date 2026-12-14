@@ -12,9 +12,12 @@ void main() {
     required Rect anchorRect,
     required ValueChanged<String> onQuickReact,
     bool showCopy = true,
+    bool showMoreReactions = true,
+    List<String> quickReactions = const <String>['👍', '❤️', '🔥'],
+    Size viewportSize = const Size(400, 800),
     VoidCallback? onDismiss,
   }) async {
-    tester.view.physicalSize = const Size(400, 800);
+    tester.view.physicalSize = viewportSize;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -22,16 +25,16 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: SizedBox(
-            width: 400,
-            height: 800,
+            width: viewportSize.width,
+            height: viewportSize.height,
             child: FloatingMenuOverlay(
               anchorRect: anchorRect,
               isSentByMe: true,
               pinned: false,
               showCopy: showCopy,
-              quickReactions: const <String>['👍', '❤️', '🔥'],
+              quickReactions: quickReactions,
               onQuickReact: onQuickReact,
-              onMoreReactions: () {},
+              onMoreReactions: showMoreReactions ? () {} : null,
               onDismiss: onDismiss ?? () {},
               onReply: () {},
               onCopy: () {},
@@ -46,6 +49,88 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('reaction capsule width follows one through five quick emojis',
+      (tester) async {
+    const emojis = <String>['👍', '❤️', '🔥', '👏', '😂'];
+    const expectedWidths = <double>[97, 140, 183, 226, 269];
+
+    for (var count = 1; count <= 5; count++) {
+      await pumpMenu(
+        tester,
+        anchorRect: const Rect.fromLTWH(120, 360, 140, 56),
+        quickReactions: emojis.take(count).toList(),
+        onQuickReact: (_) {},
+      );
+
+      final capsule = find.byKey(
+        const ValueKey<String>('quick-reaction-capsule'),
+      );
+      expect(capsule, findsOneWidget);
+      expect(tester.getSize(capsule).width, expectedWidths[count - 1]);
+      expect(tester.getSize(capsule).height, 48);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('capsule omits the more button width when it is unavailable',
+      (tester) async {
+    await pumpMenu(
+      tester,
+      anchorRect: const Rect.fromLTWH(120, 360, 140, 56),
+      quickReactions: const <String>['👍'],
+      showMoreReactions: false,
+      onQuickReact: (_) {},
+    );
+
+    final capsule = find.byKey(
+      const ValueKey<String>('quick-reaction-capsule'),
+    );
+    expect(tester.getSize(capsule).width, 57);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('quick capsule displays no more than five emoji buttons',
+      (tester) async {
+    await pumpMenu(
+      tester,
+      anchorRect: const Rect.fromLTWH(120, 360, 140, 56),
+      quickReactions: const <String>[
+        '👍', '❤️', '🔥', '👏', '😂', '😮', '😢', '🙏',
+      ],
+      onQuickReact: (_) {},
+    );
+
+    final capsule = find.byKey(
+      const ValueKey<String>('quick-reaction-capsule'),
+    );
+    expect(tester.getSize(capsule).width, 269);
+    for (final emoji in const <String>['👍', '❤️', '🔥', '👏', '😂']) {
+      expect(find.descendant(of: capsule, matching: find.text(emoji)),
+          findsOneWidget);
+    }
+    expect(find.descendant(of: capsule, matching: find.text('😮')),
+        findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('capsule respects safe margins on narrow screens', (tester) async {
+    await pumpMenu(
+      tester,
+      anchorRect: const Rect.fromLTWH(42, 360, 140, 56),
+      viewportSize: const Size(240, 800),
+      quickReactions: const <String>['👍', '❤️', '🔥', '👏', '😂'],
+      onQuickReact: (_) {},
+    );
+
+    final capsuleRect = tester.getRect(
+      find.byKey(const ValueKey<String>('quick-reaction-capsule')),
+    );
+    expect(capsuleRect.width, 216);
+    expect(capsuleRect.left, greaterThanOrEqualTo(12));
+    expect(capsuleRect.right, lessThanOrEqualTo(228));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('reaction capsule is always above the action menu', (tester) async {
     String? selectedEmoji;
