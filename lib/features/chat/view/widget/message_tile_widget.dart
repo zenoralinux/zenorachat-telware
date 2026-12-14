@@ -336,7 +336,7 @@ class MessageTileWidget extends ConsumerWidget {
     if (avatars.isEmpty) return const SizedBox.shrink();
 
     return SizedBox(
-      width: 32,
+      width: 34,
       height: 18,
       child: Stack(
         clipBehavior: Clip.none,
