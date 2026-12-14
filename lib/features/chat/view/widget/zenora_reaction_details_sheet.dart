@@ -76,7 +76,8 @@ class _ZenoraReactionDetailsSheetState
     if (!_scrollController.hasClients || _loading || _loadingMore || _cursor == null) {
       return;
     }
-    if (_scrollController.position.extentAfter < 180) {
+    if (_scrollController.position.maxScrollExtent <= 0 ||
+        _scrollController.position.extentAfter < 180) {
       _load(reset: false);
     }
   }
@@ -87,7 +88,8 @@ class _ZenoraReactionDetailsSheetState
           _loading || _loadingMore || _cursor == null) {
         return;
       }
-      if (_scrollController.position.extentAfter < 180) {
+      if (_scrollController.position.maxScrollExtent <= 0 ||
+          _scrollController.position.extentAfter < 180) {
         _load(reset: false);
       }
     });
