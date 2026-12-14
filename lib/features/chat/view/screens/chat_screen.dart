@@ -335,6 +335,21 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       }
     } finally {
       _reactionPolicyLoading = false;
+      // If navigation changed rooms while the previous policy request was
+      // still in flight, the new room's first attempt may have been skipped.
+      // Re-arm the new room now rather than leaving its reactions disabled.
+      if (mounted) {
+        final currentRoomId = _currentChatModel()?.id ?? widget.chatId;
+        if (currentRoomId.isNotEmpty &&
+            currentRoomId != roomId &&
+            _reactionPolicyAttemptedRoomId == currentRoomId &&
+            _reactionPolicyRoomId != currentRoomId) {
+          _reactionPolicyAttemptedRoomId = '';
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _ensureReactionPolicyForChat(_currentChatModel());
+          });
+        }
+      }
     }
   }
 
