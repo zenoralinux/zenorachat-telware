@@ -76,7 +76,7 @@ class _ZenoraReactionSettingsSheetState
     _emojiSearchController.clear();
     var pickerMessage = '';
     final pickerHeight =
-        math.min(580.0, MediaQuery.sizeOf(context).height * 0.76);
+        math.min(580.0, MediaQuery.sizeOf(context).height * 0.76).toDouble();
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -238,7 +238,7 @@ class _ZenoraReactionSettingsSheetState
   @override
   Widget build(BuildContext context) {
     final sheetHeight =
-        math.min(690.0, MediaQuery.sizeOf(context).height * 0.88);
+        math.min(690.0, MediaQuery.sizeOf(context).height * 0.88).toDouble();
     final selected = _selectedEmojis.toList(growable: false);
 
     return Padding(
