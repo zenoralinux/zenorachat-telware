@@ -30,6 +30,7 @@ class ZenoraReactionPickerSheet extends StatefulWidget {
       builder: (sheetContext) => ZenoraReactionPickerSheet(
         policy: policy,
         onSelected: (emoji) {
+          if (!policy.allows(emoji)) return;
           Navigator.of(sheetContext).pop();
           onSelected(emoji);
         },
