@@ -1848,6 +1848,34 @@ class ZenoraApiClient {
     );
   }
 
+  /// Persists reaction availability and the room emoji allowlist for
+  /// both groups and channels. The PHP endpoint validates room ownership,
+  /// emoji validity, uniqueness and the 64-item server limit.
+  Future<Map<String, dynamic>> updateRoomReactionSettings({
+    required int roomId,
+    required bool enabled,
+    required List<String> allowedEmojis,
+  }) async {
+    final normalized = <String>[];
+    for (final rawEmoji in allowedEmojis) {
+      final emoji = rawEmoji.trim();
+      if (emoji.isEmpty || normalized.contains(emoji)) continue;
+      normalized.add(emoji);
+    }
+    if (roomId <= 0 || normalized.length > 64) {
+      throw const ZenoraApiException('ROOM_REACTION_SETTINGS_INVALID', 422);
+    }
+    return postRoomManagementForm(
+      'room_chat_permissions_update.php',
+      <String, dynamic>{
+        'room_id': roomId,
+        'allow_reactions': enabled ? 1 : 0,
+        // The server interprets an empty array as "all emojis".
+        'reaction_emoji_allowlist': jsonEncode(normalized),
+      },
+    );
+  }
+
   /// Shared cookie-session + CSRF form transport for room-management APIs.
   /// Profile, visibility, permissions and invite-link mutations all use this
   /// one transport. A 419 refreshes the token and retries exactly once.
