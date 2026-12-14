@@ -12,6 +12,7 @@ class FloatingMenuOverlay extends StatelessWidget {
   final VoidCallback onDelete;
   final bool isSentByMe;
   final bool pinned;
+  final bool showCopy;
   final bool showGroupReaders;
   final int readByCount;
   final VoidCallback? onViewReaders;
@@ -31,6 +32,7 @@ class FloatingMenuOverlay extends StatelessWidget {
     required this.onDelete,
     required this.isSentByMe,
     required this.pinned,
+    this.showCopy = true,
     this.showGroupReaders = false,
     this.readByCount = 0,
     this.onViewReaders,
@@ -150,12 +152,13 @@ class FloatingMenuOverlay extends StatelessWidget {
                           leadingAndTrailingTextStyle: textStyle,
                           onTap: onReply,
                         ),
-                        ListTile(
-                          leading: const Icon(Icons.copy),
-                          trailing: const Text('Copy'),
-                          leadingAndTrailingTextStyle: textStyle,
-                          onTap: onCopy,
-                        ),
+                        if (showCopy)
+                          ListTile(
+                            leading: const Icon(Icons.copy),
+                            trailing: const Text('Copy'),
+                            leadingAndTrailingTextStyle: textStyle,
+                            onTap: onCopy,
+                          ),
                         ListTile(
                           leading: const Icon(FontAwesomeIcons.share),
                           trailing: const Text('Forward'),
