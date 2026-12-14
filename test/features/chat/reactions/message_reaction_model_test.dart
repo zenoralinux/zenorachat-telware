@@ -12,6 +12,8 @@ void main() {
         'avatars': <Map<String, dynamic>>[
           <String, dynamic>{'user_id': '12', 'url': '/avatar/12.jpg'},
           <String, dynamic>{'user_id': 13, 'url': '/avatar/13.jpg'},
+          <String, dynamic>{'user_id': 14, 'url': '/avatar/14.jpg'},
+          <String, dynamic>{'user_id': 12, 'url': '/avatar/12-duplicate.jpg'},
           <String, dynamic>{'user_id': 0, 'url': '/invalid.jpg'},
         ],
       });
@@ -19,8 +21,11 @@ void main() {
       expect(reaction.emoji, '👍');
       expect(reaction.count, 4);
       expect(reaction.reacted, isTrue);
-      expect(reaction.avatars, hasLength(2));
-      expect(reaction.avatars.first.userId, 12);
+      expect(reaction.avatars, hasLength(3));
+      expect(
+        reaction.avatars.map((avatar) => avatar.userId),
+        <int>[12, 13, 14],
+      );
     });
 
     test('ignores malformed avatar and reaction counts safely', () {
@@ -59,6 +64,39 @@ void main() {
         2,
       );
       expect(removed.every((item) => !item.reacted), isTrue);
+    });
+
+    test('equal-count reactions use deterministic order and keep my reaction first', () {
+      const reactions = <MessageReaction>[
+        MessageReaction(emoji: '🔥', count: 3),
+        MessageReaction(emoji: '😂', count: 3),
+        MessageReaction(emoji: '👍', count: 3, reacted: true),
+        MessageReaction(emoji: '❤️', count: 5),
+      ];
+
+      final ordered = MessageReaction.sortedForDisplay(reactions);
+
+      expect(
+        ordered.map((reaction) => reaction.emoji),
+        <String>['❤️', '👍', '😂', '🔥'],
+      );
+      expect(ordered[1].reacted, isTrue);
+    });
+
+    test('optimistic toggle reorders deterministically without losing my selection', () {
+      const current = <MessageReaction>[
+        MessageReaction(emoji: '🔥', count: 2),
+        MessageReaction(emoji: '😂', count: 2),
+      ];
+
+      final changed = MessageReaction.optimisticToggle(current, '🔥');
+
+      expect(changed.first.emoji, '🔥');
+      expect(changed.first.reacted, isTrue);
+      expect(
+        changed.map((reaction) => reaction.count),
+        <int>[3, 2],
+      );
     });
 
     test('copyWith preserves transient reactions on unrelated message edits', () {
