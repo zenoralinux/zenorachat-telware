@@ -66,6 +66,7 @@ on:
       - feat/zenora-telware-management-stage3-4-invites-discussion-delete-20261213
       - feat/zenora-telware-telegram-message-reactions-20261213
       - fix/zenora-telware-reactions-policy-lifecycle-20261214
+      - feat/zenora-telware-telegram-reactions-stage1-2-20261214
   workflow_dispatch:
 
 permissions:
