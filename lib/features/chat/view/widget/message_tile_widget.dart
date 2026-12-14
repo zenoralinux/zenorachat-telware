@@ -736,94 +736,99 @@ class MessageTileWidget extends ConsumerWidget {
                             ],
                           ),
                         ),
-                      Padding(
-                        padding: EdgeInsets.only(top: isForwarded ? 25 : 0),
-                        child: _createMessageTile(
-                          context,
-                          messageModel.messageContentType,
-                          keyValue,
-                          ref,
-                          messageModel.isAppropriate
-                              ? text
-                              : 'This message has inappropriate content.',
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.only(top: isForwarded ? 25 : 0),
+                            child: _createMessageTile(
+                              context,
+                              messageModel.messageContentType,
+                              keyValue,
+                              ref,
+                              messageModel.isAppropriate
+                                  ? text
+                                  : 'This message has inappropriate content.',
+                            ),
+                          ),
+                          _buildReactionBar(context),
+                          if (reactionPolicy.enabled &&
+                              messageModel.reactions.isNotEmpty &&
+                              int.tryParse(messageModel.id ?? '') != null)
+                            const SizedBox(height: 17),
+                        ],
+                      ),
+                      Positioned(
+                        bottom: 0,
+                        right: 0,
+                        child: Container(
+                          padding: const EdgeInsets.only(top: 5),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (isPinned) ...[
+                                Transform.rotate(
+                                  angle: 45 * (3.141592653589793 / 180),
+                                  child: const Icon(Icons.push_pin_rounded, size: 12),
+                                ),
+                                const SizedBox(width: 2),
+                              ],
+                              if (isEdited) ...[
+                                const Text(
+                                  "edited",
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Palette.primaryText,
+                                  ),
+                                ),
+                                const SizedBox(width: 2),
+                              ],
+                              if (chat?.type == ChatType.channel ||
+                                  messageModel.viewCount > 0) ...[
+                                const Icon(
+                                  Icons.remove_red_eye_outlined,
+                                  size: 12,
+                                  color: Palette.primaryText,
+                                ),
+                                const SizedBox(width: 3),
+                                Text(
+                                  messageModel.viewCount.toString(),
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    color: Palette.primaryText,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                              ],
+                              Text(
+                                key: ValueKey(
+                                  '$keyValue${MessageKeys.messageTimePostfix.value}',
+                                ),
+                                formatTimestamp(messageModel.timestamp),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Palette.primaryText,
+                                ),
+                              ),
+                              if (isSentByMe) ...[
+                                const SizedBox(width: 4),
+                                Icon(
+                                  key: ValueKey(
+                                    '$keyValue${MessageKeys.messageStatusPostfix.value}',
+                                  ),
+                                  messageState,
+                                  size: 12,
+                                  color: messageModel.hasReadReceipt
+                                      ? const Color(0xFF4DA3FF)
+                                      : Palette.primaryText,
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
                       ),
                     ],
-                  ),
-                  _buildReactionBar(context),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    widthFactor: 1,
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        start: 3,
-                        top: 3,
-                        end: 3,
-                        bottom: 1,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (isPinned) ...[
-                            Transform.rotate(
-                              angle: 45 * (3.141592653589793 / 180),
-                              child: const Icon(Icons.push_pin_rounded, size: 12),
-                            ),
-                            const SizedBox(width: 2),
-                          ],
-                          if (isEdited) ...[
-                            const Text(
-                              "edited",
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: Palette.primaryText,
-                              ),
-                            ),
-                            const SizedBox(width: 2),
-                          ],
-                          if (chat?.type == ChatType.channel ||
-                              messageModel.viewCount > 0) ...[
-                            const Icon(
-                              Icons.remove_red_eye_outlined,
-                              size: 12,
-                              color: Palette.primaryText,
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              messageModel.viewCount.toString(),
-                              style: const TextStyle(
-                                fontSize: 10,
-                                color: Palette.primaryText,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                          ],
-                          Text(
-                            key: ValueKey(
-                              '$keyValue${MessageKeys.messageTimePostfix.value}',
-                            ),
-                            formatTimestamp(messageModel.timestamp),
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Palette.primaryText,
-                            ),
-                          ),
-                          if (isSentByMe) ...[
-                            const SizedBox(width: 4),
-                            Icon(
-                              key: ValueKey(
-                                '$keyValue${MessageKeys.messageStatusPostfix.value}',
-                              ),
-                              messageState,
-                              size: 12,
-                              color: messageModel.hasReadReceipt
-                                  ? const Color(0xFF4DA3FF)
-                                  : Palette.primaryText,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
                   ),
                 ],
               );
