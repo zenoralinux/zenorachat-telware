@@ -790,8 +790,10 @@ class ChattingController {
       // An update-only row may describe an edit/read state without including
       // reactions. Never turn that omission into an empty reaction snapshot.
       final reactionModels = update['reaction_models'];
+      final reactionOperationKey = '$chatId:$messageId';
       if (update['reaction_snapshot_available'] == true &&
-          reactionModels is List) {
+          reactionModels is List &&
+          !_reactionRequestQueues.containsKey(reactionOperationKey)) {
         final reactions =
             reactionModels.whereType<MessageReaction>().toList();
         final hiddenValue = update['reaction_identities_hidden'] ??
