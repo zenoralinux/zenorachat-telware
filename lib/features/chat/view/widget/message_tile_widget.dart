@@ -326,7 +326,9 @@ class MessageTileWidget extends ConsumerWidget {
       policy: reactionPolicy,
       onSelected: (emoji) {
         final callback = onReact;
-        if (callback != null) unawaited(callback(emoji));
+        if (callback != null && reactionPolicy.allows(emoji)) {
+          unawaited(callback(emoji));
+        }
       },
     );
   }
@@ -344,7 +346,7 @@ class MessageTileWidget extends ConsumerWidget {
             child: Center(
               child: Icon(
                 Icons.person,
-                size: 8,
+                size: 10,
                 color: Palette.accentText,
               ),
             ),
@@ -352,10 +354,10 @@ class MessageTileWidget extends ConsumerWidget {
         }
         return Image.memory(
           bytes,
-          width: 12,
-          height: 12,
+          width: 16,
+          height: 16,
           fit: BoxFit.cover,
-          filterQuality: FilterQuality.low,
+          filterQuality: FilterQuality.medium,
           gaplessPlayback: true,
         );
       },
@@ -367,20 +369,19 @@ class MessageTileWidget extends ConsumerWidget {
     if (avatars.isEmpty) return const SizedBox.shrink();
 
     return SizedBox(
-      width: 28,
-      height: 15,
+      width: 34,
+      height: 18,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           for (var index = 0; index < avatars.length; index++)
             PositionedDirectional(
-              start: index * 6.0,
+              start: index * 8.0,
               top: 0,
               child: Container(
-                width: 14,
-                height: 14,
-                padding: const EdgeInsets.all(1),
-                decoration: BoxDecoration(
+                width: 18,
+                height: 18,
+                                decoration: BoxDecoration(
                   color: Palette.secondary,
                   shape: BoxShape.circle,
                   border: Border.all(
@@ -420,20 +421,20 @@ class MessageTileWidget extends ConsumerWidget {
         curve: Curves.easeOutCubic,
         alignment: AlignmentDirectional.topStart,
         child: Wrap(
-          spacing: 4,
-          runSpacing: 3,
+          spacing: 5,
+          runSpacing: 4,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             for (final reaction in orderedReactions)
               Material(
                 key: ValueKey<String>('reaction-${reaction.emoji}'),
                 color: Colors.transparent,
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(14),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(14),
                   onTap: onReact == null ||
                           !reactionPolicy.canReact ||
-                          !reactionPolicy.allows(reaction.emoji) ||
+                          (!reactionPolicy.allows(reaction.emoji) && !reaction.reacted) ||
                           int.tryParse(messageModel.id ?? '') == null
                       ? null
                       : () => unawaited(onReact!(reaction.emoji)),
@@ -441,15 +442,15 @@ class MessageTileWidget extends ConsumerWidget {
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
                     curve: Curves.easeOutCubic,
-                    constraints: const BoxConstraints(minHeight: 24),
+                    constraints: const BoxConstraints(minHeight: 28),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 7, vertical: 2,
+                      horizontal: 8, vertical: 4,
                     ),
                     decoration: BoxDecoration(
                       color: reaction.reacted
                           ? const Color(0xFF2F80D1).withOpacity(0.19)
                           : Palette.secondary,
-                      borderRadius: BorderRadius.circular(13),
+                      borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: reaction.reacted
                             ? const Color(0xFF64A7F2)
@@ -462,9 +463,9 @@ class MessageTileWidget extends ConsumerWidget {
                       children: [
                         Text(
                           reaction.emoji,
-                          style: const TextStyle(fontSize: 15),
+                          style: const TextStyle(fontSize: 16),
                         ),
-                        const SizedBox(width: 3),
+                        const SizedBox(width: 4),
                         AnimatedSwitcher(
                           duration: const Duration(milliseconds: 180),
                           switchInCurve: Curves.easeOutBack,
@@ -484,7 +485,7 @@ class MessageTileWidget extends ConsumerWidget {
                               color: reaction.reacted
                                   ? const Color(0xFF64A7F2)
                                   : Palette.primaryText,
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: reaction.reacted
                                   ? FontWeight.w700
                                   : FontWeight.w500,
@@ -492,7 +493,7 @@ class MessageTileWidget extends ConsumerWidget {
                           ),
                         ),
                         if (!identitiesHidden && reaction.avatars.isNotEmpty) ...[
-                          const SizedBox(width: 3),
+                          const SizedBox(width: 4),
                           _buildReactionAvatarStack(reaction),
                         ],
                       ],
@@ -603,7 +604,9 @@ class MessageTileWidget extends ConsumerWidget {
                         : const <String>[],
                     onQuickReact: (emoji) {
                       overlayEntry.remove();
-                      unawaited(onReact!(emoji));
+                      if (reactionPolicy.allows(emoji)) {
+                        unawaited(onReact!(emoji));
+                      }
                     },
                     onMoreReactions: reactionPolicy.enabled &&
                             reactionPolicy.canReact &&
