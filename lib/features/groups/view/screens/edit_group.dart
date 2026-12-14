@@ -12,10 +12,12 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
+import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy_refresh.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_profile_repository.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_activity_repository.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_members_repository.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/members_screen.dart';
+import 'package:telware_cross_platform/features/groups/view/widget/zenora_reaction_settings_sheet.dart';
 
 class EditGroup extends ConsumerStatefulWidget {
   static const String route = '/edit-chat';
@@ -430,6 +432,73 @@ class _EditGroupState extends ConsumerState<EditGroup> {
     );
     if (updated != true || !mounted) return;
     await _refreshRoomTypeSnapshot();
+  }
+
+  Future<void> _openReactionSettings() async {
+    if (!_canManageRoom || _isSaving || _deletingRoom || _roomId <= 0) {
+      return;
+    }
+
+    try {
+      // Read the canonical policy immediately before opening the sheet. This
+      // avoids overwriting a more recent Web/admin change with stale editor data.
+      final profile = await _repository.fetchRoomProfile(roomId: _roomId);
+      if (!mounted) return;
+      final roomType = (profile['type'] ?? '').toString().toLowerCase();
+      if (!const <String>{'group', 'channel'}.contains(roomType) ||
+          !ZenoraRoomProfileRepository.canManageRoom(profile)) {
+        _showMessage('You no longer have permission to manage reactions.');
+        return;
+      }
+
+      final initialEnabled =
+          ZenoraRoomProfileRepository.reactionsEnabledFromRoom(profile);
+      final initialAllowlist =
+          ZenoraRoomProfileRepository.reactionEmojiAllowlistFromRoom(profile);
+
+      final saved = await ZenoraReactionSettingsSheet.show(
+        context,
+        initialEnabled: initialEnabled,
+        initialAllowedEmojis: initialAllowlist,
+        onSave: (enabled, allowedEmojis) async {
+          final response = await _repository.updateReactionSettings(
+            roomId: _roomId,
+            enabled: enabled,
+            allowedEmojis: allowedEmojis,
+          );
+          if (response['ok'] != true) {
+            throw StateError(
+              (response['error'] ?? 'REACTION_SETTINGS_SAVE_FAILED').toString(),
+            );
+          }
+          final confirmedAllowlist =
+              ZenoraRoomProfileRepository.reactionEmojiAllowlistFromRoom(
+            response,
+          );
+          final confirmedEnabled =
+              ZenoraRoomProfileRepository.reactionsEnabledFromRoom(response);
+          if (confirmedEnabled != enabled ||
+              confirmedAllowlist.length != allowedEmojis.length ||
+              !confirmedAllowlist.toSet().containsAll(allowedEmojis)) {
+            throw StateError('The server did not confirm the requested reaction settings.');
+          }
+        },
+      );
+      if (saved != true || !mounted) return;
+
+      await _refreshRoomTypeSnapshot();
+      ZenoraReactionPolicyRefresh.notifyRoomChanged(_roomId);
+      if (mounted) _showMessage('Reaction settings saved.');
+    } catch (error) {
+      debugPrint('[Zenora room editor] reaction settings failed: $error');
+      if (mounted) {
+        _showMessage(
+          error is ZenoraApiException
+              ? 'Could not save reaction settings: ${error.message}'
+              : 'Could not load or save reaction settings. Check your connection and try again.',
+        );
+      }
+    }
   }
 
   Future<void> _openAdministrators() async {
@@ -1077,7 +1146,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
       children: [
         _profileHeader(),
         if (_canManageRoom) ...[
-          _sectionCaption('Group Settings'),
+          _sectionCaption(_isGroup ? 'Group Settings' : 'Channel Settings'),
           _managementRow(
             icon: _isPublic ? Icons.public : Icons.lock_outline,
             title: _isGroup ? 'Group Type' : 'Channel Type',
@@ -1086,7 +1155,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                 : 'Private ' + _roomLabel,
             value: _isPublic ? 'Public' : 'Private',
             onTap: _openRoomTypePage,
-            showDivider: _isGroup,
+            showDivider: true,
           ),
           if (_isGroup)
             _managementRow(
@@ -1094,8 +1163,15 @@ class _EditGroupState extends ConsumerState<EditGroup> {
               title: 'Permissions',
               subtitle: 'Manage what members can send and do',
               onTap: _openGroupPermissionsPage,
-              showDivider: false,
+              showDivider: true,
             ),
+          _managementRow(
+            icon: Icons.add_reaction_outlined,
+            title: 'Reactions',
+            subtitle: 'Choose which emoji reactions members can use',
+            onTap: _openReactionSettings,
+            showDivider: _canManageChannelDiscussion,
+          ),
           if (_canManageChannelDiscussion)
             _managementRow(
               icon: Icons.forum_outlined,
