@@ -775,9 +775,10 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
               showDivider: false,
             ),
           )),
-          SliverToBoxAdapter(
-            child: _buildRoomIdentitySection(),
-          ),
+          if (const {'group', 'channel'}.contains(chat.getChatTypeString()))
+            SliverToBoxAdapter(
+              child: _buildRoomIdentitySection(),
+            ),
           SliverToBoxAdapter(
             child: Container(
               color: Palette.background,
