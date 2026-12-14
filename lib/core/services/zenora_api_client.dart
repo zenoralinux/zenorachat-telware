@@ -2446,6 +2446,7 @@ class ZenoraApiClient {
   Future<void> clearSession() async {
     _cookies = <String, String>{};
     _avatarBytesCache.clear();
+    _reactionAvatarBytesCache.clear();
     _pendingCookieWrite = false;
     if (Hive.isBoxOpen('zenora-session')) {
       await _sessionBox.delete('cookies');
