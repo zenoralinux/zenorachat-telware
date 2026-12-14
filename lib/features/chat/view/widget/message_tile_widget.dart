@@ -614,6 +614,10 @@ class MessageTileWidget extends ConsumerWidget {
                     },
                     onCopy: () {
                       overlayEntry.remove();
+                      final copyText = text.trim();
+                      if (copyText.isNotEmpty) {
+                        Clipboard.setData(ClipboardData(text: copyText));
+                      }
                     },
                     onForward: () {
                       overlayEntry.remove();
@@ -639,6 +643,7 @@ class MessageTileWidget extends ConsumerWidget {
                       );
                     },
                     pinned: messageModel.isPinned,
+                    showCopy: text.trim().isNotEmpty,
                     showGroupReaders: chat?.type == ChatType.group &&
                         isSentByMe &&
                         (int.tryParse(messageModel.id ?? '') ?? 0) > 0 &&
