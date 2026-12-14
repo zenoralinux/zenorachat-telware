@@ -153,7 +153,7 @@ class ZenoraProfileRepository {
 
   /// Applies only the supplied profile fields. The Zenora PHP endpoint uses
   /// patch semantics so an edit cannot clear unrelated profile/media settings.
-  Future<void> updateOwnProfile({
+  Future<Map<String, dynamic>> updateOwnProfile({
     String? displayName,
     String? bio,
     String? publicUsername,
@@ -161,8 +161,11 @@ class ZenoraProfileRepository {
     final fields = <String, dynamic>{};
     if (displayName != null) fields['display_name'] = displayName.trim();
     if (bio != null) fields['bio'] = bio.trim();
-    if (publicUsername != null) fields['chat_id'] = publicUsername.trim();
-    if (fields.isEmpty) return;
+    if (publicUsername != null) {
+      fields['chat_id'] =
+          publicUsername.trim().replaceFirst(RegExp(r'^@'), '').toLowerCase();
+    }
+    if (fields.isEmpty) return <String, dynamic>{};
 
     final csrf = await _api.getCsrfToken();
     final response = await _api.dio.post(
@@ -182,11 +185,13 @@ class ZenoraProfileRepository {
         response.statusCode ?? 502,
       );
     }
+    return payload;
   }
 
   /// Server-authoritative availability check for the public profile handle.
   Future<bool> isPublicUsernameAvailable(String username) async {
-    final value = username.trim();
+    final value =
+        username.trim().replaceFirst(RegExp(r'^@'), '').toLowerCase();
     if (value.isEmpty) return true;
     final response = await _api.dio.get(
       'profile_chat_id_check.php',
@@ -202,7 +207,7 @@ class ZenoraProfileRepository {
         response.statusCode ?? 502,
       );
     }
-    return _bool(payload['available']);
+    return _bool(payload['valid']) && _bool(payload['available']);
   }
 
   /// Reloads the authenticated profile from the same API contract used by
