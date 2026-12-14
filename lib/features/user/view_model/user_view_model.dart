@@ -241,23 +241,27 @@ class UserViewModel extends _$UserViewModel {
 
   Future<void> changeUsername(String newUsername) async {
     state = UserState.loading;
+    final normalizedUsername =
+        newUsername.trim().replaceFirst(RegExp(r'^@'), '').toLowerCase();
     if (USE_MOCK_DATA) {
       final current = ref.read(userProvider) ?? mockUsers[0];
       await _persistZenoraProfile(
-        current.copyWith(publicUsername: newUsername),
+        current.copyWith(publicUsername: normalizedUsername),
       );
       state = UserState.success('Username updated successfully');
       return;
     }
 
     try {
-      await ZenoraProfileRepository.instance.updateOwnProfile(
-        publicUsername: newUsername,
+      final result = await ZenoraProfileRepository.instance.updateOwnProfile(
+        publicUsername: normalizedUsername,
       );
+      final savedUsername =
+          (result['chat_id'] ?? normalizedUsername).toString().trim();
       final current = ref.read(userProvider);
       if (current != null) {
         await _persistZenoraProfile(
-          current.copyWith(publicUsername: newUsername),
+          current.copyWith(publicUsername: savedUsername),
         );
       }
       state = UserState.success('Username updated successfully');
