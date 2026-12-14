@@ -1,0 +1,71 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_picker_sheet.dart';
+
+void main() {
+  testWidgets(
+    'Choose a reaction only shows allowed emojis for owners and administrators',
+    (tester) async {
+      final scenarios = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'profile': <String, dynamic>{
+            'owner_user_id': '5',
+            'is_member': 0,
+            'reaction_emoji_allowlist': <String>['🔥'],
+          },
+        },
+        <String, dynamic>{
+          'profile': <String, dynamic>{
+            'my_permissions': <String, dynamic>{'is_room_admin': 1},
+            'reaction_emoji_allowlist': <String>['🔥'],
+          },
+        },
+        <String, dynamic>{
+          'profile': <String, dynamic>{
+            'can_manage': 1,
+            'is_member': 1,
+            'reaction_emoji_allowlist': <String>['🔥'],
+          },
+        },
+        <String, dynamic>{
+          'profile': <String, dynamic>{
+            'is_member': 1,
+            'owner_user_id': '99',
+            'reaction_emoji_allowlist': <String>['🔥'],
+          },
+          'siteAdmin': true,
+        },
+      ];
+
+      for (final scenario in scenarios) {
+        String? selected;
+        final policy = ZenoraReactionPolicy.fromRoomProfile(
+          scenario['profile'] as Map<String, dynamic>,
+          currentUserId: '5',
+          isSiteAdmin: scenario['siteAdmin'] == true,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ZenoraReactionPickerSheet(
+                policy: policy,
+                onSelected: (emoji) => selected = emoji,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Choose a reaction'), findsOneWidget);
+        expect(find.text('🔥'), findsOneWidget);
+        expect(find.text('👍'), findsNothing);
+        expect(policy.quickReactionEmojis, <String>['🔥']);
+
+        await tester.tap(find.text('🔥'));
+        expect(selected, '🔥');
+      }
+    },
+  );
+}
