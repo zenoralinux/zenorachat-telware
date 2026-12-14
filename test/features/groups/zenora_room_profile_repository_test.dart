@@ -3,6 +3,50 @@ import 'package:telware_cross_platform/features/groups/repository/zenora_room_pr
 
 void main() {
   group('Zenora room management permission contract', () {
+    test('room profile exposes the Web public username and bio fields', () {
+      expect(
+        ZenoraRoomProfileRepository.roomPublicUsername(<String, dynamic>{
+          'chat_id': '@zenora_updates',
+        }),
+        'zenora_updates',
+      );
+      expect(
+        ZenoraRoomProfileRepository.roomBio(<String, dynamic>{
+          'bio': 'Official announcements',
+        }),
+        'Official announcements',
+      );
+    });
+
+    test('room profile identity omits empty values and uses authoritative count', () {
+      expect(
+        ZenoraRoomProfileRepository.roomPublicUsername(<String, dynamic>{
+          'chat_id': ' ',
+        }),
+        isEmpty,
+      );
+      expect(
+        ZenoraRoomProfileRepository.roomBio(<String, dynamic>{
+          'bio': null,
+        }),
+        isEmpty,
+      );
+      expect(
+        ZenoraRoomProfileRepository.roomMemberCount(
+          <String, dynamic>{'member_count': '127'},
+          fallback: 2,
+        ),
+        127,
+      );
+      expect(
+        ZenoraRoomProfileRepository.roomMemberCount(
+          <String, dynamic>{},
+          fallback: 2,
+        ),
+        2,
+      );
+    });
+
     test('Change Info is independent from full room management', () {
       expect(
         ZenoraRoomProfileRepository.canEditRoomInfo(<String, dynamic>{
