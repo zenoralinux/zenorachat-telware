@@ -36,6 +36,24 @@ class ZenoraProfileRepository {
   bool _bool(dynamic value) =>
       value == true || value == 1 || value == '1' || value == 'true';
 
+  /// Public profile handles are sourced from user_profiles.chat_id.
+  static String publicUsernameOf(UserModel user) {
+    return (user.publicUsername ?? '')
+        .trim()
+        .replaceFirst(RegExp(r'^@'), '');
+  }
+
+  /// Private usernames are shown only on the owner's profile or after a
+  /// successful server-side privacy-filtered profile snapshot for another user.
+  static String privateUsernameOf(
+    UserModel user, {
+    required bool isCurrentUser,
+    required bool privacySnapshotLoaded,
+  }) {
+    if (!isCurrentUser && !privacySnapshotLoaded) return '';
+    return user.username.trim().replaceFirst(RegExp(r'^@'), '');
+  }
+
   String presenceLabel(Map<String, dynamic> row) {
     if (_bool(row['is_online'])) return 'online';
     final raw = _string(row['last_seen_at']).trim();
