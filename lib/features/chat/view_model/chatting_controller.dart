@@ -1076,14 +1076,19 @@ class ChattingController {
         reactions: optimistic,
       );
       try {
+        final hideReactionIdentities = chat.type == ChatType.channel ||
+            message.reactionIdentitiesHidden;
         final authoritative = await _remoteRepository.toggleMessageReaction(
           messageId: messageId,
           emoji: normalizedEmoji,
+          hideAvatars: hideReactionIdentities,
         );
         viewModel.setMessageReactions(
           chatId: chatId,
           messageId: messageId.toString(),
           reactions: authoritative,
+          reactionIdentitiesHidden: hideReactionIdentities,
+          reactionSnapshotAvailable: true,
         );
       } catch (_) {
         viewModel.setMessageReactions(
