@@ -97,6 +97,31 @@ class ZenoraRoomProfileRepository {
     return _asInt(raw, fallback: 1) == 1;
   }
 
+  /// Normalizes the public room handle returned by room_profile_get.php.
+  static String roomPublicUsername(Map<String, dynamic> profile) {
+    return (profile['chat_id'] ?? '')
+        .toString()
+        .trim()
+        .replaceFirst(RegExp(r'^@'), '');
+  }
+
+  /// Returns the public room bio/description without falling back to stale
+  /// room-list metadata.
+  static String roomBio(Map<String, dynamic> profile) {
+    return (profile['bio'] ?? '').toString().trim();
+  }
+
+  /// Uses the authoritative profile count when present and falls back only
+  /// when an older response omits member_count.
+  static int roomMemberCount(
+    Map<String, dynamic> profile, {
+    int fallback = 0,
+  }) {
+    final raw = profile['member_count'];
+    if (raw == null) return fallback;
+    return int.tryParse(raw.toString()) ?? fallback;
+  }
+
   Future<Map<String, dynamic>> fetchRoomProfile({
     required int roomId,
   }) {
