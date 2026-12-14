@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
@@ -332,34 +334,30 @@ class _ZenoraReactionDetailsSheetState
             (user['display_name'] ?? user['username'] ?? 'User').toString();
         final username = (user['username'] ?? '').toString();
         final rawAvatar = (user['avatar_url'] ?? '').toString();
-        final avatarUrl = rawAvatar.isEmpty
-            ? ''
-            : ZenoraApiClient.instance.resolvePublicUrl(rawAvatar);
+        final avatarFuture = rawAvatar.isEmpty
+            ? Future<Uint8List?>.value(null)
+            : ZenoraApiClient.instance.downloadReactionAvatarBytes(rawAvatar);
+        final fallbackInitial =
+            name.isEmpty ? '?' : name.characters.first.toUpperCase();
         return ListTile(
           onTap: userId > 0
               ? () => context.push(Routes.userProfile, extra: userId.toString())
               : null,
-          leading: CircleAvatar(
-            backgroundColor: Palette.trinary,
-            child: ClipOval(
-              child: avatarUrl.isEmpty
-                  ? Center(
-                      child: Text(name.isEmpty ? '?' : name.characters.first),
-                    )
-                  : Image.network(
-                      avatarUrl,
-                      width: 40,
-                      height: 40,
-                      fit: BoxFit.cover,
-                      cacheWidth: 120,
-                      errorBuilder: (_, __, ___) => Center(
-                        child: Text(
-                          name.isEmpty ? '?' : name.characters.first,
-                          style: const TextStyle(color: Palette.primaryText),
-                        ),
-                      ),
-                    ),
-            ),
+          leading: FutureBuilder<Uint8List?>(
+            future: avatarFuture,
+            builder: (context, snapshot) {
+              final bytes = snapshot.data;
+              return CircleAvatar(
+                backgroundColor: Palette.trinary,
+                backgroundImage: bytes == null ? null : MemoryImage(bytes),
+                child: bytes == null
+                    ? Text(
+                        fallbackInitial,
+                        style: const TextStyle(color: Palette.primaryText),
+                      )
+                    : null,
+              );
+            },
           ),
           title: Text(
             name,
