@@ -36,10 +36,15 @@ class ZenoraApiClient {
   static final ZenoraApiClient instance = ZenoraApiClient._();
   static final Map<String, Future<Uint8List?>> _avatarBytesCache =
       <String, Future<Uint8List?>>{};
+  static final Map<String, Future<Uint8List?>> _reactionAvatarBytesCache =
+      <String, Future<Uint8List?>>{};
 
   /// Clears in-memory avatar bytes after a profile photo mutation so Settings,
   /// chat headers and profile screens cannot continue showing stale images.
-  static void invalidateAvatarCache() => _avatarBytesCache.clear();
+  static void invalidateAvatarCache() {
+    _avatarBytesCache.clear();
+    _reactionAvatarBytesCache.clear();
+  }
 
   static const String _defaultWebBaseUrl =
       'https://miladalizadw.ir/telegram/';
@@ -289,6 +294,54 @@ class ZenoraApiClient {
     } catch (_) {
       _avatarBytesCache.remove(url);
       rethrow;
+    }
+  }
+
+  /// Validates and preserves the server-provided 48px reaction-thumbnail URL.
+  /// Unlike normal avatar paths, this URL already includes size=reaction and
+  /// must not be rebuilt through avatarThumbnailUrl(), which would drop it.
+  String reactionAvatarUrl(dynamic rawAvatarUrl) {
+    final raw = (rawAvatarUrl ?? '').toString().trim();
+    if (raw.isEmpty) return '';
+    final resolved = resolvePublicUrl(raw);
+    final uri = Uri.tryParse(resolved);
+    if (uri == null ||
+        !uri.hasScheme ||
+        !_isTrustedZenoraUri(uri) ||
+        !uri.path.endsWith('/avatar_thumbnail.php') ||
+        (uri.queryParameters['file'] ?? '').trim().isEmpty ||
+        uri.queryParameters['size'] != 'reaction') {
+      return '';
+    }
+    return uri.toString();
+  }
+
+  /// Downloads a reaction thumbnail with the persisted PHP session cookie.
+  /// Repeated chips and detail rows share the same in-flight/cached bytes.
+  Future<Uint8List?> downloadReactionAvatarBytes(dynamic rawAvatarUrl) {
+    final url = reactionAvatarUrl(rawAvatarUrl);
+    if (url.isEmpty) return Future<Uint8List?>.value(null);
+
+    final cached = _reactionAvatarBytesCache[url];
+    if (cached != null) return cached;
+
+    final pending = _loadReactionAvatarBytes(url);
+    _reactionAvatarBytesCache[url] = pending;
+    while (_reactionAvatarBytesCache.length > 256) {
+      _reactionAvatarBytesCache.remove(_reactionAvatarBytesCache.keys.first);
+    }
+    return pending;
+  }
+
+  Future<Uint8List?> _loadReactionAvatarBytes(String url) async {
+    try {
+      final bytes = await downloadProtectedBytes(url);
+      if (bytes == null) _reactionAvatarBytesCache.remove(url);
+      return bytes;
+    } catch (error) {
+      _reactionAvatarBytesCache.remove(url);
+      debugPrint('Zenora reaction avatar download failed: $error');
+      return null;
     }
   }
 
