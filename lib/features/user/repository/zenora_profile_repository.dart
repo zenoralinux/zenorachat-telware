@@ -244,22 +244,53 @@ class ZenoraProfileRepository {
 
   Future<Map<String, dynamic>?> fetchPersonalChannel(int userId) async {
     if (userId <= 0) return null;
-    final response = await _api.dio.get(
-      'user_profile_channel.php',
-      queryParameters: <String, dynamic>{'user_id': userId},
-      options: Options(headers: const {'Cache-Control': 'no-cache'}),
-    );
-    final payload = _map(response.data);
-    if (payload['ok'] != true) {
-      throw ZenoraApiException(
-        _string(payload['error']).isEmpty
-            ? 'PERSONAL_CHANNEL_FETCH_FAILED'
-            : _string(payload['error']),
-        response.statusCode ?? 502,
+    try {
+      final response = await _api.dio.get(
+        'user_profile_channel.php',
+        queryParameters: <String, dynamic>{'user_id': userId},
+        options: Options(headers: const {'Cache-Control': 'no-cache'}),
       );
+      final payload = _map(response.data);
+      if (payload['ok'] != true) {
+        throw ZenoraApiException(
+          _string(payload['error']).isEmpty
+              ? 'PERSONAL_CHANNEL_FETCH_FAILED'
+              : _string(payload['error']),
+          response.statusCode ?? 502,
+        );
+      }
+
+      // PHP explicitly returns channel:null when no personal channel exists.
+      // A missing or malformed field is an API contract failure, not absence.
+      if (!payload.containsKey('channel')) {
+        throw ZenoraApiException(
+          'PERSONAL_CHANNEL_RESPONSE_INVALID',
+          response.statusCode ?? 502,
+        );
+      }
+      final rawChannel = payload['channel'];
+      if (rawChannel == null) return null;
+      if (rawChannel is! Map) {
+        throw ZenoraApiException(
+          'PERSONAL_CHANNEL_RESPONSE_INVALID',
+          response.statusCode ?? 502,
+        );
+      }
+      final channel = _map(rawChannel);
+      if (channel.isEmpty || _int(channel['id']) <= 0) {
+        throw ZenoraApiException(
+          'PERSONAL_CHANNEL_RESPONSE_INVALID',
+          response.statusCode ?? 502,
+        );
+      }
+      return channel;
+    } on DioException catch (error) {
+      debugPrint(
+        '[Zenora profile] personal channel API failed for user $userId '
+        '(HTTP ${error.response?.statusCode ?? 'unknown'}): ${error.message}',
+      );
+      rethrow;
     }
-    final channel = _map(payload['channel']);
-    return channel.isEmpty ? null : channel;
   }
 
   /// Lists only public channels owned by the authenticated Zenora user.
