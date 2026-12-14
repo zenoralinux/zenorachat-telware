@@ -186,7 +186,8 @@ jobs:
           grep -Fq 'profile_channel_update.php' lib/features/user/repository/zenora_profile_repository.dart
           grep -Fq 'user_profile_channel.php' lib/features/user/repository/zenora_profile_repository.dart
           grep -Fq '_buildPersonalChannelLatestPost' lib/features/user/view/screens/user_profile_screen.dart
-          grep -Fq '_buildPersonalChannelCard' lib/features/user/view/screens/user_profile_screen.dart
+          grep -Fq '_buildPersonalChannelInfoOption' lib/features/user/view/screens/user_profile_screen.dart
+          ! grep -Fq '_buildPersonalChannelCard' lib/features/user/view/screens/user_profile_screen.dart
           grep -Fq '_loadPersonalChannel' lib/features/user/view/screens/user_profile_screen.dart
           grep -Fq 'Future.wait<void>' lib/features/user/view/screens/user_profile_screen.dart
           grep -Fq 'publicUsernameOf' lib/features/user/repository/zenora_profile_repository.dart
