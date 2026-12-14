@@ -26,7 +26,6 @@ class ZenoraReactionPickerSheet extends StatefulWidget {
       useSafeArea: true,
       backgroundColor: Palette.secondary,
       showDragHandle: true,
-      dragHandleColor: Palette.accentText,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
