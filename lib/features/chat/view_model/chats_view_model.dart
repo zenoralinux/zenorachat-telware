@@ -145,7 +145,7 @@ class ChatsViewModel extends _$ChatsViewModel {
             final localPath = (oldContent.filePath ?? '').trim();
             if (localPath.isNotEmpty) nextItems.first['filePath'] = localPath;
           }
-          merged[index] = message.copyWith(
+          final mergedMessage = message.copyWith(
             localId: existing.localId.isNotEmpty ? existing.localId : message.localId,
             content: newContent.copyWith(
               filePath: (oldContent.filePath ?? '').trim().isNotEmpty
@@ -154,10 +154,12 @@ class ChatsViewModel extends _$ChatsViewModel {
               mediaItems: nextItems.isNotEmpty ? nextItems : newContent.mediaItems,
             ),
           );
+          merged[index] = mergedMessage.preserveReactionSnapshotFrom(existing);
         } else {
-          merged[index] = message.copyWith(
+          final mergedMessage = message.copyWith(
             localId: existing.localId.isNotEmpty ? existing.localId : message.localId,
           );
+          merged[index] = mergedMessage.preserveReactionSnapshotFrom(existing);
         }
       }
     }
@@ -495,7 +497,8 @@ class ChatsViewModel extends _$ChatsViewModel {
         (message.localId.isNotEmpty && candidate.localId == message.localId));
     if (messageIndex < 0) return;
     final updatedMessages = List<MessageModel>.from(chat.messages);
-    updatedMessages[messageIndex] = message;
+    updatedMessages[messageIndex] =
+        message.preserveReactionSnapshotFrom(chat.messages[messageIndex]);
     state = [
       ...state.sublist(0, chatIndex),
       chat.copyWith(messages: updatedMessages),
@@ -509,6 +512,7 @@ class ChatsViewModel extends _$ChatsViewModel {
     required String messageId,
     required List<MessageReaction> reactions,
     bool? reactionIdentitiesHidden,
+    bool reactionSnapshotAvailable = true,
   }) {
     final chatIndex = getChatIndex(chatId);
     if (chatIndex < 0 || messageId.isEmpty) return;
@@ -522,13 +526,15 @@ class ChatsViewModel extends _$ChatsViewModel {
     );
     final hidden = reactionIdentitiesHidden ?? current.reactionIdentitiesHidden;
     if (listEquals(current.reactions, normalized) &&
-        current.reactionIdentitiesHidden == hidden) {
+        current.reactionIdentitiesHidden == hidden &&
+        current.reactionSnapshotAvailable == reactionSnapshotAvailable) {
       return;
     }
     final updatedMessages = List<MessageModel>.from(chat.messages);
     updatedMessages[messageIndex] = current.copyWith(
       reactions: normalized,
       reactionIdentitiesHidden: hidden,
+      reactionSnapshotAvailable: reactionSnapshotAvailable,
     );
     state = [
       ...state.sublist(0, chatIndex),
