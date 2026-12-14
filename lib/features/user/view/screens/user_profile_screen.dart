@@ -124,6 +124,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
 
     UserModel? profile;
     Map<String, dynamic>? personalChannel;
+    var personalChannelLoaded = false;
     List<Map<String, dynamic>>? profilePhotos;
 
     // A failure in one profile surface must not prevent the others from loading.
@@ -164,6 +165,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
 
     try {
       personalChannel = await _profileRepository.fetchPersonalChannel(targetId);
+      personalChannelLoaded = true;
     } catch (error) {
       debugPrint('[Zenora profile] personal channel refresh failed: $error');
     }
@@ -186,9 +188,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     if (!mounted) return;
     setState(() {
       if (profile != null) _user = profile;
-      if (personalChannel != null || _personalChannel == null) {
-        _personalChannel = personalChannel;
-      }
+      if (personalChannelLoaded) _personalChannel = personalChannel;
       if (profilePhotos != null) {
         _profilePhotos = profilePhotos;
       }
@@ -303,7 +303,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
             photo: ZenoraApiClient.instance.avatarThumbnailUrl(
               channel['avatar_path'],
             ),
-            description: '',
+            description: (channel['bio'] ?? '').toString(),
             memberCount:
                 int.tryParse((channel['member_count'] ?? '').toString()) ?? 0,
             isVerified: channel['is_verified'] == true ||
