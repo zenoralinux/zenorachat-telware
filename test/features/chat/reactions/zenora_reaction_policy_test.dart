@@ -38,6 +38,36 @@ void main() {
       expect(policy.isCustom, isTrue);
     });
 
+    test('malformed allowlists fail closed for members but admins still bypass', () {
+      final malformedJson = ZenoraReactionPolicy.fromRoomProfile(
+        <String, dynamic>{
+          'is_member': 1,
+          'reaction_emoji_allowlist': 'not-json',
+        },
+        currentUserId: '5',
+      );
+      final malformedItems = ZenoraReactionPolicy.fromRoomProfile(
+        <String, dynamic>{
+          'is_member': 1,
+          'reaction_emoji_allowlist': <dynamic>['🔥', 42],
+        },
+        currentUserId: '5',
+      );
+      final roomAdmin = ZenoraReactionPolicy.fromRoomProfile(
+        <String, dynamic>{
+          'my_permissions': <String, dynamic>{'is_room_admin': 1},
+          'reaction_emoji_allowlist': 'not-json',
+        },
+        currentUserId: '5',
+      );
+
+      expect(malformedJson.canReact, isFalse);
+      expect(malformedJson.allows('👍'), isFalse);
+      expect(malformedItems.canReact, isFalse);
+      expect(roomAdmin.canReact, isTrue);
+      expect(roomAdmin.allows('👍'), isTrue);
+    });
+
     test('owner and site admin bypass the allowlist like Zenora Web', () {
       final owner = ZenoraReactionPolicy.fromRoomProfile(
         <String, dynamic>{
