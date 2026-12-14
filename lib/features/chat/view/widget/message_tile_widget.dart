@@ -336,18 +336,18 @@ class MessageTileWidget extends ConsumerWidget {
     if (avatars.isEmpty) return const SizedBox.shrink();
 
     return SizedBox(
-      width: 34,
-      height: 18,
+      width: 28,
+      height: 15,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           for (var index = 0; index < avatars.length; index++)
             PositionedDirectional(
-              start: index * 8.0,
+              start: index * 6.0,
               top: 0,
               child: Container(
-                width: 17,
-                height: 17,
+                width: 14,
+                height: 14,
                 padding: const EdgeInsets.all(1),
                 decoration: BoxDecoration(
                   color: Palette.secondary,
@@ -362,16 +362,16 @@ class MessageTileWidget extends ConsumerWidget {
                 child: ClipOval(
                   child: Image.network(
                     ZenoraApiClient.instance.resolvePublicUrl(avatars[index].url),
-                    width: 15,
-                    height: 15,
+                    width: 12,
+                    height: 12,
                     fit: BoxFit.cover,
-                    cacheWidth: 48,
+                    cacheWidth: 36,
                     filterQuality: FilterQuality.low,
                     errorBuilder: (_, __, ___) => const ColoredBox(
                       color: Palette.trinary,
                       child: Icon(
                         Icons.person,
-                        size: 10,
+                        size: 8,
                         color: Palette.accentText,
                       ),
                     ),
@@ -398,24 +398,24 @@ class MessageTileWidget extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsetsDirectional.only(
-        start: 5, end: 5, top: 3, bottom: 1,
+        start: 4, end: 4, top: 3, bottom: 3,
       ),
       child: AnimatedSize(
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOutCubic,
         alignment: AlignmentDirectional.topStart,
         child: Wrap(
-          spacing: 6,
-          runSpacing: 5,
+          spacing: 4,
+          runSpacing: 3,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             for (final reaction in orderedReactions)
               Material(
                 key: ValueKey<String>('reaction-${reaction.emoji}'),
                 color: Colors.transparent,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(13),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(13),
                   onTap: onReact == null ||
                           !reactionPolicy.canReact ||
                           !reactionPolicy.allows(reaction.emoji) ||
@@ -426,15 +426,15 @@ class MessageTileWidget extends ConsumerWidget {
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
                     curve: Curves.easeOutCubic,
-                    constraints: const BoxConstraints(minHeight: 30),
+                    constraints: const BoxConstraints(minHeight: 24),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 9, vertical: 4,
+                      horizontal: 7, vertical: 2,
                     ),
                     decoration: BoxDecoration(
                       color: reaction.reacted
                           ? const Color(0xFF2F80D1).withOpacity(0.19)
                           : Palette.secondary,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(13),
                       border: Border.all(
                         color: reaction.reacted
                             ? const Color(0xFF64A7F2)
@@ -447,9 +447,9 @@ class MessageTileWidget extends ConsumerWidget {
                       children: [
                         Text(
                           reaction.emoji,
-                          style: const TextStyle(fontSize: 17),
+                          style: const TextStyle(fontSize: 15),
                         ),
-                        const SizedBox(width: 5),
+                        const SizedBox(width: 3),
                         AnimatedSwitcher(
                           duration: const Duration(milliseconds: 180),
                           switchInCurve: Curves.easeOutBack,
@@ -469,7 +469,7 @@ class MessageTileWidget extends ConsumerWidget {
                               color: reaction.reacted
                                   ? const Color(0xFF64A7F2)
                                   : Palette.primaryText,
-                              fontSize: 12,
+                              fontSize: 11,
                               fontWeight: reaction.reacted
                                   ? FontWeight.w700
                                   : FontWeight.w500,
@@ -477,25 +477,12 @@ class MessageTileWidget extends ConsumerWidget {
                           ),
                         ),
                         if (!identitiesHidden && reaction.avatars.isNotEmpty) ...[
-                          const SizedBox(width: 5),
+                          const SizedBox(width: 3),
                           _buildReactionAvatarStack(reaction),
                         ],
                       ],
                     ),
                   ),
-                ),
-              ),
-            if (onReact != null && reactionPolicy.canReact)
-              IconButton(
-                tooltip: 'Add reaction',
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-                padding: EdgeInsets.zero,
-                onPressed: () => unawaited(_openReactionPicker(context)),
-                icon: const Icon(
-                  Icons.add_reaction_outlined,
-                  size: 18,
-                  color: Palette.accentText,
                 ),
               ),
           ],
