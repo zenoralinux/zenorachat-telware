@@ -128,7 +128,7 @@ class _ZenoraReactionSettingsSheetState
                       child: Text(
                         pickerMessage,
                         style: const TextStyle(
-                          color: Colors.orangeAccent,
+                          color: Palette.deactivated,
                           fontSize: 12,
                         ),
                       ),
@@ -372,7 +372,7 @@ class _ZenoraReactionSettingsSheetState
                         child: Text(
                           'Choose at least one emoji. An empty list means all emojis are allowed.',
                           style: TextStyle(
-                            color: Colors.orangeAccent,
+                            color: Palette.deactivated,
                             fontSize: 12,
                             height: 1.4,
                           ),
@@ -412,7 +412,7 @@ class _ZenoraReactionSettingsSheetState
                       child: Text(
                         _error!,
                         style: const TextStyle(
-                          color: Colors.redAccent,
+                          color: Palette.error,
                           fontSize: 12,
                         ),
                       ),
