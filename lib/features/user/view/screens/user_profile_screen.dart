@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -63,6 +65,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
   int _presenceRoomId = 0;
   List<Map<String, dynamic>> _profilePhotos = <Map<String, dynamic>>[];
   Map<String, dynamic>? _personalChannel;
+  Uint8List? _personalChannelAvatarBytes;
   bool _profileBusy = false;
   bool _privateUsernameVisible = false;
   bool _personalChannelLoading = false;
@@ -213,9 +216,20 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     }
     try {
       final channel = await _profileRepository.fetchPersonalChannel(targetId);
+      Uint8List? avatarBytes;
+      if (channel != null) {
+        try {
+          avatarBytes = await ZenoraApiClient.instance.downloadAvatarBytes(
+            channel['avatar_path'] ?? channel['avatar_url'] ?? channel['photo'],
+          );
+        } catch (error) {
+          debugPrint('[Zenora profile] personal channel avatar download failed: $error');
+        }
+      }
       if (!mounted) return;
       setState(() {
         _personalChannel = channel;
+        _personalChannelAvatarBytes = avatarBytes;
         _personalChannelLoadFailed = false;
         _personalChannelLoading = false;
       });
@@ -370,15 +384,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     required String channelMembers,
     required Map<String, dynamic>? latestPost,
   }) {
-    final rawAvatar = (channel['avatar_path'] ??
-            channel['avatar_url'] ??
-            channel['photo'] ??
-            '')
-        .toString()
-        .trim();
-    final avatarUrl = rawAvatar.isEmpty
-        ? ''
-        : _profileRepository.publicMediaUrl(rawAvatar);
+    final avatarBytes = _personalChannelAvatarBytes;
     final normalizedHandle =
         channelHandle.trim().replaceFirst(RegExp(r'^@'), '');
     final memberCount = int.tryParse(channelMembers.trim()) ?? 0;
@@ -390,23 +396,18 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     final resolvedName =
         channelName.trim().isEmpty ? 'Personal channel' : channelName.trim();
 
-    final avatar = avatarUrl.isEmpty
+    final avatar = avatarBytes == null
         ? CircleAvatar(
             radius: 24,
             backgroundColor: Palette.trinary,
             child: const Icon(Icons.campaign_outlined, size: 25),
           )
         : ClipOval(
-            child: Image.network(
-              avatarUrl,
+            child: Image.memory(
+              avatarBytes,
               width: 48,
               height: 48,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => CircleAvatar(
-                radius: 24,
-                backgroundColor: Palette.trinary,
-                child: const Icon(Icons.campaign_outlined, size: 25),
-              ),
             ),
           );
 
