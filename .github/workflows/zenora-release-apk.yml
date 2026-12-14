@@ -74,6 +74,7 @@ on:
       - fix/zenora-telware-reaction-sizing-allowlist-20261214
       - fix/zenora-telware-quick-reaction-capsule-dynamic-width-20261214
       - fix/zenora-telware-profile-personal-channel-info-20261215
+      - fix/zenora-profile-personal-channel-display-20261215
   workflow_dispatch:
 
 permissions:
