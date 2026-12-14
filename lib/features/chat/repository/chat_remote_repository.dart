@@ -840,9 +840,10 @@ class ChatRemoteRepository {
         final messageId = _asInt(row['id']);
         if (messageId <= 0) continue;
         if (_asBool(row['is_update_only'])) {
-          final identitiesHidden = _asBool(
-            row['reaction_identities_hidden'] ?? row['is_channel_group_mirror'],
-          );
+          final identitiesHidden = chatType == ChatType.channel ||
+              _asBool(
+                row['reaction_identities_hidden'] ?? row['is_channel_group_mirror'],
+              );
           final update = <String, dynamic>{
             ...row,
             'reaction_identities_hidden': identitiesHidden,
@@ -1067,13 +1068,15 @@ class ChatRemoteRepository {
           viewCount: _asInt(row['view_count']),
           reactions: _parseReactions(
             row['reactions'],
-            hideAvatars: _asBool(
-              row['reaction_identities_hidden'] ?? row['is_channel_group_mirror'],
-            ),
+            hideAvatars: chatType == ChatType.channel ||
+                _asBool(
+                  row['reaction_identities_hidden'] ?? row['is_channel_group_mirror'],
+                ),
           ),
-          reactionIdentitiesHidden: _asBool(
-            row['reaction_identities_hidden'] ?? row['is_channel_group_mirror'],
-          ),
+          reactionIdentitiesHidden: chatType == ChatType.channel ||
+              _asBool(
+                row['reaction_identities_hidden'] ?? row['is_channel_group_mirror'],
+              ),
           reactionSnapshotAvailable: row.containsKey('reactions'),
           editVersion: _asInt(row['edit_version']) > 0
               ? _asInt(row['edit_version'])
