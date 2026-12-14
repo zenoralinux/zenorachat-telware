@@ -79,7 +79,7 @@ class ZenoraReactionPolicy {
       enabled: enabled,
       allowedEmojis: List<String>.unmodifiable(_parseAllowlist(rawAllowlist)),
       canUseAnyEmoji: mayUseAny,
-      canReact: mayReact && !malformedAllowlist,
+      canReact: mayReact && (canManage || !malformedAllowlist),
     );
   }
 
@@ -94,7 +94,8 @@ class ZenoraReactionPolicy {
         return true;
       }
     }
-    return raw is! List;
+    if (raw is! List) return true;
+    return raw.any((item) => item is! String || item.trim().isEmpty);
   }
 
   static List<String> _parseAllowlist(dynamic raw) {
