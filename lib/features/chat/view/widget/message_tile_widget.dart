@@ -561,6 +561,8 @@ class MessageTileWidget extends ConsumerWidget {
             messageModel.messageContentType == MessageContentType.image ||
             messageModel.messageContentType == MessageContentType.video;
 
+    BuildContext? bubbleAnchorContext;
+
     return Align(
       alignment: messageAlignment,
       child: GestureDetector(
@@ -577,9 +579,12 @@ class MessageTileWidget extends ConsumerWidget {
         onTap: onTapOverride ?? (onPress == null
             ? () {
                 SystemChannels.textInput.invokeMethod('TextInput.hide');
-                final renderObject = context.findRenderObject();
-                final anchorRect = renderObject is RenderBox
-                    ? (renderObject.localToGlobal(Offset.zero) & renderObject.size)
+                final renderObject =
+                    bubbleAnchorContext?.findRenderObject();
+                final anchorRect = renderObject is RenderBox &&
+                        renderObject.hasSize
+                    ? (renderObject.localToGlobal(Offset.zero) &
+                        renderObject.size)
                     : null;
                 late OverlayEntry overlayEntry;
                 overlayEntry = OverlayEntry(
@@ -698,8 +703,18 @@ class MessageTileWidget extends ConsumerWidget {
             color: isSentByMe || noBackGround ? null : Palette.secondary,
             borderRadius: isVideoNote ? BorderRadius.zero : BorderRadius.circular(20),
           ),
-          child: Stack(
-            children: [
+          key: ValueKey<String>(
+            'message-bubble-$chatId-${messageModel.id ?? messageModel.localId}',
+          ),
+          child: Builder(
+            builder: (bubbleContext) {
+              bubbleAnchorContext = bubbleContext;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Stack(
+                    children: [
               if (isForwarded)
                 const Positioned(
                   top: 0,
@@ -800,10 +815,14 @@ class MessageTileWidget extends ConsumerWidget {
                   ),
                 ),
               ),
-            ],
+                    ],
+                  ),
+                  _buildReactionBar(context),
+                ],
+              );
+            },
           ),
             ),
-            _buildReactionBar(context),
           ],
         ),
       ),
