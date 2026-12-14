@@ -65,12 +65,16 @@ class ChatRemoteRepository {
   Future<List<MessageReaction>> toggleMessageReaction({
     required int messageId,
     required String emoji,
+    bool hideAvatars = false,
   }) async {
     final payload = await ZenoraApiClient.instance.toggleMessageReaction(
       messageId: messageId,
       emoji: emoji,
     );
-    return _parseReactions(payload['reactions']);
+    return _parseReactions(
+      payload['reactions'],
+      hideAvatars: hideAvatars,
+    );
   }
 
   Future<Map<String, dynamic>> fetchMessageReactionDetails({
