@@ -44,12 +44,13 @@ class ChatRemoteRepository {
       if (previous == null) {
         grouped[reaction.emoji] = reaction;
       } else {
+        final seenAvatarIds = <int>{};
         final avatars = <MessageReactionAvatar>[
           ...previous.avatars,
-          ...reaction.avatars.where(
-            (avatar) => !previous.avatars.any((old) => old.userId == avatar.userId),
-          ),
-        ].take(2).toList(growable: false);
+          ...reaction.avatars,
+        ].where((avatar) => seenAvatarIds.add(avatar.userId))
+            .take(3)
+            .toList(growable: false);
         grouped[reaction.emoji] = MessageReaction(
           emoji: reaction.emoji,
           count: previous.count + reaction.count,
@@ -58,9 +59,7 @@ class ChatRemoteRepository {
         );
       }
     }
-    final result = grouped.values.toList()
-      ..sort((a, b) => b.count.compareTo(a.count));
-    return List<MessageReaction>.unmodifiable(result);
+    return MessageReaction.sortedForDisplay(grouped.values);
   }
 
   Future<List<MessageReaction>> toggleMessageReaction({
