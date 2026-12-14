@@ -64,6 +64,9 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
   List<Map<String, dynamic>> _profilePhotos = <Map<String, dynamic>>[];
   Map<String, dynamic>? _personalChannel;
   bool _profileBusy = false;
+  bool _privateUsernameVisible = false;
+  bool _personalChannelLoading = false;
+  bool _personalChannelLoadFailed = false;
   int _activeProfileTabIndex = 0;
 
   @override
@@ -72,6 +75,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     final localUser = ref.read(userLocalRepositoryProvider).getUser()!;
     final targetUserId = widget.userId ?? widget.initialUser?.id;
     _isCurrentUser = targetUserId == null || targetUserId == localUser.id;
+    _privateUsernameVisible = _isCurrentUser;
     _tabController = TabController(length: _isCurrentUser ? 2 : 6, vsync: this);
     _tabController.addListener(_handleProfileTabChanged);
     _user = _isCurrentUser
@@ -120,21 +124,38 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
   Future<void> _loadProfileData() async {
     final targetId = _profileUserId();
     if (targetId <= 0) return;
-    if (mounted) setState(() => _profileBusy = true);
-    try {
-      // Resolve the private conversation before requesting the profile. The
-      // participant API is the authoritative, privacy-filtered presence source.
-      if (!_isCurrentUser && _roomId <= 0) {
+    if (mounted) {
+      setState(() {
+        _profileBusy = true;
+        _personalChannelLoadFailed = false;
+      });
+    }
+
+    // These profile resources are independent. A failed channel or photo
+    // request must never prevent the privacy-filtered profile itself loading.
+    final supplementalLoads = Future.wait<void>([
+      _loadPersonalChannel(targetId),
+      _loadProfilePhotos(targetId),
+    ]);
+
+    if (!_isCurrentUser && _roomId <= 0) {
+      try {
         _roomId = await _profileRepository.findPrivateRoomId(targetId);
+      } catch (error) {
+        debugPrint('[Zenora profile] private room lookup failed: $error');
       }
-      if (!_isCurrentUser && _presenceRoomId <= 0) {
-        _presenceRoomId = _roomId;
-      }
+    }
+    if (!_isCurrentUser && _presenceRoomId <= 0) {
+      _presenceRoomId = _roomId;
+    }
+
+    try {
       var profile = await _profileRepository.fetchUserProfile(
         userId: targetId,
         isCurrentUser: _isCurrentUser,
         roomId: _presenceRoomId,
       );
+
       // The public users list intentionally hides avatars from users who
       // blocked the viewer. Keep the avatar supplied by blocked_users_list.php
       // when this profile was opened from the Blocked Users screen.
@@ -150,26 +171,74 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
       if (profile != null && _roomId <= 0) {
         _resolvePrivateRoom(profile);
       }
-      final results = await Future.wait<dynamic>([
-        _profileRepository.fetchPersonalChannel(targetId),
-        _profileRepository.fetchProfilePhotos(targetId),
-      ]);
-      if (!mounted) return;
-      if (_isCurrentUser && profile != null) {
-        await ref.read(userLocalRepositoryProvider).setUser(profile);
-        ref.read(userProvider.notifier).update((_) => profile);
+
+      if (profile != null && mounted) {
+        setState(() {
+          _user = profile;
+          // For another user, username is accepted as private only after the
+          // server's privacy-filtered snapshot has been fetched successfully.
+          _privateUsernameVisible = true;
+        });
+        if (_isCurrentUser) {
+          try {
+            await ref.read(userLocalRepositoryProvider).setUser(profile);
+            ref.read(userProvider.notifier).update((_) => profile);
+          } catch (error) {
+            debugPrint('[Zenora profile] local profile cache update failed: $error');
+          }
+        }
+      } else if (!_isCurrentUser && mounted) {
+        setState(() => _privateUsernameVisible = false);
       }
+    } catch (error) {
+      if (!mounted) return;
+      if (!_isCurrentUser) {
+        setState(() => _privateUsernameVisible = false);
+      }
+      debugPrint('[Zenora profile] profile refresh failed: $error');
+    }
+
+    await supplementalLoads;
+    if (!mounted) return;
+    setState(() => _profileBusy = false);
+  }
+
+  Future<void> _loadPersonalChannel(int targetId) async {
+    if (targetId <= 0) return;
+    if (mounted) {
       setState(() {
-        if (profile != null) _user = profile;
-        _personalChannel = results[0] as Map<String, dynamic>?;
-        _profilePhotos = (results[1] as List<Map<String, dynamic>>?) ??
-            <Map<String, dynamic>>[];
-        _profileBusy = false;
+        _personalChannelLoading = true;
+        _personalChannelLoadFailed = false;
+      });
+    }
+    try {
+      final channel = await _profileRepository.fetchPersonalChannel(targetId);
+      if (!mounted) return;
+      setState(() {
+        _personalChannel = channel;
+        _personalChannelLoadFailed = false;
+        _personalChannelLoading = false;
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _profileBusy = false);
-      debugPrint('[Zenora profile] profile refresh failed: ' + error.toString());
+      setState(() {
+        _personalChannel = null;
+        _personalChannelLoadFailed = true;
+        _personalChannelLoading = false;
+      });
+      debugPrint('[Zenora profile] personal channel fetch failed for user $targetId: $error');
+    }
+  }
+
+  Future<void> _loadProfilePhotos(int targetId) async {
+    if (targetId <= 0) return;
+    try {
+      final photos = await _profileRepository.fetchProfilePhotos(targetId);
+      if (!mounted) return;
+      setState(() => _profilePhotos = photos);
+    } catch (error) {
+      // Keep the profile header and info visible when gallery access fails.
+      debugPrint('[Zenora profile] profile photos fetch failed for user $targetId: $error');
     }
   }
 
@@ -294,6 +363,113 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     if (mounted) await _loadProfileData();
   }
 
+  Widget _buildPersonalChannelCard({
+    required Map<String, dynamic> channel,
+    required String channelName,
+    required String channelHandle,
+    required String channelMembers,
+    required Map<String, dynamic>? latestPost,
+  }) {
+    final rawAvatar = (channel['avatar_path'] ??
+            channel['avatar_url'] ??
+            channel['photo'] ??
+            '')
+        .toString()
+        .trim();
+    final avatarUrl = rawAvatar.isEmpty
+        ? ''
+        : _profileRepository.publicMediaUrl(rawAvatar);
+    final normalizedHandle =
+        channelHandle.trim().replaceFirst(RegExp(r'^@'), '');
+    final memberCount = int.tryParse(channelMembers.trim()) ?? 0;
+    final subtitle = <String>[
+      if (normalizedHandle.isNotEmpty) '@$normalizedHandle',
+      if (memberCount > 0)
+        '$memberCount ${memberCount == 1 ? 'subscriber' : 'subscribers'}',
+    ].join(' · ');
+    final resolvedName =
+        channelName.trim().isEmpty ? 'Personal channel' : channelName.trim();
+
+    final avatar = avatarUrl.isEmpty
+        ? CircleAvatar(
+            radius: 24,
+            backgroundColor: Palette.trinary,
+            child: const Icon(Icons.campaign_outlined, size: 25),
+          )
+        : ClipOval(
+            child: Image.network(
+              avatarUrl,
+              width: 48,
+              height: 48,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => CircleAvatar(
+                radius: 24,
+                backgroundColor: Palette.trinary,
+                child: const Icon(Icons.campaign_outlined, size: 25),
+              ),
+            ),
+          );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      child: Material(
+        color: Palette.secondary,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: _openPersonalChannel,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+                child: Row(
+                  children: [
+                    SizedBox(width: 48, height: 48, child: avatar),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            resolvedName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (subtitle.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Palette.accentText,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(Icons.chevron_right_rounded,
+                        color: Palette.accentText),
+                  ],
+                ),
+              ),
+              Divider(height: 1, thickness: 1, color: Palette.trinary),
+              _buildPersonalChannelLatestPost(latestPost),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildPersonalChannelLatestPost(Map<String, dynamic>? latestPost) {
     final text = (latestPost?['text'] ?? '').toString().trim();
     final rawMedia = latestPost?['media_items'];
@@ -313,155 +489,160 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
             '${parsedDate.minute.toString().padLeft(2, '0')}';
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
-      child: Material(
-        color: Palette.secondary,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: _openPersonalChannel,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.campaign_outlined, size: 18),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'Latest post',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    if (dateLabel.isNotEmpty)
-                      Text(
-                        dateLabel,
-                        style: TextStyle(
-                          color: Palette.accentText,
-                          fontSize: 11,
-                        ),
-                      ),
-                  ],
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.message_outlined, size: 17),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Latest post',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                 ),
-                if (text.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    text,
-                    maxLines: 5,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 14),
+              ),
+              if (dateLabel.isNotEmpty)
+                Text(
+                  dateLabel,
+                  style: TextStyle(
+                    color: Palette.accentText,
+                    fontSize: 11,
                   ),
-                ],
-                if (mediaItems.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final spacing = 6.0;
-                      final tileWidth = mediaItems.length == 1
-                          ? constraints.maxWidth
-                          : (constraints.maxWidth - spacing) / 2;
-                      return Wrap(
-                        spacing: spacing,
-                        runSpacing: spacing,
-                        children: mediaItems.map((item) {
-                          final visualType =
-                              (item['visual_type'] ?? 'icon').toString();
-                          final rawUrl =
-                              (item['preview_url'] ?? item['file_url'] ?? '')
-                                  .toString();
-                          final url = _profileRepository.publicMediaUrl(rawUrl);
-                          final label =
-                              (item['label'] ?? item['name'] ?? 'Media')
-                                  .toString();
-                          Widget visual;
-                          if (visualType == 'image' && url.isNotEmpty) {
-                            visual = Image.network(
-                              url,
-                              width: tileWidth,
-                              height: 116,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Container(
-                                width: tileWidth,
-                                height: 116,
-                                color: Palette.trinary,
-                                alignment: Alignment.center,
-                                child: const Icon(Icons.broken_image_outlined),
-                              ),
-                            );
-                          } else {
-                            final kind = (item['kind'] ?? '').toString();
-                            final icon = kind == 'video' || kind == 'video_note'
-                                ? Icons.play_circle_outline
-                                : kind == 'voice'
-                                    ? Icons.mic_none
-                                    : kind == 'audio'
-                                        ? Icons.music_note
-                                        : kind == 'sticker'
-                                            ? Icons.emoji_emotions_outlined
-                                            : Icons.insert_drive_file_outlined;
-                            visual = Container(
-                              width: tileWidth,
-                              height: 76,
-                              color: Palette.trinary,
-                              alignment: Alignment.center,
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(icon, size: 25),
-                                  const SizedBox(height: 4),
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8),
-                                    child: Text(
-                                      label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 11),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }
-                          return ClipRRect(
-                            borderRadius: BorderRadius.circular(9),
-                            child: visual,
-                          );
-                        }).toList(),
-                      );
-                    },
-                  ),
-                  if ((latestPost?['media_count'] ?? mediaItems.length)
-                          .toString() !=
-                      mediaItems.length.toString())
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(
-                        '${latestPost?['media_count']} media items',
-                        style: TextStyle(
-                          color: Palette.accentText,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
-                ],
-                if (latestPost == null)
-                  Text(
-                    'No posts in this channel yet.',
-                    style: TextStyle(color: Palette.accentText, fontSize: 13),
-                  )
-                else if (text.isEmpty && mediaItems.isEmpty)
-                  Text(
-                    'Post content',
-                    style: TextStyle(color: Palette.accentText, fontSize: 13),
-                  ),
-              ],
-            ),
+                ),
+            ],
           ),
-        ),
+          if (text.isNotEmpty) ...[
+            const SizedBox(height: 9),
+            Text(
+              text,
+              maxLines: 5,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 14),
+            ),
+          ],
+          if (mediaItems.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final spacing = 6.0;
+                final tileWidth = mediaItems.length == 1
+                    ? constraints.maxWidth
+                    : (constraints.maxWidth - spacing) / 2;
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: mediaItems.map((item) {
+                    final visualType =
+                        (item['visual_type'] ?? 'icon').toString();
+                    final rawUrl =
+                        (item['preview_url'] ?? item['file_url'] ?? '')
+                            .toString();
+                    final url = _profileRepository.publicMediaUrl(rawUrl);
+                    final label =
+                        (item['label'] ?? item['name'] ?? 'Media').toString();
+                    Widget visual;
+                    if (visualType == 'image' && url.isNotEmpty) {
+                      visual = Image.network(
+                        url,
+                        width: tileWidth,
+                        height: 116,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(
+                          width: tileWidth,
+                          height: 116,
+                          color: Palette.trinary,
+                          alignment: Alignment.center,
+                          child: const Icon(Icons.broken_image_outlined),
+                        ),
+                      );
+                    } else {
+                      final kind = (item['kind'] ?? '').toString();
+                      final icon = kind == 'video' || kind == 'video_note'
+                          ? Icons.play_circle_outline
+                          : kind == 'voice'
+                              ? Icons.mic_none
+                              : kind == 'audio'
+                                  ? Icons.music_note
+                                  : kind == 'sticker'
+                                      ? Icons.emoji_emotions_outlined
+                                      : Icons.insert_drive_file_outlined;
+                      visual = Container(
+                        width: tileWidth,
+                        height: 76,
+                        color: Palette.trinary,
+                        alignment: Alignment.center,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(icon, size: 25),
+                            const SizedBox(height: 4),
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
+                              child: Text(
+                                label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+                    return ClipRRect(
+                      borderRadius: BorderRadius.circular(9),
+                      child: visual,
+                    );
+                  }).toList(),
+                );
+              },
+            ),
+            if ((latestPost?['media_count'] ?? mediaItems.length).toString() !=
+                mediaItems.length.toString())
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  '${latestPost?['media_count']} media items',
+                  style: TextStyle(
+                    color: Palette.accentText,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+          ],
+          if (latestPost == null)
+            Text(
+              'No posts in this channel yet.',
+              style: TextStyle(color: Palette.accentText, fontSize: 13),
+            )
+          else if (text.isEmpty && mediaItems.isEmpty)
+            Text(
+              'Post content',
+              style: TextStyle(color: Palette.accentText, fontSize: 13),
+            ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildPersonalChannelLoadError() {
+    return SettingsSection(
+      title: 'Personal channel',
+      settingsOptions: const [],
+      actions: [
+        SettingsOptionWidget(
+          icon: Icons.refresh_rounded,
+          text: 'Could not load personal channel',
+          subtext: 'Tap to try again',
+          showDivider: false,
+          onTap: _personalChannelLoading
+              ? null
+              : () => _loadPersonalChannel(_profileUserId()),
+        ),
+      ],
     );
   }
 
@@ -586,7 +767,12 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
 
     final displayName = _displayName();
     final phone = user.phone.trim();
-    final username = user.username.trim();
+    final publicUsername = ZenoraProfileRepository.publicUsernameOf(user);
+    final privateUsername = ZenoraProfileRepository.privateUsernameOf(
+      user,
+      isCurrentUser: _isCurrentUser,
+      privacySnapshotLoaded: _privateUsernameVisible,
+    );
     final bio = user.bio.trim();
     final channelName = (_personalChannel?['name'] ?? '').toString();
     final channelHandle = (_personalChannel?['chat_id'] ?? '').toString();
@@ -678,48 +864,44 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                             text: phone,
                             icon: null,
                             subtext: 'Mobile',
-                            showDivider: bio.isNotEmpty || username.isNotEmpty,
+                            showDivider: bio.isNotEmpty ||
+                                publicUsername.isNotEmpty ||
+                                privateUsername.isNotEmpty,
                           ),
                         if (bio.isNotEmpty)
                           SettingsOptionWidget(
                             icon: null,
                             text: bio,
                             subtext: 'Bio',
-                            showDivider: username.isNotEmpty,
+                            showDivider: publicUsername.isNotEmpty ||
+                                privateUsername.isNotEmpty,
                           ),
-                        if (username.isNotEmpty)
+                        if (publicUsername.isNotEmpty)
                           SettingsOptionWidget(
                             icon: null,
-                            text: '@' + username,
+                            text: '@$publicUsername',
                             subtext: 'Username',
+                            showDivider: privateUsername.isNotEmpty,
+                          ),
+                        if (privateUsername.isNotEmpty)
+                          SettingsOptionWidget(
+                            icon: null,
+                            text: '@$privateUsername',
+                            subtext: 'Private Username',
                             showDivider: false,
                           ),
                       ],
                     ),
                     if (_personalChannel != null)
-                      SettingsSection(
-                        title: 'Personal channel',
-                        settingsOptions: const [],
-                        actions: [
-                          SettingsOptionWidget(
-                            icon: Icons.campaign_outlined,
-                            text: channelName.isEmpty
-                                ? 'Personal channel'
-                                : channelName,
-                            subtext: [
-                              if (channelHandle.isNotEmpty) '@' + channelHandle,
-                              if (channelMembers.isNotEmpty)
-                                channelMembers + ' members',
-                            ].join(' · '),
-                            trailingIcon: Icons.chevron_right_rounded,
-                            trailingIconAction: _openPersonalChannel,
-                            onTap: _openPersonalChannel,
-                            showDivider: false,
-                          ),
-                        ],
-                      ),
-                    if (_personalChannel != null)
-                      _buildPersonalChannelLatestPost(latestPost),
+                      _buildPersonalChannelCard(
+                        channel: _personalChannel!,
+                        channelName: channelName,
+                        channelHandle: channelHandle,
+                        channelMembers: channelMembers,
+                        latestPost: latestPost,
+                      )
+                    else if (_personalChannelLoadFailed)
+                      _buildPersonalChannelLoadError(),
                     if (_profileBusy)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 8),
