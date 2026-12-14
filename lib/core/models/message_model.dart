@@ -229,6 +229,15 @@ class MessageModel {
   /// This marker is transient too; a cold start obtains a fresh snapshot.
   final bool reactionSnapshotAvailable;
 
+  /// Sender identity returned with Zenora global-search message rows.
+  /// These fields are transient: they are not added to Hive or message JSON,
+  /// and are used only to render search previews without a second profile call.
+  final String? searchSenderDisplayName;
+  final String? searchSenderUsername;
+  final String? searchSenderAvatarUrl;
+  final String? searchSenderType;
+  final String? searchSenderRoomId;
+
 //<editor-fold desc="Data Methods">
   MessageModel({
     this.autoDeleteTimestamp,
@@ -256,6 +265,11 @@ class MessageModel {
     this.reactions = const <MessageReaction>[],
     this.reactionIdentitiesHidden = false,
     this.reactionSnapshotAvailable = false,
+    this.searchSenderDisplayName,
+    this.searchSenderUsername,
+    this.searchSenderAvatarUrl,
+    this.searchSenderType,
+    this.searchSenderRoomId,
     List<String>? threadMessages,
   }) : threadMessages = threadMessages ?? [];
 
@@ -301,6 +315,11 @@ class MessageModel {
         other.viewCount == viewCount &&
         other.reactionIdentitiesHidden == reactionIdentitiesHidden &&
         other.reactionSnapshotAvailable == reactionSnapshotAvailable &&
+        other.searchSenderDisplayName == searchSenderDisplayName &&
+        other.searchSenderUsername == searchSenderUsername &&
+        other.searchSenderAvatarUrl == searchSenderAvatarUrl &&
+        other.searchSenderType == searchSenderType &&
+        other.searchSenderRoomId == searchSenderRoomId &&
         listEquals(other.reactions, reactions);
   }
 
@@ -330,7 +349,12 @@ class MessageModel {
         viewCount.hashCode ^
         Object.hashAll(reactions) ^
         reactionIdentitiesHidden.hashCode ^
-        reactionSnapshotAvailable.hashCode;
+        reactionSnapshotAvailable.hashCode ^
+        searchSenderDisplayName.hashCode ^
+        searchSenderUsername.hashCode ^
+        searchSenderAvatarUrl.hashCode ^
+        searchSenderType.hashCode ^
+        searchSenderRoomId.hashCode;
   }
 
   @override
@@ -384,6 +408,11 @@ class MessageModel {
     List<MessageReaction>? reactions,
     bool? reactionIdentitiesHidden,
     bool? reactionSnapshotAvailable,
+    String? searchSenderDisplayName,
+    String? searchSenderUsername,
+    String? searchSenderAvatarUrl,
+    String? searchSenderType,
+    String? searchSenderRoomId,
     bool clearEditOperation = false,
   }) {
     return MessageModel(
@@ -419,6 +448,14 @@ class MessageModel {
           reactionIdentitiesHidden ?? this.reactionIdentitiesHidden,
       reactionSnapshotAvailable:
           reactionSnapshotAvailable ?? this.reactionSnapshotAvailable,
+      searchSenderDisplayName:
+          searchSenderDisplayName ?? this.searchSenderDisplayName,
+      searchSenderUsername:
+          searchSenderUsername ?? this.searchSenderUsername,
+      searchSenderAvatarUrl:
+          searchSenderAvatarUrl ?? this.searchSenderAvatarUrl,
+      searchSenderType: searchSenderType ?? this.searchSenderType,
+      searchSenderRoomId: searchSenderRoomId ?? this.searchSenderRoomId,
     );
   }
 
