@@ -78,7 +78,7 @@ void main() {
 
       expect(
         ordered.map((reaction) => reaction.emoji),
-        <String>['❤️', '👍', '😂', '🔥'],
+        <String>['❤️', '👍', '🔥', '😂'],
       );
       expect(ordered[1].reacted, isTrue);
     });
