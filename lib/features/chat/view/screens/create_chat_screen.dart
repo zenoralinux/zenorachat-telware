@@ -532,6 +532,26 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     );
   }
 
+  String _searchSenderLabel(MessageModel message) {
+    final displayName = message.searchSenderDisplayName?.trim() ?? '';
+    if (displayName.isNotEmpty) return displayName;
+
+    final username = message.searchSenderUsername?.trim() ?? '';
+    if (username.isNotEmpty) return username;
+
+    final cachedUser = ref
+        .read(chatsViewModelProvider.notifier)
+        .getOtherUsers()[message.senderId];
+    if (cachedUser != null) {
+      final cachedName = cachedUser.screenFirstName.trim().isNotEmpty
+          ? cachedUser.screenFirstName.trim()
+          : cachedUser.username.trim();
+      if (cachedName.isNotEmpty) return cachedName;
+    }
+
+    return 'Unknown sender';
+  }
+
   List<Widget> _generateChatsList(
     List<ChatModel> chats,
     int startIndex, {
@@ -582,6 +602,10 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
           displayMessage: message,
           sentByUser: message.senderId == ref.read(userProvider)!.id,
           senderID: message.senderId,
+          // Message hits carry sender identity in search.php. Room-only rows
+          // keep the normal sender lookup; message hits render immediately.
+          senderNameOverride:
+              matchedMessage == null ? null : _searchSenderLabel(message),
           openMessageId: openMessageId,
           onChatSelectedWithMessage: openMessageId == null
               ? null
