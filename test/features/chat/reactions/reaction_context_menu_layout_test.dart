@@ -16,6 +16,8 @@ void main() {
   }) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -44,12 +46,6 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
-
-  tearDown(() {
-    // Restore the test view so later widget tests do not inherit our geometry.
-    TestWidgetsFlutterBinding.ensureInitialized().view.resetPhysicalSize();
-    TestWidgetsFlutterBinding.ensureInitialized().view.resetDevicePixelRatio();
-  });
 
   testWidgets('reaction capsule is always above the action menu', (tester) async {
     String? selectedEmoji;
