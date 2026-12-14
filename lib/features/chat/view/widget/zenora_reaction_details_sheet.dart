@@ -263,11 +263,25 @@ class _ZenoraReactionDetailsSheetState
               : null,
           leading: CircleAvatar(
             backgroundColor: Palette.trinary,
-            backgroundImage:
-                avatarUrl.isEmpty ? null : NetworkImage(avatarUrl),
-            child: avatarUrl.isEmpty
-                ? Text(name.isEmpty ? '?' : name.characters.first)
-                : null,
+            child: ClipOval(
+              child: avatarUrl.isEmpty
+                  ? Center(
+                      child: Text(name.isEmpty ? '?' : name.characters.first),
+                    )
+                  : Image.network(
+                      avatarUrl,
+                      width: 40,
+                      height: 40,
+                      fit: BoxFit.cover,
+                      cacheWidth: 120,
+                      errorBuilder: (_, __, ___) => Center(
+                        child: Text(
+                          name.isEmpty ? '?' : name.characters.first,
+                          style: const TextStyle(color: Palette.primaryText),
+                        ),
+                      ),
+                    ),
+            ),
           ),
           title: Text(
             name,
