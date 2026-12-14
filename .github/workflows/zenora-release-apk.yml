@@ -68,6 +68,7 @@ on:
       - fix/zenora-telware-reactions-policy-lifecycle-20261214
       - feat/zenora-telware-telegram-reactions-stage1-2-20261214
       - feat/zenora-telware-reactions-visual-polish-stage3-20261214
+      - feat/zenora-telware-reactions-live-sync-stage4-20261214
   workflow_dispatch:
 
 permissions:
@@ -448,8 +449,17 @@ jobs:
           grep -Fq 'AnimatedSwitcher' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'hasLength(3)' test/features/chat/reactions/message_reaction_model_test.dart
           grep -Fq 'equal-count reactions use deterministic order' test/features/chat/reactions/message_reaction_model_test.dart
-          grep -Fq 'Zenora Web reaction policy' test/features/chat/reactions/zenora_reaction_policy_test.dart
-          echo "Zenora Telegram-style reaction visual polish stage 3 verified."
+          grep -Fq 'partial message replacements preserve the last reaction snapshot' test/features/chat/reactions/message_reaction_model_test.dart
+          grep -Fq 'reaction_snapshot_available' lib/features/chat/repository/chat_remote_repository.dart
+          grep -Fq 'preserveReactionSnapshotFrom' lib/core/models/message_model.dart
+          grep -Fq '_applyRemoteMessageUpdates' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'reaction_context_menu_layout_test.dart' .github/workflows/flutter-test.yml
+          grep -Fq 'RefreshIndicator' lib/features/chat/view/widget/zenora_reaction_details_sheet.dart
+          grep -Fq '_onScroll' lib/features/chat/view/widget/zenora_reaction_details_sheet.dart
+          grep -Fq 'Clipboard.setData' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'showCopy' lib/features/chat/view/widget/floating_menu_overlay.dart
+          grep -Fq 'malformed allowlists fail closed' test/features/chat/reactions/zenora_reaction_policy_test.dart
+          echo "Zenora Telegram-style reaction stages 1-4 verified."
 
       - name: Build release APK
         id: apk
@@ -533,4 +543,4 @@ jobs:
             "$APK_PATH" "$APK_PATH.sha256" \
             --target "$RELEASE_TARGET" \
             --title "ZenoraChat Telware Android v${APP_VERSION} (build ${BUILD_NUMBER})" \
-            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.29.3\n- Build: ${BUILD_NUMBER}\n- Room management: delegated Change Group/Channel Info rights are wired to the Zenora API.\n- Backend prerequisite: deploy Web branch fix/zenora-admin-change-info-permission-20261213 at /telegram for join requests, linked discussion groups and room deletion.\n- Stage 3: pending membership requests are managed inside the existing Invite Links screen.\n- Stage 4: channel discussion-group links and typed-confirmation room deletion are available in the existing management screen.\n- Reactions: Telegram-like message/channel-post reaction chips, quick reactions, emoji picker, details/privacy, deterministic reaction ordering, animated counters and up to three privacy-safe avatars use existing Zenora Web APIs.\n- Artifact: Android arm64-v8a release APK\n- SHA-256 checksum is attached."
+            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.29.3\n- Build: ${BUILD_NUMBER}\n- Room management: delegated Change Group/Channel Info rights are wired to the Zenora API.\n- Backend prerequisite: deploy Web branch fix/zenora-admin-change-info-permission-20261213 at /telegram for join requests, linked discussion groups and room deletion.\n- Stage 3: pending membership requests are managed inside the existing Invite Links screen.\n- Stage 4: channel discussion-group links and typed-confirmation room deletion are available in the existing management screen.\n- Reactions: Telegram-like message/channel-post reaction chips, quick reactions, emoji picker, details/privacy, stable ordering, animated counters, up to three privacy-safe avatars, cursor auto-pagination, pull-to-refresh, and lossless update-only polling sync use existing Zenora Web APIs.\n- Reaction state stays transient and outside the legacy Hive schema; omitted polling fields preserve the last snapshot, while an explicit empty snapshot clears it.\n- Artifact: Android arm64-v8a release APK\n- SHA-256 checksum is attached."
