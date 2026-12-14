@@ -583,7 +583,10 @@ class MessageTileWidget extends ConsumerWidget {
                     : null;
                 late OverlayEntry overlayEntry;
                 overlayEntry = OverlayEntry(
-                  builder: (context) => FloatingMenuOverlay(
+                  // Keep the parent route context for sheet and navigation
+                  // actions; the overlay builder context is disposed together
+                  // with this entry when an action is selected.
+                  builder: (_) => FloatingMenuOverlay(
                     anchorRect: anchorRect,
                     isSentByMe:
                         messageModel.senderId == ref.read(userProvider)!.id,
