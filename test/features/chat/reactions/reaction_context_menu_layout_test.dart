@@ -12,6 +12,7 @@ void main() {
     required Rect anchorRect,
     required ValueChanged<String> onQuickReact,
     bool showCopy = true,
+    VoidCallback? onDismiss,
   }) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
@@ -29,7 +30,7 @@ void main() {
               quickReactions: const <String>['👍', '❤️', '🔥'],
               onQuickReact: onQuickReact,
               onMoreReactions: () {},
-              onDismiss: () {},
+              onDismiss: onDismiss ?? () {},
               onReply: () {},
               onCopy: () {},
               onForward: () {},
@@ -44,8 +45,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('quick reactions and action menu stay visually separate below a message',
-      (tester) async {
+  tearDown(() {
+    // Restore the test view so later widget tests do not inherit our geometry.
+    TestWidgetsFlutterBinding.ensureInitialized().view.resetPhysicalSize();
+    TestWidgetsFlutterBinding.ensureInitialized().view.resetDevicePixelRatio();
+  });
+
+  testWidgets('reaction capsule is always above the action menu', (tester) async {
     String? selectedEmoji;
     await pumpMenu(
       tester,
@@ -63,21 +69,42 @@ void main() {
     expect(quickRect.bottom, lessThan(actionRect.top));
 
     await tester.tap(quickEmoji);
+    await tester.pumpAndSettle();
     expect(selectedEmoji, '❤️');
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('action menu moves above the quick capsule near the bottom edge',
+  testWidgets('near the bottom the complete pair moves above the message',
       (tester) async {
+    const messageRect = Rect.fromLTWH(120, 670, 140, 56);
     await pumpMenu(
       tester,
-      anchorRect: const Rect.fromLTWH(120, 670, 140, 56),
+      anchorRect: messageRect,
       onQuickReact: (_) {},
     );
 
     final quickRect = tester.getRect(find.text('👍'));
     final actionRect = tester.getRect(find.text('Reply'));
-    expect(actionRect.bottom, lessThan(quickRect.top));
+    final menuRect = tester.getRect(find.text('Delete'));
+
+    expect(quickRect.bottom, lessThan(actionRect.top));
+    expect(menuRect.bottom, lessThan(messageRect.top));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('near the top the complete pair moves below the message',
+      (tester) async {
+    const messageRect = Rect.fromLTWH(120, 18, 140, 56);
+    await pumpMenu(
+      tester,
+      anchorRect: messageRect,
+      onQuickReact: (_) {},
+    );
+
+    final quickRect = tester.getRect(find.text('👍'));
+    final actionRect = tester.getRect(find.text('Reply'));
+    expect(quickRect.top, greaterThanOrEqualTo(messageRect.bottom));
+    expect(quickRect.bottom, lessThan(actionRect.top));
     expect(tester.takeException(), isNull);
   });
 
@@ -92,6 +119,22 @@ void main() {
 
     expect(find.text('Copy'), findsNothing);
     expect(find.text('Reply'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('tapping outside closes through the overlay reverse animation',
+      (tester) async {
+    var dismissed = false;
+    await pumpMenu(
+      tester,
+      anchorRect: const Rect.fromLTWH(120, 360, 140, 56),
+      onQuickReact: (_) {},
+      onDismiss: () => dismissed = true,
+    );
+
+    await tester.tapAt(const Offset(4, 780));
+    await tester.pumpAndSettle();
+    expect(dismissed, isTrue);
     expect(tester.takeException(), isNull);
   });
 }
