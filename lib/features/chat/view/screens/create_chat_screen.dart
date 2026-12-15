@@ -75,7 +75,9 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
   void initState() {
     super.initState();
     isAdmin = ref.read(userProvider)!.isAdmin;
-    _recentStore = LocalSearchRecentsStore.tryCreate();
+    _recentStore = LocalSearchRecentsStore.tryCreate(
+      scopeId: ref.read(userProvider)?.id ?? '',
+    );
     _recentSearches = _recentStore?.read() ?? const <SearchRecentEntry>[];
     // Search has the same six tabs for every account role. People are shown
     // inside Chats results so selecting one can start a direct conversation.
