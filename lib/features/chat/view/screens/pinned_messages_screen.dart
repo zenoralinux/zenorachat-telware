@@ -320,22 +320,22 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
-                                  const Text(
+                                   Text(
                                     'No messages here yet...',
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.bold,
-                                      color: Palette.primaryText,
+                                      color: Palette.accentText,
                                     ),
                                     textAlign: TextAlign.center,
                                   ),
                                   const SizedBox(height: 10),
-                                  const Text(
+                                   Text(
                                     'Send a message or tap the greeting below.',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       fontSize: 14,
-                                      color: Palette.primaryText,
+                                      color: Palette.accentText,
                                     ),
                                   ),
                                   const SizedBox(height: 20),
@@ -473,12 +473,12 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                 child: Container(
                     width: double.infinity,
                     color: Palette.secondary,
-                    child: const Center(
+                    child:  Center(
                       child: Padding(
                         padding: EdgeInsets.symmetric(vertical: 10),
                         child: Text(
                           'UNPIN ALL MESSAGES',
-                          style: TextStyle(color: Palette.primary),
+                          style: TextStyle(color: Palette.accent),
                         ),
                       ),
                     )),
