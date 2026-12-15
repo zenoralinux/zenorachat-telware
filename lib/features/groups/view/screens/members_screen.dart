@@ -449,6 +449,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
         leading: ProfileAvatarWidget(
           text: name,
           imagePath: (member['avatar_path'] ?? '').toString(),
+          avatarIdentity: (member['id'] ?? '').toString(),
           authenticatedImage: true,
           imageWidth: 48,
           imageHeight: 48,
