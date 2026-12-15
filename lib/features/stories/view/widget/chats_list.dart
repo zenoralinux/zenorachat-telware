@@ -73,7 +73,6 @@ class ChatsList extends ConsumerWidget {
               final row = _buildChatRow(chat, currentUserId, isSelected, index);
               if (!PinnedChatOrder.canStartPinnedChatDrag(
                 isSelectionMode: isSelectionMode,
-                isSelected: isSelected,
                 isSaving: isSavingPinnedChatOrder,
               )) return row;
               return ReorderableDelayedDragStartListener(
@@ -130,8 +129,8 @@ class ChatsList extends ConsumerWidget {
     ChatModel chat,
     String userId,
     bool isSelected,
-    int index, {
-  }) {
+    int index,
+  ) {
     ChatKeys.resetChatTilePrefixSubvalue();
     final listKey = ValueKey<String>('chat-row-${chat.id ?? 'unknown'}');
     final tileKey = ValueKey<String>('${ChatKeys.chatTilePrefix.value}$index');
