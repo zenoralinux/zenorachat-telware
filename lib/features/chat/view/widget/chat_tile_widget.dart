@@ -39,6 +39,7 @@ class ChatTileWidget extends ConsumerStatefulWidget {
     this.isSelectionMode = false,
     this.isSelected = false,
     this.onChatLongPressed,
+    this.isPinReorderMode = false,
   });
 
   final ChatModel chatModel;
@@ -56,6 +57,7 @@ class ChatTileWidget extends ConsumerStatefulWidget {
   final bool isSelectionMode;
   final bool isSelected;
   final ValueChanged<ChatModel>? onChatLongPressed;
+  final bool isPinReorderMode;
 
   final List<MapEntry<int, int>> highlights;
   final List<MapEntry<int, int>> titleHighlights;
@@ -337,7 +339,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
     }
 
     return InkWell(
-      onTap: () {
+      onTap: widget.isPinReorderMode ? null : () {
         if (widget.isSelectionMode) {
           widget.onChatSelected(chatModel);
           return;
@@ -379,7 +381,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
         }
         context.push(Routes.chatScreen, extra: chatModel);
       },
-      onLongPress: () {
+      onLongPress: widget.isPinReorderMode ? null : () {
         if (widget.onChatLongPressed != null) {
           widget.onChatLongPressed!(chatModel);
           return;
@@ -536,6 +538,18 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                                   highlights: widget.titleHighlights,
                                 ),
                               ),
+                              if (chatModel.isVerified)
+                                const Padding(
+                                  padding: EdgeInsetsDirectional.only(start: 4),
+                                  child: Tooltip(
+                                    message: 'حساب تأییدشده',
+                                    child: Icon(
+                                      Icons.verified_rounded,
+                                      size: 16,
+                                      color: Color(0xFF3390EC),
+                                    ),
+                                  ),
+                                ),
                               if (isMuted)
                                 Padding(
                                   padding: const EdgeInsets.only(right: 2.0),
@@ -556,6 +570,18 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                                     getMessageStateIcon(displayMessage),
                                     size: 16,
                                     color: Palette.accent,
+                                  ),
+                                ),
+                              if (chatModel.isPinned)
+                                const Padding(
+                                  padding: EdgeInsetsDirectional.only(end: 5),
+                                  child: Tooltip(
+                                    message: 'گفتگوی سنجاق‌شده',
+                                    child: Icon(
+                                      Icons.push_pin_rounded,
+                                      size: 13,
+                                      color: Palette.accentText,
+                                    ),
                                   ),
                                 ),
                               Text(
