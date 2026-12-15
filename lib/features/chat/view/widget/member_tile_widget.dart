@@ -12,6 +12,7 @@ class MemberTileWidget extends StatelessWidget {
   final bool showDivider;
   final bool showSelected;
   final bool isOnline;
+  final String? avatarIdentity;
 
   const MemberTileWidget({
     super.key,
@@ -23,6 +24,7 @@ class MemberTileWidget extends StatelessWidget {
     this.showDivider = true,
     this.showSelected = false,
     this.isOnline = false,
+    this.avatarIdentity,
   });
 
   @override
@@ -43,6 +45,7 @@ class MemberTileWidget extends StatelessWidget {
                   text: text,
                   imagePath: imagePath,
                   authenticatedImage: true,
+                  avatarIdentity: avatarIdentity,
                 ),
                 if (isOnline)
                   Positioned(
