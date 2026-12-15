@@ -49,13 +49,13 @@ class AppDrawer extends ConsumerWidget {
                 backgroundImage:
                     userImageBytes != null ? MemoryImage(userImageBytes) : null,
                 backgroundColor:
-                    userImageBytes == null ? Palette.primary : null,
+                    userImageBytes == null ? Palette.accent : null,
                 child: userImageBytes == null
                     ? Text(
                         getInitials('${user!.screenFirstName} ${user.screenLastName}'),
-                        style: const TextStyle(
+                        style:  TextStyle(
                           fontWeight: FontWeight.w500,
-                          color: Palette.primaryText,
+                          color: Palette.accentText,
                         ),
                       )
                     : null,
@@ -64,8 +64,8 @@ class AppDrawer extends ConsumerWidget {
               // todo: take real user name and number
               Text(
                 '${user!.screenFirstName} ${user.screenLastName}',
-                style: const TextStyle(
-                    color: Palette.primaryText, fontWeight: FontWeight.bold),
+                style:  TextStyle(
+                    color: Palette.accentText, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 2),
               Text(
@@ -122,8 +122,8 @@ class AppDrawer extends ConsumerWidget {
           const SizedBox(width: 10),
           Text(
             title,
-            style: const TextStyle(
-                color: Palette.primaryText, fontWeight: FontWeight.bold),
+            style:  TextStyle(
+                color: Palette.accentText, fontWeight: FontWeight.bold),
           ),
         ],
       ),
