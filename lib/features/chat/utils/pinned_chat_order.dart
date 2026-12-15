@@ -2,6 +2,15 @@
 class PinnedChatOrder {
   const PinnedChatOrder._();
 
+  /// Only a selected pinned chat can start a reorder gesture while the bulk
+  /// selection toolbar is active. Saving temporarily locks the gesture.
+  static bool canStartPinnedChatDrag({
+    required bool isSelectionMode,
+    required bool isSelected,
+    required bool isSaving,
+  }) =>
+      isSelectionMode && isSelected && !isSaving;
+
   /// Applies the index semantics used by Flutter's SliverReorderableList.
   static List<T> reorder<T>(
     Iterable<T> items,
