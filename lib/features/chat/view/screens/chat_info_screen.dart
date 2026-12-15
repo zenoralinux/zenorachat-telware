@@ -4,6 +4,7 @@ import 'package:flutter_cupertino_datetime_picker/flutter_cupertino_datetime_pic
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
+import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
@@ -50,6 +51,20 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
   bool _canViewRecentActions = false;
   bool _isOpeningRoomEditor = false;
   Map<String, dynamic> _roomProfile = <String, dynamic>{};
+
+  String _chatProfileAvatarIdentity() {
+    if (chat.type == ChatType.private && !chat.isSavedMessages) {
+      final currentUserId = ref.read(userProvider)?.id?.trim() ?? '';
+      return chat.userIds
+          .map((id) => id.trim())
+          .firstWhere(
+            (id) => id.isNotEmpty && id != currentUserId,
+            orElse: () => '',
+          );
+    }
+    final roomId = chat.id?.trim() ?? '';
+    return roomId.isEmpty ? '' : '${chat.type.type}:$roomId';
+  }
 
   bool get _canOpenRoomManagement =>
       _canEditRoomInfo ||
@@ -597,6 +612,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                     photoBytes: chat.photoBytes,
                     displayName: chat.title,
                     substring: '$roomMemberCount members',
+                    avatarIdentity: _chatProfileAvatarIdentity(),
                   ),
                   centerTitle: true,
                   background: Container(
