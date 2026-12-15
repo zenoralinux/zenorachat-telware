@@ -69,6 +69,11 @@ void main() {
   testWidgets(
     'global search renders fixed-label message kinds and keeps tab scrollables independent',
     (tester) async {
+      tester.view.physicalSize = const Size(800, 420);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final container = ProviderContainer(
         overrides: [
           userProvider.overrideWith((ref) => _testUser()),
@@ -144,7 +149,10 @@ void main() {
       // together in TabBarView's neighbouring-page cache.
       await tester.tap(find.text('Channels').first);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+      // Inspect the transition frame: both populated pages are mounted while
+      // the horizontal tab animation is in progress, before the tab-change
+      // debounce can issue another API search.
+      await tester.pump(const Duration(milliseconds: 150));
       expect(tester.takeException(), isNull);
 
       final scrollViews = tester
@@ -152,22 +160,21 @@ void main() {
             find.byType(SingleChildScrollView),
           )
           .toList(growable: false);
+      expect(
+        scrollViews.length,
+        greaterThan(1),
+        reason: 'Chats and Channels should both be mounted during the tab transition.',
+      );
       final attachedControllers = scrollViews
           .map((scrollView) => scrollView.controller)
           .whereType<ScrollController>()
           .toList(growable: false);
-      expect(attachedControllers, isNotEmpty);
+      expect(attachedControllers, hasLength(scrollViews.length));
       expect(
         attachedControllers.toSet().length,
         attachedControllers.length,
         reason: 'Each populated search tab must own a separate controller.',
       );
-
-      // Trigger a real vertical scroll so a shared-controller
-      // multi-position assertion is detected by the test binding.
-      await tester.drag(find.byType(TabBarView), const Offset(0, -420));
-      await tester.pump();
-      expect(tester.takeException(), isNull);
     },
   );
 }
