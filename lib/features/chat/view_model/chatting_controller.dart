@@ -27,6 +27,7 @@ import 'package:telware_cross_platform/features/chat/models/message_event_models
 import 'package:telware_cross_platform/features/chat/providers/call_provider.dart';
 import 'package:telware_cross_platform/features/chat/repository/chat_local_repository.dart';
 import 'package:telware_cross_platform/features/chat/repository/chat_remote_repository.dart';
+import 'package:telware_cross_platform/features/chat/utils/pinned_chat_order.dart';
 import 'package:telware_cross_platform/core/constants/server_constants.dart';
 import 'package:telware_cross_platform/features/chat/services/chat_mocking_service.dart';
 import 'package:telware_cross_platform/features/chat/services/encryption_service.dart';
@@ -2658,7 +2659,7 @@ class ChattingController {
 
     final response = await ZenoraApiClient.instance.bulkChatAction(
       action: 'move_pin_top',
-      roomIds: ids.reversed.toList(growable: false),
+      roomIds: PinnedChatOrder.reverseForMoveToTop(ids),
       operationId: const Uuid().v4(),
     );
     final processedCount =
