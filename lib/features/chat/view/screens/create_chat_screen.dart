@@ -651,7 +651,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
           highlights: shiftHighlights(
             message.messageContentType.content,
             kmp(
-              message.content!.getContent(),
+              message.content?.getContent() ?? '',
               searchController.text,
             ),
           ),
