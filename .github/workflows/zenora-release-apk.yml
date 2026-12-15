@@ -79,6 +79,7 @@ on:
       - fix/zenora-global-search-no-skeleton-local-remote-20261215
       - fix/zenora-global-search-render-safe-tabs-20261215
       - feat/zenora-chat-list-bulk-actions-20261215
+      - feat/zenora-telware-pinned-chat-order-verified-ui-20261215
   workflow_dispatch:
 
 permissions:
@@ -380,7 +381,14 @@ jobs:
           grep -Fq 'isSavedMessages' lib/core/models/chat_model.dart
           grep -Fq 'isOwner' lib/core/models/chat_model.dart
           grep -Fq 'delete_scopes' lib/core/services/zenora_api_client.dart
-          echo "Telegram-style multi-select and Zenora bulk chat operations verified."
+          grep -Fq "'move_pin_top'" lib/core/services/zenora_api_client.dart
+          grep -Fq 'reorderPinnedChats' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'SliverReorderableList' lib/features/stories/view/widget/chats_list.dart
+          grep -Fq 'PinnedChatOrder.reorder' lib/features/home/view/screens/inbox_screen.dart
+          grep -Fq 'Icons.verified_rounded' lib/features/chat/view/widget/chat_tile_widget.dart
+          grep -Fq 'chatModel.isPinned' lib/features/chat/view/widget/chat_tile_widget.dart
+          grep -Fq 'pinned_chat_order_test.dart' test/features/chat/pins/pinned_chat_order_test.dart
+          echo "Telegram-style chat selection, pin ordering and verified badges verified."
 
       - name: Resolve Flutter dependencies
         run: flutter pub get
@@ -540,6 +548,7 @@ jobs:
           flutter test test/core/utils_test.dart
           flutter test test/features/chat/widgets/global_search_results_render_test.dart
           flutter test test/features/chat/bulk_actions/chat_bulk_action_plan_test.dart
+          flutter test test/features/chat/pins/pinned_chat_order_test.dart
           flutter test test/features/user/zenora_profile_identity_test.dart
           flutter test test/features/groups/zenora_room_profile_repository_test.dart
 
@@ -625,4 +634,4 @@ jobs:
             "$APK_PATH" "$APK_PATH.sha256" \
             --target "$RELEASE_TARGET" \
             --title "ZenoraChat Telware Android v${APP_VERSION} (build ${BUILD_NUMBER})" \
-            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.29.3\n- Build: ${BUILD_NUMBER}\n- Room management: delegated Change Group/Channel Info rights are wired to the Zenora API.\n- Backend prerequisite: deploy Web branch fix/zenora-admin-change-info-permission-20261213 at /telegram for join requests, linked discussion groups and room deletion.\n- Stage 3: pending membership requests are managed inside the existing Invite Links screen.\n- Stage 4: channel discussion-group links and typed-confirmation room deletion are available in the existing management screen.\n- Reactions stages 1-4: Telegram-like message/channel-post reactions, quick reactions, details/privacy, stable ordering, animated counters, cursor auto-pagination, and lossless polling sync.\n- Reaction stage 5: compact reaction chips are rendered inside message bubbles; the quick-reaction capsule is always above the animated action menu and both move as one anchored layout.\n- Quick-reaction capsule sizing: its width now follows the number of quick emojis (1-5) instead of a fixed wide pill; it uses safe horizontal margins and shows at most five quick choices. The full reaction picker and actual reactions on message bubbles are not capped.\n- Reaction management: the existing group/channel management screen includes enable/disable, all-emojis or selected-emoji modes, and an in-place emoji selector.\n- Reaction avatar thumbnails use the authenticated PHP session and preserve the 48px reaction-size endpoint; their bytes are cached by the Zenora API client.\n- Reaction chips render before message time/read status inside the existing bubble; polling keeps channel posts and discussion mirrors anonymous before avatar hydration.\n- Backend prerequisite: deploy Web branch fix/zenora-reactions-privacy-channel-settings-20261214 to /telegram for channel reaction settings and polling identity privacy.\\n- Backend prerequisite: deploy Web branch fix/zenora-reaction-allowlist-enforcement-20261214 to /telegram so configured emoji allowlists also apply to owners and room administrators. Group reaction settings use the existing endpoint.\n- Reaction state stays transient and outside the legacy Hive schema; omitted polling fields preserve the last snapshot, while an explicit empty snapshot clears it.\n- Chat-list bulk actions: Telegram-style multi-select, per-DM delete scopes, group/channel leave, bulk pin/unpin and mute/unmute through the authenticated Zenora API.\\n- Artifact: Android arm64-v8a release APK\n- SHA-256 checksum is attached."
+            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.29.3\n- Build: ${BUILD_NUMBER}\n- Room management: delegated Change Group/Channel Info rights are wired to the Zenora API.\n- Backend prerequisite: deploy Web branch fix/zenora-admin-change-info-permission-20261213 at /telegram for join requests, linked discussion groups and room deletion.\n- Stage 3: pending membership requests are managed inside the existing Invite Links screen.\n- Stage 4: channel discussion-group links and typed-confirmation room deletion are available in the existing management screen.\n- Reactions stages 1-4: Telegram-like message/channel-post reactions, quick reactions, details/privacy, stable ordering, animated counters, cursor auto-pagination, and lossless polling sync.\n- Reaction stage 5: compact reaction chips are rendered inside message bubbles; the quick-reaction capsule is always above the animated action menu and both move as one anchored layout.\n- Quick-reaction capsule sizing: its width now follows the number of quick emojis (1-5) instead of a fixed wide pill; it uses safe horizontal margins and shows at most five quick choices. The full reaction picker and actual reactions on message bubbles are not capped.\n- Reaction management: the existing group/channel management screen includes enable/disable, all-emojis or selected-emoji modes, and an in-place emoji selector.\n- Reaction avatar thumbnails use the authenticated PHP session and preserve the 48px reaction-size endpoint; their bytes are cached by the Zenora API client.\n- Reaction chips render before message time/read status inside the existing bubble; polling keeps channel posts and discussion mirrors anonymous before avatar hydration.\n- Backend prerequisite: deploy Web branch fix/zenora-reactions-privacy-channel-settings-20261214 to /telegram for channel reaction settings and polling identity privacy.\\n- Backend prerequisite: deploy Web branch fix/zenora-reaction-allowlist-enforcement-20261214 to /telegram so configured emoji allowlists also apply to owners and room administrators. Group reaction settings use the existing endpoint.\n- Reaction state stays transient and outside the legacy Hive schema; omitted polling fields preserve the last snapshot, while an explicit empty snapshot clears it.\n- Chat-list bulk actions: Telegram-style multi-select, per-DM delete scopes, group/channel leave, bulk pin/unpin and mute/unmute through the authenticated Zenora API.\\n- Pinned chat UX: distinct pinned section and separator, blue verified-account badges, in-place drag reordering synchronized through the existing move_pin_top API, and themed capsule dialogs.\\n- Artifact: Android arm64-v8a release APK\n- SHA-256 checksum is attached."
