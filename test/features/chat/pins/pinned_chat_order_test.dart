@@ -66,13 +66,19 @@ void main() {
       );
     });
 
-    test('reverses desired order for move_pin_top server semantics', () {
+    test('preserves desired visual order for the Zenora move_pin_top API', () {
       expect(
-        PinnedChatOrder.reverseForMoveToTop<String>(
+        PinnedChatOrder.apiOrderForMoveToTop<String>(
           <String>['a', 'b', 'c'],
         ),
-        <String>['c', 'b', 'a'],
+        <String>['a', 'b', 'c'],
       );
+    });
+
+    test('does not mutate the caller list when preparing the API order', () {
+      final visualOrder = <String>['c', 'a', 'b'];
+      expect(PinnedChatOrder.apiOrderForMoveToTop(visualOrder), visualOrder);
+      expect(visualOrder, <String>['c', 'a', 'b']);
     });
 
     test('rejects invalid source and destination indices', () {
