@@ -762,7 +762,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           },
           child: Scaffold(
             drawer: const AppDrawer(),
-          floatingActionButton: kIsWeb || selectionMode
+          floatingActionButton: kIsWeb || selectionMode || pinReorderMode
               ? const SizedBox()
               : FloatingActionButton(
                   onPressed: () => context.push(Routes.addMyStory),
