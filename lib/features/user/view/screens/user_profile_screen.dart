@@ -804,6 +804,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                         photoBytes: user.photoBytes,
                         displayName: displayName,
                         substring: user.status,
+                        avatarIdentity: user.id,
                         onPhotoTap: _openProfilePhotoGallery,
                       ),
                       centerTitle: true,
