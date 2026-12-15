@@ -355,22 +355,25 @@ List<MapEntry<int, int>> shiftHighlights(
   String contentType,
   List<MapEntry<int, int>> highlights,
 ) {
-  Map<String, String> shiftMappings = {
-    "image": "Photo: ",
-    "video": "Video: ",
-    "link": "Link: ",
-    "file": "File: ",
-    "voice": "Voice message: ",
-    "music": "Voice message: ",
-    "audio": "Voice message: ",
-    "text": "",
+  // Keep the search offsets aligned with the exact prefix rendered by
+  // ChatTileWidget._getDisplayText. Some message kinds (GIF, sticker, emoji
+  // and call) render a fixed label instead of their searchable payload, so
+  // they intentionally have no highlight range in the preview.
+  final prefixLength = switch (contentType.trim().toLowerCase()) {
+    'image' => 'Photo: '.length,
+    'video' => 'Video: '.length,
+    'link' => 'Link: '.length,
+    'file' => 'File: '.length,
+    'voice' || 'music' || 'audio' => 'Voice message: '.length,
+    'text' => 0,
+    _ => null,
   };
-  String prefix = shiftMappings[contentType]!;
-  for (int i = 0; i < highlights.length; i++) {
-    highlights[i] = MapEntry(
-      highlights[i].key + prefix.length,
-      highlights[i].value,
-    );
+
+  if (prefixLength == null || highlights.isEmpty) {
+    return const <MapEntry<int, int>>[];
   }
-  return highlights;
+
+  return highlights
+      .map((match) => MapEntry(match.key + prefixLength, match.value))
+      .toList(growable: false);
 }
