@@ -83,7 +83,22 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     ];
     _tabController = TabController(vsync: this, length: tabsLength);
     _tabController.addListener(_onSearchTabChanged);
-    scrollController.addListener(_onSearchScroll);
+
+    // TabBarView may keep the active page and its neighbours mounted at the
+    // same time. A ScrollController must never be attached to more than one
+    // scrollable, so every search tab owns a controller and pagination
+    // listener of its own.
+    _tabScrollControllers = List<ScrollController>.generate(
+      tabsLength,
+      (_) => ScrollController(),
+      growable: false,
+    );
+    _tabScrollListeners = _tabScrollControllers
+        .map((controller) => () => _onSearchScroll(controller))
+        .toList(growable: false);
+    for (var index = 0; index < _tabScrollControllers.length; index++) {
+      _tabScrollControllers[index].addListener(_tabScrollListeners[index]);
+    }
     fullUserChats = <Map<String, dynamic>>[
       {"options": <Map<String, dynamic>>[]}
     ];
