@@ -202,6 +202,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
     String senderName,
     int unreadCount,
     bool isMentioned,
+    bool isMuted,
     MessageContentType displayMessageContentType,
   ) {
     return Row(
@@ -283,15 +284,17 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
               padding:
                   const EdgeInsets.symmetric(horizontal: 6.0, vertical: 2.0),
               decoration: BoxDecoration(
-                color: Palette.accent,
+                color: isMuted
+                    ? const Color(0xFF8E8E93)
+                    : Palette.accent,
                 borderRadius: BorderRadius.circular(12.0),
               ),
               child: Text(
                 key: ValueKey(
                     "$keyValue${ChatKeys.chatTileDisplayUnreadCountPostfix.value}"),
                 unreadCount.toString(),
-                style: const TextStyle(
-                  color: Palette.primaryText,
+                style: TextStyle(
+                  color: isMuted ? Colors.white : Palette.primaryText,
                   fontSize: 10,
                 ),
               ),
@@ -515,84 +518,103 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              Flexible(
-                                fit: FlexFit.loose,
-                                child: HighlightTextWidget(
-                                  key: ValueKey(
-                                      "$keyValue${ChatKeys.chatNamePostfix.value}"),
-                                  text: chatModel.title,
-                                  overFlow: TextOverflow.ellipsis,
-                                  maxLines: 1,
-                                  normalStyle: const TextStyle(
-                                    color: Palette.primaryText,
-                                    fontWeight: FontWeight.w500,
-                                    fontSize: 16,
-                                  ),
-                                  highlightStyle: const TextStyle(
-                                    color: Palette.primary,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w500,
-                                    backgroundColor: Colors.transparent,
-                                  ),
-                                  highlights: widget.titleHighlights,
+                              // The title cluster owns the flexible space.
+                              // Only identity indicators stay beside the name.
+                              Expanded(
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Flexible(
+                                      fit: FlexFit.loose,
+                                      child: HighlightTextWidget(
+                                        key: ValueKey(
+                                            "$keyValue${ChatKeys.chatNamePostfix.value}"),
+                                        text: chatModel.title,
+                                        overFlow: TextOverflow.ellipsis,
+                                        maxLines: 1,
+                                        normalStyle: const TextStyle(
+                                          color: Palette.primaryText,
+                                          fontWeight: FontWeight.w500,
+                                          fontSize: 16,
+                                        ),
+                                        highlightStyle: const TextStyle(
+                                          color: Palette.primary,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w500,
+                                          backgroundColor: Colors.transparent,
+                                        ),
+                                        highlights: widget.titleHighlights,
+                                      ),
+                                    ),
+                                    if (chatModel.isVerified)
+                                      const Padding(
+                                        padding: EdgeInsetsDirectional.only(start: 4),
+                                        child: Tooltip(
+                                          message: 'حساب تأییدشده',
+                                          child: Icon(
+                                            Icons.verified_rounded,
+                                            size: 16,
+                                            color: Color(0xFF3390EC),
+                                          ),
+                                        ),
+                                      ),
+                                    if (isMuted)
+                                      Padding(
+                                        padding: const EdgeInsetsDirectional.only(start: 4.0),
+                                        child: Icon(
+                                          key: ValueKey(
+                                              "$keyValue${ChatKeys.chatTileMutePostfix.value}"),
+                                          Icons.volume_off,
+                                          size: 18,
+                                          color: Palette.inactiveSwitch,
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
-                              if (chatModel.isVerified)
-                                const Padding(
-                                  padding: EdgeInsetsDirectional.only(start: 4),
-                                  child: Tooltip(
-                                    message: 'حساب تأییدشده',
-                                    child: Icon(
-                                      Icons.verified_rounded,
-                                      size: 16,
-                                      color: Color(0xFF3390EC),
+                              const SizedBox(width: 8),
+                              // Delivery/read state, pin and time retain their
+                              // own trailing position and never migrate beside the title.
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  if (sentByUser)
+                                    Padding(
+                                      padding: const EdgeInsetsDirectional.only(start: 4.0),
+                                      child: Icon(
+                                        key: ValueKey(
+                                            "$keyValue${ChatKeys.chatTileMessageStatusPostfix.value}"),
+                                        getMessageStateIcon(displayMessage),
+                                        size: 16,
+                                        color: Palette.accent,
+                                      ),
                                     ),
-                                  ),
-                                ),
-                              if (isMuted)
-                                Padding(
-                                  padding: const EdgeInsetsDirectional.only(start: 4.0),
-                                  child: Icon(
-                                    key: ValueKey(
-                                        "$keyValue${ChatKeys.chatTileMutePostfix.value}"),
-                                    Icons.volume_off,
-                                    size: 18,
-                                    color: Palette.inactiveSwitch,
-                                  ),
-                                ),
-                              if (sentByUser)
-                                Padding(
-                                  padding: const EdgeInsetsDirectional.only(start: 4.0),
-                                  child: Icon(
-                                    key: ValueKey(
-                                        "$keyValue${ChatKeys.chatTileMessageStatusPostfix.value}"),
-                                    getMessageStateIcon(displayMessage),
-                                    size: 16,
-                                    color: Palette.accent,
-                                  ),
-                                ),
-                              if (chatModel.isPinned)
-                                const Padding(
-                                  padding: EdgeInsetsDirectional.only(start: 4),
-                                  child: Tooltip(
-                                    message: 'گفتگوی سنجاق‌شده',
-                                    child: Icon(
-                                      Icons.push_pin_rounded,
-                                      size: 13,
-                                      color: Palette.accentText,
+                                  if (chatModel.isPinned)
+                                    const Padding(
+                                      padding: EdgeInsetsDirectional.only(start: 4),
+                                      child: Tooltip(
+                                        message: 'گفتگوی سنجاق‌شده',
+                                        child: Icon(
+                                          Icons.push_pin_rounded,
+                                          size: 13,
+                                          color: Palette.accentText,
+                                        ),
+                                      ),
                                     ),
+                                  Text(
+                                    key: ValueKey(
+                                        "$keyValue${ChatKeys.chatTileDisplayTimePostfix.value}"),
+                                    formatTimestamp(displayMessage.timestamp),
+                                    style: const TextStyle(
+                                      color: Colors.grey,
+                                      fontSize: 12,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                ),
-                              Text(
-                                key: ValueKey(
-                                    "$keyValue${ChatKeys.chatTileDisplayTimePostfix.value}"),
-                                formatTimestamp(displayMessage.timestamp),
-                                style: const TextStyle(
-                                  color: Colors.grey,
-                                  fontSize: 12,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                ],
                               ),
                             ],
                           ),
@@ -607,6 +629,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                               senderName,
                               unreadCount,
                               isMentioned,
+                              isMuted,
                               displayMessageContentType,
                             ),
                           ]
