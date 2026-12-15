@@ -275,12 +275,12 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
                           actions: [
                             GestureDetector(
                               onTap: _setProfilePhoto,
-                              child: const SettingsOptionWidget(
+                              child:  SettingsOptionWidget(
                                 key: Keys.settingsSetProfilePhotoOptions,
                                 icon: Icons.camera_alt_outlined,
-                                iconColor: Palette.primary,
+                                iconColor: Palette.accent,
                                 text: "Set Profile Photo",
-                                color: Palette.primary,
+                                color: Palette.accent,
                                 showDivider: false,
                               ),
                             ),
