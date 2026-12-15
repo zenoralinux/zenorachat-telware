@@ -2,23 +2,23 @@ import 'package:flutter/material.dart';
 
 class Palette {
   static const Color background = Color.fromRGBO(21, 30, 39, 1);
-  static const Color primary = Color.fromRGBO(95, 163, 222, 1);
   static const Color secondary = Color.fromRGBO(29, 39, 51, 1);
   static const Color trinary = Color.fromRGBO(33, 45, 59, 1.0);
   static const Color quaternary = Color.fromRGBO(41, 56, 73, 1);
   static const Color tabBar = Color.fromRGBO(36, 45, 57, 1.0);
   static const Color scrollBar = Color.fromRGBO(61, 74, 89, 1.0);
-  /// Neutral, non-branded color used only before an authenticated server
-  /// appearance preference is available.
+
+  /// Neutral control color used only before a valid server accent is loaded.
+  /// This is deliberately not the previous Telware brand blue.
   static const Color neutralAction = Color.fromRGBO(158, 158, 158, 1);
 
-  /// The single dynamic accent source for all interactive UI elements.
-  /// It is populated from ZenoraChat's authenticated appearance API.
+  /// The single mutable accent value. Authenticated accounts replace this
+  /// value with effectiveAccentColor returned by ZenoraChat's API.
   static Color _accent = neutralAction;
   static Color get accent => _accent;
 
-  /// Temporary source-compatible alias. It deliberately has no local color:
-  /// every read resolves to the currently applied server accent.
+  /// Source-compatibility alias for older Telware widgets. It is not a
+  /// hardcoded color: every access resolves to the current server accent.
   static Color get primary => _accent;
 
   static void setAccent(Color color) {
@@ -28,6 +28,7 @@ class Palette {
   static void resetAccent() {
     _accent = neutralAction;
   }
+
   static const Color primaryText = Color.fromRGBO(255, 255, 255, 1);
   static const Color accentText = Color.fromRGBO(125, 139, 153, 1);
   static const Color icons = Colors.white;
