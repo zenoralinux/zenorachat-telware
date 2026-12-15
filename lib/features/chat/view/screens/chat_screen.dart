@@ -1326,8 +1326,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     final photo = chatModel.photo;
     final messages = chatModel.messages;
     final chatID = chatModel.id;
-    final normalSubtitle = chatModel.type == ChatType.private
-        ? _privatePresenceLabel(chatModel)
+    final normalSubtitle = chatModel.isSavedMessages
+        ? 'Personal cloud storage'
+        : chatModel.type == ChatType.private
+            ? _privatePresenceLabel(chatModel)
         : chatModel.type == ChatType.group
             ? "$membersNumber Member${membersNumber > 1 ? "s" : ""}${chatModel.onlineMemberCount > 0 ? ", ${chatModel.onlineMemberCount} online" : ""}"
             : "$membersNumber subscribers${membersNumber > 1 ? "s" : ""}";
@@ -1394,6 +1396,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                   title: !isSearching
                       ? GestureDetector(
                           onTap: () {
+                            if (chatModel.isSavedMessages) return;
                             if (chatModel.type == ChatType.private) {
                               final otherUserId = chatModel.userIds.firstWhere(
                                 (element) =>
@@ -1417,6 +1420,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             subtitle: subtitle,
                             photo: photo,
                             imageBytes: imageBytes,
+                            isSavedMessages: chatModel.isSavedMessages,
                           ),
                         )
                       : TextField(

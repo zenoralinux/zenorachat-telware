@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
+import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
+import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
@@ -20,7 +22,7 @@ class AppDrawer extends ConsumerWidget {
         padding: EdgeInsets.zero,
         children: <Widget>[
           _header(context, ref),
-          _drawerItems(context),
+          _drawerItems(context, ref),
         ],
       ),
     );
@@ -89,7 +91,7 @@ class AppDrawer extends ConsumerWidget {
     );
   }
 
-  Widget _drawerItems(BuildContext context) {
+  Widget _drawerItems(BuildContext context, WidgetRef ref) {
     return Wrap(
       children: <Widget>[
         // todo(ahmed): add routes to the drawer items when available
@@ -100,7 +102,23 @@ class AppDrawer extends ConsumerWidget {
         _drawerItem(context, Icons.campaign, 'New Channel', route: Routes.createChannel),
         _drawerItem(context, Icons.person_outline_rounded, 'Contacts'),
         _drawerItem(context, Icons.call_outlined, 'Calls'),
-        _drawerItem(context, Icons.bookmark_outline_rounded, 'Saved Messages'),
+        _drawerItem(context, Icons.bookmark_outline_rounded, 'Saved Messages',
+            onTap: () async {
+              var savedChat = ref.read(chatsViewModelProvider)
+                  .where((chat) => chat.isSavedMessages).firstOrNull;
+              if (savedChat == null) {
+                await ref.read(chattingControllerProvider).getUserChats(forceRefresh: true);
+                savedChat = ref.read(chatsViewModelProvider)
+                    .where((chat) => chat.isSavedMessages).firstOrNull;
+              }
+              if (!context.mounted) return;
+              context.pop();
+              if (savedChat == null || (savedChat.id?.trim().isEmpty ?? true)) {
+                showToastMessage('Saved Messages is not available right now.');
+                return;
+              }
+              context.push(Routes.chatScreen, extra: savedChat);
+            }),
         _drawerItem(context, Icons.settings_outlined, 'Settings',
             route: Routes.settings),
         const Divider(thickness: 0.3, color: Palette.black, height: 0),
@@ -111,7 +129,7 @@ class AppDrawer extends ConsumerWidget {
   }
 
   Widget _drawerItem(BuildContext context, IconData icon, String title,
-      {double verticalPadding = 0, String? route}) {
+      {double verticalPadding = 0, String? route, VoidCallback? onTap}) {
     return ListTile(
       // tileColor: Colors.red,
       contentPadding:
@@ -127,7 +145,7 @@ class AppDrawer extends ConsumerWidget {
           ),
         ],
       ),
-      onTap: () {
+      onTap: onTap ?? () {
         if (route != null) {
           context.pop();
           context.push(route);

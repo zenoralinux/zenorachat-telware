@@ -83,6 +83,7 @@ on:
       - fix/zenora-telware-chat-list-bulk-reorder-telegram-20261215
       - fix/zenora-telware-chat-list-pin-order-name-color-20261215
       - fix/zenora-telware-avatar-identity-colors-bulk-actions-en-20261216
+      - fix/zenora-telware-saved-messages-telegram-avatar-drawer-20261216
   workflow_dispatch:
 
 permissions:

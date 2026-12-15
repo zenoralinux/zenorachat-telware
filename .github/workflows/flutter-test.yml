@@ -18,6 +18,7 @@ on:
       - fix/zenora-telware-chat-list-bulk-reorder-telegram-20261215
       - fix/zenora-telware-chat-list-pin-order-name-color-20261215
       - fix/zenora-telware-avatar-identity-colors-bulk-actions-en-20261216
+      - fix/zenora-telware-saved-messages-telegram-avatar-drawer-20261216
       - fix/zenora-telware-chat-open-filter-gesture-20261205
       - feat/zenora-telware-chat-open-history-sync-20261205
       - feat/zenora-telware-send-edit-composer-fix-20261205
@@ -111,6 +112,7 @@ jobs:
           flutter test test/features/user/zenora_profile_identity_test.dart
           flutter test test/core/theme/zenora_avatar_accent_test.dart
           flutter test test/features/chat/bulk_actions/chat_selection_english_test.dart
+          flutter test test/features/chat/widgets/saved_messages_avatar_test.dart
 
       - name: Run tests
         run: |
@@ -158,6 +160,10 @@ jobs:
           lib/features/stories/view/widget/chats_list.dart
           lib/features/chat/view_model/chats_view_model.dart
           lib/features/chat/view/widget/chat_tile_widget.dart
+          lib/features/chat/view/widget/chat_header_widget.dart
+          lib/features/chat/view/widget/saved_messages_avatar.dart
+          lib/features/home/view/widget/drawer.dart
+          test/features/chat/widgets/saved_messages_avatar_test.dart
           lib/features/chat/view/screens/create_chat_screen.dart
           lib/core/utils.dart
           test/core/utils_test.dart

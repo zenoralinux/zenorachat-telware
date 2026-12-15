@@ -19,6 +19,7 @@ import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/user/view/widget/avatar_generator.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/saved_messages_avatar.dart';
 
 class ChatTileWidget extends ConsumerStatefulWidget {
   const ChatTileWidget({
@@ -316,7 +317,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
 
   Widget _buildResolvedTile(String senderName) {
     final keyValue = (widget.key as ValueKey).value;
-    final imageBytes = chatModel.photoBytes;
+    final imageBytes = chatModel.isSavedMessages ? null : chatModel.photoBytes;
     final hasDraft = chatModel.draft?.isNotEmpty ?? false;
     final isGroupChat = chatModel.type == ChatType.group;
     final unreadCount = _getUnreadMessageCount();
@@ -678,6 +679,9 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
   }
 
   Widget _buildRoomAvatar(double avatarWidth) {
+    if (chatModel.isSavedMessages) {
+      return SavedMessagesAvatar(size: avatarWidth * 2);
+    }
     final photo = chatModel.photo?.trim() ?? '';
     final fallbackColor = _avatarFallbackColor();
     Widget fallback() => AvatarGenerator(

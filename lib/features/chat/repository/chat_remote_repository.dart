@@ -174,7 +174,7 @@ class ChatRemoteRepository {
             : <String>[currentUserId];
 
         final name = isSaved
-            ? 'پیام های ذخیره شده'
+            ? 'Saved Messages'
             : (row['name'] ?? '').toString().trim();
         final title = name.isNotEmpty
             ? name

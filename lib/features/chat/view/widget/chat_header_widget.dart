@@ -4,19 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/saved_messages_avatar.dart';
 
 class ChatHeaderWidget extends ConsumerWidget {
   final String title;
   final String subtitle;
   final String? photo;
   final Uint8List? imageBytes;
+  final bool isSavedMessages;
 
   const ChatHeaderWidget({
     super.key,
     required this.title,
     required this.subtitle,
     this.photo,
-    this.imageBytes
+    this.imageBytes,
+    this.isSavedMessages = false,
   });
 
   @override
@@ -25,6 +28,9 @@ class ChatHeaderWidget extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       mainAxisAlignment: MainAxisAlignment.start,
       children: [
+        if (isSavedMessages)
+          const SavedMessagesAvatar(size: 40)
+        else
         CircleAvatar(
           radius: 20,
           backgroundImage:
