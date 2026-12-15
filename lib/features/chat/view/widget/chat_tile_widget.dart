@@ -379,7 +379,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
         }
         context.push(Routes.chatScreen, extra: chatModel);
       },
-      onLongPress: widget.isSelectionMode && widget.isSelected ? null : () {
+      onLongPress: widget.isSelectionMode ? null : () {
         if (widget.onChatLongPressed != null) {
           widget.onChatLongPressed!(chatModel);
           return;
@@ -562,7 +562,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                                 ),
                               if (sentByUser)
                                 Padding(
-                                  padding: const EdgeInsets.only(right: 2.0),
+                                  padding: const EdgeInsetsDirectional.only(start: 4.0),
                                   child: Icon(
                                     key: ValueKey(
                                         "$keyValue${ChatKeys.chatTileMessageStatusPostfix.value}"),
