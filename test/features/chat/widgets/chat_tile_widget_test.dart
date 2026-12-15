@@ -156,6 +156,21 @@ void main() {
         ),
       );
 
+      // The chat and matching message must be visible on the very first frame,
+      // before asynchronous sender-profile hydration finishes.
+      for (int i = 0; i < 3; i++) {
+        expect(find.byKey(ValueKey('${ChatKeys.chatTilePrefix.value}$i')),
+            findsOneWidget);
+        expect(
+            find.byKey(ValueKey(
+                '${ChatKeys.chatTilePrefix.value}$i${ChatKeys.chatTileDisplayTextPostfix.value}')),
+            findsOneWidget);
+      }
+
+      // Sender hydration may finish later; the first-frame assertions above
+      // guarantee the whole result row was never replaced by a skeleton.
+      await tester.pumpAndSettle();
+
       final String content = message.content?.toJson()['text'];
 
       for (int i = 0; i < 3; i++) {
