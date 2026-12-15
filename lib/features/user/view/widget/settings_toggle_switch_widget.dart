@@ -12,7 +12,7 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
   final onTap;
   final bool oneFunction;
   final bool showDivider;
-  final Color activeColor;
+  final Color? activeColor;
   final Color inactiveColor;
   final Color activeToggleColor;
   final Color inactiveToggleColor;
@@ -29,7 +29,7 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
     this.onTap,
     this.oneFunction = true,
     this.showDivider = true,
-    this.activeColor = Palette.primary,
+    this.activeColor,
     this.inactiveColor = Palette.inactiveSwitch,
     this.activeToggleColor = Palette.secondary,
     this.inactiveToggleColor = Palette.secondary,
@@ -40,6 +40,7 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedActiveColor = activeColor ?? Palette.accent;
     return Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: Dimensions.optionsHorizontalPad,
@@ -97,7 +98,7 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
                         width: 35.0,
                         height: 15.0,
                         decoration: BoxDecoration(
-                          color: isChecked ? activeColor : inactiveColor,
+                          color: isChecked ? resolvedActiveColor : inactiveColor,
                           borderRadius: BorderRadius.circular(20.0),
                           border: Border.all(color: isChecked ? activeColor : inactiveColor),
                         ),
