@@ -9,6 +9,7 @@ import 'package:telware_cross_platform/features/chat/classes/message_content.dar
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 
 import 'package:telware_cross_platform/features/chat/view/widget/chat_tile_widget.dart';
+import 'package:telware_cross_platform/features/chat/utils/pinned_chat_order.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 
 class ChatsList extends ConsumerWidget {
@@ -16,7 +17,7 @@ class ChatsList extends ConsumerWidget {
   final ValueChanged<ChatModel>? onChatLongPressed;
   final Set<String> selectedChatIds;
   final bool isSelectionMode;
-  final bool isPinReorderMode;
+  final bool isSavingPinnedChatOrder;
   final List<String>? pinnedChatOrderOverride;
   final void Function(int oldIndex, int newIndex)? onPinnedChatReorder;
 
@@ -26,7 +27,7 @@ class ChatsList extends ConsumerWidget {
     this.onChatLongPressed,
     this.selectedChatIds = const <String>{},
     this.isSelectionMode = false,
-    this.isPinReorderMode = false,
+    this.isSavingPinnedChatOrder = false,
     this.pinnedChatOrderOverride,
     this.onPinnedChatReorder,
   });
@@ -61,23 +62,24 @@ class ChatsList extends ConsumerWidget {
 
     final slivers = <Widget>[];
     if (pinnedChats.isNotEmpty) {
-      if (isPinReorderMode) {
+      if (isSelectionMode) {
         slivers.add(
           SliverReorderableList(
             itemCount: pinnedChats.length,
             onReorder: onPinnedChatReorder ?? (_, __) {},
             itemBuilder: (context, index) {
               final chat = pinnedChats[index];
+              final isSelected = selectedChatIds.contains(chat.id);
+              final row = _buildChatRow(chat, currentUserId, isSelected, index);
+              if (!PinnedChatOrder.canStartPinnedChatDrag(
+                isSelectionMode: isSelectionMode,
+                isSelected: isSelected,
+                isSaving: isSavingPinnedChatOrder,
+              )) return row;
               return ReorderableDelayedDragStartListener(
-                key: ValueKey<String>('pinned-chat-drag-${chat.id ?? index}'),
+                key: ValueKey<String>('chat-row-${chat.id ?? 'unknown'}'),
                 index: index,
-                child: _buildChatRow(
-                  chat,
-                  currentUserId,
-                  selectedChatIds.contains(chat.id),
-                  index,
-                  isPinReorderMode: true,
-                ),
+                child: row,
               );
             },
           ),
@@ -99,12 +101,6 @@ class ChatsList extends ConsumerWidget {
       }
     }
 
-    if (pinnedChats.isNotEmpty && otherChats.isNotEmpty) {
-      slivers.add(
-        const SliverToBoxAdapter(child: _PinnedChatsDivider()),
-      );
-    }
-
     if (otherChats.isNotEmpty) {
       slivers.add(
         SliverList(
@@ -114,7 +110,6 @@ class ChatsList extends ConsumerWidget {
               currentUserId,
               selectedChatIds.contains(otherChats[index].id),
               index,
-              isPinReorderMode: isPinReorderMode,
             ),
             childCount: otherChats.length,
           ),
@@ -136,7 +131,6 @@ class ChatsList extends ConsumerWidget {
     String userId,
     bool isSelected,
     int index, {
-    bool isPinReorderMode = false,
   }) {
     ChatKeys.resetChatTilePrefixSubvalue();
     final listKey = ValueKey<String>('chat-row-${chat.id ?? 'unknown'}');
@@ -168,41 +162,10 @@ class ChatsList extends ConsumerWidget {
         senderID: message.senderId,
         onChatSelected: onChatSelected,
         onChatLongPressed:
-            isPinReorderMode ? null : onChatLongPressed,
         isSelectionMode: isSelectionMode,
         isSelected: isSelected,
-        isPinReorderMode: isPinReorderMode,
       ),
     );
   }
 }
 
-class _PinnedChatsDivider extends StatelessWidget {
-  const _PinnedChatsDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(76, 2, 20, 2),
-      child: Row(
-        children: [
-          Expanded(
-            child: Container(
-              height: 1,
-              color: Palette.quaternary.withOpacity(0.75),
-            ),
-          ),
-          const SizedBox(width: 8),
-          const Text(
-            'گفتگوهای دیگر',
-            style: TextStyle(
-              color: Palette.accentText,
-              fontSize: 10,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
