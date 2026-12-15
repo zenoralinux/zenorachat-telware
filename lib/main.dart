@@ -15,6 +15,7 @@ import 'package:telware_cross_platform/features/chat/classes/message_content.dar
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/models/message_event_models.dart';
+import 'package:telware_cross_platform/features/chat/services/local_search_recents_store.dart';
 import 'package:telware_cross_platform/features/chat/providers/call_provider.dart';
 import 'package:telware_cross_platform/features/stories/models/contact_model.dart';
 import 'package:telware_cross_platform/features/stories/models/story_model.dart';
@@ -66,6 +67,7 @@ Future<void> init() async {
   await Hive.openBox<List>('chats-box'); // List<ChatModel>
   await Hive.openBox<List>('chatting-events-box'); // List<MessageEvent>
   await Hive.openBox<Map>('other-users-box'); // Map<String, UserModel>
+  await Hive.openBox<String>(LocalSearchRecentsStore.boxName);
   await dotenv.load(fileName: "lib/.env");
 }
 
