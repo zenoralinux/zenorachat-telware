@@ -223,8 +223,8 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
             leading: Icon(icon, size: 22, color: Palette.accentText),
             title: Text(
               title,
-              style: const TextStyle(
-                color: Palette.primaryText,
+              style:  TextStyle(
+                color: Palette.accentText,
                 fontSize: 16,
                 fontWeight: FontWeight.w400,
               ),
@@ -241,7 +241,7 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
             ),
             trailing: Switch.adaptive(
               value: enabled,
-              activeColor: Palette.primary,
+              activeColor: Palette.accent,
               onChanged: _isSaving
                   ? null
                   : (value) => _togglePermission(permission, value),
@@ -387,10 +387,10 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
                     }
                   },
           ),
-          title: const Text(
+          title:  Text(
             'Permissions',
             style: TextStyle(
-              color: Palette.primaryText,
+              color: Palette.accentText,
               fontSize: 20,
               fontWeight: FontWeight.w500,
             ),
@@ -400,7 +400,7 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
               TextButton(
                 onPressed: _isSaving ? null : _savePermissions,
                 style: TextButton.styleFrom(
-                  foregroundColor: Palette.primary,
+                  foregroundColor: Palette.accent,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                 ),
                 child: _isSaving
@@ -420,8 +420,8 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
           ],
         ),
         body: _isLoading
-            ? const Center(
-                child: CircularProgressIndicator(color: Palette.primary),
+            ?  Center(
+                child: CircularProgressIndicator(color: Palette.accent),
               )
             : _loadError != null
                 ? Center(
@@ -439,8 +439,8 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
                           Text(
                             _loadError!,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Palette.primaryText,
+                            style:  TextStyle(
+                              color: Palette.accentText,
                               fontSize: 14,
                             ),
                           ),
