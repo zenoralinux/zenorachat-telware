@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/utils.dart';
+import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 import 'package:telware_cross_platform/features/user/view/widget/avatar_generator.dart';
 
 class ProfileAvatarWidget extends StatelessWidget {
@@ -16,6 +17,7 @@ class ProfileAvatarWidget extends StatelessWidget {
   final double radius;
   final VoidCallback? onTap;
   final bool authenticatedImage;
+  final String? avatarIdentity;
 
   const ProfileAvatarWidget({
     super.key,
@@ -29,12 +31,15 @@ class ProfileAvatarWidget extends StatelessWidget {
     this.radius = 50,
     this.onTap,
     this.authenticatedImage = false,
+    this.avatarIdentity,
   });
 
   Widget _fallbackAvatar() {
     return AvatarGenerator(
       name: text,
-      backgroundColor: getRandomColor(text),
+      backgroundColor: (avatarIdentity?.trim().isNotEmpty ?? false)
+          ? ZenoraAvatarAccent.forIdentityKey(avatarIdentity!.trim())
+          : getRandomColor(text),
       size: imageWidth,
     );
   }
