@@ -2624,11 +2624,8 @@ class ChattingController {
     return response;
   }
 
-  /// Persists an exact pinned-chat order using the existing Web API action.
-  ///
-  /// The API moves the submitted chats to the top in reverse input order
-  /// (ascending pin_order is rendered first), so submit the desired order
-  /// backwards. This preserves the Web contract and requires one request.
+  /// Persists an exact pinned-chat order using the current Zenora Web API
+  /// contract, then verifies the order from a fresh authoritative rooms snapshot.
   Future<void> reorderPinnedChats(List<String> orderedRoomIds) async {
     if (USE_MOCK_DATA) {
       throw const ZenoraApiException(
@@ -2659,17 +2656,38 @@ class ChattingController {
 
     final response = await ZenoraApiClient.instance.bulkChatAction(
       action: 'move_pin_top',
-      roomIds: PinnedChatOrder.reverseForMoveToTop(ids),
+      roomIds: PinnedChatOrder.apiOrderForMoveToTop(ids),
       operationId: const Uuid().v4(),
     );
     final processedCount =
         int.tryParse((response['processed_count'] ?? '').toString()) ?? -1;
+    final reorderedCount =
+        int.tryParse((response['reordered_count'] ?? '').toString()) ?? -1;
     if (response['action'] != 'move_pin_top' ||
-        processedCount != ids.length) {
+        processedCount != ids.length ||
+        reorderedCount != ids.length) {
       throw const ZenoraApiException('PIN_ORDER_NOT_CONFIRMED', 502);
     }
 
+    // getUserChats intentionally keeps the previous cache on request errors.
+    // Therefore, compare the actual provider snapshot instead of treating a
+    // completed Future<void> as proof that the server order was refreshed.
     await getUserChats(forceRefresh: true);
+    final refreshedPinnedChats = _ref
+        .read(chatsViewModelProvider)
+        .where((chat) => chat.isPinned && !chat.isArchived)
+        .toList()
+      ..sort((a, b) {
+        if (a.pinOrder == 0 && b.pinOrder != 0) return 1;
+        if (b.pinOrder == 0 && a.pinOrder != 0) return -1;
+        return a.pinOrder.compareTo(b.pinOrder);
+      });
+    final refreshedIds = refreshedPinnedChats
+        .map((chat) => int.tryParse(chat.id ?? '') ?? 0)
+        .toList(growable: false);
+    if (!listEquals(refreshedIds, ids)) {
+      throw const ZenoraApiException('PIN_ORDER_REFRESH_NOT_CONFIRMED', 502);
+    }
   }
 
   Future<void> muteChat(ChatModel chatModel, DateTime? muteUntil) async {
