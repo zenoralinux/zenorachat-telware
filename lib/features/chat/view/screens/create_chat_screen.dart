@@ -270,10 +270,10 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
             contentPadding: EdgeInsets.zero,
           ),
           cursorColor: Palette.accent,
-          style: const TextStyle(
+          style:  TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w400,
-              color: Palette.primaryText),
+              color: Palette.accentText),
           onChanged: _scheduleSearch,
           onSubmitted: (value) {
             _searchDebounce?.cancel();
@@ -287,23 +287,23 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
           dividerHeight: 0,
           tabAlignment: TabAlignment.start,
           padding: const EdgeInsets.only(left: 4.0, right: 4.0),
-          indicator: const BoxDecoration(
+          indicator:  BoxDecoration(
             borderRadius: BorderRadius.only(
               topLeft: Radius.circular(3),
               topRight: Radius.circular(3),
             ),
             border: Border(
               top: BorderSide(
-                color: Palette.primary,
+                color: Palette.accent,
                 width: 4.0,
               ),
             ),
           ),
           indicatorPadding: const EdgeInsets.only(top: 44),
-          labelStyle: const TextStyle(
+          labelStyle:  TextStyle(
             fontWeight: FontWeight.w500,
             fontSize: 15,
-            color: Palette.primary,
+            color: Palette.accent,
           ),
           unselectedLabelColor: Palette.accentText,
           physics: const BouncingScrollPhysics(),
@@ -342,7 +342,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                     controller: _tabController,
                     children: List.generate(tabsLength, (index) {
                       final searchState = ref.watch(homeViewModelProvider);
-                      Widget emptyResults() => const Center(
+                      Widget emptyResults() =>  Center(
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.center,
@@ -354,7 +354,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                                 ),
                                 TitleElement(
                                   name: 'No results',
-                                  color: Palette.primaryText,
+                                  color: Palette.accentText,
                                   fontSize: Sizes.primaryText - 2,
                                   fontWeight: FontWeight.bold,
                                   padding: EdgeInsets.only(bottom: 0, top: 10),
@@ -768,7 +768,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
         "trailingFontSize": 13.0,
         "trailingPadding": const EdgeInsets.only(bottom: 20.0),
         "trailingColor": Palette.accentText,
-        "color": Palette.primaryText,
+        "color": Palette.accentText,
         "fontSize": 18.0,
         "subtextFontSize": 14.0,
         "fontWeight": FontWeight.w500,
@@ -866,7 +866,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
       context: context,
       title: 'Suspend user',
       titleFontWeight: FontWeight.normal,
-      titleColor: Palette.primaryText,
+      titleColor: Palette.accentText,
       titleFontSize: 18.0,
       subtitle: 'Banning $user cannot be reversed!!',
       subtitleFontWeight: FontWeight.bold,
@@ -906,7 +906,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
       context: context,
       title: 'Suspend user',
       titleFontWeight: FontWeight.normal,
-      titleColor: Palette.primaryText,
+      titleColor: Palette.accentText,
       titleFontSize: 18.0,
       subtitle: 'Are you sure you want to $action $user?',
       subtitleFontWeight: FontWeight.bold,
