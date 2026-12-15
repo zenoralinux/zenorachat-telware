@@ -376,7 +376,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                           return emptyResults();
                         }
                         return SingleChildScrollView(
-                          controller: scrollController,
+                          controller: _tabScrollControllers[index],
                           child: Column(
                             children: [
                               sectionName('Channels'),
@@ -407,7 +407,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                         if (!hasResults) return emptyResults();
 
                         return SingleChildScrollView(
-                          controller: scrollController,
+                          controller: _tabScrollControllers[index],
                           child: Column(
                             children: [
                               if (usersGlobalSearchResults.isNotEmpty)
@@ -468,7 +468,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                       if (!hasMessageResults) return emptyResults();
 
                       return SingleChildScrollView(
-                        controller: scrollController,
+                        controller: _tabScrollControllers[index],
                         child: Column(
                           children: [
                             ..._generateChatTiles(
