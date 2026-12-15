@@ -230,7 +230,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                     color: hasDraft
                         ? Palette.banned
                         : isGroupChat
-                            ? Palette.primaryText
+                            ? Palette.accentText
                             : Palette.accentText,
                     fontWeight: hasDraft ? FontWeight.bold : null,
                   ),
@@ -249,8 +249,8 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                           : Palette.accent,
                       fontStyle: FontStyle.normal,
                     ),
-                    highlightStyle: const TextStyle(
-                      color: Palette.primary,
+                    highlightStyle:  TextStyle(
+                      color: Palette.accent,
                       backgroundColor: Colors.transparent,
                     ),
                     highlights: widget.highlights,
@@ -275,7 +275,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                     "$keyValue${ChatKeys.chatTileMentionPostfix.value}"),
                 Icons.alternate_email_rounded,
                 size: 18,
-                color: Palette.primary,
+                color: Palette.accent,
               ),
             ),
           Padding(
@@ -294,7 +294,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                     "$keyValue${ChatKeys.chatTileDisplayUnreadCountPostfix.value}"),
                 unreadCount.toString(),
                 style: TextStyle(
-                  color: isMuted ? Colors.white : Palette.primaryText,
+                  color: isMuted ? Colors.white : Palette.accentText,
                   fontSize: 10,
                 ),
               ),
@@ -443,7 +443,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                       radius: avatarWidth,
                       backgroundImage:
                           imageBytes != null ? MemoryImage(imageBytes) : null,
-                      backgroundColor: imageBytes == null ? Palette.primary : null,
+                      backgroundColor: imageBytes == null ? Palette.accent : null,
                       child: imageBytes == null
                           ? _buildRoomAvatar(avatarWidth)
                           : null,
@@ -533,13 +533,13 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                                         text: chatModel.title,
                                         overFlow: TextOverflow.ellipsis,
                                         maxLines: 1,
-                                        normalStyle: const TextStyle(
-                                          color: Palette.primaryText,
+                                        normalStyle:  TextStyle(
+                                          color: Palette.accentText,
                                           fontWeight: FontWeight.w500,
                                           fontSize: 16,
                                         ),
-                                        highlightStyle: const TextStyle(
-                                          color: Palette.primary,
+                                        highlightStyle:  TextStyle(
+                                          color: Palette.accent,
                                           fontSize: 16,
                                           fontWeight: FontWeight.w500,
                                           backgroundColor: Colors.transparent,
@@ -684,7 +684,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
       context: context,
       title: 'Filter chat',
       titleFontWeight: FontWeight.normal,
-      titleColor: Palette.primaryText,
+      titleColor: Palette.accentText,
       titleFontSize: 18.0,
       subtitle: 'Are you sure you want to $action $chatName?',
       subtitleFontWeight: FontWeight.bold,
