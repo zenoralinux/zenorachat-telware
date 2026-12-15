@@ -266,7 +266,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
             child: Text(
               action == 'ban' ? 'Ban' : _confirmationTitle(action),
               style: TextStyle(
-                color: action == 'ban' ? Colors.red : Palette.primary,
+                color: action == 'ban' ? Colors.red : Palette.accent,
               ),
             ),
           ),
@@ -342,11 +342,11 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
       color: Palette.secondary,
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-        leading: Icon(icon, color: Palette.primary, size: 23),
+        leading: Icon(icon, color: Palette.accent, size: 23),
         title: Text(
           title,
-          style: const TextStyle(
-            color: Palette.primaryText,
+          style:  TextStyle(
+            color: Palette.accentText,
             fontSize: 15,
             fontWeight: FontWeight.w500,
           ),
@@ -382,14 +382,14 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
             label: Text(label),
             selected: _filter == value,
             onSelected: (_) => _setFilter(value),
-            selectedColor: Palette.primary.withOpacity(0.18),
+            selectedColor: Palette.accent.withOpacity(0.18),
             labelStyle: TextStyle(
-              color: _filter == value ? Palette.primary : Palette.primaryText,
+              color: _filter == value ? Palette.accent : Palette.accentText,
               fontSize: 13,
             ),
             backgroundColor: Palette.secondary,
             side: BorderSide(
-              color: _filter == value ? Palette.primary : Palette.trinary,
+              color: _filter == value ? Palette.accent : Palette.trinary,
             ),
             showCheckmark: false,
           );
@@ -460,17 +460,17 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                 name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Palette.primaryText,
+                style:  TextStyle(
+                  color: Palette.accentText,
                   fontSize: 15,
                   fontWeight: FontWeight.w500,
                 ),
               ),
             ),
             if (_asInt(member['is_verified']) == 1)
-              const Padding(
+               Padding(
                 padding: EdgeInsetsDirectional.only(start: 4),
-                child: Icon(Icons.verified, color: Palette.primary, size: 16),
+                child: Icon(Icons.verified, color: Palette.accent, size: 16),
               ),
           ],
         ),
@@ -654,7 +654,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                 controller: _searchController,
                 autofocus: true,
                 onChanged: _onSearchChanged,
-                style: const TextStyle(color: Palette.primaryText),
+                style:  TextStyle(color: Palette.accentText),
                 decoration: const InputDecoration(
                   hintText: 'Search members',
                   border: InputBorder.none,
@@ -663,8 +663,8 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
               )
             : Text(
                 title,
-                style: const TextStyle(
-                  color: Palette.primaryText,
+                style:  TextStyle(
+                  color: Palette.accentText,
                   fontSize: Sizes.primaryText,
                   fontWeight: FontWeight.w500,
                 ),
@@ -674,7 +674,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
             tooltip: 'Search',
             icon: Icon(
               _searchVisible ? Icons.close : Icons.search,
-              color: Palette.primaryText,
+              color: Palette.accentText,
             ),
             onPressed: () {
               setState(() {
