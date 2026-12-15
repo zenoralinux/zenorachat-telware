@@ -577,7 +577,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                       : TextField(
                           key: ChatKeys.chatSearchInput,
                           autofocus: true,
-                          decoration: const InputDecoration(
+                          decoration:  InputDecoration(
                             hintText: 'Search',
                             hintStyle: TextStyle(
                                 color: Palette.accentText,
@@ -868,7 +868,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                         isShowAsList
                                             ? 'Show as Chat'
                                             : 'Show as List',
-                                        style: const TextStyle(
+                                        style:  TextStyle(
                                           color: Palette.accent,
                                           fontSize: 16,
                                         ),

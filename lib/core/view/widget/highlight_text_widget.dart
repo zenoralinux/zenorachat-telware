@@ -45,10 +45,7 @@ class HighlightTextWidget extends StatelessWidget {
     required this.highlights,
     this.normalStyle = const TextStyle(color: Palette.primaryText),
     this.highlightStyle = const TextStyle(color: Palette.error),
-    this.linkStyle = const TextStyle(
-      color: Palette.accent,
-      decoration: TextDecoration.underline,
-    ),
+    TextStyle? linkStyle,
     this.mentionStyle = const TextStyle(
       color: Color.fromARGB(255, 43, 121, 255),
       fontWeight: FontWeight.bold,
@@ -56,7 +53,11 @@ class HighlightTextWidget extends StatelessWidget {
     ),
     this.overFlow = TextOverflow.clip,
     this.maxLines,
-  });
+  }) : linkStyle = linkStyle ??
+           TextStyle(
+             color: Palette.accent,
+             decoration: TextDecoration.underline,
+           );
 
   Future<void> _launchURL(String url) async {
     final Uri uri = Uri.parse(url);

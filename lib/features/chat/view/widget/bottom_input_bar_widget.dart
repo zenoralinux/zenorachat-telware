@@ -223,7 +223,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.fiber_manual_record,
+                   Icon(Icons.fiber_manual_record,
                       color: Palette.accent, size: 12),
                   const SizedBox(width: 5),
                   Text(
@@ -244,7 +244,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                         : 'Swipe up to lock • release to send',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style:  TextStyle(
                   color: Palette.accentText,
                   fontSize: 11,
                 ),
@@ -268,13 +268,13 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
             tooltip: 'Discard Video Note',
             visualDensity: VisualDensity.compact,
             onPressed: _cancelVideoNoteRecording,
-            icon: const Icon(Icons.delete_outline, color: Palette.accent),
+            icon:  Icon(Icons.delete_outline, color: Palette.accent),
           ),
           IconButton(
             tooltip: 'Send Video Note',
             visualDensity: VisualDensity.compact,
             onPressed: _stopAndSendVideoNote,
-            icon: const Icon(Icons.send_rounded, color: Palette.accent),
+            icon:  Icon(Icons.send_rounded, color: Palette.accent),
           ),
         ],
       ],
@@ -640,7 +640,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                                 hintText: widget.notAllowedToSend
                                     ? 'Text not Allowed'
                                     : 'Message',
-                                hintStyle: const TextStyle(
+                                hintStyle:  TextStyle(
                                   fontSize: 18,
                                   color: Palette.accentText,
                                   fontWeight: FontWeight.w400,
@@ -649,7 +649,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                                 focusedBorder: InputBorder.none,
                                 enabledBorder: InputBorder.none,
                                 prefixIcon: widget.notAllowedToSend
-                                    ? const Icon(
+                                    ?  Icon(
                                         Icons.lock,
                                         color: Palette.accentText,
                                       )
@@ -725,7 +725,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                           widget.audioRecorderService.cancelRecording();
                           setState(() {});
                         },
-                        child: const SizedBox(
+                        child:  SizedBox(
                           width: 100,
                           height: 50,
                           child: Padding(
@@ -777,7 +777,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                     child: AnimatedSwitcher(
                       duration: const Duration(milliseconds: 160),
                       child: _isStartingVideoNote
-                          ? const SizedBox(
+                          ?  SizedBox(
                               key: ValueKey<String>('video-note-starting'),
                               width: 22,
                               height: 22,
@@ -787,7 +787,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                               ),
                             )
                           : _isVideoNoteMode
-                              ? const Icon(
+                              ?  Icon(
                                   Icons.videocam_rounded,
                                   key: ValueKey<String>('video-note-mode'),
                                   size: 29,

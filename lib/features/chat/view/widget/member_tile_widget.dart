@@ -106,7 +106,7 @@ class MemberTileWidget extends StatelessWidget {
                       if (moreInfo != null)
                         Text(
                           moreInfo!,
-                          style: const TextStyle(
+                          style:  TextStyle(
                             fontSize: 14,
                             color: Palette.accent,
                           ),
@@ -115,7 +115,7 @@ class MemberTileWidget extends StatelessWidget {
                   ),
                   Text(
                     subtext,
-                    style: const TextStyle(
+                    style:  TextStyle(
                       fontSize: 13,
                       color: Palette.accentText,
                     ),

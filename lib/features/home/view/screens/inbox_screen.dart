@@ -203,7 +203,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               const SizedBox(height: 8),
               Text(
                 '${deletable.length} chats selected for this action.',
-                style: const TextStyle(color: Palette.accentText),
+                style:  TextStyle(color: Palette.accentText),
               ),
               const SizedBox(height: 14),
               if (directMessageCount > 0)
@@ -279,7 +279,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                               const SizedBox(height: 3),
                               Text(
                                 'Messages in $directMessageCount private chat(s) will be deleted for both users.',
-                                style: const TextStyle(
+                                style:  TextStyle(
                                   color: Palette.accentText,
                                   fontSize: 12,
                                 ),
@@ -297,7 +297,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 directMessageCount > 0
                     ? 'By default, private chats are removed only from your account. Groups and channels are only left.'
                     : 'Groups and channels are only left; their messages are not deleted.',
-                style: const TextStyle(
+                style:  TextStyle(
                   color: Palette.accentText,
                   fontSize: 12,
                 ),
@@ -387,7 +387,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                     color: Palette.accent.withOpacity(0.14),
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: const Icon(Icons.push_pin_rounded,
+                  child:  Icon(Icons.push_pin_rounded,
                       color: Palette.accent, size: 21),
                 ),
                 const SizedBox(width: 12),
@@ -404,7 +404,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               ],
             ),
             const SizedBox(height: 10),
-            const Text(
+             Text(
               'You can pin up to 3 chats in the main list. Unpin an existing chat to free up a slot.',
               style: TextStyle(
                 color: Palette.accentText,
@@ -434,7 +434,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             ),
             const SizedBox(height: 13),
             if (pinnedChats.isEmpty)
-              const Padding(
+               Padding(
                 padding: EdgeInsets.symmetric(vertical: 14),
                 child: Text(
                   'No pinned chats were found. Refresh the list and try again.',
@@ -484,7 +484,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                                 const SizedBox(height: 3),
                                 Text(
                                   'Position ${index + 1}',
-                                  style: const TextStyle(
+                                  style:  TextStyle(
                                     color: Palette.accentText,
                                     fontSize: 11,
                                   ),
@@ -512,7 +512,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                                 borderRadius: BorderRadius.circular(18),
                                 border: Border.all(color: Palette.quaternary),
                               ),
-                              child: const Text(
+                              child:  Text(
                                 'Unpin',
                                 style: TextStyle(
                                   color: Palette.accent,

@@ -1422,7 +1422,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                       : TextField(
                           key: ChatKeys.chatSearchInput,
                           autofocus: true,
-                          decoration: const InputDecoration(
+                          decoration:  InputDecoration(
                             hintText: 'Search',
                             hintStyle: TextStyle(
                                 color: Palette.accentText,
@@ -1724,7 +1724,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                         isShowAsList
                                             ? 'Show as Chat'
                                             : 'Show as List',
-                                        style: const TextStyle(
+                                        style:  TextStyle(
                                           color: Palette.accent,
                                           fontSize: 16,
                                         ),
@@ -1798,7 +1798,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                               padding: const EdgeInsets.symmetric(horizontal: 6),
                                               child: Text(
                                                 '${indexInPinnedMessage + 1}/${pinnedMessages.length}',
-                                                style: const TextStyle(
+                                                style:  TextStyle(
                                                   color: Palette.accentText,
                                                   fontSize: 11,
                                                 ),
@@ -1820,7 +1820,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                         await _jumpToPinnedMessageId(selectedId);
                                       }
                                     },
-                                    child: const Padding(
+                                    child:  Padding(
                                       padding: EdgeInsets.all(6),
                                       child: Icon(
                                         Icons.menu_open_outlined,

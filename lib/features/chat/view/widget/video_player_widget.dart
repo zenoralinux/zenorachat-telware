@@ -156,7 +156,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
                       ],
                     ),
             )
-          : const Center(
+          :  Center(
               child: CircularProgressIndicator(
                 color: Palette.accent,
               ),
