@@ -169,7 +169,7 @@ class _ChannelSettingScreenState extends State<ChannelSettingScreen> {
         title: const Text('Channel Settings'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.check, color: Palette.primaryText),
+            icon:  Icon(Icons.check, color: Palette.accentText),
             onPressed: _isCheckingUsername ? null : _continue,
           ),
         ],
@@ -179,17 +179,17 @@ class _ChannelSettingScreenState extends State<ChannelSettingScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+             Text(
               'Channel type',
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
-                color: Palette.primary,
+                color: Palette.accent,
               ),
             ),
             const SizedBox(height: 8),
             RadioListTile(
-              activeColor: Palette.primary,
+              activeColor: Palette.accent,
               title: const Text('Public Channel'),
               subtitle: const Text(
                 'Public channels can be found in search, anyone can join them.',
@@ -200,7 +200,7 @@ class _ChannelSettingScreenState extends State<ChannelSettingScreen> {
               onChanged: (value) => _onChannelTypeChanged(value.toString()),
             ),
             RadioListTile(
-              activeColor: Palette.primary,
+              activeColor: Palette.accent,
               title: const Text('Private Channel'),
               subtitle: const Text(
                 'Private channels can only be joined via an invite link.',
@@ -212,8 +212,8 @@ class _ChannelSettingScreenState extends State<ChannelSettingScreen> {
             ),
             if (showPublicLink) ...[
               const SizedBox(height: 16),
-              const Text('Permanent link', style: TextStyle(
-                fontSize: 15, fontWeight: FontWeight.bold, color: Palette.primary,
+               Text('Permanent link', style: TextStyle(
+                fontSize: 15, fontWeight: FontWeight.bold, color: Palette.accent,
               )),
               const SizedBox(height: 8),
               TextFormField(
