@@ -117,7 +117,7 @@ class _TelWareState extends ConsumerState<TelWare> with WidgetsBindingObserver {
     ref.listen<UserModel?>(userProvider, (previous, next) {
       final accentController = ref.read(zenoraAccentColorProvider.notifier);
       if (next == null) {
-        if (previous != null) accentController.resetToDefault();
+        if (previous != null) accentController.resetToNeutral();
         return;
       }
 
