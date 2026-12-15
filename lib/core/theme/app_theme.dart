@@ -23,7 +23,7 @@ ThemeData get appTheme => ThemeData.dark().copyWith(
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(Dimensions.inputBorderRadius),
-      borderSide: const BorderSide(
+      borderSide: BorderSide(
           width: Dimensions.inputFocusBorderWidth, color: Palette.accent),
     ),
     errorBorder: OutlineInputBorder(
