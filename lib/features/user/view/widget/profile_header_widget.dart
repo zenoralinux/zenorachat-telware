@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
+import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 
 class ProfileHeader extends ConsumerWidget {
   final BoxConstraints constraints;
@@ -11,6 +12,7 @@ class ProfileHeader extends ConsumerWidget {
   final String displayName;
   final String? substring;
   final VoidCallback? onPhotoTap;
+  final String? avatarIdentity;
 
   const ProfileHeader({
     super.key,
@@ -19,6 +21,7 @@ class ProfileHeader extends ConsumerWidget {
     required this.displayName,
     this.substring,
     this.onPhotoTap,
+    this.avatarIdentity,
   });
 
   double _calculateFactor(BoxConstraints constraints) {
@@ -32,6 +35,10 @@ class ProfileHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final double factor = _calculateFactor(constraints);
+    final identity = avatarIdentity?.trim() ?? '';
+    final avatarColor = identity.isEmpty
+        ? getRandomColor(displayName)
+        : ZenoraAvatarAccent.forIdentityKey(identity);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(factor, 0, 0, 0),
@@ -45,8 +52,7 @@ class ProfileHeader extends ConsumerWidget {
               radius: 20,
               backgroundImage:
                   photoBytes != null ? MemoryImage(photoBytes!) : null,
-              backgroundColor:
-                  photoBytes == null ? getRandomColor(displayName) : null,
+              backgroundColor: photoBytes == null ? avatarColor : null,
               child: photoBytes == null
                   ? Text(
                       getInitials(displayName),
