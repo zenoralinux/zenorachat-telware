@@ -387,7 +387,7 @@ jobs:
           grep -Fq 'PinnedChatOrder.reorder' lib/features/home/view/screens/inbox_screen.dart
           grep -Fq 'Icons.verified_rounded' lib/features/chat/view/widget/chat_tile_widget.dart
           grep -Fq 'chatModel.isPinned' lib/features/chat/view/widget/chat_tile_widget.dart
-          grep -Fq 'pinned_chat_order_test.dart' test/features/chat/pins/pinned_chat_order_test.dart
+          test -f test/features/chat/pins/pinned_chat_order_test.dart
           echo "Telegram-style chat selection, pin ordering and verified badges verified."
 
       - name: Resolve Flutter dependencies
