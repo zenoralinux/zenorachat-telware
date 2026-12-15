@@ -205,6 +205,7 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
         leading: ProfileAvatarWidget(
           text: name,
           imagePath: (user['avatar_path'] ?? '').toString(),
+          avatarIdentity: id.toString(),
           authenticatedImage: true,
           imageWidth: 48,
           imageHeight: 48,
