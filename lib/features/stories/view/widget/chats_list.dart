@@ -85,7 +85,6 @@ class ChatsList extends ConsumerWidget {
       } else {
         slivers.add(
           SliverList(
-            key: ChatKeys.chatsListKey,
             delegate: SliverChildBuilderDelegate(
               (context, index) => _buildChatRow(
                 pinnedChats[index],
