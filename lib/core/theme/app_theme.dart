@@ -2,7 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 
-final appTheme = ThemeData.dark().copyWith(
+ThemeData get appTheme => ThemeData.dark().copyWith(
+  colorScheme: ThemeData.dark().colorScheme.copyWith(
+    primary: Palette.accent,
+    secondary: Palette.accent,
+  ),
+  primaryColor: Palette.accent,
   scaffoldBackgroundColor: Palette.background,
   snackBarTheme: const SnackBarThemeData(
       backgroundColor: Palette.trinary,

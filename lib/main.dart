@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:fvp/fvp.dart' as fvp;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -8,6 +10,8 @@ import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/contact_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
+import 'package:telware_cross_platform/core/providers/user_provider.dart';
+import 'package:telware_cross_platform/core/theme/zenora_accent_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/app_theme.dart';
 import 'package:telware_cross_platform/features/auth/view_model/auth_view_model.dart';
@@ -76,12 +80,13 @@ class TelWare extends ConsumerStatefulWidget {
   ConsumerState<TelWare> createState() => _TelWareState();
 }
 
-class _TelWareState extends ConsumerState<TelWare> {
+class _TelWareState extends ConsumerState<TelWare> with WidgetsBindingObserver {
   late GoRouter router;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     router = Routes.appRouter(ref);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(authViewModelProvider.notifier).init();
@@ -89,7 +94,40 @@ class _TelWareState extends ConsumerState<TelWare> {
   }
 
   @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    final userId = int.tryParse(ref.read(userProvider)?.id ?? '') ?? 0;
+    if (userId > 0) {
+      unawaited(
+        ref.read(zenoraAccentColorProvider.notifier).refreshForUser(userId),
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    // Rebuild the existing Material tree when the account accent is refreshed.
+    ref.watch(zenoraAccentColorProvider);
+    ref.listen<UserModel?>(userProvider, (previous, next) {
+      final accentController = ref.read(zenoraAccentColorProvider.notifier);
+      if (next == null) {
+        if (previous != null) accentController.resetToDefault();
+        return;
+      }
+
+      final userId = int.tryParse(next.id ?? '') ?? 0;
+      final previousUserId = int.tryParse(previous?.id ?? '') ?? 0;
+      if (userId > 0 && userId != previousUserId) {
+        unawaited(accentController.refreshForUser(userId));
+      }
+    });
+
     // Listen to callStateProvider
     ref.listen<CallState>(callStateProvider, (previous, next) {
       debugPrint('*** CallState: $next');

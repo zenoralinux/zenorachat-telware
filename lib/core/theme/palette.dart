@@ -8,7 +8,20 @@ class Palette {
   static const Color quaternary = Color.fromRGBO(41, 56, 73, 1);
   static const Color tabBar = Color.fromRGBO(36, 45, 57, 1.0);
   static const Color scrollBar = Color.fromRGBO(61, 74, 89, 1.0);
-  static const Color accent = Color.fromRGBO(110, 178, 239, 1);
+  static const Color defaultAccent = Color.fromRGBO(110, 178, 239, 1);
+  static Color _accent = defaultAccent;
+  static Color get accent => _accent;
+
+  /// Applies the effective accent color returned by the authenticated
+  /// ZenoraChat appearance-preferences API.
+  static void setAccent(Color color) {
+    _accent = color;
+  }
+
+  /// Restores the original Telware accent when no account is active.
+  static void resetAccent() {
+    _accent = defaultAccent;
+  }
   static const Color primaryText = Color.fromRGBO(255, 255, 255, 1);
   static const Color accentText = Color.fromRGBO(125, 139, 153, 1);
   static const Color icons = Colors.white;

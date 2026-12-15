@@ -82,6 +82,7 @@ on:
       - feat/zenora-telware-pinned-chat-order-verified-ui-20261215
       - fix/zenora-telware-chat-list-bulk-reorder-telegram-20261215
       - fix/zenora-telware-chat-list-pin-order-name-color-20261215
+      - fix/zenora-telware-server-accent-bulk-selection-english-20261215
   workflow_dispatch:
 
 permissions:
@@ -557,6 +558,7 @@ jobs:
           flutter test test/core/utils_test.dart
           flutter test test/features/chat/widgets/global_search_results_render_test.dart
           flutter test test/features/chat/bulk_actions/chat_bulk_action_plan_test.dart
+          flutter test test/features/user/zenora_appearance_repository_test.dart
           flutter test test/features/chat/pins/pinned_chat_order_test.dart
           flutter test test/features/user/zenora_profile_identity_test.dart
           flutter test test/features/groups/zenora_room_profile_repository_test.dart
