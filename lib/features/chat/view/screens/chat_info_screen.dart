@@ -232,20 +232,20 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                     child: widget.chatModel.photoBytes == null
                         ? Text(
                             getInitials(chat.title),
-                            style: const TextStyle(
+                            style:  TextStyle(
                               fontWeight: FontWeight.w500,
-                              color: Palette.primaryText,
+                              color: Palette.accentText,
                             ),
                           )
                         : null,
                   ),
                   const SizedBox(width: 10),
-                  const Text(
+                   Text(
                     'Delete group',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: Palette.primaryText,
+                      color: Palette.accentText,
                     ),
                   ),
                 ],
@@ -272,10 +272,10 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                           });
                         },
                       ),
-                      const Expanded(
+                       Expanded(
                         child: Text(
                           "Delete the group for all members",
-                          style: TextStyle(color: Palette.primaryText),
+                          style: TextStyle(color: Palette.accentText),
                         ),
                       ),
                     ],
@@ -287,9 +287,9 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                   onPressed: () {
                     Navigator.of(context).pop(); // Close the dialog
                   },
-                  child: const Text(
+                  child:  Text(
                     "Cancel",
-                    style: TextStyle(color: Palette.primary),
+                    style: TextStyle(color: Palette.accent),
                   ),
                 ),
                 TextButton(
@@ -413,17 +413,17 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
       case 'mute-custom':
         DatePicker.showDatePicker(
           context,
-          pickerTheme: const DateTimePickerTheme(
+          pickerTheme:  DateTimePickerTheme(
             backgroundColor: Palette.secondary,
             itemTextStyle: TextStyle(
-              color: Palette.primaryText,
+              color: Palette.accentText,
               fontSize: 20,
               fontWeight: FontWeight.w600,
             ),
             confirm: Text(
               'Confirm',
               style: TextStyle(
-                color: Palette.primary,
+                color: Palette.accent,
                 fontSize: 18,
                 fontWeight: FontWeight.w500,
               ),
@@ -658,14 +658,14 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                   if (_canViewMembers)
                     ListTile(
                       contentPadding: const EdgeInsetsDirectional.fromSTEB(22, 0, 16, 0),
-                      leading: const Icon(
+                      leading:  Icon(
                         Icons.people_outline,
-                        color: Palette.primary,
+                        color: Palette.accent,
                       ),
-                      title: const Text(
+                      title:  Text(
                         'Members',
                         style: TextStyle(
-                          color: Palette.primary,
+                          color: Palette.accent,
                           fontSize: 16,
                           fontWeight: FontWeight.w400,
                         ),
@@ -682,14 +682,14 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                   if (_canAddMembers)
                     ListTile(
                       contentPadding: const EdgeInsetsDirectional.fromSTEB(22, 0, 16, 0),
-                      leading: const Icon(
+                      leading:  Icon(
                         Icons.person_add_outlined,
-                        color: Palette.primary,
+                        color: Palette.accent,
                       ),
-                      title: const Text(
+                      title:  Text(
                         'Add Members',
                         style: TextStyle(
-                          color: Palette.primary,
+                          color: Palette.accent,
                           fontSize: 16,
                           fontWeight: FontWeight.w400,
                         ),
