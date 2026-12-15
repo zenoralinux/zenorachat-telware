@@ -39,7 +39,6 @@ class ChatTileWidget extends ConsumerStatefulWidget {
     this.isSelectionMode = false,
     this.isSelected = false,
     this.onChatLongPressed,
-    this.isPinReorderMode = false,
   });
 
   final ChatModel chatModel;
@@ -57,7 +56,6 @@ class ChatTileWidget extends ConsumerStatefulWidget {
   final bool isSelectionMode;
   final bool isSelected;
   final ValueChanged<ChatModel>? onChatLongPressed;
-  final bool isPinReorderMode;
 
   final List<MapEntry<int, int>> highlights;
   final List<MapEntry<int, int>> titleHighlights;
@@ -339,7 +337,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
     }
 
     return InkWell(
-      onTap: widget.isPinReorderMode ? null : () {
+      onTap: () {
         if (widget.isSelectionMode) {
           widget.onChatSelected(chatModel);
           return;
@@ -381,7 +379,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
         }
         context.push(Routes.chatScreen, extra: chatModel);
       },
-      onLongPress: widget.isPinReorderMode ? null : () {
+      onLongPress: widget.isSelectionMode && widget.isSelected ? null : () {
         if (widget.onChatLongPressed != null) {
           widget.onChatLongPressed!(chatModel);
           return;
@@ -517,7 +515,8 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              Expanded(
+                              Flexible(
+                                fit: FlexFit.loose,
                                 child: HighlightTextWidget(
                                   key: ValueKey(
                                       "$keyValue${ChatKeys.chatNamePostfix.value}"),
@@ -552,7 +551,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                                 ),
                               if (isMuted)
                                 Padding(
-                                  padding: const EdgeInsets.only(right: 2.0),
+                                  padding: const EdgeInsetsDirectional.only(start: 4.0),
                                   child: Icon(
                                     key: ValueKey(
                                         "$keyValue${ChatKeys.chatTileMutePostfix.value}"),
