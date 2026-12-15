@@ -173,6 +173,22 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     final otherUserId = userInfo.id ?? '';
     if (currentUserId.isEmpty || otherUserId.isEmpty) return;
 
+    final displayName =
+        '${userInfo.screenFirstName} ${userInfo.screenLastName}'.trim();
+    await _recordRecent(
+      SearchRecentEntry.user(
+        id: otherUserId,
+        title: displayName.isNotEmpty
+            ? displayName
+            : (userInfo.username.isNotEmpty ? userInfo.username : 'User'),
+        username: userInfo.username,
+        firstName: userInfo.screenFirstName,
+        lastName: userInfo.screenLastName,
+        photo: userInfo.photo,
+      ),
+    );
+    if (!mounted) return;
+
     try {
       // dm_open.php creates the DM pair when needed and also unhides an
       // existing conversation for this account.
@@ -714,9 +730,20 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     );
   }
 
-  void _openSearchRoom(ChatModel selectedChat) {
+  Future<void> _openSearchRoom(ChatModel selectedChat) async {
     final roomId = selectedChat.id?.trim() ?? '';
     if (roomId.isEmpty) return;
+
+    await _recordRecent(
+      SearchRecentEntry.room(
+        id: roomId,
+        title: selectedChat.title,
+        roomType: selectedChat.type.type,
+        photo: selectedChat.photo,
+        userIds: selectedChat.userIds,
+      ),
+    );
+    if (!mounted) return;
 
     final chats = ref.read(chatsViewModelProvider.notifier);
     final cachedChat = chats.getChatById(roomId);
@@ -736,10 +763,22 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     );
   }
 
-  void _openSearchMessage(ChatModel selectedChat, String messageId) {
+  Future<void> _openSearchMessage(ChatModel selectedChat, String messageId) async {
     final roomId = selectedChat.id?.trim() ?? '';
     final targetMessageId = messageId.trim();
     if (roomId.isEmpty || targetMessageId.isEmpty) return;
+
+    await _recordRecent(
+      SearchRecentEntry.room(
+        id: roomId,
+        title: selectedChat.title,
+        roomType: selectedChat.type.type,
+        photo: selectedChat.photo,
+        userIds: selectedChat.userIds,
+        messageId: targetMessageId,
+      ),
+    );
+    if (!mounted) return;
 
     final chats = ref.read(chatsViewModelProvider.notifier);
     final cachedChat = chats.getChatById(roomId);
