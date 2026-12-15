@@ -7,7 +7,7 @@ import 'package:hive/hive.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/features/chat/models/search_recent_entry.dart';
-import 'package:telware_cross_platform/features/chat/screens/create_chat_screen.dart';
+import 'package:telware_cross_platform/features/chat/view/screens/create_chat_screen.dart';
 import 'package:telware_cross_platform/features/chat/services/local_search_recents_store.dart';
 
 UserModel _currentUser() => UserModel(
