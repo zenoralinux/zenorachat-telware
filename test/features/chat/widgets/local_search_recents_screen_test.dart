@@ -10,6 +10,14 @@ import 'package:telware_cross_platform/features/chat/models/search_recent_entry.
 import 'package:telware_cross_platform/features/chat/view/screens/create_chat_screen.dart';
 import 'package:telware_cross_platform/features/chat/services/local_search_recents_store.dart';
 
+Future<void> _pumpSearchScreen(WidgetTester tester) async {
+  // Adjacent TabBarView pages can contain the app's looping empty-state
+  // animation. Pump the route transition for a fixed duration instead of
+  // waiting for every off-screen animation in the tree to settle.
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 450));
+}
+
 UserModel _currentUser() => UserModel(
       username: 'milad',
       screenFirstName: 'Milad',
@@ -71,7 +79,7 @@ void main() {
         child: const MaterialApp(home: CreateChatScreen()),
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpSearchScreen(tester);
 
     expect(find.text('Recent searches'), findsOneWidget);
     expect(find.text('Ali Updates'), findsOneWidget);
@@ -107,10 +115,10 @@ void main() {
         child: const MaterialApp(home: CreateChatScreen()),
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpSearchScreen(tester);
 
     await tester.longPress(find.byKey(const ValueKey('search-recent-room:88')));
-    await tester.pumpAndSettle();
+    await _pumpSearchScreen(tester);
 
     expect(find.text('Remove from Recent Searches'), findsOneWidget);
     expect(find.text('Remove "Ali Updates" from your recent searches?'),
@@ -118,7 +126,7 @@ void main() {
     expect(store.read(), hasLength(2));
 
     await tester.tap(find.text('Remove'));
-    await tester.pumpAndSettle();
+    await _pumpSearchScreen(tester);
 
     expect(find.text('Ali Updates'), findsNothing);
     expect(find.text('Ali Reza'), findsOneWidget);
@@ -142,12 +150,12 @@ void main() {
         child: const MaterialApp(home: CreateChatScreen()),
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpSearchScreen(tester);
 
     await tester.longPress(find.byKey(const ValueKey('search-recent-room:88')));
-    await tester.pumpAndSettle();
+    await _pumpSearchScreen(tester);
     await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
+    await _pumpSearchScreen(tester);
 
     expect(find.text('Ali Updates'), findsOneWidget);
     expect(store.read(), hasLength(1));
