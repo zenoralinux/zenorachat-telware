@@ -457,7 +457,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
         color: Palette.secondary,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: selected ? Palette.primary : Palette.trinary,
+          color: selected ? Palette.accent : Palette.trinary,
           width: selected ? 1.4 : 0.7,
         ),
       ),
@@ -472,7 +472,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
               Icon(
                 icon,
                 size: 23,
-                color: selected ? Palette.primary : Palette.accentText,
+                color: selected ? Palette.accent : Palette.accentText,
               ),
               const SizedBox(width: 13),
               Expanded(
@@ -481,8 +481,8 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
-                        color: Palette.primaryText,
+                      style:  TextStyle(
+                        color: Palette.accentText,
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
@@ -503,7 +503,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
               Radio<String>(
                 value: value,
                 groupValue: _selectedVisibility,
-                activeColor: Palette.primary,
+                activeColor: Palette.accent,
                 onChanged: _loading || _saving
                     ? null
                     : (next) {
@@ -553,14 +553,14 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+           Row(
             children: [
-              Icon(Icons.alternate_email, color: Palette.primary, size: 20),
+              Icon(Icons.alternate_email, color: Palette.accent, size: 20),
               SizedBox(width: 9),
               Text(
                 'Public username',
                 style: TextStyle(
-                  color: Palette.primaryText,
+                  color: Palette.accentText,
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),
@@ -591,7 +591,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
               filled: true,
               fillColor: Palette.background,
               prefixText: '@',
-              prefixStyle: const TextStyle(color: Palette.primary, fontSize: 16),
+              prefixStyle:  TextStyle(color: Palette.accent, fontSize: 16),
               hintText: 'your_group_name',
               hintStyle: const TextStyle(color: Palette.accentText),
               border: OutlineInputBorder(
@@ -604,7 +604,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(9),
-                borderSide: const BorderSide(color: Palette.primary),
+                borderSide:  BorderSide(color: Palette.accent),
               ),
               suffixIcon: _checkingUsername
                   ? const Padding(
@@ -633,8 +633,8 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
                   child: Text(
                     '@$_username',
                     textDirection: TextDirection.ltr,
-                    style: const TextStyle(
-                      color: Palette.primaryText,
+                    style:  TextStyle(
+                      color: Palette.accentText,
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
                     ),
@@ -668,7 +668,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.lock_outline, color: Palette.primary, size: 23),
+               Icon(Icons.lock_outline, color: Palette.accent, size: 23),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -677,7 +677,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
                     Text(
                       'Private access only',
                       style: TextStyle(
-                        color: Palette.primaryText,
+                        color: Palette.accentText,
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                       ),
@@ -732,10 +732,10 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
           child: ListTile(
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
-            leading: const Icon(Icons.link, color: Palette.primary),
-            title: const Text(
+            leading:  Icon(Icons.link, color: Palette.accent),
+            title:  Text(
               'Manage Invite Links',
-              style: TextStyle(color: Palette.primaryText, fontSize: 15),
+              style: TextStyle(color: Palette.accentText, fontSize: 15),
             ),
             subtitle: const Text(
               'Create, copy and revoke links for this room',
@@ -769,8 +769,8 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
                   ? 'Only the room owner or main site administrator can change its type.'
                   : 'Could not load this room type settings.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Palette.primaryText,
+              style:  TextStyle(
+                color: Palette.accentText,
                 fontSize: 14,
                 height: 1.4,
               ),
@@ -801,8 +801,8 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
         elevation: 0,
         title: Text(
           _roomTitle,
-          style: const TextStyle(
-            color: Palette.primaryText,
+          style:  TextStyle(
+            color: Palette.accentText,
             fontSize: 19,
             fontWeight: FontWeight.w600,
           ),
@@ -819,7 +819,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
                 : Text(
                     'Done',
                     style: TextStyle(
-                      color: _canSave ? Palette.primary : Palette.accentText,
+                      color: _canSave ? Palette.accent : Palette.accentText,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
