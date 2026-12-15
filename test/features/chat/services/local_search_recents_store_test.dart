@@ -71,6 +71,23 @@ void main() {
       expect(entries.last.id, '20');
     });
 
+    test('keeps each signed-in account history isolated on this device', () async {
+      final secondAccountStore = LocalSearchRecentsStore(
+        box,
+        scopeId: 'another-user',
+      );
+
+      await store.record(room('10', 'First account channel'));
+
+      expect(store.read(), hasLength(1));
+      expect(secondAccountStore.read(), isEmpty);
+
+      await secondAccountStore.record(room('20', 'Second account channel'));
+
+      expect(store.read().map((entry) => entry.id), ['10']);
+      expect(secondAccountStore.read().map((entry) => entry.id), ['20']);
+    });
+
     test('keeps at most twenty most-recently opened results', () async {
       for (var index = 1; index <= 25; index++) {
         await store.record(room('$index', 'Channel $index'));
