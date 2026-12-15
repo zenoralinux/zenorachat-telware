@@ -520,7 +520,8 @@ jobs:
       - name: Run search-row first-frame and profile identity regression tests
         timeout-minutes: 10
         run: |
-          flutter test test/features/chat/widgets/chat_tile_widget_test.dart\n          flutter test test/core/utils_test.dart
+          flutter test test/features/chat/widgets/chat_tile_widget_test.dart
+          flutter test test/core/utils_test.dart
           flutter test test/features/chat/widgets/global_search_results_render_test.dart
           flutter test test/features/user/zenora_profile_identity_test.dart
           flutter test test/features/groups/zenora_room_profile_repository_test.dart
