@@ -24,6 +24,9 @@ class ChatsViewModel extends _$ChatsViewModel {
   /// in them
 
   Map<String, UserModel> _otherUsers = <String, UserModel>{};
+  final Map<String, Future<UserModel?>> _userRequests =
+      <String, Future<UserModel?>>{};
+  int _userCacheGeneration = 0;
 
   @override
   List<ChatModel> build() {
@@ -33,9 +36,13 @@ class ChatsViewModel extends _$ChatsViewModel {
   void clear() {
     state = [];
     _otherUsers = {};
+    _userCacheGeneration++;
+    _userRequests.clear();
   }
 
   void setOtherUsers(Map<String, UserModel> otherUsers) {
+    _userCacheGeneration++;
+    _userRequests.clear();
     _otherUsers = otherUsers;
   }
 
@@ -68,28 +75,42 @@ class ChatsViewModel extends _$ChatsViewModel {
   }
   
   Future<UserModel?> getUser(String id) async {
-    // debugPrint('!!!** called');
-    if (id == ref.read(userProvider)!.id) {
-      // debugPrint('!!!** returning the current user');
-      return ref.read(userProvider);
+    final currentUser = ref.read(userProvider);
+    if (id == currentUser?.id) return currentUser;
+
+    final cachedUser = _otherUsers[id];
+    if (cachedUser != null) return cachedUser;
+
+    // Several message-result tiles may request the same sender at once.
+    // Share one in-flight API call and cache its successful result.
+    final inFlight = _userRequests[id];
+    if (inFlight != null) return inFlight;
+
+    if (USE_MOCK_DATA) {
+      debugPrint("!!!** can't find a mocked user: $id");
     }
 
-    var user = _otherUsers[id];
-    if (user == null) {
-      if (USE_MOCK_DATA) {
-        debugPrint('!!!** can\'t find a mocked user: $id');
-      }
-      user = await ref.read(chattingControllerProvider).getOtherUser(id);
-      if (user == null) {
-        return null;
-      }
-      _otherUsers[id] = user;
-      // todo: ask the controller to restore the other users map in the local storage
-      ref.read(chattingControllerProvider).restoreOtherUsers(_otherUsers);
-    }
+    final generation = _userCacheGeneration;
+    late final Future<UserModel?> request;
+    request = ref
+        .read(chattingControllerProvider)
+        .getOtherUser(id)
+        .then((user) {
+          if (user != null && generation == _userCacheGeneration) {
+            _otherUsers[id] = user;
+            // Keep the existing persisted user cache behavior.
+            ref.read(chattingControllerProvider).restoreOtherUsers(_otherUsers);
+          }
+          return user;
+        })
+        .whenComplete(() {
+          if (identical(_userRequests[id], request)) {
+            _userRequests.remove(id);
+          }
+        });
 
-    // debugPrint('!!!** returning a user from the other users map: $user');
-    return user;
+    _userRequests[id] = request;
+    return request;
   }
 
   void setChats(List<ChatModel> chats) {
