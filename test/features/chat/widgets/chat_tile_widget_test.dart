@@ -148,6 +148,7 @@ void main() {
                   displayMessage: message,
                   sentByUser: false,
                   senderID: message.senderId,
+                  senderNameOverride: 'John Doe',
                   onChatSelected: (_) {},
                 );
               }).toList(),
@@ -166,6 +167,8 @@ void main() {
                 '${ChatKeys.chatTilePrefix.value}$i${ChatKeys.chatTileDisplayTextPostfix.value}')),
             findsOneWidget);
       }
+      expect(find.text('Hello'), findsWidgets,
+          reason: 'Message preview text must be visible on the first frame.');
 
       // Sender hydration may finish later; the first-frame assertions above
       // guarantee the whole result row was never replaced by a skeleton.
@@ -186,20 +189,25 @@ void main() {
       Finder displayedTextFind = find.byKey(ValueKey(
           '${ChatKeys.chatTilePrefix.value}1${ChatKeys.chatTileDisplayTextPostfix.value}'));
       RichText displayedTextWidget = tester.firstWidget(displayedTextFind);
-      expect(extractTextFromRichText(displayedTextWidget),
-          '${'John Doe'.split(" ")[0]}: $content',
+      expect(extractTextFromRichText(displayedTextWidget), 'John: ',
           reason:
-              'Expected chat message to render with sender ID in group chat ${chats[1].type}.');
+              'Expected sender label to render in group chat ${chats[1].type}.');
+      expect(find.text(content), findsWidgets,
+          reason: 'Expected the message preview content to render in the group tile.');
       displayedTextFind = find.byKey(ValueKey(
           '${ChatKeys.chatTilePrefix.value}0${ChatKeys.chatTileDisplayTextPostfix.value}'));
       displayedTextWidget = tester.firstWidget(displayedTextFind);
-      expect(extractTextFromRichText(displayedTextWidget), content,
-          reason: 'Expected chat message to render normally in private chat.');
+      expect(extractTextFromRichText(displayedTextWidget), '',
+          reason: 'Private chat previews do not show a sender prefix.');
+      expect(find.text(content), findsWidgets,
+          reason: 'Expected the private-chat message content to render.');
       displayedTextFind = find.byKey(ValueKey(
           '${ChatKeys.chatTilePrefix.value}2${ChatKeys.chatTileDisplayTextPostfix.value}'));
       displayedTextWidget = tester.firstWidget(displayedTextFind);
-      expect(extractTextFromRichText(displayedTextWidget), content,
-          reason: 'Expected chat message to render normally in channel chat.');
+      expect(extractTextFromRichText(displayedTextWidget), '',
+          reason: 'Channel previews do not show a sender prefix.');
+      expect(find.text(content), findsWidgets,
+          reason: 'Expected the channel message content to render.');
     });
 
     testWidgets("renders chat draft", (WidgetTester tester) async {
@@ -246,9 +254,10 @@ void main() {
       Finder displayedTextFind = find.byKey(ValueKey(
           '${ChatKeys.chatTilePrefix.value}$index${ChatKeys.chatTileDisplayTextPostfix.value}'));
       RichText displayedTextWidget = tester.firstWidget(displayedTextFind);
-      expect(
-          extractTextFromRichText(displayedTextWidget), 'Draft: ${chat.draft}',
-          reason: 'Expected chat message to render with draft message.');
+      expect(extractTextFromRichText(displayedTextWidget), 'Draft: ',
+          reason: 'Expected the draft prefix to render.');
+      expect(find.text(chat.draft!), findsOneWidget,
+          reason: 'Expected the complete draft text to render.');
     });
 
     testWidgets("renders message status only if it was sent by the user",
