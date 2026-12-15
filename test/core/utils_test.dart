@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:telware_cross_platform/core/utils.dart';
+import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 
 void main() {
   group('emailValidator', () {
@@ -265,6 +266,54 @@ void main() {
       final expectedFormat = DateFormat('dd.MM.yy').format(timestamp);
       expect(formatTimestamp(timestamp), expectedFormat);
 
+    });
+  });
+
+  group('search preview highlight offsets', () {
+    test('aligns searchable text with the rendered media prefix', () {
+      expect(
+        shiftHighlights('image', const [MapEntry(0, 3)]),
+        const [MapEntry(7, 3)],
+      );
+      expect(
+        shiftHighlights('video', const [MapEntry(2, 2)]),
+        const [MapEntry(9, 2)],
+      );
+      expect(
+        shiftHighlights('file', const [MapEntry(0, 4)]),
+        const [MapEntry(6, 4)],
+      );
+      expect(
+        shiftHighlights('audio', const [MapEntry(1, 2)]),
+        const [MapEntry(16, 2)],
+      );
+      expect(
+        shiftHighlights('text', const [MapEntry(4, 3)]),
+        const [MapEntry(4, 3)],
+      );
+    });
+
+    test('never throws for any declared message content type', () {
+      for (final contentType in MessageContentType.values) {
+        expect(
+          () => shiftHighlights(
+            contentType.content,
+            const [MapEntry(0, 3)],
+          ),
+          returnsNormally,
+          reason: 'Search preview must support ${contentType.content}.',
+        );
+      }
+    });
+
+    test('does not highlight a fixed preview label as message content', () {
+      for (final contentType in <String>['GIF', 'emoji', 'sticker', 'call']) {
+        expect(
+          shiftHighlights(contentType, const [MapEntry(0, 3)]),
+          isEmpty,
+          reason: '$contentType renders a fixed label, not its payload.',
+        );
+      }
     });
   });
 
