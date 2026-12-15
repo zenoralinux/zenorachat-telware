@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
+import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
@@ -105,19 +106,23 @@ class AppDrawer extends ConsumerWidget {
         _drawerItem(context, Icons.bookmark_outline_rounded, 'Saved Messages',
             onTap: () async {
               var savedChat = ref.read(chatsViewModelProvider)
-                  .where((chat) => chat.isSavedMessages).firstOrNull;
+                  .where((chat) => chat.isSavedMessages).toList();
+              ChatModel? selectedSavedChat =
+                  savedChat.isEmpty ? null : savedChat.first;
               if (savedChat == null) {
                 await ref.read(chattingControllerProvider).getUserChats(forceRefresh: true);
                 savedChat = ref.read(chatsViewModelProvider)
-                    .where((chat) => chat.isSavedMessages).firstOrNull;
+                    .where((chat) => chat.isSavedMessages).toList();
+                selectedSavedChat = savedChat.isEmpty ? null : savedChat.first;
               }
               if (!context.mounted) return;
               context.pop();
-              if (savedChat == null || (savedChat.id?.trim().isEmpty ?? true)) {
+              if (selectedSavedChat == null ||
+                  (selectedSavedChat.id?.trim().isEmpty ?? true)) {
                 showToastMessage('Saved Messages is not available right now.');
                 return;
               }
-              context.push(Routes.chatScreen, extra: savedChat);
+              context.push(Routes.chatScreen, extra: selectedSavedChat);
             }),
         _drawerItem(context, Icons.settings_outlined, 'Settings',
             route: Routes.settings),
