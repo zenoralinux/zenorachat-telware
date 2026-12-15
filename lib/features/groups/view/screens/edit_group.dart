@@ -588,11 +588,11 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                       padding: const EdgeInsets.fromLTRB(20, 18, 12, 8),
                       child: Row(
                         children: [
-                          const Expanded(
+                           Expanded(
                             child: Text(
                               'Discussion Group',
                               style: TextStyle(
-                                color: Palette.primaryText,
+                                color: Palette.accentText,
                                 fontSize: 18,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -642,10 +642,10 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                                           () => selectedId = value);
                                     }
                                   },
-                                  title: const Text(
+                                  title:  Text(
                                     'No discussion group',
                                     style: TextStyle(
-                                        color: Palette.primaryText),
+                                        color: Palette.accentText),
                                   ),
                                   subtitle: const Text(
                                     'Disconnect the current group',
@@ -668,8 +668,8 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                                       (_linkedDiscussionGroup?['name'] ??
                                               'Current linked group')
                                           .toString(),
-                                      style: const TextStyle(
-                                          color: Palette.primaryText),
+                                      style:  TextStyle(
+                                          color: Palette.accentText),
                                     ),
                                     subtitle: const Text(
                                       'This group is no longer eligible. Disconnect it to clear the link.',
@@ -704,8 +704,8 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                                       name,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          color: Palette.primaryText),
+                                      style:  TextStyle(
+                                          color: Palette.accentText),
                                     ),
                                     subtitle: Text(
                                       '$members members',
@@ -795,7 +795,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
               backgroundColor: Palette.secondary,
               title: Text(
                 'Delete ${_isGroup ? 'group' : 'channel'}?',
-                style: const TextStyle(color: Palette.primaryText),
+                style:  TextStyle(color: Palette.accentText),
               ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -811,8 +811,8 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                   const SizedBox(height: 14),
                   Text(
                     'Type "$serverName" to confirm.',
-                    style: const TextStyle(
-                      color: Palette.primaryText,
+                    style:  TextStyle(
+                      color: Palette.accentText,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -962,8 +962,8 @@ class _EditGroupState extends ConsumerState<EditGroup> {
             leading: Icon(icon, size: 23, color: Palette.accentText),
             title: Text(
               title,
-              style: const TextStyle(
-                color: Palette.primaryText,
+              style:  TextStyle(
+                color: Palette.accentText,
                 fontSize: 16,
                 fontWeight: FontWeight.w400,
               ),
@@ -1040,8 +1040,8 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                       child: _avatarBytes == null
                           ? Text(
                               getInitials(_nameController.text),
-                              style: const TextStyle(
-                                color: Palette.primaryText,
+                              style:  TextStyle(
+                                color: Palette.accentText,
                                 fontSize: 20,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -1054,7 +1054,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                         bottom: -2,
                         child: CircleAvatar(
                           radius: 14,
-                          backgroundColor: Palette.primary,
+                          backgroundColor: Palette.accent,
                           child: const Icon(
                             Icons.camera_alt,
                             size: 15,
@@ -1072,8 +1072,8 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                   enabled: !_isSaving && _canEditInfo,
                   maxLength: 128,
                   textCapitalization: TextCapitalization.sentences,
-                  style: const TextStyle(
-                    color: Palette.primaryText,
+                  style:  TextStyle(
+                    color: Palette.accentText,
                     fontSize: 18,
                     fontWeight: FontWeight.w500,
                   ),
@@ -1082,12 +1082,12 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                     hintStyle: const TextStyle(color: Palette.accentText),
                     counterText: '',
                     contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                    enabledBorder: const UnderlineInputBorder(
-                      borderSide: BorderSide(color: Palette.primary),
+                    enabledBorder:  UnderlineInputBorder(
+                      borderSide: BorderSide(color: Palette.accent),
                     ),
-                    focusedBorder: const UnderlineInputBorder(
+                    focusedBorder:  UnderlineInputBorder(
                       borderSide: BorderSide(
-                        color: Palette.primary,
+                        color: Palette.accent,
                         width: 2,
                       ),
                     ),
@@ -1104,8 +1104,8 @@ class _EditGroupState extends ConsumerState<EditGroup> {
             maxLines: 5,
             maxLength: 255,
             textCapitalization: TextCapitalization.sentences,
-            style: const TextStyle(
-              color: Palette.primaryText,
+            style:  TextStyle(
+              color: Palette.accentText,
               fontSize: 15,
               height: 1.35,
             ),
@@ -1130,7 +1130,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                 icon: const Icon(Icons.photo_camera_outlined, size: 18),
                 label: const Text('Set profile photo'),
                 style: TextButton.styleFrom(
-                  foregroundColor: Palette.primary,
+                  foregroundColor: Palette.accent,
                   padding: EdgeInsets.zero,
                 ),
               ),
@@ -1298,8 +1298,8 @@ class _EditGroupState extends ConsumerState<EditGroup> {
           ),
           title: Text(
             title,
-            style: const TextStyle(
-              color: Palette.primaryText,
+            style:  TextStyle(
+              color: Palette.accentText,
               fontSize: 20,
               fontWeight: FontWeight.w500,
             ),
@@ -1309,7 +1309,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
               TextButton(
                 onPressed: (_isSaving || _deletingRoom) ? null : _saveProfile,
                 style: TextButton.styleFrom(
-                  foregroundColor: Palette.primary,
+                  foregroundColor: Palette.accent,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                 ),
                 child: _isSaving
@@ -1329,8 +1329,8 @@ class _EditGroupState extends ConsumerState<EditGroup> {
           ],
         ),
         body: _isLoading
-            ? const Center(
-                child: CircularProgressIndicator(color: Palette.primary),
+            ?  Center(
+                child: CircularProgressIndicator(color: Palette.accent),
               )
             : _loadError != null
                 ? Center(
@@ -1348,8 +1348,8 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                           Text(
                             _loadError!,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Palette.primaryText,
+                            style:  TextStyle(
+                              color: Palette.accentText,
                             ),
                           ),
                           const SizedBox(height: 12),
