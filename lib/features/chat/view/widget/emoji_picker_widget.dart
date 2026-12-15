@@ -143,10 +143,10 @@ class EmojiPickerWidget extends StatelessWidget {
                 labelColor: Palette.accent,
                 unselectedLabelColor: Colors.grey,
                 indicatorColor: Colors.blue,
-                labelStyle: const TextStyle(
+                labelStyle:  TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 15,
-                  color: Palette.primary,
+                  color: Palette.accent,
                   height: 0.0,
                 ),
                 indicatorWeight: 0,
