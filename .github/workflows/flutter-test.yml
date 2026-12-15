@@ -13,6 +13,7 @@ on:
       - fix/zenora-global-search-instant-sender-preview-20261215
       - fix/zenora-global-search-no-skeleton-local-remote-20261215
       - fix/zenora-global-search-render-safe-tabs-20261215
+      - feat/zenora-telegram-local-search-recents-20261215
       - fix/zenora-telware-chat-open-filter-gesture-20261205
       - feat/zenora-telware-chat-open-history-sync-20261205
       - feat/zenora-telware-send-edit-composer-fix-20261205
@@ -92,6 +93,8 @@ jobs:
 
       - name: Run reaction model, sync and UI regression tests
         run: |
+          flutter test test/features/chat/services/local_search_recents_store_test.dart
+          flutter test test/features/chat/widgets/local_search_recents_screen_test.dart
           flutter test test/core/utils_test.dart
           flutter test test/features/chat/widgets/global_search_results_render_test.dart
           flutter test test/features/chat/widgets/chat_tile_widget_test.dart
@@ -144,6 +147,11 @@ jobs:
           lib/features/chat/view_model/chats_view_model.dart
           lib/features/chat/view/widget/chat_tile_widget.dart
           lib/features/chat/view/screens/create_chat_screen.dart
+          lib/features/chat/models/search_recent_entry.dart
+          lib/features/chat/services/local_search_recents_store.dart
+          lib/main.dart
+          test/features/chat/services/local_search_recents_store_test.dart
+          test/features/chat/widgets/local_search_recents_screen_test.dart
           lib/core/utils.dart
           test/core/utils_test.dart
           test/features/chat/widgets/global_search_results_render_test.dart
