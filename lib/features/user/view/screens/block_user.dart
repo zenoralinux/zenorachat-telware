@@ -43,7 +43,7 @@ class _BlockUserScreen extends ConsumerState<BlockUserScreen>
       context: context,
       title: 'Block user',
       titleFontWeight: FontWeight.bold,
-      titleColor: Palette.primaryText,
+      titleColor: Palette.accentText,
       titleFontSize: 18.0,
       subtitle: 'Are you sure you want to block $user?',
       subtitleFontWeight: FontWeight.normal,
@@ -97,7 +97,7 @@ class _BlockUserScreen extends ConsumerState<BlockUserScreen>
         };
       }).toList();
       for (final option in userContacts[0]['options']) {
-        option['color'] = Palette.primaryText;
+        option['color'] = Palette.accentText;
         option['fontSize'] = 15.0;
         option['fontWeight'] = FontWeight.w500;
         option['subtextFontSize'] = 14.0;
@@ -233,7 +233,7 @@ class _BlockUserScreen extends ConsumerState<BlockUserScreen>
       option["subtextColor"] =
           option["changeColor"] ? Palette.accent : Palette.accentText;
       option["trailingColor"] = Palette.accentText;
-      option["color"] = Palette.primaryText;
+      option["color"] = Palette.accentText;
       option["fontSize"] = 18.0;
       option["subtextFontSize"] = 14.0;
       option["fontWeight"] = FontWeight.w500;
@@ -280,24 +280,24 @@ class _BlockUserScreen extends ConsumerState<BlockUserScreen>
           controller: _tabController,
           dividerHeight: 0,
           padding: const EdgeInsets.only(top: 4),
-          indicator: const BoxDecoration(
+          indicator:  BoxDecoration(
             borderRadius: BorderRadius.only(
               topLeft: Radius.circular(3),
               topRight: Radius.circular(3),
             ),
             border: Border(
               top: BorderSide(
-                color: Palette.primary,
+                color: Palette.accent,
                 width: 4.0,
               ),
             ),
           ),
           indicatorWeight: 0,
           indicatorPadding: const EdgeInsets.only(top: 44),
-          labelStyle: const TextStyle(
+          labelStyle:  TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 15,
-            color: Palette.primary,
+            color: Palette.accent,
           ),
           unselectedLabelColor: Palette.accentText,
           labelPadding: const EdgeInsets.only(top: 2),
