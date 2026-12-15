@@ -210,6 +210,10 @@ class ChatRemoteRepository {
           creators: <String>[],
           photo: avatarUrl.isEmpty ? null : avatarUrl,
           type: chatType,
+          isSavedMessages: isSaved,
+          isOwner: (chatType == ChatType.group || chatType == ChatType.channel) &&
+              _asInt(row['owner_user_id']) > 0 &&
+              _asInt(row['owner_user_id']) == _asInt(currentUserId),
           description: (row['bio'] ?? row['room_bio'] ?? '').toString(),
           lastMessageTimestamp: lastMessage?.timestamp,
           isArchived: _asBool(row['is_archived']),

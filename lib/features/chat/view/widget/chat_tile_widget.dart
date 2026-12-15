@@ -36,6 +36,9 @@ class ChatTileWidget extends ConsumerStatefulWidget {
     this.onChatSelectedWithMessage,
     this.forceSelectionCallback = false,
     this.senderNameOverride,
+    this.isSelectionMode = false,
+    this.isSelected = false,
+    this.onChatLongPressed,
   });
 
   final ChatModel chatModel;
@@ -50,6 +53,9 @@ class ChatTileWidget extends ConsumerStatefulWidget {
   final Function(ChatModel, String)? onChatSelectedWithMessage;
   final bool forceSelectionCallback;
   final String? senderNameOverride;
+  final bool isSelectionMode;
+  final bool isSelected;
+  final ValueChanged<ChatModel>? onChatLongPressed;
 
   final List<MapEntry<int, int>> highlights;
   final List<MapEntry<int, int>> titleHighlights;
@@ -332,6 +338,10 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
 
     return InkWell(
       onTap: () {
+        if (widget.isSelectionMode) {
+          widget.onChatSelected(chatModel);
+          return;
+        }
         if (widget.forceSelectionCallback) {
           widget.onChatSelected(chatModel);
           return;
@@ -370,8 +380,12 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
         context.push(Routes.chatScreen, extra: chatModel);
       },
       onLongPress: () {
-        // Keep the existing admin filter action available without
-        // intercepting the normal tap-to-open gesture.
+        if (widget.onChatLongPressed != null) {
+          widget.onChatLongPressed!(chatModel);
+          return;
+        }
+        // Keep the legacy admin filter gesture for instances outside the
+        // normal chat list.
         if (ref.read(userProvider)?.isAdmin != true) return;
         filterConfirmationDialog(
           chatModel.isFiltered ? 'UnFilter' : 'Filter',
@@ -394,7 +408,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
     );
   }
 
-  Container _tileBody(
+  Widget _tileBody(
       keyValue,
       double avatarWidth,
       Uint8List? imageBytes,
@@ -405,8 +419,12 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
       int unreadCount,
       bool isMentioned,
       MessageContentType displayMessageContentType) {
-    return Container(
-      color: Palette.secondary,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      color: widget.isSelected
+          ? Palette.accent.withOpacity(0.10)
+          : Palette.secondary,
       child: Column(
         children: [
           Row(
@@ -427,6 +445,39 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                           ? _buildRoomAvatar(avatarWidth)
                           : null,
                     ),
+                    if (widget.isSelectionMode)
+                      PositionedDirectional(
+                        end: 0,
+                        bottom: 0,
+                        child: AnimatedScale(
+                          scale: widget.isSelected ? 1 : 0.94,
+                          duration: const Duration(milliseconds: 150),
+                          curve: Curves.easeOut,
+                          child: Container(
+                            width: 21,
+                            height: 21,
+                            decoration: BoxDecoration(
+                              color: widget.isSelected
+                                  ? Palette.accent
+                                  : Palette.secondary,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Palette.secondary,
+                                width: 2,
+                              ),
+                            ),
+                            child: Icon(
+                              widget.isSelected
+                                  ? Icons.check_rounded
+                                  : Icons.circle_outlined,
+                              size: 15,
+                              color: widget.isSelected
+                                  ? Colors.white
+                                  : Palette.accentText,
+                            ),
+                          ),
+                        ),
+                      ),
                     if (chatModel.type == ChatType.private &&
                         chatModel.presenceVisible &&
                         chatModel.isOnline &&

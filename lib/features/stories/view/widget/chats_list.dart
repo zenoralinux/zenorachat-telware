@@ -12,10 +12,16 @@ import 'package:telware_cross_platform/features/chat/view_model/chats_view_model
 
 class ChatsList extends ConsumerWidget {
   final Function(ChatModel) onChatSelected;
+  final ValueChanged<ChatModel>? onChatLongPressed;
+  final Set<String> selectedChatIds;
+  final bool isSelectionMode;
 
   const ChatsList({
     super.key,
     required this.onChatSelected,
+    this.onChatLongPressed,
+    this.selectedChatIds = const <String>{},
+    this.isSelectionMode = false,
   });
 
   @override
@@ -36,6 +42,7 @@ class ChatsList extends ConsumerWidget {
             tileKey,
             chatsList[index],
             ref.read(userProvider)!.id!,
+            selectedChatIds.contains(chatsList[index].id),
           );
         },
         childCount: chatsList.length,
@@ -44,7 +51,12 @@ class ChatsList extends ConsumerWidget {
   }
 
   Widget _delegate(
-      ValueKey listKey, ValueKey tileKey, ChatModel chat, String userID) {
+    ValueKey listKey,
+    ValueKey tileKey,
+    ChatModel chat,
+    String userID,
+    bool isSelected,
+  ) {
     final MessageModel fakeMessage = MessageModel(
       senderId: userID,
       messageType: MessageType.normal,
@@ -68,6 +80,9 @@ class ChatsList extends ConsumerWidget {
         sentByUser: message.senderId == userID,
         senderID: message.senderId,
         onChatSelected: onChatSelected,
+        onChatLongPressed: onChatLongPressed,
+        isSelectionMode: isSelectionMode,
+        isSelected: isSelected,
       ),
     );
   }

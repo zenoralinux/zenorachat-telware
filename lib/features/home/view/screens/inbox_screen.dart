@@ -1,20 +1,24 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
+import 'package:telware_cross_platform/core/models/chat_model.dart';
+import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
+import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
+import 'package:telware_cross_platform/features/chat/utils/chat_bulk_action_plan.dart';
 import 'package:telware_cross_platform/features/chat/view/screens/create_chat_screen.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/call_overlay_widget.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
+import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/home/view/widget/colapsed_expaned_stories.dart';
 import 'package:telware_cross_platform/features/home/view/widget/drawer.dart';
 import 'package:telware_cross_platform/features/stories/view/widget/chats_list.dart';
 import 'package:telware_cross_platform/features/stories/view_model/contact_view_model.dart';
-
-import '../../../../core/models/chat_model.dart';
 
 class InboxScreen extends ConsumerStatefulWidget {
   static const String route = '/inbox-screen';
@@ -27,7 +31,11 @@ class InboxScreen extends ConsumerStatefulWidget {
 
 class _InboxScreenState extends ConsumerState<InboxScreen> {
   final ScrollController _scrollController = ScrollController();
+  final Set<String> _selectedChatIds = <String>{};
   bool isAppBarCollapsed = false;
+  bool _bulkActionInProgress = false;
+
+  bool get _isSelectionMode => _selectedChatIds.isNotEmpty;
 
   @override
   void initState() {
@@ -36,9 +44,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(chattingControllerProvider).init();
     });
-    // ref.read(chattingControllerProvider).getUserChats().then((_) {
-    //   setState(() {});
-    // });
   }
 
   bool _scrollListener() {
@@ -65,67 +70,591 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     ]);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, constraints) {
-      return Scaffold(
-        drawer: const AppDrawer(),
-        floatingActionButton: kIsWeb
-            ? const SizedBox()
-            : FloatingActionButton(
-          onPressed: () {
-            context.push(Routes.addMyStory);
-          },
-          shape: const CircleBorder(),
-          backgroundColor: Palette.accent,
-          child:
-          const Icon(Icons.camera_alt_rounded, size: Sizes.iconSize),
+  List<ChatModel> _selectedChats(Iterable<ChatModel> chats) =>
+      chats.where((chat) => _selectedChatIds.contains(chat.id)).toList();
+
+  void _toggleChatSelection(ChatModel chat) {
+    final id = chat.id?.trim() ?? '';
+    if (id.isEmpty) return;
+    setState(() {
+      if (_selectedChatIds.contains(id)) {
+        _selectedChatIds.remove(id);
+      } else {
+        _selectedChatIds.add(id);
+      }
+    });
+    HapticFeedback.selectionClick();
+  }
+
+  void _handleChatTap(ChatModel chat) {
+    if (_isSelectionMode) {
+      _toggleChatSelection(chat);
+      return;
+    }
+    widget.onChatSelected(chat);
+  }
+
+  void _exitSelectionMode() {
+    if (_selectedChatIds.isEmpty || !mounted) return;
+    setState(_selectedChatIds.clear);
+    HapticFeedback.selectionClick();
+  }
+
+  void _selectAllVisibleChats(List<ChatModel> chats) {
+    if (chats.isEmpty) return;
+    final visibleIds = chats
+        .map((chat) => chat.id ?? '')
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    setState(() {
+      final allSelected =
+          visibleIds.isNotEmpty && visibleIds.every(_selectedChatIds.contains);
+      if (allSelected) {
+        _selectedChatIds.removeAll(visibleIds);
+      } else {
+        _selectedChatIds.addAll(visibleIds);
+      }
+    });
+    HapticFeedback.selectionClick();
+  }
+
+  void _showNotice(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: isError ? Palette.error : Palette.trinary,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
         ),
-        body: RefreshIndicator(
-          onRefresh: _refreshPage,
-          child: CustomScrollView(
-            controller: _scrollController,
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              SliverAppBar(
-                backgroundColor: Palette.secondary,
-                expandedHeight: kIsWeb
-                    ? 150
-                    : constraints.maxWidth > 600
-                        ? 150
-                        : 140,
-                floating: false,
-                snap: false,
-                pinned: true,
-                title: ColapsedStories(
-                  resolver: _scrollListener,
-                  scrollController: _scrollController,
+      );
+  }
+
+  Future<void> _confirmDelete(List<ChatModel> selectedChats) async {
+    final deletable = ChatBulkActionPlan.deletableChats(selectedChats);
+    if (deletable.isEmpty) {
+      _showNotice('مالک گروه یا کانال نمی‌تواند گفتگو را ترک کند.', isError: true);
+      return;
+    }
+
+    final directMessageCount =
+        deletable.where(ChatBulkActionPlan.isDirectMessage).length;
+    final savedCount =
+        deletable.where(ChatBulkActionPlan.isSavedMessages).length;
+    final roomCount = deletable
+        .where((chat) =>
+            chat.type == ChatType.group || chat.type == ChatType.channel)
+        .length;
+    final skippedOwners = selectedChats.length - deletable.length;
+    var deleteDirectMessagesForBoth = false;
+
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Palette.secondary,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            12,
+            20,
+            20 + MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Palette.accentText.withOpacity(0.55),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                 ),
-                flexibleSpace: ExpandedStories(
-                  resolver: _scrollListener,
-                  scrollController: _scrollController,
-                ),
-                actions: [
-                  Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: IconButton(
-                          key: ChatKeys.createChatButton,
-                          onPressed: () =>
-                              {context.push(CreateChatScreen.route)},
-                          icon: const Icon(
-                            Icons.search_rounded,
-                            size: Sizes.iconSize,
-                          )))
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  const Icon(Icons.delete_outline, color: Palette.error, size: 26),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'حذف و ترک گفتگوهای انتخاب‌شده',
+                      style: TextStyle(
+                        color: Palette.primaryText,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 ],
               ),
-              const SliverToBoxAdapter(
-                child: CallOverlay(),
+              const SizedBox(height: 8),
+              Text(
+                '${deletable.length} گفتگو برای این عملیات انتخاب شده است.',
+                style: const TextStyle(color: Palette.accentText),
               ),
-              ChatsList(onChatSelected: widget.onChatSelected),
+              const SizedBox(height: 14),
+              if (directMessageCount > 0)
+                _DeleteCountRow(
+                  icon: Icons.person_outline,
+                  label: 'گفتگوی خصوصی',
+                  count: directMessageCount,
+                ),
+              if (roomCount > 0)
+                _DeleteCountRow(
+                  icon: Icons.groups_2_outlined,
+                  label: 'گروه و کانال؛ فقط ترک می‌شوند',
+                  count: roomCount,
+                ),
+              if (savedCount > 0)
+                _DeleteCountRow(
+                  icon: Icons.bookmark_border,
+                  label: 'پیام‌های ذخیره‌شده؛ پاک‌کردن تاریخچه',
+                  count: savedCount,
+                ),
+              if (skippedOwners > 0) ...[
+                const SizedBox(height: 8),
+                Text(
+                  '$skippedOwners گروه یا کانال متعلق به شما از عملیات ترک کنار گذاشته می‌شود.',
+                  style: const TextStyle(color: Palette.deactivated, fontSize: 12),
+                ),
+              ],
+              if (directMessageCount > 0) ...[
+                const Divider(height: 24, color: Palette.quaternary),
+                CheckboxListTile(
+                  value: deleteDirectMessagesForBoth,
+                  onChanged: (value) => setSheetState(
+                    () => deleteDirectMessagesForBoth = value ?? false,
+                  ),
+                  activeColor: Palette.accent,
+                  checkColor: Colors.white,
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: const Text(
+                    'حذف پیام‌ها برای هر دو طرف',
+                    style: TextStyle(
+                      color: Palette.primaryText,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'پیام‌های $directMessageCount گفتگوی خصوصی برای هر دو کاربر حذف می‌شوند.',
+                    style: const TextStyle(
+                      color: Palette.accentText,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 6),
+              Text(
+                directMessageCount > 0
+                    ? 'به‌صورت پیش‌فرض، گفتگوهای خصوصی فقط از حساب شما حذف می‌شوند. گروه‌ها و کانال‌ها فقط ترک می‌شوند.'
+                    : 'گروه‌ها و کانال‌ها فقط ترک می‌شوند و پیام‌های آن‌ها حذف نمی‌شود.',
+                style: const TextStyle(
+                  color: Palette.accentText,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Navigator.of(sheetContext).pop(false),
+                      child: const Text('انصراف'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Palette.error,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () => Navigator.of(sheetContext).pop(true),
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('حذف / ترک'),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
+      ),
+    );
+
+    if (confirmed == true) {
+      await _runBulkAction(
+        'delete',
+        targetChats: deletable,
+        deleteDirectMessagesForBoth: deleteDirectMessagesForBoth,
       );
-    },);
+    }
+  }
+
+  Future<void> _showPinLimitDialog() async {
+    final pinnedChats = ref
+        .read(chatsViewModelProvider)
+        .where((chat) => chat.isPinned && !chat.isArchived)
+        .toList()
+      ..sort((a, b) => a.pinOrder.compareTo(b.pinOrder));
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Palette.secondary,
+        title: const Text(
+          'سقف سنجاق گفتگوها پر شده',
+          style: TextStyle(color: Palette.primaryText),
+        ),
+        content: pinnedChats.isEmpty
+            ? const Text(
+                'حداکثر ۳ گفتگو در فهرست اصلی قابل سنجاق‌کردن هستند. فهرست را تازه‌سازی کنید و دوباره تلاش کنید.',
+                style: TextStyle(color: Palette.accentText),
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: pinnedChats.map((chat) {
+                  return ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      chat.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Palette.primaryText),
+                    ),
+                    trailing: TextButton(
+                      onPressed: _bulkActionInProgress
+                          ? null
+                          : () async {
+                              Navigator.of(dialogContext).pop();
+                              await _runBulkAction(
+                                'unpin',
+                                targetChats: <ChatModel>[chat],
+                                clearSelectionOnSuccess: false,
+                              );
+                            },
+                      child: const Text('برداشتن سنجاق'),
+                    ),
+                  );
+                }).toList(),
+              ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('متوجه شدم'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _runBulkAction(
+    String action, {
+    List<ChatModel>? targetChats,
+    bool deleteDirectMessagesForBoth = false,
+    bool clearSelectionOnSuccess = true,
+  }) async {
+    if (_bulkActionInProgress) return;
+    final selected = targetChats ??
+        _selectedChats(ref.read(chatsViewModelProvider));
+    if (selected.isEmpty) return;
+
+    final targets = action == 'delete'
+        ? ChatBulkActionPlan.deletableChats(selected)
+        : selected;
+    if (targets.isEmpty) {
+      _showNotice('هیچ گفتگوی قابل انجامی در انتخاب فعلی وجود ندارد.',
+          isError: true);
+      return;
+    }
+    if (targets.length > 500) {
+      _showNotice('در هر عملیات حداکثر ۵۰۰ گفتگو قابل پردازش است.',
+          isError: true);
+      return;
+    }
+
+    final roomIds = targets
+        .map((chat) => int.tryParse(chat.id ?? '') ?? 0)
+        .where((id) => id > 0)
+        .toList(growable: false);
+    if (roomIds.length != targets.length) {
+      _showNotice('شناسه یکی از گفتگوهای انتخاب‌شده معتبر نیست.',
+          isError: true);
+      return;
+    }
+
+    final scopes = action == 'delete'
+        ? ChatBulkActionPlan.deleteScopes(
+            targets,
+            deleteDirectMessagesForBoth: deleteDirectMessagesForBoth,
+          )
+        : const <String, String>{};
+
+    setState(() => _bulkActionInProgress = true);
+    try {
+      await ref.read(chattingControllerProvider).performBulkChatAction(
+            action: action,
+            roomIds: roomIds.map((id) => id.toString()).toList(growable: false),
+            deleteScopes: scopes,
+          );
+      if (!mounted) return;
+
+      if (clearSelectionOnSuccess) _exitSelectionMode();
+      final successText = switch (action) {
+        'delete' => deleteDirectMessagesForBoth
+            ? 'گفتگوها حذف شدند؛ پیام‌های خصوصی برای هر دو طرف پاک شدند.'
+            : 'عملیات حذف و ترک گفتگوها انجام شد.',
+        'pin' => 'گفتگوهای انتخاب‌شده سنجاق شدند.',
+        'unpin' => 'سنجاق گفتگوهای انتخاب‌شده برداشته شد.',
+        'mute' => 'اعلان گفتگوهای انتخاب‌شده بی‌صدا شد.',
+        'unmute' => 'اعلان گفتگوهای انتخاب‌شده فعال شد.',
+        _ => 'عملیات انجام شد.',
+      };
+      _showNotice(successText);
+    } catch (error) {
+      if (!mounted) return;
+      if (action == 'pin' && error.toString().contains('PIN_LIMIT_REACHED')) {
+        setState(() => _bulkActionInProgress = false);
+        await _showPinLimitDialog();
+      } else if (error.toString().contains('ROOM_OWNER_CANNOT_LEAVE')) {
+        _showNotice('مالک گروه یا کانال نمی‌تواند آن را ترک کند.',
+            isError: true);
+      } else {
+        _showNotice('عملیات گفتگوها انجام نشد: $error', isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _bulkActionInProgress = false);
+    }
+  }
+
+  Future<void> _filterSelectedGroup(ChatModel chat) async {
+    final id = chat.id;
+    if (id == null || chat.type != ChatType.group) return;
+    _exitSelectionMode();
+    if (chat.isFiltered) {
+      await ref.read(chattingControllerProvider).unFilterGroup(chatId: id);
+    } else {
+      await ref.read(chattingControllerProvider).filterGroup(chatId: id);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chats = ref.watch(chatsViewModelProvider);
+    final selectedChats = _selectedChats(chats);
+    final selectionMode = _isSelectionMode;
+    final isAdmin = ref.watch(userProvider)?.isAdmin == true;
+    final allSelectedPinned = selectedChats.isNotEmpty &&
+        selectedChats.every((chat) => chat.isPinned);
+    final allSelectedMuted = selectedChats.isNotEmpty &&
+        selectedChats.every((chat) => chat.isMuted);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return Scaffold(
+          drawer: const AppDrawer(),
+          floatingActionButton: kIsWeb || selectionMode
+              ? const SizedBox()
+              : FloatingActionButton(
+                  onPressed: () => context.push(Routes.addMyStory),
+                  shape: const CircleBorder(),
+                  backgroundColor: Palette.accent,
+                  child: const Icon(
+                    Icons.camera_alt_rounded,
+                    size: Sizes.iconSize,
+                  ),
+                ),
+          body: RefreshIndicator(
+            onRefresh: _refreshPage,
+            child: CustomScrollView(
+              controller: _scrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverAppBar(
+                  backgroundColor: Palette.secondary,
+                  expandedHeight: selectionMode
+                      ? kToolbarHeight
+                      : kIsWeb
+                          ? 150
+                          : constraints.maxWidth > 600
+                              ? 150
+                              : 140,
+                  floating: false,
+                  snap: false,
+                  pinned: true,
+                  automaticallyImplyLeading: !selectionMode,
+                  leading: selectionMode
+                      ? IconButton(
+                          tooltip: 'لغو انتخاب',
+                          onPressed: _exitSelectionMode,
+                          icon: const Icon(Icons.close_rounded),
+                        )
+                      : null,
+                  title: selectionMode
+                      ? Text(
+                          '${selectedChats.length} گفتگو انتخاب شده',
+                          style: const TextStyle(
+                            color: Palette.primaryText,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        )
+                      : ColapsedStories(
+                          resolver: _scrollListener,
+                          scrollController: _scrollController,
+                        ),
+                  flexibleSpace: selectionMode
+                      ? null
+                      : ExpandedStories(
+                          resolver: _scrollListener,
+                          scrollController: _scrollController,
+                        ),
+                  actions: selectionMode
+                      ? [
+                          IconButton(
+                            tooltip: allSelectedPinned
+                                ? 'برداشتن سنجاق'
+                                : 'سنجاق',
+                            onPressed: _bulkActionInProgress
+                                ? null
+                                : () => _runBulkAction(
+                                      ChatBulkActionPlan.pinAction(selectedChats),
+                                    ),
+                            icon: Icon(
+                              allSelectedPinned
+                                  ? Icons.push_pin
+                                  : Icons.push_pin_outlined,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: allSelectedMuted ? 'با صدا' : 'بی‌صدا',
+                            onPressed: _bulkActionInProgress
+                                ? null
+                                : () => _runBulkAction(
+                                      ChatBulkActionPlan.muteAction(selectedChats),
+                                    ),
+                            icon: Icon(
+                              allSelectedMuted
+                                  ? Icons.notifications_active_outlined
+                                  : Icons.notifications_off_outlined,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'حذف / ترک',
+                            onPressed: _bulkActionInProgress
+                                ? null
+                                : () => _confirmDelete(selectedChats),
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              color: Palette.error,
+                            ),
+                          ),
+                          PopupMenuButton<String>(
+                            tooltip: 'گزینه‌های بیشتر',
+                            onSelected: (value) {
+                              if (value == 'select_all') {
+                                _selectAllVisibleChats(chats);
+                              } else if (value == 'filter' &&
+                                  selectedChats.length == 1) {
+                                _filterSelectedGroup(selectedChats.single);
+                              }
+                            },
+                            itemBuilder: (context) => [
+                              const PopupMenuItem(
+                                value: 'select_all',
+                                child: Text('انتخاب همه گفتگوها'),
+                              ),
+                              if (isAdmin &&
+                                  selectedChats.length == 1 &&
+                                  selectedChats.single.type == ChatType.group)
+                                PopupMenuItem(
+                                  value: 'filter',
+                                  child: Text(
+                                    selectedChats.single.isFiltered
+                                        ? 'خارج‌کردن از فیلتر'
+                                        : 'فیلترکردن گروه',
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ]
+                      : [
+                          Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: IconButton(
+                              key: ChatKeys.createChatButton,
+                              onPressed: () => context.push(CreateChatScreen.route),
+                              icon: const Icon(
+                                Icons.search_rounded,
+                                size: Sizes.iconSize,
+                              ),
+                            ),
+                          ),
+                        ],
+                ),
+                const SliverToBoxAdapter(child: CallOverlay()),
+                ChatsList(
+                  onChatSelected: _handleChatTap,
+                  onChatLongPressed: _toggleChatSelection,
+                  selectedChatIds: _selectedChatIds,
+                  isSelectionMode: selectionMode,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _DeleteCountRow extends StatelessWidget {
+  const _DeleteCountRow({
+    required this.icon,
+    required this.label,
+    required this.count,
+  });
+
+  final IconData icon;
+  final String label;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: Palette.accentText),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(color: Palette.primaryText, fontSize: 13),
+            ),
+          ),
+          Text(
+            count.toString(),
+            style: const TextStyle(
+              color: Palette.primaryText,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

@@ -99,6 +99,10 @@ class ChatModel {
   final int onlineRemainingSeconds;
   @HiveField(41)
   final int lastSeenUnix;
+  @HiveField(42)
+  final bool isSavedMessages;
+  @HiveField(43)
+  final bool isOwner;
 
 
 
@@ -145,6 +149,8 @@ class ChatModel {
     this.presenceVisible = false,
     this.onlineRemainingSeconds = 0,
     this.lastSeenUnix = 0,
+    this.isSavedMessages = false,
+    this.isOwner = false,
   });
 
   Future<void> _setPhotoBytes() async {
@@ -210,7 +216,9 @@ class ChatModel {
         other.otherLastReadId == otherLastReadId &&
         other.presenceVisible == presenceVisible &&
         other.onlineRemainingSeconds == onlineRemainingSeconds &&
-        other.lastSeenUnix == lastSeenUnix
+        other.lastSeenUnix == lastSeenUnix &&
+        other.isSavedMessages == isSavedMessages &&
+        other.isOwner == isOwner
         ;
   }
 
@@ -255,7 +263,9 @@ class ChatModel {
         otherLastReadId.hashCode ^
         presenceVisible.hashCode ^
         onlineRemainingSeconds.hashCode ^
-        lastSeenUnix.hashCode
+        lastSeenUnix.hashCode ^
+        isSavedMessages.hashCode ^
+        isOwner.hashCode
         ;
   }
 
@@ -334,6 +344,8 @@ class ChatModel {
       bool? presenceVisible,
       int? onlineRemainingSeconds,
       int? lastSeenUnix,
+      bool? isSavedMessages,
+      bool? isOwner,
       }) {
     return ChatModel(
         title: title ?? this.title,
@@ -381,7 +393,9 @@ class ChatModel {
         presenceVisible: presenceVisible ?? this.presenceVisible,
         onlineRemainingSeconds:
             onlineRemainingSeconds ?? this.onlineRemainingSeconds,
-        lastSeenUnix: lastSeenUnix ?? this.lastSeenUnix
+        lastSeenUnix: lastSeenUnix ?? this.lastSeenUnix,
+        isSavedMessages: isSavedMessages ?? this.isSavedMessages,
+        isOwner: isOwner ?? this.isOwner
         );
   }
 
@@ -427,7 +441,9 @@ class ChatModel {
       'otherLastReadId': otherLastReadId,
       'presenceVisible': presenceVisible,
       'onlineRemainingSeconds': onlineRemainingSeconds,
-      'lastSeenUnix': lastSeenUnix
+      'lastSeenUnix': lastSeenUnix,
+      'isSavedMessages': isSavedMessages,
+      'isOwner': isOwner
     };
   }
 

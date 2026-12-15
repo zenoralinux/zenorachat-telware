@@ -1983,6 +1983,58 @@ class ZenoraApiClient {
     return payload;
   }
 
+  /// Runs one server-authoritative multi-chat operation through the same
+  /// endpoint used by ZenoraChat Web. Requests use the existing cookie session
+  /// and CSRF form transport; no parallel Telware API is involved.
+  Future<Map<String, dynamic>> bulkChatAction({
+    required String action,
+    required List<int> roomIds,
+    required String operationId,
+    Map<String, String> deleteScopes = const <String, String>{},
+  }) async {
+    const allowedActions = <String>{'delete', 'pin', 'unpin', 'mute', 'unmute'};
+    final ids = roomIds.toSet().toList(growable: false);
+    if (!allowedActions.contains(action) ||
+        ids.isEmpty ||
+        ids.length > 500 ||
+        ids.any((id) => id <= 0) ||
+        operationId.trim().isEmpty) {
+      throw const ZenoraApiException('INVALID_BULK_CHAT_ACTION', 422);
+    }
+
+    final fields = <String, dynamic>{
+      'action': action,
+      'room_ids': jsonEncode(ids),
+      'operation_id': operationId.trim(),
+    };
+
+    if (action == 'delete') {
+      final idSet = ids.map((id) => id.toString()).toSet();
+      if (deleteScopes.keys.any((id) => !idSet.contains(id))) {
+        throw const ZenoraApiException('INVALID_DELETE_SCOPE', 422);
+      }
+      final normalizedScopes = <String, String>{};
+      for (final id in ids) {
+        final scope = deleteScopes[id.toString()] ?? 'me';
+        if (!const <String>{'me', 'both'}.contains(scope)) {
+          throw const ZenoraApiException('INVALID_DELETE_SCOPE', 422);
+        }
+        normalizedScopes[id.toString()] = scope;
+      }
+      fields['delete_scopes'] = jsonEncode(normalizedScopes);
+    } else if (deleteScopes.isNotEmpty) {
+      throw const ZenoraApiException('DELETE_SCOPE_NOT_ALLOWED', 422);
+    }
+
+    if (action == 'mute') {
+      // Match the current Web client: mute indefinitely unless a duration
+      // picker is introduced as a separate, explicitly requested feature.
+      fields['mute_seconds'] = 0;
+    }
+
+    return postRoomManagementForm('chat_bulk_action.php', fields);
+  }
+
   /// rooms.php is the canonical snapshot endpoint for DMs, groups, channels
   /// and Saved Messages. It also includes the authenticated user profile.
   Future<Map<String, dynamic>> fetchRooms() async {

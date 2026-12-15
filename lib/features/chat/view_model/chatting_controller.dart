@@ -64,6 +64,8 @@ class ChattingController {
   bool isProcessingUnreadMsgs = false;
   bool _didFetchZenoraRooms = false;
   bool _isFetchingRooms = false;
+  bool _roomsRefreshRequested = false;
+  Completer<void>? _queuedRoomsRefreshCompleter;
   Timer? _roomsRefreshTimer;
   final Set<String> _historyFetchInProgress = <String>{};
   final Set<String> _messageSyncInProgress = <String>{};
@@ -512,8 +514,16 @@ class ChattingController {
     await _persistCurrentZenoraChats();
   }
 
-  Future<void> getUserChats() async {
-    if (USE_MOCK_DATA || _isFetchingRooms) return;
+  Future<void> getUserChats({bool forceRefresh = false}) async {
+    if (USE_MOCK_DATA) return;
+    if (_isFetchingRooms) {
+      if (!forceRefresh) return;
+      _roomsRefreshRequested = true;
+      final completer =
+          _queuedRoomsRefreshCompleter ??= Completer<void>();
+      await completer.future;
+      return;
+    }
     final token = _ref.read(tokenProvider);
     final currentUser = _ref.read(userProvider);
     final currentUserId = currentUser?.id;
@@ -626,6 +636,20 @@ class ChattingController {
       debugPrint(stackTrace.toString());
     } finally {
       _isFetchingRooms = false;
+      if (_roomsRefreshRequested) {
+        _roomsRefreshRequested = false;
+        final completer = _queuedRoomsRefreshCompleter;
+        _queuedRoomsRefreshCompleter = null;
+        unawaited(_runQueuedRoomsRefresh(completer));
+      }
+    }
+  }
+
+  Future<void> _runQueuedRoomsRefresh(Completer<void>? completer) async {
+    try {
+      await getUserChats();
+    } finally {
+      if (completer != null && !completer.isCompleted) completer.complete();
     }
   }
 
@@ -2555,6 +2579,48 @@ class ChattingController {
         .updateMessageFilePath(chatID, msgLocalID, newFilePath);
     _localRepository.setChats(
         _ref.read(chatsViewModelProvider), _ref.read(userProvider)!.id!);
+  }
+
+  /// Apply a server-authoritative multi-chat action, then wait for a fresh
+  /// rooms.php snapshot before returning to the UI.
+  Future<Map<String, dynamic>> performBulkChatAction({
+    required String action,
+    required List<String> roomIds,
+    Map<String, String> deleteScopes = const <String, String>{},
+  }) async {
+    if (USE_MOCK_DATA) {
+      throw const ZenoraApiException(
+        'Bulk chat actions require the authenticated Zenora session.',
+        400,
+      );
+    }
+    final ids = roomIds.map((id) => int.tryParse(id.trim()) ?? 0).toList();
+    if (ids.isEmpty || ids.any((id) => id <= 0) || ids.length > 500) {
+      throw const ZenoraApiException('INVALID_BULK_LIMIT', 422);
+    }
+
+    final response = await ZenoraApiClient.instance.bulkChatAction(
+      action: action,
+      roomIds: ids,
+      operationId: const Uuid().v4(),
+      deleteScopes: deleteScopes,
+    );
+    final processedCount =
+        int.tryParse((response['processed_count'] ?? '').toString()) ?? -1;
+    if (response['action'] != action || processedCount != ids.length) {
+      throw const ZenoraApiException('BULK_ACTION_NOT_CONFIRMED', 502);
+    }
+    if (action == 'mute' || action == 'unmute') {
+      final expectedMuted = action == 'mute' ? 1 : 0;
+      final confirmedMuted =
+          int.tryParse((response['is_muted'] ?? '').toString()) ?? -1;
+      if (confirmedMuted != expectedMuted) {
+        throw const ZenoraApiException('MUTE_STATE_NOT_CONFIRMED', 502);
+      }
+    }
+
+    await getUserChats(forceRefresh: true);
+    return response;
   }
 
   Future<void> muteChat(ChatModel chatModel, DateTime? muteUntil) async {
