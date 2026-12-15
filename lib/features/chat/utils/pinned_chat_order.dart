@@ -2,14 +2,14 @@
 class PinnedChatOrder {
   const PinnedChatOrder._();
 
-  /// Only a selected pinned chat can start a reorder gesture while the bulk
-  /// selection toolbar is active. Saving temporarily locks the gesture.
+  /// Every pinned row can be dragged while multi-select is active. This
+  /// matches Telegram: long-press selects the first chat, then taps select
+  /// others while pinned rows remain draggable.
   static bool canStartPinnedChatDrag({
     required bool isSelectionMode,
-    required bool isSelected,
     required bool isSaving,
   }) =>
-      isSelectionMode && isSelected && !isSaving;
+      isSelectionMode && !isSaving;
 
   /// Applies the index semantics used by Flutter's SliverReorderableList.
   static List<T> reorder<T>(
