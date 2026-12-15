@@ -112,6 +112,7 @@ class ChatsList extends ConsumerWidget {
               otherChats[index],
               currentUserId,
               selectedChatIds.contains(otherChats[index].id),
+              isPinReorderMode: isPinReorderMode,
             ),
             childCount: otherChats.length,
           ),
