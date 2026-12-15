@@ -54,7 +54,8 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
   List<List<MapEntry<int, int>>> localSearchResultsChatMessagesMatches = [];
   List<ChatModel> remoteSearchResults = [];
   late TabController _tabController;
-  final ScrollController scrollController = ScrollController();
+  late List<ScrollController> _tabScrollControllers;
+  late List<VoidCallback> _tabScrollListeners;
   final TextEditingController searchController = TextEditingController();
   Timer? _searchDebounce;
   String _lastSearchQuery = '';
