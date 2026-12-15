@@ -76,6 +76,7 @@ on:
       - fix/zenora-telware-profile-personal-channel-info-20261215
       - fix/zenora-profile-personal-channel-display-20261215
       - fix/zenora-global-search-instant-sender-preview-20261215
+      - fix/zenora-global-search-no-skeleton-local-remote-20261215
   workflow_dispatch:
 
 permissions:
@@ -515,9 +516,10 @@ jobs:
           grep -Fq 'zenora_reaction_settings_sheet_test.dart' .github/workflows/flutter-test.yml
           echo "Zenora Telegram-style reaction stages 1-5 verified."
 
-      - name: Run profile identity and room info regression tests
+      - name: Run search-row first-frame and profile identity regression tests
         timeout-minutes: 10
         run: |
+          flutter test test/features/chat/widgets/chat_tile_widget_test.dart
           flutter test test/features/user/zenora_profile_identity_test.dart
           flutter test test/features/groups/zenora_room_profile_repository_test.dart
 
