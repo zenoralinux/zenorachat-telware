@@ -259,6 +259,7 @@ class _SelectChannelMembersState extends ConsumerState<SelectChannelMembers> {
             lastSeenAt: user.lastSeenAt,
           ),
           imagePath: user.photo,
+          avatarIdentity: user.id,
           isOnline: user.status.toLowerCase() == 'online',
           onTap: () => _toggleSelectUser(user),
           showSelected: _selectedUsers.any((selected) => selected.id == user.id),
