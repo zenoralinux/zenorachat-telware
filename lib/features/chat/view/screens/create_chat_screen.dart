@@ -120,9 +120,20 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
   }
 
 
-  void _onSearchScroll() {
-    if (!scrollController.hasClients || !searchController.text.trim().isNotEmpty) return;
-    if (scrollController.position.extentAfter < 360) {
+  void _onSearchScroll(ScrollController controller) {
+    if (!controller.hasClients || searchController.text.trim().isEmpty) return;
+
+    // Only the visible tab should request another page. Each controller has
+    // exactly one attached scroll position, avoiding the multi-position
+    // assertion that can blank the whole TabBarView.
+    final activeIndex = _tabController.index;
+    if (activeIndex < 0 ||
+        activeIndex >= _tabScrollControllers.length ||
+        !identical(controller, _tabScrollControllers[activeIndex])) {
+      return;
+    }
+
+    if (controller.position.extentAfter < 360) {
       ref.read(homeViewModelProvider.notifier).loadMoreSearchResults();
     }
   }
