@@ -20,7 +20,7 @@ void main() {
 
   setUp(() async {
     await box.clear();
-    store = LocalSearchRecentsStore(box);
+    store = LocalSearchRecentsStore(box, scopeId: 'test-user');
   });
 
   tearDownAll(() async {
