@@ -109,10 +109,13 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
   void dispose() {
     _searchDebounce?.cancel();
     _tabController.removeListener(_onSearchTabChanged);
-    scrollController.removeListener(_onSearchScroll);
+    for (var index = 0; index < _tabScrollControllers.length; index++) {
+      _tabScrollControllers[index]
+        ..removeListener(_tabScrollListeners[index])
+        ..dispose();
+    }
     _tabController.dispose();
     searchController.dispose();
-    scrollController.dispose();
     super.dispose();
   }
 
