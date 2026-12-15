@@ -2623,6 +2623,54 @@ class ChattingController {
     return response;
   }
 
+  /// Persists an exact pinned-chat order using the existing Web API action.
+  ///
+  /// The API moves the submitted chats to the top in reverse input order
+  /// (ascending pin_order is rendered first), so submit the desired order
+  /// backwards. This preserves the Web contract and requires one request.
+  Future<void> reorderPinnedChats(List<String> orderedRoomIds) async {
+    if (USE_MOCK_DATA) {
+      throw const ZenoraApiException(
+        'Pinned chat ordering requires the authenticated Zenora session.',
+        400,
+      );
+    }
+    final ids = orderedRoomIds
+        .map((id) => int.tryParse(id.trim()) ?? 0)
+        .toList(growable: false);
+    if (ids.isEmpty ||
+        ids.length > 3 ||
+        ids.any((id) => id <= 0) ||
+        ids.toSet().length != ids.length) {
+      throw const ZenoraApiException('INVALID_PINNED_CHAT_ORDER', 422);
+    }
+
+    final currentChats = _ref.read(chatsViewModelProvider);
+    final currentPinnedIds = currentChats
+        .where((chat) => chat.isPinned && !chat.isArchived)
+        .map((chat) => int.tryParse(chat.id ?? '') ?? 0)
+        .where((id) => id > 0)
+        .toSet();
+    if (ids.toSet().length != currentPinnedIds.length ||
+        !ids.toSet().containsAll(currentPinnedIds)) {
+      throw const ZenoraApiException('PINNED_CHAT_SET_CHANGED', 409);
+    }
+
+    final response = await ZenoraApiClient.instance.bulkChatAction(
+      action: 'move_pin_top',
+      roomIds: ids.reversed.toList(growable: false),
+      operationId: const Uuid().v4(),
+    );
+    final processedCount =
+        int.tryParse((response['processed_count'] ?? '').toString()) ?? -1;
+    if (response['action'] != 'move_pin_top' ||
+        processedCount != ids.length) {
+      throw const ZenoraApiException('PIN_ORDER_NOT_CONFIRMED', 502);
+    }
+
+    await getUserChats(forceRefresh: true);
+  }
+
   Future<void> muteChat(ChatModel chatModel, DateTime? muteUntil) async {
     debugPrint('!!! muteChat called');
     final String chatID = chatModel.id!;
