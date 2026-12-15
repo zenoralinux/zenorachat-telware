@@ -100,7 +100,7 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: isChecked ? resolvedActiveColor : inactiveColor,
                           borderRadius: BorderRadius.circular(20.0),
-                          border: Border.all(color: isChecked ? activeColor : inactiveColor),
+                          border: Border.all(color: isChecked ? resolvedActiveColor : inactiveColor),
                         ),
                       ),
                       FlutterSwitch(
@@ -118,7 +118,7 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
                         inactiveIcon: inactiveIcon,
                         onToggle: onToggle,
                         toggleBorder: Border.all(
-                          color: isChecked ? activeColor : inactiveColor,
+                          color: isChecked ? resolvedActiveColor : inactiveColor,
                           width: 3,
                         ),
                       ),
