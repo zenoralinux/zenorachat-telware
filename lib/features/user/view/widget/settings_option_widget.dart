@@ -53,12 +53,12 @@ class SettingsOptionWidget extends StatelessWidget {
     this.subtextFontSize,
     this.trailingFontSize,
     this.iconColor = Palette.accentText,
-    this.color = Palette.primaryText,
+    this.color = Palette.accentText,
     this.trailing = "",
     this.trailingIcon,
     this.trailingIconAction,
     this.trailingPadding,
-    this.trailingColor = Palette.primary,
+    this.trailingColor,
     this.subtextColor = Palette.accentText,
     this.showDivider = true,
     this.onTap,
@@ -158,7 +158,7 @@ class SettingsOptionWidget extends StatelessWidget {
                                   : null,
                               style: TextStyle(
                                 fontSize: trailingFontSize ?? fontSize * 0.9,
-                                color: trailingColor ?? Palette.primary,
+                                color: trailingColor ?? Palette.accent,
                               ),
                             ),
                           )
@@ -167,7 +167,7 @@ class SettingsOptionWidget extends StatelessWidget {
                                 key: trailingIconKey,
                                 icon: Icon(
                                   trailingIcon,
-                                  color: trailingColor ?? Palette.primary,
+                                  color: trailingColor ?? Palette.accent,
                                 ),
                                 onPressed: trailingIconAction,
                               )
