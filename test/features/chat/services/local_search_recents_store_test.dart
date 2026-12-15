@@ -125,7 +125,7 @@ void main() {
     });
 
     test('ignores a malformed local snapshot without throwing', () async {
-      await box.put('clicked-results', '{not valid json');
+      await box.put('clicked-results:test-user', '{not valid json');
 
       expect(store.read(), isEmpty);
       final entries = await store.record(room('30', 'Valid channel'));
