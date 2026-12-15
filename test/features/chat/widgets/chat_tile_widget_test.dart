@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
+import 'package:telware_cross_platform/core/view/widget/highlight_text_widget.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
@@ -167,8 +168,13 @@ void main() {
                 '${ChatKeys.chatTilePrefix.value}$i${ChatKeys.chatTileDisplayTextPostfix.value}')),
             findsOneWidget);
       }
-      expect(find.text('Hello'), findsWidgets,
-          reason: 'Message preview text must be visible on the first frame.');
+      final firstFrameHighlights = tester
+          .widgetList<HighlightTextWidget>(find.byType(HighlightTextWidget));
+      expect(
+        firstFrameHighlights.where((widget) => widget.text == 'Hello'),
+        hasLength(3),
+        reason: 'Message preview text must be present in every first-frame result.',
+      );
 
       // Sender hydration may finish later; the first-frame assertions above
       // guarantee the whole result row was never replaced by a skeleton.
@@ -192,22 +198,37 @@ void main() {
       expect(extractTextFromRichText(displayedTextWidget), 'John: ',
           reason:
               'Expected sender label to render in group chat ${chats[1].type}.');
-      expect(find.text(content), findsWidgets,
-          reason: 'Expected the message preview content to render in the group tile.');
+      expect(
+        tester
+            .widgetList<HighlightTextWidget>(find.byType(HighlightTextWidget))
+            .any((widget) => widget.text == content),
+        isTrue,
+        reason: 'Expected the message preview content in the group tile.',
+      );
       displayedTextFind = find.byKey(ValueKey(
           '${ChatKeys.chatTilePrefix.value}0${ChatKeys.chatTileDisplayTextPostfix.value}'));
       displayedTextWidget = tester.firstWidget(displayedTextFind);
       expect(extractTextFromRichText(displayedTextWidget), '',
           reason: 'Private chat previews do not show a sender prefix.');
-      expect(find.text(content), findsWidgets,
-          reason: 'Expected the private-chat message content to render.');
+      expect(
+        tester
+            .widgetList<HighlightTextWidget>(find.byType(HighlightTextWidget))
+            .any((widget) => widget.text == content),
+        isTrue,
+        reason: 'Expected the private-chat message content.',
+      );
       displayedTextFind = find.byKey(ValueKey(
           '${ChatKeys.chatTilePrefix.value}2${ChatKeys.chatTileDisplayTextPostfix.value}'));
       displayedTextWidget = tester.firstWidget(displayedTextFind);
       expect(extractTextFromRichText(displayedTextWidget), '',
           reason: 'Channel previews do not show a sender prefix.');
-      expect(find.text(content), findsWidgets,
-          reason: 'Expected the channel message content to render.');
+      expect(
+        tester
+            .widgetList<HighlightTextWidget>(find.byType(HighlightTextWidget))
+            .any((widget) => widget.text == content),
+        isTrue,
+        reason: 'Expected the channel message content.',
+      );
     });
 
     testWidgets("renders chat draft", (WidgetTester tester) async {
@@ -256,8 +277,13 @@ void main() {
       RichText displayedTextWidget = tester.firstWidget(displayedTextFind);
       expect(extractTextFromRichText(displayedTextWidget), 'Draft: ',
           reason: 'Expected the draft prefix to render.');
-      expect(find.text(chat.draft!), findsOneWidget,
-          reason: 'Expected the complete draft text to render.');
+      expect(
+        tester
+            .widgetList<HighlightTextWidget>(find.byType(HighlightTextWidget))
+            .any((widget) => widget.text == chat.draft),
+        isTrue,
+        reason: 'Expected the complete draft text in the highlighted preview.',
+      );
     });
 
     testWidgets("renders message status only if it was sent by the user",
