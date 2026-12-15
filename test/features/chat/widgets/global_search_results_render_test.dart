@@ -70,7 +70,7 @@ void main() {
     'global search renders fixed-label message kinds and keeps tab scrollables independent',
     (tester) async {
       final container = ProviderContainer(
-        overrides: <Override>[
+        overrides: [
           userProvider.overrideWith((ref) => _testUser()),
         ],
       );
