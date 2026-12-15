@@ -138,7 +138,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   Future<void> _confirmDelete(List<ChatModel> selectedChats) async {
     final deletable = ChatBulkActionPlan.deletableChats(selectedChats);
     if (deletable.isEmpty) {
-      _showNotice('You can't leave a group or channel you own.', isError: true);
+      _showNotice('You cannot leave a group or channel you own.', isError: true);
       return;
     }
 
@@ -614,7 +614,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         setState(() => _bulkActionInProgress = false);
         await _showPinLimitDialog();
       } else if (error.toString().contains('ROOM_OWNER_CANNOT_LEAVE')) {
-        _showNotice('You can't leave a group or channel you own.',
+        _showNotice('You cannot leave a group or channel you own.',
             isError: true);
       } else {
         _showNotice('Chat action failed: $error', isError: true);
