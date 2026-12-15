@@ -108,7 +108,7 @@ class _ChangeNumberScreenState extends ConsumerState<ChangeNumberScreen>
                       },
                       child: Text(
                         "Keep ${_user.phone}", // Example number
-                        style: const TextStyle(fontSize: 16, color: Palette.primary),
+                        style:  TextStyle(fontSize: 16, color: Palette.accent),
                       ),
                     ),
                   ),
@@ -120,7 +120,7 @@ class _ChangeNumberScreenState extends ConsumerState<ChangeNumberScreen>
                     width: double.infinity,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Palette.primary,
+                        backgroundColor: Palette.accent,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(6.0),
                         ),
@@ -132,9 +132,9 @@ class _ChangeNumberScreenState extends ConsumerState<ChangeNumberScreen>
                           extra: ModalRoute.withName(SettingsScreen.route),
                         );
                       },
-                      child: const Text(
+                      child:  Text(
                         "Change Number",
-                        style: TextStyle(fontSize: 16, color: Palette.primaryText),
+                        style: TextStyle(fontSize: 16, color: Palette.accentText),
                       ),
                     ),
                   ),
