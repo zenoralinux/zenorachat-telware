@@ -10,6 +10,7 @@ import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/view/screens/create_chat_screen.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_tile_widget.dart';
+import 'package:telware_cross_platform/core/view/widget/highlight_text_widget.dart';
 import 'package:telware_cross_platform/features/home/models/home_state.dart';
 import 'package:telware_cross_platform/features/home/view_model/home_view_model.dart';
 
@@ -142,8 +143,14 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull);
       expect(find.byType(ChatTileWidget), findsWidgets);
-      expect(find.text('Ali group'), findsOneWidget);
-      expect(find.text('Ali channel'), findsWidgets);
+      final renderedSearchText = tester
+          .widgetList<HighlightTextWidget>(
+            find.byType(HighlightTextWidget),
+          )
+          .map((widget) => widget.text)
+          .toList(growable: false);
+      expect(renderedSearchText, contains('Ali group'));
+      expect(renderedSearchText, contains('Ali channel'));
 
       // Both Chats and Channels have populated results and may be alive
       // together in TabBarView's neighbouring-page cache.
