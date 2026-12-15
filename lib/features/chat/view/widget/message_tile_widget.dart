@@ -46,8 +46,8 @@ class MessageTileWidget extends ConsumerWidget {
   final String chatId;
   final bool isSentByMe;
   final bool showInfo;
-  final Color nameColor;
-  final Color imageColor;
+  final Color? nameColor;
+  final Color? imageColor;
   final List<MapEntry<int, int>> highlights;
   final void Function(String?) onDownloadTap;
   final void Function(int uploadId, String filePath)? onMediaItemDownloaded;
@@ -71,8 +71,8 @@ class MessageTileWidget extends ConsumerWidget {
       required this.chatId,
       required this.isSentByMe,
       this.showInfo = false,
-      this.nameColor = Palette.primary,
-      this.imageColor = Palette.primary,
+      this.nameColor,
+      this.imageColor,
       this.highlights = const [],
       required this.onDownloadTap,
       this.onMediaItemDownloaded,
@@ -238,7 +238,7 @@ class MessageTileWidget extends ConsumerWidget {
                               builder: (context, avatarSnapshot) {
                                 final bytes = avatarSnapshot.data;
                                 return CircleAvatar(
-                                  backgroundColor: Palette.primary,
+                                  backgroundColor: Palette.accent,
                                   backgroundImage:
                                       bytes != null ? MemoryImage(bytes) : null,
                                   child: bytes == null
@@ -279,7 +279,7 @@ class MessageTileWidget extends ConsumerWidget {
       children: [
         SenderNameWidget(
           keyValue,
-          nameColor,
+          nameColor ?? Palette.accent,
           showInfo: showInfo,
           isSentByMe: isSentByMe,
           userId: messageModel.senderId,
@@ -294,11 +294,11 @@ class MessageTileWidget extends ConsumerWidget {
                       '$keyValue${MessageKeys.messageContentPostfix.value}'),
                   text: text,
                   normalStyle: const TextStyle(
-                    color: Palette.primaryText,
+                    color: Palette.accentText,
                     fontSize: 16,
                   ),
                   highlightStyle: const TextStyle(
-                      color: Palette.primaryText,
+                      color: Palette.accentText,
                       fontSize: 16,
                       backgroundColor: Color.fromRGBO(246, 225, 2, 0.43)),
                   highlights: highlights,
@@ -484,7 +484,7 @@ class MessageTileWidget extends ConsumerWidget {
                             style: TextStyle(
                               color: reaction.reacted
                                   ? const Color(0xFF64A7F2)
-                                  : Palette.primaryText,
+                                  : Palette.accentText,
                               fontSize: 12,
                               fontWeight: reaction.reacted
                                   ? FontWeight.w700
@@ -529,7 +529,7 @@ class MessageTileWidget extends ConsumerWidget {
                 body,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  color: Palette.primaryText,
+                  color: Palette.accentText,
                   fontSize: 13,
                   height: 1.3,
                 ),
@@ -782,7 +782,7 @@ class MessageTileWidget extends ConsumerWidget {
                                   "edited",
                                   style: TextStyle(
                                     fontSize: 11,
-                                    color: Palette.primaryText,
+                                    color: Palette.accentText,
                                   ),
                                 ),
                                 const SizedBox(width: 2),
@@ -792,14 +792,14 @@ class MessageTileWidget extends ConsumerWidget {
                                 const Icon(
                                   Icons.remove_red_eye_outlined,
                                   size: 12,
-                                  color: Palette.primaryText,
+                                  color: Palette.accentText,
                                 ),
                                 const SizedBox(width: 3),
                                 Text(
                                   messageModel.viewCount.toString(),
                                   style: const TextStyle(
                                     fontSize: 10,
-                                    color: Palette.primaryText,
+                                    color: Palette.accentText,
                                   ),
                                 ),
                                 const SizedBox(width: 4),
@@ -811,7 +811,7 @@ class MessageTileWidget extends ConsumerWidget {
                                 formatTimestamp(messageModel.timestamp),
                                 style: const TextStyle(
                                   fontSize: 11,
-                                  color: Palette.primaryText,
+                                  color: Palette.accentText,
                                 ),
                               ),
                               if (isSentByMe) ...[
@@ -824,7 +824,7 @@ class MessageTileWidget extends ConsumerWidget {
                                   size: 12,
                                   color: messageModel.hasReadReceipt
                                       ? const Color(0xFF4DA3FF)
-                                      : Palette.primaryText,
+                                      : Palette.accentText,
                                 ),
                               ],
                             ],
