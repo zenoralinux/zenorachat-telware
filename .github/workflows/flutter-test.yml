@@ -17,6 +17,7 @@ on:
       - feat/zenora-telware-pinned-chat-order-verified-ui-20261215
       - fix/zenora-telware-chat-list-bulk-reorder-telegram-20261215
       - fix/zenora-telware-server-accent-bulk-selection-english-20261215
+      - fix/zenora-telware-authoritative-server-accent-20261216
       - fix/zenora-telware-chat-list-pin-order-name-color-20261215
       - fix/zenora-telware-chat-open-filter-gesture-20261205
       - feat/zenora-telware-chat-open-history-sync-20261205
