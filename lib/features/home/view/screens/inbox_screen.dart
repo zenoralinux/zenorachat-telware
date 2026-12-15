@@ -928,15 +928,15 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                                   ),
                                 ),
                               ),
-                              PopupMenuButton<String>(
-                                tooltip: 'گزینه‌های گفتگو',
-                                onSelected: (value) {
-                                  if (value == 'reorder_pinned') {
-                                    _enterPinnedChatReorderMode();
-                                  }
-                                },
-                                itemBuilder: (context) => [
-                                  if (pinnedChats.length > 1)
+                              if (pinnedChats.length > 1)
+                                PopupMenuButton<String>(
+                                  tooltip: 'گزینه‌های گفتگو',
+                                  onSelected: (value) {
+                                    if (value == 'reorder_pinned') {
+                                      _enterPinnedChatReorderMode();
+                                    }
+                                  },
+                                  itemBuilder: (context) => [
                                     const PopupMenuItem(
                                       value: 'reorder_pinned',
                                       child: Row(
@@ -947,7 +947,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                                         ],
                                       ),
                                     ),
-                                ],
+                                  ],
                               ),
                             ],
                 ),
