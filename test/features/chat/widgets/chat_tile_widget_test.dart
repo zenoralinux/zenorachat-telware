@@ -195,7 +195,7 @@ void main() {
       Finder displayedTextFind = find.byKey(ValueKey(
           '${ChatKeys.chatTilePrefix.value}1${ChatKeys.chatTileDisplayTextPostfix.value}'));
       RichText displayedTextWidget = tester.firstWidget(displayedTextFind);
-      expect(extractTextFromRichText(displayedTextWidget), 'John: ',
+      expect(extractTextFromRichText(displayedTextWidget), 'John Doe: ',
           reason:
               'Expected sender label to render in group chat ${chats[1].type}.');
       expect(
