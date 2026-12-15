@@ -9,16 +9,22 @@ import 'package:telware_cross_platform/features/chat/models/search_recent_entry.
 /// with the Zenora API.
 class LocalSearchRecentsStore {
   static const String boxName = 'local-search-recents';
-  static const String _itemsKey = 'clicked-results';
   static const int maxEntries = 20;
 
   final Box<String> _box;
+  final String _itemsKey;
 
-  LocalSearchRecentsStore(this._box);
+  LocalSearchRecentsStore(
+    this._box, {
+    required String scopeId,
+  }) : _itemsKey = 'clicked-results:${scopeId.trim()}';
 
-  static LocalSearchRecentsStore? tryCreate() {
-    if (!Hive.isBoxOpen(boxName)) return null;
-    return LocalSearchRecentsStore(Hive.box<String>(boxName));
+  static LocalSearchRecentsStore? tryCreate({required String scopeId}) {
+    if (scopeId.trim().isEmpty || !Hive.isBoxOpen(boxName)) return null;
+    return LocalSearchRecentsStore(
+      Hive.box<String>(boxName),
+      scopeId: scopeId,
+    );
   }
 
   List<SearchRecentEntry> read() {
