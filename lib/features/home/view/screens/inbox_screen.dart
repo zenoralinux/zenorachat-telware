@@ -137,7 +137,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   Future<void> _confirmDelete(List<ChatModel> selectedChats) async {
     final deletable = ChatBulkActionPlan.deletableChats(selectedChats);
     if (deletable.isEmpty) {
-      _showNotice('مالک گروه یا کانال نمی‌تواند گفتگو را ترک کند.', isError: true);
+      _showNotice('You cannot leave a group or channel that you own.', isError: true);
       return;
     }
 
@@ -189,7 +189,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   const SizedBox(width: 10),
                   const Expanded(
                     child: Text(
-                      'حذف و ترک گفتگوهای انتخاب‌شده',
+                      'Delete / leave selected chats',
                       style: TextStyle(
                         color: Palette.primaryText,
                         fontSize: 18,
@@ -201,32 +201,32 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                '${deletable.length} گفتگو برای این عملیات انتخاب شده است.',
+                '${deletable.length} chat(s) selected for this action.',
                 style: const TextStyle(color: Palette.accentText),
               ),
               const SizedBox(height: 14),
               if (directMessageCount > 0)
                 _DeleteCountRow(
                   icon: Icons.person_outline,
-                  label: 'گفتگوی خصوصی',
+                  label: 'Private chats',
                   count: directMessageCount,
                 ),
               if (roomCount > 0)
                 _DeleteCountRow(
                   icon: Icons.groups_2_outlined,
-                  label: 'گروه و کانال؛ فقط ترک می‌شوند',
+                  label: 'Groups and channels — leave only',
                   count: roomCount,
                 ),
               if (savedCount > 0)
                 _DeleteCountRow(
                   icon: Icons.bookmark_border,
-                  label: 'پیام‌های ذخیره‌شده؛ پاک‌کردن تاریخچه',
+                  label: 'Saved Messages — clear history',
                   count: savedCount,
                 ),
               if (skippedOwners > 0) ...[
                 const SizedBox(height: 8),
                 Text(
-                  '$skippedOwners گروه یا کانال متعلق به شما از عملیات ترک کنار گذاشته می‌شود.',
+                  '$skippedOwners owned group(s) or channel(s) will be skipped.',
                   style: const TextStyle(color: Palette.deactivated, fontSize: 12),
                 ),
               ],
@@ -269,7 +269,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const Text(
-                                'حذف پیام‌ها برای هر دو طرف',
+                                'Delete messages for both participants',
                                 style: TextStyle(
                                   color: Palette.primaryText,
                                   fontWeight: FontWeight.w600,
@@ -277,7 +277,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                'پیام‌های $directMessageCount گفتگوی خصوصی برای هر دو کاربر حذف می‌شوند.',
+                                'Messages in $directMessageCount private chat(s) will be deleted for both participants.',
                                 style: const TextStyle(
                                   color: Palette.accentText,
                                   fontSize: 12,
@@ -294,8 +294,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               const SizedBox(height: 6),
               Text(
                 directMessageCount > 0
-                    ? 'به‌صورت پیش‌فرض، گفتگوهای خصوصی فقط از حساب شما حذف می‌شوند. گروه‌ها و کانال‌ها فقط ترک می‌شوند.'
-                    : 'گروه‌ها و کانال‌ها فقط ترک می‌شوند و پیام‌های آن‌ها حذف نمی‌شود.',
+                    ? 'By default, private chats are deleted only from your account. Groups and channels are only left.'
+                    : 'Groups and channels are only left; their messages are not deleted.',
                 style: const TextStyle(
                   color: Palette.accentText,
                   fontSize: 12,
@@ -306,7 +306,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 children: [
                   Expanded(
                     child: _CapsuleActionButton(
-                      label: 'انصراف',
+                      label: 'Cancel',
                       icon: Icons.close_rounded,
                       backgroundColor: Palette.trinary,
                       foregroundColor: Palette.primaryText,
@@ -316,7 +316,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: _CapsuleActionButton(
-                      label: 'حذف / ترک',
+                      label: 'Delete / Leave',
                       icon: Icons.delete_outline_rounded,
                       backgroundColor: Palette.error,
                       foregroundColor: Colors.white,
@@ -392,7 +392,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 const SizedBox(width: 12),
                 const Expanded(
                   child: Text(
-                    'سقف سنجاق گفتگوها پر شده',
+                    'Pin limit reached',
                     style: TextStyle(
                       color: Palette.primaryText,
                       fontSize: 17,
@@ -404,7 +404,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             ),
             const SizedBox(height: 10),
             const Text(
-              'در فهرست اصلی حداکثر ۳ گفتگو را می‌توان سنجاق کرد. برای آزادکردن جایگاه، سنجاق یکی از گفتگوهای فعلی را بردارید.',
+              'You can pin up to 3 chats in the main list. Unpin an existing chat to make room.',
               style: TextStyle(
                 color: Palette.accentText,
                 height: 1.5,
@@ -436,7 +436,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 14),
                 child: Text(
-                  'گفتگوی سنجاق‌شده‌ای برای مدیریت پیدا نشد. فهرست را تازه‌سازی کنید و دوباره تلاش کنید.',
+                  'No pinned chats were found. Refresh the list and try again.',
                   style: TextStyle(color: Palette.accentText, fontSize: 13),
                 ),
               )
@@ -482,7 +482,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  'جایگاه ${index + 1}',
+                                  'Position ${index + 1}',
                                   style: const TextStyle(
                                     color: Palette.accentText,
                                     fontSize: 11,
@@ -512,7 +512,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                                 border: Border.all(color: Palette.quaternary),
                               ),
                               child: const Text(
-                                'برداشتن سنجاق',
+                                'Unpin',
                                 style: TextStyle(
                                   color: Palette.accent,
                                   fontSize: 11,
@@ -531,7 +531,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             SizedBox(
               width: double.infinity,
               child: _CapsuleActionButton(
-                label: 'متوجه شدم',
+                label: 'Got it',
                 icon: Icons.check_rounded,
                 backgroundColor: Palette.trinary,
                 foregroundColor: Palette.primaryText,
@@ -559,12 +559,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         ? ChatBulkActionPlan.deletableChats(selected)
         : selected;
     if (targets.isEmpty) {
-      _showNotice('هیچ گفتگوی قابل انجامی در انتخاب فعلی وجود ندارد.',
+      _showNotice('No eligible chats in the current selection.',
           isError: true);
       return;
     }
     if (targets.length > 500) {
-      _showNotice('در هر عملیات حداکثر ۵۰۰ گفتگو قابل پردازش است.',
+      _showNotice('A maximum of 500 chats can be processed at once.',
           isError: true);
       return;
     }
@@ -574,7 +574,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         .where((id) => id > 0)
         .toList(growable: false);
     if (roomIds.length != targets.length) {
-      _showNotice('شناسه یکی از گفتگوهای انتخاب‌شده معتبر نیست.',
+      _showNotice('One of the selected chat IDs is invalid.',
           isError: true);
       return;
     }
@@ -598,13 +598,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       if (clearSelectionOnSuccess) _exitSelectionMode();
       final successText = switch (action) {
         'delete' => deleteDirectMessagesForBoth
-            ? 'گفتگوها حذف شدند؛ پیام‌های خصوصی برای هر دو طرف پاک شدند.'
-            : 'عملیات حذف و ترک گفتگوها انجام شد.',
-        'pin' => 'گفتگوهای انتخاب‌شده سنجاق شدند.',
-        'unpin' => 'سنجاق گفتگوهای انتخاب‌شده برداشته شد.',
-        'mute' => 'اعلان گفتگوهای انتخاب‌شده بی‌صدا شد.',
-        'unmute' => 'اعلان گفتگوهای انتخاب‌شده فعال شد.',
-        _ => 'عملیات انجام شد.',
+            ? 'Chats deleted; private messages were removed for both participants.'
+            : 'Delete / leave operation completed.',
+        'pin' => 'Selected chats pinned.',
+        'unpin' => 'Selected chats unpinned.',
+        'mute' => 'Notifications muted for selected chats.',
+        'unmute' => 'Notifications enabled for selected chats.',
+        _ => 'Action completed.',
       };
       _showNotice(successText);
     } catch (error) {
@@ -613,10 +613,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         setState(() => _bulkActionInProgress = false);
         await _showPinLimitDialog();
       } else if (error.toString().contains('ROOM_OWNER_CANNOT_LEAVE')) {
-        _showNotice('مالک گروه یا کانال نمی‌تواند آن را ترک کند.',
+        _showNotice('You cannot leave a group or channel that you own.',
             isError: true);
       } else {
-        _showNotice('عملیات گفتگوها انجام نشد: $error', isError: true);
+        _showNotice('Chat action failed: $error', isError: true);
       }
     } finally {
       if (mounted) setState(() => _bulkActionInProgress = false);
@@ -690,7 +690,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         _pinnedChatOrderOverride = null;
         _bulkActionInProgress = false;
       });
-      _showNotice('ترتیب گفتگوهای سنجاق‌شده ذخیره شد.');
+      _showNotice('Pinned chat order saved.');
     } catch (error) {
       await ref.read(chattingControllerProvider).getUserChats(forceRefresh: true);
       if (!mounted) return;
@@ -698,7 +698,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         _pinnedChatOrderOverride = null;
         _bulkActionInProgress = false;
       });
-      _showNotice('ذخیره ترتیب گفتگوها ناموفق بود: $error', isError: true);
+      _showNotice('Failed to save pinned chat order: $error', isError: true);
     }
   }
 
@@ -767,14 +767,14 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   automaticallyImplyLeading: !selectionMode,
                   leading: selectionMode
                       ? IconButton(
-                          tooltip: 'لغو انتخاب',
+                          tooltip: 'Cancel selection',
                           onPressed: _bulkActionInProgress ? null : _exitSelectionMode,
                           icon: const Icon(Icons.close_rounded),
                         )
                       : null,
                   title: selectionMode
                       ? Text(
-                          '${selectedChats.length} گفتگو انتخاب شده',
+                          '${selectedChats.length} selected',
                           style: const TextStyle(
                             color: Palette.primaryText,
                             fontSize: 17,
@@ -794,7 +794,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   actions: selectionMode
                       ? [
                           IconButton(
-                            tooltip: allSelectedPinned ? 'برداشتن سنجاق' : 'سنجاق',
+                            tooltip: allSelectedPinned ? 'Unpin' : 'Pin',
                             onPressed: _bulkActionInProgress
                                 ? null
                                 : () => _runBulkAction(
@@ -805,7 +805,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                                 : Icons.push_pin_outlined),
                           ),
                           IconButton(
-                            tooltip: allSelectedMuted ? 'با صدا' : 'بی‌صدا',
+                            tooltip: allSelectedMuted ? 'Unmute' : 'Mute',
                             onPressed: _bulkActionInProgress
                                 ? null
                                 : () => _runBulkAction(
@@ -816,14 +816,14 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                                 : Icons.notifications_off_outlined),
                           ),
                           IconButton(
-                            tooltip: 'حذف / ترک',
+                            tooltip: 'Delete / Leave',
                             onPressed: _bulkActionInProgress
                                 ? null
                                 : () => _confirmDelete(selectedChats),
                             icon: const Icon(Icons.delete_outline, color: Palette.error),
                           ),
                           PopupMenuButton<String>(
-                            tooltip: 'گزینه‌های بیشتر',
+                            tooltip: 'More options',
                             onSelected: (value) {
                               if (value == 'select_all') {
                                 _selectAllVisibleChats(chats);
@@ -834,7 +834,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                             itemBuilder: (context) => [
                               const PopupMenuItem(
                                 value: 'select_all',
-                                child: Text('انتخاب همه گفتگوها'),
+                                child: Text('Select all chats'),
                               ),
                               if (isAdmin &&
                                   selectedChats.length == 1 &&
@@ -843,8 +843,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                                   value: 'filter',
                                   child: Text(
                                     selectedChats.single.isFiltered
-                                        ? 'خارج‌کردن از فیلتر'
-                                        : 'فیلترکردن گروه',
+                                        ? 'Unfilter group'
+                                        : 'Filter group',
                                   ),
                                 ),
                             ],
