@@ -140,7 +140,11 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
       final sender = await ref
           .read(chatsViewModelProvider.notifier)
           .getUser(requestedSenderId);
-      if (!mounted || widget.senderID != requestedSenderId) return;
+      if (!mounted ||
+          widget.senderID != requestedSenderId ||
+          _normalizedName(widget.senderNameOverride) != null) {
+        return;
+      }
       final resolvedName = _userDisplayName(sender);
       if (resolvedName == null || resolvedName == _resolvedSenderName) return;
       setState(() => _resolvedSenderName = resolvedName);
