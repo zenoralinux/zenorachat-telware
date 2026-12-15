@@ -11,6 +11,7 @@ on:
       - fix/zenora-telware-profile-personal-channel-info-20261215
       - fix/zenora-profile-personal-channel-display-20261215
       - fix/zenora-global-search-instant-sender-preview-20261215
+      - fix/zenora-global-search-no-skeleton-local-remote-20261215
       - fix/zenora-telware-chat-open-filter-gesture-20261205
       - feat/zenora-telware-chat-open-history-sync-20261205
       - feat/zenora-telware-send-edit-composer-fix-20261205
@@ -137,7 +138,10 @@ jobs:
           lib/features/chat/repository/chat_remote_repository.dart
           lib/features/chat/view_model/chatting_controller.dart
           lib/features/chat/view_model/chats_view_model.dart
+          lib/features/chat/view/widget/chat_tile_widget.dart
+          lib/features/chat/view/screens/create_chat_screen.dart
           lib/core/models/message_model.dart
+          test/features/chat/widgets/chat_tile_widget_test.dart
           lib/features/chat/models/zenora_reaction_policy.dart
           test/features/chat/reactions/message_reaction_model_test.dart
           test/features/chat/reactions/zenora_reaction_policy_test.dart
