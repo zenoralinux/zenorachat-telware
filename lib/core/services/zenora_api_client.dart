@@ -1992,7 +1992,7 @@ class ZenoraApiClient {
     required String operationId,
     Map<String, String> deleteScopes = const <String, String>{},
   }) async {
-    const allowedActions = <String>{'delete', 'pin', 'unpin', 'mute', 'unmute'};
+    const allowedActions = <String>{'delete', 'pin', 'unpin', 'mute', 'unmute', 'move_pin_top'};
     final ids = roomIds.toSet().toList(growable: false);
     if (!allowedActions.contains(action) ||
         ids.isEmpty ||
