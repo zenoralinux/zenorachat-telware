@@ -109,7 +109,7 @@ class AppDrawer extends ConsumerWidget {
                   .where((chat) => chat.isSavedMessages).toList();
               ChatModel? selectedSavedChat =
                   savedChat.isEmpty ? null : savedChat.first;
-              if (savedChat == null) {
+              if (selectedSavedChat == null) {
                 await ref.read(chattingControllerProvider).getUserChats(forceRefresh: true);
                 savedChat = ref.read(chatsViewModelProvider)
                     .where((chat) => chat.isSavedMessages).toList();
