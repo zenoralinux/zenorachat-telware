@@ -10,6 +10,7 @@ import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/highlight_text_widget.dart';
 import 'package:telware_cross_platform/features/auth/view/widget/confirmation_dialog.dart';
@@ -443,7 +444,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                       radius: avatarWidth,
                       backgroundImage:
                           imageBytes != null ? MemoryImage(imageBytes) : null,
-                      backgroundColor: imageBytes == null ? Palette.primary : null,
+                      backgroundColor: imageBytes == null ? _avatarFallbackColor() : null,
                       child: imageBytes == null
                           ? _buildRoomAvatar(avatarWidth)
                           : null,
@@ -649,11 +650,39 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
 
   int _getUnreadMessageCount() => chatModel.unreadMessagesCount;
 
+  Color _avatarFallbackColor() {
+    if (chatModel.type == ChatType.private && !chatModel.isSavedMessages) {
+      final currentUserId = ref.read(userProvider)?.id?.trim() ?? '';
+      final peerId = chatModel.userIds
+          .map((id) => id.trim())
+          .firstWhere(
+            (id) => id.isNotEmpty && id != currentUserId,
+            orElse: () => '',
+          );
+      if (peerId.isNotEmpty) {
+        return ZenoraAvatarAccent.forUserId(peerId);
+      }
+    }
+
+    if (chatModel.type == ChatType.group ||
+        chatModel.type == ChatType.channel) {
+      final roomId = chatModel.id?.trim() ?? '';
+      if (roomId.isNotEmpty) {
+        return ZenoraAvatarAccent.forChat(
+          type: chatModel.type.type,
+          roomId: roomId,
+        );
+      }
+    }
+    return Palette.primary;
+  }
+
   Widget _buildRoomAvatar(double avatarWidth) {
     final photo = chatModel.photo?.trim() ?? '';
+    final fallbackColor = _avatarFallbackColor();
     Widget fallback() => AvatarGenerator(
           name: chatModel.title,
-          backgroundColor: getRandomColor(),
+          backgroundColor: fallbackColor,
           size: 100,
         );
 
