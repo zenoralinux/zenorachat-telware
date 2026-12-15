@@ -334,7 +334,8 @@ class _PrivacyExceptionsScreenState
           text: _userName(user),
           subtext: chatId.isEmpty ? 'ZenoraChat user' : '@$chatId',
           imagePath: avatarSource.isEmpty ? null : avatarSource,
-          avatarIdentity: id.toString(), _selected.contains(id),
+          avatarIdentity: id.toString(),
+          showSelected: _selected.contains(id),
           onTap: () => _toggleUser(id),
         );
       },
