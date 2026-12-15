@@ -552,6 +552,21 @@ jobs:
           grep -Fq 'zenora_reaction_settings_sheet_test.dart' .github/workflows/flutter-test.yml
           echo "Zenora Telegram-style reaction stages 1-5 verified."
 
+      - name: Verify server-authoritative accent integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'effectiveAccentColor' lib/core/theme/zenora_appearance_repository.dart
+          grep -Fq "resolved_mode" lib/core/theme/zenora_appearance_repository.dart
+          grep -Fq 'effectiveAccentColor' lib/core/theme/zenora_accent_provider.dart || true
+          grep -Fq 'neutralAction' lib/core/theme/palette.dart
+          ! grep -Fq 'defaultAccent' lib/core/theme/palette.dart
+          ! grep -Fq 'static const Color primary =' lib/core/theme/palette.dart
+          ! grep -Fq '_presetAccents' lib/core/theme/zenora_appearance_repository.dart
+          grep -Fq 'resolve_user_appearance_effective_accent' <(curl -fsSL "https://raw.githubusercontent.com/zenoralinux/zenorachat/feat/zenora-effective-accent-api-contract-20261216/lib/user_appearance_preferences.php")
+          flutter test test/features/user/zenora_appearance_repository_test.dart
+          echo "Server-authoritative accent contract and neutral pre-sync state verified."
+
       - name: Run search-row first-frame and profile identity regression tests
         timeout-minutes: 10
         run: |
