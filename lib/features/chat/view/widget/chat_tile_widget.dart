@@ -2,7 +2,6 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:skeletonizer/skeletonizer.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
@@ -66,6 +65,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
   late String senderID;
   late bool sentByUser;
   late bool showDivider;
+  String _resolvedSenderName = 'Unknown sender';
 
   @override
   void initState() {
@@ -75,6 +75,8 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
     senderID = widget.senderID;
     sentByUser = widget.sentByUser;
     showDivider = widget.showDivider;
+    _resolvedSenderName = _initialSenderName();
+    _resolveSenderName();
   }
 
   @override
@@ -90,6 +92,61 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
       senderID = widget.senderID;
       sentByUser = widget.sentByUser;
       showDivider = widget.showDivider;
+    }
+
+    if (oldWidget.senderID != widget.senderID ||
+        oldWidget.senderNameOverride != widget.senderNameOverride) {
+      _resolvedSenderName = _initialSenderName();
+      _resolveSenderName();
+    }
+  }
+
+  String? _normalizedName(String? value) {
+    final name = value?.trim() ?? '';
+    return name.isEmpty || name.toLowerCase() == 'unknown sender'
+        ? null
+        : name;
+  }
+
+  String? _userDisplayName(UserModel? user) {
+    if (user == null) return null;
+    return _normalizedName(user.screenFirstName) ??
+        _normalizedName(user.username);
+  }
+
+  String _initialSenderName() {
+    final override = _normalizedName(widget.senderNameOverride);
+    if (override != null) return override;
+
+    final currentUser = ref.read(userProvider);
+    if (currentUser?.id == widget.senderID) {
+      return _userDisplayName(currentUser) ?? 'Unknown sender';
+    }
+
+    final cachedUser = ref
+        .read(chatsViewModelProvider.notifier)
+        .getOtherUsers()[widget.senderID];
+    return _userDisplayName(cachedUser) ?? 'Unknown sender';
+  }
+
+  Future<void> _resolveSenderName() async {
+    // A server-provided name is authoritative and avoids an unnecessary
+    // profile request. Cached names are also rendered synchronously above.
+    if (_normalizedName(widget.senderNameOverride) != null) return;
+    final requestedSenderId = widget.senderID.trim();
+    if (requestedSenderId.isEmpty) return;
+
+    try {
+      final sender = await ref
+          .read(chatsViewModelProvider.notifier)
+          .getUser(requestedSenderId);
+      if (!mounted || widget.senderID != requestedSenderId) return;
+      final resolvedName = _userDisplayName(sender);
+      if (resolvedName == null || resolvedName == _resolvedSenderName) return;
+      setState(() => _resolvedSenderName = resolvedName);
+    } catch (_) {
+      // Keep the visible fallback row. Sender lookup failures must not hide
+      // the message result or turn the complete tile into a skeleton.
     }
   }
 
@@ -237,49 +294,10 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final senderOverride = widget.senderNameOverride?.trim();
-    if (senderOverride != null && senderOverride.isNotEmpty) {
-      // Global message-search rows already contain sender identity from
-      // search.php. Do not start a second /users/{id} request or skeletonize
-      // the result while that unrelated request is pending.
-      return _buildResolvedTile(senderOverride);
-    }
-
-    return FutureBuilder<UserModel?>(
-      future:
-          ref.watch(chatsViewModelProvider.notifier).getUser(widget.senderID),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return Skeletonizer(
-            child: _tileBody(
-                '',
-                28.0,
-                chatModel.photoBytes,
-                false,
-                false,
-                false,
-                "Skeletonizer",
-                3,
-                false,
-                displayMessage.messageContentType,
-                isSkeleton: true),
-          );
-        }
-        if (snapshot.hasData) {
-          final sender = snapshot.data!;
-          final senderName = sender.screenFirstName.isEmpty
-              ? sender.username
-              : sender.screenFirstName;
-          return _buildResolvedTile(
-            senderName.trim().isEmpty ? 'Unknown sender' : senderName,
-          );
-        }
-
-        // A missing/failed sender lookup must not hide an otherwise valid
-        // chat or message row behind an error widget.
-        return _buildResolvedTile('Unknown sender');
-      },
-    );
+    // Build the complete chat/message row immediately. If the sender is not
+    // cached yet, _resolveSenderName updates only the sender label when the
+    // asynchronous profile request finishes; the result area never skeletons.
+    return _buildResolvedTile(_resolvedSenderName);
   }
 
   Widget _buildResolvedTile(String senderName) {
@@ -382,8 +400,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
       String senderName,
       int unreadCount,
       bool isMentioned,
-      MessageContentType displayMessageContentType,
-      {bool isSkeleton = false}) {
+      MessageContentType displayMessageContentType) {
     return Container(
       color: Palette.secondary,
       child: Column(
@@ -403,11 +420,10 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                           imageBytes != null ? MemoryImage(imageBytes) : null,
                       backgroundColor: imageBytes == null ? Palette.primary : null,
                       child: imageBytes == null
-                          ? _buildRoomAvatar(avatarWidth, isSkeleton)
+                          ? _buildRoomAvatar(avatarWidth)
                           : null,
                     ),
-                    if (!isSkeleton &&
-                        chatModel.type == ChatType.private &&
+                    if (chatModel.type == ChatType.private &&
                         chatModel.presenceVisible &&
                         chatModel.isOnline &&
                         !chatModel.blockedMe &&
@@ -530,15 +546,15 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
 
   int _getUnreadMessageCount() => chatModel.unreadMessagesCount;
 
-  Widget _buildRoomAvatar(double avatarWidth, bool isSkeleton) {
+  Widget _buildRoomAvatar(double avatarWidth) {
     final photo = chatModel.photo?.trim() ?? '';
     Widget fallback() => AvatarGenerator(
-          name: isSkeleton ? '' : chatModel.title,
+          name: chatModel.title,
           backgroundColor: getRandomColor(),
           size: 100,
         );
 
-    if (isSkeleton || photo.isEmpty) return fallback();
+    if (photo.isEmpty) return fallback();
     // Avatar URLs are protected by the Zenora session cookie. Use the
     // shared authenticated downloader rather than Image.network, which does
     // not inherit Dio's cookie jar.
