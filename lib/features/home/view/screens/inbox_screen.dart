@@ -35,7 +35,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   final Set<String> _selectedChatIds = <String>{};
   bool isAppBarCollapsed = false;
   bool _bulkActionInProgress = false;
-  bool _isReorderingPinnedChats = false;
   List<String>? _pinnedChatOrderOverride;
 
   bool get _isSelectionMode => _selectedChatIds.isNotEmpty;
@@ -78,7 +77,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
 
   void _toggleChatSelection(ChatModel chat) {
     final id = chat.id?.trim() ?? '';
-    if (id.isEmpty) return;
+    if (id.isEmpty || _bulkActionInProgress) return;
     setState(() {
       if (_selectedChatIds.contains(id)) {
         _selectedChatIds.remove(id);
@@ -647,33 +646,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     return pinned;
   }
 
-  void _enterPinnedChatReorderMode() {
-    if (_isSelectionMode || _bulkActionInProgress) return;
-    if (_currentPinnedChatsInVisualOrder().length < 2) {
-      _showNotice('برای تغییر ترتیب، حداقل دو گفتگوی سنجاق‌شده لازم است.');
-      return;
-    }
-    setState(() {
-      _isReorderingPinnedChats = true;
-      _pinnedChatOrderOverride = null;
-    });
-    HapticFeedback.selectionClick();
-  }
-
-  void _exitPinnedChatReorderMode() {
-    if (!_isReorderingPinnedChats || _bulkActionInProgress) return;
-    setState(() {
-      _isReorderingPinnedChats = false;
-      _pinnedChatOrderOverride = null;
-    });
-    HapticFeedback.selectionClick();
-  }
-
   Future<void> _handlePinnedChatsReordered(
     int oldIndex,
     int newIndex,
   ) async {
-    if (!_isReorderingPinnedChats || _bulkActionInProgress) return;
+    if (!_isSelectionMode || _bulkActionInProgress) return;
     final current = _currentPinnedChatsInVisualOrder();
     if (oldIndex < 0 ||
         oldIndex >= current.length ||
@@ -741,8 +718,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     final chats = ref.watch(chatsViewModelProvider);
     final selectedChats = _selectedChats(chats);
     final selectionMode = _isSelectionMode;
-    final pinReorderMode = _isReorderingPinnedChats;
-    final pinnedChats = _currentPinnedChatsInVisualOrder();
     final isAdmin = ref.watch(userProvider)?.isAdmin == true;
     final allSelectedPinned = selectedChats.isNotEmpty &&
         selectedChats.every((chat) => chat.isPinned);
@@ -752,17 +727,15 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         return PopScope<void>(
-          canPop: !selectionMode && !_isReorderingPinnedChats,
+          canPop: !selectionMode,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && selectionMode) {
+            if (!didPop && selectionMode && !_bulkActionInProgress) {
               _exitSelectionMode();
-            } else if (!didPop && _isReorderingPinnedChats) {
-              _exitPinnedChatReorderMode();
             }
           },
           child: Scaffold(
             drawer: const AppDrawer(),
-          floatingActionButton: kIsWeb || selectionMode || pinReorderMode
+          floatingActionButton: kIsWeb || selectionMode
               ? const SizedBox()
               : FloatingActionButton(
                   onPressed: () => context.push(Routes.addMyStory),
@@ -781,7 +754,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               slivers: [
                 SliverAppBar(
                   backgroundColor: Palette.secondary,
-                  expandedHeight: (selectionMode || pinReorderMode)
+                  expandedHeight: selectionMode
                       ? kToolbarHeight
                       : kIsWeb
                           ? 150
@@ -791,13 +764,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   floating: false,
                   snap: false,
                   pinned: true,
-                  automaticallyImplyLeading: !selectionMode && !pinReorderMode,
-                  leading: selectionMode || pinReorderMode
+                  automaticallyImplyLeading: !selectionMode,
+                  leading: selectionMode
                       ? IconButton(
-                          tooltip: selectionMode ? 'لغو انتخاب' : 'پایان تغییر ترتیب',
-                          onPressed: selectionMode
-                              ? _exitSelectionMode
-                              : _exitPinnedChatReorderMode,
+                          tooltip: 'لغو انتخاب',
+                          onPressed: _bulkActionInProgress ? null : _exitSelectionMode,
                           icon: const Icon(Icons.close_rounded),
                         )
                       : null,
@@ -810,20 +781,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                             fontWeight: FontWeight.w600,
                           ),
                         )
-                      : pinReorderMode
-                          ? const Text(
-                              'ترتیب گفتگوهای سنجاق‌شده',
-                              style: TextStyle(
-                                color: Palette.primaryText,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            )
-                          : ColapsedStories(
-                              resolver: _scrollListener,
-                              scrollController: _scrollController,
-                            ),
-                  flexibleSpace: (selectionMode || pinReorderMode)
+                      : ColapsedStories(
+                          resolver: _scrollListener,
+                          scrollController: _scrollController,
+                        ),
+                  flexibleSpace: selectionMode
                       ? null
                       : ExpandedStories(
                           resolver: _scrollListener,
@@ -832,19 +794,15 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   actions: selectionMode
                       ? [
                           IconButton(
-                            tooltip: allSelectedPinned
-                                ? 'برداشتن سنجاق'
-                                : 'سنجاق',
+                            tooltip: allSelectedPinned ? 'برداشتن سنجاق' : 'سنجاق',
                             onPressed: _bulkActionInProgress
                                 ? null
                                 : () => _runBulkAction(
                                       ChatBulkActionPlan.pinAction(selectedChats),
                                     ),
-                            icon: Icon(
-                              allSelectedPinned
-                                  ? Icons.push_pin
-                                  : Icons.push_pin_outlined,
-                            ),
+                            icon: Icon(allSelectedPinned
+                                ? Icons.push_pin
+                                : Icons.push_pin_outlined),
                           ),
                           IconButton(
                             tooltip: allSelectedMuted ? 'با صدا' : 'بی‌صدا',
@@ -853,29 +811,23 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                                 : () => _runBulkAction(
                                       ChatBulkActionPlan.muteAction(selectedChats),
                                     ),
-                            icon: Icon(
-                              allSelectedMuted
-                                  ? Icons.notifications_active_outlined
-                                  : Icons.notifications_off_outlined,
-                            ),
+                            icon: Icon(allSelectedMuted
+                                ? Icons.notifications_active_outlined
+                                : Icons.notifications_off_outlined),
                           ),
                           IconButton(
                             tooltip: 'حذف / ترک',
                             onPressed: _bulkActionInProgress
                                 ? null
                                 : () => _confirmDelete(selectedChats),
-                            icon: const Icon(
-                              Icons.delete_outline,
-                              color: Palette.error,
-                            ),
+                            icon: const Icon(Icons.delete_outline, color: Palette.error),
                           ),
                           PopupMenuButton<String>(
                             tooltip: 'گزینه‌های بیشتر',
                             onSelected: (value) {
                               if (value == 'select_all') {
                                 _selectAllVisibleChats(chats);
-                              } else if (value == 'filter' &&
-                                  selectedChats.length == 1) {
+                              } else if (value == 'filter' && selectedChats.length == 1) {
                                 _filterSelectedGroup(selectedChats.single);
                               }
                             },
@@ -898,110 +850,24 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                             ],
                           ),
                         ]
-                      : pinReorderMode
-                          ? [
-                              Padding(
-                                padding: const EdgeInsetsDirectional.only(end: 12),
-                                child: TextButton(
-                                  onPressed: _bulkActionInProgress
-                                      ? null
-                                      : _exitPinnedChatReorderMode,
-                                  child: Text(
-                                    _bulkActionInProgress ? 'ذخیره...' : 'تمام',
-                                    style: const TextStyle(
-                                      color: Palette.accent,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ]
-                          : [
-                              Padding(
-                                padding: const EdgeInsets.all(10),
-                                child: IconButton(
-                                  key: ChatKeys.createChatButton,
-                                  onPressed: () => context.push(CreateChatScreen.route),
-                                  icon: const Icon(
-                                    Icons.search_rounded,
-                                    size: Sizes.iconSize,
-                                  ),
-                                ),
-                              ),
-                              if (pinnedChats.length > 1)
-                                PopupMenuButton<String>(
-                                  tooltip: 'گزینه‌های گفتگو',
-                                  onSelected: (value) {
-                                    if (value == 'reorder_pinned') {
-                                      _enterPinnedChatReorderMode();
-                                    }
-                                  },
-                                  itemBuilder: (context) => [
-                                    const PopupMenuItem(
-                                      value: 'reorder_pinned',
-                                      child: Row(
-                                        children: [
-                                          Icon(Icons.drag_handle_rounded, size: 19),
-                                          SizedBox(width: 10),
-                                          Text('تغییر ترتیب گفتگوهای سنجاق‌شده'),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                              ),
-                            ],
+                      : [
+                          Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: IconButton(
+                              key: ChatKeys.createChatButton,
+                              onPressed: () => context.push(CreateChatScreen.route),
+                              icon: const Icon(Icons.search_rounded, size: Sizes.iconSize),
+                            ),
+                          ),
+                        ],
                 ),
                 const SliverToBoxAdapter(child: CallOverlay()),
-                if (pinReorderMode)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 10),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: Palette.accent.withOpacity(0.10),
-                          borderRadius: BorderRadius.circular(15),
-                          border: Border.all(
-                            color: Palette.accent.withOpacity(0.20),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.drag_indicator_rounded,
-                                color: Palette.accent, size: 19),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              child: Text(
-                                _bulkActionInProgress
-                                    ? 'در حال ذخیره ترتیب جدید...'
-                                    : 'گفتگوها را نگه دارید و به جایگاه دلخواه بکشید.',
-                                style: const TextStyle(
-                                  color: Palette.primaryText,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ),
-                            if (_bulkActionInProgress)
-                              const SizedBox(
-                                width: 15,
-                                height: 15,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Palette.accent,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
                 ChatsList(
                   onChatSelected: _handleChatTap,
                   onChatLongPressed: _toggleChatSelection,
                   selectedChatIds: _selectedChatIds,
                   isSelectionMode: selectionMode,
-                  isPinReorderMode: pinReorderMode,
+                  isSavingPinnedChatOrder: _bulkActionInProgress,
                   pinnedChatOrderOverride: _pinnedChatOrderOverride,
                   onPinnedChatReorder: _handlePinnedChatsReordered,
                 ),
