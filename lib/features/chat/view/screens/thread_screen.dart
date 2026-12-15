@@ -816,17 +816,17 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                     // Show the Cupertino Date Picker when the icon is pressed
                                     DatePicker.showDatePicker(
                                       context,
-                                      pickerTheme: const DateTimePickerTheme(
+                                      pickerTheme:  DateTimePickerTheme(
                                         backgroundColor: Palette.secondary,
                                         itemTextStyle: TextStyle(
-                                          color: Palette.primaryText,
+                                          color: Palette.accentText,
                                           fontSize: 20,
                                           fontWeight: FontWeight.w600,
                                         ),
                                         confirm: Text(
                                           'Jump to date',
                                           style: TextStyle(
-                                            color: Palette.primary,
+                                            color: Palette.accent,
                                             fontSize: 18,
                                             fontWeight: FontWeight.w500,
                                           ),
@@ -852,8 +852,8 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                         : isShowAsList
                                             ? '$_numberOfMatches result${_numberOfMatches != 1 ? 's' : ''}'
                                             : '$_currentMatch of $_numberOfMatches',
-                                    style: const TextStyle(
-                                        color: Palette.primaryText,
+                                    style:  TextStyle(
+                                        color: Palette.accentText,
                                         fontWeight: FontWeight.w500),
                                   ),
                                 Expanded(
@@ -1040,17 +1040,17 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         }
         DatePicker.showDatePicker(
           context,
-          pickerTheme: const DateTimePickerTheme(
+          pickerTheme:  DateTimePickerTheme(
             backgroundColor: Palette.secondary,
             itemTextStyle: TextStyle(
-              color: Palette.primaryText,
+              color: Palette.accentText,
               fontSize: 20,
               fontWeight: FontWeight.w600,
             ),
             confirm: Text(
               'Confirm',
               style: TextStyle(
-                color: Palette.primary,
+                color: Palette.accent,
                 fontSize: 18,
                 fontWeight: FontWeight.w500,
               ),
