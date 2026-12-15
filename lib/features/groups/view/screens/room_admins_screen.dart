@@ -274,6 +274,7 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
         leading: ProfileAvatarWidget(
           text: name,
           imagePath: (item['avatar_path'] ?? '').toString(),
+          avatarIdentity: id.toString(),
           authenticatedImage: true,
           imageWidth: 48,
           imageHeight: 48,
@@ -684,6 +685,7 @@ class _RoomAdminRightsScreenState extends State<RoomAdminRightsScreen> {
               leading: ProfileAvatarWidget(
                 text: name,
                 imagePath: (widget.args.user['avatar_path'] ?? '').toString(),
+                avatarIdentity: _userId.toString(),
                 authenticatedImage: true,
                 imageWidth: 50,
                 imageHeight: 50,
