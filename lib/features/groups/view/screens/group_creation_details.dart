@@ -179,7 +179,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                     padding: EdgeInsets.symmetric(vertical: 20, horizontal: 20),
                     child: Container(
                       decoration: BoxDecoration(
-                          color: Palette.primary,
+                          color: Palette.accent,
                           borderRadius: BorderRadius.circular(20)),
                       width: double.infinity,
                       height: 50,
@@ -284,7 +284,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
     return Scaffold(
       floatingActionButton: FloatingActionButton(
         onPressed: _isCreating ? null : _createGroup,
-        backgroundColor: Palette.primary,
+        backgroundColor: Palette.accent,
         shape: const CircleBorder(),
         child: _isCreating
             ? const SizedBox(
@@ -305,10 +305,10 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
             context.pop();
           },
         ),
-        title: const Text(
+        title:  Text(
           'New Group',
           style: TextStyle(
-            color: Palette.primaryText,
+            color: Palette.accentText,
             fontSize: Sizes.primaryText,
             fontWeight: FontWeight.w500,
           ),
@@ -346,7 +346,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                               setState(() => groupImage = image);
                             },
                             child: CircleAvatar(
-                              backgroundColor: Palette.primary,
+                              backgroundColor: Palette.accent,
                               radius: 35,
                               child: groupImage == null
                                   ? const Icon(
@@ -407,7 +407,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                                 Container(
                                   width: double.infinity,
                                   height: 2,
-                                  color: Palette.primary,
+                                  color: Palette.accent,
                                 ),
                               ],
                             ),
@@ -464,8 +464,8 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                             },
                             child: Text(
                               autoDelete == -1 ? 'off' : '${autoDelete}  day',
-                              style: const TextStyle(
-                                color: Palette.primary,
+                              style:  TextStyle(
+                                color: Palette.accent,
                               ),
                             ),
                           )
@@ -497,7 +497,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                           child: Text(
                             '${widget.members.length} members',
                             style: TextStyle(
-                                color: Palette.primary,
+                                color: Palette.accent,
                                 fontWeight: FontWeight.bold),
                           ),
                         ),
