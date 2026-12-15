@@ -17,6 +17,7 @@ on:
       - feat/zenora-telware-pinned-chat-order-verified-ui-20261215
       - fix/zenora-telware-chat-list-bulk-reorder-telegram-20261215
       - fix/zenora-telware-chat-list-pin-order-name-color-20261215
+      - fix/zenora-telware-avatar-identity-colors-bulk-actions-en-20261216
       - fix/zenora-telware-chat-open-filter-gesture-20261205
       - feat/zenora-telware-chat-open-history-sync-20261205
       - feat/zenora-telware-send-edit-composer-fix-20261205
@@ -108,6 +109,8 @@ jobs:
           flutter test test/features/groups/zenora_reaction_settings_sheet_test.dart
           flutter test test/features/groups/zenora_room_profile_repository_test.dart
           flutter test test/features/user/zenora_profile_identity_test.dart
+          flutter test test/core/theme/zenora_avatar_accent_test.dart
+          flutter test test/features/chat/bulk_actions/chat_selection_english_test.dart
 
       - name: Run tests
         run: |
@@ -167,6 +170,9 @@ jobs:
           test/features/chat/reactions/reaction_context_menu_layout_test.dart
           test/features/groups/zenora_reaction_settings_sheet_test.dart
           lib/core/services/zenora_api_client.dart
+          lib/core/theme/zenora_avatar_accent.dart
+          test/core/theme/zenora_avatar_accent_test.dart
+          test/features/chat/bulk_actions/chat_selection_english_test.dart
           lib/features/groups/repository/zenora_room_repository.dart
           lib/features/groups/repository/zenora_room_profile_repository.dart
           lib/features/groups/repository/zenora_room_members_repository.dart
