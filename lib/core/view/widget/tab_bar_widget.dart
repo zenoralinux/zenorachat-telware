@@ -27,23 +27,23 @@ class TabBarWidget extends StatelessWidget {
       dividerHeight: 0,
       dividerColor: Colors.transparent,
       tabAlignment: isScrollable ? TabAlignment.start : null,
-      indicator: const BoxDecoration(
+      indicator:  BoxDecoration(
         borderRadius: BorderRadius.only(
           topLeft: Radius.circular(3),
           topRight: Radius.circular(3),
         ),
         border: Border(
           top: BorderSide(
-            color: Palette.primary,
+            color: Palette.accent,
             width: 4.0,
           ),
         ),
       ),
       indicatorPadding: const EdgeInsets.only(top: 44),
-      labelStyle: const TextStyle(
+      labelStyle:  TextStyle(
         fontWeight: FontWeight.w500,
         fontSize: 15,
-        color: Palette.primary,
+        color: Palette.accent,
       ),
       unselectedLabelColor: Palette.accentText,
       physics: const BouncingScrollPhysics(),
