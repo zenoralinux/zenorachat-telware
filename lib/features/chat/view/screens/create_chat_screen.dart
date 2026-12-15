@@ -532,7 +532,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     );
   }
 
-  String _searchSenderLabel(MessageModel message) {
+  String? _searchSenderLabel(MessageModel message) {
     final displayName = message.searchSenderDisplayName?.trim() ?? '';
     if (displayName.isNotEmpty) return displayName;
 
@@ -549,7 +549,9 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
       if (cachedName.isNotEmpty) return cachedName;
     }
 
-    return 'Unknown sender';
+    // Let ChatTileWidget render immediately with a safe fallback and resolve
+    // the sender asynchronously without hiding the row behind a skeleton.
+    return null;
   }
 
   List<Widget> _generateChatsList(
@@ -669,6 +671,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
             displayMessage: message,
             sentByUser: message.senderId == ref.read(userProvider)!.id,
             senderID: message.senderId,
+            senderNameOverride: _searchSenderLabel(message),
             openMessageId: openMessageId,
             onChatSelectedWithMessage: openMessageId == null
                 ? null
