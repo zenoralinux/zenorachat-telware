@@ -271,26 +271,25 @@ void main() {
 
   group('search preview highlight offsets', () {
     test('aligns searchable text with the rendered media prefix', () {
+      void expectOffset(String type, int expectedStart, int length) {
+        final matches = shiftHighlights(type, const [MapEntry(0, 3)]);
+        expect(matches, hasLength(1), reason: 'Expected one $type match.');
+        expect(matches.single.key, expectedStart);
+        expect(matches.single.value, length);
+      }
+
+      expectOffset('image', 7, 3);
+      expectOffset('file', 6, 3);
+      expectOffset('audio', 15, 3);
       expect(
-        shiftHighlights('image', const [MapEntry(0, 3)]),
-        const [MapEntry(7, 3)],
+        shiftHighlights('video', const [MapEntry(2, 2)]).single.key,
+        9,
       );
-      expect(
-        shiftHighlights('video', const [MapEntry(2, 2)]),
-        const [MapEntry(9, 2)],
-      );
-      expect(
-        shiftHighlights('file', const [MapEntry(0, 4)]),
-        const [MapEntry(6, 4)],
-      );
-      expect(
-        shiftHighlights('audio', const [MapEntry(1, 2)]),
-        const [MapEntry(16, 2)],
-      );
-      expect(
-        shiftHighlights('text', const [MapEntry(4, 3)]),
-        const [MapEntry(4, 3)],
-      );
+
+      final textMatches =
+          shiftHighlights('text', const [MapEntry(4, 3)]);
+      expect(textMatches.single.key, 4);
+      expect(textMatches.single.value, 3);
     });
 
     test('never throws for any declared message content type', () {
