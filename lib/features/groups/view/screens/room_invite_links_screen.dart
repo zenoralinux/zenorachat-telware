@@ -313,8 +313,8 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                       _requestDisplayName(request),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Palette.primaryText,
+                      style:  TextStyle(
+                        color: Palette.accentText,
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
@@ -642,8 +642,8 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
         children: [
           Text(
             title,
-            style: const TextStyle(
-              color: Palette.primaryText,
+            style:  TextStyle(
+              color: Palette.accentText,
               fontSize: 15,
               fontWeight: FontWeight.w600,
             ),
@@ -671,19 +671,19 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
       decoration: BoxDecoration(
         color: Palette.secondary,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Palette.primary.withValues(alpha: 0.55)),
+        border: Border.all(color: Palette.accent.withValues(alpha: 0.55)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+           Row(
             children: [
               Icon(Icons.check_circle, color: Colors.green, size: 19),
               SizedBox(width: 8),
               Text(
                 'New invite link created',
                 style: TextStyle(
-                  color: Palette.primaryText,
+                  color: Palette.accentText,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -693,8 +693,8 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
           SelectableText(
             _createdUrl,
             textDirection: ui.TextDirection.ltr,
-            style: const TextStyle(
-              color: Palette.primaryText,
+            style:  TextStyle(
+              color: Palette.accentText,
               fontSize: 12,
             ),
           ),
@@ -794,13 +794,13 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             value: _requiresApproval,
-            activeColor: Palette.primary,
+            activeColor: Palette.accent,
             onChanged: _creating
                 ? null
                 : (value) => setState(() => _requiresApproval = value),
-            title: const Text(
+            title:  Text(
               'Request admin approval',
-              style: TextStyle(color: Palette.primaryText, fontSize: 14),
+              style: TextStyle(color: Palette.accentText, fontSize: 14),
             ),
             subtitle: const Text(
               'People request access instead of joining immediately.',
@@ -857,8 +857,8 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
-                    color: Palette.primaryText,
+                  style:  TextStyle(
+                    color: Palette.accentText,
                     fontWeight: FontWeight.w600,
                     fontSize: 14,
                   ),
@@ -888,8 +888,8 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
             SelectableText(
               url,
               textDirection: ui.TextDirection.ltr,
-              style: const TextStyle(
-                color: Palette.primaryText,
+              style:  TextStyle(
+                color: Palette.accentText,
                 fontSize: 12,
               ),
             )
@@ -952,8 +952,8 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                   ? 'Only the room owner or main site administrator can manage invite links.'
                   : 'Could not load invite links for this $_roomLabel.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Palette.primaryText,
+              style:  TextStyle(
+                color: Palette.accentText,
                 fontSize: 14,
                 height: 1.4,
               ),
@@ -978,10 +978,10 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
       appBar: AppBar(
         backgroundColor: Palette.secondary,
         elevation: 0,
-        title: const Text(
+        title:  Text(
           'Invite Links',
           style: TextStyle(
-            color: Palette.primaryText,
+            color: Palette.accentText,
             fontSize: 19,
             fontWeight: FontWeight.w600,
           ),
@@ -1023,7 +1023,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.link, color: Palette.primary, size: 22),
+                           Icon(Icons.link, color: Palette.accent, size: 22),
                           const SizedBox(width: 11),
                           Expanded(
                             child: Text(
