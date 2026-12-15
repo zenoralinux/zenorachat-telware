@@ -234,7 +234,7 @@ class DevicesScreen extends ConsumerWidget {
                                     lastActiveAt:
                                         _formatDate(option.lastActiveAt),
                                     isCurrent: option.isCurrent,
-                                    color: option.color ?? Palette.primaryText,
+                                    color: option.color ?? Palette.accentText,
                                     iconColor:
                                         option.color ?? Palette.accentText,
                                     showDivider:
@@ -370,7 +370,7 @@ class SessionTile extends StatelessWidget {
   final bool showContainer;
   final VoidCallback onTap;
 
-  const SessionTile({
+   SessionTile({
     super.key,
     this.icon,
     required this.text,
@@ -381,7 +381,7 @@ class SessionTile extends StatelessWidget {
     this.lastActiveAt = '',
     this.isCurrent = false,
     this.fontSize = 14,
-    this.color = Palette.primaryText,
+    this.color = Palette.accentText,
     this.iconColor = Palette.accentText,
     this.showDivider = true,
     this.showContainer = true,
@@ -422,10 +422,10 @@ class SessionTile extends StatelessWidget {
                             ),
                           ),
                           if (isCurrent)
-                            const Text(
+                             Text(
                               'THIS DEVICE',
                               style: TextStyle(
-                                color: Palette.primary,
+                                color: Palette.accent,
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
                               ),
