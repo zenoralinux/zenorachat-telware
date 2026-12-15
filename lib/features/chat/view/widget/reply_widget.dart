@@ -30,8 +30,8 @@ class ReplyEditFieldHeader extends ConsumerWidget {
         child: Row(
           children: [
             isReplyOrEdit
-                ? const Icon(Icons.reply, color: Palette.primary)
-                : const Icon(Icons.edit, color: Palette.primary),
+                ?  Icon(Icons.reply, color: Palette.accent)
+                :  Icon(Icons.edit, color: Palette.accent),
             const SizedBox(width: 10),
             if (isReplyOrEdit) const Icon(Icons.person),
             if (isReplyOrEdit) const SizedBox(width: 10),
@@ -43,19 +43,19 @@ class ReplyEditFieldHeader extends ConsumerWidget {
                 builder: (context, snapshot) {
                   // Handle loading, error, and data states
                   if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Text(
+                    return  Text(
                       "Loading...",
-                      style: TextStyle(color: Palette.primary),
+                      style: TextStyle(color: Palette.accent),
                     );
                   } else if (snapshot.hasError) {
-                    return const Text(
+                    return  Text(
                       "Error loading user",
-                      style: TextStyle(color: Palette.primary),
+                      style: TextStyle(color: Palette.accent),
                     );
                   } else if (!snapshot.hasData) {
-                    return const Text(
+                    return  Text(
                       "Unknown User",
-                      style: TextStyle(color: Palette.primary),
+                      style: TextStyle(color: Palette.accent),
                     );
                   }
                   final userName =
@@ -65,10 +65,10 @@ class ReplyEditFieldHeader extends ConsumerWidget {
                     children: [
                       Text(
                         isReplyOrEdit ? "Reply to $userName" : "Edit Message",
-                        style: const TextStyle(
+                        style:  TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: Palette.primary,
+                          color: Palette.accent,
                         ),
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,
