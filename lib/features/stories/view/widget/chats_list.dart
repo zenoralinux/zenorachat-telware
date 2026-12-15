@@ -75,6 +75,7 @@ class ChatsList extends ConsumerWidget {
                   chat,
                   currentUserId,
                   selectedChatIds.contains(chat.id),
+                  index,
                   isPinReorderMode: true,
                 ),
               );
@@ -90,6 +91,7 @@ class ChatsList extends ConsumerWidget {
                 pinnedChats[index],
                 currentUserId,
                 selectedChatIds.contains(pinnedChats[index].id),
+                index,
               ),
               childCount: pinnedChats.length,
             ),
@@ -112,6 +114,7 @@ class ChatsList extends ConsumerWidget {
               otherChats[index],
               currentUserId,
               selectedChatIds.contains(otherChats[index].id),
+              index,
               isPinReorderMode: isPinReorderMode,
             ),
             childCount: otherChats.length,
@@ -120,7 +123,7 @@ class ChatsList extends ConsumerWidget {
       );
     }
 
-    return SliverMainAxisGroup(slivers: slivers);
+    return SliverMainAxisGroup(key: ChatKeys.chatsListKey, slivers: slivers);
   }
 
   int _comparePinnedChats(ChatModel a, ChatModel b) {
@@ -132,12 +135,13 @@ class ChatsList extends ConsumerWidget {
   Widget _buildChatRow(
     ChatModel chat,
     String userId,
-    bool isSelected, {
+    bool isSelected,
+    int index, {
     bool isPinReorderMode = false,
   }) {
     ChatKeys.resetChatTilePrefixSubvalue();
     final listKey = ValueKey<String>('chat-row-${chat.id ?? 'unknown'}');
-    final tileKey = ValueKey<String>('chat-tile-${chat.id ?? 'unknown'}');
+    final tileKey = ValueKey<String>('${ChatKeys.chatTilePrefix.value}$index');
 
     final fakeMessage = MessageModel(
       senderId: userId,
