@@ -11,6 +11,7 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_bulk_action_plan.dart';
+import 'package:telware_cross_platform/features/chat/utils/pinned_chat_order.dart';
 import 'package:telware_cross_platform/features/chat/view/screens/create_chat_screen.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/call_overlay_widget.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
@@ -34,6 +35,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   final Set<String> _selectedChatIds = <String>{};
   bool isAppBarCollapsed = false;
   bool _bulkActionInProgress = false;
+  bool _isReorderingPinnedChats = false;
+  List<String>? _pinnedChatOrderOverride;
 
   bool get _isSelectionMode => _selectedChatIds.isNotEmpty;
 
@@ -230,27 +233,61 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               ],
               if (directMessageCount > 0) ...[
                 const Divider(height: 24, color: Palette.quaternary),
-                CheckboxListTile(
-                  value: deleteDirectMessagesForBoth,
-                  onChanged: (value) => setSheetState(
-                    () => deleteDirectMessagesForBoth = value ?? false,
+                InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => setSheetState(
+                    () => deleteDirectMessagesForBoth = !deleteDirectMessagesForBoth,
                   ),
-                  activeColor: Palette.accent,
-                  checkColor: Colors.white,
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  title: const Text(
-                    'حذف پیام‌ها برای هر دو طرف',
-                    style: TextStyle(
-                      color: Palette.primaryText,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  subtitle: Text(
-                    'پیام‌های $directMessageCount گفتگوی خصوصی برای هر دو کاربر حذف می‌شوند.',
-                    style: const TextStyle(
-                      color: Palette.accentText,
-                      fontSize: 12,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 150),
+                          width: 22,
+                          height: 22,
+                          margin: const EdgeInsetsDirectional.only(end: 11, top: 2),
+                          decoration: BoxDecoration(
+                            color: deleteDirectMessagesForBoth
+                                ? Palette.accent
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(7),
+                            border: Border.all(
+                              color: deleteDirectMessagesForBoth
+                                  ? Palette.accent
+                                  : Palette.accentText,
+                              width: 1.4,
+                            ),
+                          ),
+                          child: deleteDirectMessagesForBoth
+                              ? const Icon(Icons.check_rounded,
+                                  size: 15, color: Colors.white)
+                              : null,
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'حذف پیام‌ها برای هر دو طرف',
+                                style: TextStyle(
+                                  color: Palette.primaryText,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                'پیام‌های $directMessageCount گفتگوی خصوصی برای هر دو کاربر حذف می‌شوند.',
+                                style: const TextStyle(
+                                  color: Palette.accentText,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -269,21 +306,22 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: TextButton(
-                      onPressed: () => Navigator.of(sheetContext).pop(false),
-                      child: const Text('انصراف'),
+                    child: _CapsuleActionButton(
+                      label: 'انصراف',
+                      icon: Icons.close_rounded,
+                      backgroundColor: Palette.trinary,
+                      foregroundColor: Palette.primaryText,
+                      onTap: () => Navigator.of(sheetContext).pop(false),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Palette.error,
-                        foregroundColor: Colors.white,
-                      ),
-                      onPressed: () => Navigator.of(sheetContext).pop(true),
-                      icon: const Icon(Icons.delete_outline),
-                      label: const Text('حذف / ترک'),
+                    child: _CapsuleActionButton(
+                      label: 'حذف / ترک',
+                      icon: Icons.delete_outline_rounded,
+                      backgroundColor: Palette.error,
+                      foregroundColor: Colors.white,
+                      onTap: () => Navigator.of(sheetContext).pop(true),
                     ),
                   ),
                 ],
@@ -310,53 +348,199 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         .toList()
       ..sort((a, b) => a.pinOrder.compareTo(b.pinOrder));
 
-    await showDialog<void>(
+    await showModalBottomSheet<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: Palette.secondary,
-        title: const Text(
-          'سقف سنجاق گفتگوها پر شده',
-          style: TextStyle(color: Palette.primaryText),
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(sheetContext).size.height * 0.76,
         ),
-        content: pinnedChats.isEmpty
-            ? const Text(
-                'حداکثر ۳ گفتگو در فهرست اصلی قابل سنجاق‌کردن هستند. فهرست را تازه‌سازی کنید و دوباره تلاش کنید.',
-                style: TextStyle(color: Palette.accentText),
-              )
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: pinnedChats.map((chat) {
-                  return ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      chat.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Palette.primaryText),
-                    ),
-                    trailing: TextButton(
-                      onPressed: _bulkActionInProgress
-                          ? null
-                          : () async {
-                              Navigator.of(dialogContext).pop();
-                              await _runBulkAction(
-                                'unpin',
-                                targetChats: <ChatModel>[chat],
-                                clearSelectionOnSuccess: false,
-                              );
-                            },
-                      child: const Text('برداشتن سنجاق'),
-                    ),
-                  );
-                }).toList(),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        decoration: BoxDecoration(
+          color: Palette.secondary,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          border: Border.all(color: Palette.quaternary.withOpacity(0.9)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Palette.accentText.withOpacity(0.55),
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('متوجه شدم'),
-          ),
-        ],
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: Palette.accent.withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(Icons.push_pin_rounded,
+                      color: Palette.accent, size: 21),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'سقف سنجاق گفتگوها پر شده',
+                    style: TextStyle(
+                      color: Palette.primaryText,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'در فهرست اصلی حداکثر ۳ گفتگو را می‌توان سنجاق کرد. برای آزادکردن جایگاه، سنجاق یکی از گفتگوهای فعلی را بردارید.',
+              style: TextStyle(
+                color: Palette.accentText,
+                height: 1.5,
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: List<Widget>.generate(
+                3,
+                (index) => Expanded(
+                  child: Container(
+                    height: 5,
+                    margin: EdgeInsetsDirectional.only(
+                      end: index == 2 ? 0 : 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: index < pinnedChats.length
+                          ? Palette.accent
+                          : Palette.quaternary,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 13),
+            if (pinnedChats.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 14),
+                child: Text(
+                  'گفتگوی سنجاق‌شده‌ای برای مدیریت پیدا نشد. فهرست را تازه‌سازی کنید و دوباره تلاش کنید.',
+                  style: TextStyle(color: Palette.accentText, fontSize: 13),
+                ),
+              )
+            else
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: pinnedChats.length,
+                  separatorBuilder: (_, __) =>
+                      const Divider(height: 1, color: Palette.quaternary),
+                  itemBuilder: (context, index) {
+                    final chat = pinnedChats[index];
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 20,
+                            backgroundColor: Palette.trinary,
+                            child: Text(
+                              chat.title.trim().isEmpty
+                                  ? '?'
+                                  : chat.title.trim().characters.first,
+                              style: const TextStyle(
+                                color: Palette.primaryText,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  chat.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Palette.primaryText,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  'جایگاه ${index + 1}',
+                                  style: const TextStyle(
+                                    color: Palette.accentText,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(18),
+                            onTap: _bulkActionInProgress
+                                ? null
+                                : () async {
+                                    Navigator.of(sheetContext).pop();
+                                    await _runBulkAction(
+                                      'unpin',
+                                      targetChats: <ChatModel>[chat],
+                                      clearSelectionOnSuccess: false,
+                                    );
+                                  },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: Palette.trinary,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: Palette.quaternary),
+                              ),
+                              child: const Text(
+                                'برداشتن سنجاق',
+                                style: TextStyle(
+                                  color: Palette.accent,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            const SizedBox(height: 15),
+            SizedBox(
+              width: double.infinity,
+              child: _CapsuleActionButton(
+                label: 'متوجه شدم',
+                icon: Icons.check_rounded,
+                backgroundColor: Palette.trinary,
+                foregroundColor: Palette.primaryText,
+                onTap: () => Navigator.of(sheetContext).pop(),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -440,6 +624,107 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     }
   }
 
+  List<ChatModel> _currentPinnedChatsInVisualOrder() {
+    final pinned = ref
+        .read(chatsViewModelProvider)
+        .where((chat) => chat.isPinned && !chat.isArchived)
+        .toList()
+      ..sort((a, b) {
+        if (a.pinOrder == 0 && b.pinOrder != 0) return 1;
+        if (b.pinOrder == 0 && a.pinOrder != 0) return -1;
+        return a.pinOrder.compareTo(b.pinOrder);
+      });
+
+    final override = _pinnedChatOrderOverride;
+    if (override == null) return pinned;
+    final positions = <String, int>{
+      for (var index = 0; index < override.length; index++)
+        override[index]: index,
+    };
+    pinned.sort((a, b) =>
+        (positions[a.id] ?? positions.length + a.pinOrder)
+            .compareTo(positions[b.id] ?? positions.length + b.pinOrder));
+    return pinned;
+  }
+
+  void _enterPinnedChatReorderMode() {
+    if (_isSelectionMode || _bulkActionInProgress) return;
+    if (_currentPinnedChatsInVisualOrder().length < 2) {
+      _showNotice('برای تغییر ترتیب، حداقل دو گفتگوی سنجاق‌شده لازم است.');
+      return;
+    }
+    setState(() {
+      _isReorderingPinnedChats = true;
+      _pinnedChatOrderOverride = null;
+    });
+    HapticFeedback.selectionClick();
+  }
+
+  void _exitPinnedChatReorderMode() {
+    if (!_isReorderingPinnedChats || _bulkActionInProgress) return;
+    setState(() {
+      _isReorderingPinnedChats = false;
+      _pinnedChatOrderOverride = null;
+    });
+    HapticFeedback.selectionClick();
+  }
+
+  Future<void> _handlePinnedChatsReordered(
+    int oldIndex,
+    int newIndex,
+  ) async {
+    if (!_isReorderingPinnedChats || _bulkActionInProgress) return;
+    final current = _currentPinnedChatsInVisualOrder();
+    if (oldIndex < 0 ||
+        oldIndex >= current.length ||
+        newIndex < 0 ||
+        newIndex > current.length) {
+      return;
+    }
+
+    final reordered = PinnedChatOrder.reorder(
+      current,
+      oldIndex,
+      newIndex,
+    );
+    final orderedIds = reordered
+        .map((chat) => chat.id ?? '')
+        .where((id) => id.isNotEmpty)
+        .toList(growable: false);
+    if (orderedIds.length != current.length ||
+        orderedIds.asMap().entries.every(
+          (entry) => entry.value == (current[entry.key].id ?? ''),
+        )) {
+      return;
+    }
+
+    setState(() {
+      _pinnedChatOrderOverride = orderedIds;
+      _bulkActionInProgress = true;
+    });
+    HapticFeedback.selectionClick();
+
+    try {
+      await ref
+          .read(chattingControllerProvider)
+          .reorderPinnedChats(orderedIds);
+      if (!mounted) return;
+      setState(() {
+        _pinnedChatOrderOverride = null;
+        _bulkActionInProgress = false;
+      });
+      _showNotice('ترتیب گفتگوهای سنجاق‌شده ذخیره شد.');
+    } catch (error) {
+      await ref.read(chattingControllerProvider).getUserChats(forceRefresh: true);
+      if (!mounted) return;
+      setState(() {
+        _pinnedChatOrderOverride = null;
+        _bulkActionInProgress = false;
+      });
+      _showNotice('ذخیره ترتیب گفتگوها ناموفق بود: $error', isError: true);
+    }
+  }
+
   Future<void> _filterSelectedGroup(ChatModel chat) async {
     final id = chat.id;
     if (id == null || chat.type != ChatType.group) return;
@@ -456,6 +741,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     final chats = ref.watch(chatsViewModelProvider);
     final selectedChats = _selectedChats(chats);
     final selectionMode = _isSelectionMode;
+    final pinReorderMode = _isReorderingPinnedChats;
+    final pinnedChats = _currentPinnedChatsInVisualOrder();
     final isAdmin = ref.watch(userProvider)?.isAdmin == true;
     final allSelectedPinned = selectedChats.isNotEmpty &&
         selectedChats.every((chat) => chat.isPinned);
@@ -465,9 +752,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         return PopScope<void>(
-          canPop: !selectionMode,
+          canPop: !selectionMode && !_isReorderingPinnedChats,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && selectionMode) _exitSelectionMode();
+            if (!didPop && selectionMode) {
+              _exitSelectionMode();
+            } else if (!didPop && _isReorderingPinnedChats) {
+              _exitPinnedChatReorderMode();
+            }
           },
           child: Scaffold(
             drawer: const AppDrawer(),
@@ -490,7 +781,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               slivers: [
                 SliverAppBar(
                   backgroundColor: Palette.secondary,
-                  expandedHeight: selectionMode
+                  expandedHeight: (selectionMode || pinReorderMode)
                       ? kToolbarHeight
                       : kIsWeb
                           ? 150
@@ -500,11 +791,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   floating: false,
                   snap: false,
                   pinned: true,
-                  automaticallyImplyLeading: !selectionMode,
-                  leading: selectionMode
+                  automaticallyImplyLeading: !selectionMode && !pinReorderMode,
+                  leading: selectionMode || pinReorderMode
                       ? IconButton(
-                          tooltip: 'لغو انتخاب',
-                          onPressed: _exitSelectionMode,
+                          tooltip: selectionMode ? 'لغو انتخاب' : 'پایان تغییر ترتیب',
+                          onPressed: selectionMode
+                              ? _exitSelectionMode
+                              : _exitPinnedChatReorderMode,
                           icon: const Icon(Icons.close_rounded),
                         )
                       : null,
@@ -517,11 +810,20 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                             fontWeight: FontWeight.w600,
                           ),
                         )
-                      : ColapsedStories(
-                          resolver: _scrollListener,
-                          scrollController: _scrollController,
-                        ),
-                  flexibleSpace: selectionMode
+                      : pinReorderMode
+                          ? const Text(
+                              'ترتیب گفتگوهای سنجاق‌شده',
+                              style: TextStyle(
+                                color: Palette.primaryText,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            )
+                          : ColapsedStories(
+                              resolver: _scrollListener,
+                              scrollController: _scrollController,
+                            ),
+                  flexibleSpace: (selectionMode || pinReorderMode)
                       ? null
                       : ExpandedStories(
                           resolver: _scrollListener,
@@ -596,26 +898,112 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                             ],
                           ),
                         ]
-                      : [
-                          Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: IconButton(
-                              key: ChatKeys.createChatButton,
-                              onPressed: () => context.push(CreateChatScreen.route),
-                              icon: const Icon(
-                                Icons.search_rounded,
-                                size: Sizes.iconSize,
+                      : pinReorderMode
+                          ? [
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(end: 12),
+                                child: TextButton(
+                                  onPressed: _bulkActionInProgress
+                                      ? null
+                                      : _exitPinnedChatReorderMode,
+                                  child: Text(
+                                    _bulkActionInProgress ? 'ذخیره...' : 'تمام',
+                                    style: const TextStyle(
+                                      color: Palette.accent,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
-                        ],
+                            ]
+                          : [
+                              Padding(
+                                padding: const EdgeInsets.all(10),
+                                child: IconButton(
+                                  key: ChatKeys.createChatButton,
+                                  onPressed: () => context.push(CreateChatScreen.route),
+                                  icon: const Icon(
+                                    Icons.search_rounded,
+                                    size: Sizes.iconSize,
+                                  ),
+                                ),
+                              ),
+                              PopupMenuButton<String>(
+                                tooltip: 'گزینه‌های گفتگو',
+                                onSelected: (value) {
+                                  if (value == 'reorder_pinned') {
+                                    _enterPinnedChatReorderMode();
+                                  }
+                                },
+                                itemBuilder: (context) => [
+                                  if (pinnedChats.length > 1)
+                                    const PopupMenuItem(
+                                      value: 'reorder_pinned',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.drag_handle_rounded, size: 19),
+                                          SizedBox(width: 10),
+                                          Text('تغییر ترتیب گفتگوهای سنجاق‌شده'),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
                 ),
                 const SliverToBoxAdapter(child: CallOverlay()),
+                if (pinReorderMode)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: Palette.accent.withOpacity(0.10),
+                          borderRadius: BorderRadius.circular(15),
+                          border: Border.all(
+                            color: Palette.accent.withOpacity(0.20),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.drag_indicator_rounded,
+                                color: Palette.accent, size: 19),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Text(
+                                _bulkActionInProgress
+                                    ? 'در حال ذخیره ترتیب جدید...'
+                                    : 'گفتگوها را نگه دارید و به جایگاه دلخواه بکشید.',
+                                style: const TextStyle(
+                                  color: Palette.primaryText,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                            if (_bulkActionInProgress)
+                              const SizedBox(
+                                width: 15,
+                                height: 15,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Palette.accent,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ChatsList(
                   onChatSelected: _handleChatTap,
                   onChatLongPressed: _toggleChatSelection,
                   selectedChatIds: _selectedChatIds,
                   isSelectionMode: selectionMode,
+                  isPinReorderMode: pinReorderMode,
+                  pinnedChatOrderOverride: _pinnedChatOrderOverride,
+                  onPinnedChatReorder: _handlePinnedChatsReordered,
                 ),
               ],
             ),
@@ -623,6 +1011,61 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+class _CapsuleActionButton extends StatelessWidget {
+  const _CapsuleActionButton({
+    required this.label,
+    required this.icon,
+    required this.backgroundColor,
+    required this.foregroundColor,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: onTap,
+        child: Container(
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: backgroundColor,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: backgroundColor == Palette.error
+                  ? Palette.error
+                  : Palette.quaternary,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 17, color: foregroundColor),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: TextStyle(
+                  color: foregroundColor,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
