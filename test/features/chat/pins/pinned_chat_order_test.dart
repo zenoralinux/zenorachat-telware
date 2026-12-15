@@ -3,17 +3,34 @@ import 'package:telware_cross_platform/features/chat/utils/pinned_chat_order.dar
 
 void main() {
   group('PinnedChatOrder', () {
-    test('allows dragging only a selected pinned chat during multi-select', () {
-      expect(PinnedChatOrder.canStartPinnedChatDrag(isSelectionMode: true, isSelected: true, isSaving: false), isTrue);
+    test('allows dragging pinned rows during multi-select', () {
+      expect(
+        PinnedChatOrder.canStartPinnedChatDrag(
+          isSelectionMode: true,
+          isSaving: false,
+        ),
+        isTrue,
+      );
     });
+
     test('does not start a drag outside selection mode', () {
-      expect(PinnedChatOrder.canStartPinnedChatDrag(isSelectionMode: false, isSelected: true, isSaving: false), isFalse);
+      expect(
+        PinnedChatOrder.canStartPinnedChatDrag(
+          isSelectionMode: false,
+          isSaving: false,
+        ),
+        isFalse,
+      );
     });
-    test('unselected pinned chats remain available for long-press selection', () {
-      expect(PinnedChatOrder.canStartPinnedChatDrag(isSelectionMode: true, isSelected: false, isSaving: false), isFalse);
-    });
+
     test('locks pinned drag while the new order is being saved', () {
-      expect(PinnedChatOrder.canStartPinnedChatDrag(isSelectionMode: true, isSelected: true, isSaving: true), isFalse);
+      expect(
+        PinnedChatOrder.canStartPinnedChatDrag(
+          isSelectionMode: true,
+          isSaving: true,
+        ),
+        isFalse,
+      );
     });
 
     test('reorders down using SliverReorderableList index semantics', () {
