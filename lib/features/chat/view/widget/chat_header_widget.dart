@@ -30,13 +30,13 @@ class ChatHeaderWidget extends ConsumerWidget {
           backgroundImage:
           imageBytes != null ? MemoryImage(imageBytes!) : null,
           backgroundColor:
-          imageBytes == null ? Palette.primary : null,
+          imageBytes == null ? Palette.accent : null,
           child: imageBytes == null
               ? Text(
             getInitials(title),
-            style: const TextStyle(
+            style:  TextStyle(
               fontWeight: FontWeight.w500,
-              color: Palette.primaryText,
+              color: Palette.accentText,
             ),
           )
               : null,
@@ -49,10 +49,10 @@ class ChatHeaderWidget extends ConsumerWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style:  TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: Palette.primaryText,
+                  color: Palette.accentText,
                 ),
               ),
               Text(
