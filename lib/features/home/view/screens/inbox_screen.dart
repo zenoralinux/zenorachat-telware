@@ -464,8 +464,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        return Scaffold(
-          drawer: const AppDrawer(),
+        return PopScope<void>(
+          canPop: !selectionMode,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && selectionMode) _exitSelectionMode();
+          },
+          child: Scaffold(
+            drawer: const AppDrawer(),
           floatingActionButton: kIsWeb || selectionMode
               ? const SizedBox()
               : FloatingActionButton(
@@ -614,6 +619,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 ),
               ],
             ),
+          ),
           ),
         );
       },
