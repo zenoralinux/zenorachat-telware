@@ -34,8 +34,9 @@ class PinnedChatOrder {
     return result;
   }
 
-  /// The existing move_pin_top API prepends submitted IDs in reverse order.
-  /// Reverse the desired order so the server stores the exact visual order.
-  static List<T> reverseForMoveToTop<T>(Iterable<T> orderedItems) =>
-      List<T>.of(orderedItems.toList().reversed);
+  /// The Zenora Web API persists submitted IDs in the exact input order.
+  /// Keep the visual order unchanged because the chat list sorts pin_order
+  /// ascending and the endpoint assigns increasing values in request order.
+  static List<T> apiOrderForMoveToTop<T>(Iterable<T> orderedItems) =>
+      List<T>.of(orderedItems);
 }
