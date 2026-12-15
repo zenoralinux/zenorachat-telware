@@ -15,6 +15,7 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
+import 'package:telware_cross_platform/core/view/widget/profile_avatar_widget.dart';
 import 'package:telware_cross_platform/features/auth/view/widget/confirmation_dialog.dart';
 import 'package:telware_cross_platform/features/auth/view/widget/title_element.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
@@ -22,6 +23,8 @@ import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/call_overlay_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_tile_widget.dart';
+import 'package:telware_cross_platform/features/chat/models/search_recent_entry.dart';
+import 'package:telware_cross_platform/features/chat/services/local_search_recents_store.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/home/models/home_state.dart';
 import 'package:telware_cross_platform/features/home/repository/home_remote_repository.dart';
@@ -65,11 +68,15 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
 
   Future<List<UserModel>> _usersFuture = Future.value(<UserModel>[]);
   bool _isUserContentSet = false;
+  late final LocalSearchRecentsStore? _recentStore;
+  List<SearchRecentEntry> _recentSearches = const <SearchRecentEntry>[];
 
   @override
   void initState() {
     super.initState();
     isAdmin = ref.read(userProvider)!.isAdmin;
+    _recentStore = LocalSearchRecentsStore.tryCreate();
+    _recentSearches = _recentStore?.read() ?? const <SearchRecentEntry>[];
     // Search has the same six tabs for every account role. People are shown
     // inside Chats results so selecting one can start a direct conversation.
     tabsLength = 6;
@@ -226,6 +233,185 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     );
   }
 
+  Future<void> _recordRecent(SearchRecentEntry entry) async {
+    final store = _recentStore;
+    if (store == null) return;
+
+    try {
+      final updated = await store.record(entry);
+      if (!mounted) return;
+      setState(() => _recentSearches = updated);
+    } catch (error) {
+      // Local search history is optional and must never block opening a result.
+      debugPrint('Could not save local search recent: $error');
+    }
+  }
+
+  String _recentSearchSubtitle(SearchRecentEntry entry) {
+    if (entry.kind == 'user') {
+      final username = entry.username?.trim() ?? '';
+      return username.isEmpty
+          ? 'Person'
+          : '@${username.startsWith('@') ? username.substring(1) : username}';
+    }
+
+    switch (entry.roomType) {
+      case 'channel':
+        return 'Channel';
+      case 'group':
+        return 'Group';
+      default:
+        return entry.messageId == null ? 'Chat' : 'Message';
+    }
+  }
+
+  Widget _buildRecentSearches() {
+    return SingleChildScrollView(
+      controller: _tabScrollControllers[0],
+      child: Column(
+        children: [
+          sectionName('Recent searches'),
+          ..._recentSearches.map(_buildRecentSearchRow),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRecentSearchRow(SearchRecentEntry entry) {
+    return Material(
+      color: Palette.secondary,
+      child: InkWell(
+        key: ValueKey('search-recent-${entry.storageKey}'),
+        onTap: () => _openRecentSearch(entry),
+        onLongPress: () => _confirmRemoveRecent(entry),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          child: Row(
+            children: [
+              ProfileAvatarWidget(
+                text: entry.title,
+                imagePath: entry.photo,
+                imageWidth: 48,
+                imageHeight: 48,
+                radius: 24,
+                authenticatedImage: true,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Palette.primaryText,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      _recentSearchSubtitle(entry),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Palette.accentText,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(
+                Icons.history,
+                size: 20,
+                color: Palette.accentText,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _confirmRemoveRecent(SearchRecentEntry entry) {
+    showConfirmationDialog(
+      context: context,
+      title: 'Remove from Recent Searches',
+      titleFontWeight: FontWeight.w500,
+      titleColor: Palette.primaryText,
+      titleFontSize: 17,
+      subtitle: 'Remove "${entry.title}" from your recent searches?',
+      subtitleFontWeight: FontWeight.normal,
+      subtitleFontSize: 15,
+      contentGap: 16,
+      confirmText: 'Remove',
+      confirmColor: Palette.banned,
+      cancelText: 'Cancel',
+      cancelColor: Palette.accent,
+      onConfirm: () async {
+        final store = _recentStore;
+        if (store != null) {
+          try {
+            final updated = await store.remove(entry.storageKey);
+            if (!mounted) return;
+            setState(() => _recentSearches = updated);
+          } catch (error) {
+            debugPrint('Could not remove local search recent: $error');
+          }
+        }
+        if (mounted) Navigator.of(context).pop();
+      },
+      onCancel: () => Navigator.of(context).pop(),
+    );
+  }
+
+  Future<void> _openRecentSearch(SearchRecentEntry entry) async {
+    if (entry.kind == 'user') {
+      final firstName = entry.firstName?.trim().isNotEmpty == true
+          ? entry.firstName!.trim()
+          : entry.title;
+      final user = UserModel(
+        username: entry.username ?? entry.title,
+        screenFirstName: firstName,
+        screenLastName: entry.lastName ?? '',
+        email: '',
+        photo: entry.photo,
+        status: 'offline',
+        bio: '',
+        maxFileSize: 0,
+        automaticDownloadEnable: false,
+        lastSeenPrivacy: '',
+        readReceiptsEnablePrivacy: false,
+        storiesPrivacy: '',
+        picturePrivacy: '',
+        invitePermissionsPrivacy: '',
+        phone: '',
+        id: entry.id,
+      );
+      await _createNewChat(user);
+      return;
+    }
+
+    final recentChat = ChatModel(
+      id: entry.id,
+      title: entry.title,
+      userIds: List<String>.from(entry.userIds),
+      type: ChatType.getType(entry.roomType),
+      messages: <MessageModel>[],
+      photo: entry.photo,
+    );
+    final messageId = entry.messageId?.trim() ?? '';
+    if (messageId.isNotEmpty) {
+      await _openSearchMessage(recentChat, messageId);
+    } else {
+      await _openSearchRoom(recentChat);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen<HomeState>(
@@ -362,6 +548,16 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                               ],
                             ),
                           );
+
+                      // An empty query shows the locally saved results that
+                      // the user explicitly opened before. Search terms are
+                      // never stored, and this section is only shown in Chats.
+                      if (searchController.text.trim().isEmpty) {
+                        if (index == 0 && _recentSearches.isNotEmpty) {
+                          return _buildRecentSearches();
+                        }
+                        return emptyResults();
+                      }
 
                       if (index == 1) {
                         // This tab is channel-only; group results are filtered
