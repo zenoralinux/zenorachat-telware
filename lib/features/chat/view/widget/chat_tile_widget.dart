@@ -29,10 +29,10 @@ import 'package:telware_cross_platform/features/chat/view/widget/unread_count_ba
 String _typingPreviewLabel(String rawText, {required bool isGroupChat}) {
   var namesText = rawText.trim();
   const suffixes = <String>[
-    ' are typing...', ' are typing…', ' are typing',
-    ' is typing...', ' is typing…', ' is typing',
-    ' در حال نوشتن...', ' در حال نوشتن…', ' در حال نوشتن',
-    ' درحال نوشتن...', ' درحال نوشتن…', ' درحال نوشتن',
+    'are typing...', 'are typing…', 'are typing',
+    'is typing...', 'is typing…', 'is typing',
+    'در حال نوشتن...', 'در حال نوشتن…', 'در حال نوشتن',
+    'درحال نوشتن...', 'درحال نوشتن…', 'درحال نوشتن',
   ];
   for (final suffix in suffixes) {
     if (namesText.toLowerCase().endsWith(suffix.toLowerCase())) {

@@ -604,6 +604,15 @@ void main() {
         reason: 'More than two typists preserve the web list summary.',
       );
 
+      await tester.pumpWidget(buildTypingTile('is typing...'));
+      expect(
+        tester
+            .widgetList<HighlightTextWidget>(find.byType(HighlightTextWidget))
+            .any((widget) => widget.text == 'is typing'),
+        isTrue,
+        reason: 'A private chat typing signal without a name is rendered once.',
+      );
+
       await tester.pump(const Duration(milliseconds: 220));
       expect(tester.takeException(), isNull);
     });
