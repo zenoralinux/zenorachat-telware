@@ -10,6 +10,7 @@ import 'package:telware_cross_platform/features/chat/classes/message_content.dar
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_tile_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/chat_list_typing_indicator.dart';
 
 String extractTextFromRichText(RichText richText) {
   final textSpan = richText.text as TextSpan;
@@ -442,6 +443,79 @@ void main() {
         (forwardedRichText.text as TextSpan).toPlainText(),
         contains('Forwarded from Original author'),
       );
+    });
+
+    testWidgets('renders live typing with combined mention/reply and reaction counts',
+        (WidgetTester tester) async {
+      final message = MessageModel(
+        id: '90',
+        senderId: '18',
+        messageType: MessageType.normal,
+        messageContentType: MessageContentType.text,
+        content: TextContent('Previous message'),
+        timestamp: DateTime.now(),
+        userStates: <String, MessageState>{},
+      );
+      const keyValue = 'chat-tile-typing-alerts';
+      const themeColor = Color(0xFF3390EC);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: ThemeData(
+              colorScheme: ColorScheme.fromSeed(seedColor: themeColor),
+            ),
+            home: Scaffold(
+              body: ChatTileWidget(
+                key: const ValueKey(keyValue),
+                chatModel: ChatModel(
+                  id: 'room-90',
+                  title: 'Group',
+                  messages: <MessageModel>[message],
+                  userIds: const <String>['7'],
+                  type: ChatType.group,
+                  typingText: 'Ali is typing...',
+                  unreadMessagesCount: 0,
+                  isMentioned: true,
+                  unreadMentionsCount: 2,
+                  unreadRepliesCount: 3,
+                  unreadReactionCount: 4,
+                ),
+                displayMessage: message,
+                sentByUser: false,
+                senderID: message.senderId,
+                senderNameOverride: 'Ali',
+                onChatSelected: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Ali is typing...'), findsOneWidget);
+      expect(find.byType(ChatListTypingIndicator), findsOneWidget);
+      expect(
+        tester.widget<Text>(
+          find.byKey(const ValueKey('$keyValue-chat-tile-mention-reply-count')),
+        ).data,
+        '5',
+        reason: 'Mention and Reply share the same @ counter.',
+      );
+      expect(
+        tester.widget<Text>(
+          find.byKey(const ValueKey('$keyValue-chat-tile-reaction-count')),
+        ).data,
+        '4',
+      );
+      expect(
+        find.byKey(const ValueKey('$keyValue-chat-tile-reaction-notification')),
+        findsOneWidget,
+      );
+      final typingIndicator =
+          tester.widget<ChatListTypingIndicator>(find.byType(ChatListTypingIndicator));
+      expect(typingIndicator.color, themeColor);
+      await tester.pump(const Duration(milliseconds: 220));
+      expect(tester.takeException(), isNull);
     });
   });
 }
