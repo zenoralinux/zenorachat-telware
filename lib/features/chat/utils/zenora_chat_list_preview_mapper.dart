@@ -24,6 +24,12 @@ class ZenoraChatListPreviewMapper {
         attachments.isEmpty ? <String, dynamic>{} : attachments.first;
     final audio = _map(preview['audio']);
     final attachmentAudio = _map(firstAttachment['audio']);
+    final originalAudioFileName = _first(<dynamic>[
+      firstAttachment['original_name'],
+      preview['original_name'],
+      row['last_message_original_name'],
+    ]);
+    final filenameAudio = _audioFilenameMetadata(originalAudioFileName);
     final forwardOrigin = _map(preview['forward_origin'] ?? row['forward_origin']);
     final album = _map(preview['album']);
     final body = (row['last_message_body'] ?? '').toString();
@@ -90,6 +96,52 @@ class ZenoraChatListPreviewMapper {
       firstAttachment['message_thumbnail_url'],
     ]);
     final mediaUrl = _resolve(resolvePublicUrl, rawThumbnailUrl);
+    final rawAudioTitle = _first(<dynamic>[
+      audio['title'],
+      audio['audio_title'],
+      preview['audio_title'],
+      attachmentAudio['title'],
+      attachmentAudio['audio_title'],
+      firstAttachment['audio_title'],
+    ]);
+    final rawAudioArtist = _first(<dynamic>[
+      audio['artist'],
+      audio['audio_artist'],
+      preview['audio_artist'],
+      attachmentAudio['artist'],
+      attachmentAudio['audio_artist'],
+      firstAttachment['audio_artist'],
+    ]);
+    final audioTitle = rawAudioTitle.isNotEmpty
+        ? rawAudioTitle
+        : kind == 'music'
+            ? filenameAudio['title']!
+            : '';
+    final audioArtist = rawAudioArtist.isNotEmpty
+        ? rawAudioArtist
+        : kind == 'music'
+            ? filenameAudio['artist']!
+            : '';
+    final audioAlbum = _first(<dynamic>[
+      audio['album'],
+      audio['audio_album'],
+      preview['audio_album'],
+      attachmentAudio['album'],
+      attachmentAudio['audio_album'],
+      firstAttachment['audio_album'],
+    ]);
+    final rawArtworkUrl = _first(<dynamic>[
+      audio['artwork_url'],
+      audio['artworkUrl'],
+      preview['artwork_url'],
+      preview['album_artwork_url'],
+      attachmentAudio['artwork_url'],
+      attachmentAudio['artworkUrl'],
+      firstAttachment['artwork_url'],
+      firstAttachment['album_artwork_url'],
+      rawThumbnailUrl,
+    ]);
+    final artworkUrl = _resolve(resolvePublicUrl, rawArtworkUrl);
 
     // Chat-list preview payloads intentionally omit private stored_name values.
     // Only convert a real, server-returned public URL into a protected download
@@ -154,28 +206,19 @@ class ZenoraChatListPreviewMapper {
           fileName: contentLabel,
         ),
       'audio' => AudioContent(
-          mediaUrl: _resolve(
-            resolvePublicUrl,
-            _first(<dynamic>[
-              audio['artwork_url'],
-              attachmentAudio['artwork_url'],
-              rawThumbnailUrl,
-            ]),
-          ),
+          // Music artwork is the list thumbnail. Keep the actual audio URL
+          // reserved for playback/download and never render it as an image.
+          mediaUrl: artworkUrl.isNotEmpty
+              ? artworkUrl
+              : (mediaUrl.isNotEmpty ? mediaUrl : null),
           downloadUrl: downloadUrl.isEmpty ? null : downloadUrl,
           fileName: contentLabel,
           duration: duration > 0 ? duration : null,
           isMusic: kind == 'music' || kind == 'audio',
-          title: _nullableFirst(audio['title'], attachmentAudio['title']),
-          artist: _nullableFirst(audio['artist'], attachmentAudio['artist']),
-          album: _nullableFirst(audio['album'], attachmentAudio['album']),
-          artworkUrl: _resolve(
-            resolvePublicUrl,
-            _first(<dynamic>[
-              audio['artwork_url'],
-              attachmentAudio['artwork_url'],
-            ]),
-          ),
+          title: audioTitle.isEmpty ? null : audioTitle,
+          artist: audioArtist.isEmpty ? null : audioArtist,
+          album: audioAlbum.isEmpty ? null : audioAlbum,
+          artworkUrl: artworkUrl.isEmpty ? null : artworkUrl,
           mime: mime.isEmpty ? null : mime,
           sizeBytes: sizeBytes > 0 ? sizeBytes : null,
           uploadId: uploadId > 0 ? uploadId : null,
@@ -299,6 +342,213 @@ class ZenoraChatListPreviewMapper {
       if (text.isNotEmpty && text.toLowerCase() != 'null') return text;
     }
     return '';
+  }
+
+  /// Mirrors the Web metadata fallback: filename-only metadata is used
+  /// only when the server could not provide embedded audio tags.
+  static Map<String, String> _audioFilenameMetadata(String rawName) {
+    var name = rawName.trim();
+    if (name.isEmpty) return const <String, String>{'title': 'Music', 'artist': ''};
+    name = name.replaceAll('\\\\', '/').split('/').last;
+    name = name.replaceFirst(RegExp(r'[?#].*    final value = _first(<dynamic>[first, second]);
+    return value.isEmpty ? null : value;
+  }
+
+  static int _int(dynamic value) {
+    if (value is num) return value.toInt();
+    return int.tryParse((value ?? '').toString().trim()) ?? 0;
+  }
+
+  static int _durationSeconds(dynamic value) {
+    if (value is num) return value.floor();
+    return double.tryParse((value ?? '').toString().trim())?.floor() ?? 0;
+  }
+
+  static bool _bool(dynamic value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    final normalized = (value ?? '').toString().trim().toLowerCase();
+    return normalized == '1' ||
+        normalized == 'true' ||
+        normalized == 'yes';
+  }
+
+  static DateTime? _date(dynamic value) {
+    if (value == null || value.toString().trim().isEmpty) return null;
+    if (value is num) {
+      return DateTime.fromMillisecondsSinceEpoch(value.toInt() * 1000);
+    }
+    return DateTime.tryParse(value.toString());
+  }
+
+  static String _resolve(
+    String Function(dynamic) resolver,
+    dynamic value,
+  ) {
+    final raw = (value ?? '').toString().trim();
+    if (raw.isEmpty) return '';
+    return resolver(raw);
+  }
+
+  static String _cleanLegacyMediaBody(String body, String kind) {
+    final value = body.trim();
+    if (kind == 'gif' || kind == 'sticker') {
+      final marker = kind == 'gif' ? ':gif:' : ':sticker:';
+      if (value.startsWith(marker)) return '';
+    }
+    return value;
+  }
+
+  static Map<String, dynamic> _mapAlbumItem(
+    Map<String, dynamic> item, {
+    required String Function(dynamic) resolvePublicUrl,
+  }) {
+    final rawThumbnail = _first(<dynamic>[
+      item['chat_list_thumbnail_url'],
+      item['chat_thumbnail_url'],
+      item['thumbnail_url'],
+      item['preview_url'],
+      item['message_thumbnail_url'],
+    ]);
+    final rawPreview = _first(<dynamic>[
+      item['preview_url'],
+      item['message_thumbnail_url'],
+    ]);
+    final kind = normalizeZenoraMediaItemKind(<String, dynamic>{
+      'media_kind': item['kind'] ?? item['media_kind'],
+      'mime': item['mime'],
+    });
+    final audio = _map(item['audio']);
+    return <String, dynamic>{
+      'upload_id': _int(item['upload_id']),
+      'kind': kind,
+      'mime': _first(<dynamic>[item['mime']]),
+      'size_bytes': _int(item['size_bytes']),
+      'duration': _durationSeconds(item['duration']),
+      'width': _int(item['width']),
+      'height': _int(item['height']),
+      'thumbnail_url': _resolve(resolvePublicUrl, rawThumbnail),
+      'chat_list_thumbnail_url': _resolve(resolvePublicUrl, rawThumbnail),
+      'preview_url': _resolve(resolvePublicUrl, rawPreview),
+      'original_name': _first(<dynamic>[item['original_name']]),
+      'audio': <String, dynamic>{
+        'title': _first(<dynamic>[audio['title']]),
+        'artist': _first(<dynamic>[audio['artist']]),
+        'album': _first(<dynamic>[audio['album']]),
+        'artwork_url': _resolve(resolvePublicUrl, audio['artwork_url']),
+      },
+    };
+  }
+}
+), '');
+    final extension = name.lastIndexOf('.');
+    if (extension > 0) name = name.substring(0, extension);
+    name = name
+        .replaceAll(RegExp(r'[_\\.]'), ' ')
+        .replaceAll(RegExp(r'\\s+'), ' ')
+        .trim();
+    name = name.replaceAll(RegExp(r'^[–—\\s]+|[–—\\s]+    final value = _first(<dynamic>[first, second]);
+    return value.isEmpty ? null : value;
+  }
+
+  static int _int(dynamic value) {
+    if (value is num) return value.toInt();
+    return int.tryParse((value ?? '').toString().trim()) ?? 0;
+  }
+
+  static int _durationSeconds(dynamic value) {
+    if (value is num) return value.floor();
+    return double.tryParse((value ?? '').toString().trim())?.floor() ?? 0;
+  }
+
+  static bool _bool(dynamic value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    final normalized = (value ?? '').toString().trim().toLowerCase();
+    return normalized == '1' ||
+        normalized == 'true' ||
+        normalized == 'yes';
+  }
+
+  static DateTime? _date(dynamic value) {
+    if (value == null || value.toString().trim().isEmpty) return null;
+    if (value is num) {
+      return DateTime.fromMillisecondsSinceEpoch(value.toInt() * 1000);
+    }
+    return DateTime.tryParse(value.toString());
+  }
+
+  static String _resolve(
+    String Function(dynamic) resolver,
+    dynamic value,
+  ) {
+    final raw = (value ?? '').toString().trim();
+    if (raw.isEmpty) return '';
+    return resolver(raw);
+  }
+
+  static String _cleanLegacyMediaBody(String body, String kind) {
+    final value = body.trim();
+    if (kind == 'gif' || kind == 'sticker') {
+      final marker = kind == 'gif' ? ':gif:' : ':sticker:';
+      if (value.startsWith(marker)) return '';
+    }
+    return value;
+  }
+
+  static Map<String, dynamic> _mapAlbumItem(
+    Map<String, dynamic> item, {
+    required String Function(dynamic) resolvePublicUrl,
+  }) {
+    final rawThumbnail = _first(<dynamic>[
+      item['chat_list_thumbnail_url'],
+      item['chat_thumbnail_url'],
+      item['thumbnail_url'],
+      item['preview_url'],
+      item['message_thumbnail_url'],
+    ]);
+    final rawPreview = _first(<dynamic>[
+      item['preview_url'],
+      item['message_thumbnail_url'],
+    ]);
+    final kind = normalizeZenoraMediaItemKind(<String, dynamic>{
+      'media_kind': item['kind'] ?? item['media_kind'],
+      'mime': item['mime'],
+    });
+    final audio = _map(item['audio']);
+    return <String, dynamic>{
+      'upload_id': _int(item['upload_id']),
+      'kind': kind,
+      'mime': _first(<dynamic>[item['mime']]),
+      'size_bytes': _int(item['size_bytes']),
+      'duration': _durationSeconds(item['duration']),
+      'width': _int(item['width']),
+      'height': _int(item['height']),
+      'thumbnail_url': _resolve(resolvePublicUrl, rawThumbnail),
+      'chat_list_thumbnail_url': _resolve(resolvePublicUrl, rawThumbnail),
+      'preview_url': _resolve(resolvePublicUrl, rawPreview),
+      'original_name': _first(<dynamic>[item['original_name']]),
+      'audio': <String, dynamic>{
+        'title': _first(<dynamic>[audio['title']]),
+        'artist': _first(<dynamic>[audio['artist']]),
+        'album': _first(<dynamic>[audio['album']]),
+        'artwork_url': _resolve(resolvePublicUrl, audio['artwork_url']),
+      },
+    };
+  }
+}
+), '');
+    var artist = '';
+    var title = name;
+    final separator = name.indexOf(' - ');
+    if (separator > 0 && separator < name.length - 3) {
+      artist = name.substring(0, separator).trim();
+      title = name.substring(separator + 3).trim();
+    }
+    return <String, String>{
+      'title': title.isEmpty ? 'Music' : title,
+      'artist': artist,
+    };
   }
 
   static String? _nullableFirst(dynamic first, dynamic second) {
