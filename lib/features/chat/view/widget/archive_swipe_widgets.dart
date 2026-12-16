@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lottie/lottie.dart';
 import 'package:flutter/services.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 
@@ -153,7 +154,9 @@ class _ChatArchiveSwipeActionState extends State<ChatArchiveSwipeAction> {
   }
 }
 
-/// Telegram-style archive avatar. The 56dp diameter matches chat-row avatars.
+/// Uses Telegram's own archive-avatar Lottie at 36dp inside the same 56dp
+/// circle used by every chat row. The Lottie artwork is tinted with the active
+/// Zenora accent color, while its background follows the active palette.
 class ArchiveFolderAvatar extends StatelessWidget {
   const ArchiveFolderAvatar({super.key});
 
@@ -169,91 +172,25 @@ class ArchiveFolderAvatar extends StatelessWidget {
           color: Palette.accent.withOpacity(.16),
           shape: BoxShape.circle,
         ),
-        child: CustomPaint(
-          size: const Size.square(diameter),
-          painter: _ArchiveAvatarPainter(Palette.accent),
+        child: Center(
+          child: ColorFiltered(
+            colorFilter: ColorFilter.mode(
+              Palette.accent,
+              BlendMode.srcIn,
+            ),
+            child: Lottie.asset(
+              'assets/json/chats_archiveavatar.json',
+              width: 36,
+              height: 36,
+              fit: BoxFit.contain,
+              repeat: false,
+              animate: true,
+            ),
+          ),
         ),
       ),
     );
   }
-}
-
-class _ArchiveAvatarPainter extends CustomPainter {
-  const _ArchiveAvatarPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final scale = size.width / ArchiveFolderAvatar.diameter;
-    final center = Offset(size.width / 2, size.height / 2);
-    final stroke = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2 * scale
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    // Archive tray and its lid.
-    final tray = RRect.fromRectAndRadius(
-      Rect.fromLTWH(
-        center.dx - 12 * scale,
-        center.dy - 2 * scale,
-        24 * scale,
-        15 * scale,
-      ),
-      Radius.circular(3 * scale),
-    );
-    canvas.drawRRect(tray, stroke);
-    canvas.drawLine(
-      Offset(center.dx - 12 * scale, center.dy + 2 * scale),
-      Offset(center.dx + 12 * scale, center.dy + 2 * scale),
-      stroke,
-    );
-    canvas.drawLine(
-      Offset(center.dx - 4 * scale, center.dy + 2 * scale),
-      Offset(center.dx + 4 * scale, center.dy + 2 * scale),
-      stroke,
-    );
-
-    // The opposing arrows are the distinctive archive-folder mark used by
-    // Telegram, rather than a generic Material archive glyph.
-    canvas.drawLine(
-      Offset(center.dx - 7 * scale, center.dy - 13 * scale),
-      Offset(center.dx - 7 * scale, center.dy - 6 * scale),
-      stroke,
-    );
-    canvas.drawLine(
-      Offset(center.dx - 10 * scale, center.dy - 9 * scale),
-      Offset(center.dx - 7 * scale, center.dy - 6 * scale),
-      stroke,
-    );
-    canvas.drawLine(
-      Offset(center.dx - 4 * scale, center.dy - 9 * scale),
-      Offset(center.dx - 7 * scale, center.dy - 6 * scale),
-      stroke,
-    );
-
-    canvas.drawLine(
-      Offset(center.dx + 7 * scale, center.dy - 6 * scale),
-      Offset(center.dx + 7 * scale, center.dy - 13 * scale),
-      stroke,
-    );
-    canvas.drawLine(
-      Offset(center.dx + 4 * scale, center.dy - 10 * scale),
-      Offset(center.dx + 7 * scale, center.dy - 13 * scale),
-      stroke,
-    );
-    canvas.drawLine(
-      Offset(center.dx + 10 * scale, center.dy - 10 * scale),
-      Offset(center.dx + 7 * scale, center.dy - 13 * scale),
-      stroke,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _ArchiveAvatarPainter oldDelegate) =>
-      oldDelegate.color != color;
 }
 
 /// The Archive folder itself can be swiped away without changing server state.
