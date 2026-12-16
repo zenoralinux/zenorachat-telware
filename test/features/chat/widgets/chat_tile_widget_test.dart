@@ -348,5 +348,100 @@ void main() {
           findsNothing,
           reason: 'Expected message status not to render if not sent by user.');
     });
+
+    testWidgets('renders Telegram-style voice, music, video-note and forward labels',
+        (WidgetTester tester) async {
+      final messages = <MessageModel>[
+        MessageModel(
+          id: 'voice',
+          senderId: '7',
+          messageType: MessageType.normal,
+          messageContentType: MessageContentType.audio,
+          content: AudioContent(isMusic: false, fileName: 'voice_123.ogg'),
+          timestamp: DateTime.now(),
+          userStates: {},
+        ),
+        MessageModel(
+          id: 'music',
+          senderId: '7',
+          messageType: MessageType.normal,
+          messageContentType: MessageContentType.audio,
+          content: AudioContent(
+            isMusic: true,
+            title: 'Night Drive',
+            artist: 'Zenora Artist',
+            fileName: 'track.mp3',
+          ),
+          timestamp: DateTime.now(),
+          userStates: {},
+        ),
+        MessageModel(
+          id: 'video-note',
+          senderId: '7',
+          messageType: MessageType.normal,
+          messageContentType: MessageContentType.video,
+          content: VideoContent(isVideoNote: true, fileName: 'round-video.mp4'),
+          timestamp: DateTime.now(),
+          userStates: {},
+        ),
+        MessageModel(
+          id: 'forward',
+          senderId: '7',
+          messageType: MessageType.forward,
+          messageContentType: MessageContentType.text,
+          content: TextContent('Forwarded text'),
+          timestamp: DateTime.now(),
+          userStates: {},
+          isForward: true,
+          forwardedFromName: 'Original author',
+        ),
+      ];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: ListView(
+                children: messages.asMap().entries.map((entry) {
+                  final index = entry.key;
+                  final message = entry.value;
+                  return ChatTileWidget(
+                    key: ValueKey('${ChatKeys.chatTilePrefix.value}$index'),
+                    chatModel: ChatModel(
+                      id: 'room-$index',
+                      title: 'Chat $index',
+                      messages: <MessageModel>[message],
+                      userIds: const <String>['7'],
+                      type: ChatType.private,
+                    ),
+                    displayMessage: message,
+                    sentByUser: false,
+                    senderID: message.senderId,
+                    senderNameOverride: 'Sender',
+                    onChatSelected: (_) {},
+                  );
+                }).toList(),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final labels = tester
+          .widgetList<HighlightTextWidget>(find.byType(HighlightTextWidget))
+          .map((widget) => widget.text)
+          .toList();
+      expect(labels, contains('Voice message'));
+      expect(labels, contains('🎧 Night Drive — Zenora Artist'));
+      expect(labels, contains('Video message'));
+
+      final forwardedRichText = tester.widget<RichText>(find.byKey(ValueKey(
+        '${ChatKeys.chatTilePrefix.value}3${ChatKeys.chatTileDisplayTextPostfix.value}',
+      )));
+      expect(
+        (forwardedRichText.text as TextSpan).toPlainText(),
+        contains('Forwarded from Original author'),
+      );
+    });
   });
 }
