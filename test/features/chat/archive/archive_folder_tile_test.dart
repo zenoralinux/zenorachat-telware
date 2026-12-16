@@ -1,3 +1,4 @@
+// Flutter 3.29-compatible archive row regression coverage.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/archive_swipe_widgets.dart';
