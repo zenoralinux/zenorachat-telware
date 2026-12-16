@@ -464,7 +464,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     );
   }
 
-  void _startGroupReadStatePolling(String roomId) {
+  void _startChatMessagePolling(String roomId) {
     _messageSyncTimer?.cancel();
     _messageSyncTimer = Timer.periodic(const Duration(seconds: 3), (_) {
       if (!mounted) return;
