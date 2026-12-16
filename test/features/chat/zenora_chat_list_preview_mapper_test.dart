@@ -5,9 +5,10 @@ import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_chat_list_preview_mapper.dart';
 
 void main() {
-  String resolve(dynamic value) => 'https://zenora.test/\${value.toString()}';
+  String resolve(dynamic value) => 'https://zenora.test/' + value.toString();
   String protectedDownload(dynamic value) =>
-      'https://zenora.test/api/media_download.php?path=\${Uri.encodeComponent(value.toString())}';
+      'https://zenora.test/api/media_download.php?path=' +
+      Uri.encodeComponent(value.toString());
 
   MessageModel? map(Map<String, dynamic> row) =>
       ZenoraChatListPreviewMapper.mapLastMessage(
