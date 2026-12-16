@@ -1322,7 +1322,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   ),
               ],
             ),
-          )
+          ),
           ),
         );
       },
