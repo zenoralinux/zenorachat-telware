@@ -153,13 +153,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen> with TickerProviderSt
         _archivePageController.value < .99) {
       return;
     }
-    _archivePageController.stop(canceled: false);
     final width = MediaQuery.sizeOf(context).width;
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     final x = event.localPosition.dx;
     final isLeadingEdge = isRtl ? x >= width - 28 : x <= 28;
     if (!isLeadingEdge) return;
 
+    _archivePageController.stop(canceled: false);
     _archiveBackPointerId = event.pointer;
     _archiveBackStartPosition = event.localPosition;
     _archiveBackLastPosition = event.localPosition;
@@ -1204,7 +1204,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> with TickerProviderSt
                           ),
                         ],
                 ),
-                const SliverToBoxAdapter(child: CallOverlay()),
+                SliverToBoxAdapter(
+                  child: archivedView
+                      ? const SizedBox.shrink()
+                      : const CallOverlay(),
+                ),
                 ChatsList(
                   onChatSelected: _handleChatTap,
                   onChatLongPressed: _toggleChatSelection,
