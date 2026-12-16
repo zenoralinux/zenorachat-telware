@@ -80,9 +80,7 @@ class ChatsList extends ConsumerWidget {
 
     final slivers = <Widget>[];
 
-    if (!isArchivedView &&
-        !archiveFolderHidden &&
-        archivedChats.isNotEmpty) {
+    if (!isArchivedView && archivedChats.isNotEmpty) {
       final unreadCount = archivedChats.fold<int>(
         0,
         (total, chat) => total + chat.unreadMessagesCount,
@@ -92,6 +90,7 @@ class ChatsList extends ConsumerWidget {
           child: ArchiveFolderTile(
             chatCount: archivedChats.length,
             unreadCount: unreadCount,
+            isHidden: archiveFolderHidden,
             onTap: onArchiveFolderTap ?? () {},
             onHide: onHideArchiveFolder ?? () {},
           ),
