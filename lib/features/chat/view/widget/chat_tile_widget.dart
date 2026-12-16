@@ -22,6 +22,7 @@ import 'package:telware_cross_platform/features/chat/view_model/chatting_control
 import 'package:telware_cross_platform/features/user/view/widget/avatar_generator.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/saved_messages_avatar.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_list_media_preview.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/chat_list_typing_indicator.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/unread_count_badge.dart';
 
 class ChatTileWidget extends ConsumerStatefulWidget {
@@ -204,7 +205,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
             if (title.isNotEmpty) title,
             if (artist.isNotEmpty) artist,
           ];
-          return metadata.isEmpty ? '🎧 Music' : '🎧 ${metadata.join(' — ')}';
+          return metadata.isEmpty ? 'Music' : metadata.join(' — ');
         }
         return 'Voice message';
       case MessageContentType.file:
@@ -238,6 +239,30 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
   Widget? _buildMediaPreview() {
     final content = displayMessage.content;
     if (content == null || !displayMessage.isAppropriate) return null;
+
+    if (content is AudioContent && content.isMusic == true) {
+      final artwork = (content.artworkUrl ?? content.mediaUrl ?? '').trim();
+      if (artwork.isNotEmpty) {
+        return ChatListMediaPreview(
+          imageUrls: <String>[artwork],
+          size: 18,
+        );
+      }
+      return Container(
+        width: 18,
+        height: 18,
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.primary.withOpacity(0.12),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        alignment: Alignment.center,
+        child: Icon(
+          Icons.music_note_rounded,
+          size: 13,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+      );
+    }
 
     if (content is ImageContent) {
       final items = content.mediaItems ?? const <Map<String, dynamic>>[];
@@ -289,11 +314,16 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
     bool isMuted,
     MessageContentType displayMessageContentType,
   ) {
-    final mediaPreview = hasDraft ? null : _buildMediaPreview();
-    final forwardedFromName = displayMessage.isForward
+    final typingText = chatModel.typingText?.trim() ?? '';
+    // A local draft remains primary; otherwise live typing temporarily
+    // replaces the stale last-message preview, as in Telegram.
+    final isTyping = typingText.isNotEmpty && !hasDraft;
+    final mediaPreview =
+        (hasDraft || isTyping) ? null : _buildMediaPreview();
+    final forwardedFromName = !isTyping && displayMessage.isForward
         ? (displayMessage.forwardedFromName?.trim() ?? '')
         : '';
-    final forwardLabel = displayMessage.isForward
+    final forwardLabel = !isTyping && displayMessage.isForward
         ? (forwardedFromName.isEmpty
             ? 'Forwarded message'
             : 'Forwarded from $forwardedFromName')
@@ -312,7 +342,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
               ),
               children: [
                 TextSpan(
-                  text: hasDraft
+                  text: isTyping ? '' : hasDraft
                       ? "Draft: "
                       : !isGroupChat || ref.read(userProvider)?.isAdmin == true
                           ? ""
@@ -347,14 +377,17 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                 WidgetSpan(
                   alignment: PlaceholderAlignment.middle,
                   child: HighlightTextWidget(
-                    text: _getDisplayText(displayMessageContentType),
+                    text: isTyping ? typingText : _getDisplayText(displayMessageContentType),
                     normalStyle: TextStyle(
-                      color: hasDraft ||
-                              displayMessageContentType ==
-                                  MessageContentType.text ||
-                              widget.highlights.isNotEmpty
-                          ? Palette.accentText
-                          : Palette.accent,
+                      color: isTyping
+                          ? Theme.of(context).colorScheme.primary
+                          : hasDraft ||
+                                  displayMessageContentType ==
+                                      MessageContentType.text ||
+                                  widget.highlights.isNotEmpty
+                              ? Palette.accentText
+                              : Palette.accent,
+                      fontWeight: isTyping ? FontWeight.w500 : null,
                       fontStyle: FontStyle.normal,
                     ),
                     highlightStyle: const TextStyle(
@@ -366,32 +399,93 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                     maxLines: 1,
                   ),
                 ),
+                if (isTyping)
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 5),
+                      child: ChatListTypingIndicator(
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ),
               ],
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        if (unreadCount > 0) ...[
-          if (isMentioned)
-            Padding(
-              padding: const EdgeInsets.only(left: 8.0),
-              child: Icon(
-                key: ValueKey(
-                    "$keyValue${ChatKeys.chatTileMentionPostfix.value}"),
-                Icons.alternate_email_rounded,
-                size: 18,
-                color: Palette.primary,
-              ),
+        if (isMentioned || chatModel.unreadMentionsCount > 0 ||
+            chatModel.unreadRepliesCount > 0)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 7),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  key: ValueKey(
+                    "$keyValue${ChatKeys.chatTileMentionPostfix.value}",
+                  ),
+                  Icons.alternate_email_rounded,
+                  size: 17,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                if (chatModel.unreadMentionsCount +
+                        chatModel.unreadRepliesCount >
+                    0) ...[
+                  const SizedBox(width: 2),
+                  Text(
+                    (chatModel.unreadMentionsCount +
+                                chatModel.unreadRepliesCount >
+                            99)
+                        ? '99+'
+                        : (chatModel.unreadMentionsCount +
+                                chatModel.unreadRepliesCount)
+                            .toString(),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Palette.accentText,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ],
             ),
+          ),
+        if (chatModel.unreadReactionCount > 0)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 7),
+            child: Row(
+              key: ValueKey("$keyValue-chat-tile-reaction-notification"),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.favorite_rounded,
+                  size: 15,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 2),
+                Text(
+                  chatModel.unreadReactionCount > 99
+                      ? '99+'
+                      : chatModel.unreadReactionCount.toString(),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Palette.accentText,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (unreadCount > 0)
           UnreadCountBadge(
             count: unreadCount,
             isMuted: isMuted,
             textKey: ValueKey(
               "$keyValue${ChatKeys.chatTileDisplayUnreadCountPostfix.value}",
             ),
-          ),
-        ]
+          )
       ],
     );
   }
