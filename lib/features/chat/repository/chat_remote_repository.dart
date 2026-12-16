@@ -14,6 +14,7 @@ import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/services/encryption_service.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_kind.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_chat_list_preview_mapper.dart';
 
 class ChatRemoteRepository {
   final Dio _dio;
@@ -223,6 +224,8 @@ class ChatRemoteRepository {
               : (row['draft'] ?? '').toString(),
           isMentioned: _asInt(row['unread_mentions']) > 0 ||
               _asInt(row['unread_replies']) > 0,
+          unreadMentionsCount: _asInt(row['unread_mentions']),
+          unreadRepliesCount: _asInt(row['unread_replies']),
           messages: lastMessage == null ? <MessageModel>[] : <MessageModel>[lastMessage],
           muteUntil: muteUntilSeconds > 0
               ? DateTime.fromMillisecondsSinceEpoch(muteUntilSeconds * 1000)
@@ -456,123 +459,11 @@ class ChatRemoteRepository {
     String currentUserId,
     ZenoraApiClient client,
   ) {
-    final messageId = _asInt(row['last_message_id']);
-    if (messageId <= 0) return null;
-
-    final rawSenderId = (row['last_message_sender_user_id'] ?? '').toString();
-    final senderId = rawSenderId.isEmpty || rawSenderId == '0'
-        ? currentUserId
-        : rawSenderId;
-    final peerId = (row['other_user_id'] ?? '').toString();
-    final otherLastReadId = _asInt(row['other_last_read_id']);
-    final userStates = <String, MessageState>{};
-    if (peerId.isNotEmpty && peerId != '0' && senderId == currentUserId) {
-      userStates[peerId] = otherLastReadId >= messageId
-          ? MessageState.read
-          : MessageState.sent;
-    }
-    final body = (row['last_message_body'] ?? '').toString();
-    final kind = (row['last_message_media_kind'] ?? 'text').toString().toLowerCase();
-    final preview = _asMap(row['last_message_preview']);
-    final rawMediaUrl = _firstNonEmpty(<dynamic>[
-      preview['chat_list_thumbnail_url'],
-      preview['chat_thumbnail_url'],
-      preview['preview_url'],
-      preview['thumbnail_url'],
-      preview['url'],
-      preview['media_url'],
-    ]);
-    final mediaUrl = client.resolvePublicUrl(rawMediaUrl);
-
-    String contentType;
-    switch (kind) {
-      case 'photo':
-      case 'image':
-        contentType = 'image';
-        break;
-      case 'gif':
-        contentType = 'GIF';
-        break;
-      case 'sticker':
-        contentType = 'sticker';
-        break;
-      case 'voice':
-      case 'music':
-      case 'audio':
-        contentType = 'audio';
-        break;
-      case 'video':
-      case 'video_note':
-        contentType = 'video';
-        break;
-      case 'document':
-      case 'file':
-        contentType = 'file';
-        break;
-      default:
-        contentType = 'text';
-    }
-
-    final displayBody = body.isNotEmpty
-        ? body
-        : switch (contentType) {
-            'image' => 'Photo',
-            'GIF' => 'GIF',
-            'sticker' => 'Sticker',
-            'audio' => kind == 'music' ? 'Music' : 'Voice message',
-            'video' => 'Video',
-            'file' => 'File',
-            _ => '',
-          };
-
-    final MessageContent content = switch (contentType) {
-      'image' => ImageContent(
-          mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
-          fileName: displayBody,
-          caption: displayBody,
-        ),
-      'GIF' => GIFContent(
-          mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
-          fileName: displayBody,
-        ),
-      'sticker' => StickerContent(
-          mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
-          fileName: displayBody,
-        ),
-      'audio' => AudioContent(
-          mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
-          downloadUrl: client.mediaDownloadUrl(row['stored_name']),
-          fileName: displayBody,
-          duration: _asInt(row['media_duration'] ?? row['upload_media_duration']),
-          isMusic: kind == 'music',
-        ),
-      'video' => VideoContent(
-          mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
-          fileName: displayBody,
-        ),
-      'file' => DocumentContent(
-          mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
-          fileName: displayBody,
-        ),
-      _ => TextContent(displayBody),
-    };
-
-    return MessageModel(
-      id: messageId.toString(),
-      senderId: senderId,
-      messageType: MessageType.normal,
-      messageContentType: MessageContentType.getType(contentType),
-      content: content,
-      timestamp: _asDate(row['last_message_time']) ?? DateTime.now(),
-      userStates: userStates,
-      isPinned: _asBool(row['last_message_is_pinned']),
-      parentMessage: null,
-      isForward: false,
-      isAnnouncement: false,
-      isEdited: false,
-      readByCount: _asInt(row['last_message_read_by_count']),
-      isReadBySomeone: _asBool(row['last_message_is_read_by_someone']),
-      viewCount: _asInt(row['last_message_view_count'] ?? row['view_count']),
+    return ZenoraChatListPreviewMapper.mapLastMessage(
+      row,
+      currentUserId: currentUserId,
+      resolvePublicUrl: client.resolvePublicUrl,
+      mediaDownloadUrlFromPublicUrl: client.mediaDownloadUrlFromPublicUrl,
     );
   }
 

@@ -88,6 +88,7 @@ on:
       - fix/zenora-telware-archive-telegram-parity-20261216
       - fix/zenora-telware-archive-unread-badge-20261216
       - fix/zenora-telware-telegram-archive-pull-gesture-20261216
+      - fix/zenora-telware-chat-list-preview-notification-contract-20261216
   workflow_dispatch:
 
 permissions:

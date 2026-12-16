@@ -1,0 +1,160 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:telware_cross_platform/core/models/message_model.dart';
+import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
+import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_chat_list_preview_mapper.dart';
+
+void main() {
+  String resolve(dynamic value) => 'https://zenora.test/\${value.toString()}';
+  String protectedDownload(dynamic value) =>
+      'https://zenora.test/api/media_download.php?path=\${Uri.encodeComponent(value.toString())}';
+
+  MessageModel? map(Map<String, dynamic> row) =>
+      ZenoraChatListPreviewMapper.mapLastMessage(
+        row,
+        currentUserId: '7',
+        resolvePublicUrl: resolve,
+        mediaDownloadUrlFromPublicUrl: protectedDownload,
+      );
+
+  group('Zenora chat-list preview mapping', () {
+    test('keeps forward metadata and forwarded content', () {
+      final message = map({
+        'last_message_id': 44,
+        'last_message_sender_user_id': 7,
+        'last_message_body': 'forward source body',
+        'last_message_time': '2026-12-16T10:00:00Z',
+        'last_message_preview': {
+          'kind': 'photo',
+          'is_forwarded': true,
+          'forwarded_from_message_id': 12,
+          'forward_origin': {'type': 'user', 'name': 'Original sender'},
+          'forward_content': 'Forwarded caption',
+          'chat_list_thumbnail_url': '/uploads/photo-thumb.jpg',
+        },
+      });
+
+      expect(message, isNotNull);
+      expect(message!.messageType, MessageType.forward);
+      expect(message.isForward, isTrue);
+      expect(message.content, isA<ImageContent>());
+      expect((message.content! as ImageContent).caption, 'Forwarded caption');
+      expect((message.content! as ImageContent).mediaUrl,
+          'https://zenora.test//uploads/photo-thumb.jpg');
+    });
+
+    test('maps nested music metadata and decimal duration', () {
+      final message = map({
+        'last_message_id': 45,
+        'last_message_sender_user_id': 7,
+        'last_message_body': '',
+        'last_message_media_kind': 'music',
+        'last_message_time': '2026-12-16T10:01:00Z',
+        'last_message_preview': {
+          'kind': 'music',
+          'duration': 12.75,
+          'audio': {
+            'title': 'Night Drive',
+            'artist': 'Zenora Artist',
+            'album': 'Signals',
+            'artwork_url': '/uploads/art.jpg',
+          },
+          'attachments': [
+            {
+              'upload_id': 91,
+              'kind': 'music',
+              'mime': 'audio/mpeg',
+              'size_bytes': 12345,
+              'duration': 12.75,
+              'audio': {'title': 'Night Drive', 'artist': 'Zenora Artist'},
+              'preview_url': '/uploads/audio-preview.jpg',
+            },
+          ],
+        },
+      });
+
+      expect(message, isNotNull);
+      final audio = message!.content! as AudioContent;
+      expect(message.messageContentType, MessageContentType.audio);
+      expect(audio.isMusic, isTrue);
+      expect(audio.title, 'Night Drive');
+      expect(audio.artist, 'Zenora Artist');
+      expect(audio.album, 'Signals');
+      expect(audio.duration, 12);
+      expect(audio.uploadId, 91);
+      expect(audio.downloadUrl, isNull);
+      expect(audio.artworkUrl, 'https://zenora.test//uploads/art.jpg');
+    });
+
+    test('preserves bounded album attachment metadata', () {
+      final message = map({
+        'last_message_id': 46,
+        'last_message_sender_user_id': 18,
+        'last_message_body': 'Holiday',
+        'last_message_time': '2026-12-16T10:02:00Z',
+        'last_message_preview': {
+          'kind': 'album',
+          'caption': 'Holiday',
+          'attachment_count': 5,
+          'attachments': [
+            {'upload_id': 1, 'kind': 'photo', 'mime': 'image/jpeg', 'chat_list_thumbnail_url': '/uploads/1.jpg'},
+            {'upload_id': 2, 'kind': 'video', 'mime': 'video/mp4', 'chat_list_thumbnail_url': '/uploads/2.jpg'},
+            {'upload_id': 3, 'kind': 'photo', 'mime': 'image/jpeg', 'chat_list_thumbnail_url': '/uploads/3.jpg'},
+          ],
+        },
+      });
+
+      expect(message, isNotNull);
+      final image = message!.content! as ImageContent;
+      expect(message.messageContentType, MessageContentType.image);
+      expect(image.mediaItems, hasLength(3));
+      expect(image.mediaItems![1]['kind'], 'video');
+      expect(image.mediaItems![2]['upload_id'], 3);
+    });
+
+    test('maps optional edited, reply and announcement fields when present', () {
+      final message = map({
+        'last_message_id': 47,
+        'last_message_sender_user_id': 18,
+        'last_message_body': 'Announcement',
+        'last_message_time': '2026-12-16T10:03:00Z',
+        'reply_to_id': 8,
+        'edited_at': '2026-12-16T10:02:00Z',
+        'is_announcement': 1,
+        'last_message_preview': {'kind': 'text'},
+      });
+
+      expect(message, isNotNull);
+      expect(message!.parentMessage, '8');
+      expect(message.isEdited, isTrue);
+      expect(message.isAnnouncement, isTrue);
+      expect(message.messageType, MessageType.announcement);
+    });
+
+    test('keeps DM read receipts scoped to its peer only', () {
+      final dm = map({
+        'last_message_id': 48,
+        'last_message_sender_user_id': 7,
+        'last_message_body': 'Sent',
+        'other_user_id': 9,
+        'other_last_read_id': 48,
+        'last_message_time': '2026-12-16T10:04:00Z',
+      });
+      final group = map({
+        'last_message_id': 49,
+        'last_message_sender_user_id': 7,
+        'last_message_body': 'Group sent',
+        'other_user_id': 9,
+        'other_last_read_id': 49,
+        'last_message_time': '2026-12-16T10:05:00Z',
+      });
+
+      expect(dm!.userStates['9'], MessageState.read);
+      expect(group!.userStates, isEmpty);
+    });
+
+    test('returns null for rooms without a last message', () {
+      expect(map({'last_message_id': 0}), isNull);
+    });
+  });
+}

@@ -104,6 +104,10 @@ class ChatModel {
   @HiveField(43)
   final bool isOwner;
 
+  /// Transient chat-list counters from rooms.php; deliberately not Hive fields.
+  final int unreadMentionsCount;
+  final int unreadRepliesCount;
+
 
 
   ChatModel({
@@ -151,6 +155,8 @@ class ChatModel {
     this.lastSeenUnix = 0,
     this.isSavedMessages = false,
     this.isOwner = false,
+    this.unreadMentionsCount = 0,
+    this.unreadRepliesCount = 0,
   });
 
   Future<void> _setPhotoBytes() async {
@@ -218,7 +224,9 @@ class ChatModel {
         other.onlineRemainingSeconds == onlineRemainingSeconds &&
         other.lastSeenUnix == lastSeenUnix &&
         other.isSavedMessages == isSavedMessages &&
-        other.isOwner == isOwner
+        other.isOwner == isOwner &&
+        other.unreadMentionsCount == unreadMentionsCount &&
+        other.unreadRepliesCount == unreadRepliesCount
         ;
   }
 
@@ -265,7 +273,9 @@ class ChatModel {
         onlineRemainingSeconds.hashCode ^
         lastSeenUnix.hashCode ^
         isSavedMessages.hashCode ^
-        isOwner.hashCode
+        isOwner.hashCode ^
+        unreadMentionsCount.hashCode ^
+        unreadRepliesCount.hashCode
         ;
   }
 
@@ -346,6 +356,8 @@ class ChatModel {
       int? lastSeenUnix,
       bool? isSavedMessages,
       bool? isOwner,
+      int? unreadMentionsCount,
+      int? unreadRepliesCount,
       }) {
     return ChatModel(
         title: title ?? this.title,
@@ -395,7 +407,9 @@ class ChatModel {
             onlineRemainingSeconds ?? this.onlineRemainingSeconds,
         lastSeenUnix: lastSeenUnix ?? this.lastSeenUnix,
         isSavedMessages: isSavedMessages ?? this.isSavedMessages,
-        isOwner: isOwner ?? this.isOwner
+        isOwner: isOwner ?? this.isOwner,
+        unreadMentionsCount: unreadMentionsCount ?? this.unreadMentionsCount,
+        unreadRepliesCount: unreadRepliesCount ?? this.unreadRepliesCount
         );
   }
 
@@ -443,7 +457,9 @@ class ChatModel {
       'onlineRemainingSeconds': onlineRemainingSeconds,
       'lastSeenUnix': lastSeenUnix,
       'isSavedMessages': isSavedMessages,
-      'isOwner': isOwner
+      'isOwner': isOwner,
+      'unreadMentionsCount': unreadMentionsCount,
+      'unreadRepliesCount': unreadRepliesCount
     };
   }
 
