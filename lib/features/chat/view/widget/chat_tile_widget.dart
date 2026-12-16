@@ -12,6 +12,20 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 
+import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
+import 'package:telware_cross_platform/core/utils.dart';
+import 'package:telware_cross_platform/core/view/widget/highlight_text_widget.dart';
+import 'package:telware_cross_platform/features/auth/view/widget/confirmation_dialog.dart';
+import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
+import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
+import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
+import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
+import 'package:telware_cross_platform/features/user/view/widget/avatar_generator.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/saved_messages_avatar.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/chat_list_media_preview.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/chat_list_typing_indicator.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/unread_count_badge.dart';
+
 String _typingPreviewLabel(String rawText, {required bool isGroupChat}) {
   var namesText = rawText.trim();
   const suffixes = <String>[
@@ -39,19 +53,6 @@ String _typingPreviewLabel(String rawText, {required bool isGroupChat}) {
   if (names.length == 1) return names.first + ' is typing';
   return names[0] + ' and ' + names[1] + ' are typing';
 }
-import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
-import 'package:telware_cross_platform/core/utils.dart';
-import 'package:telware_cross_platform/core/view/widget/highlight_text_widget.dart';
-import 'package:telware_cross_platform/features/auth/view/widget/confirmation_dialog.dart';
-import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
-import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
-import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
-import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
-import 'package:telware_cross_platform/features/user/view/widget/avatar_generator.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/saved_messages_avatar.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/chat_list_media_preview.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/chat_list_typing_indicator.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/unread_count_badge.dart';
 
 class ChatTileWidget extends ConsumerStatefulWidget {
   const ChatTileWidget({

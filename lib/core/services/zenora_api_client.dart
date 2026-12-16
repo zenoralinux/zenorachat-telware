@@ -1886,36 +1886,6 @@ class ZenoraApiClient {
       ),
     ]);
   }
-  Future<void> markGroupChatNotificationsRead({
-    required int roomId,
-    required int maxMessageId,
-  }) async {
-    if (roomId <= 0 || maxMessageId <= 0) {
-      throw const ZenoraApiException('Invalid group notification cursor.', 422);
-    }
-    final csrf = await _getSavedCsrf();
-    if (csrf.isEmpty) {
-      throw const ZenoraApiException(
-        'Your ZenoraChat session needs to be refreshed. Please sign in again.',
-        401,
-      );
-    }
-    await Future.wait<void>(<Future<void>>[
-      _postGroupNotificationRead(
-        endpoint: 'mentions_read.php',
-        roomId: roomId,
-        maxMessageId: maxMessageId,
-        csrf: csrf,
-      ),
-      _postGroupNotificationRead(
-        endpoint: 'reaction_mentions_read.php',
-        roomId: roomId,
-        maxMessageId: maxMessageId,
-        csrf: csrf,
-      ),
-    ]);
-  }
-
   Future<void> _postGroupNotificationRead({
     required String endpoint,
     required int roomId,
