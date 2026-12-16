@@ -51,8 +51,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   bool _archivePullThresholdFeedback = false;
   bool _archivePullSettling = false;
 
-  static const double _archivePullRevealHeight = 132;
-  static const double _archivePullRevealThreshold = 88;
+  static const double _archivePullRevealHeight = 72;
+  static const double _archivePullRevealThreshold = 52;
   static const Duration _archivePullSettleDuration =
       Duration(milliseconds: 180);
 

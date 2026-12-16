@@ -457,14 +457,14 @@ class ArchivePullRevealBanner extends StatelessWidget {
     required this.height,
   });
 
-  static const double maxHeight = 132;
+  static const double maxHeight = 72;
 
   final double height;
 
   @override
   Widget build(BuildContext context) {
     final visibleHeight = height.clamp(0.0, maxHeight).toDouble();
-    final railVisible = visibleHeight >= 42;
+    final railVisible = visibleHeight >= 28;
 
     return ClipRect(
       child: SizedBox(
@@ -479,11 +479,11 @@ class ArchivePullRevealBanner extends StatelessWidget {
             children: [
               if (railVisible)
                 Positioned(
-                  left: 52,
-                  top: 14,
-                  bottom: 14,
+                  left: 28,
+                  top: 8,
+                  bottom: 8,
                   child: SizedBox(
-                    width: 34,
+                    width: 20,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: Colors.white.withOpacity(0.28),
@@ -492,8 +492,8 @@ class ArchivePullRevealBanner extends StatelessWidget {
                       child: Align(
                         alignment: Alignment.bottomCenter,
                         child: Container(
-                          width: 34,
-                          height: 34,
+                          width: 20,
+                          height: 20,
                           decoration: const BoxDecoration(
                             color: Colors.white,
                             shape: BoxShape.circle,
@@ -501,14 +501,14 @@ class ArchivePullRevealBanner extends StatelessWidget {
                           child: const Icon(
                             Icons.arrow_upward_rounded,
                             color: Color(0xFF788DD5),
-                            size: 21,
+                            size: 14,
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              if (visibleHeight >= 76)
+              if (visibleHeight >= 48)
                 const Positioned.fill(
                   child: Center(
                     child: Text(
@@ -517,7 +517,7 @@ class ArchivePullRevealBanner extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 20,
+                        fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
