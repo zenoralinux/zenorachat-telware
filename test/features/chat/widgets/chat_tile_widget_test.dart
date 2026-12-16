@@ -1,4 +1,4 @@
-import 'package:faker/faker.dart';
+import 'package:faker/faker.dart' as faker_package;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,7 +35,7 @@ String _extractTextSpan(TextSpan textSpan) {
 }
 
 void main() {
-  Faker faker = Faker();
+  faker_package.Faker faker = faker_package.Faker();
   group('Chat Tile Widget Tests', () {
     testWidgets("renders chat tile", (WidgetTester tester) async {
       MessageModel message = MessageModel(
