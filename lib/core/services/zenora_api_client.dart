@@ -1763,6 +1763,65 @@ class ZenoraApiClient {
     return payload;
   }
 
+  /// Advances the two independent group-notification cursors through the
+  /// highest message currently visible in the viewport. Mention and Reply
+  /// share the Web mention cursor; reactions retain their separate cursor.
+  Future<void> markGroupChatNotificationsRead({
+    required int roomId,
+    required int maxMessageId,
+  }) async {
+    if (roomId <= 0 || maxMessageId <= 0) {
+      throw const ZenoraApiException('Invalid group notification cursor.', 422);
+    }
+    final csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) {
+      throw const ZenoraApiException(
+        'Your ZenoraChat session needs to be refreshed. Please sign in again.',
+        401,
+      );
+    }
+    await Future.wait<void>(<Future<void>>[
+      _postGroupNotificationRead(
+        endpoint: 'mentions_read.php',
+        roomId: roomId,
+        maxMessageId: maxMessageId,
+        csrf: csrf,
+      ),
+      _postGroupNotificationRead(
+        endpoint: 'reaction_mentions_read.php',
+        roomId: roomId,
+        maxMessageId: maxMessageId,
+        csrf: csrf,
+      ),
+    ]);
+  }
+
+  Future<void> _postGroupNotificationRead({
+    required String endpoint,
+    required int roomId,
+    required int maxMessageId,
+    required String csrf,
+  }) async {
+    final response = await dio.post(
+      endpoint,
+      data: FormData.fromMap(<String, dynamic>{
+        'room_id': roomId,
+        'max_message_id': maxMessageId,
+      }),
+      options: Options(
+        headers: {'X-CSRF-Token': csrf},
+        contentType: Headers.multipartFormDataContentType,
+      ),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'GROUP_NOTIFICATION_READ_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+  }
+
   /// Loads the server-authoritative management profile for a group or channel.
   /// The response is deliberately fetched on demand so stale room-list snapshots
   /// never grant or deny management access.
