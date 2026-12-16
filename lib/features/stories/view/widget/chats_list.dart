@@ -22,6 +22,7 @@ class ChatsList extends ConsumerWidget {
   final void Function(int oldIndex, int newIndex)? onPinnedChatReorder;
   final bool isArchivedView;
   final bool archiveFolderHidden;
+  final double archiveFolderRevealProgress;
   final VoidCallback? onArchiveFolderTap;
   final VoidCallback? onHideArchiveFolder;
   final Future<void> Function(ChatModel chat, bool isArchived)?
@@ -38,6 +39,7 @@ class ChatsList extends ConsumerWidget {
     this.onPinnedChatReorder,
     this.isArchivedView = false,
     this.archiveFolderHidden = false,
+    this.archiveFolderRevealProgress = 0,
     this.onArchiveFolderTap,
     this.onHideArchiveFolder,
     this.onChatArchiveRequested,
@@ -80,23 +82,45 @@ class ChatsList extends ConsumerWidget {
 
     final slivers = <Widget>[];
 
-    if (!isArchivedView &&
-        !archiveFolderHidden &&
-        archivedChats.isNotEmpty) {
+    if (!isArchivedView && archivedChats.isNotEmpty) {
       final unreadCount = archivedChats.fold<int>(
         0,
         (total, chat) => total + chat.unreadMessagesCount,
       );
-      slivers.add(
-        SliverToBoxAdapter(
-          child: ArchiveFolderTile(
-            chatCount: archivedChats.length,
-            unreadCount: unreadCount,
-            onTap: onArchiveFolderTap ?? () {},
-            onHide: onHideArchiveFolder ?? () {},
-          ),
-        ),
+      final previewNames = archivedChats
+          .map((chat) => chat.title.trim())
+          .where((title) => title.isNotEmpty)
+          .take(3)
+          .toList(growable: false);
+      final remainingCount = archivedChats.length - previewNames.length;
+      final previewText = previewNames.isEmpty
+          ? '${archivedChats.length} chats'
+          : '${previewNames.join(', ')}'
+              '${remainingCount > 0 ? ', +$remainingCount' : ''}';
+      final archiveTile = ArchiveFolderTile(
+        chatCount: archivedChats.length,
+        unreadCount: unreadCount,
+        previewText: previewText,
+        onTap: onArchiveFolderTap ?? () {},
+        onHide: onHideArchiveFolder ?? () {},
       );
+
+      if (!archiveFolderHidden) {
+        slivers.add(SliverToBoxAdapter(child: archiveTile));
+      } else if (archiveFolderRevealProgress > 0) {
+        slivers.add(
+          SliverToBoxAdapter(
+            child: ClipRect(
+              child: Align(
+                alignment: Alignment.topCenter,
+                heightFactor:
+                    archiveFolderRevealProgress.clamp(0.0, 1.0).toDouble(),
+                child: archiveTile,
+              ),
+            ),
+          ),
+        );
+      }
     }
 
     if (isArchivedView && visibleChats.isEmpty) {

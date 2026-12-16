@@ -153,19 +153,20 @@ class _ChatArchiveSwipeActionState extends State<ChatArchiveSwipeAction> {
   }
 }
 
-/// The Archive folder itself can be swiped away without changing server state.
-/// Pulling down from the top of the main list reveals it again.
+/// Telegram-style archive folder row, integrated into the chat-list surface.
 class ArchiveFolderTile extends StatefulWidget {
   const ArchiveFolderTile({
     super.key,
     required this.chatCount,
     required this.unreadCount,
+    required this.previewText,
     required this.onTap,
     required this.onHide,
   });
 
   final int chatCount;
   final int unreadCount;
+  final String previewText;
   final VoidCallback onTap;
   final VoidCallback onHide;
 
@@ -174,155 +175,288 @@ class ArchiveFolderTile extends StatefulWidget {
 }
 
 class _ArchiveFolderTileState extends State<ArchiveFolderTile> {
-  static const double _actionWidth = 94;
-  double _offset = 0;
+  static const Duration _slideDuration = Duration(milliseconds: 170);
+  static const double _hideThreshold = 0.45;
+
+  double _logicalOffset = 0;
+  double _availableWidth = 0;
+  bool _isDragging = false;
+  bool _isHiding = false;
+  bool _thresholdFeedbackSent = false;
+
+  bool get _isRtl => Directionality.of(context) == TextDirection.rtl;
+  double get _directionSign => _isRtl ? -1 : 1;
 
   void _updateDrag(DragUpdateDetails details) {
+    if (_isHiding) return;
+    final width = _availableWidth > 0
+        ? _availableWidth
+        : MediaQuery.sizeOf(context).width;
+    final next = (_logicalOffset + details.delta.dx * _directionSign)
+        .clamp(-width, 0.0)
+        .toDouble();
+    if (!_thresholdFeedbackSent && next.abs() >= width * _hideThreshold) {
+      _thresholdFeedbackSent = true;
+      HapticFeedback.selectionClick();
+    }
     setState(() {
-      _offset = (_offset + details.delta.dx).clamp(-_actionWidth, 0).toDouble();
+      _isDragging = true;
+      _logicalOffset = next;
     });
   }
 
   void _finishDrag(DragEndDetails details) {
-    final velocity = details.primaryVelocity ?? 0;
-    if (_offset <= -_actionWidth * .72 || velocity < -750) {
-      HapticFeedback.mediumImpact();
-      widget.onHide();
+    if (_isHiding) return;
+    final logicalVelocity = (details.primaryVelocity ?? 0) * _directionSign;
+    final width = _availableWidth > 0
+        ? _availableWidth
+        : MediaQuery.sizeOf(context).width;
+    if (_logicalOffset.abs() >= width * _hideThreshold ||
+        logicalVelocity < -850) {
+      _hideFolder();
       return;
     }
     setState(() {
-      _offset = _offset <= -_actionWidth * .42 ? -_actionWidth : 0;
+      _isDragging = false;
+      _logicalOffset = 0;
+      _thresholdFeedbackSent = false;
+    });
+  }
+
+  Future<void> _hideFolder() async {
+    if (_isHiding) return;
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _isDragging = false;
+      _isHiding = true;
+      _logicalOffset = -_availableWidth;
+    });
+    await Future<void>.delayed(_slideDuration);
+    if (mounted) widget.onHide();
+  }
+
+  void _cancelDrag() {
+    if (!mounted || _isHiding) return;
+    setState(() {
+      _isDragging = false;
+      _logicalOffset = 0;
+      _thresholdFeedbackSent = false;
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final unread = widget.unreadCount;
-    return ClipRect(
-      child: SizedBox(
-        height: 76,
-        width: double.infinity,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: SizedBox(
-                  width: _actionWidth,
-                  child: Material(
-                    color: Palette.quaternary,
-                    child: InkWell(
-                      onTap: widget.onHide,
-                      child: const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.visibility_off_outlined,
-                              color: Palette.primaryText, size: 21),
-                          SizedBox(height: 3),
-                          Text(
-                            'Hide',
-                            style: TextStyle(
-                              color: Palette.primaryText,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
+    final directionSign = _directionSign;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _availableWidth = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : MediaQuery.sizeOf(context).width;
+        return ClipRect(
+          child: SizedBox(
+            height: 73,
+            width: double.infinity,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Container(
+                    color: Palette.quaternary.withOpacity(0.24),
+                    alignment: _isRtl
+                        ? Alignment.centerLeft
+                        : Alignment.centerRight,
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 22,
+                      end: 22,
+                    ),
+                    child: const Icon(
+                      Icons.visibility_off_outlined,
+                      color: Palette.accentText,
+                      size: 22,
+                    ),
+                  ),
+                ),
+                AnimatedContainer(
+                  duration: _isDragging ? Duration.zero : _slideDuration,
+                  curve: Curves.easeOutCubic,
+                  width: double.infinity,
+                  transform: Matrix4.translationValues(
+                    _logicalOffset * directionSign,
+                    0,
+                    0,
+                  ),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onHorizontalDragUpdate: _updateDrag,
+                    onHorizontalDragEnd: _finishDrag,
+                    onHorizontalDragCancel: _cancelDrag,
+                    child: Material(
+                      color: Palette.secondary,
+                      child: InkWell(
+                        onTap: _isHiding ? null : widget.onTap,
+                        child: Semantics(
+                          label: 'Archived Chats, ${widget.chatCount} chats',
+                          button: true,
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    const Padding(
+                                      padding:
+                                          EdgeInsetsDirectional.only(
+                                        start: 12,
+                                        end: 12,
+                                        top: 8,
+                                        bottom: 8,
+                                      ),
+                                      child: _ArchiveFolderAvatar(),
+                                    ),
+                                    Expanded(
+                                      child: Padding(
+                                        padding:
+                                            const EdgeInsetsDirectional.only(
+                                          end: 14,
+                                        ),
+                                        child: Column(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            const Text(
+                                              'Archived Chats',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: Palette.primaryText,
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              widget.previewText,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                color: Palette.accentText,
+                                                fontSize: 14,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    if (unread > 0)
+                                      Padding(
+                                        padding:
+                                            const EdgeInsetsDirectional.only(
+                                          end: 14,
+                                        ),
+                                        child: Container(
+                                          constraints: const BoxConstraints(
+                                            minWidth: 22,
+                                            minHeight: 20,
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            color: Palette.accent,
+                                            borderRadius:
+                                                BorderRadius.circular(11),
+                                          ),
+                                          child: Text(
+                                            unread > 99
+                                                ? '99+'
+                                                : unread.toString(),
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              const Divider(
+                                height: 1,
+                                thickness: 0.6,
+                                indent: 80,
+                                color: Palette.quaternary,
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 190),
-              curve: Curves.easeOutCubic,
-              width: double.infinity,
-              transform: Matrix4.translationValues(_offset, 0, 0),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: widget.onTap,
-                onHorizontalDragUpdate: _updateDrag,
-                onHorizontalDragEnd: _finishDrag,
-                onHorizontalDragCancel: () {
-                  if (mounted) setState(() => _offset = 0);
-                },
-                child: Container(
-                  height: 76,
-                  color: Palette.secondary,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 52,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          color: Palette.accent.withOpacity(.14),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.archive_outlined,
-                          color: Palette.accent,
-                          size: 27,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Archived Chats',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: Palette.primaryText,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              '${widget.chatCount} chats',
-                              style: const TextStyle(
-                                color: Palette.accentText,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (unread > 0)
-                        Container(
-                          constraints: const BoxConstraints(minWidth: 24),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 7, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Palette.accent,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Text(
-                            unread > 99 ? '99+' : unread.toString(),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        )
-                      else
-                        const Icon(Icons.chevron_right_rounded,
-                            color: Palette.accentText, size: 22),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ArchiveFolderAvatar extends StatelessWidget {
+  const _ArchiveFolderAvatar();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 56,
+      height: 56,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Palette.accent.withOpacity(0.16),
+      ),
+      child: CustomPaint(
+        painter: _ArchiveFolderGlyphPainter(Palette.accent),
       ),
     );
   }
+}
+
+class _ArchiveFolderGlyphPainter extends CustomPainter {
+  const _ArchiveFolderGlyphPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final tray = RRect.fromRectAndRadius(
+      Rect.fromLTWH(15, 25, 26, 17),
+      const Radius.circular(3),
+    );
+    canvas.drawRRect(tray, paint);
+    canvas.drawLine(const Offset(13, 24), const Offset(43, 24), paint);
+    canvas.drawLine(const Offset(18, 19), const Offset(38, 19), paint);
+
+    final arrow = Path()
+      ..moveTo(28, 8)
+      ..lineTo(28, 31)
+      ..moveTo(22, 25)
+      ..lineTo(28, 31)
+      ..lineTo(34, 25);
+    canvas.drawPath(arrow, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ArchiveFolderGlyphPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
