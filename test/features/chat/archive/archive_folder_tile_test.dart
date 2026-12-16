@@ -29,11 +29,6 @@ void main() {
   testWidgets('swiping archive folder out of the list hides it',
       (tester) async {
     var hideCount = 0;
-    await tester.view.setPhysicalSize(const Size(400, 800));
-    await tester.view.setDevicePixelRatio(1);
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
