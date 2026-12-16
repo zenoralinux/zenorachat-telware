@@ -180,6 +180,77 @@ void main() {
       expect(sticker!.content!.getContent(), 'Sticker');
     });
 
+    test('maps forwarded origin display name into a dedicated field', () {
+      final message = map({
+        'last_message_id': 52,
+        'last_message_sender_user_id': 7,
+        'last_message_body': 'Forwarded text',
+        'last_message_time': '2026-12-16T10:08:00Z',
+        'last_message_preview': {
+          'kind': 'text',
+          'is_forwarded': true,
+          'forwarded_from_message_id': 15,
+          'forward_origin': {'type': 'user', 'name': 'Original author'},
+          'forward_content': 'Forwarded text',
+        },
+      });
+      expect(message, isNotNull);
+      expect(message!.isForward, isTrue);
+      expect(message.forwardedFromName, 'Original author');
+    });
+
+    test('maps video-note kind and keeps its compact list thumbnail', () {
+      final message = map({
+        'last_message_id': 53,
+        'last_message_sender_user_id': 7,
+        'last_message_time': '2026-12-16T10:09:00Z',
+        'last_message_media_kind': 'video_note',
+        'last_message_preview': {
+          'kind': 'video_note',
+          'chat_list_thumbnail_url': '/uploads/video-note-list.jpg',
+          'attachments': [
+            {
+              'upload_id': 92,
+              'kind': 'video_note',
+              'mime': 'video/mp4',
+              'chat_list_thumbnail_url': '/uploads/video-note-list.jpg',
+            },
+          ],
+        },
+      });
+      expect(message, isNotNull);
+      final video = message!.content! as VideoContent;
+      expect(video.isVideoNote, isTrue);
+      expect(video.thumbnailUrl, 'https://zenora.test//uploads/video-note-list.jpg');
+    });
+
+    test('keeps voice distinct from music and maps the total album count', () {
+      final voice = map({
+        'last_message_id': 54,
+        'last_message_sender_user_id': 7,
+        'last_message_media_kind': 'voice',
+        'last_message_time': '2026-12-16T10:10:00Z',
+        'last_message_preview': {'kind': 'voice'},
+      });
+      final album = map({
+        'last_message_id': 55,
+        'last_message_sender_user_id': 7,
+        'last_message_time': '2026-12-16T10:11:00Z',
+        'last_message_preview': {
+          'kind': 'album',
+          'attachment_count': 5,
+          'attachments': [
+            {'kind': 'photo', 'chat_list_thumbnail_url': '/uploads/1.jpg'},
+            {'kind': 'video', 'chat_list_thumbnail_url': '/uploads/2.jpg'},
+            {'kind': 'photo', 'chat_list_thumbnail_url': '/uploads/3.jpg'},
+          ],
+        },
+      });
+      expect((voice!.content! as AudioContent).isMusic, isFalse);
+      expect(album!.mediaAttachmentCount, 5);
+      expect((album.content! as ImageContent).mediaItems, hasLength(3));
+    });
+
     test('returns null for rooms without a last message', () {
       expect(map({'last_message_id': 0}), isNull);
     });
