@@ -90,6 +90,7 @@ on:
       - fix/zenora-telware-telegram-archive-pull-gesture-20261216
       - fix/zenora-telware-chat-list-preview-notification-contract-20261216
       - fix/zenora-telware-chat-list-media-preview-renderer-20261216
+      - feat/zenora-chat-list-music-typing-group-alerts-20261216
   workflow_dispatch:
 
 permissions:
@@ -427,6 +428,24 @@ jobs:
           test -f test/features/chat/archive/archive_folder_tile_test.dart
           echo "Telegram-style archive route, row, swipe and pull-to-reveal verified."
 
+      - name: Verify chat-list music, typing and group notification parity
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq "_audioFilenameMetadata" lib/features/chat/utils/zenora_chat_list_preview_mapper.dart
+          grep -Fq "audio['artwork_url']" lib/features/chat/utils/zenora_chat_list_preview_mapper.dart
+          grep -Fq "content is AudioContent && content.isMusic == true" lib/features/chat/view/widget/chat_tile_widget.dart
+          grep -Fq "ChatListTypingIndicator" lib/features/chat/view/widget/chat_tile_widget.dart
+          grep -Fq "typing_users" lib/features/chat/repository/chat_remote_repository.dart
+          grep -Fq "unreadReactionCount: _asInt(row['unread_reaction_mentions'])" lib/features/chat/repository/chat_remote_repository.dart
+          grep -Fq "mentions_read.php" lib/core/services/zenora_api_client.dart
+          grep -Fq "reaction_mentions_read.php" lib/core/services/zenora_api_client.dart
+          grep -Fq "unreadMentionsCount +" lib/features/chat/view/widget/chat_tile_widget.dart
+          grep -Fq "unreadReactionCount" lib/features/chat/view/widget/chat_tile_widget.dart
+          test -f lib/features/chat/view/widget/chat_list_typing_indicator.dart
+          test -f test/features/chat/widgets/chat_list_typing_indicator_test.dart
+          echo "Music metadata/artwork, live typing animation and shared @ / separate reaction notification contract verified."
+
       - name: Resolve Flutter dependencies
         run: flutter pub get
 
@@ -582,6 +601,7 @@ jobs:
         timeout-minutes: 10
         run: |
           flutter test test/features/chat/widgets/chat_tile_widget_test.dart
+          flutter test test/features/chat/widgets/chat_list_typing_indicator_test.dart
           flutter test test/features/chat/zenora_chat_list_preview_mapper_test.dart
           flutter test test/features/chat/widgets/chat_list_media_preview_test.dart
           flutter test test/core/utils_test.dart
