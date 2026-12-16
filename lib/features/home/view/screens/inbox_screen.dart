@@ -1257,6 +1257,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> with TickerProviderSt
     final archivedVisibleChats = chats
         .where((chat) => chat.isArchived)
         .toList(growable: false);
+    final transitionDirection =
+        Directionality.of(context) == TextDirection.rtl ? -1.0 : 1.0;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1316,7 +1318,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> with TickerProviderSt
                   builder: (context, child) {
                     final progress = _archivePageController.value;
                     return Transform.translate(
-                      offset: Offset(-constraints.maxWidth * .22 * progress, 0),
+                      offset: Offset(-constraints.maxWidth * .22 * progress * transitionDirection, 0),
                       child: Opacity(
                         opacity: 1 - (.18 * progress),
                         child: IgnorePointer(
@@ -1346,7 +1348,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> with TickerProviderSt
                   builder: (context, child) {
                     final progress = _archivePageController.value;
                     return Transform.translate(
-                      offset: Offset(constraints.maxWidth * (1 - progress), 0),
+                      offset: Offset(constraints.maxWidth * (1 - progress) * transitionDirection, 0),
                       child: Opacity(
                         opacity: progress,
                         child: IgnorePointer(
