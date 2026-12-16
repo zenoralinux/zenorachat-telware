@@ -23,6 +23,7 @@ class ChatsList extends ConsumerWidget {
   final bool isArchivedView;
   final bool archiveFolderHidden;
   final double archiveFolderRevealProgress;
+  final bool archivePullSettling;
   final VoidCallback? onArchiveFolderTap;
   final VoidCallback? onHideArchiveFolder;
   final Future<void> Function(ChatModel chat, bool isArchived)?
@@ -40,6 +41,7 @@ class ChatsList extends ConsumerWidget {
     this.isArchivedView = false,
     this.archiveFolderHidden = false,
     this.archiveFolderRevealProgress = 0,
+    this.archivePullSettling = false,
     this.onArchiveFolderTap,
     this.onHideArchiveFolder,
     this.onChatArchiveRequested,
@@ -97,26 +99,31 @@ class ChatsList extends ConsumerWidget {
           ? '${archivedChats.length} chats'
           : '${previewNames.join(', ')}'
               '${remainingCount > 0 ? ', +$remainingCount' : ''}';
-      final archiveTile = ArchiveFolderTile(
-        chatCount: archivedChats.length,
-        unreadCount: unreadCount,
-        previewText: previewText,
-        onTap: onArchiveFolderTap ?? () {},
-        onHide: onHideArchiveFolder ?? () {},
-      );
+      final archiveContent = !archiveFolderHidden
+          ? ArchiveFolderTile(
+              chatCount: archivedChats.length,
+              unreadCount: unreadCount,
+              previewText: previewText,
+              onTap: onArchiveFolderTap ?? () {},
+              onHide: onHideArchiveFolder ?? () {},
+            )
+          : archiveFolderRevealProgress > 0 || archivePullSettling
+              ? ArchivePullRevealBanner(
+                  height: ArchivePullRevealBanner.maxHeight *
+                      archiveFolderRevealProgress.clamp(0.0, 1.0),
+                )
+              : null;
 
-      if (!archiveFolderHidden) {
-        slivers.add(SliverToBoxAdapter(child: archiveTile));
-      } else if (archiveFolderRevealProgress > 0) {
+      if (archiveContent != null) {
         slivers.add(
           SliverToBoxAdapter(
-            child: ClipRect(
-              child: Align(
-                alignment: Alignment.topCenter,
-                heightFactor:
-                    archiveFolderRevealProgress.clamp(0.0, 1.0).toDouble(),
-                child: archiveTile,
-              ),
+            child: AnimatedSize(
+              duration: archivePullSettling
+                  ? const Duration(milliseconds: 180)
+                  : Duration.zero,
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: archiveContent,
             ),
           ),
         );

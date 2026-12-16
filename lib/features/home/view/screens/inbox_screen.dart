@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
@@ -47,6 +49,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   int _archiveVisibilityRequest = 0;
   double _archivePullDistance = 0;
   bool _archivePullThresholdFeedback = false;
+  bool _archivePullSettling = false;
+
+  static const double _archivePullRevealHeight = 132;
+  static const double _archivePullRevealThreshold = 88;
+  static const Duration _archivePullSettleDuration =
+      Duration(milliseconds: 180);
 
   bool get _isSelectionMode => _selectedChatIds.isNotEmpty;
 
@@ -207,6 +215,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   }
 
   bool _handleArchivePullNotification(ScrollNotification notification) {
+    if (_archivePullSettling) return true;
     if (widget.archivedOnly ||
         !_archiveFolderHidden ||
         _isSelectionMode ||
@@ -226,34 +235,60 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     if (notification is OverscrollNotification &&
         isAtTop &&
         notification.overscroll < 0) {
-      const revealHeight = 72.0;
-      const revealThreshold = 56.0;
       final nextDistance = (_archivePullDistance +
-              notification.overscroll.abs() * 0.86)
-          .clamp(0.0, revealHeight)
+              notification.overscroll.abs() * 0.9)
+          .clamp(0.0, _archivePullRevealHeight)
           .toDouble();
 
       if (!_archivePullThresholdFeedback &&
-          nextDistance >= revealThreshold) {
+          nextDistance >= _archivePullRevealThreshold) {
         HapticFeedback.mediumImpact();
         _archivePullThresholdFeedback = true;
       }
       if (nextDistance != _archivePullDistance) {
         setState(() => _archivePullDistance = nextDistance);
       }
-    } else if (notification is ScrollEndNotification &&
-        _archivePullDistance > 0) {
-      const revealThreshold = 56.0;
-      final shouldReveal = _archivePullDistance >= revealThreshold;
-      setState(() {
-        _archivePullDistance = 0;
-        _archivePullThresholdFeedback = false;
-      });
-      if (shouldReveal) {
-        _setArchiveFolderHidden(false, provideFeedback: false);
-      }
+      // This is the one supported pull-down action on the inbox. Stop the
+      // notification here so a parent refresh indicator cannot claim it.
+      return true;
+    }
+
+    if (notification is ScrollEndNotification && _archivePullDistance > 0) {
+      final shouldReveal =
+          _archivePullDistance >= _archivePullRevealThreshold;
+      _completeArchivePull(shouldReveal);
+      return true;
     }
     return false;
+  }
+
+  void _completeArchivePull(bool shouldReveal) {
+    if (_archivePullSettling || !mounted) return;
+    setState(() {
+      _archivePullDistance =
+          shouldReveal ? _archivePullRevealHeight : 0;
+      _archivePullThresholdFeedback = false;
+      _archivePullSettling = true;
+    });
+    unawaited(_settleArchivePull(shouldReveal));
+  }
+
+  Future<void> _settleArchivePull(bool shouldReveal) async {
+    await Future<void>.delayed(_archivePullSettleDuration);
+    if (!mounted) return;
+
+    if (shouldReveal) {
+      await _setArchiveFolderHidden(false, provideFeedback: false);
+      if (!mounted) return;
+      // Let AnimatedSize morph the blue pull strip into the real archive row.
+      await Future<void>.delayed(_archivePullSettleDuration);
+      if (!mounted) return;
+    }
+
+    setState(() {
+      _archivePullDistance = 0;
+      _archivePullSettling = false;
+    });
   }
 
   @override
@@ -1124,8 +1159,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   onArchiveFolderTap: _openArchivedChatsView,
                   onHideArchiveFolder: () => _setArchiveFolderHidden(true),
                   archiveFolderRevealProgress: _archiveFolderHidden
-                      ? (_archivePullDistance / 72.0).clamp(0.0, 1.0)
+                      ? (_archivePullDistance / _archivePullRevealHeight)
+                          .clamp(0.0, 1.0)
                       : 0.0,
+                  archivePullSettling: _archivePullSettling,
                   onChatArchiveRequested: _handleArchiveSwipe,
                 ),
               ],

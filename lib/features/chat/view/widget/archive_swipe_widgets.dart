@@ -41,7 +41,11 @@ class _ChatArchiveSwipeActionState extends State<ChatArchiveSwipeAction> {
   void _finishDrag(DragEndDetails details) {
     if (!widget.enabled || _committing) return;
     final velocity = details.primaryVelocity ?? 0;
-    if (_offset <= -_actionWidth * .82 || velocity < -850) {
+    final shouldCommit = widget.isArchived
+        ? _offset <= -_actionWidth * .72 ||
+            (_offset <= -_actionWidth * .55 && velocity < -1100)
+        : _offset <= -_actionWidth * .82 || velocity < -850;
+    if (shouldCommit) {
       _commit();
       return;
     }
@@ -177,7 +181,8 @@ class ArchiveFolderTile extends StatefulWidget {
 
 class _ArchiveFolderTileState extends State<ArchiveFolderTile> {
   static const Duration _slideDuration = Duration(milliseconds: 170);
-  static const double _hideThreshold = 0.45;
+  static const double _hideThreshold = 0.52;
+  static const double _minimumFlingDistance = 0.34;
 
   double _logicalOffset = 0;
   double _availableWidth = 0;
@@ -212,8 +217,11 @@ class _ArchiveFolderTileState extends State<ArchiveFolderTile> {
     final width = _availableWidth > 0
         ? _availableWidth
         : MediaQuery.sizeOf(context).width;
-    if (_logicalOffset.abs() >= width * _hideThreshold ||
-        logicalVelocity < -850) {
+    final reachedDistance = _logicalOffset.abs() >= width * _hideThreshold;
+    final deliberateFling = _logicalOffset.abs() >=
+            width * _minimumFlingDistance &&
+        logicalVelocity < -1250;
+    if (reachedDistance || deliberateFling) {
       _hideFolder();
       return;
     }
@@ -337,24 +345,31 @@ class _ArchiveFolderTileState extends State<ArchiveFolderTile> {
                                               ),
                                             ),
                                             const SizedBox(height: 4),
-                                            Text(
-                                              widget.previewText,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                color: Palette.accentText,
-                                                fontSize: 14,
-                                              ),
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    widget.previewText,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                      color: Palette.accentText,
+                                                      fontSize: 14,
+                                                    ),
+                                                  ),
+                                                ),
+                                                if (unread > 0)
+                                                  UnreadCountBadge(
+                                                    count: unread,
+                                                    isMuted: true,
+                                                  ),
+                                              ],
                                             ),
                                           ],
                                         ),
                                       ),
                                     ),
-                                    if (unread > 0)
-                                      UnreadCountBadge(
-                                        count: unread,
-                                        isMuted: true,
-                                      ),
                                   ],
                                 ),
                               ),
@@ -433,3 +448,86 @@ class _ArchiveFolderGlyphPainter extends CustomPainter {
   bool shouldRepaint(covariant _ArchiveFolderGlyphPainter oldDelegate) =>
       oldDelegate.color != color;
 }
+
+/// Pull-to-reveal strip shown while the chat list is pulled down at its top.
+/// Its geometry follows the finger; the parent animates only on release.
+class ArchivePullRevealBanner extends StatelessWidget {
+  const ArchivePullRevealBanner({
+    super.key,
+    required this.height,
+  });
+
+  static const double maxHeight = 132;
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final visibleHeight = height.clamp(0.0, maxHeight).toDouble();
+    final railVisible = visibleHeight >= 42;
+
+    return ClipRect(
+      child: SizedBox(
+        key: const ValueKey<String>('archive-pull-reveal-banner'),
+        height: visibleHeight,
+        width: double.infinity,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            color: Color(0xFF788DD5),
+          ),
+          child: Stack(
+            children: [
+              if (railVisible)
+                Positioned(
+                  left: 52,
+                  top: 14,
+                  bottom: 14,
+                  child: SizedBox(
+                    width: 34,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.28),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.arrow_upward_rounded,
+                            color: Color(0xFF788DD5),
+                            size: 21,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (visibleHeight >= 76)
+                const Positioned.fill(
+                  child: Center(
+                    child: Text(
+                      'Release for archive',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+

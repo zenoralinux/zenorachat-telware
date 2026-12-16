@@ -73,6 +73,156 @@ void main() {
     expect(badgeRect.right, lessThanOrEqualTo(rowRect.right));
   });
 
+  testWidgets('archive unread badge is aligned with the preview line',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 360,
+            child: ArchiveFolderTile(
+              chatCount: 2,
+              unreadCount: 7,
+              previewText: 'Design, Family',
+              onTap: () {},
+              onHide: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final previewRect = tester.getRect(find.text('Design, Family'));
+    final badgeRect = tester.getRect(find.text('7'));
+    expect((previewRect.center.dy - badgeRect.center.dy).abs(), lessThan(5));
+  });
+
+  testWidgets('Telegram pull-to-reveal strip matches the archive gesture design',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ArchivePullRevealBanner(
+            height: ArchivePullRevealBanner.maxHeight,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Release for archive'), findsOneWidget);
+    expect(
+      tester.getSize(find.byKey(
+        const ValueKey<String>('archive-pull-reveal-banner'),
+      )).height,
+      ArchivePullRevealBanner.maxHeight,
+    );
+    final blueSurface = tester.widget<DecoratedBox>(
+      find.descendant(
+        of: find.byKey(
+          const ValueKey<String>('archive-pull-reveal-banner'),
+        ),
+        matching: find.byType(DecoratedBox),
+      ).first,
+    );
+    expect(
+      (blueSurface.decoration as BoxDecoration).color,
+      const Color(0xFF788DD5),
+    );
+  });
+
+  testWidgets('short fast swipe in Archived Chats does not restore a chat',
+      (tester) async {
+    var restoreCount = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 360,
+            child: ChatArchiveSwipeAction(
+              isArchived: true,
+              onAction: () async => restoreCount++,
+              child: const SizedBox(
+                key: ValueKey<String>('archived-chat-swipe-row'),
+                height: 72,
+                child: Center(child: Text('Archived chat')),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.timedDrag(
+      find.byKey(const ValueKey<String>('archived-chat-swipe-row')),
+      const Offset(-52, 0),
+      const Duration(milliseconds: 20),
+    );
+    await tester.pumpAndSettle();
+
+    expect(restoreCount, 0);
+  });
+
+  testWidgets('deliberate swipe in Archived Chats restores a chat',
+      (tester) async {
+    var restoreCount = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 360,
+            child: ChatArchiveSwipeAction(
+              isArchived: true,
+              onAction: () async => restoreCount++,
+              child: const SizedBox(
+                key: ValueKey<String>('archived-chat-swipe-row'),
+                height: 72,
+                child: Center(child: Text('Archived chat')),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.drag(
+      find.byKey(const ValueKey<String>('archived-chat-swipe-row')),
+      const Offset(-88, 0),
+    );
+    await tester.pumpAndSettle();
+
+    expect(restoreCount, 1);
+  });
+
+  testWidgets('short fast swipe does not hide the archive folder',
+      (tester) async {
+    var hideCount = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 360,
+            child: ArchiveFolderTile(
+              chatCount: 2,
+              unreadCount: 0,
+              previewText: 'Work, Friends',
+              onTap: () {},
+              onHide: () => hideCount++,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.timedDrag(
+      find.byType(ArchiveFolderTile),
+      const Offset(-72, 0),
+      const Duration(milliseconds: 20),
+    );
+    await tester.pumpAndSettle();
+
+    expect(hideCount, 0);
+  });
+
   testWidgets('swiping archive folder out of the list hides it',
       (tester) async {
     var hideCount = 0;
