@@ -20,6 +20,7 @@ import 'package:telware_cross_platform/features/chat/view_model/chats_view_model
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/user/view/widget/avatar_generator.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/saved_messages_avatar.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/chat_list_media_preview.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/unread_count_badge.dart';
 
 class ChatTileWidget extends ConsumerStatefulWidget {
@@ -167,35 +168,114 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
     if (chatModel.draft?.isNotEmpty ?? false) {
       return chatModel.draft!;
     }
-    String content = "";
-    if (displayMessage.content?.getContent().isNotEmpty ?? false) {
-      content =
-          ": ${displayMessage.isAppropriate ? displayMessage.content?.getContent() : 'This message has inappropriate content.'}";
+    if (!displayMessage.isAppropriate) {
+      return 'This message has inappropriate content.';
     }
+
+    final content = displayMessage.content;
     switch (displayMessageContentType) {
       case MessageContentType.text:
-        return displayMessage.isAppropriate
-            ? (displayMessage.content?.getContent() ?? "")
-            : "This message has inappropriate content.";
+        return content?.getContent() ?? '';
       case MessageContentType.image:
-        return "Photo$content";
+        if (content is ImageContent &&
+            (displayMessage.mediaAttachmentCount > 1 ||
+                (content.mediaItems?.length ?? 0) > 1)) {
+          final caption = (content.caption ?? '').trim();
+          return caption.isEmpty ? 'Album' : 'Album: $caption';
+        }
+        final photoCaption = content is ImageContent
+            ? (content.caption ?? '').trim()
+            : '';
+        return photoCaption.isEmpty ? 'Photo' : 'Photo: $photoCaption';
       case MessageContentType.video:
-        return "Video$content";
+        if (content is VideoContent && content.isVideoNote) {
+          return 'Video message';
+        }
+        final videoCaption = content is VideoContent
+            ? (content.caption ?? '').trim()
+            : '';
+        return videoCaption.isEmpty ? 'Video' : 'Video: $videoCaption';
       case MessageContentType.audio:
-        return "Voice message$content";
+        if (content is AudioContent && content.isMusic == true) {
+          final title = (content.title ?? '').trim();
+          final artist = (content.artist ?? '').trim();
+          final metadata = <String>[
+            if (title.isNotEmpty) title,
+            if (artist.isNotEmpty) artist,
+          ];
+          return metadata.isEmpty ? '🎧 Music' : '🎧 ${metadata.join(' — ')}';
+        }
+        return 'Voice message';
       case MessageContentType.file:
-        return "File$content";
+        final fileName = (content?.getContent() ?? '').trim();
+        return fileName.isEmpty ? 'File' : 'File: $fileName';
       case MessageContentType.sticker:
-        return "Sticker$content";
+        return 'Sticker';
       case MessageContentType.emoji:
-        return "Emoji$content";
+        return 'Emoji';
       case MessageContentType.GIF:
-        return "GIF$content";
+        return 'GIF';
       case MessageContentType.link:
-        return "Link$content";
+        return content?.getContent() ?? 'Link';
       default:
-        return "Unknown";
+        return 'Unknown';
     }
+  }
+
+  String _previewThumbnailUrl(Map<String, dynamic> item) {
+    for (final key in const <String>[
+      'chat_list_thumbnail_url',
+      'chat_thumbnail_url',
+      'thumbnail_url',
+    ]) {
+      final value = (item[key] ?? '').toString().trim();
+      if (value.isNotEmpty) return value;
+    }
+    return '';
+  }
+
+  Widget? _buildMediaPreview() {
+    final content = displayMessage.content;
+    if (content == null || !displayMessage.isAppropriate) return null;
+
+    if (content is ImageContent) {
+      final items = content.mediaItems ?? const <Map<String, dynamic>>[];
+      final albumUrls = items
+          .map(_previewThumbnailUrl)
+          .where((url) => url.isNotEmpty)
+          .toList(growable: false);
+      final totalCount = displayMessage.mediaAttachmentCount > albumUrls.length
+          ? displayMessage.mediaAttachmentCount
+          : albumUrls.length;
+      if (totalCount > 1 && albumUrls.isNotEmpty) {
+        return ChatListMediaPreview(
+          imageUrls: albumUrls,
+          totalCount: totalCount,
+          size: 18,
+        );
+      }
+      final url = (content.thumbnailUrl ?? content.mediaUrl ?? '').trim();
+      if (url.isEmpty) return null;
+      return ChatListMediaPreview(imageUrls: <String>[url], size: 18);
+    }
+
+    if (content is VideoContent) {
+      final url = (content.thumbnailUrl ?? content.mediaUrl ?? '').trim();
+      if (url.isEmpty) return null;
+      return ChatListMediaPreview(
+        imageUrls: <String>[url],
+        isCircular: content.isVideoNote,
+        size: 18,
+      );
+    }
+
+    if (content is GIFContent || content is StickerContent) {
+      final url = (content.mediaUrl ?? '').trim();
+      if (url.isEmpty) return null;
+      return ChatListMediaPreview(imageUrls: <String>[url], size: 18);
+    }
+
+    return null;
   }
 
   Widget displayedMessage(
@@ -208,9 +288,18 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
     bool isMuted,
     MessageContentType displayMessageContentType,
   ) {
+    final mediaPreview = hasDraft ? null : _buildMediaPreview();
+    final forwardedFromName = displayMessage.isForward
+        ? (displayMessage.forwardedFromName?.trim() ?? '')
+        : '';
+    final forwardLabel = displayMessage.isForward
+        ? (forwardedFromName.isEmpty
+            ? 'Forwarded message'
+            : 'Forwarded from $forwardedFromName')
+        : '';
+
     return Row(
       children: [
-        // Displayed message content
         Expanded(
           child: RichText(
             key: ValueKey(
@@ -238,11 +327,26 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                     fontWeight: hasDraft ? FontWeight.bold : null,
                   ),
                 ),
-                WidgetSpan(
-                  child: HighlightTextWidget(
-                    text: _getDisplayText(
-                      displayMessageContentType,
+                if (forwardLabel.isNotEmpty)
+                  TextSpan(
+                    text: '$forwardLabel: ',
+                    style: const TextStyle(
+                      color: Palette.accentText,
+                      fontStyle: FontStyle.italic,
                     ),
+                  ),
+                if (mediaPreview != null)
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 4),
+                      child: mediaPreview,
+                    ),
+                  ),
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: HighlightTextWidget(
+                    text: _getDisplayText(displayMessageContentType),
                     normalStyle: TextStyle(
                       color: hasDraft ||
                               displayMessageContentType ==
@@ -267,8 +371,6 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        // Add spacing between message content and unread count
-
         if (unreadCount > 0) ...[
           if (isMentioned)
             Padding(
