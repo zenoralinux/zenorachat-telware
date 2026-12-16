@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 import 'package:flutter/services.dart';
@@ -20,7 +21,6 @@ import 'package:telware_cross_platform/features/chat/view_model/chats_view_model
 import 'package:telware_cross_platform/features/home/view/widget/colapsed_expaned_stories.dart';
 import 'package:telware_cross_platform/features/home/view/widget/drawer.dart';
 import 'package:telware_cross_platform/features/stories/view/widget/chats_list.dart';
-import 'package:telware_cross_platform/features/stories/view_model/contact_view_model.dart';
 
 class InboxScreen extends ConsumerStatefulWidget {
   static const String route = '/inbox-screen';
@@ -33,6 +33,7 @@ class InboxScreen extends ConsumerStatefulWidget {
 
 class _InboxScreenState extends ConsumerState<InboxScreen> {
   final ScrollController _scrollController = ScrollController();
+  final ScrollController _archiveScrollController = ScrollController();
   final Set<String> _selectedChatIds = <String>{};
   bool isAppBarCollapsed = false;
   bool _bulkActionInProgress = false;
@@ -42,7 +43,14 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   String? _archiveVisibilityUserId;
   String? _archiveVisibilityLoadingUserId;
   int _archiveVisibilityRequest = 0;
-  double _mainChatsScrollOffset = 0;
+  int? _archiveBackPointerId;
+  Offset? _archiveBackStartPosition;
+  Offset? _archiveBackLastPosition;
+  Duration? _archiveBackLastTimestamp;
+  double _archiveBackDistance = 0;
+  double _archiveBackVelocity = 0;
+  double _archivePullProgress = 0;
+  DateTime? _archivePullStartedAt;
 
   bool get _isSelectionMode => _selectedChatIds.isNotEmpty;
 
@@ -101,12 +109,15 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
 
   void _openArchivedChatsView() {
     if (_archivedChatsView || _bulkActionInProgress) return;
-    _mainChatsScrollOffset =
-        _scrollController.hasClients ? _scrollController.offset : 0;
+    if (_archiveScrollController.hasClients) {
+      _archiveScrollController.jumpTo(0);
+    }
     setState(() => _archivedChatsView = true);
     HapticFeedback.selectionClick();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) _scrollController.jumpTo(0);
+      if (_archiveScrollController.hasClients) {
+        _archiveScrollController.jumpTo(0);
+      }
     });
   }
 
@@ -117,14 +128,139 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       _selectedChatIds.clear();
     });
     HapticFeedback.selectionClick();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scrollController.hasClients) return;
-      final position = _scrollController.position;
-      final target = _mainChatsScrollOffset
-          .clamp(0.0, position.maxScrollExtent)
-          .toDouble();
-      _scrollController.jumpTo(target);
-    });
+  }
+
+  bool get _canRevealArchiveFolder =>
+      !_archivedChatsView &&
+      _archiveFolderHidden &&
+      !_isSelectionMode &&
+      !_bulkActionInProgress;
+
+  void _handleArchiveBackPointerDown(PointerDownEvent event) {
+    if (!_archivedChatsView || _isSelectionMode || _bulkActionInProgress) {
+      return;
+    }
+    final width = MediaQuery.sizeOf(context).width;
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final x = event.localPosition.dx;
+    final isLeadingEdge = isRtl ? x >= width - 28 : x <= 28;
+    if (!isLeadingEdge) return;
+
+    _archiveBackPointerId = event.pointer;
+    _archiveBackStartPosition = event.localPosition;
+    _archiveBackLastPosition = event.localPosition;
+    _archiveBackLastTimestamp = event.timeStamp;
+    _archiveBackDistance = 0;
+    _archiveBackVelocity = 0;
+  }
+
+  void _handleArchiveBackPointerMove(PointerMoveEvent event) {
+    if (_archiveBackPointerId != event.pointer ||
+        _archiveBackStartPosition == null ||
+        _archiveBackLastPosition == null ||
+        _archiveBackLastTimestamp == null) {
+      return;
+    }
+
+    final start = _archiveBackStartPosition!;
+    final last = _archiveBackLastPosition!;
+    final delta = event.localPosition - last;
+    final movedFromStart = event.localPosition - start;
+    if (_archiveBackDistance < 12 &&
+        movedFromStart.dy.abs() > 12 &&
+        movedFromStart.dy.abs() > movedFromStart.dx.abs()) {
+      _resetArchiveBackPointer();
+      return;
+    }
+
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final closingDelta = isRtl ? -delta.dx : delta.dx;
+    final elapsedMicros =
+        event.timeStamp.inMicroseconds - _archiveBackLastTimestamp!.inMicroseconds;
+    if (elapsedMicros > 0) {
+      _archiveBackVelocity = closingDelta * 1000000 / elapsedMicros;
+    }
+    final width = MediaQuery.sizeOf(context).width;
+    _archiveBackDistance = (isRtl
+            ? start.dx - event.localPosition.dx
+            : event.localPosition.dx - start.dx)
+        .clamp(0.0, width)
+        .toDouble();
+    _archiveBackLastPosition = event.localPosition;
+    _archiveBackLastTimestamp = event.timeStamp;
+  }
+
+  void _handleArchiveBackPointerUp(PointerEvent event) {
+    if (_archiveBackPointerId != event.pointer) return;
+    final width = MediaQuery.sizeOf(context).width;
+    final shouldClose = _archiveBackDistance >= width * .33 ||
+        _archiveBackVelocity >= 1400;
+    _resetArchiveBackPointer();
+    if (shouldClose && mounted) _closeArchivedChatsView();
+  }
+
+  void _resetArchiveBackPointer() {
+    _archiveBackPointerId = null;
+    _archiveBackStartPosition = null;
+    _archiveBackLastPosition = null;
+    _archiveBackLastTimestamp = null;
+    _archiveBackDistance = 0;
+    _archiveBackVelocity = 0;
+  }
+
+  bool _handleArchivePullNotification(ScrollNotification notification) {
+    if (notification.depth != 0 ||
+        notification.metrics.axis != Axis.vertical) {
+      return false;
+    }
+    if (!_canRevealArchiveFolder) {
+      if (_archivePullProgress > 0 || _archivePullStartedAt != null) {
+        setState(() {
+          _archivePullProgress = 0;
+          _archivePullStartedAt = null;
+        });
+      }
+      return false;
+    }
+
+    if (notification is OverscrollNotification) {
+      final atTop = notification.metrics.pixels <=
+          notification.metrics.minScrollExtent + 1;
+      if (atTop && notification.overscroll < 0) {
+        _archivePullStartedAt ??= DateTime.now();
+        setState(() {
+          _archivePullProgress = (_archivePullProgress +
+                  (-notification.overscroll / 150))
+              .clamp(0.0, 1.15)
+              .toDouble();
+        });
+      } else if (notification.overscroll > 0 &&
+          _archivePullProgress > 0) {
+        setState(() {
+          _archivePullProgress = (_archivePullProgress -
+                  notification.overscroll / 150)
+              .clamp(0.0, 1.15)
+              .toDouble();
+          if (_archivePullProgress < .02) {
+            _archivePullStartedAt = null;
+          }
+        });
+      }
+    } else if (notification is ScrollEndNotification &&
+        _archivePullStartedAt != null) {
+      final elapsed = DateTime.now().difference(_archivePullStartedAt!);
+      final shouldReveal = _archivePullProgress >= .85 &&
+          elapsed >= const Duration(milliseconds: 200);
+      setState(() {
+        _archivePullProgress = 0;
+        _archivePullStartedAt = null;
+      });
+      if (shouldReveal) {
+        HapticFeedback.mediumImpact();
+        _setArchiveFolderHidden(false);
+      }
+    }
+    return false;
   }
 
   Future<void> _handleArchiveSwipe(
@@ -224,22 +360,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   void dispose() {
     _scrollController.removeListener(_scrollListener);
     _scrollController.dispose();
+    _archiveScrollController.dispose();
     super.dispose();
-  }
-
-  Future<void> _refreshPage() async {
-    final archivedChats = ref
-        .read(chatsViewModelProvider)
-        .where((chat) => chat.isArchived)
-        .length;
-    if (!_archivedChatsView && _archiveFolderHidden && archivedChats > 0) {
-      await _setArchiveFolderHidden(false);
-      return;
-    }
-    await Future.wait<void>([
-      ref.read(usersViewModelProvider.notifier).fetchContacts(),
-      ref.read(chattingControllerProvider).getUserChats(),
-    ]);
   }
 
   List<ChatModel> _selectedChats(Iterable<ChatModel> chats) =>
@@ -939,10 +1061,47 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                     size: Sizes.iconSize,
                   ),
                 ),
-          body: RefreshIndicator(
-            onRefresh: _refreshPage,
-            child: CustomScrollView(
-              controller: _scrollController,
+          body: Listener(
+            onPointerDown: _handleArchiveBackPointerDown,
+            onPointerMove: _handleArchiveBackPointerMove,
+            onPointerUp: _handleArchiveBackPointerUp,
+            onPointerCancel: (_) => _resetArchiveBackPointer(),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                NotificationListener<ScrollNotification>(
+                  onNotification: _handleArchivePullNotification,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    reverseDuration: const Duration(milliseconds: 190),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeOutCubic,
+                    transitionBuilder: (child, animation) {
+                      final isArchivePage =
+                          child.key == const ValueKey<String>('archive');
+                      final begin = isArchivePage
+                          ? const Offset(1, 0)
+                          : const Offset(-1, 0);
+                      final curved = CurvedAnimation(
+                        parent: animation,
+                        curve: Curves.easeOutCubic,
+                      );
+                      return FadeTransition(
+                        opacity: curved,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: begin,
+                            end: Offset.zero,
+                          ).animate(curved),
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: CustomScrollView(
+              key: ValueKey<String>(_archivedChatsView ? 'archive' : 'inbox'),
+              controller: _archivedChatsView
+                  ? _archiveScrollController
+                  : _scrollController,
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 SliverAppBar(
@@ -1107,7 +1266,63 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 ),
               ],
             ),
-          ),
+                  ),
+                ),
+                if (_archivePullProgress > 0)
+                  Positioned(
+                    top: MediaQuery.paddingOf(context).top + 76,
+                    left: 0,
+                    right: 0,
+                    child: IgnorePointer(
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Palette.secondary,
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: Palette.quaternary),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(.10),
+                                blurRadius: 16,
+                                offset: const Offset(0, 5),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Transform.rotate(
+                                angle: _archivePullProgress * 3.141592653589793,
+                                child: const Icon(
+                                  Icons.keyboard_double_arrow_down_rounded,
+                                  size: 20,
+                                  color: Palette.accent,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                _archivePullProgress >= .85
+                                    ? 'Release to show Archive'
+                                    : 'Pull to show Archive',
+                                style: const TextStyle(
+                                  color: Palette.primaryText,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          )
           ),
         );
       },
