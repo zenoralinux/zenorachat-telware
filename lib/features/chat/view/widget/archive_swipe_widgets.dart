@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
@@ -30,6 +31,25 @@ class _ChatArchiveSwipeActionState extends State<ChatArchiveSwipeAction> {
   double _offset = 0;
   bool _committing = false;
   double _availableWidth = 0;
+
+  bool _acceptSwipePointer(PointerDownEvent event) {
+    if (!widget.enabled || _committing) return false;
+
+    // Keep the edge reserved for TelegramSwipePage's interactive back
+    // recognizer. The page uses a 28px edge; leave a small safety margin.
+    const backEdgeWidth = 32.0;
+    final viewportWidth = MediaQuery.sizeOf(context).width;
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    return isRtl
+        ? event.position.dx < viewportWidth - backEdgeWidth
+        : event.position.dx > backEdgeWidth;
+  }
+
+  void _cancelDrag() {
+    if (mounted && !_committing) {
+      setState(() => _offset = 0);
+    }
+  }
 
   void _updateDrag(DragUpdateDetails details) {
     if (!widget.enabled || _committing) return;
@@ -134,14 +154,22 @@ class _ChatArchiveSwipeActionState extends State<ChatArchiveSwipeAction> {
                   curve: Curves.easeOutCubic,
                   width: double.infinity,
                   transform: Matrix4.translationValues(_offset, 0, 0),
-                  child: GestureDetector(
+                  child: RawGestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onHorizontalDragUpdate: _updateDrag,
-                    onHorizontalDragEnd: _finishDrag,
-                    onHorizontalDragCancel: () {
-                      if (mounted && !_committing) {
-                        setState(() => _offset = 0);
-                      }
+                    gestures: <Type, GestureRecognizerFactory>{
+                      _ArchiveRowHorizontalDragGestureRecognizer:
+                          GestureRecognizerFactoryWithHandlers<
+                              _ArchiveRowHorizontalDragGestureRecognizer>(
+                        () => _ArchiveRowHorizontalDragGestureRecognizer(
+                          shouldAcceptPointer: _acceptSwipePointer,
+                        ),
+                        (recognizer) {
+                          recognizer
+                            ..onUpdate = _updateDrag
+                            ..onEnd = _finishDrag
+                            ..onCancel = _cancelDrag;
+                        },
+                      ),
                     },
                     child: SizedBox(
                       width: double.infinity,
@@ -155,6 +183,23 @@ class _ChatArchiveSwipeActionState extends State<ChatArchiveSwipeAction> {
         );
       },
     );
+  }
+}
+
+/// A row swipe recognizer that can decline the pointer before entering the
+/// gesture arena, leaving the leading edge free for route-level back navigation.
+class _ArchiveRowHorizontalDragGestureRecognizer
+    extends HorizontalDragGestureRecognizer {
+  _ArchiveRowHorizontalDragGestureRecognizer({
+    required this.shouldAcceptPointer,
+  });
+
+  final bool Function(PointerDownEvent event) shouldAcceptPointer;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    if (!shouldAcceptPointer(event)) return;
+    super.addAllowedPointer(event);
   }
 }
 

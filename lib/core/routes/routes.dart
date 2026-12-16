@@ -222,6 +222,7 @@ class Routes {
                   },
                   archivedOnly: true,
                 ),
+                swipeBackMode: TelegramSwipeBackMode.edgeOnly,
               );
             },
           ),

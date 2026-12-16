@@ -588,6 +588,22 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     return 'last seen a long time ago';
   }
 
+  String _typingStatusLabel(ChatModel chat) {
+    if (chat.type == ChatType.private) return 'is typing';
+
+    final names = _activeTypingNames
+        .map((name) => name.trim())
+        .where((name) => name.isNotEmpty)
+        .toList(growable: false);
+    if (names.isEmpty) return 'is typing';
+    if (names.length == 1) return '${names.first} is typing';
+    if (names.length == 2) return '${names[0]} and ${names[1]} are typing';
+
+    final otherCount = names.length - 2;
+    final otherLabel = otherCount == 1 ? 'other' : 'others';
+    return '${names[0]}, ${names[1]} and $otherCount $otherLabel are typing';
+  }
+
 
   void _startPinnedMessagesPolling(String roomId) {
     _pinnedMessagesSyncTimer?.cancel();
@@ -1695,9 +1711,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
             : "$membersNumber subscribers${membersNumber > 1 ? "s" : ""}";
     final typingSubtitle = _activeTypingNames.isEmpty
         ? null
-        : chatModel.type == ChatType.private
-            ? 'typing…'
-            : '${_activeTypingNames.join(', ')} typing…';
+        : _typingStatusLabel(chatModel);
     final String subtitle = typingSubtitle ?? normalSubtitle;
 
     _isMuted = chatModel.isMuted;
@@ -1781,6 +1795,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             photo: photo,
                             imageBytes: imageBytes,
                             isSavedMessages: chatModel.isSavedMessages,
+                            isTyping: typingSubtitle != null,
+                            isOnline: typingSubtitle == null &&
+                                chatModel.type == ChatType.private &&
+                                chatModel.presenceVisible &&
+                                chatModel.isOnline,
                           ),
                         )
                       : TextField(

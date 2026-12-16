@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/routes/telegram_swipe_page.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/archive_swipe_widgets.dart';
 
 Future<GoRouter> _pumpNavigator(
   WidgetTester tester, {
@@ -178,6 +179,40 @@ void main() {
 
       expect(find.text('OPEN DETAILS'), findsOneWidget);
       expect(find.text('DETAILS'), findsNothing);
+    });
+
+    testWidgets(
+        'archived row swipe recognizer leaves the leading edge free for back',
+        (tester) async {
+      _setPhoneViewport(tester);
+      final router = await _pumpNavigator(
+        tester,
+        mode: TelegramSwipeBackMode.edgeOnly,
+        detailsChild: Center(
+          child: SizedBox(
+            width: 400,
+            height: 80,
+            child: ChatArchiveSwipeAction(
+              isArchived: true,
+              onAction: () async {},
+              child: const ColoredBox(
+                color: Colors.black12,
+                child: Center(child: Text('ARCHIVED CHAT ROW')),
+              ),
+            ),
+          ),
+        ),
+      );
+      addTearDown(router.dispose);
+
+      await tester.dragFrom(
+        const Offset(8, 400),
+        const Offset(300, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('OPEN DETAILS'), findsOneWidget);
+      expect(find.text('ARCHIVED CHAT ROW'), findsNothing);
     });
 
     testWidgets('disabled mode never pops the current route by dragging',
