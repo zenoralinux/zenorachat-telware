@@ -440,6 +440,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
               children: [
                 Icon(
                   Icons.favorite_rounded,
+                  key: ValueKey("$keyValue-chat-tile-reaction-icon"),
                   size: 15,
                   color: previewTextColor,
                 ),
