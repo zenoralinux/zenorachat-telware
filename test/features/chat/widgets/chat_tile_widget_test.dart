@@ -487,7 +487,12 @@ void main() {
       );
 
       final previewText = tester.widget<HighlightTextWidget>(
-        find.byType(HighlightTextWidget),
+        find.descendant(
+          of: find.byKey(ValueKey(
+            'chat-tile-reaction-color${ChatKeys.chatTileDisplayTextPostfix.value}',
+          )),
+          matching: find.byType(HighlightTextWidget),
+        ),
       );
       final reactionIcon = tester.widget<Icon>(
         find.byKey(const ValueKey(
