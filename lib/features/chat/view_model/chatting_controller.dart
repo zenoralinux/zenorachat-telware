@@ -80,6 +80,7 @@ class ChattingController {
   final Set<String> _albumSendInProgress = <String>{};
   final Set<String> _textEditInProgress = <String>{};
   final Set<String> _groupReadStateSyncInProgress = <String>{};
+  final Map<String, int> _groupNotificationReadWatermarks = <String, int>{};
   final Map<String, Future<void>> _reactionRequestQueues =
       <String, Future<void>>{};
   bool _roomCreationInProgress = false;
@@ -1560,6 +1561,29 @@ class ChattingController {
       debugPrint('Zenora visible read receipt failed: ${result.appError}');
       return false;
     }
+
+    // Mirror Web's independent mention/reaction cursors. Only advance them
+    // through the highest message actually visible to the user; opening a
+    // group or refreshing the list alone never dismisses these notifications.
+    final previousNotificationCursor =
+        _groupNotificationReadWatermarks[chatId] ?? 0;
+    final roomId = int.tryParse(chatId);
+    if (isGroup &&
+        roomId != null &&
+        visibleToId > previousNotificationCursor) {
+      try {
+        await ZenoraApiClient.instance.markGroupChatNotificationsRead(
+          roomId: roomId,
+          maxMessageId: visibleToId,
+        );
+        _groupNotificationReadWatermarks[chatId] = visibleToId;
+      } catch (error) {
+        // The normal message-read receipt remains successful; a later visible
+        // range retries notification cursors without losing the chat session.
+        debugPrint('Zenora group notification read sync deferred: $error');
+      }
+    }
+
     _ref.read(chatsViewModelProvider.notifier).setRoomReadState(chatId, visibleToId);
     await _persistCurrentZenoraChats();
     return true;
