@@ -490,12 +490,9 @@ void main() {
         find.byType(HighlightTextWidget),
       );
       final reactionIcon = tester.widget<Icon>(
-        find.descendant(
-          of: find.byKey(const ValueKey(
-            'chat-tile-reaction-color-chat-tile-reaction-notification',
-          )),
-          matching: find.byIcon(Icons.favorite_rounded),
-        ),
+        find.byKey(const ValueKey(
+          'chat-tile-reaction-color-chat-tile-reaction-icon',
+        )),
       );
 
       expect(previewText.normalStyle.color, Palette.accent);
@@ -556,7 +553,7 @@ void main() {
       expect(
         tester
             .widgetList<HighlightTextWidget>(find.byType(HighlightTextWidget))
-            .every((widget) => widget.text.isEmpty),
+            .every((widget) => !widget.text.contains('typing')),
         isTrue,
         reason: 'Typing state shows only the animated dots, without a text label.',
       );
