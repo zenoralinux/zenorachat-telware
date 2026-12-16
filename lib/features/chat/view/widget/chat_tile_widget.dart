@@ -205,7 +205,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
             if (title.isNotEmpty) title,
             if (artist.isNotEmpty) artist,
           ];
-          return metadata.isEmpty ? 'Music' : metadata.join(' — ');
+          return metadata.isEmpty ? '🎧 Music' : '🎧 ${metadata.join(' — ')}';
         }
         return 'Voice message';
       case MessageContentType.file:
@@ -435,6 +435,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                     0) ...[
                   const SizedBox(width: 2),
                   Text(
+                    key: ValueKey("$keyValue-chat-tile-mention-reply-count"),
                     (chatModel.unreadMentionsCount +
                                 chatModel.unreadRepliesCount >
                             99)
@@ -466,6 +467,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                 ),
                 const SizedBox(width: 2),
                 Text(
+                  key: ValueKey("$keyValue-chat-tile-reaction-count"),
                   chatModel.unreadReactionCount > 99
                       ? '99+'
                       : chatModel.unreadReactionCount.toString(),
