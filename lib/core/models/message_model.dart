@@ -238,6 +238,11 @@ class MessageModel {
   final String? searchSenderType;
   final String? searchSenderRoomId;
 
+  /// Forward-origin label and total media count are transient chat-list metadata.
+  /// They deliberately stay outside the persisted Hive schema and message JSON.
+  final String? forwardedFromName;
+  final int mediaAttachmentCount;
+
 //<editor-fold desc="Data Methods">
   MessageModel({
     this.autoDeleteTimestamp,
@@ -270,6 +275,8 @@ class MessageModel {
     this.searchSenderAvatarUrl,
     this.searchSenderType,
     this.searchSenderRoomId,
+    this.forwardedFromName,
+    this.mediaAttachmentCount = 0,
     List<String>? threadMessages,
   }) : threadMessages = threadMessages ?? [];
 
@@ -320,6 +327,8 @@ class MessageModel {
         other.searchSenderAvatarUrl == searchSenderAvatarUrl &&
         other.searchSenderType == searchSenderType &&
         other.searchSenderRoomId == searchSenderRoomId &&
+        other.forwardedFromName == forwardedFromName &&
+        other.mediaAttachmentCount == mediaAttachmentCount &&
         listEquals(other.reactions, reactions);
   }
 
@@ -354,7 +363,9 @@ class MessageModel {
         searchSenderUsername.hashCode ^
         searchSenderAvatarUrl.hashCode ^
         searchSenderType.hashCode ^
-        searchSenderRoomId.hashCode;
+        searchSenderRoomId.hashCode ^
+        forwardedFromName.hashCode ^
+        mediaAttachmentCount.hashCode;
   }
 
   @override
@@ -413,6 +424,8 @@ class MessageModel {
     String? searchSenderAvatarUrl,
     String? searchSenderType,
     String? searchSenderRoomId,
+    String? forwardedFromName,
+    int? mediaAttachmentCount,
     bool clearEditOperation = false,
   }) {
     return MessageModel(
@@ -456,6 +469,8 @@ class MessageModel {
           searchSenderAvatarUrl ?? this.searchSenderAvatarUrl,
       searchSenderType: searchSenderType ?? this.searchSenderType,
       searchSenderRoomId: searchSenderRoomId ?? this.searchSenderRoomId,
+      forwardedFromName: forwardedFromName ?? this.forwardedFromName,
+      mediaAttachmentCount: mediaAttachmentCount ?? this.mediaAttachmentCount,
     );
   }
 
