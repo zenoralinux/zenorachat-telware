@@ -174,7 +174,9 @@ void main() {
             width: 360,
             child: ChatArchiveSwipeAction(
               isArchived: true,
-              onAction: () async => restoreCount++,
+              onAction: () async {
+                restoreCount++;
+              },
               child: const SizedBox(
                 key: ValueKey<String>('archived-chat-swipe-row'),
                 height: 72,
