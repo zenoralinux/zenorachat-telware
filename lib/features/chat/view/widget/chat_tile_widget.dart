@@ -423,10 +423,10 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
+                  Icons.alternate_email_rounded,
                   key: ValueKey(
                     "$keyValue${ChatKeys.chatTileMentionPostfix.value}",
                   ),
-                  Icons.alternate_email_rounded,
                   size: 17,
                   color: Theme.of(context).colorScheme.primary,
                 ),
@@ -435,7 +435,6 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                     0) ...[
                   const SizedBox(width: 2),
                   Text(
-                    key: ValueKey("$keyValue-chat-tile-mention-reply-count"),
                     (chatModel.unreadMentionsCount +
                                 chatModel.unreadRepliesCount >
                             99)
@@ -443,6 +442,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                         : (chatModel.unreadMentionsCount +
                                 chatModel.unreadRepliesCount)
                             .toString(),
+                    key: ValueKey("$keyValue-chat-tile-mention-reply-count"),
                     style: const TextStyle(
                       fontSize: 11,
                       color: Palette.accentText,
@@ -467,10 +467,10 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                 ),
                 const SizedBox(width: 2),
                 Text(
-                  key: ValueKey("$keyValue-chat-tile-reaction-count"),
                   chatModel.unreadReactionCount > 99
                       ? '99+'
                       : chatModel.unreadReactionCount.toString(),
+                  key: ValueKey("$keyValue-chat-tile-reaction-count"),
                   style: const TextStyle(
                     fontSize: 11,
                     color: Palette.accentText,
