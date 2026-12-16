@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:hive/hive.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -36,6 +37,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   bool isAppBarCollapsed = false;
   bool _bulkActionInProgress = false;
   List<String>? _pinnedChatOrderOverride;
+  bool _archivedChatsView = false;
+  bool _archiveFolderHidden = false;
+  String? _archiveVisibilityUserId;
+  String? _archiveVisibilityLoadingUserId;
+  int _archiveVisibilityRequest = 0;
+  double _mainChatsScrollOffset = 0;
 
   bool get _isSelectionMode => _selectedChatIds.isNotEmpty;
 
@@ -45,7 +52,162 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     _scrollController.addListener(_scrollListener);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(chattingControllerProvider).init();
+      _loadArchiveFolderVisibility(ref.read(userProvider)?.id);
     });
+  }
+
+  Future<void> _loadArchiveFolderVisibility(String? rawUserId) async {
+    final userId = rawUserId?.trim() ?? '';
+    if (_archiveVisibilityUserId == userId ||
+        _archiveVisibilityLoadingUserId == userId) {
+      return;
+    }
+    _archiveVisibilityLoadingUserId = userId;
+    final request = ++_archiveVisibilityRequest;
+    var hidden = false;
+    if (userId.isNotEmpty) {
+      try {
+        hidden = Hive.box<bool>('zenora-archive-preferences')
+                .get('zenora_chat_archive_folder_hidden_v1_$userId',
+                    defaultValue: false) ??
+            false;
+      } catch (error) {
+        debugPrint('Archive folder preference could not be loaded: $error');
+      }
+    }
+    if (!mounted || request != _archiveVisibilityRequest) return;
+    setState(() {
+      _archiveVisibilityUserId = userId;
+      _archiveVisibilityLoadingUserId = null;
+      _archiveFolderHidden = hidden;
+    });
+  }
+
+  Future<void> _setArchiveFolderHidden(bool hidden) async {
+    if (_archiveFolderHidden == hidden) return;
+    setState(() => _archiveFolderHidden = hidden);
+    HapticFeedback.selectionClick();
+    final userId = _archiveVisibilityUserId?.trim() ?? '';
+    if (userId.isEmpty) return;
+    try {
+      await Hive.box<bool>('zenora-archive-preferences').put(
+        'zenora_chat_archive_folder_hidden_v1_$userId',
+        hidden,
+      );
+    } catch (error) {
+      debugPrint('Archive folder preference could not be saved: $error');
+    }
+  }
+
+  void _openArchivedChatsView() {
+    if (_archivedChatsView || _bulkActionInProgress) return;
+    _mainChatsScrollOffset =
+        _scrollController.hasClients ? _scrollController.offset : 0;
+    setState(() => _archivedChatsView = true);
+    HapticFeedback.selectionClick();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) _scrollController.jumpTo(0);
+    });
+  }
+
+  void _closeArchivedChatsView() {
+    if (!_archivedChatsView || _bulkActionInProgress) return;
+    setState(() {
+      _archivedChatsView = false;
+      _selectedChatIds.clear();
+    });
+    HapticFeedback.selectionClick();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scrollController.hasClients) return;
+      final position = _scrollController.position;
+      final target = _mainChatsScrollOffset
+          .clamp(0.0, position.maxScrollExtent)
+          .toDouble();
+      _scrollController.jumpTo(target);
+    });
+  }
+
+  Future<void> _handleArchiveSwipe(
+    ChatModel chat,
+    bool isCurrentlyArchived,
+  ) async {
+    if (_bulkActionInProgress) {
+      throw StateError('Another chat action is in progress.');
+    }
+    final roomId = int.tryParse(chat.id ?? '') ?? 0;
+    if (roomId <= 0 || chat.isSavedMessages) {
+      throw StateError('This chat cannot be archived.');
+    }
+    final action = isCurrentlyArchived ? 'unarchive' : 'archive';
+    setState(() => _bulkActionInProgress = true);
+    try {
+      await ref.read(chattingControllerProvider).performBulkChatAction(
+            action: action,
+            roomIds: <String>[roomId.toString()],
+          );
+      if (mounted) _showArchiveUndoNotice(action, <ChatModel>[chat]);
+    } catch (error) {
+      if (mounted) {
+        _showNotice(
+          '${action == 'archive' ? 'Archive' : 'Restore'} failed: $error',
+          isError: true,
+        );
+      }
+      rethrow;
+    } finally {
+      if (mounted) setState(() => _bulkActionInProgress = false);
+    }
+  }
+
+  void _showArchiveUndoNotice(String action, List<ChatModel> chats) {
+    final message = action == 'archive'
+        ? 'Chat moved to Archived Chats.'
+        : 'Chat restored to the main list.';
+    final undoAction =
+        action == 'archive' ? 'unarchive_restore' : 'archive';
+    final roomIds = chats
+        .map((chat) => int.tryParse(chat.id ?? '') ?? 0)
+        .where((id) => id > 0)
+        .toList(growable: false);
+    if (!mounted || roomIds.isEmpty) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(seconds: 5),
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(
+            label: 'UNDO',
+            onPressed: () => _undoArchiveAction(undoAction, roomIds),
+          ),
+        ),
+      );
+  }
+
+  Future<void> _undoArchiveAction(
+    String action,
+    List<int> roomIds,
+  ) async {
+    if (_bulkActionInProgress || roomIds.isEmpty) return;
+    setState(() => _bulkActionInProgress = true);
+    try {
+      await ref.read(chattingControllerProvider).performBulkChatAction(
+            action: action,
+            roomIds: roomIds.map((id) => id.toString()).toList(growable: false),
+          );
+      if (mounted) {
+        _showNotice(
+          action == 'unarchive_restore'
+              ? 'Chat restored.'
+              : 'Chat moved back to Archived Chats.',
+        );
+      }
+    } catch (error) {
+      if (mounted) _showNotice('Undo failed: $error', isError: true);
+    } finally {
+      if (mounted) setState(() => _bulkActionInProgress = false);
+    }
   }
 
   bool _scrollListener() {
@@ -66,6 +228,14 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   }
 
   Future<void> _refreshPage() async {
+    final archivedChats = ref
+        .read(chatsViewModelProvider)
+        .where((chat) => chat.isArchived)
+        .length;
+    if (!_archivedChatsView && _archiveFolderHidden && archivedChats > 0) {
+      await _setArchiveFolderHidden(false);
+      return;
+    }
     await Future.wait<void>([
       ref.read(usersViewModelProvider.notifier).fetchContacts(),
       ref.read(chattingControllerProvider).getUserChats(),
@@ -596,17 +766,22 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       if (!mounted) return;
 
       if (clearSelectionOnSuccess) _exitSelectionMode();
-      final successText = switch (action) {
-        'delete' => deleteDirectMessagesForBoth
-            ? 'Chats deleted; private messages were removed for both participants.'
-            : 'Delete / leave operation completed.',
-        'pin' => 'Selected chats pinned.',
-        'unpin' => 'Selected chats unpinned.',
-        'mute' => 'Notifications muted for selected chats.',
-        'unmute' => 'Notifications enabled for selected chats.',
-        _ => 'Action completed.',
-      };
-      _showNotice(successText);
+      if (action == 'archive' || action == 'unarchive') {
+        _showArchiveUndoNotice(action, targets);
+      } else {
+        final successText = switch (action) {
+          'delete' => deleteDirectMessagesForBoth
+              ? 'Chats deleted; private messages were removed for both participants.'
+              : 'Delete / leave operation completed.',
+          'pin' => 'Selected chats pinned.',
+          'unpin' => 'Selected chats unpinned.',
+          'mute' => 'Notifications muted for selected chats.',
+          'unmute' => 'Notifications enabled for selected chats.',
+          'unarchive_restore' => 'Archived chats restored.',
+          _ => 'Action completed.',
+        };
+        _showNotice(successText);
+      }
     } catch (error) {
       if (!mounted) return;
       if (action == 'pin' && error.toString().contains('PIN_LIMIT_REACHED')) {
@@ -716,6 +891,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   @override
   Widget build(BuildContext context) {
     final chats = ref.watch(chatsViewModelProvider);
+    final currentUserId = ref.watch(userProvider)?.id?.trim() ?? '';
+    if (_archiveVisibilityUserId != currentUserId &&
+        _archiveVisibilityLoadingUserId != currentUserId) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _loadArchiveFolderVisibility(currentUserId);
+      });
+    }
     final selectedChats = _selectedChats(chats);
     final selectionMode = _isSelectionMode;
     final isAdmin = ref.watch(userProvider)?.isAdmin == true;
@@ -723,19 +905,30 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         selectedChats.every((chat) => chat.isPinned);
     final allSelectedMuted = selectedChats.isNotEmpty &&
         selectedChats.every((chat) => chat.isMuted);
+    final allSelectedArchived = selectedChats.isNotEmpty &&
+        selectedChats.every((chat) => chat.isArchived);
+    final containsSavedMessages =
+        selectedChats.any((chat) => chat.isSavedMessages);
+    final visibleChats = chats
+        .where((chat) => chat.isArchived == _archivedChatsView)
+        .toList(growable: false);
 
     return LayoutBuilder(
       builder: (context, constraints) {
         return PopScope<void>(
-          canPop: !selectionMode,
+          canPop: !selectionMode && !_archivedChatsView,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && selectionMode && !_bulkActionInProgress) {
-              _exitSelectionMode();
+            if (!didPop && !_bulkActionInProgress) {
+              if (selectionMode) {
+                _exitSelectionMode();
+              } else if (_archivedChatsView) {
+                _closeArchivedChatsView();
+              }
             }
           },
           child: Scaffold(
             drawer: const AppDrawer(),
-          floatingActionButton: kIsWeb || selectionMode
+          floatingActionButton: kIsWeb || selectionMode || _archivedChatsView
               ? const SizedBox()
               : FloatingActionButton(
                   onPressed: () => context.push(Routes.addMyStory),
@@ -754,7 +947,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               slivers: [
                 SliverAppBar(
                   backgroundColor: Palette.secondary,
-                  expandedHeight: selectionMode
+                  expandedHeight: selectionMode || _archivedChatsView
                       ? kToolbarHeight
                       : kIsWeb
                           ? 150
@@ -764,14 +957,23 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   floating: false,
                   snap: false,
                   pinned: true,
-                  automaticallyImplyLeading: !selectionMode,
+                  automaticallyImplyLeading:
+                      !selectionMode && !_archivedChatsView,
                   leading: selectionMode
                       ? IconButton(
                           tooltip: 'Cancel selection',
                           onPressed: _bulkActionInProgress ? null : _exitSelectionMode,
                           icon: const Icon(Icons.close_rounded),
                         )
-                      : null,
+                      : _archivedChatsView
+                          ? IconButton(
+                              tooltip: 'Back to chats',
+                              onPressed: _bulkActionInProgress
+                                  ? null
+                                  : _closeArchivedChatsView,
+                              icon: const Icon(Icons.arrow_back_rounded),
+                            )
+                          : null,
                   title: selectionMode
                       ? Text(
                           '${selectedChats.length} selected',
@@ -781,11 +983,20 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                             fontWeight: FontWeight.w600,
                           ),
                         )
-                      : ColapsedStories(
-                          resolver: _scrollListener,
-                          scrollController: _scrollController,
-                        ),
-                  flexibleSpace: selectionMode
+                      : _archivedChatsView
+                          ? const Text(
+                              'Archived Chats',
+                              style: TextStyle(
+                                color: Palette.primaryText,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            )
+                          : ColapsedStories(
+                              resolver: _scrollListener,
+                              scrollController: _scrollController,
+                            ),
+                  flexibleSpace: selectionMode || _archivedChatsView
                       ? null
                       : ExpandedStories(
                           resolver: _scrollListener,
@@ -816,6 +1027,24 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                                 : Icons.notifications_off_outlined),
                           ),
                           IconButton(
+                            tooltip: allSelectedArchived
+                                ? 'Unarchive'
+                                : 'Archive',
+                            onPressed: _bulkActionInProgress ||
+                                    (!allSelectedArchived && containsSavedMessages)
+                                ? null
+                                : () => _runBulkAction(
+                                      allSelectedArchived
+                                          ? 'unarchive'
+                                          : 'archive',
+                                    ),
+                            icon: Icon(
+                              allSelectedArchived
+                                  ? Icons.unarchive_outlined
+                                  : Icons.archive_outlined,
+                            ),
+                          ),
+                          IconButton(
                             tooltip: 'Delete / Leave',
                             onPressed: _bulkActionInProgress
                                 ? null
@@ -826,7 +1055,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                             tooltip: 'More options',
                             onSelected: (value) {
                               if (value == 'select_all') {
-                                _selectAllVisibleChats(chats);
+                                _selectAllVisibleChats(visibleChats);
                               } else if (value == 'filter' && selectedChats.length == 1) {
                                 _filterSelectedGroup(selectedChats.single);
                               }
@@ -870,6 +1099,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   isSavingPinnedChatOrder: _bulkActionInProgress,
                   pinnedChatOrderOverride: _pinnedChatOrderOverride,
                   onPinnedChatReorder: _handlePinnedChatsReordered,
+                  isArchivedView: _archivedChatsView,
+                  archiveFolderHidden: _archiveFolderHidden,
+                  onArchiveFolderTap: _openArchivedChatsView,
+                  onHideArchiveFolder: () => _setArchiveFolderHidden(true),
+                  onChatArchiveRequested: _handleArchiveSwipe,
                 ),
               ],
             ),

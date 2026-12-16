@@ -4,10 +4,11 @@ import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
+import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
-
 import 'package:telware_cross_platform/features/chat/view/widget/chat_tile_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/archive_swipe_widgets.dart';
 import 'package:telware_cross_platform/features/chat/utils/pinned_chat_order.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 
@@ -19,6 +20,12 @@ class ChatsList extends ConsumerWidget {
   final bool isSavingPinnedChatOrder;
   final List<String>? pinnedChatOrderOverride;
   final void Function(int oldIndex, int newIndex)? onPinnedChatReorder;
+  final bool isArchivedView;
+  final bool archiveFolderHidden;
+  final VoidCallback? onArchiveFolderTap;
+  final VoidCallback? onHideArchiveFolder;
+  final Future<void> Function(ChatModel chat, bool isArchived)?
+      onChatArchiveRequested;
 
   const ChatsList({
     super.key,
@@ -29,20 +36,32 @@ class ChatsList extends ConsumerWidget {
     this.isSavingPinnedChatOrder = false,
     this.pinnedChatOrderOverride,
     this.onPinnedChatReorder,
+    this.isArchivedView = false,
+    this.archiveFolderHidden = false,
+    this.onArchiveFolderTap,
+    this.onHideArchiveFolder,
+    this.onChatArchiveRequested,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final chats = ref.watch(chatsViewModelProvider);
+    final allChats = ref.watch(chatsViewModelProvider);
     final currentUserId = ref.watch(userProvider)?.id ?? '';
     ChatKeys.resetChatTilePrefixSubvalue();
 
-    final pinnedChats = chats
-        .where((chat) => chat.isPinned && !chat.isArchived)
+    final archivedChats = allChats
+        .where((chat) => chat.isArchived)
+        .toList(growable: false);
+    final visibleChats = isArchivedView
+        ? archivedChats
+        : allChats.where((chat) => !chat.isArchived).toList(growable: false);
+
+    final pinnedChats = visibleChats
+        .where((chat) => chat.isPinned)
         .toList()
       ..sort(_comparePinnedChats);
 
-    final override = pinnedChatOrderOverride;
+    final override = isArchivedView ? null : pinnedChatOrderOverride;
     if (override != null && override.isNotEmpty) {
       final order = <String, int>{
         for (var index = 0; index < override.length; index++)
@@ -55,13 +74,72 @@ class ChatsList extends ConsumerWidget {
       });
     }
 
-    final otherChats = chats
-        .where((chat) => !chat.isPinned || chat.isArchived)
+    final otherChats = visibleChats
+        .where((chat) => !chat.isPinned)
         .toList(growable: false);
 
     final slivers = <Widget>[];
+
+    if (!isArchivedView &&
+        !archiveFolderHidden &&
+        archivedChats.isNotEmpty) {
+      final unreadCount = archivedChats.fold<int>(
+        0,
+        (total, chat) => total + chat.unreadMessagesCount,
+      );
+      slivers.add(
+        SliverToBoxAdapter(
+          child: ArchiveFolderTile(
+            chatCount: archivedChats.length,
+            unreadCount: unreadCount,
+            onTap: onArchiveFolderTap ?? () {},
+            onHide: onHideArchiveFolder ?? () {},
+          ),
+        ),
+      );
+    }
+
+    if (isArchivedView && visibleChats.isEmpty) {
+      slivers.add(
+        const SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.all(32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.archive_outlined,
+                      size: 54, color: Palette.accentText),
+                  SizedBox(height: 14),
+                  Text(
+                    'No archived chats',
+                    style: TextStyle(
+                      color: Palette.primaryText,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  SizedBox(height: 6),
+                  Text(
+                    'Chats you archive will appear here.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Palette.accentText,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     if (pinnedChats.isNotEmpty) {
-      if (isSelectionMode) {
+      final canReorderPinned = isSelectionMode && !isArchivedView;
+      if (canReorderPinned) {
         slivers.add(
           SliverReorderableList(
             itemCount: pinnedChats.length,
@@ -69,11 +147,19 @@ class ChatsList extends ConsumerWidget {
             itemBuilder: (context, index) {
               final chat = pinnedChats[index];
               final isSelected = selectedChatIds.contains(chat.id);
-              final row = _buildChatRow(chat, currentUserId, isSelected, index);
+              final row = _buildChatRow(
+                chat,
+                currentUserId,
+                isSelected,
+                index,
+                isArchivedView,
+              );
               if (!PinnedChatOrder.canStartPinnedChatDrag(
                 isSelectionMode: isSelectionMode,
                 isSaving: isSavingPinnedChatOrder,
-              )) return row;
+              )) {
+                return row;
+              }
               return ReorderableDelayedDragStartListener(
                 key: ValueKey<String>('chat-row-${chat.id ?? 'unknown'}'),
                 index: index,
@@ -91,6 +177,7 @@ class ChatsList extends ConsumerWidget {
                 currentUserId,
                 selectedChatIds.contains(pinnedChats[index].id),
                 index,
+                isArchivedView,
               ),
               childCount: pinnedChats.length,
             ),
@@ -107,7 +194,8 @@ class ChatsList extends ConsumerWidget {
               otherChats[index],
               currentUserId,
               selectedChatIds.contains(otherChats[index].id),
-              index,
+              pinnedChats.length + index,
+              isArchivedView,
             ),
             childCount: otherChats.length,
           ),
@@ -129,6 +217,7 @@ class ChatsList extends ConsumerWidget {
     String userId,
     bool isSelected,
     int index,
+    bool isArchivedView,
   ) {
     ChatKeys.resetChatTilePrefixSubvalue();
     final listKey = ValueKey<String>('chat-row-${chat.id ?? 'unknown'}');
@@ -150,7 +239,7 @@ class ChatsList extends ConsumerWidget {
     );
     final message = chat.messages.isNotEmpty ? chat.messages.last : fakeMessage;
 
-    return Container(
+    final row = Container(
       key: listKey,
       child: ChatTileWidget(
         key: tileKey,
@@ -164,6 +253,18 @@ class ChatsList extends ConsumerWidget {
         isSelected: isSelected,
       ),
     );
+
+    if (isSelectionMode ||
+        chat.isSavedMessages ||
+        onChatArchiveRequested == null) {
+      return row;
+    }
+
+    return ChatArchiveSwipeAction(
+      key: ValueKey<String>('chat-archive-swipe-${chat.id ?? 'unknown'}'),
+      isArchived: isArchivedView,
+      onAction: () => onChatArchiveRequested!(chat, isArchivedView),
+      child: row,
+    );
   }
 }
-

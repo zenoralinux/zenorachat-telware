@@ -64,6 +64,7 @@ Future<void> init() async {
   await Hive.openBox<String>('zenora-session');
   await Hive.openBox<UserModel>('auth-user');
   await Hive.openBox<List>('chats-box'); // List<ChatModel>
+  await Hive.openBox<bool>('zenora-archive-preferences'); // Per-account local archive-folder visibility
   await Hive.openBox<List>('chatting-events-box'); // List<MessageEvent>
   await Hive.openBox<Map>('other-users-box'); // Map<String, UserModel>
   await dotenv.load(fileName: "lib/.env");
