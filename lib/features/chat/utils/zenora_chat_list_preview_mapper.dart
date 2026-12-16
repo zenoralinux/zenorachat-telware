@@ -367,7 +367,7 @@ class ZenoraChatListPreviewMapper {
     name = name
         .replaceAll('_', ' ')
         .replaceAll('.', ' ')
-        .split(RegExp(r'\\s+'))
+        .split(RegExp(r'\s+'))
         .where((part) => part.isNotEmpty)
         .join(' ')
         .trim()
