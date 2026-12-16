@@ -43,11 +43,27 @@ String _typingPreviewLabel(String rawText, {required bool isGroupChat}) {
   if (!isGroupChat) {
     return namesText.isEmpty ? 'is typing' : namesText + ' is typing';
   }
-  // Preserve the exact web chat-list wording for more than two typers:
+  // Match the web list label for more than two typers: 
   // "Ali, Sara and 2 others are typing...".
   final othersMatch = RegExp(
-    r'^(.+),\\s*(.+)\\s+and\\s+(\\d+\\s+others)}
-
+    r'^(.+),\s*(.+)\s+and\s+(\d+\s+others)$',
+    caseSensitive: false,
+  ).firstMatch(namesText);
+  if (othersMatch != null) {
+    return othersMatch.group(1)! + ', ' +
+        othersMatch.group(2)! + ' and ' +
+        othersMatch.group(3)! + ' are typing';
+  }
+  final names = namesText
+      .split(RegExp(r'\s+(?:and|و|،|,)\s+', caseSensitive: false))
+      .map((name) => name.trim())
+      .where((name) => name.isNotEmpty)
+      .take(2)
+      .toList(growable: false);
+  if (names.isEmpty) return 'is typing';
+  if (names.length == 1) return names.first + ' is typing';
+  return names[0] + ' and ' + names[1] + ' are typing';
+}
 class ChatTileWidget extends ConsumerStatefulWidget {
   const ChatTileWidget({
     super.key,
