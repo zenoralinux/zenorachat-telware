@@ -348,196 +348,32 @@ class ZenoraChatListPreviewMapper {
   /// only when the server could not provide embedded audio tags.
   static Map<String, String> _audioFilenameMetadata(String rawName) {
     var name = rawName.trim();
-    if (name.isEmpty) return const <String, String>{'title': 'Music', 'artist': ''};
-    name = name.replaceAll('\\\\', '/').split('/').last;
-    name = name.replaceFirst(RegExp(r'[?#].*    final value = _first(<dynamic>[first, second]);
-    return value.isEmpty ? null : value;
-  }
-
-  static int _int(dynamic value) {
-    if (value is num) return value.toInt();
-    return int.tryParse((value ?? '').toString().trim()) ?? 0;
-  }
-
-  static int _durationSeconds(dynamic value) {
-    if (value is num) return value.floor();
-    return double.tryParse((value ?? '').toString().trim())?.floor() ?? 0;
-  }
-
-  static bool _bool(dynamic value) {
-    if (value is bool) return value;
-    if (value is num) return value != 0;
-    final normalized = (value ?? '').toString().trim().toLowerCase();
-    return normalized == '1' ||
-        normalized == 'true' ||
-        normalized == 'yes';
-  }
-
-  static DateTime? _date(dynamic value) {
-    if (value == null || value.toString().trim().isEmpty) return null;
-    if (value is num) {
-      return DateTime.fromMillisecondsSinceEpoch(value.toInt() * 1000);
+    if (name.isEmpty) {
+      return const <String, String>{'title': 'Music', 'artist': ''};
     }
-    return DateTime.tryParse(value.toString());
-  }
-
-  static String _resolve(
-    String Function(dynamic) resolver,
-    dynamic value,
-  ) {
-    final raw = (value ?? '').toString().trim();
-    if (raw.isEmpty) return '';
-    return resolver(raw);
-  }
-
-  static String _cleanLegacyMediaBody(String body, String kind) {
-    final value = body.trim();
-    if (kind == 'gif' || kind == 'sticker') {
-      final marker = kind == 'gif' ? ':gif:' : ':sticker:';
-      if (value.startsWith(marker)) return '';
+    name = name.replaceAll(String.fromCharCode(92), '/').split('/').last;
+    final queryIndex = name.indexOf('?');
+    final fragmentIndex = name.indexOf('#');
+    final suffixIndex = <int>[
+      if (queryIndex >= 0) queryIndex,
+      if (fragmentIndex >= 0) fragmentIndex,
+    ];
+    if (suffixIndex.isNotEmpty) {
+      suffixIndex.sort();
+      name = name.substring(0, suffixIndex.first);
     }
-    return value;
-  }
-
-  static Map<String, dynamic> _mapAlbumItem(
-    Map<String, dynamic> item, {
-    required String Function(dynamic) resolvePublicUrl,
-  }) {
-    final rawThumbnail = _first(<dynamic>[
-      item['chat_list_thumbnail_url'],
-      item['chat_thumbnail_url'],
-      item['thumbnail_url'],
-      item['preview_url'],
-      item['message_thumbnail_url'],
-    ]);
-    final rawPreview = _first(<dynamic>[
-      item['preview_url'],
-      item['message_thumbnail_url'],
-    ]);
-    final kind = normalizeZenoraMediaItemKind(<String, dynamic>{
-      'media_kind': item['kind'] ?? item['media_kind'],
-      'mime': item['mime'],
-    });
-    final audio = _map(item['audio']);
-    return <String, dynamic>{
-      'upload_id': _int(item['upload_id']),
-      'kind': kind,
-      'mime': _first(<dynamic>[item['mime']]),
-      'size_bytes': _int(item['size_bytes']),
-      'duration': _durationSeconds(item['duration']),
-      'width': _int(item['width']),
-      'height': _int(item['height']),
-      'thumbnail_url': _resolve(resolvePublicUrl, rawThumbnail),
-      'chat_list_thumbnail_url': _resolve(resolvePublicUrl, rawThumbnail),
-      'preview_url': _resolve(resolvePublicUrl, rawPreview),
-      'original_name': _first(<dynamic>[item['original_name']]),
-      'audio': <String, dynamic>{
-        'title': _first(<dynamic>[audio['title']]),
-        'artist': _first(<dynamic>[audio['artist']]),
-        'album': _first(<dynamic>[audio['album']]),
-        'artwork_url': _resolve(resolvePublicUrl, audio['artwork_url']),
-      },
-    };
-  }
-}
-), '');
     final extension = name.lastIndexOf('.');
     if (extension > 0) name = name.substring(0, extension);
     name = name
-        .replaceAll(RegExp(r'[_\\.]'), ' ')
-        .replaceAll(RegExp(r'\\s+'), ' ')
+        .replaceAll('_', ' ')
+        .replaceAll('.', ' ')
+        .split(RegExp(r'\\s+'))
+        .where((part) => part.isNotEmpty)
+        .join(' ')
+        .trim()
+        .replaceAll('–', '')
+        .replaceAll('—', '')
         .trim();
-    name = name.replaceAll(RegExp(r'^[–—\\s]+|[–—\\s]+    final value = _first(<dynamic>[first, second]);
-    return value.isEmpty ? null : value;
-  }
-
-  static int _int(dynamic value) {
-    if (value is num) return value.toInt();
-    return int.tryParse((value ?? '').toString().trim()) ?? 0;
-  }
-
-  static int _durationSeconds(dynamic value) {
-    if (value is num) return value.floor();
-    return double.tryParse((value ?? '').toString().trim())?.floor() ?? 0;
-  }
-
-  static bool _bool(dynamic value) {
-    if (value is bool) return value;
-    if (value is num) return value != 0;
-    final normalized = (value ?? '').toString().trim().toLowerCase();
-    return normalized == '1' ||
-        normalized == 'true' ||
-        normalized == 'yes';
-  }
-
-  static DateTime? _date(dynamic value) {
-    if (value == null || value.toString().trim().isEmpty) return null;
-    if (value is num) {
-      return DateTime.fromMillisecondsSinceEpoch(value.toInt() * 1000);
-    }
-    return DateTime.tryParse(value.toString());
-  }
-
-  static String _resolve(
-    String Function(dynamic) resolver,
-    dynamic value,
-  ) {
-    final raw = (value ?? '').toString().trim();
-    if (raw.isEmpty) return '';
-    return resolver(raw);
-  }
-
-  static String _cleanLegacyMediaBody(String body, String kind) {
-    final value = body.trim();
-    if (kind == 'gif' || kind == 'sticker') {
-      final marker = kind == 'gif' ? ':gif:' : ':sticker:';
-      if (value.startsWith(marker)) return '';
-    }
-    return value;
-  }
-
-  static Map<String, dynamic> _mapAlbumItem(
-    Map<String, dynamic> item, {
-    required String Function(dynamic) resolvePublicUrl,
-  }) {
-    final rawThumbnail = _first(<dynamic>[
-      item['chat_list_thumbnail_url'],
-      item['chat_thumbnail_url'],
-      item['thumbnail_url'],
-      item['preview_url'],
-      item['message_thumbnail_url'],
-    ]);
-    final rawPreview = _first(<dynamic>[
-      item['preview_url'],
-      item['message_thumbnail_url'],
-    ]);
-    final kind = normalizeZenoraMediaItemKind(<String, dynamic>{
-      'media_kind': item['kind'] ?? item['media_kind'],
-      'mime': item['mime'],
-    });
-    final audio = _map(item['audio']);
-    return <String, dynamic>{
-      'upload_id': _int(item['upload_id']),
-      'kind': kind,
-      'mime': _first(<dynamic>[item['mime']]),
-      'size_bytes': _int(item['size_bytes']),
-      'duration': _durationSeconds(item['duration']),
-      'width': _int(item['width']),
-      'height': _int(item['height']),
-      'thumbnail_url': _resolve(resolvePublicUrl, rawThumbnail),
-      'chat_list_thumbnail_url': _resolve(resolvePublicUrl, rawThumbnail),
-      'preview_url': _resolve(resolvePublicUrl, rawPreview),
-      'original_name': _first(<dynamic>[item['original_name']]),
-      'audio': <String, dynamic>{
-        'title': _first(<dynamic>[audio['title']]),
-        'artist': _first(<dynamic>[audio['artist']]),
-        'album': _first(<dynamic>[audio['album']]),
-        'artwork_url': _resolve(resolvePublicUrl, audio['artwork_url']),
-      },
-    };
-  }
-}
-), '');
     var artist = '';
     var title = name;
     final separator = name.indexOf(' - ');
