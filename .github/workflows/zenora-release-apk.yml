@@ -85,6 +85,7 @@ on:
       - fix/zenora-telware-avatar-identity-colors-bulk-actions-en-20261216
       - fix/zenora-telware-saved-messages-telegram-avatar-drawer-20261216
       - feat/zenora-telware-telegram-archive-inbox-20261216
+      - fix/zenora-telware-archive-telegram-gesture-avatar-20261216
   workflow_dispatch:
 
 permissions:
