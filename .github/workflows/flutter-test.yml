@@ -7,6 +7,7 @@ on:
       - main
       - fix/zenora-telware-chat-list-preview-notification-contract-20261216
       - fix/zenora-telware-chat-list-media-preview-renderer-20261216
+      - feat/zenora-chat-list-music-typing-group-alerts-20261216
       - fix/zenora-telware-reactions-avatar-bubble-settings-20261214
       - fix/zenora-telware-reaction-sizing-allowlist-20261214
       - fix/zenora-telware-quick-reaction-capsule-dynamic-width-20261214
@@ -103,6 +104,7 @@ jobs:
           flutter test test/core/utils_test.dart
           flutter test test/features/chat/widgets/global_search_results_render_test.dart
           flutter test test/features/chat/widgets/chat_tile_widget_test.dart
+          flutter test test/features/chat/widgets/chat_list_typing_indicator_test.dart
           flutter test test/features/chat/zenora_chat_list_preview_mapper_test.dart
           flutter test test/features/chat/widgets/chat_list_media_preview_test.dart
           flutter test test/features/chat/reactions/message_reaction_model_test.dart
@@ -164,6 +166,9 @@ jobs:
           lib/features/stories/view/widget/chats_list.dart
           lib/features/chat/view_model/chats_view_model.dart
           lib/features/chat/view/widget/chat_tile_widget.dart
+          lib/features/chat/view/widget/chat_list_typing_indicator.dart
+          lib/core/models/chat_model.dart
+          test/features/chat/widgets/chat_list_typing_indicator_test.dart
           lib/features/chat/view/widget/chat_list_media_preview.dart
           lib/features/chat/utils/zenora_chat_list_preview_mapper.dart
           test/features/chat/zenora_chat_list_preview_mapper_test.dart
