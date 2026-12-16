@@ -463,7 +463,7 @@ void main() {
         ProviderScope(
           child: MaterialApp(
             theme: ThemeData(
-              colorScheme: ColorScheme.fromSeed(seedColor: themeColor),
+              colorScheme: ColorScheme.light(primary: themeColor),
             ),
             home: Scaffold(
               body: ChatTileWidget(
@@ -492,7 +492,12 @@ void main() {
         ),
       );
 
-      expect(find.text('Ali is typing...'), findsOneWidget);
+      expect(
+        tester
+            .widgetList<HighlightTextWidget>(find.byType(HighlightTextWidget))
+            .any((widget) => widget.text == 'Ali is typing...'),
+        isTrue,
+      );
       expect(find.byType(ChatListTypingIndicator), findsOneWidget);
       expect(
         tester.widget<Text>(
