@@ -8,6 +8,7 @@ on:
       - fix/zenora-telware-chat-list-preview-notification-contract-20261216
       - fix/zenora-telware-chat-list-media-preview-renderer-20261216
       - feat/zenora-chat-list-music-typing-group-alerts-20261216
+      - fix/zenora-chat-list-typing-dots-reaction-color-no-music-thumb-20261217
       - fix/zenora-telware-reactions-avatar-bubble-settings-20261214
       - fix/zenora-telware-reaction-sizing-allowlist-20261214
       - fix/zenora-telware-quick-reaction-capsule-dynamic-width-20261214
