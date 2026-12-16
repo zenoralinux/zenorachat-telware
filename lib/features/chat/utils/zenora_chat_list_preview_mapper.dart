@@ -24,6 +24,8 @@ class ZenoraChatListPreviewMapper {
         attachments.isEmpty ? <String, dynamic>{} : attachments.first;
     final audio = _map(preview['audio']);
     final attachmentAudio = _map(firstAttachment['audio']);
+    final forwardOrigin = _map(preview['forward_origin'] ?? row['forward_origin']);
+    final album = _map(preview['album']);
     final body = (row['last_message_body'] ?? '').toString();
     final forwardedMessageId = _int(
       preview['forwarded_from_message_id'] ??
@@ -32,6 +34,16 @@ class ZenoraChatListPreviewMapper {
     final isForward = _bool(preview['is_forwarded']) ||
         _bool(row['is_forwarded']) ||
         forwardedMessageId > 0;
+    final forwardedFromName = _first(<dynamic>[
+      forwardOrigin['name'],
+      preview['forwarded_from_display_name'],
+      row['forwarded_from_display_name'],
+      forwardOrigin['username'],
+      preview['forwarded_from_username'],
+    ]);
+    final mediaAttachmentCount = _int(
+      preview['attachment_count'] ?? album['attachment_count'],
+    );
 
     final rawKind = _first(<dynamic>[
       preview['kind'],
@@ -260,6 +272,8 @@ class ZenoraChatListPreviewMapper {
               ? null
               : parentMessageId,
       isForward: isForward,
+      forwardedFromName: forwardedFromName.isEmpty ? null : forwardedFromName,
+      mediaAttachmentCount: mediaAttachmentCount,
       isAnnouncement: isAnnouncement,
       isEdited: isEdited,
       readByCount: _int(row['last_message_read_by_count']),
