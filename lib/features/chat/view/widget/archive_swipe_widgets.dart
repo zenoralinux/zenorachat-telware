@@ -29,16 +29,30 @@ class _ChatArchiveSwipeActionState extends State<ChatArchiveSwipeAction> {
 
   double _offset = 0;
   bool _committing = false;
+  bool _ignoreEdgeGesture = false;
   double _availableWidth = 0;
 
+  void _startDrag(DragStartDetails details) {
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final x = details.localPosition.dx;
+    _ignoreEdgeGesture = isRtl
+        ? x >= _availableWidth - 28
+        : x <= 28;
+  }
+
   void _updateDrag(DragUpdateDetails details) {
-    if (!widget.enabled || _committing) return;
+    if (!widget.enabled || _committing || _ignoreEdgeGesture) return;
     setState(() {
       _offset = (_offset + details.delta.dx).clamp(-_actionWidth, 0).toDouble();
     });
   }
 
   void _finishDrag(DragEndDetails details) {
+    if (_ignoreEdgeGesture) {
+      _ignoreEdgeGesture = false;
+      if (mounted && !_committing) setState(() => _offset = 0);
+      return;
+    }
     if (!widget.enabled || _committing) return;
     final velocity = details.primaryVelocity ?? 0;
     if (_offset <= -_actionWidth * .82 || velocity < -850) {
@@ -132,9 +146,11 @@ class _ChatArchiveSwipeActionState extends State<ChatArchiveSwipeAction> {
                   transform: Matrix4.translationValues(_offset, 0, 0),
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
+                    onHorizontalDragStart: _startDrag,
                     onHorizontalDragUpdate: _updateDrag,
                     onHorizontalDragEnd: _finishDrag,
                     onHorizontalDragCancel: () {
+                      _ignoreEdgeGesture = false;
                       if (mounted && !_committing) {
                         setState(() => _offset = 0);
                       }
