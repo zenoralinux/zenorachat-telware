@@ -85,6 +85,7 @@ on:
       - fix/zenora-telware-avatar-identity-colors-bulk-actions-en-20261216
       - fix/zenora-telware-saved-messages-telegram-avatar-drawer-20261216
       - feat/zenora-telware-telegram-archive-inbox-20261216
+      - fix/zenora-telware-archive-telegram-parity-20261216
   workflow_dispatch:
 
 permissions:
@@ -402,6 +403,20 @@ jobs:
           test -f test/features/chat/pins/pinned_chat_order_test.dart
           echo "Unified chat list, adjacent title badges, Telegram multi-select pinned drag and pin-order persistence verified."
 
+      - name: Verify Telegram-style archive navigation and pull-to-reveal
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq "static const String archiveChatsScreen = '/archived-chats';" lib/core/routes/routes.dart
+          grep -Fq 'archivedOnly: true' lib/core/routes/routes.dart
+          grep -Fq 'context.push(Routes.archiveChatsScreen' lib/features/home/view/screens/inbox_screen.dart
+          grep -Fq 'OverscrollNotification' lib/features/home/view/screens/inbox_screen.dart
+          grep -Fq 'archiveFolderRevealProgress' lib/features/stories/view/widget/chats_list.dart
+          grep -Fq 'previewText' lib/features/chat/view/widget/archive_swipe_widgets.dart
+          ! grep -Fq 'RefreshIndicator' lib/features/home/view/screens/inbox_screen.dart
+          test -f test/features/chat/archive/archive_folder_tile_test.dart
+          echo "Telegram-style archive route, row, swipe and pull-to-reveal verified."
+
       - name: Resolve Flutter dependencies
         run: flutter pub get
 
@@ -561,6 +576,7 @@ jobs:
           flutter test test/features/chat/widgets/global_search_results_render_test.dart
           flutter test test/features/chat/bulk_actions/chat_bulk_action_plan_test.dart
           flutter test test/features/chat/pins/pinned_chat_order_test.dart
+          flutter test test/features/chat/archive/archive_folder_tile_test.dart
           flutter test test/features/user/zenora_profile_identity_test.dart
           flutter test test/features/groups/zenora_room_profile_repository_test.dart
 
@@ -646,4 +662,4 @@ jobs:
             "$APK_PATH" "$APK_PATH.sha256" \
             --target "$RELEASE_TARGET" \
             --title "ZenoraChat Telware Android v${APP_VERSION} (build ${BUILD_NUMBER})" \
-            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.29.3\n- Build: ${BUILD_NUMBER}\n- Room management: delegated Change Group/Channel Info rights are wired to the Zenora API.\n- Backend prerequisite: deploy Web branch fix/zenora-admin-change-info-permission-20261213 at /telegram for join requests, linked discussion groups and room deletion.\n- Stage 3: pending membership requests are managed inside the existing Invite Links screen.\n- Stage 4: channel discussion-group links and typed-confirmation room deletion are available in the existing management screen.\n- Reactions stages 1-4: Telegram-like message/channel-post reactions, quick reactions, details/privacy, stable ordering, animated counters, cursor auto-pagination, and lossless polling sync.\n- Reaction stage 5: compact reaction chips are rendered inside message bubbles; the quick-reaction capsule is always above the animated action menu and both move as one anchored layout.\n- Quick-reaction capsule sizing: its width now follows the number of quick emojis (1-5) instead of a fixed wide pill; it uses safe horizontal margins and shows at most five quick choices. The full reaction picker and actual reactions on message bubbles are not capped.\n- Reaction management: the existing group/channel management screen includes enable/disable, all-emojis or selected-emoji modes, and an in-place emoji selector.\n- Reaction avatar thumbnails use the authenticated PHP session and preserve the 48px reaction-size endpoint; their bytes are cached by the Zenora API client.\n- Reaction chips render before message time/read status inside the existing bubble; polling keeps channel posts and discussion mirrors anonymous before avatar hydration.\n- Backend prerequisite: deploy Web branch fix/zenora-reactions-privacy-channel-settings-20261214 to /telegram for channel reaction settings and polling identity privacy.\\n- Backend prerequisite: deploy Web branch fix/zenora-reaction-allowlist-enforcement-20261214 to /telegram so configured emoji allowlists also apply to owners and room administrators. Group reaction settings use the existing endpoint.\n- Reaction state stays transient and outside the legacy Hive schema; omitted polling fields preserve the last snapshot, while an explicit empty snapshot clears it.\n- Chat-list bulk actions: Telegram-style multi-select, per-DM delete scopes, group/channel leave, bulk pin/unpin and mute/unmute through the authenticated Zenora API.\\n- Pinned chat UX: one continuous chat list without a pinned-section divider; verified and muted indicators sit beside the chat title; long-press selects the first chat, taps add/remove chats, and pinned rows remain long-press draggable during bulk selection. New order is synchronized through the existing move_pin_top API.\\n- Artifact: Android arm64-v8a release APK\n- SHA-256 checksum is attached."
+            --notes "Automated Android release built from the imported Telware Cross-Platform source.\n\n- Flutter: 3.29.3\n- Build: ${BUILD_NUMBER}\n- Room management: delegated Change Group/Channel Info rights are wired to the Zenora API.\n- Backend prerequisite: deploy Web branch fix/zenora-admin-change-info-permission-20261213 at /telegram for join requests, linked discussion groups and room deletion.\n- Stage 3: pending membership requests are managed inside the existing Invite Links screen.\n- Stage 4: channel discussion-group links and typed-confirmation room deletion are available in the existing management screen.\n- Reactions stages 1-4: Telegram-like message/channel-post reactions, quick reactions, details/privacy, stable ordering, animated counters, cursor auto-pagination, and lossless polling sync.\n- Reaction stage 5: compact reaction chips are rendered inside message bubbles; the quick-reaction capsule is always above the animated action menu and both move as one anchored layout.\n- Quick-reaction capsule sizing: its width now follows the number of quick emojis (1-5) instead of a fixed wide pill; it uses safe horizontal margins and shows at most five quick choices. The full reaction picker and actual reactions on message bubbles are not capped.\n- Reaction management: the existing group/channel management screen includes enable/disable, all-emojis or selected-emoji modes, and an in-place emoji selector.\n- Reaction avatar thumbnails use the authenticated PHP session and preserve the 48px reaction-size endpoint; their bytes are cached by the Zenora API client.\n- Reaction chips render before message time/read status inside the existing bubble; polling keeps channel posts and discussion mirrors anonymous before avatar hydration.\n- Backend prerequisite: deploy Web branch fix/zenora-reactions-privacy-channel-settings-20261214 to /telegram for channel reaction settings and polling identity privacy.\\n- Backend prerequisite: deploy Web branch fix/zenora-reaction-allowlist-enforcement-20261214 to /telegram so configured emoji allowlists also apply to owners and room administrators. Group reaction settings use the existing endpoint.\n- Reaction state stays transient and outside the legacy Hive schema; omitted polling fields preserve the last snapshot, while an explicit empty snapshot clears it.\n- Chat-list bulk actions: Telegram-style multi-select, per-DM delete scopes, group/channel leave, bulk pin/unpin and mute/unmute through the authenticated Zenora API.\\n- Archived Chats: dedicated GoRouter page, Telegram-style archive folder row with chat-name preview, swipe-to-hide and scroll-overscroll pull-to-reveal; pull-to-refresh was removed from the chat list.\\n- Pinned chat UX: one continuous chat list without a pinned-section divider; verified and muted indicators sit beside the chat title; long-press selects the first chat, taps add/remove chats, and pinned rows remain long-press draggable during bulk selection. New order is synchronized through the existing move_pin_top API.\\n- Artifact: Android arm64-v8a release APK\n- SHA-256 checksum is attached."

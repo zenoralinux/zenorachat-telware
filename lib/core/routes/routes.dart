@@ -70,6 +70,7 @@ class Routes {
   static const String verification = VerificationScreen.route;
   static const String socialAuthLoading = SocialAuthLoadingScreen.route;
   static const String inboxScreen = InboxScreen.route;
+  static const String archiveChatsScreen = '/archived-chats';
   static const String addMyStory = AddMyImageScreen.route;
   static const String createChannel = CreateChannelScreen.route;
   static const String showTakenStory = ShowTakenImageScreen.route;
@@ -201,6 +202,26 @@ class Routes {
               return _telegramPage(
                 state,
                 InboxScreen(onChatSelected: onChatSelected),
+              );
+            },
+          ),
+          GoRoute(
+            path: Routes.archiveChatsScreen,
+            pageBuilder: (context, state) {
+              final Function(ChatModel) onChatSelected =
+                  state.extra as Function(ChatModel);
+              return _telegramPage(
+                state,
+                InboxScreen(
+                  onChatSelected: (chat) {
+                    if (MediaQuery.sizeOf(context).width > 600 &&
+                        context.canPop()) {
+                      context.pop();
+                    }
+                    onChatSelected(chat);
+                  },
+                  archivedOnly: true,
+                ),
               );
             },
           ),
