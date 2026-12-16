@@ -4,6 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/archive_swipe_widgets.dart';
 
+Future<void> _performQuickSwipe(
+  WidgetTester tester,
+  Finder target,
+  Offset delta,
+) async {
+  final gesture = await tester.startGesture(tester.getCenter(target));
+  await gesture.moveBy(
+    delta,
+    timeStamp: const Duration(milliseconds: 20),
+  );
+  await gesture.up(timeStamp: const Duration(milliseconds: 21));
+}
+
 void main() {
   testWidgets('archive folder row shows Telegram-style title and chat preview',
       (tester) async {
@@ -154,10 +167,10 @@ void main() {
       ),
     );
 
-    await tester.timedDrag(
+    await _performQuickSwipe(
+      tester,
       find.byKey(const ValueKey<String>('archived-chat-swipe-row')),
       const Offset(-52, 0),
-      const Duration(milliseconds: 20),
     );
     await tester.pumpAndSettle();
 
@@ -217,10 +230,10 @@ void main() {
       ),
     );
 
-    await tester.timedDrag(
+    await _performQuickSwipe(
+      tester,
       find.byType(ArchiveFolderTile),
       const Offset(-72, 0),
-      const Duration(milliseconds: 20),
     );
     await tester.pumpAndSettle();
 
