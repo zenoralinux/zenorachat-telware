@@ -251,6 +251,38 @@ void main() {
       expect((album.content! as ImageContent).mediaItems, hasLength(3));
     });
 
+    test('falls back to filename tags and attachment artwork for music', () {
+      final message = map({
+        'last_message_id': 56,
+        'last_message_sender_user_id': 7,
+        'last_message_body': '',
+        'last_message_media_kind': 'music',
+        'last_message_time': '2026-12-16T10:12:00Z',
+        'last_message_preview': {
+          'kind': 'music',
+          'attachments': [
+            {
+              'upload_id': 93,
+              'kind': 'music',
+              'mime': 'audio/mpeg',
+              'original_name': 'The Artist - The Track.mp3',
+              'audio_title': '',
+              'audio_artist': '',
+              'artwork_url': '/uploads/music-cover.webp',
+            },
+          ],
+        },
+      });
+
+      expect(message, isNotNull);
+      final audio = message!.content! as AudioContent;
+      expect(audio.isMusic, isTrue);
+      expect(audio.title, 'The Track');
+      expect(audio.artist, 'The Artist');
+      expect(audio.artworkUrl, 'https://zenora.test//uploads/music-cover.webp');
+      expect(audio.mediaUrl, audio.artworkUrl);
+    });
+
     test('returns null for rooms without a last message', () {
       expect(map({'last_message_id': 0}), isNull);
     });
