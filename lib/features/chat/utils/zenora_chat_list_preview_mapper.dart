@@ -50,9 +50,10 @@ class ZenoraChatListPreviewMapper {
       preview['forward_content'],
       preview['caption'],
     ]);
-    final displayBody = previewCaption.isNotEmpty
-        ? previewCaption
-        : _cleanLegacyMediaBody(body, kind);
+    final displayBody = _cleanLegacyMediaBody(
+      previewCaption.isNotEmpty ? previewCaption : body,
+      kind,
+    );
 
     final contentType = switch (kind) {
       'photo' || 'image' || 'album' => 'image',
@@ -201,11 +202,21 @@ class ZenoraChatListPreviewMapper {
         ? currentUserId
         : senderValue;
     final peerId = _first(<dynamic>[row['other_user_id']]);
+    final roomType = _first(<dynamic>[
+      row['type'],
+      row['room_type'],
+      row['chat_type'],
+    ]).toLowerCase();
+    final isPrivateRoom = roomType.isEmpty ||
+        roomType == 'private' ||
+        roomType == 'dm' ||
+        roomType == 'direct';
     final otherLastReadId = _int(row['other_last_read_id']);
     final userStates = <String, MessageState>{};
-    // The rooms snapshot has a peer cursor only for one-to-one rooms. Do not
-    // fabricate per-member read states for groups or channels.
-    if (peerId.isNotEmpty &&
+    // Only private chats have one peer read cursor. Group/channel rows must
+    // rely on their aggregate read counters instead of a fabricated peer tick.
+    if (isPrivateRoom &&
+        peerId.isNotEmpty &&
         peerId != '0' &&
         senderId == currentUserId) {
       userStates[peerId] = otherLastReadId >= messageId

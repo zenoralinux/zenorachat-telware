@@ -136,6 +136,7 @@ void main() {
         'last_message_id': 48,
         'last_message_sender_user_id': 7,
         'last_message_body': 'Sent',
+        'type': 'private',
         'other_user_id': 9,
         'other_last_read_id': 48,
         'last_message_time': '2026-12-16T10:04:00Z',
@@ -144,6 +145,7 @@ void main() {
         'last_message_id': 49,
         'last_message_sender_user_id': 7,
         'last_message_body': 'Group sent',
+        'type': 'group',
         'other_user_id': 9,
         'other_last_read_id': 49,
         'last_message_time': '2026-12-16T10:05:00Z',
@@ -151,6 +153,30 @@ void main() {
 
       expect(dm!.userStates['9'], MessageState.read);
       expect(group!.userStates, isEmpty);
+    });
+
+    test('does not expose legacy GIF and sticker tokens in the row text', () {
+      final gif = map({
+        'last_message_id': 50,
+        'last_message_body': ':gif:stickers/legacy.gif',
+        'last_message_time': '2026-12-16T10:06:00Z',
+        'last_message_preview': {
+          'kind': 'gif',
+          'forward_content': ':gif:stickers/legacy.gif',
+        },
+      });
+      final sticker = map({
+        'last_message_id': 51,
+        'last_message_body': ':sticker:pack/legacy.webp',
+        'last_message_time': '2026-12-16T10:07:00Z',
+        'last_message_preview': {
+          'kind': 'sticker',
+          'forward_content': ':sticker:pack/legacy.webp',
+        },
+      });
+
+      expect(gif!.content!.getContent(), 'GIF');
+      expect(sticker!.content!.getContent(), 'Sticker');
     });
 
     test('returns null for rooms without a last message', () {
