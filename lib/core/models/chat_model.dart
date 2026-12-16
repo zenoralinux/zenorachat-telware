@@ -107,6 +107,7 @@ class ChatModel {
   /// Transient chat-list counters from rooms.php; deliberately not Hive fields.
   final int unreadMentionsCount;
   final int unreadRepliesCount;
+  final int unreadReactionCount;
 
 
 
@@ -157,6 +158,7 @@ class ChatModel {
     this.isOwner = false,
     this.unreadMentionsCount = 0,
     this.unreadRepliesCount = 0,
+    this.unreadReactionCount = 0,
   });
 
   Future<void> _setPhotoBytes() async {
@@ -226,7 +228,8 @@ class ChatModel {
         other.isSavedMessages == isSavedMessages &&
         other.isOwner == isOwner &&
         other.unreadMentionsCount == unreadMentionsCount &&
-        other.unreadRepliesCount == unreadRepliesCount
+        other.unreadRepliesCount == unreadRepliesCount &&
+        other.unreadReactionCount == unreadReactionCount
         ;
   }
 
@@ -275,7 +278,8 @@ class ChatModel {
         isSavedMessages.hashCode ^
         isOwner.hashCode ^
         unreadMentionsCount.hashCode ^
-        unreadRepliesCount.hashCode
+        unreadRepliesCount.hashCode ^
+        unreadReactionCount.hashCode
         ;
   }
 
@@ -358,6 +362,7 @@ class ChatModel {
       bool? isOwner,
       int? unreadMentionsCount,
       int? unreadRepliesCount,
+      int? unreadReactionCount,
       }) {
     return ChatModel(
         title: title ?? this.title,
@@ -409,7 +414,8 @@ class ChatModel {
         isSavedMessages: isSavedMessages ?? this.isSavedMessages,
         isOwner: isOwner ?? this.isOwner,
         unreadMentionsCount: unreadMentionsCount ?? this.unreadMentionsCount,
-        unreadRepliesCount: unreadRepliesCount ?? this.unreadRepliesCount
+        unreadRepliesCount: unreadRepliesCount ?? this.unreadRepliesCount,
+        unreadReactionCount: unreadReactionCount ?? this.unreadReactionCount
         );
   }
 
@@ -459,7 +465,8 @@ class ChatModel {
       'isSavedMessages': isSavedMessages,
       'isOwner': isOwner,
       'unreadMentionsCount': unreadMentionsCount,
-      'unreadRepliesCount': unreadRepliesCount
+      'unreadRepliesCount': unreadRepliesCount,
+      'unreadReactionCount': unreadReactionCount
     };
   }
 
