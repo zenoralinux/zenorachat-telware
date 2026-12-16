@@ -31,9 +31,10 @@ class InboxScreen extends ConsumerStatefulWidget {
   ConsumerState<InboxScreen> createState() => _InboxScreenState();
 }
 
-class _InboxScreenState extends ConsumerState<InboxScreen> {
+class _InboxScreenState extends ConsumerState<InboxScreen> with TickerProviderStateMixin {
   final ScrollController _scrollController = ScrollController();
   final ScrollController _archiveScrollController = ScrollController();
+  late final AnimationController _archivePageController;
   final Set<String> _selectedChatIds = <String>{};
   bool isAppBarCollapsed = false;
   bool _bulkActionInProgress = false;
@@ -57,6 +58,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   @override
   void initState() {
     super.initState();
+    _archivePageController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+      reverseDuration: const Duration(milliseconds: 190),
+      value: 0,
+    );
     _scrollController.addListener(_scrollListener);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(chattingControllerProvider).init();
@@ -114,6 +121,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     }
     setState(() => _archivedChatsView = true);
     HapticFeedback.selectionClick();
+    _archivePageController.forward();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_archiveScrollController.hasClients) {
         _archiveScrollController.jumpTo(0);
@@ -121,13 +129,15 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     });
   }
 
-  void _closeArchivedChatsView() {
+  Future<void> _closeArchivedChatsView() async {
     if (!_archivedChatsView || _bulkActionInProgress) return;
+    HapticFeedback.selectionClick();
+    await _archivePageController.reverse();
+    if (!mounted) return;
     setState(() {
       _archivedChatsView = false;
       _selectedChatIds.clear();
     });
-    HapticFeedback.selectionClick();
   }
 
   bool get _canRevealArchiveFolder =>
@@ -137,9 +147,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       !_bulkActionInProgress;
 
   void _handleArchiveBackPointerDown(PointerDownEvent event) {
-    if (!_archivedChatsView || _isSelectionMode || _bulkActionInProgress) {
+    if (!_archivedChatsView ||
+        _isSelectionMode ||
+        _bulkActionInProgress ||
+        _archivePageController.value < .99) {
       return;
     }
+    _archivePageController.stop(canceled: false);
     final width = MediaQuery.sizeOf(context).width;
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     final x = event.localPosition.dx;
@@ -169,7 +183,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     if (_archiveBackDistance < 12 &&
         movedFromStart.dy.abs() > 12 &&
         movedFromStart.dy.abs() > movedFromStart.dx.abs()) {
-      _resetArchiveBackPointer();
+      _handleArchiveBackPointerCancel();
       return;
     }
 
@@ -186,6 +200,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             : event.localPosition.dx - start.dx)
         .clamp(0.0, width)
         .toDouble();
+    _archivePageController.value =
+        (1 - _archiveBackDistance / width).clamp(0.0, 1.0).toDouble();
     _archiveBackLastPosition = event.localPosition;
     _archiveBackLastTimestamp = event.timeStamp;
   }
@@ -196,7 +212,20 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     final shouldClose = _archiveBackDistance >= width * .33 ||
         _archiveBackVelocity >= 1400;
     _resetArchiveBackPointer();
-    if (shouldClose && mounted) _closeArchivedChatsView();
+    if (!mounted || !_archivedChatsView) return;
+    if (shouldClose) {
+      _closeArchivedChatsView();
+    } else {
+      _archivePageController.forward();
+    }
+  }
+
+  void _handleArchiveBackPointerCancel() {
+    final wasTracking = _archiveBackPointerId != null;
+    _resetArchiveBackPointer();
+    if (wasTracking && mounted && _archivedChatsView) {
+      _archivePageController.forward();
+    }
   }
 
   void _resetArchiveBackPointer() {
@@ -361,6 +390,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     _scrollController.removeListener(_scrollListener);
     _scrollController.dispose();
     _archiveScrollController.dispose();
+    _archivePageController.dispose();
     super.dispose();
   }
 
@@ -1010,103 +1040,28 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final chats = ref.watch(chatsViewModelProvider);
-    final currentUserId = ref.watch(userProvider)?.id?.trim() ?? '';
-    if (_archiveVisibilityUserId != currentUserId &&
-        _archiveVisibilityLoadingUserId != currentUserId) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _loadArchiveFolderVisibility(currentUserId);
-      });
-    }
-    final selectedChats = _selectedChats(chats);
-    final selectionMode = _isSelectionMode;
-    final isAdmin = ref.watch(userProvider)?.isAdmin == true;
-    final allSelectedPinned = selectedChats.isNotEmpty &&
-        selectedChats.every((chat) => chat.isPinned);
-    final allSelectedMuted = selectedChats.isNotEmpty &&
-        selectedChats.every((chat) => chat.isMuted);
-    final allSelectedArchived = selectedChats.isNotEmpty &&
-        selectedChats.every((chat) => chat.isArchived);
-    final containsSavedMessages =
-        selectedChats.any((chat) => chat.isSavedMessages);
-    final visibleChats = chats
-        .where((chat) => chat.isArchived == _archivedChatsView)
-        .toList(growable: false);
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return PopScope<void>(
-          canPop: !selectionMode && !_archivedChatsView,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && !_bulkActionInProgress) {
-              if (selectionMode) {
-                _exitSelectionMode();
-              } else if (_archivedChatsView) {
-                _closeArchivedChatsView();
-              }
-            }
-          },
-          child: Scaffold(
-            drawer: const AppDrawer(),
-          floatingActionButton: kIsWeb || selectionMode || _archivedChatsView
-              ? const SizedBox()
-              : FloatingActionButton(
-                  onPressed: () => context.push(Routes.addMyStory),
-                  shape: const CircleBorder(),
-                  backgroundColor: Palette.accent,
-                  child: const Icon(
-                    Icons.camera_alt_rounded,
-                    size: Sizes.iconSize,
-                  ),
-                ),
-          body: Listener(
-            onPointerDown: _handleArchiveBackPointerDown,
-            onPointerMove: _handleArchiveBackPointerMove,
-            onPointerUp: _handleArchiveBackPointerUp,
-            onPointerCancel: (_) => _resetArchiveBackPointer(),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                NotificationListener<ScrollNotification>(
-                  onNotification: _handleArchivePullNotification,
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 220),
-                    reverseDuration: const Duration(milliseconds: 190),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeOutCubic,
-                    transitionBuilder: (child, animation) {
-                      final isArchivePage =
-                          child.key == const ValueKey<String>('archive');
-                      final begin = isArchivePage
-                          ? const Offset(1, 0)
-                          : const Offset(-1, 0);
-                      final curved = CurvedAnimation(
-                        parent: animation,
-                        curve: Curves.easeOutCubic,
-                      );
-                      return FadeTransition(
-                        opacity: curved,
-                        child: SlideTransition(
-                          position: Tween<Offset>(
-                            begin: begin,
-                            end: Offset.zero,
-                          ).animate(curved),
-                          child: child,
-                        ),
-                      );
-                    },
-                    child: CustomScrollView(
-              key: ValueKey<String>(_archivedChatsView ? 'archive' : 'inbox'),
-              controller: _archivedChatsView
-                  ? _archiveScrollController
-                  : _scrollController,
+  Widget _buildArchiveAwareScrollView({
+    required BuildContext context,
+    required BoxConstraints constraints,
+    required bool archivedView,
+    required bool selectionMode,
+    required List<ChatModel> selectedChats,
+    required bool allSelectedPinned,
+    required bool allSelectedMuted,
+    required bool allSelectedArchived,
+    required bool containsSavedMessages,
+    required bool isAdmin,
+    required List<ChatModel> visibleChats,
+    required ScrollController controller,
+  }) {
+    return CustomScrollView(
+      key: ValueKey<String>(archivedView ? 'archive' : 'inbox'),
+      controller: controller,
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 SliverAppBar(
                   backgroundColor: Palette.secondary,
-                  expandedHeight: selectionMode || _archivedChatsView
+                  expandedHeight: selectionMode || archivedView
                       ? kToolbarHeight
                       : kIsWeb
                           ? 150
@@ -1117,14 +1072,14 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   snap: false,
                   pinned: true,
                   automaticallyImplyLeading:
-                      !selectionMode && !_archivedChatsView,
+                      !selectionMode && !archivedView,
                   leading: selectionMode
                       ? IconButton(
                           tooltip: 'Cancel selection',
                           onPressed: _bulkActionInProgress ? null : _exitSelectionMode,
                           icon: const Icon(Icons.close_rounded),
                         )
-                      : _archivedChatsView
+                      : archivedView
                           ? IconButton(
                               tooltip: 'Back to chats',
                               onPressed: _bulkActionInProgress
@@ -1142,7 +1097,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                             fontWeight: FontWeight.w600,
                           ),
                         )
-                      : _archivedChatsView
+                      : archivedView
                           ? const Text(
                               'Archived Chats',
                               style: TextStyle(
@@ -1155,7 +1110,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                               resolver: _scrollListener,
                               scrollController: _scrollController,
                             ),
-                  flexibleSpace: selectionMode || _archivedChatsView
+                  flexibleSpace: selectionMode || archivedView
                       ? null
                       : ExpandedStories(
                           resolver: _scrollListener,
@@ -1258,15 +1213,156 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   isSavingPinnedChatOrder: _bulkActionInProgress,
                   pinnedChatOrderOverride: _pinnedChatOrderOverride,
                   onPinnedChatReorder: _handlePinnedChatsReordered,
-                  isArchivedView: _archivedChatsView,
+                  isArchivedView: archivedView,
                   archiveFolderHidden: _archiveFolderHidden,
                   onArchiveFolderTap: _openArchivedChatsView,
                   onHideArchiveFolder: () => _setArchiveFolderHidden(true),
                   onChatArchiveRequested: _handleArchiveSwipe,
                 ),
               ],
-            ),
+            );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chats = ref.watch(chatsViewModelProvider);
+    final currentUserId = ref.watch(userProvider)?.id?.trim() ?? '';
+    if (_archiveVisibilityUserId != currentUserId &&
+        _archiveVisibilityLoadingUserId != currentUserId) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _loadArchiveFolderVisibility(currentUserId);
+      });
+    }
+    final selectedChats = _selectedChats(chats);
+    final selectionMode = _isSelectionMode;
+    final isAdmin = ref.watch(userProvider)?.isAdmin == true;
+    final allSelectedPinned = selectedChats.isNotEmpty &&
+        selectedChats.every((chat) => chat.isPinned);
+    final allSelectedMuted = selectedChats.isNotEmpty &&
+        selectedChats.every((chat) => chat.isMuted);
+    final allSelectedArchived = selectedChats.isNotEmpty &&
+        selectedChats.every((chat) => chat.isArchived);
+    final containsSavedMessages =
+        selectedChats.any((chat) => chat.isSavedMessages);
+    final visibleChats = chats
+        .where((chat) => chat.isArchived == _archivedChatsView)
+        .toList(growable: false);
+    final mainVisibleChats = chats
+        .where((chat) => !chat.isArchived)
+        .toList(growable: false);
+    final archivedVisibleChats = chats
+        .where((chat) => chat.isArchived)
+        .toList(growable: false);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return PopScope<void>(
+          canPop: !selectionMode && !_archivedChatsView,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && !_bulkActionInProgress) {
+              if (selectionMode) {
+                _exitSelectionMode();
+              } else if (_archivedChatsView) {
+                _closeArchivedChatsView();
+              }
+            }
+          },
+          child: Scaffold(
+            drawer: const AppDrawer(),
+            drawerEnableOpenDragGesture: !_archivedChatsView,
+          floatingActionButton: kIsWeb || selectionMode || _archivedChatsView
+              ? const SizedBox()
+              : FloatingActionButton(
+                  onPressed: () => context.push(Routes.addMyStory),
+                  shape: const CircleBorder(),
+                  backgroundColor: Palette.accent,
+                  child: const Icon(
+                    Icons.camera_alt_rounded,
+                    size: Sizes.iconSize,
                   ),
+                ),
+          body: Listener(
+            onPointerDown: _handleArchiveBackPointerDown,
+            onPointerMove: _handleArchiveBackPointerMove,
+            onPointerUp: _handleArchiveBackPointerUp,
+            onPointerCancel: (_) => _handleArchiveBackPointerCancel(),
+            child: Stack(
+              fit: StackFit.expand,
+              clipBehavior: Clip.hardEdge,
+              children: [
+                AnimatedBuilder(
+                  animation: _archivePageController,
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: _handleArchivePullNotification,
+                    child: _buildArchiveAwareScrollView(
+                      context: context,
+                      constraints: constraints,
+                      archivedView: false,
+                      selectionMode: selectionMode,
+                      selectedChats: selectedChats,
+                      allSelectedPinned: allSelectedPinned,
+                      allSelectedMuted: allSelectedMuted,
+                      allSelectedArchived: allSelectedArchived,
+                      containsSavedMessages: containsSavedMessages,
+                      isAdmin: isAdmin,
+                      visibleChats: mainVisibleChats,
+                      controller: _scrollController,
+                    ),
+                  ),
+                  builder: (context, child) {
+                    final progress = _archivePageController.value;
+                    return Transform.translate(
+                      offset: Offset(-constraints.maxWidth * .22 * progress, 0),
+                      child: Opacity(
+                        opacity: 1 - (.18 * progress),
+                        child: IgnorePointer(
+                          ignoring: _archivedChatsView,
+                          child: child,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                AnimatedBuilder(
+                  animation: _archivePageController,
+                  child: _buildArchiveAwareScrollView(
+                    context: context,
+                    constraints: constraints,
+                    archivedView: true,
+                    selectionMode: selectionMode,
+                    selectedChats: selectedChats,
+                    allSelectedPinned: allSelectedPinned,
+                    allSelectedMuted: allSelectedMuted,
+                    allSelectedArchived: allSelectedArchived,
+                    containsSavedMessages: containsSavedMessages,
+                    isAdmin: isAdmin,
+                    visibleChats: archivedVisibleChats,
+                    controller: _archiveScrollController,
+                  ),
+                  builder: (context, child) {
+                    final progress = _archivePageController.value;
+                    return Transform.translate(
+                      offset: Offset(constraints.maxWidth * (1 - progress), 0),
+                      child: Opacity(
+                        opacity: progress,
+                        child: IgnorePointer(
+                          ignoring: !_archivedChatsView,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(.14 * progress),
+                                  blurRadius: 18,
+                                  offset: const Offset(-6, 0),
+                                ),
+                              ],
+                            ),
+                            child: child,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
                 if (_archivePullProgress > 0)
                   Positioned(
