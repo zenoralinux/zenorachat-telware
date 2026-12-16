@@ -240,30 +240,6 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
     final content = displayMessage.content;
     if (content == null || !displayMessage.isAppropriate) return null;
 
-    if (content is AudioContent && content.isMusic == true) {
-      final artwork = (content.artworkUrl ?? content.mediaUrl ?? '').trim();
-      if (artwork.isNotEmpty) {
-        return ChatListMediaPreview(
-          imageUrls: <String>[artwork],
-          size: 18,
-        );
-      }
-      return Container(
-        width: 18,
-        height: 18,
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.primary.withOpacity(0.12),
-          borderRadius: BorderRadius.circular(4),
-        ),
-        alignment: Alignment.center,
-        child: Icon(
-          Icons.music_note_rounded,
-          size: 13,
-          color: Theme.of(context).colorScheme.primary,
-        ),
-      );
-    }
-
     if (content is ImageContent) {
       final items = content.mediaItems ?? const <Map<String, dynamic>>[];
       final albumUrls = items
@@ -318,6 +294,13 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
     // A local draft remains primary; otherwise live typing temporarily
     // replaces the stale last-message preview, as in Telegram.
     final isTyping = typingText.isNotEmpty && !hasDraft;
+    final previewTextColor = isTyping
+        ? Theme.of(context).colorScheme.primary
+        : hasDraft ||
+                displayMessageContentType == MessageContentType.text ||
+                widget.highlights.isNotEmpty
+            ? Palette.accentText
+            : Palette.accent;
     final mediaPreview =
         (hasDraft || isTyping) ? null : _buildMediaPreview();
     final forwardedFromName = !isTyping && displayMessage.isForward
@@ -377,16 +360,11 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                 WidgetSpan(
                   alignment: PlaceholderAlignment.middle,
                   child: HighlightTextWidget(
-                    text: isTyping ? typingText : _getDisplayText(displayMessageContentType),
+                    // While someone is typing, show only the animated
+                    // dots; do not render a textual "is typing..." label.
+                    text: isTyping ? '' : _getDisplayText(displayMessageContentType),
                     normalStyle: TextStyle(
-                      color: isTyping
-                          ? Theme.of(context).colorScheme.primary
-                          : hasDraft ||
-                                  displayMessageContentType ==
-                                      MessageContentType.text ||
-                                  widget.highlights.isNotEmpty
-                              ? Palette.accentText
-                              : Palette.accent,
+                      color: previewTextColor,
                       fontWeight: isTyping ? FontWeight.w500 : null,
                       fontStyle: FontStyle.normal,
                     ),
@@ -463,7 +441,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                 Icon(
                   Icons.favorite_rounded,
                   size: 15,
-                  color: Theme.of(context).colorScheme.primary,
+                  color: previewTextColor,
                 ),
                 const SizedBox(width: 2),
                 Text(
