@@ -522,38 +522,38 @@ void main() {
       const keyValue = 'chat-tile-typing-alerts';
       const themeColor = Color(0xFF3390EC);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp(
-            theme: ThemeData(
-              colorScheme: ColorScheme.light(primary: themeColor),
-            ),
-            home: Scaffold(
-              body: ChatTileWidget(
-                key: const ValueKey(keyValue),
-                chatModel: ChatModel(
-                  id: 'room-90',
-                  title: 'Group',
-                  messages: <MessageModel>[message],
-                  userIds: const <String>['7'],
-                  type: ChatType.group,
-                  typingText: 'Ali is typing...',
-                  unreadMessagesCount: 0,
-                  isMentioned: true,
-                  unreadMentionsCount: 2,
-                  unreadRepliesCount: 3,
-                  unreadReactionCount: 4,
+      Widget buildTypingTile(String typingText) => ProviderScope(
+            child: MaterialApp(
+              theme: ThemeData(
+                colorScheme: ColorScheme.light(primary: themeColor),
+              ),
+              home: Scaffold(
+                body: ChatTileWidget(
+                  key: const ValueKey(keyValue),
+                  chatModel: ChatModel(
+                    id: 'room-90',
+                    title: 'Group',
+                    messages: <MessageModel>[message],
+                    userIds: const <String>['7'],
+                    type: ChatType.group,
+                    typingText: typingText,
+                    unreadMessagesCount: 0,
+                    isMentioned: true,
+                    unreadMentionsCount: 2,
+                    unreadRepliesCount: 3,
+                    unreadReactionCount: 4,
+                  ),
+                  displayMessage: message,
+                  sentByUser: false,
+                  senderID: message.senderId,
+                  senderNameOverride: 'Ali',
+                  onChatSelected: (_) {},
                 ),
-                displayMessage: message,
-                sentByUser: false,
-                senderID: message.senderId,
-                senderNameOverride: 'Ali',
-                onChatSelected: (_) {},
               ),
             ),
-          ),
-        ),
-      );
+          );
+
+      await tester.pumpWidget(buildTypingTile('Ali is typing...'));
 
       expect(
         tester
@@ -583,6 +583,27 @@ void main() {
       final typingIndicator =
           tester.widget<ChatListTypingIndicator>(find.byType(ChatListTypingIndicator));
       expect(typingIndicator.color, themeColor);
+
+      await tester.pumpWidget(buildTypingTile('Ali and Sara are typing...'));
+      expect(
+        tester
+            .widgetList<HighlightTextWidget>(find.byType(HighlightTextWidget))
+            .any((widget) => widget.text == 'Ali and Sara are typing'),
+        isTrue,
+        reason: 'Two active typists retain both names and use the plural label.',
+      );
+
+      await tester.pumpWidget(
+        buildTypingTile('Ali, Sara and 2 others are typing...'),
+      );
+      expect(
+        tester
+            .widgetList<HighlightTextWidget>(find.byType(HighlightTextWidget))
+            .any((widget) => widget.text == 'Ali, Sara and 2 others are typing'),
+        isTrue,
+        reason: 'More than two typists preserve the web list summary.',
+      );
+
       await tester.pump(const Duration(milliseconds: 220));
       expect(tester.takeException(), isNull);
     });
