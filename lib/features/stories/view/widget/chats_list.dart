@@ -294,6 +294,7 @@ class ChatsList extends ConsumerWidget {
     return ChatArchiveSwipeAction(
       key: ValueKey<String>('chat-archive-swipe-${chat.id ?? 'unknown'}'),
       isArchived: isArchivedView,
+      reserveBackEdge: isArchivedView,
       onAction: () => onChatArchiveRequested!(chat, isArchivedView),
       child: row,
     );

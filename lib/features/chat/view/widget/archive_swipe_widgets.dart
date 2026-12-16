@@ -13,11 +13,13 @@ class ChatArchiveSwipeAction extends StatefulWidget {
     required this.isArchived,
     required this.onAction,
     this.enabled = true,
+    this.reserveBackEdge = false,
   });
 
   final Widget child;
   final bool isArchived;
   final bool enabled;
+  final bool reserveBackEdge;
   final Future<void> Function() onAction;
 
   @override
@@ -34,9 +36,11 @@ class _ChatArchiveSwipeActionState extends State<ChatArchiveSwipeAction> {
 
   bool _acceptSwipePointer(PointerDownEvent event) {
     if (!widget.enabled || _committing) return false;
+    if (!widget.reserveBackEdge) return true;
 
     // Keep the edge reserved for TelegramSwipePage's interactive back
-    // recognizer. The page uses a 28px edge; leave a small safety margin.
+    // recognizer only in Archived Chats. Normal inbox archive gestures remain
+    // unchanged. The page uses a 28px edge; leave a small safety margin.
     const backEdgeWidth = 32.0;
     final viewportWidth = MediaQuery.sizeOf(context).width;
     final isRtl = Directionality.of(context) == TextDirection.rtl;

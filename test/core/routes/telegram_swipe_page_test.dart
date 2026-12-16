@@ -194,6 +194,7 @@ void main() {
             height: 80,
             child: ChatArchiveSwipeAction(
               isArchived: true,
+              reserveBackEdge: true,
               onAction: () async {},
               child: const ColoredBox(
                 color: Colors.black12,
