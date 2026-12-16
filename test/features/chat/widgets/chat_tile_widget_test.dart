@@ -11,6 +11,8 @@ import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_tile_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_list_typing_indicator.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/chat_list_media_preview.dart';
+import 'package:telware_cross_platform/core/theme/palette.dart';
 
 String extractTextFromRichText(RichText richText) {
   final textSpan = richText.text as TextSpan;
@@ -372,6 +374,7 @@ void main() {
             title: 'Night Drive',
             artist: 'Zenora Artist',
             fileName: 'track.mp3',
+            artworkUrl: 'https://zenora.test/music-cover.webp',
           ),
           timestamp: DateTime.now(),
           userStates: {},
@@ -434,6 +437,8 @@ void main() {
           .toList();
       expect(labels, contains('Voice message'));
       expect(labels, contains('🎧 Night Drive — Zenora Artist'));
+      expect(find.byType(ChatListMediaPreview), findsNothing,
+          reason: 'Music artwork must not be rendered in the chat-list row.');
       expect(labels, contains('Video message'));
 
       final forwardedRichText = tester.widget<RichText>(find.byKey(ValueKey(
@@ -442,6 +447,62 @@ void main() {
       expect(
         (forwardedRichText.text as TextSpan).toPlainText(),
         contains('Forwarded from Original author'),
+      );
+    });
+
+    testWidgets('reaction icon color matches the message preview text color',
+        (WidgetTester tester) async {
+      final message = MessageModel(
+        id: '91',
+        senderId: '18',
+        messageType: MessageType.normal,
+        messageContentType: MessageContentType.video,
+        content: VideoContent(fileName: 'clip.mp4'),
+        timestamp: DateTime.now(),
+        userStates: <String, MessageState>{},
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: ChatTileWidget(
+                key: const ValueKey('chat-tile-reaction-color'),
+                chatModel: ChatModel(
+                  id: 'room-91',
+                  title: 'Video chat',
+                  messages: <MessageModel>[message],
+                  userIds: const <String>['7'],
+                  type: ChatType.private,
+                  unreadReactionCount: 1,
+                ),
+                displayMessage: message,
+                sentByUser: false,
+                senderID: message.senderId,
+                onChatSelected: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final previewText = tester.widget<HighlightTextWidget>(
+        find.byType(HighlightTextWidget),
+      );
+      final reactionIcon = tester.widget<Icon>(
+        find.descendant(
+          of: find.byKey(const ValueKey(
+            'chat-tile-reaction-color-chat-tile-reaction-notification',
+          )),
+          matching: find.byIcon(Icons.favorite_rounded),
+        ),
+      );
+
+      expect(previewText.normalStyle.color, Palette.accent);
+      expect(
+        reactionIcon.color,
+        previewText.normalStyle.color,
+        reason: 'Reaction heart and the message preview text use one color.',
       );
     });
 
@@ -495,8 +556,9 @@ void main() {
       expect(
         tester
             .widgetList<HighlightTextWidget>(find.byType(HighlightTextWidget))
-            .any((widget) => widget.text == 'Ali is typing...'),
+            .every((widget) => widget.text.isEmpty),
         isTrue,
+        reason: 'Typing state shows only the animated dots, without a text label.',
       );
       expect(find.byType(ChatListTypingIndicator), findsOneWidget);
       expect(
