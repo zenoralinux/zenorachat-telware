@@ -39,6 +39,8 @@ class ChatMessagesList extends ConsumerStatefulWidget {
     this.alwaysShow=false,
     this.messageKeys,
     this.highlightedMessageId,
+    this.highlightedReactionMessageId,
+    this.highlightedReactionEmoji,
     this.reactionPolicy = const ZenoraReactionPolicy(),
     this.onReact,
     this.onReactionDetails,
@@ -63,6 +65,8 @@ class ChatMessagesList extends ConsumerStatefulWidget {
   final bool alwaysShow;
   final Map<String, GlobalKey>? messageKeys;
   final String? highlightedMessageId;
+  final String? highlightedReactionMessageId;
+  final String? highlightedReactionEmoji;
   final ZenoraReactionPolicy reactionPolicy;
   final Future<void> Function(MessageModel message, String emoji)? onReact;
   final void Function(MessageModel message)? onReactionDetails;
@@ -172,6 +176,10 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
           thread: thread,
           showExtention: widget.showExtention,
           chat: widget.chat,
+          highlightedReactionEmoji:
+              widget.highlightedReactionMessageId == item.id
+                  ? widget.highlightedReactionEmoji
+                  : null,
           reactionPolicy: widget.reactionPolicy,
           onReact: widget.onReact == null
               ? null

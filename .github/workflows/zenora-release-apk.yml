@@ -92,6 +92,7 @@ on:
       - fix/zenora-telware-chat-list-media-preview-renderer-20261216
       - feat/zenora-chat-list-music-typing-group-alerts-20261216
       - fix/zenora-chat-list-typing-dots-reaction-color-no-music-thumb-20261217
+      - feat/zenora-telware-chat-jump-notifications-counters-typing-20261217
   workflow_dispatch:
 
 permissions:

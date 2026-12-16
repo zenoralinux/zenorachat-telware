@@ -1763,9 +1763,129 @@ class ZenoraApiClient {
     return payload;
   }
 
-  /// Advances the two independent group-notification cursors through the
-  /// highest message currently visible in the viewport. Mention and Reply
-  /// share the Web mention cursor; reactions retain their separate cursor.
+  Future<Map<String, dynamic>> fetchMentionNotificationStatus({
+    required int roomId,
+  }) async {
+    if (roomId <= 0) {
+      throw const ZenoraApiException('Invalid conversation identifier.', 422);
+    }
+    final response = await dio.get(
+      'mentions_status.php',
+      queryParameters: {'room_id': roomId},
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'MENTION_STATUS_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  Future<Map<String, dynamic>> fetchReactionNotificationStatus({
+    required int roomId,
+  }) async {
+    if (roomId <= 0) {
+      throw const ZenoraApiException('Invalid conversation identifier.', 422);
+    }
+    final response = await dio.get(
+      'reaction_mentions_status.php',
+      queryParameters: {'room_id': roomId},
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'REACTION_NOTIFICATION_STATUS_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  Future<void> markMentionNotificationRead({
+    required int roomId,
+    required int mentionId,
+  }) async {
+    await _markSingleGroupNotificationRead(
+      endpoint: 'mentions_read.php',
+      roomId: roomId,
+      notificationField: 'mention_id',
+      notificationId: mentionId,
+    );
+  }
+
+  Future<void> markReactionNotificationRead({
+    required int roomId,
+    required int reactionId,
+  }) async {
+    await _markSingleGroupNotificationRead(
+      endpoint: 'reaction_mentions_read.php',
+      roomId: roomId,
+      notificationField: 'reaction_id',
+      notificationId: reactionId,
+    );
+  }
+
+  Future<void> _markSingleGroupNotificationRead({
+    required String endpoint,
+    required int roomId,
+    required String notificationField,
+    required int notificationId,
+  }) async {
+    if (roomId <= 0 || notificationId <= 0) {
+      throw const ZenoraApiException('Invalid notification identifier.', 422);
+    }
+    final csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) {
+      throw const ZenoraApiException(
+        'Your ZenoraChat session needs to be refreshed. Please sign in again.',
+        401,
+      );
+    }
+    await _postGroupNotificationRead(
+      endpoint: endpoint,
+      roomId: roomId,
+      notificationId: notificationId,
+      notificationField: notificationField,
+      csrf: csrf,
+    );
+  }
+
+  /// The range-based method is retained for compatibility with any explicit
+  /// bulk-read caller. Chat viewport sync must not call it: notification
+  /// cursors advance only after an explicit notification jump.
+  Future<void> markGroupChatNotificationsRead({
+    required int roomId,
+    required int maxMessageId,
+  }) async {
+    if (roomId <= 0 || maxMessageId <= 0) {
+      throw const ZenoraApiException('Invalid group notification cursor.', 422);
+    }
+    final csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) {
+      throw const ZenoraApiException(
+        'Your ZenoraChat session needs to be refreshed. Please sign in again.',
+        401,
+      );
+    }
+    await Future.wait<void>(<Future<void>>[
+      _postGroupNotificationRead(
+        endpoint: 'mentions_read.php',
+        roomId: roomId,
+        maxMessageId: maxMessageId,
+        csrf: csrf,
+      ),
+      _postGroupNotificationRead(
+        endpoint: 'reaction_mentions_read.php',
+        roomId: roomId,
+        maxMessageId: maxMessageId,
+        csrf: csrf,
+      ),
+    ]);
+  }
   Future<void> markGroupChatNotificationsRead({
     required int roomId,
     required int maxMessageId,
@@ -1799,15 +1919,25 @@ class ZenoraApiClient {
   Future<void> _postGroupNotificationRead({
     required String endpoint,
     required int roomId,
-    required int maxMessageId,
+    int? maxMessageId,
+    int? notificationId,
+    String? notificationField,
     required String csrf,
   }) async {
+    final fields = <String, dynamic>{'room_id': roomId};
+    if (maxMessageId != null && maxMessageId > 0) {
+      fields['max_message_id'] = maxMessageId;
+    } else if (notificationId != null &&
+        notificationId > 0 &&
+        notificationField != null &&
+        notificationField.isNotEmpty) {
+      fields[notificationField] = notificationId;
+    } else {
+      throw const ZenoraApiException('Invalid notification read cursor.', 422);
+    }
     final response = await dio.post(
       endpoint,
-      data: FormData.fromMap(<String, dynamic>{
-        'room_id': roomId,
-        'max_message_id': maxMessageId,
-      }),
+      data: FormData.fromMap(fields),
       options: Options(
         headers: {'X-CSRF-Token': csrf},
         contentType: Headers.multipartFormDataContentType,

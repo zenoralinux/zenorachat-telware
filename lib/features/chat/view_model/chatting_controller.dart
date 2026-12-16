@@ -80,7 +80,6 @@ class ChattingController {
   final Set<String> _albumSendInProgress = <String>{};
   final Set<String> _textEditInProgress = <String>{};
   final Set<String> _groupReadStateSyncInProgress = <String>{};
-  final Map<String, int> _groupNotificationReadWatermarks = <String, int>{};
   final Map<String, Future<void>> _reactionRequestQueues =
       <String, Future<void>>{};
   bool _roomCreationInProgress = false;
@@ -1562,31 +1561,61 @@ class ChattingController {
       return false;
     }
 
-    // Mirror Web's independent mention/reaction cursors. Only advance them
-    // through the highest message actually visible to the user; opening a
-    // group or refreshing the list alone never dismisses these notifications.
-    final previousNotificationCursor =
-        _groupNotificationReadWatermarks[chatId] ?? 0;
-    final roomId = int.tryParse(chatId);
-    if (isGroup &&
-        roomId != null &&
-        visibleToId > previousNotificationCursor) {
-      try {
-        await ZenoraApiClient.instance.markGroupChatNotificationsRead(
-          roomId: roomId,
-          maxMessageId: visibleToId,
-        );
-        _groupNotificationReadWatermarks[chatId] = visibleToId;
-      } catch (error) {
-        // The normal message-read receipt remains successful; a later visible
-        // range retries notification cursors without losing the chat session.
-        debugPrint('Zenora group notification read sync deferred: $error');
-      }
-    }
-
     _ref.read(chatsViewModelProvider.notifier).setRoomReadState(chatId, visibleToId);
     await _persistCurrentZenoraChats();
     return true;
+  }
+
+  Future<Map<String, dynamic>> fetchMentionNotificationStatus({
+    required String chatId,
+  }) async {
+    final roomId = int.tryParse(chatId);
+    if (roomId == null || roomId <= 0) {
+      throw const ZenoraApiException('Invalid conversation identifier.', 422);
+    }
+    return ZenoraApiClient.instance.fetchMentionNotificationStatus(
+      roomId: roomId,
+    );
+  }
+
+  Future<Map<String, dynamic>> fetchReactionNotificationStatus({
+    required String chatId,
+  }) async {
+    final roomId = int.tryParse(chatId);
+    if (roomId == null || roomId <= 0) {
+      throw const ZenoraApiException('Invalid conversation identifier.', 422);
+    }
+    return ZenoraApiClient.instance.fetchReactionNotificationStatus(
+      roomId: roomId,
+    );
+  }
+
+  Future<void> markMentionNotificationRead({
+    required String chatId,
+    required int mentionId,
+  }) async {
+    final roomId = int.tryParse(chatId);
+    if (roomId == null || roomId <= 0) {
+      throw const ZenoraApiException('Invalid conversation identifier.', 422);
+    }
+    await ZenoraApiClient.instance.markMentionNotificationRead(
+      roomId: roomId,
+      mentionId: mentionId,
+    );
+  }
+
+  Future<void> markReactionNotificationRead({
+    required String chatId,
+    required int reactionId,
+  }) async {
+    final roomId = int.tryParse(chatId);
+    if (roomId == null || roomId <= 0) {
+      throw const ZenoraApiException('Invalid conversation identifier.', 422);
+    }
+    await ZenoraApiClient.instance.markReactionNotificationRead(
+      roomId: roomId,
+      reactionId: reactionId,
+    );
   }
 
   /// Applies the same room-scoped mutation log as the web client. The event

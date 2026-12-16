@@ -558,9 +558,9 @@ void main() {
       expect(
         tester
             .widgetList<HighlightTextWidget>(find.byType(HighlightTextWidget))
-            .every((widget) => !widget.text.contains('typing')),
+            .any((widget) => widget.text == 'Ali is typing'),
         isTrue,
-        reason: 'Typing state shows only the animated dots, without a text label.',
+        reason: 'The typist name is visible without a static ellipsis.',
       );
       expect(find.byType(ChatListTypingIndicator), findsOneWidget);
       expect(

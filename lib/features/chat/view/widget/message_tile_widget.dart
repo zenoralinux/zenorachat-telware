@@ -64,6 +64,7 @@ class MessageTileWidget extends ConsumerWidget {
   final ZenoraReactionPolicy reactionPolicy;
   final Future<void> Function(String emoji)? onReact;
   final VoidCallback? onReactionDetails;
+  final String? highlightedReactionEmoji;
 
   const MessageTileWidget(
       {super.key,
@@ -88,7 +89,8 @@ class MessageTileWidget extends ConsumerWidget {
       this.showExtention=true,
       this.reactionPolicy = const ZenoraReactionPolicy(),
       this.onReact,
-      this.onReactionDetails});
+      this.onReactionDetails,
+      this.highlightedReactionEmoji});
 
 
   Future<void> _showGroupMessageReaders(
@@ -447,16 +449,31 @@ class MessageTileWidget extends ConsumerWidget {
                       horizontal: 8, vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: reaction.reacted
-                          ? const Color(0xFF2F80D1).withOpacity(0.19)
-                          : Palette.secondary,
+                      color: highlightedReactionEmoji != null && reaction.emoji == highlightedReactionEmoji
+                          ? const Color(0x33F06292)
+                          : reaction.reacted
+                              ? const Color(0xFF2F80D1).withOpacity(0.19)
+                              : Palette.secondary,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: reaction.reacted
-                            ? const Color(0xFF64A7F2)
-                            : Palette.trinary,
-                        width: reaction.reacted ? 1.2 : 0.7,
+                        color: highlightedReactionEmoji != null && reaction.emoji == highlightedReactionEmoji
+                            ? const Color(0xFFF06292)
+                            : reaction.reacted
+                                ? const Color(0xFF64A7F2)
+                                : Palette.trinary,
+                        width: highlightedReactionEmoji != null && reaction.emoji == highlightedReactionEmoji
+                            ? 1.5
+                            : reaction.reacted ? 1.2 : 0.7,
                       ),
+                      boxShadow: highlightedReactionEmoji != null && reaction.emoji == highlightedReactionEmoji
+                          ? <BoxShadow>[
+                              BoxShadow(
+                                color: const Color(0xFFF06292).withOpacity(0.32),
+                                blurRadius: 12,
+                                spreadRadius: 1,
+                              ),
+                            ]
+                          : const <BoxShadow>[],
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,

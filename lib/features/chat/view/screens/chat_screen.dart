@@ -96,6 +96,20 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   List<String> _activeTypingNames = <String>[];
   String _lastVisibleReadRangeKey = '';
   Timer? _pinnedHighlightTimer;
+  Timer? _notificationStatusTimer;
+  Timer? _reactionNotificationHighlightTimer;
+  final List<Map<String, dynamic>> _unreadMentionNotifications = <Map<String, dynamic>>[];
+  final List<Map<String, dynamic>> _unreadReactionNotifications = <Map<String, dynamic>>[];
+  bool _notificationStatusRequestInFlight = false;
+  bool _mentionJumpInProgress = false;
+  bool _reactionJumpInProgress = false;
+  bool _jumpToLatestInProgress = false;
+  bool _showScrollToLatestButton = false;
+  int _notificationStatusGeneration = 0;
+  int _lastObservedNewestMessageId = 0;
+  int _unreadNewMessagesCount = 0;
+  String? _highlightedReactionMessageId;
+  String? _highlightedReactionEmoji;
   final Map<String, GlobalKey> _messageKeys = <String, GlobalKey>{};
   String? _highlightedPinnedMessageId;
   late String _chosenAnimation;
@@ -141,6 +155,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     _scrollController.addListener(_scheduleAutoHistoryLoadCheck);
     _scrollController.addListener(_scheduleVisibleReadReceiptSync);
     _scrollController.addListener(_scheduleScrollPositionSave);
+    _scrollController.addListener(_updateFloatingJumpControls);
     ZenoraReactionPolicyRefresh.revision.addListener(
       _onReactionPolicyRevisionChanged,
     );
@@ -179,9 +194,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
               await _restoreSavedScrollPosition(roomId);
             }
             if (!mounted) return;
+            _resetNewestMessageBaseline();
             _startChatMessagePolling(roomId);
             _startGroupReadStatePolling(roomId);
             _startTypingStatusPolling(roomId);
+            _startChatNotificationStatusPolling(roomId);
             _scheduleVisibleReadReceiptSync();
           } finally {
             _autoHistoryLoadInProgress = false;
@@ -197,15 +214,354 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     _audioRecorderService = AudioRecorderService(updateUI: setState);
   }
 
-  void _startChatMessagePolling(String roomId) {
+  int _newestMessageId(ChatModel chat) {
+    var newestId = chat.lastMessageId;
+    for (final message in chat.messages) {
+      final id = int.tryParse(message.id ?? '') ?? 0;
+      if (id > newestId) newestId = id;
+    }
+    return newestId;
+  }
+
+  void _resetNewestMessageBaseline() {
+    final chat = _currentChatModel();
+    _lastObservedNewestMessageId = chat == null ? 0 : _newestMessageId(chat);
+    _unreadNewMessagesCount = 0;
+    _updateFloatingJumpControls();
+  }
+
+  void _recordNewIncomingMessages(String roomId) {
+    final chat = _currentChatModel();
+    if (!mounted || chat == null || (chat.id ?? widget.chatId) != roomId) return;
+    final newestId = _newestMessageId(chat);
+    if (_lastObservedNewestMessageId <= 0) {
+      _lastObservedNewestMessageId = newestId;
+      return;
+    }
+    if (newestId <= _lastObservedNewestMessageId) return;
+    final newMessageCount = chat.messages.where((message) {
+      final id = int.tryParse(message.id ?? '') ?? 0;
+      return id > _lastObservedNewestMessageId && id <= newestId;
+    }).length;
+    _lastObservedNewestMessageId = newestId;
+    final isAwayFromLatest = _scrollController.hasClients &&
+        _scrollController.position.hasContentDimensions &&
+        _scrollController.position.extentBefore > 120;
+    if (isAwayFromLatest && newMessageCount > 0) {
+      setState(() {
+        _unreadNewMessagesCount =
+            (_unreadNewMessagesCount + newMessageCount).clamp(0, 1000000).toInt();
+        _showScrollToLatestButton = true;
+      });
+    } else if (!isAwayFromLatest && _scrollController.hasClients) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scrollController.hasClients) return;
+        _scrollController.animateTo(
+          _scrollController.position.minScrollExtent,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+        );
+      });
+    }
+  }
+
+  void _updateFloatingJumpControls() {
+    if (!mounted || !_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (!position.hasContentDimensions) return;
+    final roomId = chatModel.id ?? widget.chatId;
+    final controller = ref.read(chattingControllerProvider);
+    final hasNewerHistory = roomId.isNotEmpty &&
+        controller.hasMoreNewerHistory(roomId);
+    final distanceFromLatest = position.extentBefore;
+    final atLatest = distanceFromLatest <= 80 && !hasNewerHistory;
+    final showScrollButton = distanceFromLatest > 120 ||
+        hasNewerHistory || _unreadNewMessagesCount > 0;
+    if (atLatest && _unreadNewMessagesCount > 0) {
+      setState(() {
+        _unreadNewMessagesCount = 0;
+        _showScrollToLatestButton = false;
+      });
+      return;
+    }
+    if (_showScrollToLatestButton != showScrollButton) {
+      setState(() => _showScrollToLatestButton = showScrollButton);
+    }
+  }
+
+  Future<void> _jumpToNewestMessages() async {
+    if (_jumpToLatestInProgress || !mounted || !_scrollController.hasClients) return;
+    _jumpToLatestInProgress = true;
+    final roomId = chatModel.id ?? widget.chatId;
+    final controller = ref.read(chattingControllerProvider);
+    try {
+      var pageCount = 0;
+      while (controller.hasMoreNewerHistory(roomId) && pageCount < 40) {
+        final cursorBefore = controller.newerHistoryCursor(roomId);
+        if (cursorBefore == null || cursorBefore <= 0) break;
+        final loaded = await controller.loadNewerHistory(
+          chatId: roomId,
+          count: 100,
+        );
+        if (!mounted) return;
+        await WidgetsBinding.instance.endOfFrame;
+        final cursorAfter = controller.newerHistoryCursor(roomId);
+        pageCount++;
+        if (!loaded || cursorAfter == null || cursorAfter <= cursorBefore) break;
+      }
+      if (!mounted || !_scrollController.hasClients) return;
+      if (controller.hasMoreNewerHistory(roomId)) {
+        _scheduleAutoHistoryLoadCheck();
+        return;
+      }
+      await _scrollController.animateTo(
+        _scrollController.position.minScrollExtent,
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOutCubic,
+      );
+      if (!mounted) return;
+      _lastObservedNewestMessageId = _newestMessageId(_currentChatModel() ?? chatModel);
+      setState(() {
+        _unreadNewMessagesCount = 0;
+        _showScrollToLatestButton = false;
+      });
+    } finally {
+      _jumpToLatestInProgress = false;
+      if (mounted) _scheduleAutoHistoryLoadCheck();
+    }
+  }
+
+  Future<void> _jumpToNextMentionNotification() async {
+    if (_mentionJumpInProgress || _unreadMentionNotifications.isEmpty) return;
+    final notification = _unreadMentionNotifications.first;
+    final notificationId = int.tryParse((notification['id'] ?? '').toString()) ?? 0;
+    final messageId = int.tryParse((notification['message_id'] ?? '').toString()) ?? 0;
+    final roomId = chatModel.id ?? widget.chatId;
+    if (notificationId <= 0 || messageId <= 0 || roomId.isEmpty) return;
+    _mentionJumpInProgress = true;
+    try {
+      final jumped = await _jumpToPinnedMessageId(messageId.toString());
+      if (!jumped || !mounted) return;
+      await ref.read(chattingControllerProvider).markMentionNotificationRead(
+        chatId: roomId,
+        mentionId: notificationId,
+      );
+      if (mounted) await _refreshChatNotificationStatus(roomId);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not mark mention as read: $error')),
+        );
+      }
+    } finally {
+      _mentionJumpInProgress = false;
+    }
+  }
+
+  Future<void> _jumpToNextReactionNotification() async {
+    if (_reactionJumpInProgress || _unreadReactionNotifications.isEmpty) return;
+    final notification = _unreadReactionNotifications.first;
+    final notificationId = int.tryParse((notification['id'] ?? '').toString()) ?? 0;
+    final messageId = int.tryParse((notification['message_id'] ?? '').toString()) ?? 0;
+    final emoji = (notification['emoji'] ?? '').toString();
+    final roomId = chatModel.id ?? widget.chatId;
+    if (notificationId <= 0 || messageId <= 0 || roomId.isEmpty) return;
+    _reactionJumpInProgress = true;
+    try {
+      final jumped = await _jumpToPinnedMessageId(messageId.toString());
+      if (!jumped || !mounted) return;
+      _reactionNotificationHighlightTimer?.cancel();
+      setState(() {
+        _highlightedReactionMessageId = messageId.toString();
+        _highlightedReactionEmoji = emoji.isEmpty ? null : emoji;
+      });
+      _reactionNotificationHighlightTimer = Timer(
+        const Duration(milliseconds: 1400),
+        () {
+          if (!mounted) return;
+          setState(() {
+            _highlightedReactionMessageId = null;
+            _highlightedReactionEmoji = null;
+          });
+        },
+      );
+      await ref.read(chattingControllerProvider).markReactionNotificationRead(
+        chatId: roomId,
+        reactionId: notificationId,
+      );
+      if (mounted) await _refreshChatNotificationStatus(roomId);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not mark reaction as read: $error')),
+        );
+      }
+    } finally {
+      _reactionJumpInProgress = false;
+    }
+  }
+
+  Widget _buildFloatingJumpButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+    int count = 0,
+    Color? iconColor,
+  }) {
+    final surface = Theme.of(context).colorScheme.surface;
+    return Tooltip(
+      message: tooltip,
+      child: SizedBox(
+        width: 48,
+        height: 48,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(
+              child: Material(
+                color: surface,
+                elevation: 4,
+                shadowColor: Colors.black.withOpacity(0.20),
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: onPressed,
+                  child: Icon(
+                    icon,
+                    size: 23,
+                    color: iconColor ?? Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+              ),
+            ),
+            if (count > 0)
+              Positioned(
+                top: -4,
+                right: -5,
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 19, minHeight: 19),
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE53935),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: surface, width: 1.5),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    count > 99 ? '99+' : count.toString(),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      height: 1,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _startGroupReadStatePolling(String roomId) {
     _messageSyncTimer?.cancel();
     _messageSyncTimer = Timer.periodic(const Duration(seconds: 3), (_) {
       if (!mounted) return;
       unawaited(() async {
         await ref.read(chattingControllerProvider).syncNewMessages(chatId: roomId);
-        if (mounted) _scheduleVisibleReadReceiptSync();
+        if (!mounted) return;
+        _recordNewIncomingMessages(roomId);
+        _scheduleVisibleReadReceiptSync();
+        unawaited(_refreshChatNotificationStatus(roomId));
       }());
     });
+  }
+
+  void _startChatNotificationStatusPolling(String roomId) {
+    _notificationStatusTimer?.cancel();
+    _notificationStatusGeneration++;
+    _unreadMentionNotifications.clear();
+    _unreadReactionNotifications.clear();
+    unawaited(_refreshChatNotificationStatus(roomId));
+    _notificationStatusTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (mounted) unawaited(_refreshChatNotificationStatus(roomId));
+    });
+  }
+
+  List<Map<String, dynamic>> _parseNotificationItems(dynamic rawItems) {
+    if (rawItems is! List) return <Map<String, dynamic>>[];
+    final parsed = <Map<String, dynamic>>[];
+    for (final raw in rawItems) {
+      if (raw is! Map) continue;
+      final item = raw.map((key, value) => MapEntry(key.toString(), value));
+      final notificationId = int.tryParse((item['id'] ?? '').toString()) ?? 0;
+      final messageId = int.tryParse((item['message_id'] ?? '').toString()) ?? 0;
+      if (notificationId <= 0 || messageId <= 0) continue;
+      parsed.add(item);
+    }
+    parsed.sort((a, b) =>
+        (int.tryParse((a['id'] ?? '').toString()) ?? 0).compareTo(
+          int.tryParse((b['id'] ?? '').toString()) ?? 0,
+        ));
+    return parsed;
+  }
+
+  Future<void> _refreshChatNotificationStatus(String roomId) async {
+    if (!mounted || roomId.isEmpty || _notificationStatusRequestInFlight) return;
+    _notificationStatusRequestInFlight = true;
+    final generation = ++_notificationStatusGeneration;
+    final controller = ref.read(chattingControllerProvider);
+    try {
+      final results = await Future.wait<Map<String, dynamic>?>(<Future<Map<String, dynamic>?>>[
+        () async {
+          try {
+            return await controller.fetchMentionNotificationStatus(chatId: roomId);
+          } catch (error) {
+            debugPrint('Zenora mention status refresh deferred: $error');
+            return null;
+          }
+        }(),
+        () async {
+          try {
+            return await controller.fetchReactionNotificationStatus(chatId: roomId);
+          } catch (error) {
+            debugPrint('Zenora reaction status refresh deferred: $error');
+            return null;
+          }
+        }(),
+      ]);
+      if (!mounted || generation != _notificationStatusGeneration ||
+          (chatModel.id ?? widget.chatId) != roomId) return;
+      final mentionPayload = results[0];
+      final reactionPayload = results[1];
+      final mentions = mentionPayload == null
+          ? null
+          : mentionPayload['enabled'] == false
+              ? <Map<String, dynamic>>[]
+              : _parseNotificationItems(mentionPayload['mentions']);
+      final reactions = reactionPayload == null
+          ? null
+          : reactionPayload['enabled'] == false
+              ? <Map<String, dynamic>>[]
+              : _parseNotificationItems(reactionPayload['mentions']);
+      if (mentions != null || reactions != null) {
+        setState(() {
+          if (mentions != null) {
+            _unreadMentionNotifications
+              ..clear()
+              ..addAll(mentions);
+          }
+          if (reactions != null) {
+            _unreadReactionNotifications
+              ..clear()
+              ..addAll(reactions);
+          }
+        });
+      }
+    } finally {
+      _notificationStatusRequestInFlight = false;
+    }
   }
 
   void _startGroupReadStatePolling(String roomId) {
@@ -881,6 +1237,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     _pinnedMessagesSyncTimer = null;
     _pinnedHighlightTimer?.cancel();
     _pinnedHighlightTimer = null;
+    _notificationStatusTimer?.cancel();
+    _notificationStatusTimer = null;
+    _reactionNotificationHighlightTimer?.cancel();
+    _reactionNotificationHighlightTimer = null;
     _historyReadDebounceTimer?.cancel();
     _scrollPositionSaveTimer?.cancel();
     _historyRetryTimer?.cancel();
@@ -1561,6 +1921,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                       onEdit: _onEdit,
                                       messageKeys: _messageKeys,
                                       highlightedMessageId: _highlightedPinnedMessageId,
+                                      highlightedReactionMessageId: _highlightedReactionMessageId,
+                                      highlightedReactionEmoji: _highlightedReactionEmoji,
                                       chat: chat,
                                       reactionPolicy: _reactionPolicy,
                                       onReact: _onMessageReaction,
@@ -1887,6 +2249,57 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             durationSeconds: durationSeconds,
                           );
                         }),
+
+                    if (!isSearching && !isShowAsList && selectedMessages.isEmpty &&
+                        (_showScrollToLatestButton ||
+                            _unreadMentionNotifications.isNotEmpty ||
+                            _unreadReactionNotifications.isNotEmpty))
+                      Positioned(
+                        right: 12,
+                        bottom: 104 +
+                            ((replyMessage != null || editMessage != null) ? 54 : 0),
+                        child: SafeArea(
+                          top: false,
+                          bottom: false,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_unreadReactionNotifications.isNotEmpty) ...[
+                                _buildFloatingJumpButton(
+                                  icon: Icons.favorite_rounded,
+                                  tooltip: 'Next reaction',
+                                  count: _unreadReactionNotifications.length,
+                                  iconColor: const Color(0xFFE85D8F),
+                                  onPressed: () => unawaited(
+                                    _jumpToNextReactionNotification(),
+                                  ),
+                                ),
+                                const SizedBox(height: 9),
+                              ],
+                              if (_unreadMentionNotifications.isNotEmpty) ...[
+                                _buildFloatingJumpButton(
+                                  icon: Icons.alternate_email_rounded,
+                                  tooltip: 'Next mention or reply',
+                                  count: _unreadMentionNotifications.length,
+                                  onPressed: () => unawaited(
+                                    _jumpToNextMentionNotification(),
+                                  ),
+                                ),
+                                const SizedBox(height: 9),
+                              ],
+                              if (_showScrollToLatestButton)
+                                _buildFloatingJumpButton(
+                                  icon: Icons.keyboard_arrow_down_rounded,
+                                  tooltip: 'Go to latest messages',
+                                  count: _unreadNewMessagesCount,
+                                  onPressed: () => unawaited(
+                                    _jumpToNewestMessages(),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               )
@@ -2204,13 +2617,13 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     await _jumpToPinnedMessageId(id);
   }
 
-  Future<void> _jumpToPinnedMessageId(
+  Future<bool> _jumpToPinnedMessageId(
     String messageId, {
     bool forceAroundFetch = false,
   }) async {
     final numericId = int.tryParse(messageId);
     final roomId = chatModel.id ?? widget.chatId;
-    if (numericId == null || numericId <= 0 || roomId.isEmpty) return;
+    if (numericId == null || numericId <= 0 || roomId.isEmpty) return false;
 
     if (isSearching) {
       setState(() {
@@ -2219,13 +2632,13 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         _numberOfMatches = 0;
       });
       await WidgetsBinding.instance.endOfFrame;
-      if (!mounted) return;
+      if (!mounted) return false;
     }
 
     _pinnedHighlightTimer?.cancel();
     setState(() => _highlightedPinnedMessageId = messageId);
     await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
+    if (!mounted) return false;
 
     var targetKey = _messageKeys[messageId];
     for (var attempt = 0;
@@ -2241,7 +2654,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         pageMsgId: '',
         aroundMessageId: numericId,
       );
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() {});
       await WidgetsBinding.instance.endOfFrame;
       targetKey = _messageKeys[messageId];
@@ -2249,13 +2662,13 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
     var targetContext = targetKey?.currentContext;
     targetContext ??= await _buildLazyMessageTargetContext(messageId);
-    if (!mounted) return;
+    if (!mounted) return false;
     if (targetContext == null) {
       setState(() => _highlightedPinnedMessageId = null);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('این پیام دیگر در دسترس نیست')),
       );
-      return;
+      return false;
     }
 
     _pinnedHighlightTimer?.cancel();
@@ -2268,6 +2681,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       alignment: 0.3,
       curve: Curves.easeInOut,
     );
+    return mounted;
   }
 
   Future<void> _onPin(MessageModel message) async {

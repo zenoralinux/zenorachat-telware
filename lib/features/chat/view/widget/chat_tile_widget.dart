@@ -11,6 +11,34 @@ import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+
+String _typingPreviewLabel(String rawText, {required bool isGroupChat}) {
+  var namesText = rawText.trim();
+  const suffixes = <String>[
+    ' are typing...', ' are typing…', ' are typing',
+    ' is typing...', ' is typing…', ' is typing',
+    ' در حال نوشتن...', ' در حال نوشتن…', ' در حال نوشتن',
+    ' درحال نوشتن...', ' درحال نوشتن…', ' درحال نوشتن',
+  ];
+  for (final suffix in suffixes) {
+    if (namesText.toLowerCase().endsWith(suffix.toLowerCase())) {
+      namesText = namesText.substring(0, namesText.length - suffix.length).trim();
+      break;
+    }
+  }
+  if (!isGroupChat) {
+    return namesText.isEmpty ? 'is typing' : namesText + ' is typing';
+  }
+  final names = namesText
+      .split(RegExp(r'\s+(?:and|و|،|,)\s+', caseSensitive: false))
+      .map((name) => name.trim())
+      .where((name) => name.isNotEmpty)
+      .take(2)
+      .toList(growable: false);
+  if (names.isEmpty) return 'is typing';
+  if (names.length == 1) return names.first + ' is typing';
+  return names[0] + ' and ' + names[1] + ' are typing';
+}
 import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/highlight_text_widget.dart';
@@ -294,6 +322,10 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
     // A local draft remains primary; otherwise live typing temporarily
     // replaces the stale last-message preview, as in Telegram.
     final isTyping = typingText.isNotEmpty && !hasDraft;
+    final typingLabel = _typingPreviewLabel(
+      typingText,
+      isGroupChat: isGroupChat,
+    );
     final previewTextColor = isTyping
         ? Theme.of(context).colorScheme.primary
         : hasDraft ||
@@ -360,9 +392,8 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                 WidgetSpan(
                   alignment: PlaceholderAlignment.middle,
                   child: HighlightTextWidget(
-                    // While someone is typing, show only the animated
-                    // dots; do not render a textual "is typing..." label.
-                    text: isTyping ? '' : _getDisplayText(displayMessageContentType),
+                    // Keep the readable actor label independent from the dots.
+                    text: isTyping ? typingLabel : _getDisplayText(displayMessageContentType),
                     normalStyle: TextStyle(
                       color: previewTextColor,
                       fontWeight: isTyping ? FontWeight.w500 : null,
