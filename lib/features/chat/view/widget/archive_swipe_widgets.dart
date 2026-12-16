@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/unread_count_badge.dart';
 
 /// Telegram-style swipe action used by existing chat rows. The child keeps its
 /// original widget tree; only the row's horizontal position is animated.
@@ -350,37 +351,9 @@ class _ArchiveFolderTileState extends State<ArchiveFolderTile> {
                                       ),
                                     ),
                                     if (unread > 0)
-                                      Padding(
-                                        padding:
-                                            const EdgeInsetsDirectional.only(
-                                          end: 14,
-                                        ),
-                                        child: Container(
-                                          constraints: const BoxConstraints(
-                                            minWidth: 22,
-                                            minHeight: 20,
-                                          ),
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                            vertical: 2,
-                                          ),
-                                          alignment: Alignment.center,
-                                          decoration: BoxDecoration(
-                                            color: Palette.accent,
-                                            borderRadius:
-                                                BorderRadius.circular(11),
-                                          ),
-                                          child: Text(
-                                            unread > 99
-                                                ? '99+'
-                                                : unread.toString(),
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
+                                      UnreadCountBadge(
+                                        count: unread,
+                                        isMuted: true,
                                       ),
                                   ],
                                 ),

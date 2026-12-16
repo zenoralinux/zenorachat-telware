@@ -20,6 +20,7 @@ import 'package:telware_cross_platform/features/chat/view_model/chats_view_model
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/user/view/widget/avatar_generator.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/saved_messages_avatar.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/unread_count_badge.dart';
 
 class ChatTileWidget extends ConsumerStatefulWidget {
   const ChatTileWidget({
@@ -280,26 +281,11 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                 color: Palette.primary,
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.only(left: 4.0),
-            child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 6.0, vertical: 2.0),
-              decoration: BoxDecoration(
-                color: isMuted
-                    ? const Color(0xFF8E8E93)
-                    : Palette.accent,
-                borderRadius: BorderRadius.circular(12.0),
-              ),
-              child: Text(
-                key: ValueKey(
-                    "$keyValue${ChatKeys.chatTileDisplayUnreadCountPostfix.value}"),
-                unreadCount.toString(),
-                style: TextStyle(
-                  color: isMuted ? Colors.white : Palette.primaryText,
-                  fontSize: 10,
-                ),
-              ),
+          UnreadCountBadge(
+            count: unreadCount,
+            isMuted: isMuted,
+            textKey: ValueKey(
+              "$keyValue${ChatKeys.chatTileDisplayUnreadCountPostfix.value}",
             ),
           ),
         ]

@@ -28,6 +28,51 @@ void main() {
     expect(find.text('1'), findsOneWidget);
   });
 
+  testWidgets(
+      'archive unread badge matches the compact muted chat-list badge styling',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 360,
+            child: ArchiveFolderTile(
+              chatCount: 4,
+              unreadCount: 125,
+              previewText: 'Design, Family, Project',
+              onTap: () {},
+              onHide: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final badgeFinder = find.text('125');
+    expect(badgeFinder, findsOneWidget);
+
+    final badgeContainerFinder = find
+        .ancestor(of: badgeFinder, matching: find.byType(Container))
+        .first;
+    final badgeContainer = tester.widget<Container>(badgeContainerFinder);
+    final decoration = badgeContainer.decoration! as BoxDecoration;
+    expect(decoration.color, const Color(0xFF8E8E93));
+    expect(decoration.borderRadius, BorderRadius.circular(12));
+    expect(
+      badgeContainer.padding,
+      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    );
+
+    final badgeText = tester.widget<Text>(badgeFinder);
+    expect(badgeText.style?.fontSize, 10);
+    expect(badgeText.style?.color, Colors.white);
+
+    final rowRect = tester.getRect(find.byType(ArchiveFolderTile));
+    final badgeRect = tester.getRect(badgeFinder);
+    expect(badgeRect.left, greaterThanOrEqualTo(rowRect.left));
+    expect(badgeRect.right, lessThanOrEqualTo(rowRect.right));
+  });
+
   testWidgets('swiping archive folder out of the list hides it',
       (tester) async {
     var hideCount = 0;
