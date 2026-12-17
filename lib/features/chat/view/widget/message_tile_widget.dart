@@ -279,7 +279,7 @@ class MessageTileWidget extends ConsumerWidget {
     return formatter.format(timestamp);
   }
 
-  Widget textMessage(BuildContext context, keyValue, ref, String text) {
+  Widget textMessage(keyValue, ref, String text) {
     // The bubble parent supplies the full intrinsic content width. Stretching
     // this column gives the heading and body the same left/right content edges.
     // The sender label is physically left; HighlightTextWidget independently
@@ -1112,7 +1112,6 @@ class MessageTileWidget extends ConsumerWidget {
     switch (contentType) {
       case MessageContentType.text || MessageContentType.link:
         return textMessage(
-          context,
           keyValue,
           ref,
           text,
