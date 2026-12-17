@@ -200,11 +200,10 @@ void main() {
           ),
         ),
       );
-      final commentsRect = tester.getRect(
-        find.byKey(const ValueKey<String>('channel-comments-40-100')),
-      );
-      expect(find.text('3 comments'), findsOneWidget);
-      expect(commentsRect.top, greaterThan(metadataRect.bottom));
+      final commentLabel = find.text('3 comments');
+      expect(commentLabel, findsOneWidget);
+      final commentLabelRect = tester.getRect(commentLabel);
+      expect(commentLabelRect.top, greaterThan(metadataRect.bottom));
       expect(tester.takeException(), isNull);
     });
   });
