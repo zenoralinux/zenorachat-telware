@@ -1228,14 +1228,14 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   pinnedChatOrderOverride: _pinnedChatOrderOverride,
                   onPinnedChatReorder: _handlePinnedChatsReordered,
                   isArchivedView: widget.archivedOnly,
-                  archiveFolderHidden: _archiveFolderHidden,
+                  archiveFolderHidden: _isForwardDestinationMode ? false : _archiveFolderHidden,
                   onArchiveFolderTap: _openArchivedChatsView,
-                  onHideArchiveFolder: () => _setArchiveFolderHidden(true),
-                  archiveFolderRevealProgress: _archiveFolderHidden
+                  onHideArchiveFolder: _isForwardDestinationMode ? null : () => _setArchiveFolderHidden(true),
+                  archiveFolderRevealProgress: !_isForwardDestinationMode && _archiveFolderHidden
                       ? (_archivePullDistance / _archivePullRevealHeight)
                           .clamp(0.0, 1.0)
                       : 0.0,
-                  archivePullSettling: _archivePullSettling,
+                  archivePullSettling: !_isForwardDestinationMode && _archivePullSettling,
                   onChatArchiveRequested: _handleArchiveSwipe,
                 ),
               ],
