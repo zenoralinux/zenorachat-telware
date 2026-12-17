@@ -31,12 +31,14 @@ class InboxScreen extends ConsumerStatefulWidget {
   final bool archivedOnly;
   final List<MessageModel>? forwardMessages;
   final String? excludedChatId;
+  final bool initializeController;
   const InboxScreen({
     super.key,
     required this.onChatSelected,
     this.archivedOnly = false,
     this.forwardMessages,
     this.excludedChatId,
+    this.initializeController = true,
   });
 
   @override
@@ -73,7 +75,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.archivedOnly) return;
-      ref.read(chattingControllerProvider).init();
+      if (widget.initializeController) {
+        ref.read(chattingControllerProvider).init();
+      }
       _loadArchiveFolderVisibility(ref.read(userProvider)?.id);
     });
   }
