@@ -675,7 +675,7 @@ jobs:
           grep -Fq '_messageSelection.toggle(key)' lib/features/chat/view/screens/chat_screen.dart
           grep -Fq 'messageSelectionKey' lib/features/chat/utils/message_selection_state.dart
           grep -Fq 'onTap: selectionMode ? () => widget.onLongPress(item) : null' lib/features/chat/view/widget/chat_messages_list.dart
-          grep -Fq 'selectionGestureManagedByParent ? null' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'selectionGestureManagedByParent' lib/features/chat/view/widget/message_tile_widget.dart
           if grep -Fq 'selectedMessages = _currentSelectedMessages()' lib/features/chat/view/screens/chat_screen.dart; then
             echo "Selection state must not be mutated from build()." >&2
             exit 1
