@@ -333,6 +333,7 @@ class ChatModel {
       bool? isArchived,
       bool? isMuted,
       DateTime? muteUntil, // Add this parameter
+      bool clearMuteUntil = false,
       String? draft,
       bool? isMentioned,
       List<MessageModel>? messages,
@@ -381,7 +382,7 @@ class ChatModel {
         lastMessageTimestamp: lastMessageTimestamp ?? this.lastMessageTimestamp,
         isArchived: isArchived ?? this.isArchived,
         isMuted: isMuted ?? this.isMuted,
-        muteUntil: muteUntil ?? this.muteUntil,
+        muteUntil: clearMuteUntil ? null : muteUntil ?? this.muteUntil,
         // Copy this field
         draft: draft ?? this.draft,
         isMentioned: isMentioned ?? this.isMentioned,
