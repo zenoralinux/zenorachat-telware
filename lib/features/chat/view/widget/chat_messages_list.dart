@@ -14,7 +14,6 @@ import 'package:telware_cross_platform/features/chat/providers/chat_provider.dar
 import 'package:telware_cross_platform/features/chat/view/widget/date_label_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/message_tile_widget.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
-import 'package:telware_cross_platform/features/chat/utils/message_identity.dart';
 import 'package:telware_cross_platform/features/chat/utils/message_selection_state.dart';
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
 
@@ -230,6 +229,9 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                 (widget.highlightedMessageId != null &&
                     item.id == widget.highlightedMessageId))
             ? GestureDetector(
+                key: ValueKey<String>(
+                  'message-selection-row:${messageSelectionKey(widget.selectionRoomId, item)}',
+                ),
                 behavior: HitTestBehavior.opaque,
                 onTap: selectionMode ? () => widget.onLongPress(item) : null,
                 onLongPress: () => widget.onLongPress(item),
