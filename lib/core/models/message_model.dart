@@ -381,12 +381,14 @@ class MessageModel {
         other.messageContentType == messageContentType &&
         other.parentMessage == parentMessage &&
         other.senderId == senderId &&
-        other.content == content &&
+        jsonEncode(other.content?.toJson()) ==
+            jsonEncode(content?.toJson()) &&
         other.timestamp == timestamp &&
         other.autoDeleteTimestamp == autoDeleteTimestamp &&
         other.id == id &&
-        other.threadMessages == threadMessages &&
+        listEquals(other.threadMessages, threadMessages) &&
         other.isAnnouncement == isAnnouncement &&
+        other.isPinned == isPinned &&
         other.localId == localId &&
         other.isForward == isForward &&
         other.isEdited == isEdited &&
@@ -395,7 +397,7 @@ class MessageModel {
         other.editPending == editPending &&
         other.editOperationId == editOperationId &&
         other.editOriginalText == editOriginalText &&
-        other.userStates == userStates &&
+        mapEquals(other.userStates, userStates) &&
         other.readByCount == readByCount &&
         other.isReadBySomeone == isReadBySomeone &&
         other.viewCount == viewCount &&
@@ -422,13 +424,14 @@ class MessageModel {
         messageContentType.hashCode ^
         autoDeleteTimestamp.hashCode ^
         senderId.hashCode ^
-        content.hashCode ^
+        jsonEncode(content?.toJson()).hashCode ^
         timestamp.hashCode ^
         id.hashCode ^
         isAnnouncement.hashCode ^
+        isPinned.hashCode ^
         parentMessage.hashCode ^
         isEdited.hashCode ^
-        threadMessages.hashCode ^
+        Object.hashAll(threadMessages) ^
         isForward.hashCode ^
         localId.hashCode ^
         isAppropriate.hashCode ^
@@ -436,7 +439,12 @@ class MessageModel {
         editPending.hashCode ^
         editOperationId.hashCode ^
         editOriginalText.hashCode ^
-        userStates.hashCode ^
+        Object.hashAll(
+          userStates.entries
+              .map((entry) => Object.hash(entry.key, entry.value))
+              .toList()
+            ..sort(),
+        ) ^
         readByCount.hashCode ^
         isReadBySomeone.hashCode ^
         viewCount.hashCode ^
