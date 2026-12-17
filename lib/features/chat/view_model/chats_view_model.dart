@@ -869,7 +869,7 @@ class ChatsViewModel extends _$ChatsViewModel {
     final chat = state[chatIndex];
     state = [
       ...state.sublist(0, chatIndex),
-      chat.copyWith(isMuted: false, muteUntil: DateTime.fromMillisecondsSinceEpoch(0)),
+      chat.copyWith(isMuted: false, clearMuteUntil: true),
       ...state.sublist(chatIndex + 1),
     ];
   }
