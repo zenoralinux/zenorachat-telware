@@ -63,6 +63,28 @@ class ChatRemoteRepository {
     return MessageReaction.sortedForDisplay(grouped.values);
   }
 
+  Future<Map<String, dynamic>> forwardSingleMessage({
+    required int messageId,
+    required int targetRoomId,
+  }) {
+    return ZenoraApiClient.instance.forwardMessage(
+      messageId: messageId,
+      targetRoomId: targetRoomId,
+    );
+  }
+
+  Future<Map<String, dynamic>> forwardMultipleMessages({
+    required int sourceRoomId,
+    required int targetRoomId,
+    required List<int> messageIds,
+  }) {
+    return ZenoraApiClient.instance.forwardMessages(
+      sourceRoomId: sourceRoomId,
+      targetRoomId: targetRoomId,
+      messageIds: messageIds,
+    );
+  }
+
   Future<List<MessageReaction>> toggleMessageReaction({
     required int messageId,
     required String emoji,
@@ -818,7 +840,7 @@ class ChatRemoteRepository {
         }
 
         final kind = normalizeZenoraMediaKind(row);
-        final rawBody = (row['body'] ?? '').toString();
+        final rawBody = (row['forward_content'] ?? row['body'] ?? '').toString();
         final rawFileName = (row['original_name'] ?? '').toString();
         final mediaUrl = client.resolvePublicUrl(row['file_url']);
         final duration = _asDurationSeconds(row['media_duration'] ?? row['upload_media_duration']);
@@ -978,6 +1000,10 @@ class ChatRemoteRepository {
         }
 
         final forwardedFromId = _asInt(row['forwarded_from_message_id']);
+        final rawForwardOrigin = _asMap(row['forward_origin']);
+        final forwardOrigin = rawForwardOrigin.isEmpty
+            ? null
+            : ForwardOrigin.fromMap(rawForwardOrigin);
         final isSystem = _asBool(row['is_system']);
         final userStates = <String, MessageState>{};
         final rawUserStates = _asMap(row['user_states']);
@@ -1000,7 +1026,14 @@ class ChatRemoteRepository {
           parentMessage: _asInt(row['reply_to_id']) > 0
               ? _asInt(row['reply_to_id']).toString()
               : null,
-          isForward: forwardedFromId > 0,
+          isForward: forwardedFromId > 0 || _asBool(row['is_forwarded']),
+          forwardedFromMessageId: forwardedFromId,
+          forwardedFromSourceRoomId:
+              _asInt(row['forwarded_from_source_room_id']),
+          forwardedFromSourceRoomType:
+              (row['forwarded_from_source_room_type'] ?? '').toString(),
+          forwardContent: row['forward_content']?.toString(),
+          forwardOrigin: forwardOrigin,
           isPinned: _asBool(row['is_pinned']),
           isAnnouncement: isSystem,
           isEdited: row['edited_at'] != null,
