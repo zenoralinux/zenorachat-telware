@@ -443,6 +443,35 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
             channelThreadChannelMessageId: channelMessageId,
           );
           break;
+        case 'gif':
+          if (filePath == null || filePath.trim().isEmpty) return;
+          if (text.isNotEmpty) {
+            showToastMessage('در قرارداد فعلی سرور GIF کپشن ندارد؛ متن را جداگانه ارسال کنید.');
+            return;
+          }
+          await client.sendGifMessage(
+            roomId: _discussionRoomId,
+            filePath: filePath,
+            replyToId: _discussionRootMessageId,
+            channelThreadChannelRoomId: channelRoomId,
+            channelThreadChannelMessageId: channelMessageId,
+          );
+          break;
+        case 'file':
+        case 'document':
+          if (filePath == null || filePath.trim().isEmpty) return;
+          await client.sendDocumentMessage(
+            roomId: _discussionRoomId,
+            filePath: filePath,
+            caption: text,
+            replyToId: _discussionRootMessageId,
+            channelThreadChannelRoomId: channelRoomId,
+            channelThreadChannelMessageId: channelMessageId,
+          );
+          break;
+        case 'sticker':
+          showToastMessage('استیکرهای محلی TGS هنوز با قرارداد استیکر سرور یکسان نیستند.');
+          return;
         case 'video':
           if (filePath == null || filePath.trim().isEmpty) return;
           await client.sendVideoMessage(
@@ -810,7 +839,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           (editMessage?.id)!,
           (chatModel.id)!,
           _messageController.text,
-          chatType: ChatType.channel,
+          chatType: _discussionRoomId > 0 ? ChatType.group : ChatType.channel,
           encryptionKey: chatModel.encryptionKey,
           initializationVector: chatModel.initializationVector,
         );
@@ -1530,7 +1559,9 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
       return const <MessageModel>[];
     }
     final keys = _messageSelection.keys;
-    return widget.thread
+    return _discussionRoomId > 0 ? _threadMessages
+        .where((message) => keys.contains(messageSelectionKey(roomId, message)))
+        .toList(growable: false) : widget.thread
         .where((message) => keys.contains(messageSelectionKey(roomId, message)))
         .toList(growable: false);
   }

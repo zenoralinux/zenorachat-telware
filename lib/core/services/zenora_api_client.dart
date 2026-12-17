@@ -1040,6 +1040,140 @@ class ZenoraApiClient {
     }
   }
 
+  /// Sends an animated GIF as a standalone comment. The current PHP contract
+  /// accepts GIF uploads through gif_upload_id and does not allow captions.
+  Future<Map<String, dynamic>> sendGifMessage({
+    required int roomId,
+    required String filePath,
+    int replyToId = 0,
+    int channelThreadChannelRoomId = 0,
+    int channelThreadChannelMessageId = 0,
+    CancelToken? cancelToken,
+    void Function(int sentBytes, int totalBytes)? onUploadProgress,
+  }) async {
+    if ((channelThreadChannelRoomId > 0) != (channelThreadChannelMessageId > 0)) {
+      throw const ZenoraApiException('Incomplete channel discussion context.', 422);
+    }
+    if (roomId <= 0 || filePath.trim().isEmpty) {
+      throw const ZenoraApiException('A conversation and GIF file are required.', 422);
+    }
+    final file = File(filePath);
+    if (!await file.exists() || await file.length() <= 0) {
+      throw const ZenoraApiException('The selected GIF is missing or empty.', 404);
+    }
+    final mime = (lookupMimeType(file.path) ?? '').toLowerCase();
+    if (mime != 'image/gif') {
+      throw const ZenoraApiException('Only animated GIF files can use the GIF message route.', 422);
+    }
+    final csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) {
+      throw const ZenoraApiException('Your ZenoraChat session needs to be refreshed. Please sign in again.', 401);
+    }
+    final token = _newZenoraUploadToken();
+    final uploaded = await _uploadZenoraChunkedMedia(
+      roomId: roomId,
+      file: file,
+      token: token,
+      csrf: csrf,
+      cancelToken: cancelToken,
+      onProgress: onUploadProgress,
+      mediaKind: 'gif',
+    );
+    try {
+      final response = await dio.post(
+        'message_send.php',
+        data: FormData.fromMap(<String, dynamic>{
+          'room_id': roomId,
+          'body': '',
+          'reply_to_id': replyToId,
+          'gif_upload_id': uploaded['upload_id'],
+          if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
+          if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
+        }),
+        options: _zenoraCsrfFormOptions(csrf),
+        cancelToken: cancelToken,
+      );
+      final payload = _asStringMap(response.data);
+      if (payload['ok'] != true || payload['message'] is! Map) {
+        throw ZenoraApiException(
+          (payload['error'] ?? 'GIF_SEND_FAILED').toString(),
+          response.statusCode ?? 502,
+        );
+      }
+      try { await _closeZenoraChunkSession(token, csrf, 'consume'); } catch (_) {}
+      return payload;
+    } catch (_) {
+      try { await _closeZenoraChunkSession(token, csrf, 'cancel'); } catch (_) {}
+      rethrow;
+    }
+  }
+
+  /// Sends a generic document through the authenticated chunk-upload API and
+  /// attaches it to the mapped channel discussion root when requested.
+  Future<Map<String, dynamic>> sendDocumentMessage({
+    required int roomId,
+    required String filePath,
+    String caption = '',
+    int replyToId = 0,
+    int channelThreadChannelRoomId = 0,
+    int channelThreadChannelMessageId = 0,
+    CancelToken? cancelToken,
+    void Function(int sentBytes, int totalBytes)? onUploadProgress,
+  }) async {
+    if ((channelThreadChannelRoomId > 0) != (channelThreadChannelMessageId > 0)) {
+      throw const ZenoraApiException('Incomplete channel discussion context.', 422);
+    }
+    if (roomId <= 0 || filePath.trim().isEmpty) {
+      throw const ZenoraApiException('A conversation and document file are required.', 422);
+    }
+    final file = File(filePath);
+    if (!await file.exists() || await file.length() <= 0) {
+      throw const ZenoraApiException('The selected document is missing or empty.', 404);
+    }
+    final csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) {
+      throw const ZenoraApiException('Your ZenoraChat session needs to be refreshed. Please sign in again.', 401);
+    }
+    final token = _newZenoraUploadToken();
+    final uploaded = await _uploadZenoraChunkedMedia(
+      roomId: roomId,
+      file: file,
+      token: token,
+      csrf: csrf,
+      cancelToken: cancelToken,
+      onProgress: onUploadProgress,
+      mediaKind: 'document',
+    );
+    try {
+      final response = await dio.post(
+        'message_send.php',
+        data: FormData.fromMap(<String, dynamic>{
+          'room_id': roomId,
+          'body': caption,
+          'reply_to_id': replyToId,
+          'upload_id': uploaded['upload_id'],
+          'media_kind': 'document',
+          if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
+          if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
+        }),
+        options: _zenoraCsrfFormOptions(csrf),
+        cancelToken: cancelToken,
+      );
+      final payload = _asStringMap(response.data);
+      if (payload['ok'] != true || payload['message'] is! Map) {
+        throw ZenoraApiException(
+          (payload['error'] ?? 'DOCUMENT_SEND_FAILED').toString(),
+          response.statusCode ?? 502,
+        );
+      }
+      try { await _closeZenoraChunkSession(token, csrf, 'consume'); } catch (_) {}
+      return payload;
+    } catch (_) {
+      try { await _closeZenoraChunkSession(token, csrf, 'cancel'); } catch (_) {}
+      rethrow;
+    }
+  }
+
   /// Publishes 2–10 ordered photos/videos as one mixed-media album message.
   Future<Map<String, dynamic>> sendPhotoAlbum({
     required int roomId,
