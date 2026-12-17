@@ -1134,6 +1134,78 @@ class ChattingController {
     }
   }
 
+  /// Forwards existing server messages to one selected Zenora room.
+  /// No optimistic/local copy is created; canonical message rows are refreshed
+  /// from the Web API after the server confirms the operation.
+  Future<Map<String, dynamic>> forwardMessages({
+    required String sourceRoomId,
+    required String targetRoomId,
+    required List<MessageModel> messages,
+  }) async {
+    if (USE_MOCK_DATA) {
+      throw const ZenoraApiException('FORWARD_UNAVAILABLE_IN_MOCK_MODE', 409);
+    }
+    final sourceId = int.tryParse(sourceRoomId.trim()) ?? 0;
+    final targetId = int.tryParse(targetRoomId.trim()) ?? 0;
+    if (sourceId <= 0 || targetId <= 0 || sourceId == targetId) {
+      throw const ZenoraApiException('INVALID_FORWARD_DESTINATION', 422);
+    }
+
+    final ids = <int>[];
+    final seen = <int>{};
+    for (final message in messages) {
+      final id = int.tryParse(message.id ?? '') ?? 0;
+      if (id <= 0) {
+        throw const ZenoraApiException('FORWARD_MESSAGE_NOT_SYNCED', 422);
+      }
+      if (seen.add(id)) ids.add(id);
+    }
+    if (ids.isEmpty || ids.length > 50) {
+      throw const ZenoraApiException('INVALID_SELECTION_LIMIT', 422);
+    }
+
+    final response = ids.length == 1
+        ? await _remoteRepository.forwardSingleMessage(
+            messageId: ids.single,
+            targetRoomId: targetId,
+          )
+        : await _remoteRepository.forwardMultipleMessages(
+            sourceRoomId: sourceId,
+            targetRoomId: targetId,
+            messageIds: ids,
+          );
+
+    final rawCreatedIds = ids.length == 1
+        ? <dynamic>[response['id']]
+        : (response['ids'] is List ? response['ids'] as List : const <dynamic>[]);
+    final createdIds = rawCreatedIds
+        .map((value) => int.tryParse((value ?? '').toString()) ?? 0)
+        .toList(growable: false);
+    final forwardedCount = ids.length == 1
+        ? (createdIds.isNotEmpty && createdIds.first > 0 ? 1 : 0)
+        : (int.tryParse((response['forwarded_count'] ?? '').toString()) ?? 0);
+    if (forwardedCount != ids.length ||
+        createdIds.length != ids.length ||
+        createdIds.any((id) => id <= 0)) {
+      throw const ZenoraApiException('FORWARD_NOT_CONFIRMED', 502);
+    }
+
+    await getUserChats(forceRefresh: true);
+    final refreshed = await loadOldMsgs(
+      chatId: targetRoomId,
+      count: 80,
+      pageMsgId: '',
+    );
+    if (!refreshed) {
+      debugPrint('Forward succeeded but destination history refresh failed for $targetRoomId.');
+    }
+    return <String, dynamic>{
+      'ok': true,
+      'forwarded_count': forwardedCount,
+      'ids': createdIds,
+    };
+  }
+
   /// Send a text message.
   /// Must specify either the chatID or userID in case of new chat,
   /// otherwise, it will throw an error
@@ -1149,6 +1221,12 @@ class ChattingController {
     required String? encryptionKey,
     required String? initializationVector,
   }) async {
+    if (msgType == MessageType.forward) {
+      throw const ZenoraApiException(
+        'Use the dedicated Zenora forward API for existing messages.',
+        409,
+      );
+    }
     String? chatID = chatModel?.id;
     bool isChatNew = chatID == null;
 
