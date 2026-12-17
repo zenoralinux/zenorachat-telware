@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
@@ -33,7 +36,11 @@ class AnnouncementExtenstion extends StatelessWidget {
     final participants = message.channelCommentParticipants.take(3).toList();
     final count = message.channelCommentsCount;
     final accent = Palette.primary;
-    final label = count > 0 ? '$count دیدگاه' : 'ثبت اولین دیدگاه';
+    final label = count == 0
+        ? 'Leave a comment'
+        : count == 1
+            ? '1 comment'
+            : '$count comments';
 
     return Padding(
       padding: const EdgeInsets.only(top: 7),
@@ -58,7 +65,8 @@ class AnnouncementExtenstion extends StatelessWidget {
                 children: [
                   if (participants.isNotEmpty)
                     SizedBox(
-                      width: participants.length == 1 ? 25 : 41,
+                      key: const ValueKey('channel-comment-participants'),
+                      width: 25.0 + ((participants.length - 1) * 12.0),
                       height: 25,
                       child: Stack(
                         clipBehavior: Clip.none,
@@ -66,7 +74,10 @@ class AnnouncementExtenstion extends StatelessWidget {
                           for (var index = 0; index < participants.length; index++)
                             Positioned(
                               left: index * 12.0,
-                              child: _CommentAvatar(participant: participants[index]),
+                              child: _CommentAvatar(
+                                key: ValueKey('channel-comment-avatar-${participants[index]['user_id'] ?? index}'),
+                                participant: participants[index],
+                              ),
                             ),
                         ],
                       ),
@@ -96,14 +107,76 @@ class AnnouncementExtenstion extends StatelessWidget {
   }
 }
 
-class _CommentAvatar extends StatelessWidget {
-  const _CommentAvatar({required this.participant});
+class _CommentAvatar extends StatefulWidget {
+  const _CommentAvatar({super.key, required this.participant});
+
   final Map<String, dynamic> participant;
 
   @override
+  State<_CommentAvatar> createState() => _CommentAvatarState();
+}
+
+class _CommentAvatarState extends State<_CommentAvatar> {
+  late Future<Uint8List?> _avatarFuture;
+
+  String get _avatarUrl =>
+      (widget.participant['avatar_url'] ?? '').toString().trim();
+
+  String get _displayName =>
+      (widget.participant['display_name'] ??
+              widget.participant['username'] ??
+              'User')
+          .toString()
+          .trim();
+
+  @override
+  void initState() {
+    super.initState();
+    _avatarFuture = _loadAvatar(_avatarUrl);
+  }
+
+  @override
+  void didUpdateWidget(covariant _CommentAvatar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldUrl = (oldWidget.participant['avatar_url'] ?? '').toString().trim();
+    if (oldUrl != _avatarUrl) {
+      _avatarFuture = _loadAvatar(_avatarUrl);
+    }
+  }
+
+  Future<Uint8List?> _loadAvatar(String rawUrl) async {
+    if (rawUrl.isEmpty) return null;
+    try {
+      // API avatar URLs are relative (api/avatar_thumbnail.php?...).
+      // The shared client resolves them, sends the persisted PHP session
+      // cookie, coalesces in-flight requests and caches decoded bytes.
+      return await ZenoraApiClient.instance.downloadAvatarBytes(rawUrl);
+    } catch (error) {
+      debugPrint('Channel comment avatar load failed: $error');
+      return null;
+    }
+  }
+
+  Widget _fallbackAvatar() {
+    final name = _displayName;
+    final initial = name.isEmpty ? '?' : String.fromCharCode(name.runes.first);
+    return ColoredBox(
+      color: Palette.trinary,
+      child: Center(
+        child: Text(
+          initial.toUpperCase(),
+          style: const TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            color: Palette.primaryText,
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final name = (participant['display_name'] ?? participant['username'] ?? 'کاربر').toString();
-    final url = (participant['avatar_url'] ?? '').toString().trim();
     return Container(
       width: 25,
       height: 25,
@@ -111,14 +184,22 @@ class _CommentAvatar extends StatelessWidget {
         shape: BoxShape.circle,
         border: Border.all(color: Palette.background, width: 2),
       ),
-      child: CircleAvatar(
-        backgroundColor: Palette.trinary,
-        backgroundImage: url.isEmpty ? null : NetworkImage(url),
-        onBackgroundImageError: url.isEmpty ? null : (_, __) {},
-        child: url.isEmpty
-            ? Text(name.trim().isEmpty ? '؟' : String.fromCharCode(name.trim().runes.first),
-                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700))
-            : null,
+      clipBehavior: Clip.antiAlias,
+      child: FutureBuilder<Uint8List?>(
+        future: _avatarFuture,
+        builder: (context, snapshot) {
+          final bytes = snapshot.data;
+          if (bytes == null || bytes.isEmpty) return _fallbackAvatar();
+          return Image.memory(
+            bytes,
+            width: 25,
+            height: 25,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            filterQuality: FilterQuality.medium,
+            errorBuilder: (context, error, stackTrace) => _fallbackAvatar(),
+          );
+        },
       ),
     );
   }

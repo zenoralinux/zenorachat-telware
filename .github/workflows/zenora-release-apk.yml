@@ -6,6 +6,7 @@ on:
       - main
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217
+      - fix/zenora-comments-english-avatar-bubble-layout-20261217
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -713,7 +714,7 @@ jobs:
           flutter test test/features/user/zenora_profile_identity_test.dart
           flutter test test/features/groups/zenora_room_profile_repository_test.dart
 
-      - name: Verify native channel message direction and discussion comments
+      - name: Verify native channel comments, avatars and bubble layout
         shell: bash
         run: |
           set -euo pipefail
@@ -724,8 +725,17 @@ jobs:
           grep -Fq '_sendChannelDiscussionMessage' lib/features/chat/view/screens/thread_screen.dart
           grep -Fq 'channel_thread_channel_room_id' lib/core/services/zenora_api_client.dart
           grep -Fq 'music_message' lib/core/services/zenora_api_client.dart
+          grep -Fq 'Leave a comment' lib/features/chat/view/widget/announcement_message_extention.dart
+          grep -Fq 'downloadAvatarBytes(rawUrl)' lib/features/chat/view/widget/announcement_message_extention.dart
+          grep -Fq "'v': '4'" lib/core/services/zenora_api_client.dart
+          grep -Fq 'crossAxisAlignment: CrossAxisAlignment.end' lib/features/chat/view/widget/message_tile_widget.dart
+          if grep -nP '[\\x{0600}-\\x{06FF}]' lib/features/chat/view/widget/announcement_message_extention.dart lib/features/chat/view/screens/thread_screen.dart lib/features/chat/view/widget/chat_messages_list.dart; then
+            echo "Persian copy found in the English comments UI."
+            exit 1
+          fi
           flutter test test/features/chat/utils/message_direction_test.dart
-          echo "Channel direction, linked discussion API, thread history and comment send contract verified."
+          flutter test test/features/chat/widgets/channel_comments_and_bubble_layout_test.dart
+          echo "Native comments UI, authenticated avatars and short-bubble layout verified."
 
       - name: Build release APK
         id: apk

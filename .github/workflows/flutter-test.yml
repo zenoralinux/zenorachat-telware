@@ -7,6 +7,7 @@ on:
       - main
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217
+      - fix/zenora-comments-english-avatar-bubble-layout-20261217
       - feat/zenora-chat-branding-hide-stories-20261217
       - fix/zenora-telware-chat-list-preview-notification-contract-20261216
       - fix/zenora-telware-chat-list-media-preview-renderer-20261216
@@ -105,6 +106,9 @@ jobs:
 
       - name: Run channel message direction regression tests
         run: flutter test test/features/chat/utils/message_direction_test.dart
+
+      - name: Run channel comments and short-bubble layout tests
+        run: flutter test test/features/chat/widgets/channel_comments_and_bubble_layout_test.dart
 
       - name: Run reaction model, sync and UI regression tests
         run: |

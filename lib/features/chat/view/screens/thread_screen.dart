@@ -197,7 +197,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     if (channelRoomId <= 0 || channelMessageId <= 0) {
       _discussionRequestInProgress = false;
       if (mounted) setState(() => _discussionLoading = false);
-      showToastMessage('شناسه پست کانال معتبر نیست.');
+      showToastMessage('This channel post is unavailable.');
       return;
     }
 
@@ -232,7 +232,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
       _canComment = canComment;
       _isDiscussionGuest = thread['is_group_guest'] == true ||
           thread['is_group_guest'].toString() == '1';
-      _discussionGroupName = groupName.isEmpty ? 'گروه گفتگوی کانال' : groupName;
+      _discussionGroupName = groupName.isEmpty ? 'Discussion group' : groupName;
       _threadMessages = _sortThreadMessages(messages);
       _oldestCommentId = _threadMessages.isEmpty
           ? 0
@@ -246,7 +246,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         id: rootMessageId.toString(),
         senderId: '0',
         isChannelGroupMirror: true,
-        searchSenderDisplayName: channel?.title ?? 'کانال',
+        searchSenderDisplayName: channel?.title ?? 'Channel',
         searchSenderAvatarUrl: channel?.photo,
         searchSenderType: 'channel',
         searchSenderRoomId: channelRoomId.toString(),
@@ -270,7 +270,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     } catch (error) {
       if (!mounted) return;
       setState(() => _discussionLoading = false);
-      showToastMessage('باز کردن دیدگاه‌های این پست ناموفق بود: $error');
+      showToastMessage('Couldn’t open comments. Please try again.');
     } finally {
       _discussionRequestInProgress = false;
     }
@@ -406,11 +406,11 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     String? thumbnailPath,
   }) async {
     if (!_canComment || _discussionRoomId <= 0 || _discussionRootMessageId <= 0) {
-      showToastMessage('امکان ثبت دیدگاه در این گفتگو وجود ندارد.');
+      showToastMessage('You can’t comment in this discussion.');
       return;
     }
     if (_isDiscussionGuest && contentType.trim().toLowerCase() != 'text') {
-      showToastMessage('برای ارسال رسانه در دیدگاه‌ها باید عضو گروه گفتگوی کانال باشید.');
+      showToastMessage('Join the discussion group to send media.');
       return;
     }
     final client = ZenoraApiClient.instance;
@@ -446,7 +446,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         case 'gif':
           if (filePath == null || filePath.trim().isEmpty) return;
           if (text.isNotEmpty) {
-            showToastMessage('در قرارداد فعلی سرور GIF کپشن ندارد؛ متن را جداگانه ارسال کنید.');
+            showToastMessage('GIF captions aren’t supported. Send the text separately.');
             return;
           }
           await client.sendGifMessage(
@@ -470,7 +470,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           );
           break;
         case 'sticker':
-          showToastMessage('استیکرهای محلی TGS هنوز با قرارداد استیکر سرور یکسان نیستند.');
+          showToastMessage('This sticker format isn’t supported for comments yet.');
           return;
         case 'video':
           if (filePath == null || filePath.trim().isEmpty) return;
@@ -514,13 +514,13 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           );
           break;
         default:
-          showToastMessage('این نوع رسانه برای دیدگاه پشتیبانی نمی‌شود.');
+          showToastMessage('This media type can’t be sent as a comment.');
           return;
       }
       _messageController.clear();
       await _pollNewThreadMessages();
     } catch (error) {
-      if (mounted) showToastMessage('ارسال دیدگاه ناموفق بود: $error');
+      if (mounted) showToastMessage('Couldn’t send comment. Please try again.');
     }
   }
 
@@ -789,7 +789,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
   }) async {
     if (_discussionRoomId > 0) {
       if (!_canComment || _discussionRootMessageId <= 0) {
-        showToastMessage('امکان ثبت دیدگاه در این گفتگو وجود ندارد.');
+        showToastMessage('You can’t comment in this discussion.');
         return;
       }
       try {
@@ -800,7 +800,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         if (_isDiscussionGuest) {
           // Chunk uploads require discussion-group membership in the existing
           // PHP contract. Avoid starting uploads that the server will reject.
-          showToastMessage('برای ارسال آلبوم در دیدگاه‌ها باید عضو گروه گفتگوی کانال باشید.');
+          showToastMessage('Join the discussion group to send an album.');
           return;
         } else {
           await client.sendPhotoAlbum(
@@ -814,7 +814,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         _messageController.clear();
         await _pollNewThreadMessages();
       } catch (error) {
-        if (mounted) showToastMessage('ارسال آلبوم دیدگاه ناموفق بود: $error');
+        if (mounted) showToastMessage('Couldn’t send album. Please try again.');
       }
       return;
     }
@@ -949,7 +949,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     final ChatModel? chat = (index == -1) ? null : chats[index];
     chatModel = _discussionChatModel ?? widget.chatModel ?? chat!;
     final type = _discussionRoomId > 0 ? ChatType.group : ChatType.channel;
-    final String title = _discussionRoomId > 0 ? 'دیدگاه‌ها' : chatModel.title;
+    final String title = _discussionRoomId > 0 ? 'Comments' : chatModel.title;
     final membersNumber = chatModel.userIds.length;
     final imageBytes = chatModel.photoBytes;
     final photo = chatModel.photo;
@@ -1015,8 +1015,8 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                           },
                           child: Text(
                               _discussionLoading
-                                  ? 'دیدگاه‌ها'
-                                  : 'دیدگاه‌ها ($_commentCount)'),
+                                  ? 'Comments'
+                                  : 'Comments ($_commentCount)'),
                         )
                       : TextField(
                           key: ChatKeys.chatSearchInput,
@@ -1162,7 +1162,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                           const Padding(
                             padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                             child: Text(
-                              'هنوز دیدگاهی وجود ندارد. اولین دیدگاه را ثبت کنید.',
+                              'No comments yet. Be the first to comment.',
                               textAlign: TextAlign.center,
                               style: TextStyle(color: Palette.accentText, fontSize: 12),
                             ),

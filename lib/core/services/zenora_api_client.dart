@@ -267,7 +267,7 @@ class ZenoraApiClient {
 
     final endpoint = Uri.parse(apiBaseUrl).resolve('avatar_thumbnail.php');
     return endpoint.replace(
-      queryParameters: <String, String>{'file': filename, 'v': '3'},
+      queryParameters: <String, String>{'file': filename, 'v': '4'},
     ).toString();
   }
 

@@ -156,7 +156,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
             ? item.copyWith(
                 // Preserve the real author ID for owner edit/delete permissions;
                 // only the visual sender identity is the channel itself.
-                searchSenderDisplayName: widget.chat?.title ?? 'کانال',
+                searchSenderDisplayName: widget.chat?.title ?? 'Channel',
                 searchSenderAvatarUrl: widget.chat?.photo ?? '',
                 searchSenderType: 'channel',
                 searchSenderRoomId: widget.chat?.id ?? '',
