@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
+import 'package:telware_cross_platform/core/utils/message_text_direction.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sender_name_widget.dart';
 
 class ParentMessage extends StatelessWidget {
@@ -8,6 +9,11 @@ class ParentMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final parentText = parentMessage?.content?.getContent() ?? '';
+    final parentTextDirection = resolveMessageTextDirection(
+      parentText,
+      Directionality.of(context),
+    );
     return Container(
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.15),
@@ -21,7 +27,8 @@ class ParentMessage extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 3),
       padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 5),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SenderNameWidget(
             DateTime.now().millisecondsSinceEpoch,
@@ -29,9 +36,12 @@ class ParentMessage extends StatelessWidget {
             showInfo: true,
             isSentByMe: false,
             userId: parentMessage?.senderId ?? '',
+            physicalLeftAlignment: true,
           ),
           Text(
-            parentMessage?.content!.getContent() ?? '',
+            parentText,
+            textDirection: parentTextDirection,
+            textAlign: TextAlign.start,
             style: const TextStyle(color: Colors.white),
             overflow: TextOverflow
                 .ellipsis, // Trim the text if it exceeds the available space
