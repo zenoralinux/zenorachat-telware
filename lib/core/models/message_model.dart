@@ -170,6 +170,72 @@ bool _reactionBool(dynamic value) {
   return normalized == '1' || normalized == 'true' || normalized == 'yes';
 }
 
+/// Server-provided identity of the original author or channel behind a forward.
+/// Forward metadata is transient and is rehydrated from messages_fetch.php.
+class ForwardOrigin {
+  final String type;
+  final int id;
+  final int userId;
+  final int roomId;
+  final String name;
+  final String username;
+  final String avatarPath;
+  final bool isVerified;
+  final bool canOpen;
+
+  const ForwardOrigin({
+    this.type = 'user',
+    this.id = 0,
+    this.userId = 0,
+    this.roomId = 0,
+    this.name = '',
+    this.username = '',
+    this.avatarPath = '',
+    this.isVerified = false,
+    this.canOpen = false,
+  });
+
+  factory ForwardOrigin.fromMap(Map<String, dynamic> map) {
+    return ForwardOrigin(
+      type: (map['type'] ?? 'user').toString().trim().toLowerCase(),
+      id: _reactionInt(map['id']),
+      userId: _reactionInt(map['user_id'] ?? map['userId']),
+      roomId: _reactionInt(map['room_id'] ?? map['roomId']),
+      name: (map['name'] ?? '').toString().trim(),
+      username: (map['username'] ?? '').toString().trim(),
+      avatarPath: (map['avatar_path'] ?? map['avatarPath'] ?? '').toString().trim(),
+      isVerified: _reactionBool(map['is_verified'] ?? map['isVerified']),
+      canOpen: _reactionBool(map['can_open'] ?? map['canOpen']),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ForwardOrigin &&
+      other.type == type &&
+      other.id == id &&
+      other.userId == userId &&
+      other.roomId == roomId &&
+      other.name == name &&
+      other.username == username &&
+      other.avatarPath == avatarPath &&
+      other.isVerified == isVerified &&
+      other.canOpen == canOpen;
+
+  @override
+  int get hashCode => Object.hash(
+        type,
+        id,
+        userId,
+        roomId,
+        name,
+        username,
+        avatarPath,
+        isVerified,
+        canOpen,
+      );
+}
+
 @HiveType(typeId: 6)
 class MessageModel {
   @HiveField(0)
@@ -243,6 +309,14 @@ class MessageModel {
   final String? forwardedFromName;
   final int mediaAttachmentCount;
 
+  /// Canonical source message and source room identifiers from the Web API.
+  /// These fields stay outside Hive and are hydrated from messages_fetch.php.
+  final int forwardedFromMessageId;
+  final int forwardedFromSourceRoomId;
+  final String forwardedFromSourceRoomType;
+  final String? forwardContent;
+  final ForwardOrigin? forwardOrigin;
+
 //<editor-fold desc="Data Methods">
   MessageModel({
     this.autoDeleteTimestamp,
@@ -277,6 +351,11 @@ class MessageModel {
     this.searchSenderRoomId,
     this.forwardedFromName,
     this.mediaAttachmentCount = 0,
+    this.forwardedFromMessageId = 0,
+    this.forwardedFromSourceRoomId = 0,
+    this.forwardedFromSourceRoomType = '',
+    this.forwardContent,
+    this.forwardOrigin,
     List<String>? threadMessages,
   }) : threadMessages = threadMessages ?? [];
 
@@ -329,6 +408,11 @@ class MessageModel {
         other.searchSenderRoomId == searchSenderRoomId &&
         other.forwardedFromName == forwardedFromName &&
         other.mediaAttachmentCount == mediaAttachmentCount &&
+        other.forwardedFromMessageId == forwardedFromMessageId &&
+        other.forwardedFromSourceRoomId == forwardedFromSourceRoomId &&
+        other.forwardedFromSourceRoomType == forwardedFromSourceRoomType &&
+        other.forwardContent == forwardContent &&
+        other.forwardOrigin == forwardOrigin &&
         listEquals(other.reactions, reactions);
   }
 
@@ -365,7 +449,12 @@ class MessageModel {
         searchSenderType.hashCode ^
         searchSenderRoomId.hashCode ^
         forwardedFromName.hashCode ^
-        mediaAttachmentCount.hashCode;
+        mediaAttachmentCount.hashCode ^
+        forwardedFromMessageId.hashCode ^
+        forwardedFromSourceRoomId.hashCode ^
+        forwardedFromSourceRoomType.hashCode ^
+        forwardContent.hashCode ^
+        forwardOrigin.hashCode;
   }
 
   @override
@@ -426,6 +515,11 @@ class MessageModel {
     String? searchSenderRoomId,
     String? forwardedFromName,
     int? mediaAttachmentCount,
+    int? forwardedFromMessageId,
+    int? forwardedFromSourceRoomId,
+    String? forwardedFromSourceRoomType,
+    String? forwardContent,
+    ForwardOrigin? forwardOrigin,
     bool clearEditOperation = false,
   }) {
     return MessageModel(
@@ -471,6 +565,14 @@ class MessageModel {
       searchSenderRoomId: searchSenderRoomId ?? this.searchSenderRoomId,
       forwardedFromName: forwardedFromName ?? this.forwardedFromName,
       mediaAttachmentCount: mediaAttachmentCount ?? this.mediaAttachmentCount,
+      forwardedFromMessageId:
+          forwardedFromMessageId ?? this.forwardedFromMessageId,
+      forwardedFromSourceRoomId:
+          forwardedFromSourceRoomId ?? this.forwardedFromSourceRoomId,
+      forwardedFromSourceRoomType:
+          forwardedFromSourceRoomType ?? this.forwardedFromSourceRoomType,
+      forwardContent: forwardContent ?? this.forwardContent,
+      forwardOrigin: forwardOrigin ?? this.forwardOrigin,
     );
   }
 
