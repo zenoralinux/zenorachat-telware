@@ -43,6 +43,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/new_chat_screen
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/chat/utils/message_identity.dart';
+import 'package:telware_cross_platform/features/chat/utils/forward_message_navigation.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart'
     as utils;
@@ -163,9 +164,6 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (widget.forwardedMessages != null) {
-        _sendForwardedMessages();
-      }
       final roomId = widget.chatModel?.id ?? widget.chatId;
       if (roomId.isNotEmpty) {
         final controller = ref.read(chattingControllerProvider);
@@ -1352,21 +1350,6 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     });
   }
 
-  // Send the Forwarded Messages
-  void _sendForwardedMessages() {
-    for (MessageModel message in widget.forwardedMessages!) {
-      ref.read(chattingControllerProvider).sendMsg(
-            content: message.content!,
-            msgType: MessageType.forward,
-            contentType: message.messageContentType,
-            chatType: ChatType.private,
-            chatModel: widget.chatModel,
-            encryptionKey: widget.chatModel?.encryptionKey,
-            initializationVector: widget.chatModel?.initializationVector,
-          );
-    }
-  }
-
   //TODO: Implement the sendMsg method with another types of messages
   void _sendMessage({
     required WidgetRef ref,
@@ -1872,10 +1855,12 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                         icon: const Icon(FontAwesomeIcons.share,
                             color: Colors.white),
                         onPressed: () {
-                          context.push(
-                            Routes.createChatScreen,
-                            extra: _currentSelectedMessages(),
-                          );
+                          unawaited(openForwardDestination(
+                            context: context,
+                            ref: ref,
+                            sourceRoomId: chatModel.id ?? widget.chatId,
+                            messages: _currentSelectedMessages(),
+                          ));
                         },
                       ),
                     ],
@@ -2013,8 +1998,12 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                   ),
                                   GestureDetector(
                                     onTap: () {
-                                      context.push(Routes.createChatScreen,
-                                          extra: selectedMessages);
+                                      unawaited(openForwardDestination(
+                                        context: context,
+                                        ref: ref,
+                                        sourceRoomId: chatModel.id ?? widget.chatId,
+                                        messages: List<MessageModel>.from(selectedMessages),
+                                      ));
                                     },
                                     child: const Row(
                                       children: [
