@@ -2668,7 +2668,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     if (targetContext == null) {
       setState(() => _highlightedPinnedMessageId = null);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('این پیام دیگر در دسترس نیست')),
+        const SnackBar(content: Text('This message is no longer available.')),
       );
       return false;
     }
@@ -2690,7 +2690,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     final messageId = message.id ?? '';
     final roomId = chatModel.id ?? widget.chatId;
     if (messageId.isEmpty || roomId.isEmpty) {
-      showToastMessage('پیام هنوز در سرور ثبت نشده است');
+      showToastMessage('This message has not synced with the server yet.');
       return;
     }
 
