@@ -1490,6 +1490,47 @@ class ChattingController {
     return removed;
   }
 
+  /// Loads a bounded page of replies for one channel-post discussion.
+  /// The server validates the channel/group mapping and scopes every page to
+  /// the mapped mirror root; no synthetic local chat room is required.
+  Future<List<MessageModel>> loadChannelPostThreadMessages({
+    required int groupRoomId,
+    required int rootMessageId,
+    int limit = 50,
+    int? beforeMessageId,
+    int? afterMessageId,
+  }) async {
+    if (groupRoomId <= 0 || rootMessageId <= 0 ||
+        (beforeMessageId != null && beforeMessageId <= 0) ||
+        (afterMessageId != null && afterMessageId < 0) ||
+        (beforeMessageId != null && afterMessageId != null)) {
+      throw const ZenoraApiException('INVALID_CHANNEL_POST_THREAD_REQUEST', 422);
+    }
+    final sessionId = _ref.read(tokenProvider);
+    if (sessionId == null || sessionId.isEmpty) {
+      throw const ZenoraApiException('SESSION_EXPIRED', 401);
+    }
+    final result = await _remoteRepository.loadOldMsgs(
+      sessionId: sessionId,
+      chatId: groupRoomId.toString(),
+      count: limit.clamp(1, 100).toInt(),
+      pageMsgId: beforeMessageId?.toString() ?? '',
+      afterMessageId: afterMessageId,
+      threadRootId: rootMessageId,
+      encryptionKey: '',
+      initializationVector: '',
+      chatType: ChatType.group,
+      isFiltered: false,
+    );
+    if (result.appError != null) {
+      throw ZenoraApiException(
+        result.appError!.error,
+        result.appError!.code,
+      );
+    }
+    return result.messages;
+  }
+
   Future<void> updateTypingState({
     required String chatId,
     required bool isTyping,
