@@ -1,7 +1,9 @@
 // ignore_for_file: must_be_immutable
 
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
@@ -41,6 +43,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/date_label_widg
 import 'package:telware_cross_platform/features/chat/view/widget/magic_recording_button.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/new_chat_screen_sticker.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
+import 'package:telware_cross_platform/features/chat/providers/chat_provider.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/chat/utils/message_selection_state.dart';
 import 'package:telware_cross_platform/features/chat/utils/forward_message_navigation.dart';
@@ -77,6 +80,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   late AudioRecorderService _audioRecorderService;
 
   List<dynamic> chatContent = [];
+  List<int> _chatContentMessageFingerprints = const <int>[];
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   Timer? _messageSyncTimer;
@@ -549,17 +553,21 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           : reactionPayload['enabled'] == false
               ? <Map<String, dynamic>>[]
               : _parseNotificationItems(reactionPayload['mentions']);
-      if (mentions != null || reactions != null) {
+      final mentionsChanged = mentions != null &&
+          jsonEncode(mentions) != jsonEncode(_unreadMentionNotifications);
+      final reactionsChanged = reactions != null &&
+          jsonEncode(reactions) != jsonEncode(_unreadReactionNotifications);
+      if (mentionsChanged || reactionsChanged) {
         setState(() {
-          if (mentions != null) {
+          if (mentionsChanged) {
             _unreadMentionNotifications
               ..clear()
-              ..addAll(mentions);
+              ..addAll(mentions!);
           }
-          if (reactions != null) {
+          if (reactionsChanged) {
             _unreadReactionNotifications
               ..clear()
-              ..addAll(reactions);
+              ..addAll(reactions!);
           }
         });
       }
@@ -620,7 +628,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   Future<void> _refreshPinnedMessages(String roomId) async {
     if (roomId.isEmpty || !mounted) return;
     final items = await ref.read(chattingControllerProvider).loadPinnedMessages(roomId);
-    if (!mounted) return;
+    if (!mounted || listEquals(pinnedMessages, items)) return;
     setState(() {
       pinnedMessages = items;
       if (pinnedMessages.isEmpty) {
@@ -1342,8 +1350,14 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         .updateDraft(chatModel, currentDraft, saveLocal);
   }
 
-  void _updateChatMessages(List<MessageModel> messages) async {
+  List<int> _messageRenderFingerprints(List<MessageModel> messages) =>
+      messages.map((message) => message.hashCode).toList(growable: false);
+
+  void _updateChatMessages(List<MessageModel> messages) {
+    final fingerprints = _messageRenderFingerprints(messages);
+    if (listEquals(_chatContentMessageFingerprints, fingerprints)) return;
     setState(() {
+      _chatContentMessageFingerprints = fingerprints;
       chatContent = _generateChatContentWithDateLabels(messages);
     });
   }
@@ -1725,10 +1739,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
   @override
   Widget build(BuildContext context) {
-    final chats = ref.watch(chatsViewModelProvider);
     final requestedChatId = widget.chatModel?.id ?? widget.chatId;
-    final index = chats.indexWhere((chat) => chat.id == requestedChatId);
-    final ChatModel? chat = (index == -1) ? null : chats[index];
+    final ChatModel? chat = ref.watch(chatProvider(requestedChatId));
     if (chat == null && widget.chatModel == null) {
       return const Scaffold(
         body: Center(child: CircularProgressIndicator()),
@@ -1763,7 +1775,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     if (chatModel.draft != null && chatModel.draft!.isNotEmpty) {
       _messageController.text = chatModel.draft ?? '';
     }
-    chatContent = _generateChatContentWithDateLabels(messages);
+    final messageFingerprints = _messageRenderFingerprints(messages);
+    if (!listEquals(_chatContentMessageFingerprints, messageFingerprints)) {
+      _chatContentMessageFingerprints = messageFingerprints;
+      chatContent = _generateChatContentWithDateLabels(messages);
+    }
     _scheduleAutoHistoryLoadCheck();
     _scheduleVisibleReadReceiptSync();
 
