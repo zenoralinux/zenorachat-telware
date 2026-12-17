@@ -1631,6 +1631,88 @@ class ZenoraApiClient {
     return payload;
   }
 
+  /// Forwards one existing server message. The backend copies canonical
+  /// content and media and stores the original source metadata.
+  Future<Map<String, dynamic>> forwardMessage({
+    required int messageId,
+    required int targetRoomId,
+  }) async {
+    if (messageId <= 0 || targetRoomId <= 0) {
+      throw const ZenoraApiException('INVALID_FORWARD_REQUEST', 422);
+    }
+    final csrf = await getCsrfToken();
+    final response = await dio.post(
+      'message_forward.php',
+      data: FormData.fromMap(<String, dynamic>{
+        'message_id': messageId,
+        'target_room_id': targetRoomId,
+      }),
+      options: Options(
+        headers: {'X-CSRF-Token': csrf},
+        contentType: Headers.multipartFormDataContentType,
+      ),
+    );
+    final payload = _asStringMap(response.data);
+    final forwardedId = int.tryParse((payload['id'] ?? '').toString()) ?? 0;
+    if (payload['ok'] != true || forwardedId <= 0) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'MESSAGE_FORWARD_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  /// Forwards up to 50 source messages in their original order. Files and
+  /// attachments remain server-side; this client never downloads or re-uploads them.
+  Future<Map<String, dynamic>> forwardMessages({
+    required int sourceRoomId,
+    required int targetRoomId,
+    required List<int> messageIds,
+  }) async {
+    final ids = messageIds.toSet().toList(growable: false);
+    if (sourceRoomId <= 0 ||
+        targetRoomId <= 0 ||
+        sourceRoomId == targetRoomId ||
+        ids.isEmpty ||
+        ids.length > 50 ||
+        ids.any((id) => id <= 0)) {
+      throw const ZenoraApiException('INVALID_SELECTION_LIMIT', 422);
+    }
+    final csrf = await getCsrfToken();
+    final response = await dio.post(
+      'messages_bulk_forward.php',
+      data: FormData.fromMap(<String, dynamic>{
+        'source_room_id': sourceRoomId,
+        'target_room_id': targetRoomId,
+        'message_ids': jsonEncode(ids),
+      }),
+      options: Options(
+        headers: {'X-CSRF-Token': csrf},
+        contentType: Headers.multipartFormDataContentType,
+      ),
+    );
+    final payload = _asStringMap(response.data);
+    final rawIds = payload['ids'];
+    final createdIds = rawIds is List
+        ? rawIds
+            .map((value) => int.tryParse(value.toString()) ?? 0)
+            .where((id) => id > 0)
+            .toList(growable: false)
+        : const <int>[];
+    final forwardedCount =
+        int.tryParse((payload['forwarded_count'] ?? '').toString()) ?? 0;
+    if (payload['ok'] != true ||
+        forwardedCount != ids.length ||
+        createdIds.length != ids.length) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'BULK_FORWARD_RESPONSE_INVALID').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
   /// Sends text using the same PHP cookie session and CSRF contract as login.
   Future<Map<String, dynamic>> sendTextMessage({
     required int roomId,
