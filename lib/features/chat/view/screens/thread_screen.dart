@@ -1,6 +1,7 @@
 // ignore_for_file: must_be_immutable
 
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_cupertino_datetime_picker/flutter_cupertino_datetime_picker.dart';
@@ -15,6 +16,7 @@ import 'package:telware_cross_platform/core/mock/constants_mock.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
@@ -96,6 +98,21 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
   List<int> _messageIndices = [];
 
   late Timer _draftTimer;
+  Timer? _commentsPollingTimer;
+  List<MessageModel> _threadMessages = <MessageModel>[];
+  MessageModel? _threadRootDisplay;
+  ChatModel? _discussionChatModel;
+  int _discussionRoomId = 0;
+  int _discussionRootMessageId = 0;
+  int _commentCount = 0;
+  int _oldestCommentId = 0;
+  int _newestCommentId = 0;
+  bool _threadHasMoreOlder = false;
+  bool _discussionLoading = true;
+  bool _discussionRequestInProgress = false;
+  bool _canComment = false;
+  bool _isDiscussionGuest = false;
+  String _discussionGroupName = '';
 
   // String _previousDraft = "";
 
@@ -108,10 +125,15 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     WidgetsBinding.instance.addObserver(this);
     _chosenAnimation = utils.getRandomLottieAnimation();
     _audioRecorderService = AudioRecorderService(updateUI: setState);
+    _threadMessages = List<MessageModel>.from(widget.thread);
+    _scrollController.addListener(_onThreadScroll);
+    unawaited(_loadChannelPostThread());
   }
 
   @override
   void dispose() {
+    _commentsPollingTimer?.cancel();
+    _scrollController.removeListener(_onThreadScroll);
     _messageController.dispose();
     _scrollController.dispose();
     _audioRecorderService.dispose();
@@ -119,6 +141,322 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     SystemChannels.textInput.invokeMethod('TextInput.hide');
     WidgetsBinding.instance.removeObserver(this); // Remove the observer
     super.dispose();
+  }
+
+  Map<String, dynamic> _threadMap(dynamic value) {
+    if (value is Map<String, dynamic>) return value;
+    if (value is Map) {
+      return value.map((key, item) => MapEntry(key.toString(), item));
+    }
+    return <String, dynamic>{};
+  }
+
+  int _threadInt(dynamic value) => value is num
+      ? value.toInt()
+      : int.tryParse((value ?? '').toString()) ?? 0;
+
+  String _newCommentOperationId(String prefix) {
+    final random = math.Random.secure().nextInt(0x7fffffff);
+    return '$prefix-${DateTime.now().microsecondsSinceEpoch}-$random';
+  }
+
+  List<MessageModel> get _displayThreadMessages => <MessageModel>[
+        if (_threadRootDisplay != null) _threadRootDisplay!,
+        ..._threadMessages,
+      ];
+
+  ChatModel _buildDiscussionChatModel({
+    required String roomId,
+    required String title,
+    required bool canComment,
+    required bool isOwner,
+  }) {
+    final channel = widget.chatModel;
+    return ChatModel(
+      id: roomId,
+      title: title,
+      userIds: List<String>.from(channel?.userIds ?? const <String>[]),
+      admins: channel?.admins == null ? <String>[] : List<String>.from(channel!.admins!),
+      creators: channel?.creators,
+      photo: channel?.photo,
+      type: ChatType.group,
+      description: channel?.description,
+      messages: List<MessageModel>.from(_threadMessages),
+      messagingPermission: canComment,
+      canSendMessages: canComment,
+      downloadingPermission: channel?.downloadingPermission ?? true,
+      isOwner: isOwner,
+    );
+  }
+
+  Future<void> _loadChannelPostThread() async {
+    if (_discussionRequestInProgress) return;
+    _discussionRequestInProgress = true;
+    final channelRoomId = int.tryParse(widget.chatId) ??
+        int.tryParse(widget.chatModel?.id ?? '') ?? 0;
+    final channelMessageId = int.tryParse(widget.announcement.id ?? '') ?? 0;
+    if (channelRoomId <= 0 || channelMessageId <= 0) {
+      _discussionRequestInProgress = false;
+      if (mounted) setState(() => _discussionLoading = false);
+      showToastMessage('شناسه پست کانال معتبر نیست.');
+      return;
+    }
+
+    try {
+      final payload = await ZenoraApiClient.instance.fetchChannelPostComments(
+        channelRoomId: channelRoomId,
+        channelMessageId: channelMessageId,
+        limit: 1,
+      );
+      final thread = _threadMap(payload['thread']);
+      final summary = _threadMap(payload['summary']);
+      final groupRoomId = _threadInt(thread['group_room_id']);
+      final rootMessageId = _threadInt(thread['root_message_id']);
+      if (groupRoomId <= 0 || rootMessageId <= 0) {
+        throw const ZenoraApiException('CHANNEL_POST_THREAD_NOT_FOUND', 404);
+      }
+
+      final canComment = payload['can_comment'] == true ||
+          payload['can_comment'].toString() == '1';
+      final groupName = (thread['group_name'] ?? '').toString().trim();
+      final messages = await ref.read(chattingControllerProvider)
+          .loadChannelPostThreadMessages(
+        groupRoomId: groupRoomId,
+        rootMessageId: rootMessageId,
+        limit: 50,
+      );
+      if (!mounted) return;
+
+      _discussionRoomId = groupRoomId;
+      _discussionRootMessageId = rootMessageId;
+      _commentCount = _threadInt(summary['comments_count']);
+      _canComment = canComment;
+      _isDiscussionGuest = thread['is_group_guest'] == true ||
+          thread['is_group_guest'].toString() == '1';
+      _discussionGroupName = groupName.isEmpty ? 'گروه گفتگوی کانال' : groupName;
+      _threadMessages = _sortThreadMessages(messages);
+      _oldestCommentId = _threadMessages.isEmpty
+          ? 0
+          : (int.tryParse(_threadMessages.first.id ?? '') ?? 0);
+      _newestCommentId = _threadMessages.isEmpty
+          ? 0
+          : (int.tryParse(_threadMessages.last.id ?? '') ?? 0);
+      _threadHasMoreOlder = _threadMessages.length >= 50;
+      final channel = widget.chatModel;
+      _threadRootDisplay = widget.announcement.copyWith(
+        id: rootMessageId.toString(),
+        senderId: '0',
+        isChannelGroupMirror: true,
+        searchSenderDisplayName: channel?.title ?? 'کانال',
+        searchSenderAvatarUrl: channel?.photo,
+        searchSenderType: 'channel',
+        searchSenderRoomId: channelRoomId.toString(),
+      );
+      _discussionChatModel = _buildDiscussionChatModel(
+        roomId: groupRoomId.toString(),
+        title: _discussionGroupName,
+        canComment: canComment,
+        isOwner: thread['is_group_owner'] == true ||
+            thread['is_group_owner'].toString() == '1',
+      );
+      _discussionLoading = false;
+      _messageController.text = widget.chatModel?.draft ?? '';
+      setState(() {
+        chatContent = _generateChatContentWithDateLabels(_displayThreadMessages);
+      });
+      _commentsPollingTimer?.cancel();
+      _commentsPollingTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+        if (mounted) unawaited(_pollNewThreadMessages());
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _discussionLoading = false);
+      showToastMessage('باز کردن دیدگاه‌های این پست ناموفق بود: $error');
+    } finally {
+      _discussionRequestInProgress = false;
+    }
+  }
+
+  List<MessageModel> _sortThreadMessages(List<MessageModel> messages) {
+    final byId = <String, MessageModel>{};
+    for (final message in messages) {
+      final id = message.id ?? '';
+      if (id.isNotEmpty) byId[id] = message;
+    }
+    final result = byId.values.toList();
+    result.sort((left, right) {
+      final leftId = int.tryParse(left.id ?? '') ?? 0;
+      final rightId = int.tryParse(right.id ?? '') ?? 0;
+      return leftId.compareTo(rightId);
+    });
+    return result;
+  }
+
+  void _onThreadScroll() {
+    if (!_scrollController.hasClients || !_threadHasMoreOlder ||
+        _discussionLoading || _discussionRoomId <= 0) return;
+    final position = _scrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 160) {
+      unawaited(_loadOlderThreadMessages());
+    }
+  }
+
+  Future<void> _loadOlderThreadMessages() async {
+    if (!_threadHasMoreOlder || _oldestCommentId <= 0 ||
+        _discussionRoomId <= 0 || _discussionRequestInProgress) return;
+    _discussionRequestInProgress = true;
+    try {
+      final older = await ref.read(chattingControllerProvider)
+          .loadChannelPostThreadMessages(
+        groupRoomId: _discussionRoomId,
+        rootMessageId: _discussionRootMessageId,
+        limit: 50,
+        beforeMessageId: _oldestCommentId,
+      );
+      if (!mounted) return;
+      final oldCount = _threadMessages.length;
+      _threadMessages = _sortThreadMessages(<MessageModel>[...older, ..._threadMessages]);
+      _oldestCommentId = _threadMessages.isEmpty
+          ? 0
+          : (int.tryParse(_threadMessages.first.id ?? '') ?? 0);
+      _threadHasMoreOlder = older.length >= 50;
+      if (_threadMessages.length != oldCount) {
+        setState(() {
+          chatContent = _generateChatContentWithDateLabels(_displayThreadMessages);
+        });
+      }
+    } catch (error) {
+      debugPrint('Channel discussion older page deferred: $error');
+    } finally {
+      _discussionRequestInProgress = false;
+    }
+  }
+
+  Future<void> _pollNewThreadMessages() async {
+    if (_discussionRoomId <= 0 || _discussionRootMessageId <= 0 ||
+        _discussionRequestInProgress) return;
+    _discussionRequestInProgress = true;
+    try {
+      final newer = await ref.read(chattingControllerProvider)
+          .loadChannelPostThreadMessages(
+        groupRoomId: _discussionRoomId,
+        rootMessageId: _discussionRootMessageId,
+        limit: 50,
+        afterMessageId: _newestCommentId,
+      );
+      if (!mounted || newer.isEmpty) return;
+      final previousLength = _threadMessages.length;
+      _threadMessages = _sortThreadMessages(<MessageModel>[..._threadMessages, ...newer]);
+      _newestCommentId = _threadMessages.isEmpty
+          ? 0
+          : (int.tryParse(_threadMessages.last.id ?? '') ?? 0);
+      _commentCount += _threadMessages.length - previousLength;
+      _discussionChatModel = _discussionChatModel?.copyWith(
+        messages: List<MessageModel>.from(_threadMessages),
+      );
+      setState(() {
+        chatContent = _generateChatContentWithDateLabels(_displayThreadMessages);
+      });
+    } catch (error) {
+      debugPrint('Channel discussion live sync deferred: $error');
+    } finally {
+      _discussionRequestInProgress = false;
+    }
+  }
+
+  Future<void> _sendChannelDiscussionMessage({
+    required String contentType,
+    String? filePath,
+    String? fileName,
+    String? caption,
+    bool isMusic = false,
+    int? durationSeconds,
+    String? thumbnailPath,
+  }) async {
+    if (!_canComment || _discussionRoomId <= 0 || _discussionRootMessageId <= 0) {
+      showToastMessage('امکان ثبت دیدگاه در این گفتگو وجود ندارد.');
+      return;
+    }
+    final client = ZenoraApiClient.instance;
+    final text = (caption ?? _messageController.text).trim();
+    final channelRoomId = int.tryParse(widget.chatId) ??
+        int.tryParse(widget.chatModel?.id ?? '') ?? 0;
+    final channelMessageId = int.tryParse(widget.announcement.id ?? '') ?? 0;
+    try {
+      switch (contentType.trim().toLowerCase()) {
+        case 'text':
+          if (text.isEmpty) return;
+          await client.sendTextMessage(
+            roomId: _discussionRoomId,
+            text: text,
+            clientMessageId: _newCommentOperationId('comment-text'),
+            replyToId: _discussionRootMessageId,
+            channelThreadChannelRoomId: channelRoomId,
+            channelThreadChannelMessageId: channelMessageId,
+          );
+          break;
+        case 'image':
+          if (filePath == null || filePath.trim().isEmpty) return;
+          await client.sendPhotoMessage(
+            roomId: _discussionRoomId,
+            filePath: filePath,
+            clientMessageId: _newCommentOperationId('comment-photo'),
+            caption: text,
+            replyToId: _discussionRootMessageId,
+            channelThreadChannelRoomId: channelRoomId,
+            channelThreadChannelMessageId: channelMessageId,
+          );
+          break;
+        case 'video':
+          if (filePath == null || filePath.trim().isEmpty) return;
+          await client.sendVideoMessage(
+            roomId: _discussionRoomId,
+            filePath: filePath,
+            clientMessageId: _newCommentOperationId('comment-video'),
+            caption: text,
+            durationSeconds: durationSeconds ?? 0,
+            replyToId: _discussionRootMessageId,
+            channelThreadChannelRoomId: channelRoomId,
+            channelThreadChannelMessageId: channelMessageId,
+          );
+          break;
+        case 'video_note':
+          if (filePath == null || filePath.trim().isEmpty) return;
+          await client.sendVideoNote(
+            roomId: _discussionRoomId,
+            filePath: filePath,
+            clientMessageId: _newCommentOperationId('comment-note'),
+            caption: text,
+            durationSeconds: durationSeconds ?? 0,
+            replyToId: _discussionRootMessageId,
+            thumbnailPath: thumbnailPath,
+            channelThreadChannelRoomId: channelRoomId,
+            channelThreadChannelMessageId: channelMessageId,
+          );
+          break;
+        case 'audio':
+          if (filePath == null || filePath.trim().isEmpty) return;
+          await client.sendVoiceMessage(
+            roomId: _discussionRoomId,
+            filePath: filePath,
+            clientMessageId: _newCommentOperationId(isMusic ? 'comment-music' : 'comment-voice'),
+            caption: text,
+            durationSeconds: durationSeconds ?? 0,
+            replyToId: _discussionRootMessageId,
+            isMusic: isMusic,
+            channelThreadChannelRoomId: channelRoomId,
+            channelThreadChannelMessageId: channelMessageId,
+          );
+          break;
+        default:
+          showToastMessage('این نوع رسانه برای دیدگاه پشتیبانی نمی‌شود.');
+          return;
+      }
+      _messageController.clear();
+      await _pollNewThreadMessages();
+    } catch (error) {
+      if (mounted) showToastMessage('ارسال دیدگاه ناموفق بود: $error');
+    }
   }
 
   void _updateChatMessages(List<MessageModel> messages) async {
@@ -200,6 +538,18 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     int? durationSeconds,
     String? thumbnailPath,
   }) async {
+    if (_discussionRoomId > 0) {
+      await _sendChannelDiscussionMessage(
+        contentType: contentType,
+        filePath: filePath,
+        fileName: fileName,
+        caption: caption,
+        isMusic: isMusic,
+        durationSeconds: durationSeconds,
+        thumbnailPath: thumbnailPath,
+      );
+      return;
+    }
 
     if (contentType.trim().toLowerCase() == 'video') {
       if (filePath == null || filePath.trim().isEmpty) {
@@ -372,6 +722,46 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     required List<int> durationsSeconds,
     required WidgetRef ref,
   }) async {
+    if (_discussionRoomId > 0) {
+      if (!_canComment || _discussionRootMessageId <= 0) {
+        showToastMessage('امکان ثبت دیدگاه در این گفتگو وجود ندارد.');
+        return;
+      }
+      try {
+        final client = ZenoraApiClient.instance;
+        final channelRoomId = int.tryParse(widget.chatId) ??
+            int.tryParse(widget.chatModel?.id ?? '') ?? 0;
+        final channelMessageId = int.tryParse(widget.announcement.id ?? '') ?? 0;
+        if (_isDiscussionGuest) {
+          // Album finalization has no guest-thread metadata contract yet.
+          // Keep the selected items sendable as individual rooted comments.
+          for (var index = 0; index < filePaths.length; index++) {
+            await client.sendPhotoMessage(
+              roomId: _discussionRoomId,
+              filePath: filePaths[index],
+              clientMessageId: _newCommentOperationId('comment-photo'),
+              caption: index == 0 ? _messageController.text.trim() : '',
+              replyToId: _discussionRootMessageId,
+              channelThreadChannelRoomId: channelRoomId,
+              channelThreadChannelMessageId: channelMessageId,
+            );
+          }
+        } else {
+          await client.sendPhotoAlbum(
+            roomId: _discussionRoomId,
+            filePaths: filePaths,
+            caption: _messageController.text.trim(),
+            replyToId: _discussionRootMessageId,
+            durationsSeconds: durationsSeconds,
+          );
+        }
+        _messageController.clear();
+        await _pollNewThreadMessages();
+      } catch (error) {
+        if (mounted) showToastMessage('ارسال آلبوم دیدگاه ناموفق بود: $error');
+      }
+      return;
+    }
     final sent = await ref.read(chattingControllerProvider).sendPhotoAlbum(
       chatId: chatModel.id ?? widget.chatId,
       filePaths: filePaths,
@@ -500,16 +890,15 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     print(widget.thread);
     final chats = ref.watch(chatsViewModelProvider);
     final index = chats.indexWhere((chat) => chat.id == widget.chatId);
-    final ChatModel? chat =
-        (index == -1) ? null : chats[index]; // Chat not found
-    chatModel = widget.chatModel ?? chat!;
-    const type = ChatType.channel;
-    final String title = chatModel.title;
+    final ChatModel? chat = (index == -1) ? null : chats[index];
+    chatModel = _discussionChatModel ?? widget.chatModel ?? chat!;
+    final type = _discussionRoomId > 0 ? ChatType.group : ChatType.channel;
+    final String title = _discussionRoomId > 0 ? 'دیدگاه‌ها' : chatModel.title;
     final membersNumber = chatModel.userIds.length;
     final imageBytes = chatModel.photoBytes;
     final photo = chatModel.photo;
-    final messages = [...widget.thread, widget.announcement];
-    final chatID = chatModel.id;
+    final messages = _displayThreadMessages;
+    final chatID = _discussionRoomId > 0 ? _discussionRoomId.toString() : chatModel.id;
     final String subtitle = chatModel.type == ChatType.private
         ? "last seen a long time ago"
         : chatModel.type == ChatType.group
@@ -520,7 +909,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     if (chatModel.draft != null && chatModel.draft!.isNotEmpty) {
       _messageController.text = chatModel.draft ?? '';
     }
-    chatContent = _generateChatContentWithDateLabels(widget.thread);
+    chatContent = _generateChatContentWithDateLabels(messages);
     pinnedMessages = [widget.announcement];
 
     if (chatModel.messagingPermission == false) {
@@ -575,7 +964,9 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                 extra: chatModel);
                           },
                           child: Text(
-                              '${widget.announcement.threadMessages.length} Comments'),
+                              _discussionLoading
+                                  ? 'دیدگاه‌ها'
+                                  : 'دیدگاه‌ها ($_commentCount)'),
                         )
                       : TextField(
                           key: ChatKeys.chatSearchInput,
@@ -691,11 +1082,11 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                   ? NewChatScreenSticker(
                                       chosenAnimation: _chosenAnimation)
                                   : ChatMessagesList(
-                                      messages: widget.thread,
+                                      messages: messages,
                                       scrollController: _scrollController,
                                       chatContent: chatContent,
                                       selectedMessageKeys: _messageSelection.keys,
-                                      selectionRoomId: chatModel.id ?? widget.chatId,
+                                      selectionRoomId: chatID ?? widget.chatId,
                                       type: type,
                                       messageMatches: _messageMatches,
                                       replyMessage: replyMessage,
@@ -708,10 +1099,21 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                       onEdit: _onEdit,
                                       onPin: (MessageModel message) {},
                                       showExtention: false,
-                                      chat: chat,
+                                      chat: _discussionChatModel ?? chat,
                             alwaysShow: true,
                                     ),
                         ),
+                        if (_discussionLoading)
+                          const LinearProgressIndicator(minHeight: 2),
+                        if (!_discussionLoading && _discussionRoomId > 0 && _threadMessages.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                            child: Text(
+                              'هنوز دیدگاهی وجود ندارد. اولین دیدگاه را ثبت کنید.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: Palette.accentText, fontSize: 12),
+                            ),
+                          ),
                         if (replyMessage != null)
                           ReplyEditFieldHeader(
                             message: replyMessage!,
@@ -803,7 +1205,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                             sendAlbum: _sendPhotoAlbum,
                             unreferenceMessages: _unreferenceMessages,
                             editMessage: _editMessage,
-                            notAllowedToSend: false,
+                            notAllowedToSend: !_canComment,
                           )
                         else
                           Container(
@@ -1115,6 +1517,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
   }
 
   void _onLongPress(MessageModel message) {
+    if (_discussionRootMessageId > 0 && message.id == _discussionRootMessageId.toString()) return;
     final roomId = chatModel.id ?? widget.chatId;
     final key = messageSelectionKey(roomId, message);
     if (key.isEmpty) return;
@@ -1136,6 +1539,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
   }
 
   void _onReply(MessageModel message) {
+    if (_discussionRootMessageId > 0 && message.id == _discussionRootMessageId.toString()) return;
     setState(() {
       debugPrint('reply');
       replyMessage = message;
@@ -1144,6 +1548,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
   }
 
   void _onEdit(MessageModel message) {
+    if (_discussionRootMessageId > 0 && message.id == _discussionRootMessageId.toString()) return;
     setState(() {
       debugPrint('edit');
       editMessage = message;
