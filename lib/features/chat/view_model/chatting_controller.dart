@@ -1043,10 +1043,13 @@ class ChattingController {
       // visible message widgets have settled. Fetching/prefetching history is
       // never treated as proof that a DM message was actually seen.
 
-      await _localRepository.setChats(
-        _ref.read(chatsViewModelProvider),
-        _ref.read(userProvider)!.id!,
-      );
+      final latestChat = viewModel.getChatById(chatId);
+      if (latestChat != null && latestChat != chat) {
+        await _localRepository.setChats(
+          _ref.read(chatsViewModelProvider),
+          _ref.read(userProvider)!.id!,
+        );
+      }
       if (afterMessageId != null && syncAfterSeconds != null) {
         final watermark =
             DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000 - 5;
@@ -1391,12 +1394,20 @@ class ChattingController {
     final notifier = _ref.read(chatsViewModelProvider.notifier);
     final chat = notifier.getChatById(chatId);
     if (chat != null) {
+      var pinStateChanged = false;
       for (final message in List<MessageModel>.from(chat.messages)) {
         final id = message.id;
         if (id == null || id.isEmpty) continue;
-        notifier.setMessagePinnedState(id, chatId, pinnedIds.contains(id));
+        if (message.isPinned != pinnedIds.contains(id)) {
+          pinStateChanged = notifier.setMessagePinnedState(
+                id,
+                chatId,
+                pinnedIds.contains(id),
+              ) ||
+              pinStateChanged;
+        }
       }
-      await _persistCurrentZenoraChats();
+      if (pinStateChanged) await _persistCurrentZenoraChats();
     }
     // A message can have both a personal and a shared pin in a DM. Keep one
     // visual entry in the message panel while the scope-aware context endpoint
@@ -1638,13 +1649,13 @@ class ChattingController {
             : int.tryParse(rawCount?.toString() ?? '') ?? 0;
         final rawSeen = row['is_read_by_someone'];
         final seen = rawSeen == true || rawSeen == 1 || count > 0;
-        notifier.setMessageReadReceiptState(
-          chatId: chatId,
-          messageId: messageId,
-          readByCount: count,
-          isReadBySomeone: seen,
-        );
-        changed = true;
+        changed = notifier.setMessageReadReceiptState(
+              chatId: chatId,
+              messageId: messageId,
+              readByCount: count,
+              isReadBySomeone: seen,
+            ) ||
+            changed;
       }
       if (changed) await _persistCurrentZenoraChats();
     } catch (error) {
