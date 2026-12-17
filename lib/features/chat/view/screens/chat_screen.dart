@@ -80,7 +80,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   late AudioRecorderService _audioRecorderService;
 
   List<dynamic> chatContent = [];
-  List<int> _chatContentMessageFingerprints = const <int>[];
+  List<MessageModel>? _chatContentSourceMessages;
   String _chatContentRoomId = '';
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
@@ -1351,14 +1351,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         .updateDraft(chatModel, currentDraft, saveLocal);
   }
 
-  List<int> _messageRenderFingerprints(List<MessageModel> messages) =>
-      messages.map((message) => message.hashCode).toList(growable: false);
-
   void _updateChatMessages(List<MessageModel> messages) {
-    final fingerprints = _messageRenderFingerprints(messages);
-    if (listEquals(_chatContentMessageFingerprints, fingerprints)) return;
+    if (identical(_chatContentSourceMessages, messages)) return;
     setState(() {
-      _chatContentMessageFingerprints = fingerprints;
+      _chatContentSourceMessages = messages;
       chatContent = _generateChatContentWithDateLabels(messages);
     });
   }
@@ -1778,12 +1774,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     }
     if (_chatContentRoomId != requestedChatId) {
       _chatContentRoomId = requestedChatId;
-      _chatContentMessageFingerprints = const <int>[];
+      _chatContentSourceMessages = null;
       chatContent = <dynamic>[];
     }
-    final messageFingerprints = _messageRenderFingerprints(messages);
-    if (!listEquals(_chatContentMessageFingerprints, messageFingerprints)) {
-      _chatContentMessageFingerprints = messageFingerprints;
+    if (!identical(_chatContentSourceMessages, messages)) {
+      _chatContentSourceMessages = messages;
       chatContent = _generateChatContentWithDateLabels(messages);
     }
     _scheduleAutoHistoryLoadCheck();
