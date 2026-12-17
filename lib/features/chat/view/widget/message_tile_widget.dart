@@ -15,6 +15,7 @@ import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
+import 'package:telware_cross_platform/core/utils/message_text_direction.dart';
 import 'package:telware_cross_platform/core/view/widget/highlight_text_widget.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
@@ -279,9 +280,25 @@ class MessageTileWidget extends ConsumerWidget {
     return formatter.format(timestamp);
   }
 
-  Widget textMessage(keyValue, ref, String text) {
+  Widget textMessage(BuildContext context, keyValue, ref, String text) {
+    final ambientDirection = Directionality.of(context);
+    final messageDirection =
+        resolveMessageTextDirection(text, ambientDirection);
+    final isChannelSender =
+        (messageModel.searchSenderType ?? '').trim().toLowerCase() == 'channel';
+
+    // Text direction controls only the message content flow. It never changes
+    // the outer bubble's incoming/outgoing alignment.
+    final contentCrossAxisAlignment = isChannelSender
+        ? (ambientDirection == TextDirection.rtl
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start)
+        : (messageDirection == ambientDirection
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.end);
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: contentCrossAxisAlignment,
       children: [
         SenderNameWidget(
           keyValue,
@@ -290,31 +307,22 @@ class MessageTileWidget extends ConsumerWidget {
           isSentByMe: isSentByMe,
           userId: messageModel.senderId,
           senderDisplayName: messageModel.searchSenderDisplayName,
+          physicalLeftAlignment: isChannelSender,
         ),
         if (parentMessage != null) ParentMessage(parentMessage: parentMessage),
-        Wrap(
-          children: [
-            Wrap(
-              children: [
-                HighlightTextWidget(
-                  key: ValueKey(
-                      '$keyValue${MessageKeys.messageContentPostfix.value}'),
-                  text: text,
-                  normalStyle: const TextStyle(
-                    color: Palette.primaryText,
-                    fontSize: 16,
-                  ),
-                  highlightStyle: const TextStyle(
-                      color: Palette.primaryText,
-                      fontSize: 16,
-                      backgroundColor: Color.fromRGBO(246, 225, 2, 0.43)),
-                  highlights: highlights,
-                ),
-                SizedBox(width: isSentByMe ? 70.0 : 55.0),
-                const Text("")
-              ],
-            )
-          ],
+        HighlightTextWidget(
+          key: ValueKey(
+              '$keyValue${MessageKeys.messageContentPostfix.value}'),
+          text: text,
+          normalStyle: const TextStyle(
+            color: Palette.primaryText,
+            fontSize: 16,
+          ),
+          highlightStyle: const TextStyle(
+              color: Palette.primaryText,
+              fontSize: 16,
+              backgroundColor: Color.fromRGBO(246, 225, 2, 0.43)),
+          highlights: highlights,
         ),
       ],
     );
@@ -1097,6 +1105,7 @@ class MessageTileWidget extends ConsumerWidget {
     switch (contentType) {
       case MessageContentType.text || MessageContentType.link:
         return textMessage(
+          context,
           keyValue,
           ref,
           text,

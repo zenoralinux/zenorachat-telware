@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/utils/message_text_direction.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -160,57 +161,109 @@ class HighlightTextWidget extends StatelessWidget {
       groupedHighlights.add(MapEntry(currentType, MapEntry(start, length)));
     }
 
-    List<TextSpan> textSpans = [];
+    List<TextSpan> spansForRange(int rangeStart, int rangeEnd) {
+      final spans = <TextSpan>[];
+      for (final highlight in groupedHighlights) {
+        final segmentStart = highlight.value.key > rangeStart
+            ? highlight.value.key
+            : rangeStart;
+        final highlightEnd = highlight.value.key + highlight.value.value;
+        final segmentEnd =
+            highlightEnd < rangeEnd ? highlightEnd : rangeEnd;
+        if (segmentStart >= segmentEnd) continue;
 
-    for (var highlight in groupedHighlights) {
-      int index = highlight.value.key;
-      int length = highlight.value.value;
-      String type = highlight.key;
-      switch (type) {
-        case 'normal':
-          textSpans.add(TextSpan(
-            text: text.substring(index, index + length),
-            style: normalStyle,
-          ));
-          break;
-        case 'highlight':
-          textSpans.add(TextSpan(
-            text: text.substring(index, index + length),
-            style: highlightStyle,
-          ));
-          break;
-        case 'link':
-          textSpans.add(
-            TextSpan(
-              text: text.substring(index, index + length),
+        final segment = text.substring(segmentStart, segmentEnd);
+        switch (highlight.key) {
+          case 'normal':
+            spans.add(TextSpan(text: segment, style: normalStyle));
+            break;
+          case 'highlight':
+            spans.add(TextSpan(text: segment, style: highlightStyle));
+            break;
+          case 'link':
+            // Isolate URLs as LTR runs at render time. The stored message and
+            // API payload remain unchanged.
+            spans.add(TextSpan(
+              text: '\u2066$segment\u2069',
               style: linkStyle,
-              recognizer: TapGestureRecognizer()
-                ..onTap =
-                    () => _launchURL(text.substring(index, index + length)),
-            ),
-          );
-          break;
-        case 'mention':
-          textSpans.add(
-            TextSpan(
-              text: '@${(text.substring(index, index + length)).splitMapJoin(
+              recognizer: TapGestureRecognizer()..onTap = () => _launchURL(segment),
+            ));
+            break;
+          case 'mention':
+            spans.add(TextSpan(
+              text: '@${segment.splitMapJoin(
                 _mentionRegExp,
-                onMatch: (m) => m.group(1)!,
-                onNonMatch: (m) => m,
+                onMatch: (match) => match.group(1)!,
+                onNonMatch: (match) => match,
               )}',
               style: mentionStyle,
-            ),
-          );
-          break;
+            ));
+            break;
+        }
       }
+      if (spans.isEmpty && rangeStart == rangeEnd) {
+        spans.add(TextSpan(text: '\u200B', style: normalStyle));
+      }
+      return spans;
     }
 
-    return RichText(
-      text: TextSpan(
-        children: textSpans,
+    RichText buildRichText(
+      int rangeStart,
+      int rangeEnd,
+      TextDirection direction, {
+      int? paragraphMaxLines,
+    }) {
+      return RichText(
+        text: TextSpan(children: spansForRange(rangeStart, rangeEnd)),
+        textDirection: direction,
+        textAlign: TextAlign.start,
+        overflow: overFlow,
+        maxLines: paragraphMaxLines,
+      );
+    }
+
+    final fallbackDirection = Directionality.of(context);
+    final lineBreaks =
+        RegExp(r'\\r\\n|\\n|\\r|\\u2028|\\u2029').allMatches(text);
+    final paragraphRanges = <MapEntry<int, int>>[];
+    var paragraphStart = 0;
+    for (final lineBreak in lineBreaks) {
+      paragraphRanges.add(MapEntry(paragraphStart, lineBreak.start));
+      paragraphStart = lineBreak.end;
+    }
+    paragraphRanges.add(MapEntry(paragraphStart, text.length));
+
+    // Keep the existing global maxLines behavior for constrained previews.
+    if (maxLines != null || paragraphRanges.length == 1) {
+      final direction = resolveMessageTextDirection(text, fallbackDirection);
+      return buildRichText(
+        0,
+        text.length,
+        direction,
+        paragraphMaxLines: maxLines,
+      );
+    }
+
+    final paragraphWidgets = paragraphRanges.map((range) {
+      final paragraph = text.substring(range.key, range.value);
+      final direction =
+          resolveMessageTextDirection(paragraph, fallbackDirection);
+      return Align(
+        alignment: direction == TextDirection.rtl
+            ? Alignment.centerRight
+            : Alignment.centerLeft,
+        child: buildRichText(range.key, range.value, direction),
+      );
+    }).toList(growable: false);
+
+    // IntrinsicWidth keeps multiline bubbles content-sized while allowing
+    // each paragraph to align to its own Unicode bidi direction.
+    return IntrinsicWidth(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: paragraphWidgets,
       ),
-      overflow: overFlow,
-      maxLines: maxLines,
     );
   }
 }

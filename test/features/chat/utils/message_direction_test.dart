@@ -43,5 +43,34 @@ void main() {
         isChannelGroupMirror: true,
       ), isFalse);
     });
+
+    test('sender avatars are limited to incoming group messages', () {
+      bool visible({
+        required ChatType roomType,
+        bool isSystemMessage = false,
+        bool isOutgoingMessage = false,
+      }) {
+        return shouldShowMessageSenderAvatar(
+          roomType: roomType,
+          isSystemMessage: isSystemMessage,
+          currentUserId: '42',
+          isOutgoingMessage: isOutgoingMessage,
+        );
+      }
+
+      expect(visible(roomType: ChatType.channel), isFalse);
+      expect(visible(roomType: ChatType.group), isTrue);
+      expect(visible(roomType: ChatType.group, isOutgoingMessage: true), isFalse);
+      expect(visible(roomType: ChatType.group, isSystemMessage: true), isFalse);
+      expect(
+        shouldShowMessageSenderAvatar(
+          roomType: ChatType.group,
+          isSystemMessage: false,
+          currentUserId: '',
+          isOutgoingMessage: false,
+        ),
+        isFalse,
+      );
+    });
   });
 }

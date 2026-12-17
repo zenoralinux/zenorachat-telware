@@ -12,3 +12,17 @@ bool isZenoraMessageOutgoing({
   if (roomType == ChatType.channel || isChannelGroupMirror) return false;
   return currentUserId.isNotEmpty && senderId.isNotEmpty && senderId == currentUserId;
 }
+
+/// Room sender avatars follow Telegram-style semantics:
+/// member avatars belong to groups, never to broadcast channel posts.
+bool shouldShowMessageSenderAvatar({
+  required ChatType roomType,
+  required bool isSystemMessage,
+  required String currentUserId,
+  required bool isOutgoingMessage,
+}) {
+  return roomType == ChatType.group &&
+      !isSystemMessage &&
+      currentUserId.isNotEmpty &&
+      !isOutgoingMessage;
+}

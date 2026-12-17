@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
@@ -207,4 +208,80 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('Channel sender name physical alignment', () {
+    for (final appDirection in <TextDirection>[
+      TextDirection.ltr,
+      TextDirection.rtl,
+    ]) {
+      testWidgets('keeps channel name on physical left in $appDirection',
+          (tester) async {
+        final message = MessageModel(
+          id: '201',
+          senderId: '0',
+          messageType: MessageType.normal,
+          messageContentType: MessageContentType.text,
+          content: TextContent('سلام Telegram update'),
+          timestamp: DateTime(2026, 12, 17, 10, 42),
+          userStates: <String, MessageState>{},
+          searchSenderType: 'channel',
+          searchSenderDisplayName: 'Announcements',
+        );
+        const tileKey = ValueKey<String>('channel-name-physical-left');
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              home: Directionality(
+                textDirection: appDirection,
+                child: Scaffold(
+                  body: Center(
+                    child: MessageTileWidget(
+                      key: tileKey,
+                      messageModel: message,
+                      chatId: '40',
+                      isSentByMe: false,
+                      showInfo: true,
+                      chat: _channel(),
+                      onReply: (_) {},
+                      onLongPress: (_) {},
+                      onEdit: (_) {},
+                      onPin: (_) {},
+                      onPress: () {},
+                      onDownloadTap: (_) {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final senderFinder = find.text('Announcements');
+        final bodyFinder = find.descendant(
+          of: find.byKey(
+            ValueKey<String>(
+              '${tileKey.value}${MessageKeys.messageContentPostfix.value}',
+            ),
+          ),
+          matching: find.byType(RichText),
+        );
+        expect(senderFinder, findsOneWidget);
+        expect(bodyFinder, findsOneWidget);
+
+        final senderText = tester.widget<Text>(senderFinder);
+        expect(senderText.textAlign, TextAlign.left);
+        final senderRect = tester.getRect(senderFinder);
+        final bodyRect = tester.getRect(bodyFinder);
+        expect(senderRect.left, closeTo(bodyRect.left, 1));
+        expect(
+          (tester.firstWidget(bodyFinder) as RichText).textDirection,
+          TextDirection.rtl,
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
 }

@@ -5,6 +5,7 @@ import 'package:telware_cross_platform/features/chat/view_model/chats_view_model
 
 class SenderNameWidget extends ConsumerStatefulWidget {
   final bool showInfo, isSentByMe;
+  final bool physicalLeftAlignment;
   final String userId;
   final String? senderDisplayName;
   final dynamic keyValue;
@@ -16,6 +17,7 @@ class SenderNameWidget extends ConsumerStatefulWidget {
     super.key,
     required this.showInfo,
     required this.isSentByMe,
+    this.physicalLeftAlignment = false,
     required this.userId,
     this.senderDisplayName,
   });
@@ -89,6 +91,7 @@ class _SenderNameWidgetState extends ConsumerState<SenderNameWidget> {
       key: ValueKey(
           '${widget.keyValue}${MessageKeys.messageSenderPostfix.value}'),
       otherUserName,
+      textAlign: widget.physicalLeftAlignment ? TextAlign.left : null,
       style: TextStyle(
         fontWeight: FontWeight.bold,
         color: widget.nameColor,

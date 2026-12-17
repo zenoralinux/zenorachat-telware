@@ -149,11 +149,12 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
           currentUserId: currentUserId,
           isChannelGroupMirror: item.isChannelGroupMirror,
         );
-        final isIncomingRoomMessage =
-            (widget.type == ChatType.group || widget.type == ChatType.channel) &&
-            !isSystemMessage &&
-            currentUserId.isNotEmpty &&
-            !isOutgoingMessage;
+        final isIncomingRoomMessage = shouldShowMessageSenderAvatar(
+          roomType: widget.type,
+          isSystemMessage: isSystemMessage,
+          currentUserId: currentUserId,
+          isOutgoingMessage: isOutgoingMessage,
+        );
         final tileMessage = widget.type == ChatType.channel && !isSystemMessage
             ? item.copyWith(
                 // Preserve the real author ID for owner edit/delete permissions;

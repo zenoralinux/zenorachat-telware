@@ -8,6 +8,7 @@ on:
       - feat/zenora-native-channel-comments-parity-20261217
       - fix/zenora-comments-english-avatar-bubble-layout-20261217
       - fix/zenora-telware-comment-forward-accent-diff-render-20261217
+      - fix/zenora-channel-message-rtl-ltr-layout-20261217
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -744,6 +745,7 @@ jobs:
             exit 1
           fi
           flutter test test/features/chat/utils/message_direction_test.dart
+          flutter test test/core/highlight_text_widget_direction_test.dart
           flutter test test/features/chat/widgets/channel_comments_and_bubble_layout_test.dart
           echo "Native comments UI, authenticated avatars and short-bubble layout verified."
 
