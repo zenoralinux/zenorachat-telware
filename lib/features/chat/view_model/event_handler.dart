@@ -132,7 +132,7 @@ class EventHandler {
       final message = response[0];
       try {
         debugPrint('/|\\ got a message id: ${message['id']}');
-        _chattingController.receiveMsg(message);
+        await _chattingController.receiveMsg(message);
       } on Exception catch (e) {
         debugPrint('!!! Error in recieving a message:\n${e.toString()}');
       }
