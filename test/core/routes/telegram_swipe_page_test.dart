@@ -258,7 +258,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(restoreCount, 1);
-      expect(find.text('DETAILS'), findsOneWidget);
+      expect(find.text('ARCHIVED CHAT ROW'), findsOneWidget);
       expect(find.text('OPEN DETAILS'), findsNothing);
     });
 
@@ -332,7 +332,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(restoreCount, 1);
-      expect(find.text('DETAILS'), findsOneWidget);
+      expect(find.text('ARCHIVED CHAT ROW'), findsOneWidget);
       expect(find.text('OPEN DETAILS'), findsNothing);
     });
 
