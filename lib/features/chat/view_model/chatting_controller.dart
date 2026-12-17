@@ -636,7 +636,11 @@ class ChattingController {
 
       unreadMsgsQuery = response.unreadMsgsQuery;
       if (generation != _roomsGeneration) return;
-      await _localRepository.setOtherUsers(mergedUsers, userId);
+      final chatsNotifier = _ref.read(chatsViewModelProvider.notifier);
+      final usersChanged = chatsNotifier.setOtherUsers(mergedUsers);
+      if (usersChanged) {
+        await _localRepository.setOtherUsers(mergedUsers, userId);
+      }
       if (generation != _roomsGeneration) return;
       // Refresh can overlap a slow history page. Rebase the cursor and loaded
       // messages once more immediately before replacing provider state.
@@ -662,9 +666,10 @@ class ChattingController {
       // Apply the re-based live state synchronously before any further await.
       // A history page that finishes during Hive persistence must not be
       // overwritten by this older room-list snapshot.
-      _ref.read(chatsViewModelProvider.notifier).setChats(reconciledChats);
-      _ref.read(chatsViewModelProvider.notifier).setOtherUsers(mergedUsers);
-      await _localRepository.setChats(reconciledChats, userId);
+      final chatsChanged = chatsNotifier.setChats(reconciledChats);
+      if (chatsChanged) {
+        await _localRepository.setChats(reconciledChats, userId);
+      }
       if (generation != _roomsGeneration) return;
       _didFetchZenoraRooms = true;
       unawaited(_syncPendingZenoraOperations());
