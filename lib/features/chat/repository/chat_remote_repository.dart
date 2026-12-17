@@ -85,6 +85,18 @@ class ChatRemoteRepository {
     );
   }
 
+  Future<Map<String, dynamic>> deleteMessages({
+    required int roomId,
+    required List<int> messageIds,
+    required String deleteScope,
+  }) {
+    return ZenoraApiClient.instance.deleteMessages(
+      roomId: roomId,
+      messageIds: messageIds,
+      deleteScope: deleteScope,
+    );
+  }
+
   Future<List<MessageReaction>> toggleMessageReaction({
     required int messageId,
     required String emoji,
