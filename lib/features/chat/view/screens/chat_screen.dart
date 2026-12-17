@@ -42,7 +42,6 @@ import 'package:telware_cross_platform/features/chat/view/widget/magic_recording
 import 'package:telware_cross_platform/features/chat/view/widget/new_chat_screen_sticker.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
-import 'package:telware_cross_platform/features/chat/utils/message_identity.dart';
 import 'package:telware_cross_platform/features/chat/utils/message_selection_state.dart';
 import 'package:telware_cross_platform/features/chat/utils/forward_message_navigation.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_message_delete_dialog.dart';
@@ -1791,7 +1790,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           SystemChannels.textInput.invokeMethod('TextInput.hide');
         },
         child: Scaffold(
-          appBar: selectedMessages.isEmpty
+          appBar: !_messageSelection.isActive
               ? AppBar(
                   leading: IconButton(
                     icon: const Icon(Icons.arrow_back),
@@ -1938,7 +1937,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                     ),
                     Column(
                       children: [
-                        if (!isSearching && selectedMessages.isEmpty)
+                        if (!isSearching && !_messageSelection.isActive)
                           ZenoraMusicMiniPlayer(roomId: chatID ?? ''),
                         Expanded(
                           child: isShowAsList
@@ -2013,7 +2012,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                               });
                             },
                           ),
-                        if (selectedMessages.isEmpty && !isSearching)
+                        if (!_messageSelection.isActive && !isSearching)
                           BottomInputBarWidget(
                             isEditing: editMessage != null,
                             controller: _messageController,
@@ -2025,7 +2024,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             editMessage: _editMessage,
                             notAllowedToSend: !chatModel.canSendMessages,
                           )
-                        else if (selectedMessages.isEmpty)
+                        else if (!_messageSelection.isActive)
                           Container(
                             color: Palette.trinary,
                             padding: const EdgeInsets.symmetric(
@@ -2252,7 +2251,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                           );
                         }),
 
-                    if (!isSearching && !isShowAsList && selectedMessages.isEmpty &&
+                    if (!isSearching && !isShowAsList && !_messageSelection.isActive &&
                         (_showScrollToLatestButton ||
                             _unreadMentionNotifications.isNotEmpty ||
                             _unreadReactionNotifications.isNotEmpty))
@@ -2724,7 +2723,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('عملیات سنجاق ناموفق بود: $error')),
+          const SnackBar(content: Text('Could not update the pinned message. Please try again.')),
         );
       }
     }
@@ -2733,10 +2732,16 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   Future<void> _confirmDeleteSelectedMessages() async {
     final messages = _currentSelectedMessages();
     if (messages.isEmpty) return;
+    if (messages.any((message) => (int.tryParse(message.id ?? '') ?? 0) <= 0)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Wait until the selected messages finish syncing before deleting.')),
+      );
+      return;
+    }
     final scope = await showZenoraMessageDeleteDialog(
       context: context,
       messageCount: messages.length,
-      isPrivateChat: chatModel.type == ChatType.private,
+      isPrivateChat: chatModel.type == ChatType.private && !chatModel.isSavedMessages,
       counterpartName: chatModel.title,
     );
     if (scope == null || !mounted) return;
