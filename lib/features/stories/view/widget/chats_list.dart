@@ -21,6 +21,7 @@ class ChatsList extends ConsumerWidget {
   final List<String>? pinnedChatOrderOverride;
   final void Function(int oldIndex, int newIndex)? onPinnedChatReorder;
   final bool isArchivedView;
+  final bool isForwardDestinationMode;
   final bool archiveFolderHidden;
   final double archiveFolderRevealProgress;
   final bool archivePullSettling;
@@ -39,6 +40,7 @@ class ChatsList extends ConsumerWidget {
     this.pinnedChatOrderOverride,
     this.onPinnedChatReorder,
     this.isArchivedView = false,
+    this.isForwardDestinationMode = false,
     this.archiveFolderHidden = false,
     this.archiveFolderRevealProgress = 0,
     this.archivePullSettling = false,
@@ -169,7 +171,7 @@ class ChatsList extends ConsumerWidget {
     }
 
     if (pinnedChats.isNotEmpty) {
-      final canReorderPinned = isSelectionMode && !isArchivedView;
+      final canReorderPinned = isSelectionMode && !isArchivedView && !isForwardDestinationMode;
       if (canReorderPinned) {
         slivers.add(
           SliverReorderableList(
