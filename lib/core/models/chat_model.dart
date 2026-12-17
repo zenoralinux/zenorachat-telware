@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:hive/hive.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/stories/utils/utils_functions.dart';
@@ -185,12 +187,13 @@ class ChatModel {
     if (identical(this, other)) return true;
 
     return other.title == title &&
-        other.userIds == userIds &&
+        listEquals(other.userIds, userIds) &&
         other.type == type &&
         other.photo == photo &&
+        listEquals(other.photoBytes, photoBytes) &&
         other.id == id &&
-        other.admins == admins &&
-        other.creators == creators &&
+        listEquals(other.admins, admins) &&
+        listEquals(other.creators, creators) &&
         other.description == description &&
         other.lastMessageTimestamp == lastMessageTimestamp &&
         other.isArchived == isArchived &&
@@ -198,7 +201,7 @@ class ChatModel {
         other.muteUntil == muteUntil &&
         other.draft == draft &&
         other.isMentioned == isMentioned &&
-        other.messages == messages &&
+        listEquals(other.messages, messages) &&
         other.messagingPermission == messagingPermission &&
         other.encryptionKey == encryptionKey &&
         other.isFiltered == isFiltered &&
@@ -236,19 +239,20 @@ class ChatModel {
   @override
   int get hashCode {
     return title.hashCode ^
-        userIds.hashCode ^
+        Object.hashAll(userIds) ^
         type.hashCode ^
         photo.hashCode ^
+        (photoBytes == null ? 0 : Object.hashAll(photoBytes!)) ^
         id.hashCode ^
-        admins.hashCode ^
+        (admins == null ? 0 : Object.hashAll(admins!)) ^
         description.hashCode ^
         lastMessageTimestamp.hashCode ^
         isArchived.hashCode ^
         isMuted.hashCode ^
         draft.hashCode ^
-        creators.hashCode ^
+        (creators == null ? 0 : Object.hashAll(creators!)) ^
         isMentioned.hashCode ^
-        messages.hashCode ^ // Include messages in hashCode
+        Object.hashAll(messages) ^ // Include messages in hashCode
         messagingPermission.hashCode ^
         encryptionKey.hashCode ^
         isFiltered.hashCode ^
