@@ -43,7 +43,7 @@ class _ColapsedStoriesState extends State<ColapsedStories> {
     return isAppBarCollapsed
         ? const ColapsedStorySection()
         : const Text(
-            'TelWare',
+            'Zenora chat',
             style: TextStyle(
                 fontWeight: FontWeight.bold,
                 color: Palette.primaryText,

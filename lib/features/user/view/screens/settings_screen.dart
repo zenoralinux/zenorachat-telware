@@ -167,7 +167,7 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
       "options": [
         {
           "icon": Icons.star_border_purple500_rounded,
-          "text": 'TelWare Premium',
+          "text": 'Zenora chat Premium',
           "routes": "locked",
         },
         {
@@ -177,7 +177,7 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
         },
         {
           "icon": Icons.storefront,
-          "text": 'TelWare Business',
+          "text": 'Zenora chat Business',
           "routes": "locked"
         },
         {
@@ -193,7 +193,7 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
         {"icon": Icons.chat, "text": 'Ask a Question', "routes": "locked"},
         {
           "icon": Icons.question_mark,
-          "text": 'TelWare FAQ',
+          "text": 'Zenora chat FAQ',
           "routes": "locked"
         },
         {
@@ -202,7 +202,7 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
           "routes": "locked"
         },
       ],
-      "trailing": "TalWare for Android v11.2.0 (5299) store bundled arm64-v8a"
+      "trailing": "Zenora chat for Android v11.2.0 (5299) store bundled arm64-v8a"
     }
   ];
 
