@@ -238,7 +238,9 @@ void main() {
             height: 80,
             child: ChatArchiveSwipeAction(
               isArchived: true,
-              onAction: () async => restoreCount++,
+              onAction: () async {
+                restoreCount++;
+              },
               child: const ColoredBox(
                 color: Colors.black12,
                 child: Center(child: Text('ARCHIVED CHAT ROW')),
@@ -310,7 +312,9 @@ void main() {
             height: 80,
             child: ChatArchiveSwipeAction(
               isArchived: true,
-              onAction: () async => restoreCount++,
+              onAction: () async {
+                restoreCount++;
+              },
               child: const ColoredBox(
                 color: Colors.black12,
                 child: Center(child: Text('ARCHIVED CHAT ROW')),

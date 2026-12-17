@@ -32,7 +32,7 @@ class _ChatArchiveSwipeActionState extends State<ChatArchiveSwipeAction> {
   bool _committing = false;
   double _availableWidth = 0;
 
-  bool _canStartSwipe(PointerDownEvent event) =>
+  bool _canStartSwipe(PointerDownEvent _) =>
       widget.enabled && !_committing;
 
   bool get _isRtl => Directionality.of(context) == TextDirection.rtl;
