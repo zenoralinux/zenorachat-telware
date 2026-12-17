@@ -154,7 +154,8 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
             !isOutgoingMessage;
         final tileMessage = widget.type == ChatType.channel && !isSystemMessage
             ? item.copyWith(
-                senderId: '0',
+                // Preserve the real author ID for owner edit/delete permissions;
+                // only the visual sender identity is the channel itself.
                 searchSenderDisplayName: widget.chat?.title ?? 'کانال',
                 searchSenderAvatarUrl: widget.chat?.photo ?? '',
                 searchSenderType: 'channel',
