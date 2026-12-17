@@ -11,10 +11,10 @@ import 'package:telware_cross_platform/features/chat/utils/message_selection_sta
 import 'package:telware_cross_platform/features/chat/view/widget/chat_messages_list.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/floating_menu_overlay.dart';
 
-MessageModel _message(String id, String text) => MessageModel(
+MessageModel _message(String id, String text, {String senderId = 'other-user'}) => MessageModel(
       id: id,
       localId: 'local-$id',
-      senderId: 'other-user',
+      senderId: senderId,
       messageType: MessageType.normal,
       messageContentType: MessageContentType.text,
       content: TextContent(text),
@@ -34,7 +34,7 @@ class _SelectionHostState extends State<_SelectionHost> {
   final List<MessageModel> _messages = <MessageModel>[
     _message('1', 'First message'),
     _message('2', 'Second message'),
-    _message('3', 'Third message'),
+    _message('3', 'Third message', senderId: ''),
   ];
   final Set<String> _selected = <String>{};
   late final ChatModel _chat = ChatModel(
@@ -123,7 +123,7 @@ void main() {
       expect(find.text('selected:0'), findsOneWidget);
     });
 
-    testWidgets('tapping row whitespace selects another message in selection mode',
+    testWidgets('empty space opposite a sent message selects it in selection mode',
         (tester) async {
       await tester.pumpWidget(const _SelectionHost());
       await tester.pumpAndSettle();
@@ -136,9 +136,9 @@ void main() {
 
       final row = find.byKey(_rowKey(_message('3', 'Third message')));
       final rect = tester.getRect(row);
-      // The private chat messages in this fixture are left-aligned, so the
-      // far edge of the row is empty space opposite the bubble.
-      await tester.tapAt(Offset(rect.right - 5, rect.center.dy));
+      // This fixture renders the sent message on the right, leaving the
+      // leading edge of its full-width row available for selection.
+      await tester.tapAt(Offset(rect.left + 5, rect.center.dy));
       await tester.pumpAndSettle();
 
       expect(find.text('selected:2'), findsOneWidget);
