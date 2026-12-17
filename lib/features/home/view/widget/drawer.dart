@@ -128,7 +128,7 @@ class AppDrawer extends ConsumerWidget {
             route: Routes.settings),
         const Divider(thickness: 0.3, color: Palette.black, height: 0),
         _drawerItem(context, Icons.person_add_outlined, 'Invite Friends'),
-        _drawerItem(context, Icons.info_outlined, 'TelWare Features'),
+        _drawerItem(context, Icons.info_outlined, 'Zenora chat Features'),
       ],
     );
   }

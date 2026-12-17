@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "telware_cross_platform" "\0"
+            VALUE "CompanyName", "Zenora" "\0"
+            VALUE "FileDescription", "Zenora chat" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "telware_cross_platform" "\0"
+            VALUE "InternalName", "Zenora chat" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2024 com.example. All rights reserved." "\0"
             VALUE "OriginalFilename", "telware_cross_platform.exe" "\0"
-            VALUE "ProductName", "telware_cross_platform" "\0"
+            VALUE "ProductName", "Zenora chat" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

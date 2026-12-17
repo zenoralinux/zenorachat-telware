@@ -8,6 +8,7 @@ import 'telegram_swipe_page.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
+import 'package:telware_cross_platform/core/feature_flags.dart';
 
 import 'package:telware_cross_platform/core/view/screen/splash_screen.dart';
 import 'package:telware_cross_platform/features/auth/view/screens/change_number_form_screen.dart';
@@ -230,6 +231,14 @@ class Routes {
           ),
           GoRoute(
             path: Routes.addMyStory,
+            redirect: (context, state) {
+              final destination = state.extra as String? ?? 'story';
+              if (!FeatureFlags.storiesEnabled &&
+                  destination != 'user-profile') {
+                return Routes.home;
+              }
+              return null;
+            },
             pageBuilder: (context, state) => _telegramPage(
               state,
               AddMyImageScreen(destination: state.extra as String? ?? 'story'),
@@ -238,6 +247,17 @@ class Routes {
           ),
           GoRoute(
             path: Routes.showTakenStory,
+            redirect: (context, state) {
+              final extra = state.extra;
+              final destination = extra is Map
+                  ? extra['destination'] as String? ?? 'story'
+                  : 'story';
+              if (!FeatureFlags.storiesEnabled &&
+                  destination != 'user-profile') {
+                return Routes.home;
+              }
+              return null;
+            },
             pageBuilder: (context, state) {
               final extra = state.extra;
               final File image = extra is Map<String, dynamic>
@@ -255,6 +275,8 @@ class Routes {
           ),
           GoRoute(
             path: Routes.storyScreen,
+            redirect: (context, state) =>
+                FeatureFlags.storiesEnabled ? null : Routes.home,
             pageBuilder: (context, state) {
               final extra = state.extra as Map<String, dynamic>;
               return _telegramPage(

@@ -19,7 +19,6 @@ import 'package:telware_cross_platform/features/chat/view/screens/create_chat_sc
 import 'package:telware_cross_platform/features/chat/view/widget/call_overlay_widget.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
-import 'package:telware_cross_platform/features/home/view/widget/colapsed_expaned_stories.dart';
 import 'package:telware_cross_platform/features/home/view/widget/drawer.dart';
 import 'package:telware_cross_platform/features/stories/view/widget/chats_list.dart';
 
@@ -40,7 +39,6 @@ class InboxScreen extends ConsumerStatefulWidget {
 class _InboxScreenState extends ConsumerState<InboxScreen> {
   final ScrollController _scrollController = ScrollController();
   final Set<String> _selectedChatIds = <String>{};
-  bool isAppBarCollapsed = false;
   bool _bulkActionInProgress = false;
   List<String>? _pinnedChatOrderOverride;
   bool _archiveFolderHidden = false;
@@ -61,7 +59,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   @override
   void initState() {
     super.initState();
-    _scrollController.addListener(_scrollListener);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.archivedOnly) return;
       ref.read(chattingControllerProvider).init();
@@ -204,16 +201,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     }
   }
 
-  bool _scrollListener() {
-    const double appBarHeight = 35.0;
-    if (_scrollController.offset > appBarHeight && !isAppBarCollapsed) {
-      return isAppBarCollapsed = true;
-    } else if (_scrollController.offset <= appBarHeight && isAppBarCollapsed) {
-      return isAppBarCollapsed = false;
-    }
-    return isAppBarCollapsed;
-  }
-
   bool _handleArchivePullNotification(ScrollNotification notification) {
     if (_archivePullSettling) return true;
     if (widget.archivedOnly ||
@@ -293,7 +280,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
 
   @override
   void dispose() {
-    _scrollController.removeListener(_scrollListener);
     _scrollController.dispose();
     super.dispose();
   }
@@ -981,17 +967,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           },
           child: Scaffold(
             drawer: widget.archivedOnly ? null : const AppDrawer(),
-          floatingActionButton: kIsWeb || selectionMode || widget.archivedOnly
-              ? const SizedBox()
-              : FloatingActionButton(
-                  onPressed: () => context.push(Routes.addMyStory),
-                  shape: const CircleBorder(),
-                  backgroundColor: Palette.accent,
-                  child: const Icon(
-                    Icons.camera_alt_rounded,
-                    size: Sizes.iconSize,
-                  ),
-                ),
+          floatingActionButton: const SizedBox.shrink(),
           body: NotificationListener<ScrollNotification>(
             onNotification: _handleArchivePullNotification,
             child: CustomScrollView(
@@ -1002,13 +978,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               slivers: [
                 SliverAppBar(
                   backgroundColor: Palette.secondary,
-                  expandedHeight: selectionMode || widget.archivedOnly
-                      ? kToolbarHeight
-                      : kIsWeb
-                          ? 150
-                          : constraints.maxWidth > 600
-                              ? 150
-                              : 140,
+                  expandedHeight: kToolbarHeight,
                   floating: false,
                   snap: false,
                   pinned: true,
@@ -1047,16 +1017,15 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                                 fontWeight: FontWeight.w600,
                               ),
                             )
-                          : ColapsedStories(
-                              resolver: _scrollListener,
-                              scrollController: _scrollController,
+                          : const Text(
+                              'Zenora chat',
+                              style: TextStyle(
+                                color: Palette.primaryText,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                  flexibleSpace: selectionMode || widget.archivedOnly
-                      ? null
-                      : ExpandedStories(
-                          resolver: _scrollListener,
-                          scrollController: _scrollController,
-                        ),
+                  flexibleSpace: null,
                   actions: selectionMode
                       ? [
                           IconButton(

@@ -5,6 +5,7 @@ on:
     branches:
       - develop
       - main
+      - feat/zenora-chat-branding-hide-stories-20261217
       - fix/zenora-telware-chat-list-preview-notification-contract-20261216
       - fix/zenora-telware-chat-list-media-preview-renderer-20261216
       - feat/zenora-chat-list-music-typing-group-alerts-20261216
@@ -102,6 +103,7 @@ jobs:
 
       - name: Run reaction model, sync and UI regression tests
         run: |
+          flutter test test/core/feature_flags_test.dart
           flutter test test/core/utils_test.dart
           flutter test test/features/chat/widgets/global_search_results_render_test.dart
           flutter test test/features/chat/widgets/chat_tile_widget_test.dart

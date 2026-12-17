@@ -5,6 +5,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http_parser/http_parser.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:telware_cross_platform/core/constants/server_constants.dart';
+import 'package:telware_cross_platform/core/feature_flags.dart';
 import 'package:telware_cross_platform/core/mock/constants_mock.dart';
 import 'package:telware_cross_platform/core/providers/token_provider.dart';
 import 'package:telware_cross_platform/features/stories/models/contact_model.dart';
@@ -25,6 +26,7 @@ class ContactsRemoteRepository {
   ContactsRemoteRepository(this._ref);
 
   Future<List<ContactModel>> fetchContactsStoriesFromBackend() async {
+    if (!FeatureFlags.storiesEnabled) return <ContactModel>[];
     List<ContactModel> users = [];
     if (USE_MOCK_DATA_STORIES == false) {
       users = [
@@ -139,6 +141,7 @@ class ContactsRemoteRepository {
   }
 
   Future<ContactModel?> fetchMyStoriesFromBackend() async {
+    if (!FeatureFlags.storiesEnabled) return null;
     String storiesUrl = '$API_URL/users/stories';
     String userUrl = '$API_URL/users/me';
     final String sessionToken = _ref.read(tokenProvider) ?? '';
@@ -273,6 +276,7 @@ class ContactsRemoteRepository {
   }
 
   Future<bool> postStory(File storyImage, String? caption) async {
+    if (!FeatureFlags.storiesEnabled) return false;
     String uploadUrl = '${dotenv.env['API_URL']}/users/stories';
     var uri = Uri.parse(uploadUrl);
     var request = http.MultipartRequest('POST', uri);
@@ -376,6 +380,7 @@ class ContactsRemoteRepository {
   }
 
   Future<bool> markStoryAsSeen(String storyId) async {
+    if (!FeatureFlags.storiesEnabled) return false;
     String uploadUrl = '${dotenv.env['API_URL']}/stories/$storyId/views';
     var uri = Uri.parse(uploadUrl);
     var request = http.MultipartRequest('POST', uri);
@@ -391,6 +396,7 @@ class ContactsRemoteRepository {
   }
 
   Future<bool> deleteStory(String storyId) async {
+    if (!FeatureFlags.storiesEnabled) return false;
     String uploadUrl = '${dotenv.env['API_URL']}/users/stories/$storyId';
     var uri = Uri.parse(uploadUrl);
     var request = http.MultipartRequest('DELETE', uri);

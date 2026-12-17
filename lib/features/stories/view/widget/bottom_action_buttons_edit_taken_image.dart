@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../user/view_model/user_view_model.dart';
+import 'package:telware_cross_platform/core/feature_flags.dart';
 import '../../view_model/contact_view_model.dart';
 class BottomActionButtonsEditTakenImage extends StatelessWidget {
   final VoidCallback cropImage;
@@ -44,6 +45,12 @@ class BottomActionButtonsEditTakenImage extends StatelessWidget {
         ElevatedButton.icon(
           key: const ValueKey('post_key'),
           onPressed: () async {
+            if (destination == 'story' && !FeatureFlags.storiesEnabled) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Stories are unavailable in this version.')),
+              );
+              return;
+            }
             FocusScope.of(context).unfocus();
             File combinedImageFile = await saveAndPostStory();
             String storyCaption = captionController.text;

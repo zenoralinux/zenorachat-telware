@@ -23,7 +23,7 @@ import 'features/chat/models/call_state.dart';
 
 Future<void> main() async {
   await init();
-  runApp(const ProviderScope(child: TelWare()));
+  runApp(const ProviderScope(child: ZenoraChat()));
 }
 
 Future<void> init() async {
@@ -70,14 +70,14 @@ Future<void> init() async {
   await dotenv.load(fileName: "lib/.env");
 }
 
-class TelWare extends ConsumerStatefulWidget {
-  const TelWare({super.key});
+class ZenoraChat extends ConsumerStatefulWidget {
+  const ZenoraChat({super.key});
 
   @override
-  ConsumerState<TelWare> createState() => _TelWareState();
+  ConsumerState<ZenoraChat> createState() => _ZenoraChatState();
 }
 
-class _TelWareState extends ConsumerState<TelWare> {
+class _ZenoraChatState extends ConsumerState<ZenoraChat> {
   late GoRouter router;
 
   @override
@@ -111,7 +111,7 @@ class _TelWareState extends ConsumerState<TelWare> {
 
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
-      title: 'TelWare',
+      title: 'Zenora chat',
       theme: appTheme,
       routerConfig: router,
     );

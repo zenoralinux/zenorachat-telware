@@ -1,11 +1,11 @@
 {
-    "name": "telware_cross_platform",
-    "short_name": "telware_cross_platform",
+    "name": "Zenora chat",
+    "short_name": "Zenora chat",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#061747",
+    "theme_color": "#0755E8",
+    "description": "Zenora chat — private messaging and communities.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

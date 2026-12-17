@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:telware_cross_platform/features/stories/models/contact_model.dart';
+import 'package:telware_cross_platform/core/feature_flags.dart';
 import '../models/story_model.dart';
 import '../repository/contacts_local_repository.dart';
 import '../repository/contacts_remote_repository.dart';
@@ -40,6 +41,10 @@ class ContactViewModel extends StateNotifier<ContactViewModelState> {
       : super(ContactViewModelState.initial());
 
   Future<void> fetchContacts() async {
+    if (!FeatureFlags.storiesEnabled) {
+      state = state.copyWith(contacts: const <ContactModel>[], isLoading: false);
+      return;
+    }
     try {
       List<ContactModel> usersFromBackEnd = await _contactsRemoteRepository.fetchContactsStoriesFromBackend();
       ContactModel? myUser = await _contactsRemoteRepository.fetchMyStoriesFromBackend();
@@ -53,6 +58,7 @@ class ContactViewModel extends StateNotifier<ContactViewModelState> {
   }
 
   Future<void> deleteExpired() async {
+    if (!FeatureFlags.storiesEnabled) return;
     try {
       final allContacts = state.contacts;
 
@@ -105,6 +111,7 @@ class ContactViewModel extends StateNotifier<ContactViewModelState> {
   }
 
   Future<void> markStoryAsSeen(String userId, String storyId) async {
+    if (!FeatureFlags.storiesEnabled) return;
     try {
       _contactsRemoteRepository.markStoryAsSeen(storyId);
       final user = await getContactById(userId);
@@ -137,6 +144,7 @@ class ContactViewModel extends StateNotifier<ContactViewModelState> {
 
   Future<void> saveStoryImage(
       String userId, String storyId, Uint8List imageData) async {
+    if (!FeatureFlags.storiesEnabled) return;
     try {
       await _contactsLocalRepository.saveStoryImageLocally(
           userId, storyId, imageData);
@@ -148,15 +156,18 @@ class ContactViewModel extends StateNotifier<ContactViewModelState> {
   }
 
   Future<bool> postStory(File storyImage, String storyCaption) async {
+    if (!FeatureFlags.storiesEnabled) return false;
     return _contactsRemoteRepository.postStory(storyImage, storyCaption);
   }
 
   Future<bool> deleteStory(String storyId) async {
+    if (!FeatureFlags.storiesEnabled) return false;
     return _contactsRemoteRepository.deleteStory(storyId);
   }
 
   Future<void> handleStoryImageAndSeenStatus(
       StoryModel story, ContactModel contact, Uint8List image) async {
+    if (!FeatureFlags.storiesEnabled) return;
     if (story.storyContent == null) {
       saveStoryImage(contact.userId, story.storyId, image);
     }
