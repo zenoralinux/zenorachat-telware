@@ -98,6 +98,7 @@ on:
       - feat/zenora-chat-branding-hide-stories-20261217
       - fix/zenora-splash-hidden-group-only-mention-reply-20261217
       - feat/zenora-native-message-forwarding-20261217
+      - fix/zenora-message-selection-gesture-20261217
   workflow_dispatch:
 
 permissions:
@@ -486,6 +487,20 @@ jobs:
           test -s android/app/src/main/res/values-night-v31/styles.xml
           test -s test/features/chat/utils/mention_reply_visibility_test.dart
           echo "Native launch branding suppression and group-only Mention & Reply visibility verified."
+
+      - name: Verify Telegram-style message selection
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'ChatMessageSelection.toggle' lib/features/chat/view/screens/chat_screen.dart
+          grep -Fq 'ChatMessageSelection.reconcile' lib/features/chat/view/screens/chat_screen.dart
+          grep -Fq 'ChatMessageSelection.contains' lib/features/chat/view/widget/chat_messages_list.dart
+          grep -Fq 'HitTestBehavior.opaque' lib/features/chat/view/widget/chat_messages_list.dart
+          grep -Fq 'IgnorePointer(' lib/features/chat/view/widget/chat_messages_list.dart
+          test -s lib/features/chat/utils/chat_message_selection.dart
+          test -s test/features/chat/bulk_actions/chat_message_selection_test.dart
+          grep -Fq 'chat_message_selection_test.dart' .github/workflows/flutter-test.yml
+          echo "Telegram-style multi-message selection, full-row hit targets and media pointer isolation verified."
 
       - name: Resolve Flutter dependencies
         run: flutter pub get

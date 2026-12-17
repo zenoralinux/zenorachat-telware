@@ -42,7 +42,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/magic_recording
 import 'package:telware_cross_platform/features/chat/view/widget/new_chat_screen_sticker.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
-import 'package:telware_cross_platform/features/chat/utils/message_identity.dart';
+import 'package:telware_cross_platform/features/chat/utils/chat_message_selection.dart';
 import 'package:telware_cross_platform/features/chat/utils/forward_message_navigation.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart'
@@ -1194,13 +1194,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         ? null
         : ref.read(chatsViewModelProvider.notifier).getChatById(roomId);
     if (chat == null) return List<MessageModel>.from(selectedMessages);
-    final selectedKeys = selectedMessages
-        .map(messageIdentityKey)
-        .where((key) => key.isNotEmpty)
-        .toSet();
-    return chat.messages
-        .where((message) => selectedKeys.contains(messageIdentityKey(message)))
-        .toList(growable: false);
+    return ChatMessageSelection.reconcile(selectedMessages, chat.messages);
   }
 
   @override
@@ -2742,14 +2736,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   void _onLongPress(MessageModel message) {
     setState(() {
       replyMessage = null;
-      final selectedIndex = selectedMessages.indexWhere(
-        (selected) => sameMessageIdentity(selected, message),
-      );
-      if (selectedIndex >= 0) {
-        selectedMessages.removeAt(selectedIndex);
-      } else {
-        selectedMessages.add(message);
-      }
+      selectedMessages =
+          ChatMessageSelection.toggle(selectedMessages, message);
     });
   }
 

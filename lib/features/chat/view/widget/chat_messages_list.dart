@@ -14,7 +14,7 @@ import 'package:telware_cross_platform/features/chat/providers/chat_provider.dar
 import 'package:telware_cross_platform/features/chat/view/widget/date_label_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/message_tile_widget.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
-import 'package:telware_cross_platform/features/chat/utils/message_identity.dart';
+import 'package:telware_cross_platform/features/chat/utils/chat_message_selection.dart';
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
 
 class ChatMessagesList extends ConsumerStatefulWidget {
@@ -78,11 +78,8 @@ class ChatMessagesList extends ConsumerStatefulWidget {
 
 class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
 
-  bool _isSelected(MessageModel message) {
-    return widget.selectedMessages.any(
-      (selected) => sameMessageIdentity(selected, message),
-    );
-  }
+  bool _isSelected(MessageModel message) =>
+      ChatMessageSelection.contains(widget.selectedMessages, message);
 
   @override
   Widget build(BuildContext context) {
@@ -222,46 +219,65 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
         }
 
         final selected = _isSelected(item);
-        return (item.parentMessage == null ||
-                widget.chat?.type != ChatType.channel ||
-                widget.alwaysShow == true ||
-                (widget.highlightedMessageId != null &&
-                    item.id == widget.highlightedMessageId))
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisAlignment: item.senderId == currentUserId
-                    ? widget.selectedMessages.isNotEmpty
-                        ? MainAxisAlignment.spaceBetween
-                        : MainAxisAlignment.end
-                    : MainAxisAlignment.start,
-                children: [
-                  if (widget.selectedMessages.isNotEmpty)
-                    Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 1),
-                      ),
-                      child: CircleAvatar(
-                        radius: 12,
-                        backgroundColor:
-                            selected ? Colors.green : Colors.transparent,
-                        child: selected
-                            ? const Icon(Icons.check,
-                                color: Colors.white, size: 16)
-                            : const SizedBox(),
-                      ),
-                    ),
-                  if (selected) const SizedBox(width: 10),
-                  if (isIncomingGroupMessage)
-                    MessageSenderAvatarWidget(
-                      key: ValueKey('sender-avatar-${item.senderId}'),
-                      userId: item.senderId,
-                      size: 34,
-                    ),
-                  displayTile,
-                ],
-              )
-            : const SizedBox();
+        final selectionMode = widget.selectedMessages.isNotEmpty;
+        final canDisplayMessage = item.parentMessage == null ||
+            widget.chat?.type != ChatType.channel ||
+            widget.alwaysShow == true ||
+            (widget.highlightedMessageId != null &&
+                item.id == widget.highlightedMessageId);
+        if (!canDisplayMessage) return const SizedBox();
+
+        final messageRow = Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisAlignment: item.senderId == currentUserId
+              ? selectionMode
+                  ? MainAxisAlignment.spaceBetween
+                  : MainAxisAlignment.end
+              : MainAxisAlignment.start,
+          children: [
+            if (selectionMode)
+              Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1),
+                ),
+                child: CircleAvatar(
+                  radius: 12,
+                  backgroundColor:
+                      selected ? Colors.green : Colors.transparent,
+                  child: selected
+                      ? const Icon(Icons.check, color: Colors.white, size: 16)
+                      : const SizedBox(),
+                ),
+              ),
+            if (selected) const SizedBox(width: 10),
+            if (isIncomingGroupMessage)
+              MessageSenderAvatarWidget(
+                key: ValueKey('sender-avatar-${item.senderId}'),
+                userId: item.senderId,
+                size: 34,
+              ),
+            displayTile,
+          ],
+        );
+
+        if (!selectionMode) return messageRow;
+
+        // During Action Mode the complete row owns pointer input. Ignoring the
+        // subtree prevents media players, links, reactions and nested buttons
+        // from receiving taps, while the opaque hit target also covers the
+        // empty space opposite an outgoing message.
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => widget.onLongPress(item),
+          child: SizedBox(
+            width: double.infinity,
+            child: IgnorePointer(
+              ignoring: true,
+              child: messageRow,
+            ),
+          ),
+        );
       },
     );
   }

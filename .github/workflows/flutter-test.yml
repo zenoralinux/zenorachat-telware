@@ -6,6 +6,7 @@ on:
       - develop
       - main
       - feat/zenora-chat-branding-hide-stories-20261217
+      - fix/zenora-message-selection-gesture-20261217
       - fix/zenora-telware-chat-list-preview-notification-contract-20261216
       - fix/zenora-telware-chat-list-media-preview-renderer-20261216
       - feat/zenora-chat-list-music-typing-group-alerts-20261216
@@ -114,6 +115,7 @@ jobs:
           flutter test test/features/chat/reactions/zenora_reaction_policy_test.dart
           flutter test test/features/chat/reactions/zenora_reaction_picker_sheet_test.dart
           flutter test test/features/chat/reactions/reaction_context_menu_layout_test.dart
+          flutter test test/features/chat/bulk_actions/chat_message_selection_test.dart
           flutter test test/features/chat/bulk_actions/chat_bulk_action_plan_test.dart
           flutter test test/features/chat/pins/pinned_chat_order_test.dart
           flutter test test/features/groups/zenora_reaction_settings_sheet_test.dart
@@ -161,6 +163,8 @@ jobs:
           lib/features/chat/view/screens/chat_screen.dart
           lib/features/chat/repository/chat_remote_repository.dart
           lib/features/chat/view_model/chatting_controller.dart
+          lib/features/chat/utils/chat_message_selection.dart
+          test/features/chat/bulk_actions/chat_message_selection_test.dart
           lib/features/chat/utils/chat_bulk_action_plan.dart
           test/features/chat/bulk_actions/chat_bulk_action_plan_test.dart
           lib/features/chat/utils/pinned_chat_order.dart
