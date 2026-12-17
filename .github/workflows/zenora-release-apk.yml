@@ -97,6 +97,7 @@ on:
       - fix/zenora-telware-archive-back-gesture-ownership-20261217
       - feat/zenora-chat-branding-hide-stories-20261217
       - fix/zenora-splash-hidden-group-only-mention-reply-20261217
+      - feat/zenora-native-message-forwarding-20261217
   workflow_dispatch:
 
 permissions:
@@ -640,10 +641,26 @@ jobs:
           grep -Fq 'zenora_reaction_settings_sheet_test.dart' .github/workflows/flutter-test.yml
           echo "Zenora Telegram-style reaction stages 1-5 verified."
 
+      - name: Verify native Zenora message forwarding
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'message_forward.php' lib/core/services/zenora_api_client.dart
+          grep -Fq 'messages_bulk_forward.php' lib/core/services/zenora_api_client.dart
+          grep -Fq 'forwardMessages' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'forwardedFromSourceRoomId' lib/core/models/message_model.dart
+          grep -Fq 'ForwardOrigin.fromMap' lib/features/chat/repository/chat_remote_repository.dart
+          grep -Fq 'openForwardDestination' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'forward_messages' lib/core/routes/routes.dart
+          grep -Fq 'Forwarded from' lib/features/chat/view/widget/message_tile_widget.dart
+          flutter test test/features/chat/forwarding/forward_origin_test.dart
+          echo "Native single/bulk forwarding, source identity and message-jump wiring verified."
+
       - name: Run chat UX and profile identity regression tests
         timeout-minutes: 10
         run: |
           flutter test test/features/chat/widgets/chat_tile_widget_test.dart
+          flutter test test/features/chat/forwarding/forward_origin_test.dart
           flutter test test/features/chat/widgets/chat_list_typing_indicator_test.dart
           flutter test test/features/chat/zenora_chat_list_preview_mapper_test.dart
           flutter test test/features/chat/widgets/chat_list_media_preview_test.dart
