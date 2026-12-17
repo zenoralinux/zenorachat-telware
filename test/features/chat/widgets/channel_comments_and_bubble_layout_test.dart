@@ -153,6 +153,10 @@ void main() {
         expect(tester.takeException(), isNull);
 
         final bubbleRect = tester.getRect(bubbleFinder);
+        final forwardHeaderRect = tester.getRect(
+          find.byKey(const ValueKey<String>('forward-header-4-1')),
+        );
+        expect(forwardHeaderRect.left, closeTo(bubbleRect.left + 12, 1));
         expect(bubbleRect.width, greaterThan(60));
         expect(bubbleRect.width, lessThanOrEqualTo(width * 0.75 + 0.5));
         expect(bubbleRect.contains(tester.getRect(timeFinder).center), isTrue);
@@ -163,5 +167,45 @@ void main() {
         );
       });
     }
+    testWidgets('places channel comments below the message metadata footer',
+        (tester) async {
+      const tileKey = ValueKey<String>('root-channel-post');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: MessageTileWidget(
+                key: tileKey,
+                messageModel: _channelPost(count: 3),
+                chatId: '40',
+                isSentByMe: false,
+                chat: _channel(),
+                onReply: (_) {},
+                onLongPress: (_) {},
+                onEdit: (_) {},
+                onPin: (_) {},
+                onPress: () {},
+                onDownloadTap: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final metadataRect = tester.getRect(
+        find.byKey(
+          ValueKey<String>(
+            'root-channel-post${MessageKeys.messageTimePostfix.value}',
+          ),
+        ),
+      );
+      final commentsRect = tester.getRect(
+        find.byKey(const ValueKey<String>('channel-comments-40-100')),
+      );
+      expect(find.text('3 comments'), findsOneWidget);
+      expect(commentsRect.top, greaterThan(metadataRect.bottom));
+      expect(tester.takeException(), isNull);
+    });
   });
 }

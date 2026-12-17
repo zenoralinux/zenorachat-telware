@@ -7,6 +7,7 @@ import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 
 class AnnouncementExtenstion extends StatelessWidget {
   const AnnouncementExtenstion({
@@ -160,8 +161,12 @@ class _CommentAvatarState extends State<_CommentAvatar> {
   Widget _fallbackAvatar() {
     final name = _displayName;
     final initial = name.isEmpty ? '?' : String.fromCharCode(name.runes.first);
+    final userId = (widget.participant['user_id'] ?? '').toString().trim();
+    final avatarColor = userId.isEmpty || userId == '0'
+        ? Palette.trinary
+        : ZenoraAvatarAccent.forUserId(userId);
     return ColoredBox(
-      color: Palette.trinary,
+      color: avatarColor,
       child: Center(
         child: Text(
           initial.toUpperCase(),

@@ -6,6 +6,8 @@ import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
+import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
@@ -163,6 +165,23 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
               )
             : item;
 
+        final senderId = tileMessage.senderId.trim();
+        final roomId = (widget.chat?.id ?? widget.chatId ?? '').trim();
+        final channelAccentIdentity =
+            roomId.isEmpty ? '' : 'channel:$roomId';
+        final hasUserIdentity = senderId.isNotEmpty && senderId != '0';
+        final senderNameColor = widget.type == ChatType.channel &&
+                channelAccentIdentity.isNotEmpty
+            ? ZenoraAvatarAccent.forIdentityKey(channelAccentIdentity)
+            : widget.type == ChatType.group && hasUserIdentity
+                ? ZenoraAvatarAccent.forUserId(senderId)
+                : Palette.primary;
+        final senderAvatarIdentity = widget.type == ChatType.channel
+            ? (channelAccentIdentity.isEmpty ? null : channelAccentIdentity)
+            : widget.type == ChatType.group && hasUserIdentity
+                ? senderId
+                : null;
+
         final messageTile = MessageTileWidget(
           key: ValueKey(
             '${MessageKeys.messagePrefix}${item.localId.isNotEmpty ? item.localId : (item.id ?? index.toString())}',
@@ -171,6 +190,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
           chatId: widget.chatId ?? '',
           isSentByMe: isOutgoingMessage,
           showInfo: widget.type != ChatType.private,
+          nameColor: senderNameColor,
           highlights: widget.messageMatches[index] ?? const [MapEntry(0, 0)],
           onDownloadTap: (String? filePath) {
             onMediaDownloaded(
@@ -300,10 +320,13 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                           child: Padding(
                             padding: const EdgeInsetsDirectional.only(end: 7),
                             child: MessageSenderAvatarWidget(
-                              key: ValueKey('sender-avatar-${item.senderId}'),
+                              key: ValueKey(
+                                'sender-avatar-${senderAvatarIdentity ?? senderId}',
+                              ),
                               userId: tileMessage.senderId,
                               senderDisplayName: tileMessage.searchSenderDisplayName,
                               avatarUrl: tileMessage.searchSenderAvatarUrl,
+                              avatarIdentity: senderAvatarIdentity,
                               size: 34,
                             ),
                           ),

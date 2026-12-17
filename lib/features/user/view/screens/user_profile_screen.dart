@@ -434,9 +434,13 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     }
     final resolvedName =
         channelName.trim().isEmpty ? 'Personal channel' : channelName.trim();
+    final channelRoomId = (_personalChannel?['id'] ?? '').toString().trim();
 
     return SettingsOptionWidget(
-      icon: avatarBytes == null ? Icons.campaign_outlined : null,
+      icon: null,
+      avatar: avatarBytes == null ? true : null,
+      avatarIdentity:
+          channelRoomId.isEmpty ? null : 'channel:$channelRoomId',
       imageMemory: avatarBytes,
       imageWidth: 48,
       imageHeight: 48,

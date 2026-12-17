@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 
 import 'package:telware_cross_platform/core/utils.dart';
 import '../../../user/view/widget/avatar_generator.dart';
@@ -18,6 +19,7 @@ class SettingsOptionWidget extends StatelessWidget {
   final double imageRadius;
   final String text;
   final String subtext;
+  final String? avatarIdentity;
   final String trailing;
   final IconData? trailingIcon;
   final VoidCallback? trailingIconAction;
@@ -48,6 +50,7 @@ class SettingsOptionWidget extends StatelessWidget {
     this.imageHeight = 45,
     this.imageRadius = 50,
     this.subtext = "",
+    this.avatarIdentity,
     this.fontSize = 14,
     this.fontWeight = FontWeight.normal,
     this.subtextFontSize,
@@ -111,7 +114,10 @@ class SettingsOptionWidget extends StatelessWidget {
                 padding: const EdgeInsets.only(right: 16),
                 child: AvatarGenerator(
                   name: text,
-                  backgroundColor: getRandomColor(text),
+                  backgroundColor:
+                      (avatarIdentity?.trim().isNotEmpty ?? false)
+                          ? ZenoraAvatarAccent.forIdentityKey(avatarIdentity!.trim())
+                          : getRandomColor(text),
                   size: imageWidth,
                 ),
               ),

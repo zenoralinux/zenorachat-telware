@@ -8,6 +8,7 @@ on:
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217
       - fix/zenora-comments-english-avatar-bubble-layout-20261217
+      - fix/zenora-telware-comment-forward-accent-diff-render-20261217
       - feat/zenora-chat-branding-hide-stories-20261217
       - fix/zenora-telware-chat-list-preview-notification-contract-20261216
       - fix/zenora-telware-chat-list-media-preview-renderer-20261216

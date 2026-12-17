@@ -316,13 +316,6 @@ class MessageTileWidget extends ConsumerWidget {
             )
           ],
         ),
-        (messageModel.parentMessage==null && chat?.type == ChatType.channel)?AnnouncementExtenstion(
-          isSentByMe: isSentByMe,
-          message: messageModel,
-          thread: thread,
-          chatId: chatId,
-          chatModel: chat,
-        ):SizedBox(),
       ],
     );
   }
@@ -789,21 +782,29 @@ class MessageTileWidget extends ConsumerWidget {
           child: Builder(
             builder: (bubbleContext) {
               bubbleAnchorContext = bubbleContext;
-              return Column(
+              final showChannelComments = showExtention &&
+                  chat?.type == ChatType.channel &&
+                  messageModel.parentMessage == null &&
+                  !isForwarded &&
+                  messageModel.channelCommentsGroupRoomId > 0 &&
+                  messageModel.channelCommentsRootMessageId > 0;
+              final bubbleColumn = Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+                // Only forwarded bubbles stretch internally so the header can
+                // align left and its footer can remain pinned to the right.
+                crossAxisAlignment: isForwarded
+                    ? CrossAxisAlignment.stretch
+                    : CrossAxisAlignment.end,
                 children: [
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    // Width is the largest natural child width: content,
-                    // forward header, or footer. Metadata therefore always
-                    // reserves its own space even for a one-character message.
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
                       if (isForwarded)
-                        Material(
-                          color: Colors.transparent,
-                          child: InkWell(
+                        Align(
+                          key: ValueKey<String>(
+                            'forward-header-$chatId-${messageModel.id ?? messageModel.localId}',
+                          ),
+                          alignment: Alignment.centerLeft,
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
                             borderRadius: BorderRadius.circular(10),
                             onTap: canOpenForwardSource
                                 ? () => unawaited(openForwardSourceMessage(
@@ -912,6 +913,7 @@ class MessageTileWidget extends ConsumerWidget {
                                 ],
                               ),
                             ),
+                            ),
                           ),
                         ),
                       _createMessageTile(
@@ -928,6 +930,21 @@ class MessageTileWidget extends ConsumerWidget {
                           messageModel.reactions.isNotEmpty &&
                           int.tryParse(messageModel.id ?? '') != null)
                         const SizedBox(height: 18),
+                      if (isForwarded)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Padding(
+                          padding: const EdgeInsets.only(top: 5),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (isPinned) ...[
+                                Transform.rotate(
+                                  angle: 45 * (3.141592653589793 / 180),
+                                  child: const Icon(Icons.push_pin_rounded, size: 12),
+                                ),
+                        )
+                      else
                       Padding(
                         padding: const EdgeInsets.only(top: 5),
                         child: Row(
@@ -993,10 +1010,25 @@ class MessageTileWidget extends ConsumerWidget {
                           ],
                         ),
                       ),
+                      if (showChannelComments)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: AnnouncementExtenstion(
+                            key: ValueKey<String>(
+                              'channel-comments-$chatId-${messageModel.id ?? messageModel.localId}',
+                            ),
+                            isSentByMe: isSentByMe,
+                            message: messageModel,
+                            thread: thread,
+                            chatId: chatId,
+                            chatModel: chat,
+                          ),
+                        ),
                     ],
-                  ),
-                ],
               );
+              return isForwarded
+                  ? IntrinsicWidth(child: bubbleColumn)
+                  : bubbleColumn;
             },
           ),
             ),

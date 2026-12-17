@@ -12,12 +12,14 @@ class MessageSenderAvatarWidget extends ConsumerStatefulWidget {
     required this.userId,
     this.senderDisplayName,
     this.avatarUrl,
+    this.avatarIdentity,
     this.size = 34,
   });
 
   final String userId;
   final String? senderDisplayName;
   final String? avatarUrl;
+  final String? avatarIdentity;
   final double size;
 
   @override
@@ -101,6 +103,7 @@ class _MessageSenderAvatarWidgetState
           imageHeight: widget.size,
           radius: widget.size / 2,
           fontSize: 12,
+          avatarIdentity: widget.avatarIdentity,
         );
       },
     );
