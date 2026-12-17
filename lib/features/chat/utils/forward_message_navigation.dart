@@ -20,12 +20,12 @@ Future<void> openForwardDestination({
   if (messages.any((message) => (int.tryParse(message.id ?? '') ?? 0) <= 0)) {
     _showForwardNotice(
       context,
-      'پیام انتخاب‌شده هنوز از سرور همگام نشده است.',
+      'The selected message has not synced with the server yet.',
     );
     return;
   }
   if (messages.isEmpty || messages.length > 50) {
-    _showForwardNotice(context, 'حداکثر ۵۰ پیام را می‌توان هم‌زمان فوروارد کرد.');
+    _showForwardNotice(context, 'Select between 1 and 50 messages to forward.');
     return;
   }
 
@@ -53,11 +53,11 @@ Future<void> openForwardDestination({
         int.tryParse((result['forwarded_count'] ?? '').toString()) ?? 0;
     _showForwardNotice(
       context,
-      count == 1 ? 'پیام فوروارد شد.' : '$count پیام فوروارد شدند.',
+      count == 1 ? 'Message forwarded.' : '$count messages forwarded.',
     );
   } catch (error) {
     if (!context.mounted) return;
-    _showForwardNotice(context, 'فوروارد ناموفق بود: $error');
+    _showForwardNotice(context, 'Could not forward messages: $error');
   }
 }
 
@@ -71,11 +71,11 @@ Future<void> openForwardSourceMessage({
   final sourceRoomId = message.forwardedFromSourceRoomId;
   final sourceMessageId = message.forwardedFromMessageId;
   if (sourceRoomId <= 0 || sourceMessageId <= 0) {
-    _showForwardNotice(context, 'اطلاعات پیام اصلی در دسترس نیست.');
+    _showForwardNotice(context, 'The original message is unavailable.');
     return;
   }
   if (message.forwardOrigin?.canOpen == false) {
-    _showForwardNotice(context, 'منبع این پیام دیگر قابل بازکردن نیست.');
+    _showForwardNotice(context, 'The source of this message can no longer be opened.');
     return;
   }
 
@@ -89,7 +89,7 @@ Future<void> openForwardSourceMessage({
         .getChatById(sourceRoomId.toString());
   }
   if (sourceChat == null) {
-    _showForwardNotice(context, 'گفتگوی مبدأ دیگر در دسترس نیست.');
+    _showForwardNotice(context, 'The original conversation is no longer available.');
     return;
   }
 
