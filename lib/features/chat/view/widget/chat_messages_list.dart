@@ -15,6 +15,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/date_label_widg
 import 'package:telware_cross_platform/features/chat/view/widget/message_tile_widget.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/chat/utils/message_selection_state.dart';
+import 'package:telware_cross_platform/features/chat/utils/message_direction.dart';
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
 
 class ChatMessagesList extends ConsumerStatefulWidget {
@@ -137,9 +138,12 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
         final currentUserId = ref.read(userProvider)?.id ?? '';
         final isSystemMessage = item.isAnnouncement ||
             item.messageType == MessageType.announcement;
-        final isOutgoingMessage = !item.isChannelGroupMirror &&
-            currentUserId.isNotEmpty &&
-            item.senderId == currentUserId;
+        final isOutgoingMessage = isZenoraMessageOutgoing(
+          roomType: widget.type,
+          senderId: item.senderId,
+          currentUserId: currentUserId,
+          isChannelGroupMirror: item.isChannelGroupMirror,
+        );
         final isIncomingGroupMessage = widget.type == ChatType.group &&
             !isSystemMessage &&
             currentUserId.isNotEmpty &&

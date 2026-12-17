@@ -632,6 +632,33 @@ class ZenoraApiClient {
 
   /// Fetches a bounded full-message page, including media metadata.
   /// The API accepts cursor for older pages and after_id for live updates.
+  Future<Map<String, dynamic>> fetchChannelPostComments({
+    required int channelRoomId,
+    required int channelMessageId,
+    int limit = 1,
+    int beforeId = 0,
+  }) async {
+    if (channelRoomId <= 0 || channelMessageId <= 0 || beforeId < 0) {
+      throw const ZenoraApiException('Invalid channel discussion request.', 422);
+    }
+    final response = await dio.get(
+      'channel_post_comments.php',
+      queryParameters: <String, dynamic>{
+        'channel_room_id': channelRoomId,
+        'channel_message_id': channelMessageId,
+        'limit': limit.clamp(1, 50).toInt(),
+        if (beforeId > 0) 'before_id': beforeId,
+      },
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true || payload['thread'] is! Map || payload['summary'] is! Map) {
+      final error = (payload['error'] ?? 'CHANNEL_POST_COMMENTS_FETCH_FAILED').toString();
+      throw ZenoraApiException(error, response.statusCode ?? 502);
+    }
+    return payload;
+  }
+
   Future<Map<String, dynamic>> fetchMessages({
     required int roomId,
     int limit = 80,
@@ -643,6 +670,7 @@ class ZenoraApiClient {
     int? syncAfterSeconds,
     int? fromMessageId,
     int? toMessageId,
+    int? threadRootId,
   }) async {
     if (roomId <= 0) {
       throw const ZenoraApiException('Invalid conversation identifier.', 422);
@@ -654,6 +682,9 @@ class ZenoraApiClient {
     ].where((value) => value != null).length;
     if (cursorCount > 1 || (aroundMessageId != null && aroundMessageId <= 0)) {
       throw const ZenoraApiException('History cursors cannot be combined.', 422);
+    }
+    if (threadRootId != null && threadRootId <= 0) {
+      throw const ZenoraApiException('Invalid discussion thread root.', 422);
     }
     if (syncAfterSeconds != null && syncAfterSeconds < 0) {
       throw const ZenoraApiException('Invalid message sync watermark.', 422);
@@ -677,6 +708,7 @@ class ZenoraApiClient {
         if (syncAfterSeconds != null) 'sync_after': syncAfterSeconds,
         if (fromMessageId != null) 'from_id': fromMessageId,
         if (toMessageId != null) 'to_id': toMessageId,
+        if (threadRootId != null) 'thread_root_id': threadRootId,
       },
     );
     final payload = _asStringMap(response.data);
@@ -848,9 +880,14 @@ class ZenoraApiClient {
     required String clientMessageId,
     String caption = '',
     int replyToId = 0,
+    int channelThreadChannelRoomId = 0,
+    int channelThreadChannelMessageId = 0,
     CancelToken? cancelToken,
     void Function(int sentBytes, int totalBytes)? onUploadProgress,
   }) async {
+    if ((channelThreadChannelRoomId > 0) != (channelThreadChannelMessageId > 0)) {
+      throw const ZenoraApiException('Incomplete channel discussion context.', 422);
+    }
     if (roomId <= 0 || filePath.trim().isEmpty) {
       throw const ZenoraApiException('A conversation and photo file are required.', 422);
     }
@@ -893,6 +930,8 @@ class ZenoraApiClient {
           'client_message_id': clientMessageId.trim(),
           'upload_id': uploaded['upload_id'],
           'media_kind': 'photo',
+          if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
+          if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
         }),
         options: _zenoraCsrfFormOptions(csrf),
         cancelToken: cancelToken,
@@ -933,9 +972,14 @@ class ZenoraApiClient {
     String caption = '',
     int durationSeconds = 0,
     int replyToId = 0,
+    int channelThreadChannelRoomId = 0,
+    int channelThreadChannelMessageId = 0,
     CancelToken? cancelToken,
     void Function(int sentBytes, int totalBytes)? onUploadProgress,
   }) async {
+    if ((channelThreadChannelRoomId > 0) != (channelThreadChannelMessageId > 0)) {
+      throw const ZenoraApiException('Incomplete channel discussion context.', 422);
+    }
     if (roomId <= 0 || filePath.trim().isEmpty) {
       throw const ZenoraApiException('A conversation and video file are required.', 422);
     }
@@ -975,6 +1019,8 @@ class ZenoraApiClient {
           'upload_id': uploaded['upload_id'],
           'media_kind': 'video',
           'media_duration': durationSeconds.clamp(0, 86400),
+          if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
+          if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
         }),
         options: _zenoraCsrfFormOptions(csrf),
         cancelToken: cancelToken,
@@ -1162,6 +1208,8 @@ class ZenoraApiClient {
     String caption = '',
     int durationSeconds = 0,
     int replyToId = 0,
+    int channelThreadChannelRoomId = 0,
+    int channelThreadChannelMessageId = 0,
     String? thumbnailPath,
     CancelToken? cancelToken,
     void Function(int sentBytes, int totalBytes)? onUploadProgress,
@@ -1318,6 +1366,8 @@ class ZenoraApiClient {
         'media_kind': 'video_note',
         'media_duration': durationSeconds.clamp(0, 86400),
         'reply_to_id': replyToId,
+        if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
+        if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
       };
       final thumbnail = (thumbnailPath ?? '').trim();
       if (thumbnail.isNotEmpty) {
@@ -1385,9 +1435,14 @@ class ZenoraApiClient {
     String caption = '',
     int durationSeconds = 0,
     int replyToId = 0,
+    int channelThreadChannelRoomId = 0,
+    int channelThreadChannelMessageId = 0,
     CancelToken? cancelToken,
     void Function(int sentBytes, int totalBytes)? onUploadProgress,
   }) async {
+    if ((channelThreadChannelRoomId > 0) != (channelThreadChannelMessageId > 0)) {
+      throw const ZenoraApiException('Incomplete channel discussion context.', 422);
+    }
     if (roomId <= 0 || filePath.trim().isEmpty) {
       throw const ZenoraApiException('A conversation and voice recording are required.', 422);
     }
@@ -1547,6 +1602,8 @@ class ZenoraApiClient {
         'voice_message': '1',
         'media_duration': durationSeconds.clamp(0, 86400),
         'reply_to_id': replyToId,
+        if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
+        if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
       };
 
       final sendResponse = await dio.post(
@@ -1762,7 +1819,12 @@ class ZenoraApiClient {
     required String text,
     required String clientMessageId,
     int replyToId = 0,
+    int channelThreadChannelRoomId = 0,
+    int channelThreadChannelMessageId = 0,
   }) async {
+    if ((channelThreadChannelRoomId > 0) != (channelThreadChannelMessageId > 0)) {
+      throw const ZenoraApiException('Incomplete channel discussion context.', 422);
+    }
     if (roomId <= 0 || text.trim().isEmpty) {
       throw const ZenoraApiException('A conversation and non-empty message are required.', 422);
     }
@@ -1778,6 +1840,8 @@ class ZenoraApiClient {
         'body': text,
         'client_message_id': clientMessageId,
         'reply_to_id': replyToId,
+        if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
+        if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
       }),
       options: Options(
         headers: {'X-CSRF-Token': csrf},

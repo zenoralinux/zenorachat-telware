@@ -767,6 +767,7 @@ class ChatRemoteRepository {
     int? syncAfterSeconds,
     int? fromMessageId,
     int? toMessageId,
+    int? threadRootId,
     required String encryptionKey,
     required String initializationVector,
     required ChatType chatType,
@@ -780,6 +781,9 @@ class ChatRemoteRepository {
       final beforeMessageId = pageMsgId.trim().isEmpty ? null : int.tryParse(pageMsgId);
       if (pageMsgId.trim().isNotEmpty && (beforeMessageId == null || beforeMessageId <= 0)) {
         throw const ZenoraApiException('Invalid older-history cursor.', 422);
+      }
+      if (threadRootId != null && threadRootId <= 0) {
+        throw const ZenoraApiException('Invalid discussion thread root.', 422);
       }
       if (afterMessageId != null && afterMessageId < 0) {
         throw const ZenoraApiException('Invalid newer-history cursor.', 422);
@@ -805,6 +809,7 @@ class ChatRemoteRepository {
         syncAfterSeconds: syncAfterSeconds,
         fromMessageId: fromMessageId,
         toMessageId: toMessageId,
+        threadRootId: threadRootId,
       );
       final rows = payload['messages'] as List<dynamic>;
       final senderUsers = <String, UserModel>{};
@@ -1088,6 +1093,13 @@ class ChatRemoteRepository {
           editVersion: _asInt(row['edit_version']) > 0
               ? _asInt(row['edit_version'])
               : 1,
+          channelCommentsCount: _asInt(row['channel_comments_count']),
+          channelCommentsGroupRoomId: _asInt(row['channel_comments_group_room_id']),
+          channelCommentsRootMessageId: _asInt(row['channel_comments_root_message_id']),
+          channelCommentParticipants: _asList(row['channel_comment_participants'])
+              .map((item) => _asMap(item))
+              .where((item) => item.isNotEmpty)
+              .toList(growable: false),
         ));
       }
 

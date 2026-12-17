@@ -320,6 +320,11 @@ class MessageModel {
 
   /// Forward-origin label and total media count are transient chat-list metadata.
   /// They deliberately stay outside the persisted Hive schema and message JSON.
+  final int channelCommentsCount;
+  final int channelCommentsGroupRoomId;
+  final int channelCommentsRootMessageId;
+  final List<Map<String, dynamic>> channelCommentParticipants;
+
   final String? forwardedFromName;
   final int mediaAttachmentCount;
 
@@ -365,6 +370,10 @@ class MessageModel {
     this.searchSenderRoomId,
     this.isChannelGroupMirror = false,
     this.isPreviewOnly = false,
+    this.channelCommentsCount = 0,
+    this.channelCommentsGroupRoomId = 0,
+    this.channelCommentsRootMessageId = 0,
+    this.channelCommentParticipants = const <Map<String, dynamic>>[],
     this.forwardedFromName,
     this.mediaAttachmentCount = 0,
     this.forwardedFromMessageId = 0,
@@ -425,6 +434,10 @@ class MessageModel {
         other.searchSenderRoomId == searchSenderRoomId &&
         other.isChannelGroupMirror == isChannelGroupMirror &&
         other.isPreviewOnly == isPreviewOnly &&
+        other.channelCommentsCount == channelCommentsCount &&
+        other.channelCommentsGroupRoomId == channelCommentsGroupRoomId &&
+        other.channelCommentsRootMessageId == channelCommentsRootMessageId &&
+        const DeepCollectionEquality().equals(other.channelCommentParticipants, channelCommentParticipants) &&
         other.forwardedFromName == forwardedFromName &&
         other.mediaAttachmentCount == mediaAttachmentCount &&
         other.forwardedFromMessageId == forwardedFromMessageId &&
@@ -470,6 +483,10 @@ class MessageModel {
         searchSenderRoomId.hashCode ^
         isChannelGroupMirror.hashCode ^
         isPreviewOnly.hashCode ^
+        channelCommentsCount.hashCode ^
+        channelCommentsGroupRoomId.hashCode ^
+        channelCommentsRootMessageId.hashCode ^
+        const DeepCollectionEquality().hash(channelCommentParticipants) ^
         forwardedFromName.hashCode ^
         mediaAttachmentCount.hashCode ^
         forwardedFromMessageId.hashCode ^
@@ -537,6 +554,10 @@ class MessageModel {
     String? searchSenderRoomId,
     bool? isChannelGroupMirror,
     bool? isPreviewOnly,
+    int? channelCommentsCount,
+    int? channelCommentsGroupRoomId,
+    int? channelCommentsRootMessageId,
+    List<Map<String, dynamic>>? channelCommentParticipants,
     String? forwardedFromName,
     int? mediaAttachmentCount,
     int? forwardedFromMessageId,
@@ -589,6 +610,10 @@ class MessageModel {
       searchSenderRoomId: searchSenderRoomId ?? this.searchSenderRoomId,
       isChannelGroupMirror: isChannelGroupMirror ?? this.isChannelGroupMirror,
       isPreviewOnly: isPreviewOnly ?? this.isPreviewOnly,
+      channelCommentsCount: channelCommentsCount ?? this.channelCommentsCount,
+      channelCommentsGroupRoomId: channelCommentsGroupRoomId ?? this.channelCommentsGroupRoomId,
+      channelCommentsRootMessageId: channelCommentsRootMessageId ?? this.channelCommentsRootMessageId,
+      channelCommentParticipants: channelCommentParticipants ?? this.channelCommentParticipants,
       forwardedFromName: forwardedFromName ?? this.forwardedFromName,
       mediaAttachmentCount: mediaAttachmentCount ?? this.mediaAttachmentCount,
       forwardedFromMessageId:
