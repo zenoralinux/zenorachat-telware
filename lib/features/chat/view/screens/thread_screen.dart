@@ -34,6 +34,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/magic_recording
 import 'package:telware_cross_platform/features/chat/view/widget/new_chat_screen_sticker.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
+import 'package:telware_cross_platform/features/chat/utils/message_selection_state.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart'
     as utils;
@@ -70,7 +71,9 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
   late String _chosenAnimation;
   MessageModel? replyMessage;
   MessageModel? editMessage;
-  List<MessageModel> selectedMessages = [];
+  final MessageSelectionState _messageSelection = MessageSelectionState(maxSelection: 50);
+
+  List<MessageModel> get selectedMessages => _currentSelectedMessages();
   List<MessageModel> pinnedMessages = [];
   int indexInPinnedMessage = 0;
 
@@ -527,11 +530,11 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
       });
     }
     return PopScope<void>(
-      canPop: selectedMessages.isEmpty && !isShowAsList && !isSearching,
+      canPop: !_messageSelection.isActive && !isShowAsList && !isSearching,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        if (selectedMessages.isNotEmpty) {
-          setState(() => selectedMessages = []);
+        if (_messageSelection.isActive) {
+          _clearMessageSelection();
         } else if (isShowAsList) {
           setState(() => isShowAsList = false);
         } else if (isSearching) {
@@ -546,7 +549,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           SystemChannels.textInput.invokeMethod('TextInput.hide');
         },
         child: Scaffold(
-          appBar: selectedMessages.isEmpty
+          appBar: !_messageSelection.isActive
               ? AppBar(
                   leading: IconButton(
                     icon: const Icon(Icons.arrow_back),
@@ -609,7 +612,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                   leading: GestureDetector(
                     onTap: () {
                       setState(() {
-                        selectedMessages = [];
+                        _messageSelection.clear();
                       });
                     },
                     child: const Icon(Icons.close),
@@ -691,7 +694,8 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                       messages: widget.thread,
                                       scrollController: _scrollController,
                                       chatContent: chatContent,
-                                      selectedMessages: selectedMessages,
+                                      selectedMessageKeys: _messageSelection.keys,
+                                      selectionRoomId: chatModel.id ?? widget.chatId,
                                       type: type,
                                       messageMatches: _messageMatches,
                                       replyMessage: replyMessage,
@@ -731,7 +735,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                               });
                             },
                           ),
-                        if (selectedMessages.isNotEmpty)
+                        if (_messageSelection.isActive)
                           Container(
                             color: Palette.secondary,
                             child: Padding(
@@ -745,7 +749,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                     onTap: () {
                                       setState(() {
                                         replyMessage = selectedMessages[0];
-                                        selectedMessages = [];
+                                        _messageSelection.clear();
                                       });
                                     },
                                     child: Row(
@@ -1094,13 +1098,41 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     }
   }
 
+  List<MessageModel> _currentSelectedMessages() {
+    final roomId = chatModel.id ?? widget.chatId;
+    if (roomId.isEmpty || !_messageSelection.isActive) {
+      return const <MessageModel>[];
+    }
+    final keys = _messageSelection.keys;
+    return widget.thread
+        .where((message) => keys.contains(messageSelectionKey(roomId, message)))
+        .toList(growable: false);
+  }
+
+  void _clearMessageSelection() {
+    if (!_messageSelection.isActive) return;
+    setState(_messageSelection.clear);
+  }
+
   void _onLongPress(MessageModel message) {
+    final roomId = chatModel.id ?? widget.chatId;
+    final key = messageSelectionKey(roomId, message);
+    if (key.isEmpty) return;
+    var limitReached = false;
     setState(() {
-      replyMessage = null;
-      selectedMessages.contains(message)
-          ? selectedMessages.remove(message)
-          : selectedMessages.add(message);
+      final wasSelected = _messageSelection.contains(key);
+      final changed = _messageSelection.toggle(key);
+      limitReached = !changed && !wasSelected;
+      if (!limitReached && _messageSelection.isActive) {
+        replyMessage = null;
+        editMessage = null;
+      }
     });
+    if (limitReached && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('You can select up to 50 messages.')));
+    }
   }
 
   void _onReply(MessageModel message) {
