@@ -1713,6 +1713,49 @@ class ZenoraApiClient {
     return payload;
   }
 
+  /// Deletes one or more existing Zenora messages using the authenticated PHP session.
+  /// The server is authoritative for membership, ownership and delete permissions.
+  Future<Map<String, dynamic>> deleteMessages({
+    required int roomId,
+    required List<int> messageIds,
+    required String deleteScope,
+  }) async {
+    final ids = messageIds.toSet().toList(growable: false);
+    if (roomId <= 0 || ids.isEmpty || ids.length > 50 ||
+        ids.any((id) => id <= 0) ||
+        !const <String>{'me', 'both'}.contains(deleteScope)) {
+      throw const ZenoraApiException('INVALID_MESSAGE_DELETE_REQUEST', 422);
+    }
+    final csrf = await getCsrfToken();
+    final isBulk = ids.length > 1;
+    final response = await dio.post(
+      isBulk ? 'messages_bulk_delete.php' : 'message_delete.php',
+      data: FormData.fromMap(<String, dynamic>{
+        if (isBulk) 'room_id': roomId else 'room_id': roomId,
+        if (isBulk) 'message_ids': jsonEncode(ids) else 'id': ids.single,
+        'delete_scope': deleteScope,
+      }),
+      options: Options(
+        headers: {'X-CSRF-Token': csrf},
+        contentType: Headers.multipartFormDataContentType,
+      ),
+    );
+    final payload = _asStringMap(response.data);
+    final rawDeletedIds = payload['deleted_message_ids'];
+    final deletedIds = rawDeletedIds is List
+        ? rawDeletedIds.map((value) => int.tryParse(value.toString()) ?? 0)
+            .where((id) => id > 0).toSet()
+        : <int>{};
+    if (payload['ok'] != true || deletedIds.length != ids.length ||
+        !deletedIds.containsAll(ids) || payload['delete_scope'] != deleteScope) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'MESSAGE_DELETE_NOT_CONFIRMED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
   /// Sends text using the same PHP cookie session and CSRF contract as login.
   Future<Map<String, dynamic>> sendTextMessage({
     required int roomId,
