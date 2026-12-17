@@ -75,6 +75,7 @@ on:
       - fix/zenora-telware-quick-reaction-capsule-dynamic-width-20261214
       - fix/zenora-message-selection-delete-bulk-20261217
       - fix/zenora-message-selection-state-telegram-parity-20261217
+      - fix/zenora-message-delete-dialog-telegram-design-20261217
       - fix/zenora-telware-profile-personal-channel-info-20261215
       - fix/zenora-profile-personal-channel-display-20261215
       - fix/zenora-global-search-instant-sender-preview-20261215
@@ -668,6 +669,12 @@ jobs:
           grep -Fq 'Future<Map<String, dynamic>> deleteMessages' lib/features/chat/view_model/chatting_controller.dart
           grep -Fq 'showZenoraMessageDeleteDialog' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'Also delete for' lib/features/chat/view/widget/zenora_message_delete_dialog.dart
+          grep -Fq 'surfaceTintColor: Colors.transparent' lib/features/chat/view/widget/zenora_message_delete_dialog.dart
+          grep -Fq "deleteForBoth ? 'both' : 'me'" lib/features/chat/view/widget/zenora_message_delete_dialog.dart
+          if grep -Fq 'showDeleteMessageAlert' lib/features/chat/view/widget/message_tile_widget.dart; then
+            echo "Message deletion must not fall back to the legacy unscoped socket dialog." >&2
+            exit 1
+          fi
           grep -Fq "tooltip: 'Delete'" lib/features/chat/view/screens/chat_screen.dart
           grep -Fq 'AbsorbPointer' lib/features/chat/view/widget/chat_messages_list.dart
           grep -Fq 'HitTestBehavior.opaque' lib/features/chat/view/widget/chat_messages_list.dart
@@ -682,6 +689,7 @@ jobs:
           fi
           flutter test test/features/chat/selection/message_selection_state_test.dart
           flutter test test/features/chat/selection/chat_messages_list_selection_test.dart
+          flutter test test/features/chat/selection/zenora_message_delete_dialog_test.dart
           echo "Stable selection state, row tap/deselect behavior and bulk deletion wiring verified."
 
       - name: Run chat UX and profile identity regression tests

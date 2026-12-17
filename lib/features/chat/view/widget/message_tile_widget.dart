@@ -20,7 +20,6 @@ import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_music_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_voice_message_widget.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/delete_popup_menu.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/document_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/image_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_photo_message_widget.dart';
@@ -685,33 +684,46 @@ class MessageTileWidget extends ConsumerWidget {
                     onDelete: () {
                       overlayEntry.remove();
                       unawaited(() async {
-                        final serverId = int.tryParse(messageModel.id ?? '') ?? 0;
-                        if (serverId <= 0) {
-                          showDeleteMessageAlert(
-                            context: context,
-                            msgId: messageModel.localId,
-                            chatId: chatId,
-                            isUsingMsgLocalId: true,
-                          );
-                          return;
-                        }
                         final scope = await showZenoraMessageDeleteDialog(
                           context: context,
                           messageCount: 1,
-                          isPrivateChat: chat?.type == ChatType.private && chat?.isSavedMessages != true,
+                          isPrivateChat: chat?.type == ChatType.private &&
+                              chat?.isSavedMessages != true,
                           counterpartName: chat?.title ?? 'this person',
                         );
                         if (scope == null || !context.mounted) return;
+
+                        final serverId =
+                            int.tryParse(messageModel.id ?? '') ?? 0;
+                        if (serverId <= 0) {
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'This message is still syncing. Wait until it is sent before deleting.',
+                                ),
+                              ),
+                            );
+                          return;
+                        }
+
                         try {
-                          await ref.read(chattingControllerProvider).deleteMessages(
-                            roomId: chatId,
-                            messages: <MessageModel>[messageModel],
-                            deleteScope: scope,
-                          );
+                          await ref
+                              .read(chattingControllerProvider)
+                              .deleteMessages(
+                                roomId: chatId,
+                                messages: <MessageModel>[messageModel],
+                                deleteScope: scope,
+                              );
                         } catch (error) {
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Could not delete message. Please try again.')),
+                              const SnackBar(
+                                content: Text(
+                                  'Could not delete message. Please try again.',
+                                ),
+                              ),
                             );
                           }
                         }
