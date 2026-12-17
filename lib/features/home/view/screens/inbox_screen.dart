@@ -1015,6 +1015,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               !FeatureFlags.storiesEnabled ||
                       kIsWeb ||
                       selectionMode ||
+                      _isForwardDestinationMode ||
                       widget.archivedOnly
                   ? const SizedBox.shrink()
                   : FloatingActionButton(
@@ -1222,6 +1223,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   selectedChatIds: _selectedChatIds,
                   isSelectionMode: selectionMode || _isForwardDestinationMode,
                   isForwardDestinationMode: _isForwardDestinationMode,
+                  excludedChatId: widget.excludedChatId,
                   isSavingPinnedChatOrder: _bulkActionInProgress,
                   pinnedChatOrderOverride: _pinnedChatOrderOverride,
                   onPinnedChatReorder: _handlePinnedChatsReordered,
