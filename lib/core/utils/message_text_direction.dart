@@ -11,6 +11,14 @@ TextDirection resolveMessageTextDirection(
   TextDirection fallbackDirection,
 ) {
   if (Bidi.startsWithRtl(text)) return TextDirection.rtl;
-  if (Bidi.startsWithLtr(text)) return TextDirection.ltr;
+
+  // intl's LTR classifier also accepts some neutral-only strings (for
+  // example digits and emoji). Require a Unicode letter before selecting LTR,
+  // so neutral-only content keeps the ambient Directionality.
+  final hasUnicodeLetter =
+      RegExp(r'\p{L}', unicode: true).hasMatch(text);
+  if (hasUnicodeLetter && Bidi.startsWithLtr(text)) {
+    return TextDirection.ltr;
+  }
   return fallbackDirection;
 }
