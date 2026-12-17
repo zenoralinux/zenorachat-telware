@@ -13,13 +13,11 @@ class ChatArchiveSwipeAction extends StatefulWidget {
     required this.isArchived,
     required this.onAction,
     this.enabled = true,
-    this.reserveBackEdge = false,
   });
 
   final Widget child;
   final bool isArchived;
   final bool enabled;
-  final bool reserveBackEdge;
   final Future<void> Function() onAction;
 
   @override
@@ -34,20 +32,14 @@ class _ChatArchiveSwipeActionState extends State<ChatArchiveSwipeAction> {
   bool _committing = false;
   double _availableWidth = 0;
 
-  bool _acceptSwipePointer(PointerDownEvent event) {
-    if (!widget.enabled || _committing) return false;
-    if (!widget.reserveBackEdge) return true;
+  bool _canStartSwipe(PointerDownEvent event) =>
+      widget.enabled && !_committing;
 
-    // Keep the edge reserved for TelegramSwipePage's interactive back
-    // recognizer only in Archived Chats. Normal inbox archive gestures remain
-    // unchanged. The page uses a 28px edge; leave a small safety margin.
-    const backEdgeWidth = 32.0;
-    final viewportWidth = MediaQuery.sizeOf(context).width;
-    final isRtl = Directionality.of(context) == TextDirection.rtl;
-    return isRtl
-        ? event.position.dx < viewportWidth - backEdgeWidth
-        : event.position.dx > backEdgeWidth;
-  }
+  bool get _isRtl => Directionality.of(context) == TextDirection.rtl;
+
+  // Keep the action offset logical (negative means "revealed") and mirror
+  // only the physical translation. This makes Restore/Archive direction-aware.
+  double get _physicalOffset => _offset * (_isRtl ? -1 : 1);
 
   void _cancelDrag() {
     if (mounted && !_committing) {
@@ -57,14 +49,17 @@ class _ChatArchiveSwipeActionState extends State<ChatArchiveSwipeAction> {
 
   void _updateDrag(DragUpdateDetails details) {
     if (!widget.enabled || _committing) return;
+    final logicalDelta = details.delta.dx * (_isRtl ? -1 : 1);
     setState(() {
-      _offset = (_offset + details.delta.dx).clamp(-_actionWidth, 0).toDouble();
+      _offset =
+          (_offset + logicalDelta).clamp(-_actionWidth, 0).toDouble();
     });
   }
 
   void _finishDrag(DragEndDetails details) {
     if (!widget.enabled || _committing) return;
-    final velocity = details.primaryVelocity ?? 0;
+    final velocity =
+        (details.primaryVelocity ?? 0) * (_isRtl ? -1 : 1);
     final shouldCommit = widget.isArchived
         ? _offset <= -_actionWidth * .72 ||
             (_offset <= -_actionWidth * .55 && velocity < -1100)
@@ -107,6 +102,7 @@ class _ChatArchiveSwipeActionState extends State<ChatArchiveSwipeAction> {
 
   @override
   Widget build(BuildContext context) {
+    final isRtl = _isRtl;
     final label = widget.isArchived ? 'Restore' : 'Archive';
     final icon = widget.isArchived
         ? Icons.unarchive_outlined
@@ -126,7 +122,8 @@ class _ChatArchiveSwipeActionState extends State<ChatArchiveSwipeAction> {
               children: [
                 Positioned.fill(
                   child: Align(
-                    alignment: Alignment.centerRight,
+                    alignment:
+                        isRtl ? Alignment.centerLeft : Alignment.centerRight,
                     child: SizedBox(
                       width: _actionWidth,
                       child: Material(
@@ -157,7 +154,8 @@ class _ChatArchiveSwipeActionState extends State<ChatArchiveSwipeAction> {
                   duration: _snapDuration,
                   curve: Curves.easeOutCubic,
                   width: double.infinity,
-                  transform: Matrix4.translationValues(_offset, 0, 0),
+                  transform:
+                      Matrix4.translationValues(_physicalOffset, 0, 0),
                   child: RawGestureDetector(
                     behavior: HitTestBehavior.opaque,
                     gestures: <Type, GestureRecognizerFactory>{
@@ -165,7 +163,8 @@ class _ChatArchiveSwipeActionState extends State<ChatArchiveSwipeAction> {
                           GestureRecognizerFactoryWithHandlers<
                               _ArchiveRowHorizontalDragGestureRecognizer>(
                         () => _ArchiveRowHorizontalDragGestureRecognizer(
-                          shouldAcceptPointer: _acceptSwipePointer,
+                          shouldAcceptPointer: _canStartSwipe,
+                          isRtl: isRtl,
                         ),
                         (recognizer) {
                           recognizer
@@ -190,20 +189,51 @@ class _ChatArchiveSwipeActionState extends State<ChatArchiveSwipeAction> {
   }
 }
 
-/// A row swipe recognizer that can decline the pointer before entering the
-/// gesture arena, leaving the leading edge free for route-level back navigation.
+/// The row owns only the swipe that reveals its Archive/Restore action.
+///
+/// A backward drag is rejected as soon as its horizontal intent is clear, so
+/// the route-level back recognizer can win from anywhere on the row. This is
+/// direction-aware: Restore is leftward in LTR and rightward in RTL.
 class _ArchiveRowHorizontalDragGestureRecognizer
     extends HorizontalDragGestureRecognizer {
   _ArchiveRowHorizontalDragGestureRecognizer({
     required this.shouldAcceptPointer,
+    required this.isRtl,
   });
 
   final bool Function(PointerDownEvent event) shouldAcceptPointer;
+  final bool isRtl;
+  final Map<int, Offset> _pointerDownPositions = <int, Offset>{};
 
   @override
   void addAllowedPointer(PointerDownEvent event) {
     if (!shouldAcceptPointer(event)) return;
+    _pointerDownPositions[event.pointer] = event.position;
     super.addAllowedPointer(event);
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerMoveEvent) {
+      final start = _pointerDownPositions[event.pointer];
+      if (start != null) {
+        final delta = event.position - start;
+        const horizontalTouchSlop = 18.0;
+        final isHorizontal =
+            delta.dx.abs() >= horizontalTouchSlop &&
+            delta.dx.abs() > delta.dy.abs();
+        final isBackDirection = isRtl ? delta.dx < 0 : delta.dx > 0;
+        if (isHorizontal && isBackDirection) {
+          _pointerDownPositions.remove(event.pointer);
+          resolvePointer(event.pointer, GestureDisposition.rejected);
+          return;
+        }
+      }
+    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _pointerDownPositions.remove(event.pointer);
+    }
+
+    super.handleEvent(event);
   }
 }
 

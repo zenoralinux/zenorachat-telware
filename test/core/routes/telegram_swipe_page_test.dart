@@ -8,6 +8,7 @@ Future<GoRouter> _pumpNavigator(
   WidgetTester tester, {
   TelegramSwipeBackMode mode = TelegramSwipeBackMode.fullScreen,
   Widget? detailsChild,
+  TextDirection textDirection = TextDirection.ltr,
 }) async {
   final router = GoRouter(
     initialLocation: '/',
@@ -43,7 +44,15 @@ Future<GoRouter> _pumpNavigator(
     ],
   );
 
-  await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+  await tester.pumpWidget(
+    MaterialApp.router(
+      routerConfig: router,
+      builder: (context, child) => Directionality(
+        textDirection: textDirection,
+        child: child!,
+      ),
+    ),
+  );
   await tester.pumpAndSettle();
   await tester.tap(find.text('OPEN DETAILS'));
   await tester.pumpAndSettle();
@@ -182,19 +191,18 @@ void main() {
     });
 
     testWidgets(
-        'archived row swipe recognizer leaves the leading edge free for back',
+        'Archived Chats back swipe pops from the middle of a row in LTR',
         (tester) async {
       _setPhoneViewport(tester);
       final router = await _pumpNavigator(
         tester,
-        mode: TelegramSwipeBackMode.edgeOnly,
+        mode: TelegramSwipeBackMode.fullScreen,
         detailsChild: Center(
           child: SizedBox(
             width: 400,
             height: 80,
             child: ChatArchiveSwipeAction(
               isArchived: true,
-              reserveBackEdge: true,
               onAction: () async {},
               child: const ColoredBox(
                 color: Colors.black12,
@@ -207,13 +215,202 @@ void main() {
       addTearDown(router.dispose);
 
       await tester.dragFrom(
-        const Offset(8, 400),
-        const Offset(300, 0),
+        const Offset(190, 400),
+        const Offset(260, 0),
       );
       await tester.pumpAndSettle();
 
       expect(find.text('OPEN DETAILS'), findsOneWidget);
       expect(find.text('ARCHIVED CHAT ROW'), findsNothing);
+    });
+
+    testWidgets(
+        'Archived row Restore swipe remains owned by the row in LTR',
+        (tester) async {
+      _setPhoneViewport(tester);
+      var restoreCount = 0;
+      final router = await _pumpNavigator(
+        tester,
+        mode: TelegramSwipeBackMode.fullScreen,
+        detailsChild: Center(
+          child: SizedBox(
+            width: 400,
+            height: 80,
+            child: ChatArchiveSwipeAction(
+              isArchived: true,
+              onAction: () async => restoreCount++,
+              child: const ColoredBox(
+                color: Colors.black12,
+                child: Center(child: Text('ARCHIVED CHAT ROW')),
+              ),
+            ),
+          ),
+        ),
+      );
+      addTearDown(router.dispose);
+
+      await tester.dragFrom(
+        const Offset(190, 400),
+        const Offset(-110, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(restoreCount, 1);
+      expect(find.text('DETAILS'), findsOneWidget);
+      expect(find.text('OPEN DETAILS'), findsNothing);
+    });
+
+    testWidgets(
+        'Archived Chats back swipe pops from the middle of a row in RTL',
+        (tester) async {
+      _setPhoneViewport(tester);
+      final router = await _pumpNavigator(
+        tester,
+        mode: TelegramSwipeBackMode.fullScreen,
+        textDirection: TextDirection.rtl,
+        detailsChild: Center(
+          child: SizedBox(
+            width: 400,
+            height: 80,
+            child: ChatArchiveSwipeAction(
+              isArchived: true,
+              onAction: () async {},
+              child: const ColoredBox(
+                color: Colors.black12,
+                child: Center(child: Text('ARCHIVED CHAT ROW')),
+              ),
+            ),
+          ),
+        ),
+      );
+      addTearDown(router.dispose);
+
+      await tester.dragFrom(
+        const Offset(190, 400),
+        const Offset(-260, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('OPEN DETAILS'), findsOneWidget);
+      expect(find.text('ARCHIVED CHAT ROW'), findsNothing);
+    });
+
+    testWidgets(
+        'Archived row Restore swipe remains owned by the row in RTL',
+        (tester) async {
+      _setPhoneViewport(tester);
+      var restoreCount = 0;
+      final router = await _pumpNavigator(
+        tester,
+        mode: TelegramSwipeBackMode.fullScreen,
+        textDirection: TextDirection.rtl,
+        detailsChild: Center(
+          child: SizedBox(
+            width: 400,
+            height: 80,
+            child: ChatArchiveSwipeAction(
+              isArchived: true,
+              onAction: () async => restoreCount++,
+              child: const ColoredBox(
+                color: Colors.black12,
+                child: Center(child: Text('ARCHIVED CHAT ROW')),
+              ),
+            ),
+          ),
+        ),
+      );
+      addTearDown(router.dispose);
+
+      await tester.dragFrom(
+        const Offset(190, 400),
+        const Offset(110, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(restoreCount, 1);
+      expect(find.text('DETAILS'), findsOneWidget);
+      expect(find.text('OPEN DETAILS'), findsNothing);
+    });
+
+    testWidgets(
+        'the first Archived Chats back gesture exits selection before popping',
+        (tester) async {
+      _setPhoneViewport(tester);
+      var selectionMode = true;
+      final router = await _pumpNavigator(
+        tester,
+        mode: TelegramSwipeBackMode.fullScreen,
+        detailsChild: StatefulBuilder(
+          builder: (context, setState) => PopScope<void>(
+            canPop: !selectionMode,
+            onPopInvokedWithResult: (didPop, result) {
+              if (!didPop && selectionMode) {
+                setState(() => selectionMode = false);
+              }
+            },
+            child: Center(
+              child: Text(
+                selectionMode ? 'ARCHIVE SELECTION' : 'ARCHIVED CHATS',
+              ),
+            ),
+          ),
+        ),
+      );
+      addTearDown(router.dispose);
+
+      await tester.dragFrom(
+        const Offset(190, 400),
+        const Offset(260, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('ARCHIVED CHATS'), findsOneWidget);
+      expect(find.text('OPEN DETAILS'), findsNothing);
+
+      await tester.dragFrom(
+        const Offset(190, 400),
+        const Offset(260, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('OPEN DETAILS'), findsOneWidget);
+      expect(find.text('ARCHIVED CHATS'), findsNothing);
+    });
+
+    testWidgets('the archived chat list still accepts vertical scrolling',
+        (tester) async {
+      _setPhoneViewport(tester);
+      final scrollController = ScrollController();
+      addTearDown(scrollController.dispose);
+      final router = await _pumpNavigator(
+        tester,
+        mode: TelegramSwipeBackMode.fullScreen,
+        detailsChild: ListView.builder(
+          controller: scrollController,
+          itemCount: 12,
+          itemBuilder: (context, index) => SizedBox(
+            height: 100,
+            child: ChatArchiveSwipeAction(
+              isArchived: true,
+              onAction: () async {},
+              child: ColoredBox(
+                color: Colors.black12,
+                child: Center(child: Text('ARCHIVED ROW $index')),
+              ),
+            ),
+          ),
+        ),
+      );
+      addTearDown(router.dispose);
+
+      await tester.dragFrom(
+        const Offset(200, 400),
+        const Offset(0, -320),
+      );
+      await tester.pumpAndSettle();
+
+      expect(scrollController.offset, greaterThan(0));
+      expect(find.text('OPEN DETAILS'), findsNothing);
     });
 
     testWidgets('disabled mode never pops the current route by dragging',

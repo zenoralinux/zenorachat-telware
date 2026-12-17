@@ -222,7 +222,9 @@ class Routes {
                   },
                   archivedOnly: true,
                 ),
-                swipeBackMode: TelegramSwipeBackMode.edgeOnly,
+                // The row recognizer rejects only Restore-direction drags;
+                // route-level Back therefore remains available from anywhere.
+                swipeBackMode: TelegramSwipeBackMode.fullScreen,
               );
             },
           ),
