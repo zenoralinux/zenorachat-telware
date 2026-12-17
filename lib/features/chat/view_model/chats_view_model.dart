@@ -385,17 +385,32 @@ class ChatsViewModel extends _$ChatsViewModel {
   }
 
   void addUnreadMsgs(List<Map<String, dynamic>> totalResponse) {
-    for (var response in totalResponse) {
-      final chatIndex = getChatIndex(response['chatId']);
-      final chat = state[chatIndex];
-
-      chat.messages = chat.nextPage == null
-          ? response['messages']
-          : [...(response['messages']), ...chat.messages];
-      chat.nextPage = chat.messages[0].id;
+    var nextState = List<ChatModel>.from(state);
+    var changed = false;
+    for (final response in totalResponse) {
+      final chatIndex = nextState.indexWhere(
+        (chat) => chat.id == response['chatId'],
+      );
+      if (chatIndex < 0) continue;
+      final chat = nextState[chatIndex];
+      final incoming = (response['messages'] as List? ?? const [])
+          .whereType<MessageModel>()
+          .toList(growable: false);
+      if (incoming.isEmpty) continue;
+      final messages = chat.nextPage == null
+          ? incoming
+          : <MessageModel>[...incoming, ...chat.messages];
+      final nextPage = messages.first.id;
+      if (listEquals(chat.messages, messages) && chat.nextPage == nextPage) {
+        continue;
+      }
+      nextState[chatIndex] = chat.copyWith(
+        messages: messages,
+        nextPage: nextPage,
+      );
+      changed = true;
     }
-
-    state = List.from(state);
+    if (changed) state = nextState;
   }
 
   ({
@@ -432,9 +447,11 @@ class ChatsViewModel extends _$ChatsViewModel {
       isForward: isForward,
     );
 
-    chat.messages.add(msg);
-
-    _moveChatToFront(chatIndex, chat);
+    final updatedChat = chat.copyWith(
+      messages: <MessageModel>[...chat.messages, msg],
+      lastMessageTimestamp: msg.timestamp,
+    );
+    _moveChatToFront(chatIndex, updatedChat);
 
     return (msgLocalId: msgLocalId, chatId: chatId);
   }
@@ -443,8 +460,15 @@ class ChatsViewModel extends _$ChatsViewModel {
     final chatIndex = getChatIndex(chatId);
     if (chatIndex < 0) return;
     final chat = state[chatIndex];
-    chat.messages.removeWhere((message) => message.localId == localId && message.id == null);
-    state = List<ChatModel>.from(state);
+    final updatedMessages = chat.messages
+        .where((message) => !(message.localId == localId && message.id == null))
+        .toList(growable: false);
+    if (updatedMessages.length == chat.messages.length) return;
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(messages: updatedMessages),
+      ...state.sublist(chatIndex + 1),
+    ];
   }
 
   void updateMsgId({
@@ -465,20 +489,22 @@ class ChatsViewModel extends _$ChatsViewModel {
       if (msgIndex != -1) {
         final newMsg = chat.messages[msgIndex]
             .copyWith(id: newMsgId, isAppropriate: isAppropriate);
-        chat.messages[msgIndex] = newMsg;
 
         // A send may have reached Zenora even when its HTTP acknowledgement
         // was lost. The room preview/history can therefore already contain
         // this server ID when the idempotent retry returns its acknowledgement.
         // Keep the optimistic local object (reply/local metadata) and remove
         // the duplicate server copy before rendering/persisting.
-        chat.messages.removeWhere((message) =>
+        final updatedMessages = List<MessageModel>.from(chat.messages);
+        updatedMessages[msgIndex] = newMsg;
+        updatedMessages.removeWhere((message) =>
             message.id == newMsgId && message.localId != msgLocalId);
 
         final serverId = int.tryParse(newMsgId) ?? 0;
         _moveChatToFront(
           chatIndex,
           chat.copyWith(
+            messages: updatedMessages,
             lastMessageId: serverId > chat.lastMessageId
                 ? serverId
                 : chat.lastMessageId,
@@ -507,11 +533,12 @@ class ChatsViewModel extends _$ChatsViewModel {
           ),
           isEdited: true,
         );
-        chat.messages[msgIndex] = newMsg;
+        final updatedMessages = List<MessageModel>.from(chat.messages);
+        updatedMessages[msgIndex] = newMsg;
 
         state = [
           ...state.sublist(0, chatIndex),
-          chat.copyWith(),
+          chat.copyWith(messages: updatedMessages),
           ...state.sublist(chatIndex + 1),
         ];
       }
@@ -717,9 +744,15 @@ class ChatsViewModel extends _$ChatsViewModel {
       isAppropriate: response['isAppropriate'],
     );
 
-    chat.messages.add(msg);
-
-    _moveChatToFront(chatIndex, chat);
+    final updatedMessages = <MessageModel>[...chat.messages, msg];
+    _moveChatToFront(
+      chatIndex,
+      chat.copyWith(
+        messages: updatedMessages,
+        lastMessageId: int.tryParse(msg.id ?? '') ?? chat.lastMessageId,
+        lastMessageTimestamp: msg.timestamp,
+      ),
+    );
   }
 
   /// Applies the server-confirmed pin state. Unlike the legacy toggle this
@@ -733,10 +766,12 @@ class ChatsViewModel extends _$ChatsViewModel {
     );
     if (msgIndex < 0) return false;
     if (chat.messages[msgIndex].isPinned == isPinned) return true;
-    chat.messages[msgIndex] = chat.messages[msgIndex].copyWith(isPinned: isPinned);
+    final updatedMessages = List<MessageModel>.from(chat.messages);
+    updatedMessages[msgIndex] =
+        updatedMessages[msgIndex].copyWith(isPinned: isPinned);
     state = [
       ...state.sublist(0, chatIndex),
-      chat.copyWith(),
+      chat.copyWith(messages: updatedMessages),
       ...state.sublist(chatIndex + 1),
     ];
     return true;
@@ -763,10 +798,11 @@ class ChatsViewModel extends _$ChatsViewModel {
     );
 
     if (msgIndex != -1) {
-      chat.messages.removeAt(msgIndex);
+      final updatedMessages = List<MessageModel>.from(chat.messages)
+        ..removeAt(msgIndex);
       state = [
         ...state.sublist(0, chatIndex),
-        chat.copyWith(),
+        chat.copyWith(messages: updatedMessages),
         ...state.sublist(chatIndex + 1),
       ];
     }
@@ -826,22 +862,31 @@ class ChatsViewModel extends _$ChatsViewModel {
         ? null
         : DateTime.now().add(Duration(seconds: muteUntilSeconds));
 
-    chat.copyWith(isMuted: true, muteUntil: muteUntil);
-    state = List.from(state);
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(isMuted: true, muteUntil: muteUntil),
+      ...state.sublist(chatIndex + 1),
+    ];
   }
 
   void unmuteChat(String chatId) {
     final chatIndex = getChatIndex(chatId);
     final chat = state[chatIndex];
-    chat.copyWith(isMuted: false, muteUntil: null);
-    state = List.from(state);
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(isMuted: false, muteUntil: DateTime.fromMillisecondsSinceEpoch(0)),
+      ...state.sublist(chatIndex + 1),
+    ];
   }
 
   void updateDraft(String chatId, String draft) {
     final chatIndex = getChatIndex(chatId);
     final chat = state[chatIndex];
-    chat.copyWith(draft: draft);
-    state = List.from(state);
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(draft: draft),
+      ...state.sublist(chatIndex + 1),
+    ];
   }
 
   ChatModel getChat(UserModel myInfo, UserModel otherInfo, ChatType private) {
