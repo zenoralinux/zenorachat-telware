@@ -210,6 +210,7 @@ class Routes {
                     onChatSelected: (_) {},
                     forwardMessages: forwardMessages,
                     excludedChatId: extra['excluded_chat_id']?.toString(),
+                    initializeController: false,
                   ),
                 );
               }
@@ -237,6 +238,7 @@ class Routes {
                     archivedOnly: true,
                     forwardMessages: forwardMessages,
                     excludedChatId: extra['excluded_chat_id']?.toString(),
+                    initializeController: false,
                   ),
                   swipeBackMode: TelegramSwipeBackMode.fullScreen,
                 );
