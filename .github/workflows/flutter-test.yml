@@ -11,6 +11,7 @@ on:
       - fix/zenora-telware-comment-forward-accent-diff-render-20261217
       - fix/zenora-channel-message-rtl-ltr-layout-20261217
       - fix/zenora-incoming-sender-left-body-bidi-alignment-20261217
+      - feat/zenora-group-admin-title-message-header-20261217
       - feat/zenora-chat-branding-hide-stories-20261217
       - fix/zenora-telware-chat-list-preview-notification-contract-20261216
       - fix/zenora-telware-chat-list-media-preview-renderer-20261216
@@ -112,6 +113,9 @@ jobs:
 
       - name: Run channel comments and short-bubble layout tests
         run: flutter test test/features/chat/widgets/channel_comments_and_bubble_layout_test.dart
+
+      - name: Run Telegram-style group admin message header tests
+        run: flutter test test/features/chat/widgets/sender_name_header_test.dart
 
       - name: Run reaction model, sync and UI regression tests
         run: |

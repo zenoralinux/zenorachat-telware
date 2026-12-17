@@ -296,6 +296,8 @@ class MessageTileWidget extends ConsumerWidget {
           userId: messageModel.senderId,
           senderDisplayName: messageModel.searchSenderDisplayName,
           physicalLeftAlignment: true,
+          isGroup: chat?.type == ChatType.group,
+          roomId: int.tryParse(chatId) ?? 0,
         ),
         if (parentMessage != null) ParentMessage(parentMessage: parentMessage),
         HighlightTextWidget(

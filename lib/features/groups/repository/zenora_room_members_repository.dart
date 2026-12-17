@@ -13,6 +13,77 @@ class ZenoraRoomMembersRepository {
 
   final ZenoraApiClient _client = ZenoraApiClient.instance;
 
+  static final Map<int, _AdminTitleCacheEntry> _adminTitleCache =
+      <int, _AdminTitleCacheEntry>{};
+  static final Map<int, Future<Map<int, String>>> _adminTitleRequests =
+      <int, Future<Map<int, String>>>{};
+
+  /// Loads custom administrator titles from the ordinary member-list endpoint.
+  /// Concurrent message bubbles in the same room share one request and the
+  /// snapshot is reused briefly instead of polling once per message.
+  Future<Map<int, String>> fetchAdminTitles({required int roomId}) async {
+    _validateRoomId(roomId);
+    final now = DateTime.now();
+    final cached = _adminTitleCache[roomId];
+    if (cached != null &&
+        now.difference(cached.fetchedAt) < const Duration(seconds: 45)) {
+      return cached.titles;
+    }
+
+    final pending = _adminTitleRequests[roomId];
+    if (pending != null) return pending;
+
+    final request = _loadAdminTitles(roomId);
+    _adminTitleRequests[roomId] = request;
+    try {
+      final titles = await request;
+      _adminTitleCache[roomId] = _AdminTitleCacheEntry(
+        fetchedAt: DateTime.now(),
+        titles: titles,
+      );
+      return titles;
+    } finally {
+      if (identical(_adminTitleRequests[roomId], request)) {
+        _adminTitleRequests.remove(roomId);
+      }
+    }
+  }
+
+  /// Call after a room-admin title or role is changed.
+  void invalidateAdminTitles(int roomId) {
+    _adminTitleCache.remove(roomId);
+    _adminTitleRequests.remove(roomId);
+  }
+
+  Future<Map<int, String>> _loadAdminTitles(int roomId) async {
+    final titles = <int, String>{};
+    int? beforeId;
+    for (var pageIndex = 0; pageIndex < 20; pageIndex++) {
+      final page = await fetchMembers(
+        roomId: roomId,
+        filter: 'admins',
+        beforeId: beforeId,
+        limit: 80,
+      );
+      for (final member in page.users) {
+        final userId = _asInt(member['id']);
+        final title = (member['admin_title'] ?? '').toString().trim();
+        if (userId > 0 && title.isNotEmpty) {
+          titles[userId] = title;
+        }
+      }
+      final nextCursor = page.nextCursor;
+      if (!page.hasMore ||
+          nextCursor == null ||
+          nextCursor == beforeId ||
+          page.users.isEmpty) {
+        break;
+      }
+      beforeId = nextCursor;
+    }
+    return Map<int, String>.unmodifiable(titles);
+  }
+
   Future<ZenoraRoomMemberPage> fetchMembers({
     required int roomId,
     String filter = 'all',
@@ -230,6 +301,7 @@ class ZenoraRoomMembersRepository {
     if (response['ok'] != true) {
       throw const ZenoraApiException('ROOM_ADMIN_UPDATE_FAILED', 502);
     }
+    invalidateAdminTitles(roomId);
     return response;
   }
 
@@ -404,6 +476,16 @@ class ZenoraRoomMembersRepository {
   static bool _asBool(dynamic value) {
     return value == true || value.toString() == '1';
   }
+}
+
+class _AdminTitleCacheEntry {
+  final DateTime fetchedAt;
+  final Map<int, String> titles;
+
+  const _AdminTitleCacheEntry({
+    required this.fetchedAt,
+    required this.titles,
+  });
 }
 
 class ZenoraRoomMemberPage {
