@@ -44,6 +44,7 @@ import 'package:telware_cross_platform/features/chat/view_model/chats_view_model
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/chat/utils/message_identity.dart';
 import 'package:telware_cross_platform/features/chat/utils/forward_message_navigation.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_message_delete_dialog.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart'
     as utils;
@@ -1847,7 +1848,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                               .join('\n');
                           if (copiedText.isEmpty) return;
                           await Clipboard.setData(ClipboardData(text: copiedText));
-                          if (mounted) showToastMessage('پیام‌ها کپی شدند');
+                          if (mounted) showToastMessage('Messages copied');
                         },
                       ),
                       // Share icon
@@ -1862,6 +1863,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             messages: _currentSelectedMessages(),
                           ));
                         },
+                      ),
+                      IconButton(
+                        tooltip: 'Delete selected messages',
+                        icon: const Icon(Icons.delete_outline, color: Colors.white),
+                        onPressed: _confirmDeleteSelectedMessages,
                       ),
                     ],
                   ),
@@ -2736,6 +2742,34 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           SnackBar(content: Text('عملیات سنجاق ناموفق بود: $error')),
         );
       }
+    }
+  }
+
+  Future<void> _confirmDeleteSelectedMessages() async {
+    final messages = _currentSelectedMessages();
+    if (messages.isEmpty) return;
+    final scope = await showZenoraMessageDeleteDialog(
+      context: context,
+      messageCount: messages.length,
+      isPrivateChat: chatModel.type == ChatType.private,
+      counterpartName: chatModel.title,
+    );
+    if (scope == null || !mounted) return;
+    try {
+      await ref.read(chattingControllerProvider).deleteMessages(
+        roomId: chatModel.id ?? widget.chatId,
+        messages: messages,
+        deleteScope: scope,
+      );
+      if (mounted) {
+        setState(() => selectedMessages.clear());
+        showToastMessage(messages.length == 1 ? 'Message deleted' : 'Messages deleted');
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not delete selected messages. Please try again.')),
+      );
     }
   }
 
