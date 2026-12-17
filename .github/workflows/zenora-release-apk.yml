@@ -668,7 +668,7 @@ jobs:
           grep -Fq 'Future<Map<String, dynamic>> deleteMessages' lib/features/chat/view_model/chatting_controller.dart
           grep -Fq 'showZenoraMessageDeleteDialog' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'Also delete for' lib/features/chat/view/widget/zenora_message_delete_dialog.dart
-          grep -Fq 'Delete selected messages' lib/features/chat/view/screens/chat_screen.dart
+          grep -Fq "tooltip: 'Delete'" lib/features/chat/view/screens/chat_screen.dart
           grep -Fq 'AbsorbPointer' lib/features/chat/view/widget/chat_messages_list.dart
           grep -Fq 'HitTestBehavior.opaque' lib/features/chat/view/widget/chat_messages_list.dart
           grep -Fq 'selectionGestureManagedByParent: true' lib/features/chat/view/widget/chat_messages_list.dart
