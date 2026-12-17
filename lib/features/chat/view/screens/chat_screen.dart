@@ -43,6 +43,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/new_chat_screen
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/chat/utils/message_identity.dart';
+import 'package:telware_cross_platform/features/chat/utils/message_selection_state.dart';
 import 'package:telware_cross_platform/features/chat/utils/forward_message_navigation.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_message_delete_dialog.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
@@ -118,7 +119,9 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   late String _chosenAnimation;
   MessageModel? replyMessage;
   MessageModel? editMessage;
-  List<MessageModel> selectedMessages = [];
+  final MessageSelectionState _messageSelection = MessageSelectionState(maxSelection: 50);
+
+  List<MessageModel> get selectedMessages => _currentSelectedMessages();
   List<MessageModel> pinnedMessages = [];
   int indexInPinnedMessage = 0;
   ZenoraReactionPolicy _reactionPolicy = const ZenoraReactionPolicy(
@@ -1191,17 +1194,73 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
   List<MessageModel> _currentSelectedMessages() {
     final roomId = chatModel.id ?? widget.chatId;
-    final chat = roomId.isEmpty
-        ? null
-        : ref.read(chatsViewModelProvider.notifier).getChatById(roomId);
-    if (chat == null) return List<MessageModel>.from(selectedMessages);
-    final selectedKeys = selectedMessages
-        .map(messageIdentityKey)
-        .where((key) => key.isNotEmpty)
-        .toSet();
+    if (roomId.isEmpty || !_messageSelection.isActive) {
+      return const <MessageModel>[];
+    }
+    final chat = ref.read(chatsViewModelProvider.notifier).getChatById(roomId) ??
+        (widget.chatModel?.id == roomId ? widget.chatModel : null);
+    if (chat == null) return const <MessageModel>[];
+    final selectedKeys = _messageSelection.keys;
+    // Resolve from canonical chat history so every action receives the same
+    // order, regardless of the order in which the user tapped the messages.
+    // Selection is never mutated while build() is running.
     return chat.messages
-        .where((message) => selectedKeys.contains(messageIdentityKey(message)))
+        .where((message) => selectedKeys.contains(messageSelectionKey(roomId, message)))
         .toList(growable: false);
+  }
+
+  void _toggleMessageSelection(MessageModel message) {
+    final roomId = chatModel.id ?? widget.chatId;
+    final key = messageSelectionKey(roomId, message);
+    if (key.isEmpty) return;
+    var limitReached = false;
+    setState(() {
+      final wasSelected = _messageSelection.contains(key);
+      final changed = _messageSelection.toggle(key);
+      limitReached = !changed && !wasSelected;
+      if (limitReached) return;
+      if (_messageSelection.isActive) {
+        replyMessage = null;
+        editMessage = null;
+      }
+    });
+    if (limitReached && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('You can select up to 50 messages.')));
+    }
+  }
+
+  void _clearMessageSelection() {
+    if (!_messageSelection.isActive) return;
+    setState(_messageSelection.clear);
+  }
+
+  Future<void> _copySelectedMessages() async {
+    final copiedText = _currentSelectedMessages()
+        .map((message) => message.content?.getContent() ?? '')
+        .where((value) => value.trim().isNotEmpty)
+        .join('\n');
+    if (copiedText.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: copiedText));
+    if (mounted) showToastMessage('Messages copied');
+  }
+
+  Future<void> _forwardSelectedMessages() async {
+    final messages = _currentSelectedMessages();
+    if (messages.isEmpty) return;
+    if (messages.any((message) => (int.tryParse(message.id ?? '') ?? 0) <= 0)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Wait until the selected messages finish syncing before forwarding.')),
+      );
+      return;
+    }
+    await openForwardDestination(
+      context: context,
+      ref: ref,
+      sourceRoomId: chatModel.id ?? widget.chatId,
+      messages: messages,
+    );
   }
 
   @override
@@ -1706,21 +1765,18 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       _messageController.text = chatModel.draft ?? '';
     }
     chatContent = _generateChatContentWithDateLabels(messages);
-    if (selectedMessages.isNotEmpty) {
-      selectedMessages = _currentSelectedMessages();
-    }
     _scheduleAutoHistoryLoadCheck();
     _scheduleVisibleReadReceiptSync();
 
     return PopScope<void>(
-      canPop: selectedMessages.isEmpty && !isShowAsList && !isSearching,
+      canPop: !_messageSelection.isActive && !isShowAsList && !isSearching,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) {
           _updateDraft(true);
           return;
         }
-        if (selectedMessages.isNotEmpty) {
-          setState(() => selectedMessages = []);
+        if (_messageSelection.isActive) {
+          _clearMessageSelection();
         } else if (isShowAsList) {
           setState(() => isShowAsList = false);
         } else if (isSearching) {
@@ -1821,56 +1877,47 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 )
               : AppBar(
                   backgroundColor: Palette.secondary,
-                  leading: GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        selectedMessages = [];
-                      });
-                    },
-                    child: const Icon(Icons.close),
+                  leading: IconButton(
+                    tooltip: 'Clear selection',
+                    onPressed: _clearMessageSelection,
+                    icon: const Icon(Icons.close, color: Colors.white),
                   ),
-                  title: Row(
-                    children: [
-                      // Number
-                      Text(
-                        selectedMessages.length.toString(),
-                        style:
-                            const TextStyle(color: Colors.white, fontSize: 18),
-                      ),
-                      const Spacer(),
-                      // Copy icon
+                  title: Text(
+                    '${selectedMessages.length} selected',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 18),
+                  ),
+                  actions: [
+                    if (selectedMessages.length == 1)
                       IconButton(
-                        icon: const Icon(Icons.copy, color: Colors.white),
-                        onPressed: () async {
-                          final copiedText = _currentSelectedMessages()
-                              .map((message) => message.content?.getContent() ?? '')
-                              .where((value) => value.trim().isNotEmpty)
-                              .join('\n');
-                          if (copiedText.isEmpty) return;
-                          await Clipboard.setData(ClipboardData(text: copiedText));
-                          if (mounted) showToastMessage('Messages copied');
-                        },
-                      ),
-                      // Share icon
-                      IconButton(
-                        icon: const Icon(FontAwesomeIcons.share,
-                            color: Colors.white),
+                        tooltip: 'Reply',
+                        icon: const Icon(Icons.reply, color: Colors.white),
                         onPressed: () {
-                          unawaited(openForwardDestination(
-                            context: context,
-                            ref: ref,
-                            sourceRoomId: chatModel.id ?? widget.chatId,
-                            messages: _currentSelectedMessages(),
-                          ));
+                          final messages = _currentSelectedMessages();
+                          if (messages.length != 1) return;
+                          setState(() {
+                            replyMessage = messages.single;
+                            _messageSelection.clear();
+                          });
                         },
                       ),
-                      IconButton(
-                        tooltip: 'Delete selected messages',
-                        icon: const Icon(Icons.delete_outline, color: Colors.white),
-                        onPressed: _confirmDeleteSelectedMessages,
-                      ),
-                    ],
-                  ),
+                    IconButton(
+                      tooltip: 'Copy',
+                      icon: const Icon(Icons.copy, color: Colors.white),
+                      onPressed: _copySelectedMessages,
+                    ),
+                    IconButton(
+                      tooltip: 'Forward',
+                      icon: const Icon(FontAwesomeIcons.share, color: Colors.white),
+                      onPressed: _forwardSelectedMessages,
+                    ),
+                    IconButton(
+                      tooltip: 'Delete',
+                      icon: const Icon(Icons.delete_outline, color: Colors.white),
+                      onPressed: _confirmDeleteSelectedMessages,
+                    ),
+                  ],
                 ),
           body: Column(
             children: [
@@ -1920,7 +1967,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                       messages: messages,
                                       scrollController: _scrollController,
                                       chatContent: chatContent,
-                                      selectedMessages: selectedMessages,
+                                      selectedMessageKeys: _messageSelection.keys,
+                                      selectionRoomId: chatModel.id ?? widget.chatId,
                                       type: type,
                                       messageMatches: _messageMatches,
                                       replyMessage: replyMessage,
@@ -1965,70 +2013,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                               });
                             },
                           ),
-                        if (selectedMessages.isNotEmpty)
-                          Container(
-                            color: Palette.secondary,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 5, vertical: 8),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  GestureDetector(
-                                    onTap: () {
-                                      setState(() {
-                                        replyMessage = selectedMessages[0];
-                                        selectedMessages = [];
-                                      });
-                                    },
-                                    child: Row(
-                                      children: [
-                                        selectedMessages.length == 1
-                                            ? const Icon(
-                                                Icons.reply,
-                                              )
-                                            : const SizedBox(),
-                                        const SizedBox(
-                                          width: 5,
-                                        ),
-                                        selectedMessages.length == 1
-                                            ? const Text(
-                                                'Reply',
-                                                style: TextStyle(
-                                                    color: Colors.white),
-                                              )
-                                            : const SizedBox(),
-                                      ],
-                                    ),
-                                  ),
-                                  GestureDetector(
-                                    onTap: () {
-                                      unawaited(openForwardDestination(
-                                        context: context,
-                                        ref: ref,
-                                        sourceRoomId: chatModel.id ?? widget.chatId,
-                                        messages: List<MessageModel>.from(selectedMessages),
-                                      ));
-                                    },
-                                    child: const Row(
-                                      children: [
-                                        Icon(FontAwesomeIcons.share),
-                                        SizedBox(
-                                          width: 5,
-                                        ),
-                                        Text(
-                                          'Forward',
-                                          style: TextStyle(color: Colors.white),
-                                        ),
-                                      ],
-                                    ),
-                                  )
-                                ],
-                              ),
-                            ),
-                          )
-                        else if (!isSearching)
+                        if (selectedMessages.isEmpty && !isSearching)
                           BottomInputBarWidget(
                             isEditing: editMessage != null,
                             controller: _messageController,
@@ -2040,7 +2025,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             editMessage: _editMessage,
                             notAllowedToSend: !chatModel.canSendMessages,
                           )
-                        else
+                        else if (selectedMessages.isEmpty)
                           Container(
                             color: Palette.trinary,
                             padding: const EdgeInsets.symmetric(
@@ -2762,7 +2747,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         deleteScope: scope,
       );
       if (mounted) {
-        setState(() => selectedMessages.clear());
+        setState(_messageSelection.clear);
         showToastMessage(messages.length == 1 ? 'Message deleted' : 'Messages deleted');
       }
     } catch (error) {
@@ -2774,17 +2759,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   void _onLongPress(MessageModel message) {
-    setState(() {
-      replyMessage = null;
-      final selectedIndex = selectedMessages.indexWhere(
-        (selected) => sameMessageIdentity(selected, message),
-      );
-      if (selectedIndex >= 0) {
-        selectedMessages.removeAt(selectedIndex);
-      } else {
-        selectedMessages.add(message);
-      }
-    });
+    _toggleMessageSelection(message);
   }
 
   void _onReply(MessageModel message) {
