@@ -296,7 +296,11 @@ class MessageTileWidget extends ConsumerWidget {
           userId: messageModel.senderId,
           senderDisplayName: messageModel.searchSenderDisplayName,
           physicalLeftAlignment: true,
-          isGroup: chat?.type == ChatType.group,
+          // Linked-channel mirrors are displayed inside the group timeline,
+          // but their original author's group role is private channel metadata.
+          isGroup: chat?.type == ChatType.group &&
+              !messageModel.isChannelGroupMirror,
+          isChannelGroupMirror: messageModel.isChannelGroupMirror,
           roomId: int.tryParse(chatId) ?? 0,
         ),
         if (parentMessage != null) ParentMessage(parentMessage: parentMessage),

@@ -10,6 +10,7 @@ import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/announcement_message_extention.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/message_tile_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/sender_name_widget.dart';
 
 MessageModel _channelPost({int count = 0}) => MessageModel(
       id: '100',
@@ -216,6 +217,67 @@ void main() {
       expect(commentLabelRect.top, greaterThan(metadataRect.bottom));
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('Linked channel mirror privacy', () {
+    testWidgets(
+      'does not expose the original group member name or role on a mirrored channel post',
+      (tester) async {
+        final mirroredPost = MessageModel(
+          id: '301',
+          senderId: '7',
+          messageType: MessageType.normal,
+          messageContentType: MessageContentType.text,
+          content: TextContent('A post published by the linked channel'),
+          timestamp: DateTime(2026, 12, 18, 9, 15),
+          userStates: <String, MessageState>{},
+          isChannelGroupMirror: true,
+          searchSenderDisplayName: 'Announcements',
+          searchSenderType: 'channel',
+          searchSenderRoomId: '40',
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              home: Scaffold(
+                body: Center(
+                  child: MessageTileWidget(
+                    key: const ValueKey<String>('linked-channel-mirror'),
+                    messageModel: mirroredPost,
+                    chatId: '41',
+                    isSentByMe: false,
+                    showInfo: true,
+                    chat: _group(),
+                    onReply: (_) {},
+                    onLongPress: (_) {},
+                    onEdit: (_) {},
+                    onPin: (_) {},
+                    onPress: () {},
+                    onDownloadTap: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final senderFinder = find.byType(SenderNameWidget);
+        expect(senderFinder, findsOneWidget);
+        final senderWidget = tester.widget<SenderNameWidget>(senderFinder);
+        expect(senderWidget.isGroup, isFalse);
+        expect(senderWidget.isChannelGroupMirror, isTrue);
+        expect(senderWidget.canShowAdminTitle, isFalse);
+
+        // The channel remains the public sender identity; the member's
+        // personal identity and any group administrator title stay hidden.
+        expect(find.text('Announcements'), findsOneWidget);
+        expect(find.text('Alex'), findsNothing);
+        expect(find.text('مدیر گروه'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('Received message title and body alignment', () {

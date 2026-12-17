@@ -9,6 +9,7 @@ class SenderNameWidget extends ConsumerStatefulWidget {
   final bool showInfo, isSentByMe;
   final bool physicalLeftAlignment;
   final bool isGroup;
+  final bool isChannelGroupMirror;
   final int roomId;
   final String userId;
   final String? senderDisplayName;
@@ -23,6 +24,7 @@ class SenderNameWidget extends ConsumerStatefulWidget {
     required this.isSentByMe,
     this.physicalLeftAlignment = false,
     this.isGroup = false,
+    this.isChannelGroupMirror = false,
     this.roomId = 0,
     required this.userId,
     this.senderDisplayName,
@@ -30,6 +32,11 @@ class SenderNameWidget extends ConsumerStatefulWidget {
 
   @override
   ConsumerState<SenderNameWidget> createState() => _SenderNameWidgetState();
+
+  /// A channel post mirrored into a group must never inherit the original
+  /// author's group role or custom administrator title.
+  bool get canShowAdminTitle =>
+      isGroup && !isChannelGroupMirror && roomId > 0;
 }
 
 class _SenderNameWidgetState extends ConsumerState<SenderNameWidget> {
@@ -50,6 +57,7 @@ class _SenderNameWidgetState extends ConsumerState<SenderNameWidget> {
         oldWidget.isSentByMe != widget.isSentByMe ||
         oldWidget.showInfo != widget.showInfo ||
         oldWidget.isGroup != widget.isGroup ||
+        oldWidget.isChannelGroupMirror != widget.isChannelGroupMirror ||
         oldWidget.roomId != widget.roomId) {
       otherUserName = '';
       adminTitle = '';
@@ -60,7 +68,7 @@ class _SenderNameWidgetState extends ConsumerState<SenderNameWidget> {
   Future<void> _getName() async {
     if (!widget.showInfo || widget.isSentByMe) return;
 
-    if (widget.isGroup && widget.roomId > 0) {
+    if (widget.canShowAdminTitle) {
       _loadAdminTitle();
     }
 
@@ -175,7 +183,7 @@ class SenderNameHeader extends StatelessWidget {
               textAlign: TextAlign.right,
               style: const TextStyle(
                 fontWeight: FontWeight.w600,
-                color: Palette.primary,
+                color: Palette.accentText,
                 fontSize: 11,
               ),
             ),
