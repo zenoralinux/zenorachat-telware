@@ -6,6 +6,7 @@ on:
       - develop
       - main
       - fix/zenora-chat-message-sync-stability-20261217
+      - feat/zenora-native-channel-comments-parity-20261217
       - feat/zenora-chat-branding-hide-stories-20261217
       - fix/zenora-telware-chat-list-preview-notification-contract-20261216
       - fix/zenora-telware-chat-list-media-preview-renderer-20261216
@@ -84,6 +85,9 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
+      - name: Run channel message direction regression tests
+        run: flutter test test/features/chat/utils/message_direction_test.dart
+
       - name: Checkout the code
         uses: actions/checkout@v2
 
