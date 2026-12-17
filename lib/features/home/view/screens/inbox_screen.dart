@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/feature_flags.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
+import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
@@ -28,10 +29,14 @@ class InboxScreen extends ConsumerStatefulWidget {
   static const String route = '/inbox-screen';
   final Function(ChatModel) onChatSelected;
   final bool archivedOnly;
+  final List<MessageModel>? forwardMessages;
+  final String? excludedChatId;
   const InboxScreen({
     super.key,
     required this.onChatSelected,
     this.archivedOnly = false,
+    this.forwardMessages,
+    this.excludedChatId,
   });
 
   @override
@@ -58,6 +63,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       Duration(milliseconds: 180);
 
   bool get _isSelectionMode => _selectedChatIds.isNotEmpty;
+  bool get _isForwardDestinationMode => widget.forwardMessages?.isNotEmpty == true;
 
   @override
   void initState() {
@@ -118,9 +124,20 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     }
   }
 
-  void _openArchivedChatsView() {
+  Future<void> _openArchivedChatsView() async {
     if (widget.archivedOnly || _bulkActionInProgress) return;
     HapticFeedback.selectionClick();
+    if (_isForwardDestinationMode) {
+      final selected = await context.push<ChatModel>(
+        Routes.archiveChatsScreen,
+        extra: <String, dynamic>{
+          'forward_messages': widget.forwardMessages,
+          'excluded_chat_id': widget.excludedChatId,
+        },
+      );
+      if (selected != null && mounted) context.pop(selected);
+      return;
+    }
     context.push(Routes.archiveChatsScreen, extra: widget.onChatSelected);
   }
 
@@ -222,6 +239,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     if (widget.archivedOnly ||
         !_archiveFolderHidden ||
         _isSelectionMode ||
+        _isForwardDestinationMode ||
         _bulkActionInProgress) {
       return false;
     }
@@ -320,6 +338,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   }
 
   void _handleChatTap(ChatModel chat) {
+    if (_isForwardDestinationMode) {
+      if (chat.id == widget.excludedChatId) return;
+      context.pop(chat);
+      return;
+    }
     if (_isSelectionMode) {
       _toggleChatSelection(chat);
       return;
@@ -972,7 +995,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     final containsSavedMessages =
         selectedChats.any((chat) => chat.isSavedMessages);
     final visibleChats = chats
-        .where((chat) => chat.isArchived == widget.archivedOnly)
+        .where((chat) =>
+            chat.isArchived == widget.archivedOnly &&
+            (!_isForwardDestinationMode || chat.id != widget.excludedChatId))
         .toList(growable: false);
 
     return LayoutBuilder(
@@ -985,7 +1010,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             }
           },
           child: Scaffold(
-            drawer: widget.archivedOnly ? null : const AppDrawer(),
+            drawer: widget.archivedOnly || _isForwardDestinationMode ? null : const AppDrawer(),
           floatingActionButton:
               !FeatureFlags.storiesEnabled ||
                       kIsWeb ||
@@ -1013,6 +1038,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   backgroundColor: Palette.secondary,
                   expandedHeight:
                       selectionMode ||
+                              _isForwardDestinationMode ||
                               widget.archivedOnly ||
                               !FeatureFlags.storiesEnabled
                           ? kToolbarHeight
@@ -1025,14 +1051,21 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   snap: false,
                   pinned: true,
                   automaticallyImplyLeading:
-                      !selectionMode && !widget.archivedOnly,
+                      !selectionMode &&
+                      (!widget.archivedOnly || _isForwardDestinationMode),
                   leading: selectionMode
                       ? IconButton(
                           tooltip: 'Cancel selection',
                           onPressed: _bulkActionInProgress ? null : _exitSelectionMode,
                           icon: const Icon(Icons.close_rounded),
                         )
-                      : widget.archivedOnly
+                      : _isForwardDestinationMode
+                        ? IconButton(
+                            tooltip: 'Cancel forwarding',
+                            onPressed: () => context.pop(),
+                            icon: const Icon(Icons.arrow_back_rounded),
+                          )
+                        : widget.archivedOnly
                           ? IconButton(
                               tooltip: 'Back to chats',
                               onPressed: _bulkActionInProgress
@@ -1050,7 +1083,16 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                             fontWeight: FontWeight.w600,
                           ),
                         )
-                      : widget.archivedOnly
+                      : _isForwardDestinationMode
+                          ? const Text(
+                              'Forward to',
+                              style: TextStyle(
+                                color: Palette.primaryText,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            )
+                          : widget.archivedOnly
                           ? const Text(
                               'Archived Chats',
                               style: TextStyle(
@@ -1074,6 +1116,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                                 ),
                   flexibleSpace:
                       selectionMode ||
+                              _isForwardDestinationMode ||
                               widget.archivedOnly ||
                               !FeatureFlags.storiesEnabled
                           ? null
@@ -1158,7 +1201,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                             ],
                           ),
                         ]
-                      : [
+                      : _isForwardDestinationMode
+                          ? const []
+                          : [
                           Padding(
                             padding: const EdgeInsets.all(10),
                             child: IconButton(
@@ -1172,9 +1217,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 const SliverToBoxAdapter(child: CallOverlay()),
                 ChatsList(
                   onChatSelected: _handleChatTap,
-                  onChatLongPressed: _toggleChatSelection,
+                  onChatLongPressed:
+                      _isForwardDestinationMode ? null : _toggleChatSelection,
                   selectedChatIds: _selectedChatIds,
-                  isSelectionMode: selectionMode,
+                  isSelectionMode: selectionMode || _isForwardDestinationMode,
+                  isForwardDestinationMode: _isForwardDestinationMode,
                   isSavingPinnedChatOrder: _bulkActionInProgress,
                   pinnedChatOrderOverride: _pinnedChatOrderOverride,
                   onPinnedChatReorder: _handlePinnedChatsReordered,
