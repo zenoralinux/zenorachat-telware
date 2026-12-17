@@ -198,8 +198,23 @@ class Routes {
           GoRoute(
             path: Routes.inboxScreen,
             pageBuilder: (context, state) {
+              final extra = state.extra;
+              if (extra is Map) {
+                final rawMessages = extra['forward_messages'];
+                final forwardMessages = rawMessages is List
+                    ? rawMessages.whereType<MessageModel>().toList()
+                    : null;
+                return _telegramPage(
+                  state,
+                  InboxScreen(
+                    onChatSelected: (_) {},
+                    forwardMessages: forwardMessages,
+                    excludedChatId: extra['excluded_chat_id']?.toString(),
+                  ),
+                );
+              }
               final Function(ChatModel) onChatSelected =
-                  state.extra as Function(ChatModel);
+                  extra as Function(ChatModel);
               return _telegramPage(
                 state,
                 InboxScreen(onChatSelected: onChatSelected),
@@ -209,8 +224,25 @@ class Routes {
           GoRoute(
             path: Routes.archiveChatsScreen,
             pageBuilder: (context, state) {
+              final extra = state.extra;
+              if (extra is Map) {
+                final rawMessages = extra['forward_messages'];
+                final forwardMessages = rawMessages is List
+                    ? rawMessages.whereType<MessageModel>().toList()
+                    : null;
+                return _telegramPage(
+                  state,
+                  InboxScreen(
+                    onChatSelected: (_) {},
+                    archivedOnly: true,
+                    forwardMessages: forwardMessages,
+                    excludedChatId: extra['excluded_chat_id']?.toString(),
+                  ),
+                  swipeBackMode: TelegramSwipeBackMode.fullScreen,
+                );
+              }
               final Function(ChatModel) onChatSelected =
-                  state.extra as Function(ChatModel);
+                  extra as Function(ChatModel);
               return _telegramPage(
                 state,
                 InboxScreen(
