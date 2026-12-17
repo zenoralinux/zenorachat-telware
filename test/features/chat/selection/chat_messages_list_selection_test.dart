@@ -123,17 +123,25 @@ void main() {
       expect(find.text('selected:0'), findsOneWidget);
     });
 
-    testWidgets('empty space opposite an outgoing-style bubble remains tappable',
+    testWidgets('tapping row whitespace selects another message in selection mode',
         (tester) async {
       await tester.pumpWidget(const _SelectionHost());
       await tester.pumpAndSettle();
 
+      await tester.longPress(
+        find.byKey(_rowKey(_message('1', 'First message'))),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('selected:1'), findsOneWidget);
+
       final row = find.byKey(_rowKey(_message('3', 'Third message')));
       final rect = tester.getRect(row);
+      // The private chat messages in this fixture are left-aligned, so the
+      // far edge of the row is empty space opposite the bubble.
       await tester.tapAt(Offset(rect.right - 5, rect.center.dy));
       await tester.pumpAndSettle();
 
-      expect(find.text('selected:1'), findsOneWidget);
+      expect(find.text('selected:2'), findsOneWidget);
     });
 
     testWidgets('selection mode consumes bubble taps instead of opening message actions',
