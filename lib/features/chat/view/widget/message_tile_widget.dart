@@ -698,7 +698,7 @@ class MessageTileWidget extends ConsumerWidget {
                         final scope = await showZenoraMessageDeleteDialog(
                           context: context,
                           messageCount: 1,
-                          isPrivateChat: chat?.type == ChatType.private,
+                          isPrivateChat: chat?.type == ChatType.private && chat?.isSavedMessages != true,
                           counterpartName: chat?.title ?? 'this person',
                         );
                         if (scope == null || !context.mounted) return;
