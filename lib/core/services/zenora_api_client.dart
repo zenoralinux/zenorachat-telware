@@ -1731,7 +1731,7 @@ class ZenoraApiClient {
     final response = await dio.post(
       isBulk ? 'messages_bulk_delete.php' : 'message_delete.php',
       data: FormData.fromMap(<String, dynamic>{
-        if (isBulk) 'room_id': roomId else 'room_id': roomId,
+        'room_id': roomId,
         if (isBulk) 'message_ids': jsonEncode(ids) else 'id': ids.single,
         'delete_scope': deleteScope,
       }),
