@@ -1745,10 +1745,16 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
   @override
   Widget build(BuildContext context) {
-    final chats = ref.watch(chatsViewModelProvider);
     final requestedChatId = widget.chatModel?.id ?? widget.chatId;
-    final index = chats.indexWhere((chat) => chat.id == requestedChatId);
-    final ChatModel? chat = (index == -1) ? null : chats[index];
+    // Subscribe only to the active conversation. Changes in another room
+    // must not rebuild this screen; ChatModel equality is structural so an
+    // unchanged active-room snapshot is also ignored.
+    final ChatModel? chat = ref.watch(
+      chatsViewModelProvider.select((chats) {
+        final index = chats.indexWhere((item) => item.id == requestedChatId);
+        return index == -1 ? null : chats[index];
+      }),
+    );
     if (chat == null && widget.chatModel == null) {
       return const Scaffold(
         body: Center(child: CircularProgressIndicator()),
