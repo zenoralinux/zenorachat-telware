@@ -135,9 +135,45 @@ class ChattingController {
         merged.add(incoming);
       } else if (!merged[index].editPending &&
           incoming.messageContentType == MessageContentType.text) {
-        // A text preview can carry the latest edited body; never overwrite a
-        // local edit that is still in the durable Zenora edit outbox.
-        merged[index] = incoming;
+        // A room preview is intentionally partial. Update its text, but keep
+        // canonical history metadata when the preview omits those fields.
+        final existing = merged[index];
+        final isForward = existing.isForward || incoming.isForward;
+        final isAnnouncement =
+            existing.isAnnouncement || incoming.isAnnouncement ||
+            existing.messageType == MessageType.announcement;
+        final messageType = isForward
+            ? MessageType.forward
+            : isAnnouncement
+                ? MessageType.announcement
+                : incoming.messageType;
+        final mergedMessage = existing.copyWith(
+          content: incoming.content,
+          timestamp: incoming.timestamp,
+          messageType: messageType,
+          isForward: isForward,
+          isAnnouncement: isAnnouncement,
+          isEdited: existing.isEdited || incoming.isEdited,
+          editVersion: existing.editVersion > incoming.editVersion
+              ? existing.editVersion
+              : incoming.editVersion,
+          userStates: <String, MessageState>{
+            ...existing.userStates,
+            ...incoming.userStates,
+          },
+          readByCount: existing.readByCount > incoming.readByCount
+              ? existing.readByCount
+              : incoming.readByCount,
+          isReadBySomeone:
+              existing.isReadBySomeone || incoming.isReadBySomeone,
+          viewCount: existing.viewCount > incoming.viewCount
+              ? existing.viewCount
+              : incoming.viewCount,
+          threadMessages: incoming.threadMessages.isNotEmpty
+              ? incoming.threadMessages
+              : existing.threadMessages,
+        ).preserveReactionSnapshotFrom(existing);
+        merged[index] = mergedMessage;
       }
     }
     // Room-list refreshes contain only a latest-message preview. Preserve the
