@@ -1014,7 +1014,7 @@ class ChatRemoteRepository {
         messages.add(MessageModel(
           id: messageId.toString(),
           senderId: senderKey,
-          messageType: forwardedFromId > 0
+          messageType: forwardedFromId > 0 || _asBool(row['is_forwarded'])
               ? MessageType.forward
               : isSystem
                   ? MessageType.announcement
