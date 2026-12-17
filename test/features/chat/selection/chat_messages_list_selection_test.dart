@@ -1,0 +1,155 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:telware_cross_platform/core/models/chat_model.dart';
+import 'package:telware_cross_platform/core/models/message_model.dart';
+import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
+import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
+import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
+import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
+import 'package:telware_cross_platform/features/chat/utils/message_selection_state.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/chat_messages_list.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/floating_menu_overlay.dart';
+
+MessageModel _message(String id, String text) => MessageModel(
+      id: id,
+      localId: 'local-$id',
+      senderId: 'other-user',
+      messageType: MessageType.normal,
+      messageContentType: MessageContentType.text,
+      content: TextContent(text),
+      timestamp: DateTime.utc(2026, 12, 17, 10, int.parse(id)),
+      userStates: <String, MessageState>{},
+    );
+
+class _SelectionHost extends StatefulWidget {
+  const _SelectionHost();
+
+  @override
+  State<_SelectionHost> createState() => _SelectionHostState();
+}
+
+class _SelectionHostState extends State<_SelectionHost> {
+  final ScrollController _scrollController = ScrollController();
+  final List<MessageModel> _messages = <MessageModel>[
+    _message('1', 'First message'),
+    _message('2', 'Second message'),
+    _message('3', 'Third message'),
+  ];
+  final Set<String> _selected = <String>{};
+  late final ChatModel _chat = ChatModel(
+    id: '10',
+    title: 'Test chat',
+    userIds: <String>['other-user'],
+    type: ChatType.private,
+    messages: _messages,
+  );
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _toggle(MessageModel message) {
+    final key = messageSelectionKey('10', message);
+    setState(() {
+      if (!_selected.add(key)) _selected.remove(key);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ProviderScope(
+      child: MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              Text('selected:${_selected.length}'),
+              Expanded(
+                child: ChatMessagesList(
+                  scrollController: _scrollController,
+                  chatContent: _messages,
+                  selectedMessageKeys: Set<String>.unmodifiable(_selected),
+                  selectionRoomId: '10',
+                  type: ChatType.private,
+                  messageMatches: const <int, List<MapEntry<int, int>>>{},
+                  replyMessage: null,
+                  chatId: '10',
+                  pinnedMessages: <MessageModel>[],
+                  messages: _messages,
+                  updateChatMessages: (_) {},
+                  onPin: (_) {},
+                  onLongPress: _toggle,
+                  onReply: (_) {},
+                  onEdit: (_) {},
+                  chat: _chat,
+                  reactionPolicy: const ZenoraReactionPolicy(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+ValueKey<String> _rowKey(MessageModel message) => ValueKey<String>(
+      'message-selection-row:${messageSelectionKey('10', message)}',
+    );
+
+void main() {
+  group('ChatMessagesList message selection gestures', () {
+    testWidgets('long press selects; taps add and remove individual messages',
+        (tester) async {
+      await tester.pumpWidget(const _SelectionHost());
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.byKey(_rowKey(_message('1', 'First message'))));
+      await tester.pumpAndSettle();
+      expect(find.text('selected:1'), findsOneWidget);
+
+      await tester.tap(find.byKey(_rowKey(_message('2', 'Second message'))));
+      await tester.pumpAndSettle();
+      expect(find.text('selected:2'), findsOneWidget);
+
+      await tester.tap(find.byKey(_rowKey(_message('1', 'First message'))));
+      await tester.pumpAndSettle();
+      expect(find.text('selected:1'), findsOneWidget);
+
+      await tester.tap(find.byKey(_rowKey(_message('2', 'Second message'))));
+      await tester.pumpAndSettle();
+      expect(find.text('selected:0'), findsOneWidget);
+    });
+
+    testWidgets('empty space opposite an outgoing-style bubble remains tappable',
+        (tester) async {
+      await tester.pumpWidget(const _SelectionHost());
+      await tester.pumpAndSettle();
+
+      final row = find.byKey(_rowKey(_message('3', 'Third message')));
+      final rect = tester.getRect(row);
+      await tester.tapAt(Offset(rect.right - 5, rect.center.dy));
+      await tester.pumpAndSettle();
+
+      expect(find.text('selected:1'), findsOneWidget);
+    });
+
+    testWidgets('selection mode consumes bubble taps instead of opening message actions',
+        (tester) async {
+      await tester.pumpWidget(const _SelectionHost());
+      await tester.pumpAndSettle();
+
+      final first = find.byKey(_rowKey(_message('1', 'First message')));
+      await tester.longPress(first);
+      await tester.pumpAndSettle();
+      expect(find.text('selected:1'), findsOneWidget);
+
+      await tester.tap(first);
+      await tester.pumpAndSettle();
+      expect(find.text('selected:0'), findsOneWidget);
+      expect(find.byType(FloatingMenuOverlay), findsNothing);
+    });
+  });
+}
