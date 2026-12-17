@@ -81,6 +81,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
   List<dynamic> chatContent = [];
   List<int> _chatContentMessageFingerprints = const <int>[];
+  String _chatContentRoomId = '';
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   Timer? _messageSyncTimer;
@@ -1774,6 +1775,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     _isMuted = chatModel.isMuted;
     if (chatModel.draft != null && chatModel.draft!.isNotEmpty) {
       _messageController.text = chatModel.draft ?? '';
+    }
+    if (_chatContentRoomId != requestedChatId) {
+      _chatContentRoomId = requestedChatId;
+      _chatContentMessageFingerprints = const <int>[];
+      chatContent = <dynamic>[];
     }
     final messageFingerprints = _messageRenderFingerprints(messages);
     if (!listEquals(_chatContentMessageFingerprints, messageFingerprints)) {
