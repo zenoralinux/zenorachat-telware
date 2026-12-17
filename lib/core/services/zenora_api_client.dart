@@ -927,7 +927,7 @@ class ZenoraApiClient {
           'room_id': roomId,
           'body': caption,
           'reply_to_id': replyToId,
-          'client_message_id': clientMessageId.trim(),
+          // message_send.php only accepts client_message_id for text messages.
           'upload_id': uploaded['upload_id'],
           'media_kind': 'photo',
           if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
@@ -1015,7 +1015,6 @@ class ZenoraApiClient {
           'room_id': roomId,
           'body': caption,
           'reply_to_id': replyToId,
-          'client_message_id': clientMessageId.trim(),
           'upload_id': uploaded['upload_id'],
           'media_kind': 'video',
           'media_duration': durationSeconds.clamp(0, 86400),
@@ -1496,7 +1495,7 @@ class ZenoraApiClient {
         'room_id': roomId,
         'body': caption,
         'upload_id': uploadId,
-        'client_message_id': clientMessageId.trim(),
+        // message_send.php rejects client_message_id for non-text media.
         'media_kind': 'video_note',
         'media_duration': durationSeconds.clamp(0, 86400),
         'reply_to_id': replyToId,
@@ -1732,7 +1731,6 @@ class ZenoraApiClient {
         'room_id': roomId,
         'body': caption,
         'upload_id': uploadId,
-        'client_message_id': clientMessageId.trim(),
         'media_kind': isMusic ? 'music' : 'voice',
         if (isMusic) 'music_message': '1',
         if (!isMusic) 'voice_message': '1',
