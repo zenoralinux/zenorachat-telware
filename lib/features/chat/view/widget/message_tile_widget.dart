@@ -68,6 +68,7 @@ class MessageTileWidget extends ConsumerWidget {
   final Future<void> Function(String emoji)? onReact;
   final VoidCallback? onReactionDetails;
   final String? highlightedReactionEmoji;
+  final bool selectionGestureManagedByParent;
 
   const MessageTileWidget(
       {super.key,
@@ -93,7 +94,8 @@ class MessageTileWidget extends ConsumerWidget {
       this.reactionPolicy = const ZenoraReactionPolicy(),
       this.onReact,
       this.onReactionDetails,
-      this.highlightedReactionEmoji});
+      this.highlightedReactionEmoji,
+      this.selectionGestureManagedByParent = false});
 
 
   Future<void> _showGroupMessageReaders(
@@ -605,9 +607,11 @@ class MessageTileWidget extends ConsumerWidget {
                 int.tryParse(messageModel.id ?? '') != null
             ? () => unawaited(onReact!('❤️'))
             : null,
-        onLongPress: () {
-          onLongPress(messageModel);
-        },
+        // ChatMessagesList owns selection gestures for chat rows so a
+        // nested recognizer cannot compete with the row-level tap/long-press.
+        onLongPress: selectionGestureManagedByParent
+            ? null
+            : () => onLongPress(messageModel),
         onTap: onTapOverride ?? (onPress == null
             ? () {
                 SystemChannels.textInput.invokeMethod('TextInput.hide');
