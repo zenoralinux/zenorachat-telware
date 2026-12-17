@@ -790,161 +790,148 @@ class MessageTileWidget extends ConsumerWidget {
                   messageModel.channelCommentsRootMessageId > 0;
               final bubbleColumn = Column(
                 mainAxisSize: MainAxisSize.min,
-                // Only forwarded bubbles stretch internally so the header can
-                // align left and its footer can remain pinned to the right.
                 crossAxisAlignment: isForwarded
                     ? CrossAxisAlignment.stretch
                     : CrossAxisAlignment.end,
                 children: [
-                      if (isForwarded)
-                        Align(
-                          key: ValueKey<String>(
-                            'forward-header-$chatId-${messageModel.id ?? messageModel.localId}',
-                          ),
-                          alignment: Alignment.centerLeft,
-                          child: Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                            borderRadius: BorderRadius.circular(10),
-                            onTap: canOpenForwardSource
-                                ? () => unawaited(openForwardSourceMessage(
-                                      context: context,
-                                      ref: ref,
-                                      message: messageModel,
-                                    ))
-                                : null,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 5,
-                                vertical: 2,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
+                  if (isForwarded)
+                    Align(
+                      key: ValueKey<String>(
+                        'forward-header-$chatId-${messageModel.id ?? messageModel.localId}',
+                      ),
+                      alignment: Alignment.centerLeft,
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: canOpenForwardSource
+                              ? () => unawaited(openForwardSourceMessage(
+                                    context: context,
+                                    ref: ref,
+                                    message: messageModel,
+                                  ))
+                              : null,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 2,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  FontAwesomeIcons.share,
+                                  size: 12,
+                                  color: Palette.icons,
+                                ),
+                                const SizedBox(width: 6),
+                                FutureBuilder<Uint8List?>(
+                                  future: forwardOrigin != null &&
+                                          forwardOrigin.avatarPath.isNotEmpty
+                                      ? ZenoraApiClient.instance.downloadAvatarBytes(
+                                          forwardOrigin.avatarPath,
+                                        )
+                                      : null,
+                                  builder: (context, snapshot) {
+                                    final bytes = snapshot.data;
+                                    final initial = forwardName.isNotEmpty
+                                        ? forwardName.substring(0, 1).toUpperCase()
+                                        : '?';
+                                    return CircleAvatar(
+                                      radius: 12,
+                                      backgroundColor: Palette.trinary,
+                                      backgroundImage: bytes != null
+                                          ? MemoryImage(bytes)
+                                          : null,
+                                      child: bytes == null
+                                          ? Text(
+                                              initial,
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                color: Palette.primaryText,
+                                              ),
+                                            )
+                                          : null,
+                                    );
+                                  },
+                                ),
+                                const SizedBox(width: 7),
+                                Flexible(
+                                  fit: FlexFit.loose,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Forwarded from',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          color: Palette.icons,
+                                          height: 1.1,
+                                        ),
+                                      ),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Flexible(
+                                            fit: FlexFit.loose,
+                                            child: Text(
+                                              forwardName.isEmpty ? 'Unknown' : forwardName,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: Palette.primaryText,
+                                                height: 1.2,
+                                              ),
+                                            ),
+                                          ),
+                                          if (forwardOrigin?.isVerified == true) ...[
+                                            const SizedBox(width: 3),
+                                            const Icon(
+                                              Icons.verified_rounded,
+                                              size: 12,
+                                              color: Palette.accent,
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (canOpenForwardSource)
                                   const Icon(
-                                    FontAwesomeIcons.share,
+                                    Icons.north_west_rounded,
                                     size: 12,
                                     color: Palette.icons,
                                   ),
-                                  const SizedBox(width: 6),
-                                  FutureBuilder<Uint8List?>(
-                                    future: forwardOrigin != null &&
-                                            forwardOrigin.avatarPath.isNotEmpty
-                                        ? ZenoraApiClient.instance.downloadAvatarBytes(
-                                            forwardOrigin.avatarPath,
-                                          )
-                                        : null,
-                                    builder: (context, snapshot) {
-                                      final bytes = snapshot.data;
-                                      final initial = forwardName.isNotEmpty
-                                          ? forwardName.substring(0, 1).toUpperCase()
-                                          : '?';
-                                      return CircleAvatar(
-                                        radius: 12,
-                                        backgroundColor: Palette.trinary,
-                                        backgroundImage: bytes != null
-                                            ? MemoryImage(bytes)
-                                            : null,
-                                        child: bytes == null
-                                            ? Text(
-                                                initial,
-                                                style: const TextStyle(
-                                                  fontSize: 10,
-                                                  color: Palette.primaryText,
-                                                ),
-                                              )
-                                            : null,
-                                      );
-                                    },
-                                  ),
-                                  const SizedBox(width: 7),
-                                  Flexible(
-                                    fit: FlexFit.loose,
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        const Text(
-                                          'Forwarded from',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            color: Palette.icons,
-                                            height: 1.1,
-                                          ),
-                                        ),
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Flexible(
-                                              fit: FlexFit.loose,
-                                              child: Text(
-                                                forwardName.isEmpty ? 'Unknown' : forwardName,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: Palette.primaryText,
-                                                  height: 1.2,
-                                                ),
-                                              ),
-                                            ),
-                                            if (forwardOrigin?.isVerified == true) ...[
-                                              const SizedBox(width: 3),
-                                              const Icon(
-                                                Icons.verified_rounded,
-                                                size: 12,
-                                                color: Palette.accent,
-                                              ),
-                                            ],
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (canOpenForwardSource)
-                                    const Icon(
-                                      Icons.north_west_rounded,
-                                      size: 12,
-                                      color: Palette.icons,
-                                    ),
-                                ],
-                              ),
-                            ),
+                              ],
                             ),
                           ),
                         ),
-                      _createMessageTile(
-                        context,
-                        messageModel.messageContentType,
-                        keyValue,
-                        ref,
-                        messageModel.isAppropriate
-                            ? text
-                            : 'This message has inappropriate content.',
                       ),
-                      _buildReactionBar(context),
-                      if (reactionPolicy.enabled &&
-                          messageModel.reactions.isNotEmpty &&
-                          int.tryParse(messageModel.id ?? '') != null)
-                        const SizedBox(height: 18),
-                      if (isForwarded)
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: Padding(
-                          padding: const EdgeInsets.only(top: 5),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (isPinned) ...[
-                                Transform.rotate(
-                                  angle: 45 * (3.141592653589793 / 180),
-                                  child: const Icon(Icons.push_pin_rounded, size: 12),
-                                ),
-                        )
-                      else
+                    ),
+                  _createMessageTile(
+                    context,
+                    messageModel.messageContentType,
+                    keyValue,
+                    ref,
+                    messageModel.isAppropriate
+                        ? text
+                        : 'This message has inappropriate content.',
+                  ),
+                  _buildReactionBar(context),
+                  if (reactionPolicy.enabled &&
+                      messageModel.reactions.isNotEmpty &&
+                      int.tryParse(messageModel.id ?? '') != null)
+                    const SizedBox(height: 18),
+                  if (isForwarded)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child:
                       Padding(
                         padding: const EdgeInsets.only(top: 5),
                         child: Row(
@@ -1010,21 +997,88 @@ class MessageTileWidget extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      if (showChannelComments)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: AnnouncementExtenstion(
-                            key: ValueKey<String>(
-                              'channel-comments-$chatId-${messageModel.id ?? messageModel.localId}',
+                    )
+                  else
+                  Padding(
+                    padding: const EdgeInsets.only(top: 5),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isPinned) ...[
+                          Transform.rotate(
+                            angle: 45 * (3.141592653589793 / 180),
+                            child: const Icon(Icons.push_pin_rounded, size: 12),
+                          ),
+                          const SizedBox(width: 2),
+                        ],
+                        if (isEdited) ...[
+                          const Text(
+                            "edited",
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Palette.primaryText,
                             ),
-                            isSentByMe: isSentByMe,
-                            message: messageModel,
-                            thread: thread,
-                            chatId: chatId,
-                            chatModel: chat,
+                          ),
+                          const SizedBox(width: 2),
+                        ],
+                        if (chat?.type == ChatType.channel ||
+                            messageModel.viewCount > 0) ...[
+                          const Icon(
+                            Icons.remove_red_eye_outlined,
+                            size: 12,
+                            color: Palette.primaryText,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            messageModel.viewCount.toString(),
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: Palette.primaryText,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                        ],
+                        Text(
+                          key: ValueKey(
+                            '$keyValue${MessageKeys.messageTimePostfix.value}',
+                          ),
+                          formatTimestamp(messageModel.timestamp),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Palette.primaryText,
                           ),
                         ),
-                    ],
+                        if (isSentByMe) ...[
+                          const SizedBox(width: 4),
+                          Icon(
+                            key: ValueKey(
+                              '$keyValue${MessageKeys.messageStatusPostfix.value}',
+                            ),
+                            messageState,
+                            size: 12,
+                            color: messageModel.hasReadReceipt
+                                ? const Color(0xFF4DA3FF)
+                                : Palette.primaryText,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (showChannelComments)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: AnnouncementExtenstion(
+                        key: ValueKey<String>(
+                          'channel-comments-$chatId-${messageModel.id ?? messageModel.localId}',
+                        ),
+                        isSentByMe: isSentByMe,
+                        message: messageModel,
+                        thread: thread,
+                        chatId: chatId,
+                        chatModel: chat,
+                      ),
+                    ),
+                ],
               );
               return isForwarded
                   ? IntrinsicWidth(child: bubbleColumn)
