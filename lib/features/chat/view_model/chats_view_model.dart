@@ -40,10 +40,49 @@ class ChatsViewModel extends _$ChatsViewModel {
     _userRequests.clear();
   }
 
-  void setOtherUsers(Map<String, UserModel> otherUsers) {
+  bool _sameUserSnapshot(UserModel a, UserModel b) {
+    return a.id == b.id &&
+        a.username == b.username &&
+        a.screenFirstName == b.screenFirstName &&
+        a.screenLastName == b.screenLastName &&
+        a.email == b.email &&
+        a.photo == b.photo &&
+        listEquals(a.photoBytes, b.photoBytes) &&
+        a.status == b.status &&
+        a.accountStatus == b.accountStatus &&
+        a.bio == b.bio &&
+        a.maxFileSize == b.maxFileSize &&
+        a.automaticDownloadEnable == b.automaticDownloadEnable &&
+        a.lastSeenPrivacy == b.lastSeenPrivacy &&
+        a.readReceiptsEnablePrivacy == b.readReceiptsEnablePrivacy &&
+        a.storiesPrivacy == b.storiesPrivacy &&
+        a.picturePrivacy == b.picturePrivacy &&
+        a.invitePermissionsPrivacy == b.invitePermissionsPrivacy &&
+        a.phone == b.phone &&
+        a.isAdmin == b.isAdmin &&
+        a.publicUsername == b.publicUsername &&
+        a.lastSeenAt == b.lastSeenAt &&
+        listEquals(a.blockedUsers, b.blockedUsers);
+  }
+
+  bool setOtherUsers(Map<String, UserModel> otherUsers) {
+    final stableUsers = <String, UserModel>{};
+    var changed = _otherUsers.length != otherUsers.length;
+    for (final entry in otherUsers.entries) {
+      final existing = _otherUsers[entry.key];
+      if (existing != null && _sameUserSnapshot(existing, entry.value)) {
+        stableUsers[entry.key] = existing;
+      } else {
+        stableUsers[entry.key] = entry.value;
+        changed = true;
+      }
+    }
+    if (!changed) return false;
+
     _userCacheGeneration++;
     _userRequests.clear();
-    _otherUsers = otherUsers;
+    _otherUsers = stableUsers;
+    return true;
   }
 
   Map<String, UserModel> getOtherUsers() {
@@ -113,8 +152,20 @@ class ChatsViewModel extends _$ChatsViewModel {
     return request;
   }
 
-  void setChats(List<ChatModel> chats) {
-    state = updateMessagesFilePath(chats);
+  bool setChats(List<ChatModel> chats) {
+    final nextChats = updateMessagesFilePath(chats);
+    final currentById = <String, ChatModel>{
+      for (final chat in state)
+        if (chat.id != null && chat.id!.isNotEmpty) chat.id!: chat,
+    };
+    final stableChats = nextChats.map((chat) {
+      final existing = chat.id == null ? null : currentById[chat.id];
+      return existing != null && existing == chat ? existing : chat;
+    }).toList(growable: false);
+
+    if (listEquals(state, stableChats)) return false;
+    state = stableChats;
+    return true;
   }
 
   void addChat(ChatModel chat) {
@@ -228,6 +279,7 @@ class ChatsViewModel extends _$ChatsViewModel {
     final nextPage = hasMoreOlder && oldestMessageId != null
         ? oldestMessageId
         : ChatModel.noMoreHistoryCursor;
+    if (listEquals(chat.messages, merged) && chat.nextPage == nextPage) return;
     state = [
       ...state.sublist(0, chatIndex),
       chat.copyWith(messages: merged, nextPage: nextPage),
@@ -258,6 +310,10 @@ class ChatsViewModel extends _$ChatsViewModel {
         newestTimestamp = message.timestamp;
       }
     }
+    if (listEquals(chat.messages, merged) &&
+        chat.nextPage == nextPage &&
+        chat.lastMessageId == newestId &&
+        chat.lastMessageTimestamp == newestTimestamp) return;
     state = [
       ...state.sublist(0, chatIndex),
       chat.copyWith(
@@ -283,6 +339,7 @@ class ChatsViewModel extends _$ChatsViewModel {
     final nextPage = hasMoreOlder && oldestMessageId != null
         ? oldestMessageId
         : ChatModel.noMoreHistoryCursor;
+    if (listEquals(chat.messages, merged) && chat.nextPage == nextPage) return;
     state = [
       ...state.sublist(0, chatIndex),
       chat.copyWith(messages: merged, nextPage: nextPage),
@@ -301,6 +358,9 @@ class ChatsViewModel extends _$ChatsViewModel {
       final id = int.tryParse(message.id ?? '') ?? 0;
       if (id > newestId) newestId = id;
     }
+    if (listEquals(chat.messages, merged) &&
+        chat.lastMessageId == newestId &&
+        chat.lastMessageTimestamp == messages.last.timestamp) return;
     state = [
       ...state.sublist(0, chatIndex),
       chat.copyWith(
@@ -564,24 +624,24 @@ class ChatsViewModel extends _$ChatsViewModel {
     ];
   }
 
-  void setMessageReadReceiptState({
+  bool setMessageReadReceiptState({
     required String chatId,
     required String messageId,
     required int readByCount,
     required bool isReadBySomeone,
   }) {
     final chatIndex = getChatIndex(chatId);
-    if (chatIndex < 0 || messageId.isEmpty) return;
+    if (chatIndex < 0 || messageId.isEmpty) return false;
     final chat = state[chatIndex];
     final messageIndex =
         chat.messages.indexWhere((message) => message.id == messageId);
-    if (messageIndex < 0) return;
+    if (messageIndex < 0) return false;
     final current = chat.messages[messageIndex];
     final normalizedCount = readByCount < 0 ? 0 : readByCount;
     final normalizedSeen = isReadBySomeone || normalizedCount > 0;
     if (current.readByCount == normalizedCount &&
         current.isReadBySomeone == normalizedSeen) {
-      return;
+      return false;
     }
     final updatedMessages = List<MessageModel>.from(chat.messages);
     updatedMessages[messageIndex] = current.copyWith(
@@ -593,6 +653,7 @@ class ChatsViewModel extends _$ChatsViewModel {
       chat.copyWith(messages: updatedMessages),
       ...state.sublist(chatIndex + 1),
     ];
+    return true;
   }
 
   Future<void> addReceivedMessage(Map<String, dynamic> response) async {
