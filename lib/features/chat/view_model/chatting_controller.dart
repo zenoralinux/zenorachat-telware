@@ -1363,10 +1363,12 @@ class ChattingController {
     _eventHandler.addEvent(msgEvent);
   }
 
-  void receiveMsg(Map<String, dynamic> response) {
-    _ref.read(chatsViewModelProvider.notifier).addReceivedMessage(response);
-    _localRepository.setChats(
-        _ref.read(chatsViewModelProvider), _ref.read(userProvider)!.id!);
+  Future<void> receiveMsg(Map<String, dynamic> response) async {
+    await _ref.read(chatsViewModelProvider.notifier).addReceivedMessage(response);
+    await _localRepository.setChats(
+      _ref.read(chatsViewModelProvider),
+      _ref.read(userProvider)!.id!,
+    );
   }
 
   void receiveGroupCreation(Map<String, dynamic> response) {
