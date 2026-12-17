@@ -311,11 +311,11 @@ class MessageModel {
   final String? searchSenderRoomId;
 
   /// A linked-channel mirror renders as the channel, not the original poster.
-  @HiveField(28)
+  @HiveField(28, defaultValue: false)
   final bool isChannelGroupMirror;
 
   /// A room-list row is a preview, not authoritative message history.
-  @HiveField(29)
+  @HiveField(29, defaultValue: false)
   final bool isPreviewOnly;
 
   /// Forward-origin label and total media count are transient chat-list metadata.
