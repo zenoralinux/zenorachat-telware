@@ -1778,6 +1778,43 @@ class ChattingController {
     // for the PHP-backed message pin model.
   }
 
+  /// Performs a server-confirmed single or bulk message deletion.
+  /// Local rows are removed only after the API confirms every requested ID.
+  Future<Map<String, dynamic>> deleteMessages({
+    required String roomId,
+    required List<MessageModel> messages,
+    required String deleteScope,
+  }) async {
+    final parsedRoomId = int.tryParse(roomId.trim()) ?? 0;
+    final ids = messages.map((message) => int.tryParse(message.id ?? '') ?? 0)
+        .toList(growable: false);
+    if (parsedRoomId <= 0 || ids.isEmpty || ids.length > 50 ||
+        ids.any((id) => id <= 0) ||
+        !const <String>{'me', 'both'}.contains(deleteScope)) {
+      throw const ZenoraApiException('INVALID_MESSAGE_DELETE_REQUEST', 422);
+    }
+    final response = await _remoteRepository.deleteMessages(
+      roomId: parsedRoomId,
+      messageIds: ids,
+      deleteScope: deleteScope,
+    );
+    final confirmed = (response['deleted_message_ids'] as List)
+        .map((value) => int.parse(value.toString())).toSet();
+    if (confirmed.length != ids.toSet().length ||
+        !confirmed.containsAll(ids)) {
+      throw const ZenoraApiException('MESSAGE_DELETE_NOT_CONFIRMED', 502);
+    }
+    final notifier = _ref.read(chatsViewModelProvider.notifier);
+    for (final message in messages) {
+      notifier.deleteMessage(message.id!, roomId);
+    }
+    final currentUserId = _ref.read(userProvider)?.id;
+    if (currentUserId != null && currentUserId.isNotEmpty) {
+      _localRepository.setChats(_ref.read(chatsViewModelProvider), currentUserId);
+    }
+    return response;
+  }
+
   // delete a message
   void deleteMsg(
     String msgId,
