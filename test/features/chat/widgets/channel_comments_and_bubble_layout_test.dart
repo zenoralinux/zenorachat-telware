@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
@@ -33,6 +34,14 @@ ChatModel _channel() => ChatModel(
       userIds: const <String>[],
       type: ChatType.channel,
       id: '40',
+      messages: <MessageModel>[],
+    );
+
+ChatModel _group() => ChatModel(
+      title: 'General',
+      userIds: const <String>[],
+      type: ChatType.group,
+      id: '41',
       messages: <MessageModel>[],
     );
 
@@ -209,78 +218,134 @@ void main() {
     });
   });
 
-  group('Channel sender name physical alignment', () {
-    for (final appDirection in <TextDirection>[
-      TextDirection.ltr,
-      TextDirection.rtl,
-    ]) {
-      testWidgets('keeps channel name on physical left in $appDirection',
-          (tester) async {
-        final message = MessageModel(
-          id: '201',
-          senderId: '0',
-          messageType: MessageType.normal,
-          messageContentType: MessageContentType.text,
-          content: TextContent('سلام Telegram update'),
-          timestamp: DateTime(2026, 12, 17, 10, 42),
-          userStates: <String, MessageState>{},
-          searchSenderType: 'channel',
-          searchSenderDisplayName: 'Announcements',
-        );
-        const tileKey = ValueKey<String>('channel-name-physical-left');
+  group('Received message title and body alignment', () {
+    final bodyCases = <MapEntry<String, TextDirection>>[
+      const MapEntry<String, TextDirection>('پیام فارسی', TextDirection.rtl),
+      const MapEntry<String, TextDirection>('English message', TextDirection.ltr),
+    ];
 
-        await tester.pumpWidget(
-          ProviderScope(
-            child: MaterialApp(
-              home: Directionality(
-                textDirection: appDirection,
-                child: Scaffold(
-                  body: Center(
-                    child: MessageTileWidget(
-                      key: tileKey,
-                      messageModel: message,
-                      chatId: '40',
-                      isSentByMe: false,
-                      showInfo: true,
-                      chat: _channel(),
-                      onReply: (_) {},
-                      onLongPress: (_) {},
-                      onEdit: (_) {},
-                      onPin: (_) {},
-                      onPress: () {},
-                      onDownloadTap: (_) {},
+    for (final roomType in <ChatType>[ChatType.group, ChatType.channel]) {
+      for (final appDirection in <TextDirection>[
+        TextDirection.ltr,
+        TextDirection.rtl,
+      ]) {
+        for (final bodyCase in bodyCases) {
+          testWidgets(
+            'keeps ${roomType.name} sender title left and ${bodyCase.value.name} body aligned by content in ${appDirection.name}',
+            (tester) async {
+              final roomId = roomType == ChatType.channel ? '40' : '41';
+              final senderName =
+                  roomType == ChatType.channel ? 'Announcements' : 'Alex';
+              final message = MessageModel(
+                id: '201',
+                senderId: roomType == ChatType.channel ? '0' : '7',
+                messageType: MessageType.normal,
+                messageContentType: MessageContentType.text,
+                content: TextContent(bodyCase.key),
+                timestamp: DateTime(2026, 12, 17, 10, 42),
+                userStates: <String, MessageState>{},
+                searchSenderType:
+                    roomType == ChatType.channel ? 'channel' : 'user',
+                searchSenderDisplayName: senderName,
+              );
+              final chat =
+                  roomType == ChatType.channel ? _channel() : _group();
+              final tileKey = ValueKey<String>(
+                'received-${roomType.name}-${appDirection.name}-${bodyCase.value.name}',
+              );
+
+              await tester.pumpWidget(
+                ProviderScope(
+                  child: MaterialApp(
+                    home: Directionality(
+                      textDirection: appDirection,
+                      child: Scaffold(
+                        body: Center(
+                          child: MessageTileWidget(
+                            key: tileKey,
+                            messageModel: message,
+                            chatId: roomId,
+                            isSentByMe: false,
+                            showInfo: true,
+                            chat: chat,
+                            onReply: (_) {},
+                            onLongPress: (_) {},
+                            onEdit: (_) {},
+                            onPin: (_) {},
+                            onPress: () {},
+                            onDownloadTap: (_) {},
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
+              );
+              await tester.pumpAndSettle();
 
-        final senderFinder = find.text('Announcements');
-        final bodyFinder = find.descendant(
-          of: find.byKey(
-            ValueKey<String>(
-              '${tileKey.value}${MessageKeys.messageContentPostfix.value}',
-            ),
-          ),
-          matching: find.byType(RichText),
-        );
-        expect(senderFinder, findsOneWidget);
-        expect(bodyFinder, findsOneWidget);
+              final bubbleFinder = find.byKey(
+                ValueKey<String>('message-bubble-$roomId-201'),
+              );
+              final senderFinder = find.text(senderName);
+              final bodyKey = ValueKey<String>(
+                '${tileKey.value}${MessageKeys.messageContentPostfix.value}',
+              );
+              final bodyFinder = find.descendant(
+                of: find.byKey(bodyKey),
+                matching: find.byType(RichText),
+              );
 
-        final senderText = tester.widget<Text>(senderFinder);
-        expect(senderText.textAlign, TextAlign.left);
-        final senderRect = tester.getRect(senderFinder);
-        final bodyRect = tester.getRect(bodyFinder);
-        expect(senderRect.left, closeTo(bodyRect.left, 1));
-        expect(
-          (tester.firstWidget(bodyFinder) as RichText).textDirection,
-          TextDirection.rtl,
-        );
-        expect(tester.takeException(), isNull);
-      });
+              expect(bubbleFinder, findsOneWidget);
+              expect(senderFinder, findsOneWidget);
+              expect(bodyFinder, findsOneWidget);
+
+              final bubbleRect = tester.getRect(bubbleFinder);
+              final senderRect = tester.getRect(senderFinder);
+              final senderWidget = tester.widget<Text>(senderFinder);
+              expect(senderWidget.textAlign, TextAlign.left);
+              expect(senderRect.left, closeTo(bubbleRect.left + 12, 1));
+              expect(senderRect.right, closeTo(bubbleRect.right - 12, 1));
+
+              final bodyWidget = tester.widget<RichText>(bodyFinder);
+              expect(bodyWidget.textDirection, bodyCase.value);
+              expect(bodyWidget.textAlign, TextAlign.start);
+              final bodyRect = tester.getRect(bodyFinder);
+              expect(bodyRect.left, closeTo(bubbleRect.left + 12, 1));
+              expect(bodyRect.right, closeTo(bubbleRect.right - 12, 1));
+
+              final paragraph = tester.renderObject<RenderParagraph>(bodyFinder);
+              final boxes = paragraph.getBoxesForSelection(
+                TextSelection(
+                  baseOffset: 0,
+                  extentOffset: bodyCase.key.length,
+                ),
+              );
+              expect(boxes, isNotEmpty);
+              final glyphLeft = boxes
+                  .map((box) => paragraph
+                      .localToGlobal(Offset(box.left, box.top)).dx)
+                  .reduce((left, right) => left < right ? left : right);
+              final glyphRight = boxes
+                  .map((box) => paragraph
+                      .localToGlobal(Offset(box.right, box.bottom)).dx)
+                  .reduce((left, right) => left > right ? left : right);
+
+              if (bodyCase.value == TextDirection.rtl) {
+                expect(
+                  bubbleRect.right - 12 - glyphRight,
+                  lessThan(4),
+                );
+              } else {
+                expect(
+                  glyphLeft - (bubbleRect.left + 12),
+                  lessThan(4),
+                );
+              }
+              expect(tester.takeException(), isNull);
+            },
+          );
+        }
+      }
     }
   });
 
