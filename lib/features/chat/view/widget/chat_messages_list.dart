@@ -137,10 +137,13 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
         final currentUserId = ref.read(userProvider)?.id ?? '';
         final isSystemMessage = item.isAnnouncement ||
             item.messageType == MessageType.announcement;
+        final isOutgoingMessage = !item.isChannelGroupMirror &&
+            currentUserId.isNotEmpty &&
+            item.senderId == currentUserId;
         final isIncomingGroupMessage = widget.type == ChatType.group &&
             !isSystemMessage &&
             currentUserId.isNotEmpty &&
-            item.senderId != currentUserId;
+            !isOutgoingMessage;
 
         final messageTile = MessageTileWidget(
           key: ValueKey(
@@ -148,7 +151,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
           ),
           messageModel: item,
           chatId: widget.chatId ?? '',
-          isSentByMe: item.senderId == currentUserId,
+          isSentByMe: isOutgoingMessage,
           showInfo: widget.type != ChatType.private,
           highlights: widget.messageMatches[index] ?? const [MapEntry(0, 0)],
           onDownloadTap: (String? filePath) {
@@ -281,13 +284,15 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                             child: MessageSenderAvatarWidget(
                               key: ValueKey('sender-avatar-${item.senderId}'),
                               userId: item.senderId,
+                              senderDisplayName: item.searchSenderDisplayName,
+                              avatarUrl: item.searchSenderAvatarUrl,
                               size: 34,
                             ),
                           ),
                         ),
                       Expanded(
                         child: Align(
-                          alignment: item.senderId == currentUserId
+                          alignment: isOutgoingMessage
                               ? AlignmentDirectional.centerEnd
                               : AlignmentDirectional.centerStart,
                           child: AbsorbPointer(

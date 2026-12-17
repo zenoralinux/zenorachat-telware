@@ -1,6 +1,7 @@
 // ignore_for_file: must_be_immutable
 
 import 'dart:async';
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 import 'package:flutter/services.dart';
@@ -549,17 +550,27 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           : reactionPayload['enabled'] == false
               ? <Map<String, dynamic>>[]
               : _parseNotificationItems(reactionPayload['mentions']);
-      if (mentions != null || reactions != null) {
+      final mentionsChanged = mentions != null &&
+          !const DeepCollectionEquality().equals(
+            _unreadMentionNotifications,
+            mentions,
+          );
+      final reactionsChanged = reactions != null &&
+          !const DeepCollectionEquality().equals(
+            _unreadReactionNotifications,
+            reactions,
+          );
+      if (mentionsChanged || reactionsChanged) {
         setState(() {
-          if (mentions != null) {
+          if (mentionsChanged) {
             _unreadMentionNotifications
               ..clear()
-              ..addAll(mentions);
+              ..addAll(mentions!);
           }
-          if (reactions != null) {
+          if (reactionsChanged) {
             _unreadReactionNotifications
               ..clear()
-              ..addAll(reactions);
+              ..addAll(reactions!);
           }
         });
       }
@@ -620,7 +631,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   Future<void> _refreshPinnedMessages(String roomId) async {
     if (roomId.isEmpty || !mounted) return;
     final items = await ref.read(chattingControllerProvider).loadPinnedMessages(roomId);
-    if (!mounted) return;
+    if (!mounted ||
+        const DeepCollectionEquality().equals(pinnedMessages, items)) {
+      return;
+    }
     setState(() {
       pinnedMessages = items;
       if (pinnedMessages.isEmpty) {
@@ -1350,14 +1364,20 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
   List<dynamic> _generateChatContentWithDateLabels(
       List<MessageModel> messages) {
+    // rooms.php supplies compact previews, not authoritative message history.
+    // Keep them available to the chat list, but render them only after the
+    // corresponding messages_fetch.php row hydrates system/reply/sender metadata.
+    final visibleMessages = messages
+        .where((message) => !message.isPreviewOnly)
+        .toList(growable: false);
     final List<dynamic> chatContent = [];
-    for (int i = 0; i < messages.length; i++) {
+    for (int i = 0; i < visibleMessages.length; i++) {
       if (i == 0 ||
-          !isSameDay(messages[i - 1].timestamp, messages[i].timestamp)) {
+          !isSameDay(visibleMessages[i - 1].timestamp, visibleMessages[i].timestamp)) {
         chatContent.add(DateLabelWidget(
-            label: DateFormat('MMMM d').format(messages[i].timestamp)));
+            label: DateFormat('MMMM d').format(visibleMessages[i].timestamp)));
       }
-      chatContent.add(messages[i]);
+      chatContent.add(visibleMessages[i]);
     }
     return chatContent;
   }

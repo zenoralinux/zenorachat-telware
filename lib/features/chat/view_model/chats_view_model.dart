@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -114,11 +115,22 @@ class ChatsViewModel extends _$ChatsViewModel {
   }
 
   void setChats(List<ChatModel> chats) {
-    state = updateMessagesFilePath(chats);
+    final next = updateMessagesFilePath(chats);
+    if (const DeepCollectionEquality().equals(state, next)) return;
+    state = next;
   }
 
   void addChat(ChatModel chat) {
     state = [chat, ...state];
+  }
+
+  void _publishChatUpdate(int chatIndex, ChatModel updatedChat) {
+    if (state[chatIndex] == updatedChat) return;
+    state = [
+      ...state.sublist(0, chatIndex),
+      updatedChat,
+      ...state.sublist(chatIndex + 1),
+    ];
   }
 
   List<MessageModel> _mergeZenoraMessages(
@@ -133,7 +145,7 @@ class ChatsViewModel extends _$ChatsViewModel {
               candidate.localId == message.localId));
       if (index < 0) {
         merged.add(message);
-      } else if (!merged[index].editPending) {
+      } else if (merged[index].isPreviewOnly || !merged[index].editPending) {
         // Prefer authoritative server content unless this local message has a
         // durable edit operation waiting for its server acknowledgement.
         // Keep local photo files across history refreshes; a server snapshot
@@ -228,11 +240,10 @@ class ChatsViewModel extends _$ChatsViewModel {
     final nextPage = hasMoreOlder && oldestMessageId != null
         ? oldestMessageId
         : ChatModel.noMoreHistoryCursor;
-    state = [
-      ...state.sublist(0, chatIndex),
+    _publishChatUpdate(
+      chatIndex,
       chat.copyWith(messages: merged, nextPage: nextPage),
-      ...state.sublist(chatIndex + 1),
-    ];
+    );
   }
 
 
@@ -258,16 +269,15 @@ class ChatsViewModel extends _$ChatsViewModel {
         newestTimestamp = message.timestamp;
       }
     }
-    state = [
-      ...state.sublist(0, chatIndex),
+    _publishChatUpdate(
+      chatIndex,
       chat.copyWith(
         messages: merged,
         nextPage: nextPage,
         lastMessageId: newestId,
         lastMessageTimestamp: newestTimestamp,
       ),
-      ...state.sublist(chatIndex + 1),
-    ];
+    );
   }
 
   void addOldMsgs(
@@ -283,11 +293,10 @@ class ChatsViewModel extends _$ChatsViewModel {
     final nextPage = hasMoreOlder && oldestMessageId != null
         ? oldestMessageId
         : ChatModel.noMoreHistoryCursor;
-    state = [
-      ...state.sublist(0, chatIndex),
+    _publishChatUpdate(
+      chatIndex,
       chat.copyWith(messages: merged, nextPage: nextPage),
-      ...state.sublist(chatIndex + 1),
-    ];
+    );
   }
 
   void addNewMsgs(String chatId, List<MessageModel> messages) {
@@ -301,15 +310,14 @@ class ChatsViewModel extends _$ChatsViewModel {
       final id = int.tryParse(message.id ?? '') ?? 0;
       if (id > newestId) newestId = id;
     }
-    state = [
-      ...state.sublist(0, chatIndex),
+    _publishChatUpdate(
+      chatIndex,
       chat.copyWith(
         messages: merged,
         lastMessageId: newestId,
         lastMessageTimestamp: messages.last.timestamp,
       ),
-      ...state.sublist(chatIndex + 1),
-    ];
+    );
   }
 
   void setRoomReadState(String chatId, int lastReadId) {

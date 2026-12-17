@@ -253,9 +253,47 @@ class ZenoraChatListPreviewMapper {
       row['last_message_sender_user_id'],
       row['last_message_sender_id'],
     ]);
-    final senderId = senderValue.isEmpty || senderValue == '0'
-        ? currentUserId
-        : senderValue;
+    // Never infer that a missing/zero sender is the current user. The API
+    // deliberately uses sender_id=0 for linked-channel mirrors.
+    final senderId = senderValue.isEmpty ? '0' : senderValue;
+    final channelSource = _map(row['last_message_channel_source_room'] ??
+        preview['channel_source_room']);
+    final isChannelGroupMirror =
+        _bool(row['last_message_is_channel_group_mirror']) ||
+        _bool(preview['is_channel_group_mirror']);
+    final senderType = _first(<dynamic>[
+      row['last_message_sender_type'],
+      preview['sender_type'],
+    ]).toLowerCase();
+    final isChannelSender = isChannelGroupMirror || senderType == 'channel';
+    final senderDisplayName = isChannelSender
+        ? _nullableFirst(
+            row['last_message_sender_display_name'],
+            channelSource['name'],
+          )
+        : null;
+    final senderUsername = isChannelSender
+        ? _nullableFirst(
+            row['last_message_sender_username'],
+            channelSource['username'],
+          )
+        : null;
+    final senderAvatarUrl = isChannelSender
+        ? _nullableFirst(
+            _nullableFirst(
+              row['last_message_sender_avatar_url'],
+              row['last_message_sender_avatar'],
+            ),
+            channelSource['avatar_path'] ?? channelSource['avatar_url'],
+          )
+        : null;
+    final senderRoomIdValue = _first(<dynamic>[
+      row['last_message_sender_room_id'],
+      channelSource['id'],
+    ]);
+    final senderRoomId = senderRoomIdValue.isEmpty || senderRoomIdValue == '0'
+        ? null
+        : senderRoomIdValue;
     final peerId = _first(<dynamic>[row['other_user_id']]);
     final roomType = _first(<dynamic>[
       row['type'],
@@ -290,7 +328,10 @@ class ZenoraChatListPreviewMapper {
         _bool(preview['is_edited']) ||
         editedAt.isNotEmpty ||
         _int(row['edit_version'] ?? preview['edit_version']) > 1;
-    final isAnnouncement = _bool(row['is_announcement']) ||
+    final isAnnouncement = _bool(row['last_message_is_system']) ||
+        _bool(row['is_system']) ||
+        _bool(row['is_announcement']) ||
+        _bool(preview['is_system']) ||
         _bool(preview['is_announcement']) ||
         _first(<dynamic>[row['message_type'], preview['message_type']])
                 .toLowerCase() ==
@@ -319,6 +360,15 @@ class ZenoraChatListPreviewMapper {
       mediaAttachmentCount: mediaAttachmentCount,
       isAnnouncement: isAnnouncement,
       isEdited: isEdited,
+      isChannelGroupMirror: isChannelGroupMirror,
+      isPreviewOnly: true,
+      searchSenderDisplayName: senderDisplayName,
+      searchSenderUsername: senderUsername,
+      searchSenderAvatarUrl: senderAvatarUrl,
+      searchSenderType: isChannelSender
+          ? (senderType.isEmpty ? 'channel' : senderType)
+          : null,
+      searchSenderRoomId: senderRoomId,
       readByCount: _int(row['last_message_read_by_count']),
       isReadBySomeone: _bool(row['last_message_is_read_by_someone']),
       viewCount: _int(row['last_message_view_count'] ?? row['view_count']),

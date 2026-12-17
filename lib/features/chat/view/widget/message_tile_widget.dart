@@ -289,6 +289,7 @@ class MessageTileWidget extends ConsumerWidget {
           showInfo: showInfo,
           isSentByMe: isSentByMe,
           userId: messageModel.senderId,
+          senderDisplayName: messageModel.searchSenderDisplayName,
         ),
         if (parentMessage != null) ParentMessage(parentMessage: parentMessage),
         Wrap(

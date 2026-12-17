@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:collection/collection.dart';
 import 'package:hive/hive.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/stories/utils/utils_functions.dart';
@@ -185,12 +186,12 @@ class ChatModel {
     if (identical(this, other)) return true;
 
     return other.title == title &&
-        other.userIds == userIds &&
+        const DeepCollectionEquality().equals(other.userIds, userIds) &&
         other.type == type &&
         other.photo == photo &&
         other.id == id &&
-        other.admins == admins &&
-        other.creators == creators &&
+        const DeepCollectionEquality().equals(other.admins, admins) &&
+        const DeepCollectionEquality().equals(other.creators, creators) &&
         other.description == description &&
         other.lastMessageTimestamp == lastMessageTimestamp &&
         other.isArchived == isArchived &&
@@ -198,7 +199,7 @@ class ChatModel {
         other.muteUntil == muteUntil &&
         other.draft == draft &&
         other.isMentioned == isMentioned &&
-        other.messages == messages &&
+        const DeepCollectionEquality().equals(other.messages, messages) &&
         other.messagingPermission == messagingPermission &&
         other.encryptionKey == encryptionKey &&
         other.isFiltered == isFiltered &&
@@ -236,19 +237,19 @@ class ChatModel {
   @override
   int get hashCode {
     return title.hashCode ^
-        userIds.hashCode ^
+        const DeepCollectionEquality().hash(userIds) ^
         type.hashCode ^
         photo.hashCode ^
         id.hashCode ^
-        admins.hashCode ^
+        const DeepCollectionEquality().hash(admins) ^
         description.hashCode ^
         lastMessageTimestamp.hashCode ^
         isArchived.hashCode ^
         isMuted.hashCode ^
         draft.hashCode ^
-        creators.hashCode ^
+        const DeepCollectionEquality().hash(creators) ^
         isMentioned.hashCode ^
-        messages.hashCode ^ // Include messages in hashCode
+        const DeepCollectionEquality().hash(messages) ^ // Include messages in hashCode
         messagingPermission.hashCode ^
         encryptionKey.hashCode ^
         isFiltered.hashCode ^

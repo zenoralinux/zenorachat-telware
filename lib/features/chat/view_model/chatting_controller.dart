@@ -133,11 +133,11 @@ class ChattingController {
               message.localId == incoming.localId));
       if (index < 0) {
         merged.add(incoming);
-      } else if (!merged[index].editPending &&
-          incoming.messageContentType == MessageContentType.text) {
-        // A text preview can carry the latest edited body; never overwrite a
-        // local edit that is still in the durable Zenora edit outbox.
-        merged[index] = incoming;
+      } else {
+        // rooms.php is a preview source, not message history. Once a message
+        // exists locally, only messages_fetch.php may replace its canonical
+        // content and metadata (system/reply/forward/reaction/sender identity).
+        continue;
       }
     }
     // Room-list refreshes contain only a latest-message preview. Preserve the

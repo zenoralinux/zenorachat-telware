@@ -1017,6 +1017,9 @@ class ChatRemoteRepository {
             ? null
             : ForwardOrigin.fromMap(rawForwardOrigin);
         final isSystem = _asBool(row['is_system']);
+        final isChannelGroupMirror = _asBool(row['is_channel_group_mirror']);
+        final channelSource = _asMap(row['channel_source_room']);
+        final mirrorSourceRoomId = _asInt(channelSource['id']);
         final userStates = <String, MessageState>{};
         final rawUserStates = _asMap(row['user_states']);
         for (final entry in rawUserStates.entries) {
@@ -1046,6 +1049,23 @@ class ChatRemoteRepository {
               (row['forwarded_from_source_room_type'] ?? '').toString(),
           forwardContent: row['forward_content']?.toString(),
           forwardOrigin: forwardOrigin,
+          isChannelGroupMirror: isChannelGroupMirror,
+          searchSenderDisplayName: isChannelGroupMirror
+              ? _firstNonEmpty(<dynamic>[channelSource['name']])
+              : null,
+          searchSenderUsername: isChannelGroupMirror
+              ? _firstNonEmpty(<dynamic>[channelSource['username']])
+              : null,
+          searchSenderAvatarUrl: isChannelGroupMirror
+              ? _firstNonEmpty(<dynamic>[
+                  channelSource['avatar_path'],
+                  channelSource['avatar_url'],
+                ])
+              : null,
+          searchSenderType: isChannelGroupMirror ? 'channel' : null,
+          searchSenderRoomId: isChannelGroupMirror && mirrorSourceRoomId > 0
+              ? mirrorSourceRoomId.toString()
+              : null,
           isPinned: _asBool(row['is_pinned']),
           isAnnouncement: isSystem,
           isEdited: row['edited_at'] != null,

@@ -283,6 +283,81 @@ void main() {
       expect(audio.mediaUrl, audio.artworkUrl);
     });
 
+    test('never guesses that a missing or zero sender is the current user', () {
+      final missing = map({
+        'last_message_id': 57,
+        'last_message_body': 'Preview without sender',
+        'last_message_time': '2026-12-17T10:13:00Z',
+      });
+      final zero = map({
+        'last_message_id': 58,
+        'last_message_sender_user_id': 0,
+        'last_message_body': 'Preview with zero sender',
+        'last_message_time': '2026-12-17T10:14:00Z',
+        'other_user_id': 99,
+      });
+
+      expect(missing, isNotNull);
+      expect(missing!.senderId, '0');
+      expect(missing.isPreviewOnly, isTrue);
+      expect(missing.userStates, isEmpty);
+      expect(zero, isNotNull);
+      expect(zero!.senderId, '0');
+      expect(zero.userStates, isEmpty);
+    });
+
+    test('hydrates linked-channel mirror identity without guessing self', () {
+      final message = map({
+        'type': 'group',
+        'last_message_id': 59,
+        'last_message_sender_user_id': 0,
+        'last_message_sender_type': 'channel',
+        'last_message_sender_room_id': 88,
+        'last_message_sender_display_name': 'Zenora updates',
+        'last_message_sender_avatar_url':
+            'https://zenora.test/api/avatar_thumbnail.php?file=channel.jpg',
+        'last_message_is_channel_group_mirror': 1,
+        'last_message_channel_source_room': {
+          'id': 88,
+          'type': 'channel',
+          'name': 'Zenora updates',
+          'avatar_path': 'channel.jpg',
+        },
+        'last_message_body': 'A channel post',
+        'last_message_time': '2026-12-17T10:15:00Z',
+      });
+
+      expect(message, isNotNull);
+      expect(message!.senderId, '0');
+      expect(message.isChannelGroupMirror, isTrue);
+      expect(message.isPreviewOnly, isTrue);
+      expect(message.searchSenderType, 'channel');
+      expect(message.searchSenderRoomId, '88');
+      expect(message.searchSenderDisplayName, 'Zenora updates');
+      expect(message.searchSenderAvatarUrl,
+          'https://zenora.test/api/avatar_thumbnail.php?file=channel.jpg');
+      expect(message.userStates, isEmpty);
+    });
+
+    test('structurally identical preview snapshots compare equal', () {
+      final first = map({
+        'last_message_id': 60,
+        'last_message_sender_user_id': 7,
+        'last_message_body': 'Stable snapshot',
+        'last_message_time': '2026-12-17T10:16:00Z',
+      });
+      final second = map({
+        'last_message_id': 60,
+        'last_message_sender_user_id': 7,
+        'last_message_body': 'Stable snapshot',
+        'last_message_time': '2026-12-17T10:16:00Z',
+      });
+
+      expect(first, isNotNull);
+      expect(first, second);
+      expect(first!.copyWith(), first);
+    });
+
     test('returns null for rooms without a last message', () {
       expect(map({'last_message_id': 0}), isNull);
     });

@@ -8,7 +8,7 @@ import '../../../../core/theme/palette.dart';
 import '../../enum/message_enums.dart';
 import '../../view_model/chats_view_model.dart';
 
-class ReplyEditFieldHeader extends ConsumerWidget {
+class ReplyEditFieldHeader extends ConsumerStatefulWidget {
   final Function() onDiscard;
   final MessageModel message;
   final bool isReplyOrEdit;
@@ -21,7 +21,55 @@ class ReplyEditFieldHeader extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ReplyEditFieldHeader> createState() =>
+      _ReplyEditFieldHeaderState();
+}
+
+class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
+  late Future<UserModel?> _senderFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshSenderFuture();
+  }
+
+  @override
+  void didUpdateWidget(covariant ReplyEditFieldHeader oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.message.senderId != widget.message.senderId ||
+        oldWidget.message.searchSenderDisplayName !=
+            widget.message.searchSenderDisplayName ||
+        oldWidget.isReplyOrEdit != widget.isReplyOrEdit) {
+      _refreshSenderFuture();
+    }
+  }
+
+  void _refreshSenderFuture() {
+    final hydratedName = widget.message.searchSenderDisplayName?.trim() ?? '';
+    if (widget.isReplyOrEdit && hydratedName.isNotEmpty) {
+      _senderFuture = Future<UserModel?>.value(null);
+    } else if (widget.isReplyOrEdit &&
+        widget.message.senderId.trim().isNotEmpty &&
+        widget.message.senderId.trim() != '0') {
+      _senderFuture = ref
+          .read(chatsViewModelProvider.notifier)
+          .getUser(widget.message.senderId);
+    } else {
+      _senderFuture = Future<UserModel?>.value(
+        widget.isReplyOrEdit ? null : ref.read(userProvider),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final message = widget.message;
+    final isReplyOrEdit = widget.isReplyOrEdit;
+    final hydratedName = isReplyOrEdit
+        ? message.searchSenderDisplayName?.trim()
+        : null;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 1),
       child: Container(
@@ -37,29 +85,54 @@ class ReplyEditFieldHeader extends ConsumerWidget {
             if (isReplyOrEdit) const SizedBox(width: 10),
             Expanded(
               child: FutureBuilder<UserModel?>(
-                future: isReplyOrEdit ? ref
-                    .read(chatsViewModelProvider.notifier)
-                    .getUser(message.senderId) : Future.value(ref.read(userProvider)),
+                future: _senderFuture,
                 builder: (context, snapshot) {
-                  // Handle loading, error, and data states
-                  if (snapshot.connectionState == ConnectionState.waiting) {
+                  final hasHydratedName = hydratedName?.isNotEmpty == true;
+                  if (!hasHydratedName &&
+                      snapshot.connectionState == ConnectionState.waiting) {
                     return const Text(
                       "Loading...",
                       style: TextStyle(color: Palette.primary),
                     );
-                  } else if (snapshot.hasError) {
+                  } else if (!hasHydratedName && snapshot.hasError) {
                     return const Text(
                       "Error loading user",
                       style: TextStyle(color: Palette.primary),
                     );
-                  } else if (!snapshot.hasData) {
-                    return const Text(
-                      "Unknown User",
-                      style: TextStyle(color: Palette.primary),
+                  } else if (!hasHydratedName && !snapshot.hasData) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isReplyOrEdit ? "Reply to Unknown User" : "Edit Message",
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: Palette.primary,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
+                        if (isReplyOrEdit)
+                          Text(
+                            message.messageContentType == MessageContentType.text
+                                ? message.content?.getContent() ?? ""
+                                : message.messageContentType.content.toUpperCase(),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Palette.accentText,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                      ],
                     );
                   }
-                  final userName =
-                      '${snapshot.data!.screenFirstName} ${snapshot.data!.screenLastName}';
+
+                  final userName = hasHydratedName
+                      ? hydratedName!
+                      : '${snapshot.data!.screenFirstName} ${snapshot.data!.screenLastName}';
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -73,26 +146,26 @@ class ReplyEditFieldHeader extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,
                       ),
-                      if (isReplyOrEdit) Text(
-                        message.messageContentType == MessageContentType.text
-                            ? message.content?.getContent() ?? ""
-                            : message.messageContentType.content.toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Palette.accentText,
+                      if (isReplyOrEdit)
+                        Text(
+                          message.messageContentType == MessageContentType.text
+                              ? message.content?.getContent() ?? ""
+                              : message.messageContentType.content.toUpperCase(),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Palette.accentText,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
                     ],
                   );
                 },
               ),
             ),
-            // Discard icon
             GestureDetector(
-              onTap: onDiscard,
+              onTap: widget.onDiscard,
               child: const Icon(
                 Icons.close,
                 color: Palette.accentText,

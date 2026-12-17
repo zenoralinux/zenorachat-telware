@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
@@ -295,14 +296,27 @@ class MessageModel {
   /// This marker is transient too; a cold start obtains a fresh snapshot.
   final bool reactionSnapshotAvailable;
 
-  /// Sender identity returned with Zenora global-search message rows.
-  /// These fields are transient: they are not added to Hive or message JSON,
-  /// and are used only to render search previews without a second profile call.
+  /// Hydrated identity from global search or a channel-to-group mirror. These
+  /// values are cached by Hive for stable offline sender rendering and remain
+  /// outside the network message JSON contract.
+  @HiveField(23)
   final String? searchSenderDisplayName;
+  @HiveField(24)
   final String? searchSenderUsername;
+  @HiveField(25)
   final String? searchSenderAvatarUrl;
+  @HiveField(26)
   final String? searchSenderType;
+  @HiveField(27)
   final String? searchSenderRoomId;
+
+  /// A linked-channel mirror renders as the channel, not the original poster.
+  @HiveField(28)
+  final bool isChannelGroupMirror;
+
+  /// A room-list row is a preview, not authoritative message history.
+  @HiveField(29)
+  final bool isPreviewOnly;
 
   /// Forward-origin label and total media count are transient chat-list metadata.
   /// They deliberately stay outside the persisted Hive schema and message JSON.
@@ -349,6 +363,8 @@ class MessageModel {
     this.searchSenderAvatarUrl,
     this.searchSenderType,
     this.searchSenderRoomId,
+    this.isChannelGroupMirror = false,
+    this.isPreviewOnly = false,
     this.forwardedFromName,
     this.mediaAttachmentCount = 0,
     this.forwardedFromMessageId = 0,
@@ -381,12 +397,13 @@ class MessageModel {
         other.messageContentType == messageContentType &&
         other.parentMessage == parentMessage &&
         other.senderId == senderId &&
-        other.content == content &&
+        const DeepCollectionEquality().equals(other.content?.toJson(), content?.toJson()) &&
         other.timestamp == timestamp &&
         other.autoDeleteTimestamp == autoDeleteTimestamp &&
         other.id == id &&
-        other.threadMessages == threadMessages &&
+        const DeepCollectionEquality().equals(other.threadMessages, threadMessages) &&
         other.isAnnouncement == isAnnouncement &&
+        other.isPinned == isPinned &&
         other.localId == localId &&
         other.isForward == isForward &&
         other.isEdited == isEdited &&
@@ -395,7 +412,7 @@ class MessageModel {
         other.editPending == editPending &&
         other.editOperationId == editOperationId &&
         other.editOriginalText == editOriginalText &&
-        other.userStates == userStates &&
+        const DeepCollectionEquality().equals(other.userStates, userStates) &&
         other.readByCount == readByCount &&
         other.isReadBySomeone == isReadBySomeone &&
         other.viewCount == viewCount &&
@@ -406,6 +423,8 @@ class MessageModel {
         other.searchSenderAvatarUrl == searchSenderAvatarUrl &&
         other.searchSenderType == searchSenderType &&
         other.searchSenderRoomId == searchSenderRoomId &&
+        other.isChannelGroupMirror == isChannelGroupMirror &&
+        other.isPreviewOnly == isPreviewOnly &&
         other.forwardedFromName == forwardedFromName &&
         other.mediaAttachmentCount == mediaAttachmentCount &&
         other.forwardedFromMessageId == forwardedFromMessageId &&
@@ -422,13 +441,14 @@ class MessageModel {
         messageContentType.hashCode ^
         autoDeleteTimestamp.hashCode ^
         senderId.hashCode ^
-        content.hashCode ^
+        const DeepCollectionEquality().hash(content?.toJson()) ^
         timestamp.hashCode ^
         id.hashCode ^
         isAnnouncement.hashCode ^
+        isPinned.hashCode ^
         parentMessage.hashCode ^
         isEdited.hashCode ^
-        threadMessages.hashCode ^
+        const DeepCollectionEquality().hash(threadMessages) ^
         isForward.hashCode ^
         localId.hashCode ^
         isAppropriate.hashCode ^
@@ -436,7 +456,7 @@ class MessageModel {
         editPending.hashCode ^
         editOperationId.hashCode ^
         editOriginalText.hashCode ^
-        userStates.hashCode ^
+        const DeepCollectionEquality().hash(userStates) ^
         readByCount.hashCode ^
         isReadBySomeone.hashCode ^
         viewCount.hashCode ^
@@ -448,6 +468,8 @@ class MessageModel {
         searchSenderAvatarUrl.hashCode ^
         searchSenderType.hashCode ^
         searchSenderRoomId.hashCode ^
+        isChannelGroupMirror.hashCode ^
+        isPreviewOnly.hashCode ^
         forwardedFromName.hashCode ^
         mediaAttachmentCount.hashCode ^
         forwardedFromMessageId.hashCode ^
@@ -513,6 +535,8 @@ class MessageModel {
     String? searchSenderAvatarUrl,
     String? searchSenderType,
     String? searchSenderRoomId,
+    bool? isChannelGroupMirror,
+    bool? isPreviewOnly,
     String? forwardedFromName,
     int? mediaAttachmentCount,
     int? forwardedFromMessageId,
@@ -563,6 +587,8 @@ class MessageModel {
           searchSenderAvatarUrl ?? this.searchSenderAvatarUrl,
       searchSenderType: searchSenderType ?? this.searchSenderType,
       searchSenderRoomId: searchSenderRoomId ?? this.searchSenderRoomId,
+      isChannelGroupMirror: isChannelGroupMirror ?? this.isChannelGroupMirror,
+      isPreviewOnly: isPreviewOnly ?? this.isPreviewOnly,
       forwardedFromName: forwardedFromName ?? this.forwardedFromName,
       mediaAttachmentCount: mediaAttachmentCount ?? this.mediaAttachmentCount,
       forwardedFromMessageId:

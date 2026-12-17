@@ -10,10 +10,14 @@ class MessageSenderAvatarWidget extends ConsumerStatefulWidget {
   const MessageSenderAvatarWidget({
     super.key,
     required this.userId,
+    this.senderDisplayName,
+    this.avatarUrl,
     this.size = 34,
   });
 
   final String userId;
+  final String? senderDisplayName;
+  final String? avatarUrl;
   final double size;
 
   @override
@@ -34,35 +38,53 @@ class _MessageSenderAvatarWidgetState
   @override
   void didUpdateWidget(covariant MessageSenderAvatarWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.userId != widget.userId) {
+    if (oldWidget.userId != widget.userId ||
+        oldWidget.senderDisplayName != widget.senderDisplayName ||
+        oldWidget.avatarUrl != widget.avatarUrl) {
       _avatarFuture = _loadAvatar();
     }
   }
 
   Future<_MessageAvatarData> _loadAvatar() async {
     try {
-      final user = await ref
-          .read(chatsViewModelProvider.notifier)
-          .getUser(widget.userId);
+      final providedName = widget.senderDisplayName?.trim() ?? '';
+      final providedPhoto = widget.avatarUrl?.trim() ?? '';
+      final hasHydratedIdentity =
+          providedName.isNotEmpty || providedPhoto.isNotEmpty;
+
+      final user = !hasHydratedIdentity &&
+              widget.userId.trim().isNotEmpty &&
+              widget.userId.trim() != '0'
+          ? await ref
+              .read(chatsViewModelProvider.notifier)
+              .getUser(widget.userId)
+          : null;
       final name = <String>[
         user?.screenFirstName.trim() ?? '',
         user?.screenLastName.trim() ?? '',
       ].where((part) => part.isNotEmpty).join(' ').trim();
-      final displayName = name.isNotEmpty
-          ? name
-          : ((user?.username ?? '').trim().isNotEmpty
-              ? user!.username
-              : 'User');
+      final displayName = providedName.isNotEmpty
+          ? providedName
+          : name.isNotEmpty
+              ? name
+              : ((user?.username ?? '').trim().isNotEmpty
+                  ? user!.username
+                  : 'User');
 
-      Uint8List? bytes;
-      final photo = user?.photo?.trim() ?? '';
-      if (photo.isNotEmpty) {
-        bytes = await ZenoraApiClient.instance.downloadAvatarBytes(photo);
-      }
+      final photo = providedPhoto.isNotEmpty
+          ? providedPhoto
+          : user?.photo?.trim() ?? '';
+      final Uint8List? bytes = photo.isNotEmpty
+          ? await ZenoraApiClient.instance.downloadAvatarBytes(photo)
+          : null;
       return _MessageAvatarData(displayName, bytes);
     } catch (error) {
       debugPrint('Zenora sender avatar load failed: $error');
-      return const _MessageAvatarData('User', null);
+      final providedName = widget.senderDisplayName?.trim() ?? '';
+      return _MessageAvatarData(
+        providedName.isNotEmpty ? providedName : 'User',
+        null,
+      );
     }
   }
 
