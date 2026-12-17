@@ -224,7 +224,7 @@ class HighlightTextWidget extends StatelessWidget {
 
     final fallbackDirection = Directionality.of(context);
     final lineBreaks =
-        RegExp(r'\\r\\n|\\n|\\r|\\u2028|\\u2029').allMatches(text);
+        RegExp(r'\r\n|\n|\r|\u2028|\u2029').allMatches(text);
     final paragraphRanges = <MapEntry<int, int>>[];
     var paragraphStart = 0;
     for (final lineBreak in lineBreaks) {
