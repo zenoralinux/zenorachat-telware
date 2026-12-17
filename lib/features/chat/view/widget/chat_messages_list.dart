@@ -147,16 +147,26 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
           currentUserId: currentUserId,
           isChannelGroupMirror: item.isChannelGroupMirror,
         );
-        final isIncomingGroupMessage = widget.type == ChatType.group &&
+        final isIncomingRoomMessage =
+            (widget.type == ChatType.group || widget.type == ChatType.channel) &&
             !isSystemMessage &&
             currentUserId.isNotEmpty &&
             !isOutgoingMessage;
+        final tileMessage = widget.type == ChatType.channel && !isSystemMessage
+            ? item.copyWith(
+                senderId: '0',
+                searchSenderDisplayName: widget.chat?.title ?? 'کانال',
+                searchSenderAvatarUrl: widget.chat?.photo ?? '',
+                searchSenderType: 'channel',
+                searchSenderRoomId: widget.chat?.id ?? '',
+              )
+            : item;
 
         final messageTile = MessageTileWidget(
           key: ValueKey(
             '${MessageKeys.messagePrefix}${item.localId.isNotEmpty ? item.localId : (item.id ?? index.toString())}',
           ),
-          messageModel: item,
+          messageModel: tileMessage,
           chatId: widget.chatId ?? '',
           isSentByMe: isOutgoingMessage,
           showInfo: widget.type != ChatType.private,
@@ -283,16 +293,16 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                                 : null,
                           ),
                         ),
-                      if (isIncomingGroupMessage)
+                      if (isIncomingRoomMessage)
                         AbsorbPointer(
                           absorbing: selectionMode,
                           child: Padding(
                             padding: const EdgeInsetsDirectional.only(end: 7),
                             child: MessageSenderAvatarWidget(
                               key: ValueKey('sender-avatar-${item.senderId}'),
-                              userId: item.senderId,
-                              senderDisplayName: item.searchSenderDisplayName,
-                              avatarUrl: item.searchSenderAvatarUrl,
+                              userId: tileMessage.senderId,
+                              senderDisplayName: tileMessage.searchSenderDisplayName,
+                              avatarUrl: tileMessage.searchSenderAvatarUrl,
                               size: 34,
                             ),
                           ),

@@ -116,7 +116,7 @@ class _CommentAvatar extends StatelessWidget {
         backgroundImage: url.isEmpty ? null : NetworkImage(url),
         onBackgroundImageError: url.isEmpty ? null : (_, __) {},
         child: url.isEmpty
-            ? Text(name.trim().isEmpty ? '؟' : name.trim().characters.first,
+            ? Text(name.trim().isEmpty ? '؟' : String.fromCharCode(name.trim().runes.first),
                 style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700))
             : null,
       ),
