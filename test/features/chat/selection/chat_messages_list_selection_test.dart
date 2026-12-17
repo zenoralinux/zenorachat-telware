@@ -96,7 +96,7 @@ class _SelectionHostState extends State<_SelectionHost> {
 }
 
 ValueKey<String> _rowKey(MessageModel message) => ValueKey<String>(
-      'message-selection-row:${messageSelectionKey('10', message)}',
+      'chat-message-row:${messageSelectionKey('10', message)}',
     );
 
 void main() {
