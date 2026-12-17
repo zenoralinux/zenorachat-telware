@@ -684,75 +684,69 @@ class ChatsViewModel extends _$ChatsViewModel {
   }
 
   Future<void> addReceivedMessage(Map<String, dynamic> response) async {
-    var chatId = response["chatId"] as String;
-    final chatIndex = getChatIndex(chatId);
+    final chatId = response["chatId"] as String;
+    final messageId = response['id'] as String;
+    var chatIndex = getChatIndex(chatId);
     var chat = chatIndex >= 0 ? state[chatIndex] : null;
-
-    final msgId = response['id'] as String;
 
     if (chat == null) {
       chat = await ref.read(chattingControllerProvider).getChat(chatId);
-      state.insert(0, chat);
+      state = [chat, ...state];
+      chatIndex = 0;
     }
 
-    final msgIndex = chat.messages.indexWhere((msg) => msg.id == msgId);
-    if (msgIndex != -1) return;
+    if (chat.messages.any((message) => message.id == messageId)) return;
 
-    Map<String, MessageState> userStates = {
-      ref.read(userProvider)!.id!: MessageState.read
+    final userStates = <String, MessageState>{
+      ref.read(userProvider)!.id!: MessageState.read,
     };
-    MessageContent? content;
-    MessageContentType contentType =
+    final contentType =
         MessageContentType.getType(response['contentType'] ?? 'text');
-
     final encryptionService = EncryptionService.instance;
-
-    String text = encryptionService.decrypt(
+    var text = encryptionService.decrypt(
       chatType: chat.type,
       msg: response['content'],
       encryptionKey: chat.encryptionKey,
       initializationVector: chat.initializationVector,
     );
-
-    // todo: needs to be modified to match the response fields
-    // todo(marwan): add file name instead of content
-
     if (chat.isFiltered && response['isAppropriate'] == false) {
       text = 'This message has inappropriate content.';
     }
 
-    content = createMessageContent(
+    final content = createMessageContent(
       contentType: contentType,
       text: text,
       fileName: text,
       mediaUrl: response['media'],
     );
-
-    final msg = MessageModel(
-      id: msgId,
-      senderId: response['senderId'],
+    final rawTimestamp = response['timestamp'];
+    final timestamp = rawTimestamp == null
+        ? DateTime.now()
+        : DateTime.tryParse(rawTimestamp.toString()) ?? DateTime.now();
+    final message = MessageModel(
+      id: messageId,
+      senderId: response['senderId'].toString(),
       messageContentType: contentType,
       messageType: MessageType.getType(response['type'] ?? 'unknown'),
       content: content,
-      timestamp: response['timestamp'] == null
-          ? DateTime.parse(response['timestamp'])
-          : DateTime.now(),
+      timestamp: timestamp,
       userStates: userStates,
-      parentMessage: response['parentMessageId'],
-      isPinned: response['isPinned'],
-      isForward: response['isForward'],
-      isAppropriate: response['isAppropriate'],
+      parentMessage: response['parentMessageId']?.toString(),
+      isPinned: response['isPinned'] == true,
+      isForward: response['isForward'] == true,
+      isAppropriate: response['isAppropriate'] != false,
     );
 
-    final updatedMessages = <MessageModel>[...chat.messages, msg];
-    _moveChatToFront(
-      chatIndex,
-      chat.copyWith(
-        messages: updatedMessages,
-        lastMessageId: int.tryParse(msg.id ?? '') ?? chat.lastMessageId,
-        lastMessageTimestamp: msg.timestamp,
-      ),
+    final updatedChat = chat.copyWith(
+      messages: <MessageModel>[...chat.messages, message],
+      lastMessageId: int.tryParse(messageId) ?? chat.lastMessageId,
+      lastMessageTimestamp: timestamp,
     );
+    if (chatIndex < 0) {
+      state = [updatedChat, ...state];
+    } else {
+      _moveChatToFront(chatIndex, updatedChat);
+    }
   }
 
   /// Applies the server-confirmed pin state. Unlike the legacy toggle this
@@ -836,23 +830,24 @@ class ChatsViewModel extends _$ChatsViewModel {
   void updateMessageFilePath(
       String chatId, String messageLocalId, String filePath) {
     final chatIndex = getChatIndex(chatId);
+    if (chatIndex < 0) return;
     final chat = state[chatIndex];
-    // Find the msg with the specified ID
     final msgIndex = chat.messages.indexWhere(
         (msg) => msg.localId == messageLocalId || msg.id == messageLocalId);
+    if (msgIndex < 0) return;
 
-    if (msgIndex != -1) {
-      final MessageModel message = chat.messages[msgIndex];
+    final message = chat.messages[msgIndex];
+    final updatedMessage = updateMessageIfFileMissing(message, filePath);
+    if (updatedMessage.content == message.content) return;
 
-      debugPrint("Updating the file path to $filePath");
-      final updatedMessage = updateMessageIfFileMissing(message, filePath);
-
-      chat.messages[msgIndex] =
-          chat.messages[msgIndex].copyWith(content: updatedMessage.content);
-      debugPrint(
-          "hmmmmmm  ${chat.messages[msgIndex].content?.toJson()["filePath"]}");
-      state = List.from(state); // Update the state to trigger a rebuild
-    }
+    final updatedMessages = List<MessageModel>.from(chat.messages);
+    updatedMessages[msgIndex] =
+        message.copyWith(content: updatedMessage.content);
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(messages: updatedMessages),
+      ...state.sublist(chatIndex + 1),
+    ];
   }
 
   void muteChat(String chatId, int muteUntilSeconds) {
