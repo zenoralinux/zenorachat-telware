@@ -39,6 +39,7 @@ class ChatMessagesList extends ConsumerStatefulWidget {
     this.showExtention = true,
     this.chat,
     this.alwaysShow=false,
+    this.threadRootMessageId,
     this.messageKeys,
     this.highlightedMessageId,
     this.highlightedReactionMessageId,
@@ -66,6 +67,7 @@ class ChatMessagesList extends ConsumerStatefulWidget {
   final bool showExtention;
   final ChatModel? chat;
   final bool alwaysShow;
+  final String? threadRootMessageId;
   final Map<String, GlobalKey>? messageKeys;
   final String? highlightedMessageId;
   final String? highlightedReactionMessageId;
@@ -127,8 +129,9 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
         if (item is! MessageModel) return const SizedBox.shrink();
 
         final parentId = item.parentMessage;
-        final parentIndex =
-            parentId == null ? -1 : (messageIndexById[parentId] ?? -1);
+        final parentIndex = parentId == null || parentId == widget.threadRootMessageId
+            ? -1
+            : (messageIndexById[parentId] ?? -1);
         final parentMessage =
             parentIndex >= 0 ? widget.messages[parentIndex] : null;
         final thread = item.id == null

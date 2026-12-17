@@ -87,7 +87,6 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
   bool isLoading = true;
   bool isTextEmpty = true;
   bool showMuteOptions = false;
-  bool isAllowedToSend = true;
 
   // ignore: prefer_final_fields
   int _currentMatch = 1;
@@ -337,22 +336,55 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         _discussionRequestInProgress) return;
     _discussionRequestInProgress = true;
     try {
-      final newer = await ref.read(chattingControllerProvider)
+      final channelRoomId = int.tryParse(widget.chatId) ??
+          int.tryParse(widget.chatModel?.id ?? '') ?? 0;
+      final channelMessageId = int.tryParse(widget.announcement.id ?? '') ?? 0;
+      final summaryPayload = await ZenoraApiClient.instance.fetchChannelPostComments(
+        channelRoomId: channelRoomId,
+        channelMessageId: channelMessageId,
+        limit: 1,
+      );
+      final summary = _threadMap(summaryPayload['summary']);
+      final latest = await ref.read(chattingControllerProvider)
           .loadChannelPostThreadMessages(
         groupRoomId: _discussionRoomId,
         rootMessageId: _discussionRootMessageId,
         limit: 50,
-        afterMessageId: _newestCommentId,
       );
-      if (!mounted || newer.isEmpty) return;
-      final previousLength = _threadMessages.length;
-      _threadMessages = _sortThreadMessages(<MessageModel>[..._threadMessages, ...newer]);
-      _newestCommentId = _threadMessages.isEmpty
-          ? 0
-          : (int.tryParse(_threadMessages.last.id ?? '') ?? 0);
-      _commentCount += _threadMessages.length - previousLength;
+      if (!mounted) return;
+
+      // Refresh the newest bounded window, not just new IDs. This reconciles
+      // edits/deletes in the thread while preserving any older page already
+      // loaded by the user.
+      final refreshed = _sortThreadMessages(latest);
+      if (refreshed.isNotEmpty) {
+        final firstRefreshedId = int.tryParse(refreshed.first.id ?? '') ?? 0;
+        final olderLoaded = _threadMessages.where((message) {
+          final id = int.tryParse(message.id ?? '') ?? 0;
+          return firstRefreshedId > 0 && id > 0 && id < firstRefreshedId;
+        });
+        final hadOlderLoaded = olderLoaded.isNotEmpty;
+        _threadMessages = _sortThreadMessages(<MessageModel>[
+          ...olderLoaded,
+          ...refreshed,
+        ]);
+        _oldestCommentId = int.tryParse(_threadMessages.first.id ?? '') ?? 0;
+        _newestCommentId = int.tryParse(_threadMessages.last.id ?? '') ?? 0;
+        _threadHasMoreOlder = refreshed.length >= 50 ||
+            (hadOlderLoaded && _threadHasMoreOlder);
+      } else {
+        _threadMessages = <MessageModel>[];
+        _oldestCommentId = 0;
+        _newestCommentId = 0;
+        _threadHasMoreOlder = false;
+      }
+      _commentCount = _threadInt(summary['comments_count']);
+      _canComment = summaryPayload['can_comment'] == true ||
+          summaryPayload['can_comment'].toString() == '1';
       _discussionChatModel = _discussionChatModel?.copyWith(
         messages: List<MessageModel>.from(_threadMessages),
+        messagingPermission: _canComment,
+        canSendMessages: _canComment,
       );
       setState(() {
         chatContent = _generateChatContentWithDateLabels(_displayThreadMessages);
@@ -375,6 +407,10 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
   }) async {
     if (!_canComment || _discussionRoomId <= 0 || _discussionRootMessageId <= 0) {
       showToastMessage('امکان ثبت دیدگاه در این گفتگو وجود ندارد.');
+      return;
+    }
+    if (_isDiscussionGuest && contentType.trim().toLowerCase() != 'text') {
+      showToastMessage('برای ارسال رسانه در دیدگاه‌ها باید عضو گروه گفتگوی کانال باشید.');
       return;
     }
     final client = ZenoraApiClient.instance;
@@ -733,19 +769,10 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
             int.tryParse(widget.chatModel?.id ?? '') ?? 0;
         final channelMessageId = int.tryParse(widget.announcement.id ?? '') ?? 0;
         if (_isDiscussionGuest) {
-          // Album finalization has no guest-thread metadata contract yet.
-          // Keep the selected items sendable as individual rooted comments.
-          for (var index = 0; index < filePaths.length; index++) {
-            await client.sendPhotoMessage(
-              roomId: _discussionRoomId,
-              filePath: filePaths[index],
-              clientMessageId: _newCommentOperationId('comment-photo'),
-              caption: index == 0 ? _messageController.text.trim() : '',
-              replyToId: _discussionRootMessageId,
-              channelThreadChannelRoomId: channelRoomId,
-              channelThreadChannelMessageId: channelMessageId,
-            );
-          }
+          // Chunk uploads require discussion-group membership in the existing
+          // PHP contract. Avoid starting uploads that the server will reject.
+          showToastMessage('برای ارسال آلبوم در دیدگاه‌ها باید عضو گروه گفتگوی کانال باشید.');
+          return;
         } else {
           await client.sendPhotoAlbum(
             roomId: _discussionRoomId,
@@ -912,12 +939,6 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     chatContent = _generateChatContentWithDateLabels(messages);
     pinnedMessages = [widget.announcement];
 
-    if (chatModel.messagingPermission == false) {
-      setState(() {
-        isAllowedToSend =
-            chatModel.admins!.contains(ref.read(userProvider)?.id);
-      });
-    }
     return PopScope<void>(
       canPop: !_messageSelection.isActive && !isShowAsList && !isSearching,
       onPopInvokedWithResult: (didPop, result) {
@@ -1100,7 +1121,10 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                       onPin: (MessageModel message) {},
                                       showExtention: false,
                                       chat: _discussionChatModel ?? chat,
-                            alwaysShow: true,
+                                      threadRootMessageId: _discussionRootMessageId > 0
+                                          ? _discussionRootMessageId.toString()
+                                          : null,
+                                      alwaysShow: true,
                                     ),
                         ),
                         if (_discussionLoading)
