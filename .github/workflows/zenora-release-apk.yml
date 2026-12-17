@@ -538,14 +538,17 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gradle-
 
-      - name: Install Maven Central fallback mirrors
+      - name: Install resilient Google Maven and Central mirrors
         shell: bash
         run: |
           set -euo pipefail
+          grep -Fq 'https://dl.google.com/dl/android/maven2/' android/ci-maven-mirror.init.gradle
+          grep -Fq 'https://maven-central.storage-download.googleapis.com/maven2/' android/ci-maven-mirror.init.gradle
+          ! grep -Fq 'maven.aliyun.com' android/ci-maven-mirror.init.gradle
           mkdir -p "$HOME/.gradle"
           install -m 0644 android/ci-maven-mirror.init.gradle "$HOME/.gradle/init.gradle"
-          echo "Installed Gradle init script for root and included builds."
-          echo "Maven mirrors are ordered ahead of Maven Central to avoid hosted-runner HTTP 429 responses."
+          echo "Installed official Google Android Maven, Google Central mirror and Huawei fallback for root and included builds."
+          echo "The unstable Aliyun Central mirror is excluded from CI dependency resolution."
 
       - name: Verify delegated Change Info permission integration
         shell: bash

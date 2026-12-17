@@ -1,9 +1,11 @@
 // Applied to the root Android build and Flutter's included Gradle build.
-// Maven Central can return HTTP 429 on hosted runners. Keep mirrors ahead of
-// Central for plugin, settings-managed dependency, and buildscript resolution.
+// Maven Central can return HTTP 429 on hosted runners. Use Google's official
+// Android Maven repository for AndroidX/AGP artifacts, followed by Google's
+// Central mirror and Huawei as a Central fallback. Avoid the unstable Aliyun
+// Central mirror (it returned HTTP 502 during Zenora build 606).
 def zenoraMavenMirrors = [
+    "https://dl.google.com/dl/android/maven2/",
     "https://maven-central.storage-download.googleapis.com/maven2/",
-    "https://maven.aliyun.com/repository/central/",
     "https://repo.huaweicloud.com/repository/maven/"
 ]
 
