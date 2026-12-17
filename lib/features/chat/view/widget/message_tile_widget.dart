@@ -15,7 +15,6 @@ import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
-import 'package:telware_cross_platform/core/utils/message_text_direction.dart';
 import 'package:telware_cross_platform/core/view/widget/highlight_text_widget.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
@@ -281,24 +280,13 @@ class MessageTileWidget extends ConsumerWidget {
   }
 
   Widget textMessage(BuildContext context, keyValue, ref, String text) {
-    final ambientDirection = Directionality.of(context);
-    final messageDirection =
-        resolveMessageTextDirection(text, ambientDirection);
-    final isChannelSender =
-        (messageModel.searchSenderType ?? '').trim().toLowerCase() == 'channel';
-
-    // Text direction controls only the message content flow. It never changes
-    // the outer bubble's incoming/outgoing alignment.
-    final contentCrossAxisAlignment = isChannelSender
-        ? (ambientDirection == TextDirection.rtl
-            ? CrossAxisAlignment.end
-            : CrossAxisAlignment.start)
-        : (messageDirection == ambientDirection
-            ? CrossAxisAlignment.start
-            : CrossAxisAlignment.end);
-
+    // The bubble parent supplies the full intrinsic content width. Stretching
+    // this column gives the heading and body the same left/right content edges.
+    // The sender label is physically left; HighlightTextWidget independently
+    // aligns each paragraph by its own Unicode direction.
     return Column(
-      crossAxisAlignment: contentCrossAxisAlignment,
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SenderNameWidget(
           keyValue,
@@ -307,7 +295,7 @@ class MessageTileWidget extends ConsumerWidget {
           isSentByMe: isSentByMe,
           userId: messageModel.senderId,
           senderDisplayName: messageModel.searchSenderDisplayName,
-          physicalLeftAlignment: isChannelSender,
+          physicalLeftAlignment: true,
         ),
         if (parentMessage != null) ParentMessage(parentMessage: parentMessage),
         HighlightTextWidget(
@@ -591,6 +579,9 @@ class MessageTileWidget extends ConsumerWidget {
             messageModel.messageContentType == MessageContentType.GIF ||
             messageModel.messageContentType == MessageContentType.emoji ||
             isVideoNote;
+    final bool isTextMessage =
+        messageModel.messageContentType == MessageContentType.text ||
+            messageModel.messageContentType == MessageContentType.link;
     bool mediaMessage =
         messageModel.messageContentType == MessageContentType.audio ||
             messageModel.messageContentType == MessageContentType.image ||
@@ -796,9 +787,78 @@ class MessageTileWidget extends ConsumerWidget {
                   !isForwarded &&
                   messageModel.channelCommentsGroupRoomId > 0 &&
                   messageModel.channelCommentsRootMessageId > 0;
+              // Text messages need one shared intrinsic content width so the
+              // sender heading and bidi body align against the real bubble edges.
+              // Other message types keep their previous shrink-wrap behavior.
+              final Widget nonForwardedMetadata =
+                    Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (isPinned) ...[
+                            Transform.rotate(
+                              angle: 45 * (3.141592653589793 / 180),
+                              child: const Icon(Icons.push_pin_rounded, size: 12),
+                            ),
+                            const SizedBox(width: 2),
+                          ],
+                          if (isEdited) ...[
+                            const Text(
+                              "edited",
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Palette.primaryText,
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                          ],
+                          if (chat?.type == ChatType.channel ||
+                              messageModel.viewCount > 0) ...[
+                            const Icon(
+                              Icons.remove_red_eye_outlined,
+                              size: 12,
+                              color: Palette.primaryText,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              messageModel.viewCount.toString(),
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: Palette.primaryText,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Text(
+                            key: ValueKey(
+                              '$keyValue${MessageKeys.messageTimePostfix.value}',
+                            ),
+                            formatTimestamp(messageModel.timestamp),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Palette.primaryText,
+                            ),
+                          ),
+                          if (isSentByMe) ...[
+                            const SizedBox(width: 4),
+                            Icon(
+                              key: ValueKey(
+                                '$keyValue${MessageKeys.messageStatusPostfix.value}',
+                              ),
+                              messageState,
+                              size: 12,
+                              color: messageModel.hasReadReceipt
+                                  ? const Color(0xFF4DA3FF)
+                                  : Palette.primaryText,
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
               final bubbleColumn = Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: isForwarded
+                crossAxisAlignment: (isForwarded || isTextMessage)
                     ? CrossAxisAlignment.stretch
                     : CrossAxisAlignment.end,
                 children: [
@@ -931,7 +991,13 @@ class MessageTileWidget extends ConsumerWidget {
                         ? text
                         : 'This message has inappropriate content.',
                   ),
-                  _buildReactionBar(context),
+                  if (isTextMessage && !isForwarded)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: _buildReactionBar(context),
+                    )
+                  else
+                    _buildReactionBar(context),
                   if (reactionPolicy.enabled &&
                       messageModel.reactions.isNotEmpty &&
                       int.tryParse(messageModel.id ?? '') != null)
@@ -1006,72 +1072,13 @@ class MessageTileWidget extends ConsumerWidget {
                         ),
                       ),
                     )
+                  else if (isTextMessage)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: nonForwardedMetadata,
+                    )
                   else
-                  Padding(
-                    padding: const EdgeInsets.only(top: 5),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (isPinned) ...[
-                          Transform.rotate(
-                            angle: 45 * (3.141592653589793 / 180),
-                            child: const Icon(Icons.push_pin_rounded, size: 12),
-                          ),
-                          const SizedBox(width: 2),
-                        ],
-                        if (isEdited) ...[
-                          const Text(
-                            "edited",
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Palette.primaryText,
-                            ),
-                          ),
-                          const SizedBox(width: 2),
-                        ],
-                        if (chat?.type == ChatType.channel ||
-                            messageModel.viewCount > 0) ...[
-                          const Icon(
-                            Icons.remove_red_eye_outlined,
-                            size: 12,
-                            color: Palette.primaryText,
-                          ),
-                          const SizedBox(width: 3),
-                          Text(
-                            messageModel.viewCount.toString(),
-                            style: const TextStyle(
-                              fontSize: 10,
-                              color: Palette.primaryText,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                        ],
-                        Text(
-                          key: ValueKey(
-                            '$keyValue${MessageKeys.messageTimePostfix.value}',
-                          ),
-                          formatTimestamp(messageModel.timestamp),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Palette.primaryText,
-                          ),
-                        ),
-                        if (isSentByMe) ...[
-                          const SizedBox(width: 4),
-                          Icon(
-                            key: ValueKey(
-                              '$keyValue${MessageKeys.messageStatusPostfix.value}',
-                            ),
-                            messageState,
-                            size: 12,
-                            color: messageModel.hasReadReceipt
-                                ? const Color(0xFF4DA3FF)
-                                : Palette.primaryText,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
+                    nonForwardedMetadata,
                   if (showChannelComments)
                     Align(
                       alignment: Alignment.centerLeft,
@@ -1088,7 +1095,7 @@ class MessageTileWidget extends ConsumerWidget {
                     ),
                 ],
               );
-              return isForwarded
+              return (isForwarded || isTextMessage)
                   ? IntrinsicWidth(child: bubbleColumn)
                   : bubbleColumn;
             },
