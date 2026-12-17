@@ -283,6 +283,28 @@ void main() {
       expect(audio.mediaUrl, audio.artworkUrl);
     });
 
+    test('maps the room-list system flag to an announcement', () {
+      final lastMessageSystem = map({
+        'last_message_id': 57,
+        'last_message_sender_user_id': 18,
+        'last_message_body': 'Ali joined the group',
+        'last_message_time': '2026-12-17T10:13:00Z',
+        'last_message_is_system': 1,
+      });
+      final genericSystem = map({
+        'last_message_id': 58,
+        'last_message_sender_user_id': 18,
+        'last_message_body': 'A member was promoted',
+        'last_message_time': '2026-12-17T10:14:00Z',
+        'is_system': true,
+      });
+
+      expect(lastMessageSystem!.isAnnouncement, isTrue);
+      expect(lastMessageSystem.messageType, MessageType.announcement);
+      expect(genericSystem!.isAnnouncement, isTrue);
+      expect(genericSystem.messageType, MessageType.announcement);
+    });
+
     test('returns null for rooms without a last message', () {
       expect(map({'last_message_id': 0}), isNull);
     });
