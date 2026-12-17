@@ -291,10 +291,19 @@ class ZenoraChatListPreviewMapper {
         editedAt.isNotEmpty ||
         _int(row['edit_version'] ?? preview['edit_version']) > 1;
     final isAnnouncement = _bool(row['is_announcement']) ||
+        _bool(row['is_system']) ||
+        _bool(row['last_message_is_system']) ||
         _bool(preview['is_announcement']) ||
-        _first(<dynamic>[row['message_type'], preview['message_type']])
-                .toLowerCase() ==
-            'announcement';
+        _bool(preview['is_system']) ||
+        _bool(preview['last_message_is_system']) ||
+        <String>[
+          _first(<dynamic>[
+            row['message_type'],
+            row['last_message_type'],
+            preview['message_type'],
+            preview['last_message_type'],
+          ]).toLowerCase(),
+        ].any((type) => type == 'announcement' || type == 'system');
     final messageType = isForward
         ? MessageType.forward
         : isAnnouncement
