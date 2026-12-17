@@ -227,7 +227,14 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                 widget.alwaysShow == true ||
                 (widget.highlightedMessageId != null &&
                     item.id == widget.highlightedMessageId))
-            ? Row(
+            ? GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.selectedMessages.isEmpty
+                    ? null
+                    : () => widget.onLongPress(item),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 mainAxisAlignment: item.senderId == currentUserId
                     ? widget.selectedMessages.isNotEmpty
@@ -258,8 +265,13 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                       userId: item.senderId,
                       size: 34,
                     ),
-                  displayTile,
+                  AbsorbPointer(
+                    absorbing: widget.selectedMessages.isNotEmpty,
+                    child: displayTile,
+                  ),
                 ],
+                  ),
+                ),
               )
             : const SizedBox();
       },
