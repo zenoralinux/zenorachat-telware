@@ -22,6 +22,7 @@ class ChatsList extends ConsumerWidget {
   final void Function(int oldIndex, int newIndex)? onPinnedChatReorder;
   final bool isArchivedView;
   final bool isForwardDestinationMode;
+  final String? excludedChatId;
   final bool archiveFolderHidden;
   final double archiveFolderRevealProgress;
   final bool archivePullSettling;
@@ -41,6 +42,7 @@ class ChatsList extends ConsumerWidget {
     this.onPinnedChatReorder,
     this.isArchivedView = false,
     this.isForwardDestinationMode = false,
+    this.excludedChatId,
     this.archiveFolderHidden = false,
     this.archiveFolderRevealProgress = 0,
     this.archivePullSettling = false,
@@ -51,7 +53,9 @@ class ChatsList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final allChats = ref.watch(chatsViewModelProvider);
+    final allChats = ref.watch(chatsViewModelProvider)
+        .where((chat) => !isForwardDestinationMode || chat.id != excludedChatId)
+        .toList(growable: false);
     final currentUserId = ref.watch(userProvider)?.id ?? '';
     ChatKeys.resetChatTilePrefixSubvalue();
 
