@@ -456,9 +456,11 @@ jobs:
         run: |
           set -euo pipefail
           grep -Fq 'storiesEnabled = false' lib/core/feature_flags.dart
-          ! grep -Fq 'ColapsedStories' lib/features/home/view/screens/inbox_screen.dart
-          ! grep -Fq 'ExpandedStories' lib/features/home/view/screens/inbox_screen.dart
-          ! grep -Fq 'Routes.addMyStory' lib/features/home/view/screens/inbox_screen.dart
+          grep -Fq '!FeatureFlags.storiesEnabled' lib/features/home/view/screens/inbox_screen.dart
+          grep -Fq 'ColapsedStories(' lib/features/home/view/screens/inbox_screen.dart
+          grep -Fq 'ExpandedStories(' lib/features/home/view/screens/inbox_screen.dart
+          grep -Fq 'Routes.addMyStory' lib/features/home/view/screens/inbox_screen.dart
+          grep -Fq 'FeatureFlags.storiesEnabled' lib/features/stories/view_model/contact_view_model.dart
           grep -Fq "destination != 'user-profile'" lib/core/routes/routes.dart
           grep -Fq 'if (!FeatureFlags.storiesEnabled) return false;' lib/features/stories/repository/contacts_remote_repository.dart
           grep -Fq "title: 'Zenora chat'" lib/main.dart
