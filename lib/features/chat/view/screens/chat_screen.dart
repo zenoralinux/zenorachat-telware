@@ -28,6 +28,7 @@ import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/services/audio_recording_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_music_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
+import 'package:telware_cross_platform/features/chat/utils/mention_reply_visibility.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/bottom_input_bar_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/call_overlay_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_header_widget.dart';
@@ -332,7 +333,9 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   Future<void> _jumpToNextMentionNotification() async {
-    if (_mentionJumpInProgress || _unreadMentionNotifications.isEmpty) return;
+    if (!shouldShowMentionReplyJump(chatModel.type) ||
+        _mentionJumpInProgress ||
+        _unreadMentionNotifications.isEmpty) return;
     final notification = _unreadMentionNotifications.first;
     final notificationId = int.tryParse((notification['id'] ?? '').toString()) ?? 0;
     final messageId = int.tryParse((notification['message_id'] ?? '').toString()) ?? 0;
@@ -2295,7 +2298,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                 ),
                                 const SizedBox(height: 9),
                               ],
-                              if (_unreadMentionNotifications.isNotEmpty) ...[
+                              if (shouldShowMentionReplyJump(chatModel.type) &&
+                                  _unreadMentionNotifications.isNotEmpty) ...[
                                 _buildFloatingJumpButton(
                                   icon: Icons.alternate_email_rounded,
                                   tooltip: 'Next mention or reply',
