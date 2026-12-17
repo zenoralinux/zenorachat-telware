@@ -33,6 +33,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/video_note_play
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_picker_sheet.dart';
+import 'package:telware_cross_platform/features/chat/utils/forward_message_navigation.dart';
 
 
 import '../../../../core/models/chat_model.dart';
@@ -560,7 +561,18 @@ class MessageTileWidget extends ConsumerWidget {
     final keyValue = (key as ValueKey).value;
     bool isPinned = messageModel.isPinned;
     bool isEdited = messageModel.isEdited;
-    bool isForwarded = messageModel.isForward;
+    bool isForwarded = messageModel.isForward ||
+        messageModel.forwardedFromMessageId > 0 ||
+        messageModel.forwardOrigin != null;
+    final forwardOrigin = messageModel.forwardOrigin;
+    final forwardName = (forwardOrigin?.name ??
+            messageModel.forwardedFromName ??
+            '')
+        .trim();
+    final canOpenForwardSource =
+        messageModel.forwardedFromMessageId > 0 &&
+        messageModel.forwardedFromSourceRoomId > 0 &&
+        (forwardOrigin?.canOpen ?? true);
     Alignment messageAlignment =
         isSentByMe ? Alignment.centerRight : Alignment.centerLeft;
     IconData messageState = getMessageStateIcon(messageModel);
@@ -649,8 +661,12 @@ class MessageTileWidget extends ConsumerWidget {
                     },
                     onForward: () {
                       overlayEntry.remove();
-                      List<MessageModel> messageList = [messageModel];
-                      context.push(Routes.createChatScreen, extra: messageList);
+                      unawaited(openForwardDestination(
+                        context: context,
+                        ref: ref,
+                        sourceRoomId: chatId,
+                        messages: <MessageModel>[messageModel],
+                      ));
                     },
                     onPin: () {
                       overlayEntry.remove();
@@ -736,24 +752,118 @@ class MessageTileWidget extends ConsumerWidget {
                   Stack(
                     children: [
                       if (isForwarded)
-                        const Positioned(
+                        Positioned(
                           top: 0,
                           left: 0,
-                          child: Row(
-                            children: [
-                              Icon(
-                                FontAwesomeIcons.share,
-                                size: 13,
-                              ),
-                              Text(
-                                '  Forwarded',
-                                style: TextStyle(
-                                  fontStyle: FontStyle.italic,
-                                  color: Palette.icons,
-                                  fontSize: 15,
+                          right: 0,
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: canOpenForwardSource
+                                  ? () => unawaited(openForwardSourceMessage(
+                                        context: context,
+                                        ref: ref,
+                                        message: messageModel,
+                                      ))
+                                  : null,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 2,
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      FontAwesomeIcons.share,
+                                      size: 12,
+                                      color: Palette.icons,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    FutureBuilder<Uint8List?>(
+                                      future: forwardOrigin != null &&
+                                              forwardOrigin.avatarPath.isNotEmpty
+                                          ? ZenoraApiClient.instance.downloadAvatarBytes(
+                                              forwardOrigin.avatarPath,
+                                            )
+                                          : null,
+                                      builder: (context, snapshot) {
+                                        final bytes = snapshot.data;
+                                        final initial = forwardName.isNotEmpty
+                                            ? forwardName.substring(0, 1).toUpperCase()
+                                            : '?';
+                                        return CircleAvatar(
+                                          radius: 12,
+                                          backgroundColor: Palette.trinary,
+                                          backgroundImage: bytes != null
+                                              ? MemoryImage(bytes)
+                                              : null,
+                                          child: bytes == null
+                                              ? Text(
+                                                  initial,
+                                                  style: const TextStyle(
+                                                    fontSize: 10,
+                                                    color: Palette.primaryText,
+                                                  ),
+                                                )
+                                              : null,
+                                        );
+                                      },
+                                    ),
+                                    const SizedBox(width: 7),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Text(
+                                            'Forwarded from',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              color: Palette.icons,
+                                              height: 1.1,
+                                            ),
+                                          ),
+                                          Row(
+                                            children: [
+                                              Flexible(
+                                                child: Text(
+                                                  forwardName.isEmpty ? 'Unknown' : forwardName,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: Palette.primaryText,
+                                                    height: 1.2,
+                                                  ),
+                                                ),
+                                              ),
+                                              if (forwardOrigin?.isVerified == true) ...[
+                                                const SizedBox(width: 3),
+                                                const Icon(
+                                                  Icons.verified_rounded,
+                                                  size: 12,
+                                                  color: Palette.accent,
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (canOpenForwardSource)
+                                      const Icon(
+                                        Icons.north_west_rounded,
+                                        size: 12,
+                                        color: Palette.icons,
+                                      ),
+                                  ],
                                 ),
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       Column(
@@ -761,7 +871,7 @@ class MessageTileWidget extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Padding(
-                            padding: EdgeInsets.only(top: isForwarded ? 25 : 0),
+                            padding: EdgeInsets.only(top: isForwarded ? 39 : 0),
                             child: _createMessageTile(
                               context,
                               messageModel.messageContentType,
@@ -885,7 +995,12 @@ class MessageTileWidget extends ConsumerWidget {
             onDownloadTap: onDownloadTap,
             onMediaItemDownloaded: onMediaItemDownloaded,
             onForward: () {
-              context.push(Routes.createChatScreen, extra: <MessageModel>[messageModel]);
+              unawaited(openForwardDestination(
+                context: context,
+                ref: ref,
+                sourceRoomId: chatId,
+                messages: <MessageModel>[messageModel],
+              ));
             },
           );
         }
@@ -920,7 +1035,12 @@ class MessageTileWidget extends ConsumerWidget {
             onDownloadTap: onDownloadTap,
             onMediaDownloaded: onMediaItemDownloaded,
             onForward: () {
-              context.push(Routes.createChatScreen, extra: <MessageModel>[messageModel]);
+              unawaited(openForwardDestination(
+                context: context,
+                ref: ref,
+                sourceRoomId: chatId,
+                messages: <MessageModel>[messageModel],
+              ));
             },
           );
         }
