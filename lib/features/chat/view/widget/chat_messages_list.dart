@@ -104,9 +104,21 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
     }
 
     final contentLength = widget.chatContent.length;
+    final rowBuilderIndices = <Key, int>{};
+    for (var contentIndex = 0;
+        contentIndex < contentLength;
+        contentIndex++) {
+      final item = widget.chatContent[contentIndex];
+      if (item is! MessageModel) continue;
+      final rowKey = ValueKey<String>(
+        'chat-message-row:${messageSelectionKey(widget.selectionRoomId, item)}',
+      );
+      rowBuilderIndices[rowKey] = contentLength - 1 - contentIndex;
+    }
     return ListView.builder(
       reverse: true,
       controller: widget.scrollController,
+      findChildIndexCallback: (key) => rowBuilderIndices[key],
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       // A focused pin jump asks ChatScreen to reveal a row inside an around_id
       // page. Temporarily building that bounded page keeps the existing
@@ -214,10 +226,16 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
           );
         }
 
+        final rowKey = ValueKey<String>(
+          'chat-message-row:${messageSelectionKey(widget.selectionRoomId, item)}',
+        );
         if (isSystemMessage) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4.0),
-            child: Center(child: displayTile),
+          return KeyedSubtree(
+            key: rowKey,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4.0),
+              child: Center(child: displayTile),
+            ),
           );
         }
 
@@ -229,9 +247,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                 (widget.highlightedMessageId != null &&
                     item.id == widget.highlightedMessageId))
             ? GestureDetector(
-                key: ValueKey<String>(
-                  'message-selection-row:${messageSelectionKey(widget.selectionRoomId, item)}',
-                ),
+                key: rowKey,
                 behavior: HitTestBehavior.opaque,
                 onTap: selectionMode ? () => widget.onLongPress(item) : null,
                 onLongPress: () => widget.onLongPress(item),
