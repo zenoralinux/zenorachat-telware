@@ -729,7 +729,16 @@ jobs:
           grep -Fq 'Leave a comment' lib/features/chat/view/widget/announcement_message_extention.dart
           grep -Fq 'downloadAvatarBytes(rawUrl)' lib/features/chat/view/widget/announcement_message_extention.dart
           grep -Fq "'v': '4'" lib/core/services/zenora_api_client.dart
-          grep -Fq 'crossAxisAlignment: CrossAxisAlignment.end' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'CrossAxisAlignment.stretch' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'CrossAxisAlignment.end' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'alignment: Alignment.centerLeft' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'alignment: Alignment.centerRight' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'IntrinsicWidth(child: bubbleColumn)' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'if (showChannelComments)' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'nameColor: senderNameColor' lib/features/chat/view/widget/chat_messages_list.dart
+          grep -Fq 'avatarIdentity: senderAvatarIdentity' lib/features/chat/view/widget/chat_messages_list.dart
+          grep -Fq 'ZenoraAvatarAccent.forUserId(senderId)' lib/features/chat/view/widget/chat_messages_list.dart
+          grep -Fq 'ZenoraAvatarAccent.forUserId(userId)' lib/features/chat/view/widget/announcement_message_extention.dart
           if grep -nP '[\\x{0600}-\\x{06FF}]' lib/features/chat/view/widget/announcement_message_extention.dart lib/features/chat/view/screens/thread_screen.dart lib/features/chat/view/widget/chat_messages_list.dart; then
             echo "Persian copy found in the English comments UI."
             exit 1
