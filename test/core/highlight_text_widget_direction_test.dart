@@ -3,7 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/core/view/widget/highlight_text_widget.dart';
 
 void main() {
-  Widget buildSubject(String text, TextDirection appDirection) {
+  Widget buildSubject(
+    String text,
+    TextDirection appDirection, {
+    bool enableLinks = true,
+  }) {
     return Directionality(
       textDirection: appDirection,
       child: Material(
@@ -11,6 +15,7 @@ void main() {
           text: text,
           highlights: const <MapEntry<int, int>>[],
           normalStyle: const TextStyle(fontSize: 16),
+          enableLinks: enableLinks,
         ),
       ),
     );
@@ -80,6 +85,27 @@ void main() {
       );
       expect(link.text, contains('\u2066https://example.com\u2069'));
       expect(link.recognizer, isNotNull);
+    });
+
+    testWidgets('links stay visible but are not tappable when disabled',
+        (tester) async {
+      await tester.pumpWidget(
+        buildSubject(
+          'https://miladalizadw.ir/telegram/?joinchat=token',
+          TextDirection.ltr,
+          enableLinks: false,
+        ),
+      );
+      final richText = richTexts(tester).single;
+      final spans = <TextSpan>[];
+      (richText.text as TextSpan).visitChildren((span) {
+        if (span is TextSpan) spans.add(span);
+        return true;
+      });
+      final link = spans.firstWhere(
+        (span) => (span.text ?? '').contains('miladalizadw.ir'),
+      );
+      expect(link.recognizer, isNull);
     });
 
     for (final width in <double>[320, 360, 393]) {
