@@ -1,8 +1,13 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
+import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
-import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
+import 'package:telware_cross_platform/features/chat/models/sticker_models.dart';
+import 'package:telware_cross_platform/features/chat/repository/sticker_repository.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/sticker_media_preview.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/sticker_pack_sheet.dart';
 
 class EmojiPickerWidget extends StatelessWidget {
   EmojiPickerWidget({
@@ -10,6 +15,7 @@ class EmojiPickerWidget extends StatelessWidget {
     required this.textEditingController,
     required this.emojiShowing,
     required this.onSelectedMedia,
+    required this.onStickerSelected,
     this.onEmojiSelected,
     this.onBackspacePressed,
   });
@@ -18,43 +24,35 @@ class EmojiPickerWidget extends StatelessWidget {
   final bool emojiShowing;
   final void Function(Category? category, Emoji? emoji)? onEmojiSelected;
   final void Function(String filePath, String type) onSelectedMedia;
+  final Future<bool> Function(String stickerName) onStickerSelected;
   final void Function()? onBackspacePressed;
-  final _scrollController = ScrollController();
+  final ScrollController _scrollController = ScrollController();
 
-  Widget tabBarName(String name) {
-    return Container(
-      width: 80,
-      height: 30,
-      padding:
-          const EdgeInsets.only(top: 0.0, bottom: 0.0, left: 8.0, right: 8.0),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(30.0),
-        // color: const Color.fromRGBO(34, 50, 66, 1),
-      ),
-      child: Center(
-        child: Text(
-          name,
-          style: const TextStyle(fontSize: 13),
+  Widget _tab(String label, IconData icon) => Tab(
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16),
+            const SizedBox(width: 6),
+            Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          ],
         ),
-      ),
-    );
-  }
+      );
 
   @override
   Widget build(BuildContext context) {
     return Offstage(
       offstage: !emojiShowing,
       child: SizedBox(
-        height: 300, // Adjust height as needed
+        height: 300,
         child: DefaultTabController(
-          length: 3, // Number of tabs
+          length: 3,
           child: Column(
             children: [
-              // Tab View
               Expanded(
                 child: TabBarView(
                   children: [
-                    // Emojis Tab
                     EmojiPicker(
                       key: GlobalKeyCategoryManager.addKey('emojiPicker'),
                       textEditingController: textEditingController,
@@ -84,88 +82,32 @@ class EmojiPickerWidget extends StatelessWidget {
                       ),
                       onEmojiSelected: onEmojiSelected,
                     ),
-                    // GIFs Tab
-                    GridView.builder(
-                      padding: const EdgeInsets.all(8.0),
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 3, // Number of stickers per row
-                        crossAxisSpacing: 8.0,
-                        mainAxisSpacing: 8.0,
-                      ),
-                      itemCount: gifs.length,
-                      itemBuilder: (context, index) {
-                        final gifPath = gifs[index];
-                        return GestureDetector(
-                          key: GlobalKeyCategoryManager.addKey('gifPicker'),
-                          onTap: () {
-                            onSelectedMedia(gifPath, 'GIF');
-                          },
-                          child: Image.asset(
-                            gifPath,
-                            width: 20,
-                            height: 20,
-                          ),
-                        );
-                      },
-                    ),
-                    // Stickers Tab
-                    GridView.builder(
-                      padding: const EdgeInsets.all(8.0),
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 6, // Number of stickers per row
-                        crossAxisSpacing: 8.0,
-                        mainAxisSpacing: 8.0,
-                      ),
-                      itemCount: lottieAnimations.length,
-                      itemBuilder: (context, index) {
-                        final stickerPath = lottieAnimations[index];
-                        return LottieViewer(
-                          path: stickerPath,
-                          lottieKey:
-                              GlobalKeyCategoryManager.addKey('stickerPicker'),
-                          width: 10,
-                          height: 10,
-                          onTap: () {
-                            onSelectedMedia(stickerPath, 'sticker');
-                          },
-                          isLooping: true,
-                        );
-                      },
-                    ),
+                    _StickerPickerPanel(onStickerSelected: onStickerSelected),
+                    _GifPickerPanel(onSelectedMedia: onSelectedMedia),
                   ],
                 ),
               ),
-              TabBar(
-                key: GlobalKeyCategoryManager.addKey('emojiPickerTabBar'),
-                dividerHeight: 0,
-                labelColor: Palette.accent,
-                unselectedLabelColor: Colors.grey,
-                indicatorColor: Colors.blue,
-                labelStyle: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                  color: Palette.primary,
-                  height: 0.0,
+              Container(
+                decoration: BoxDecoration(
+                  color: Palette.trinary,
+                  border: Border(
+                    top: BorderSide(color: Palette.accentText.withOpacity(.12)),
+                  ),
                 ),
-                indicatorWeight: 0,
-                indicatorPadding: const EdgeInsets.all(0),
-                indicator: BoxDecoration(
-                  borderRadius: BorderRadius.circular(30.0),
-                  color: const Color.fromRGBO(34, 50, 66, 1),
+                child: TabBar(
+                  key: GlobalKeyCategoryManager.addKey('emojiPickerTabBar'),
+                  dividerHeight: 0,
+                  labelColor: Palette.accent,
+                  unselectedLabelColor: Palette.accentText.withOpacity(.68),
+                  indicatorColor: Palette.accent,
+                  indicatorSize: TabBarIndicatorSize.label,
+                  indicatorWeight: 2,
+                  tabs: [
+                    _tab('ایموجی', Icons.emoji_emotions_outlined),
+                    _tab('استیکر', Icons.sticky_note_2_outlined),
+                    _tab('GIF', Icons.gif_box_outlined),
+                  ],
                 ),
-                tabs: [
-                  Tab(
-                    child: tabBarName("Emojis"),
-                  ),
-                  Tab(
-                    child: tabBarName("GIFs"),
-                  ),
-                  Tab(
-                    child: tabBarName("Stickers"),
-                  ),
-                ],
               ),
             ],
           ),
@@ -173,47 +115,489 @@ class EmojiPickerWidget extends StatelessWidget {
       ),
     );
   }
+}
 
-  final List<String> lottieAnimations = [
-    'assets/tgs/curious_pigeon.tgs',
-    'assets/tgs/fruity_king.tgs',
-    'assets/tgs/graceful_elmo.tgs',
-    'assets/tgs/hello_anteater.tgs',
-    'assets/tgs/hello_astronaut.tgs',
-    'assets/tgs/hello_badger.tgs',
-    'assets/tgs/hello_bee.tgs',
-    'assets/tgs/hello_cat.tgs',
-    'assets/tgs/hello_clouds.tgs',
-    'assets/tgs/hello_duck.tgs',
-    'assets/tgs/hello_elmo.tgs',
-    'assets/tgs/hello_fish.tgs',
-    'assets/tgs/hello_flower.tgs',
-    'assets/tgs/hello_food.tgs',
-    'assets/tgs/hello_fridge.tgs',
-    'assets/tgs/hello_ghoul.tgs',
-    'assets/tgs/hello_king.tgs',
-    'assets/tgs/hello_lama.tgs',
-    'assets/tgs/hello_monkey.tgs',
-    'assets/tgs/hello_pigeon.tgs',
-    'assets/tgs/hello_possum.tgs',
-    'assets/tgs/hello_rat.tgs',
-    'assets/tgs/hello_seal.tgs',
-    'assets/tgs/hello_shawn_sheep.tgs',
-    'assets/tgs/hello_snail_rabbit.tgs',
-    'assets/tgs/hello_virus.tgs',
-    'assets/tgs/hello_water_animal.tgs',
-    'assets/tgs/hello_whales.tgs',
-    'assets/tgs/muscles_wizard.tgs',
-    'assets/tgs/plague_doctor.tgs',
-    'assets/tgs/screaming_elmo.tgs',
-    'assets/tgs/shy_elmo.tgs',
-    'assets/tgs/sick_wizard.tgs',
-    'assets/tgs/snowman.tgs',
-    'assets/tgs/spinny_jelly.tgs',
-    'assets/tgs/sus_moon.tgs',
-    'assets/tgs/toiletpaper.tgs',
-  ];
-  final List<String> gifs = [
+class _StickerPickerPanel extends StatefulWidget {
+  const _StickerPickerPanel({required this.onStickerSelected});
+
+  final Future<bool> Function(String stickerName) onStickerSelected;
+
+  @override
+  State<_StickerPickerPanel> createState() => _StickerPickerPanelState();
+}
+
+class _StickerPickerPanelState extends State<_StickerPickerPanel> {
+  final StickerRepository _repository = StickerRepository();
+  StickerCatalog? _catalog;
+  StickerPreferences _preferences = const StickerPreferences();
+  String _collection = 'recent';
+  bool _loading = true;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    try {
+      final catalog = await _repository.loadCatalog();
+      if (!mounted) return;
+      setState(() {
+        _catalog = catalog;
+        _preferences = catalog.preferences;
+        _loading = false;
+        if (_collection.startsWith('pack:') &&
+            !_preferences.enabledPacks.contains(_collection.substring(5))) {
+          _collection = 'recent';
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = error.toString();
+      });
+    }
+  }
+
+  List<StickerItem> _visibleItems() {
+    final catalog = _catalog;
+    if (catalog == null) return const <StickerItem>[];
+    final byName = <String, StickerItem>{
+      for (final item in catalog.stickers) item.name: item,
+    };
+    if (_collection == 'recent') {
+      return _preferences.recent
+          .map((token) => byName[token])
+          .whereType<StickerItem>()
+          .where((item) => item.isSendable)
+          .toList(growable: false);
+    }
+    if (_collection == 'favorites') {
+      return _preferences.favorites
+          .map((token) => byName[token])
+          .whereType<StickerItem>()
+          .where((item) => item.isSendable)
+          .toList(growable: false);
+    }
+    if (_collection.startsWith('pack:')) {
+      final slug = _collection.substring(5);
+      if (!_preferences.enabledPacks.contains(slug)) return const <StickerItem>[];
+      for (final pack in catalog.packs) {
+        if (pack.slug == slug) return pack.sendableStickers;
+      }
+    }
+    return const <StickerItem>[];
+  }
+
+  Future<void> _toggleFavorite(StickerItem sticker) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final favorites = List<String>.from(_preferences.favorites);
+    if (favorites.contains(sticker.name)) {
+      favorites.remove(sticker.name);
+    } else {
+      favorites.insert(0, sticker.name);
+      if (favorites.length > 100) favorites.removeLast();
+    }
+    try {
+      final saved = await _repository.savePreferences(
+        _preferences.copyWith(favorites: favorites),
+      );
+      if (mounted) setState(() => _preferences = saved);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('ذخیره علاقه‌مندی انجام نشد. دوباره تلاش کنید.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _send(StickerItem sticker) async {
+    if (_saving) return;
+    final sent = await widget.onStickerSelected(sticker.name);
+    if (!mounted || !sent) return;
+    final recent = <String>[
+      sticker.name,
+      ..._preferences.recent.where((item) => item != sticker.name),
+    ].take(40).toList(growable: false);
+    setState(() => _preferences = _preferences.copyWith(recent: recent));
+  }
+
+  Future<void> _openPackManager() async {
+    final catalog = _catalog;
+    if (catalog == null || _saving) return;
+    final saved = await showModalBottomSheet<StickerPreferences>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Palette.secondary,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) => _StickerPackManagerSheet(
+        catalog: catalog,
+        preferences: _preferences,
+        repository: _repository,
+      ),
+    );
+    if (!mounted || saved == null) return;
+    setState(() {
+      _preferences = saved;
+      if (_collection.startsWith('pack:') &&
+          !_preferences.enabledPacks.contains(_collection.substring(5))) {
+        _collection = 'recent';
+      }
+    });
+  }
+
+  Widget _collectionButton({
+    required String keyName,
+    required IconData icon,
+    required String tooltip,
+    StickerItem? preview,
+  }) {
+    final active = _collection == keyName;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Tooltip(
+        message: tooltip,
+        child: Material(
+          color: active ? Palette.accent.withOpacity(.16) : Palette.secondary,
+          borderRadius: BorderRadius.circular(13),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(13),
+            onTap: () => setState(() => _collection = keyName),
+            child: SizedBox(
+              width: 43,
+              height: 43,
+              child: preview != null
+                  ? Padding(
+                      padding: const EdgeInsets.all(5),
+                      child: StickerMediaPreview(
+                        url: preview.url,
+                        animated: preview.isAnimatedVideo,
+                      ),
+                    )
+                  : Icon(icon, color: active ? Palette.accent : Palette.accentText, size: 20),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final catalog = _catalog;
+    final items = _visibleItems();
+    final favorites = _preferences.favorites.toSet();
+    return Container(
+      color: Palette.trinary,
+      child: Column(
+        children: [
+          SizedBox(
+            height: 56,
+            child: Row(
+              children: [
+                Expanded(
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    children: [
+                      _collectionButton(
+                        keyName: 'recent',
+                        icon: Icons.access_time_rounded,
+                        tooltip: 'استیکرهای اخیر',
+                      ),
+                      _collectionButton(
+                        keyName: 'favorites',
+                        icon: Icons.star_outline_rounded,
+                        tooltip: 'علاقه‌مندی‌ها',
+                      ),
+                      if (catalog != null)
+                        for (final pack in catalog.installedPacks)
+                          _collectionButton(
+                            keyName: 'pack:${pack.slug}',
+                            icon: Icons.sticky_note_2_outlined,
+                            tooltip: pack.title,
+                            preview: pack.previewSticker,
+                          ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'مدیریت پک‌ها',
+                  onPressed: _loading || _saving ? null : _openPackManager,
+                  icon: const Icon(Icons.add_circle_outline_rounded),
+                  color: Palette.accent,
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+                : _error != null
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.cloud_off_outlined, color: Palette.accentText),
+                            const SizedBox(height: 8),
+                            const Text('دریافت پک‌های استیکر ناموفق بود.'),
+                            TextButton(onPressed: _load, child: const Text('تلاش دوباره')),
+                          ],
+                        ),
+                      )
+                    : items.isEmpty
+                        ? Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  _collection == 'favorites'
+                                      ? Icons.star_border
+                                      : Icons.sticky_note_2_outlined,
+                                  size: 30,
+                                  color: Palette.accentText.withOpacity(.75),
+                                ),
+                                const SizedBox(height: 7),
+                                Text(
+                                  _collection == 'favorites'
+                                      ? 'هنوز استیکری ذخیره نکرده‌اید.'
+                                      : _collection == 'recent'
+                                          ? 'هنوز استیکری ارسال نکرده‌اید.'
+                                          : 'این پک استیکر قابل ارسالی ندارد.',
+                                  style: TextStyle(
+                                    color: Palette.accentText.withOpacity(.85),
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                if (_collection == 'recent' && (catalog?.packs.isEmpty ?? true))
+                                  TextButton(onPressed: _openPackManager, child: const Text('مدیریت پک‌ها')),
+                              ],
+                            ),
+                          )
+                        : GridView.builder(
+                            padding: const EdgeInsets.fromLTRB(8, 2, 8, 10),
+                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 4,
+                              crossAxisSpacing: 7,
+                              mainAxisSpacing: 5,
+                            ),
+                            itemCount: items.length,
+                            itemBuilder: (context, index) {
+                              final sticker = items[index];
+                              final favorite = favorites.contains(sticker.name);
+                              return Stack(
+                                children: [
+                                  Positioned.fill(
+                                    child: Material(
+                                      color: Colors.transparent,
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(12),
+                                        onTap: () => _send(sticker),
+                                        onLongPress: () => StickerPackSheet.show(
+                                          context: context,
+                                          stickerName: sticker.name,
+                                          onSendSticker: widget.onStickerSelected,
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(7),
+                                          child: StickerMediaPreview(
+                                            url: sticker.url,
+                                            animated: sticker.isAnimatedVideo,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    top: 0,
+                                    right: 0,
+                                    child: SizedBox(
+                                      width: 28,
+                                      height: 28,
+                                      child: IconButton(
+                                        padding: EdgeInsets.zero,
+                                        tooltip: favorite ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها',
+                                        onPressed: _saving ? null : () => _toggleFavorite(sticker),
+                                        icon: Icon(
+                                          favorite ? Icons.star_rounded : Icons.star_border_rounded,
+                                          size: 16,
+                                          color: favorite ? Palette.accent : Palette.accentText.withOpacity(.75),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StickerPackManagerSheet extends StatefulWidget {
+  const _StickerPackManagerSheet({
+    required this.catalog,
+    required this.preferences,
+    required this.repository,
+  });
+
+  final StickerCatalog catalog;
+  final StickerPreferences preferences;
+  final StickerRepository repository;
+
+  @override
+  State<_StickerPackManagerSheet> createState() => _StickerPackManagerSheetState();
+}
+
+class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
+  late StickerPreferences _preferences = widget.preferences;
+  final Set<String> _savingSlugs = <String>{};
+
+  Future<void> _toggle(StickerPack pack) async {
+    if (_savingSlugs.contains(pack.slug)) return;
+    setState(() => _savingSlugs.add(pack.slug));
+    final enabled = _preferences.enabledPacks.contains(pack.slug);
+    final nextPacks = List<String>.from(_preferences.enabledPacks);
+    if (enabled) {
+      nextPacks.remove(pack.slug);
+    } else {
+      nextPacks.add(pack.slug);
+    }
+    try {
+      final saved = await widget.repository.savePreferences(
+        _preferences.copyWith(enabledPacks: nextPacks),
+      );
+      if (mounted) setState(() => _preferences = saved);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تغییر پک ذخیره نشد. اتصال را بررسی کنید.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingSlugs.remove(pack.slug));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = _preferences.enabledPacks.toSet();
+    return SafeArea(
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * .72,
+        child: Column(
+          children: [
+            const SizedBox(height: 11),
+            Container(
+              width: 38,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Palette.accentText.withOpacity(.35),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 15, 18, 12),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'مدیریت پک‌های استیکر',
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(_preferences),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                itemCount: widget.catalog.packs.length,
+                separatorBuilder: (_, __) =>
+                    Divider(color: Palette.accentText.withOpacity(.10), height: 1),
+                itemBuilder: (context, index) {
+                  final pack = widget.catalog.packs[index];
+                  final isEnabled = enabled.contains(pack.slug);
+                  final preview = pack.previewSticker;
+                  return ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    leading: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: preview == null
+                          ? const Icon(Icons.sticky_note_2_outlined)
+                          : StickerMediaPreview(
+                              url: preview.url,
+                              animated: preview.isAnimatedVideo,
+                            ),
+                    ),
+                    title: Text(pack.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: Text('${pack.sendableStickers.length} استیکر'),
+                    trailing: _savingSlugs.contains(pack.slug)
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : IconButton(
+                            tooltip: isEnabled ? 'حذف پک از مجموعه من' : 'افزودن پک',
+                            onPressed: () => _toggle(pack),
+                            icon: Icon(
+                              isEnabled ? Icons.remove_circle_outline : Icons.add_circle_outline,
+                              color: isEnabled ? Palette.accentText : Palette.accent,
+                            ),
+                          ),
+                  );
+                },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: SizedBox(
+                width: double.infinity,
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).pop(_preferences),
+                  child: const Text('انجام شد'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GifPickerPanel extends StatelessWidget {
+  const _GifPickerPanel({required this.onSelectedMedia});
+
+  final void Function(String filePath, String type) onSelectedMedia;
+
+  static const List<String> _gifs = <String>[
     'assets/gifs/angry-birds-parak.gif',
     'assets/gifs/cat-vibing-cat.gif',
     'assets/gifs/catpop.gif',
@@ -225,4 +609,28 @@ class EmojiPickerWidget extends StatelessWidget {
     'assets/gifs/telegram-russian-ban.gif',
     'assets/gifs/utya-utya-duck.gif',
   ];
+
+  @override
+  Widget build(BuildContext context) {
+    return GridView.builder(
+      padding: const EdgeInsets.all(8),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        crossAxisSpacing: 8,
+        mainAxisSpacing: 8,
+      ),
+      itemCount: _gifs.length,
+      itemBuilder: (context, index) {
+        final path = _gifs[index];
+        return InkWell(
+          onTap: () => onSelectedMedia(path, 'GIF'),
+          borderRadius: BorderRadius.circular(12),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.asset(path, fit: BoxFit.cover),
+          ),
+        );
+      },
+    );
+  }
 }
