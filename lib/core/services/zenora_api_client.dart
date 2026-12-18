@@ -2034,22 +2034,47 @@ class ZenoraApiClient {
     return payload;
   }
 
-  /// Sends a catalogue sticker by its pack/file token. No local media upload
-  /// is needed: message_send.php validates the token and links the pack asset.
+
+  /// Sends a catalogue sticker by its pack/file token. No media upload is needed:
+  /// message_send.php validates the token and links the shared pack asset.
   Future<Map<String, dynamic>> sendStickerMessage({
     required int roomId,
     required String stickerName,
     int replyToId = 0,
   }) async {
     final token = stickerName.trim().replaceAll('\\\\', '/');
-    if (roomId <= 0 ||
-        replyToId < 0 ||
-        token.isEmpty ||
-        token.startsWith('/') ||
-        token.contains('..') ||
-        token.split('/').length < 2 ||
-        token.split('/').any((part) => part.isEmpty || part == '.' || part == '..') ||
-        !RegExp(r'^[A-Za-z0-9._/-]+\\.(webp|webm) using optimistic-concurrency
+    final validToken = token.isNotEmpty &&
+        !token.startsWith('/') &&
+        !token.contains('..') &&
+        token.split('/').length >= 2 &&
+        token.split('/').every((part) => part.isNotEmpty && part != '.' && part != '..') &&
+        RegExp(r'^[A-Za-z0-9._/-]+\\.(webp|webm)$', caseSensitive: false).hasMatch(token);
+    if (roomId <= 0 || replyToId < 0 || !validToken) {
+      throw const ZenoraApiException('INVALID_STICKER', 422);
+    }
+
+    var csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) csrf = await getCsrfToken();
+    final response = await dio.post(
+      'message_send.php',
+      data: FormData.fromMap(<String, dynamic>{
+        'room_id': roomId,
+        'body': '',
+        'sticker': token,
+        'reply_to_id': replyToId,
+      }),
+      options: _zenoraCsrfFormOptions(csrf),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true || payload['message'] is! Map) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'STICKER_SEND_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
   /// and idempotency tokens. The operation ID is retained in the local message
   /// until the server acknowledges the edit.
   Future<Map<String, dynamic>> editTextMessage({

@@ -2,7 +2,7 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 
 /// Accept only server pack tokens supported by message_send.php.
 bool isSendableZenoraStickerToken(String value) {
-  final token = value.trim().replaceAll('\\\\', '/');
+  final token = value.trim().replaceAll('\\', '/');
   if (token.isEmpty ||
       token.startsWith('/') ||
       token.contains('..') ||
