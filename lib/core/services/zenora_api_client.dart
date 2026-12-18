@@ -480,7 +480,7 @@ class ZenoraApiClient {
       options: Options(
         followRedirects: false,
         receiveTimeout: const Duration(minutes: 15),
-        headers: const {'Accept': 'audio/*,video/*,application/octet-stream'},
+        headers: const {'Accept': 'audio/*,video/*,image/*,application/octet-stream'},
         validateStatus: (status) =>
             status != null && status >= 200 && status < 300,
       ),

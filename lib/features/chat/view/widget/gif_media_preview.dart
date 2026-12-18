@@ -203,7 +203,18 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   }
 
   void _syncPlayback() {
-    if (!_isVideo) return;
+    if (!_isVideo) {
+      final protectedUrl = (widget.downloadUrl ?? '').trim();
+      if (widget.enableTapToPause &&
+          _canAnimate &&
+          protectedUrl.isNotEmpty &&
+          _downloadedPath == null &&
+          !_initializing &&
+          !_failed) {
+        unawaited(_downloadImageMedia());
+      }
+      return;
+    }
     if (_canAnimate) {
       if (_controller == null && !_initializing && !_failed) {
         unawaited(_initialize());
@@ -285,6 +296,25 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
           _downloading = false;
         });
       }
+    }
+  }
+
+  Future<void> _downloadImageMedia() async {
+    if (_initializing || !_canAnimate) return;
+    _initializing = true;
+    try {
+      final path = await _ensureDownloadedMedia();
+      if (mounted && path != null) {
+        setState(() {
+          _downloadedPath = path;
+          _failed = false;
+        });
+      }
+    } catch (error) {
+      debugPrint('GIF image download failed: ' + error.toString());
+      if (mounted && _canAnimate) setState(() => _failed = true);
+    } finally {
+      _initializing = false;
     }
   }
 
@@ -429,7 +459,9 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   }
 
   Widget _buildImage() {
-    final localPath = widget.filePath?.trim() ?? '';
+    final providedPath = widget.filePath?.trim() ?? '';
+    final cachedPath = (_downloadedPath ?? '').trim();
+    final localPath = providedPath.isNotEmpty ? providedPath : cachedPath;
     if (localPath.isNotEmpty && File(localPath).existsSync()) {
       return Image.file(
         File(localPath),
@@ -439,6 +471,16 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         errorBuilder: (_, __, ___) => _placeholder(),
       );
     }
+
+    final protectedUrl = (widget.downloadUrl ?? '').trim();
+    if (widget.enableTapToPause && protectedUrl.isNotEmpty) {
+      final preview = (widget.previewUrl ?? '').trim();
+      if (preview.isNotEmpty && preview != widget.url) {
+        return _buildPoster();
+      }
+      return _placeholder(showDownload: !_downloading);
+    }
+
     return Image.network(
       widget.url,
       fit: widget.fit,
