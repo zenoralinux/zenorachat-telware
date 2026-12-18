@@ -280,14 +280,49 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
 
   Future<void> _jumpToSection(String sectionId) async {
     final targetContext = _sectionKeys[sectionId]?.currentContext;
-    if (targetContext == null) return;
     setState(() => _collection = sectionId);
-    await Scrollable.ensureVisible(
-      targetContext,
-      alignment: 0,
-      duration: const Duration(milliseconds: 260),
-      curve: Curves.easeInOutCubic,
-    );
+    if (targetContext != null) {
+      await Scrollable.ensureVisible(
+        targetContext,
+        alignment: 0,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeInOutCubic,
+      );
+    } else {
+      // Lazy slivers outside the viewport do not have a BuildContext yet.
+      // Estimate the pack offset from the same four-column layout, scroll
+      // close to it, then use ensureVisible for the exact final position.
+      final targetIndex = _sectionOrder.indexOf(sectionId);
+      final viewportObject = _viewportKey.currentContext?.findRenderObject();
+      final viewportWidth = viewportObject is RenderBox
+          ? viewportObject.size.width
+          : MediaQuery.of(context).size.width;
+      final tileWidth = ((viewportWidth - 37.0) / 4).clamp(1.0, viewportWidth);
+      var estimatedOffset = 0.0;
+      final sections = _sections();
+      for (var index = 0; index < targetIndex && index < sections.length; index++) {
+        final rows = (sections[index].stickers.length + 3) ~/ 4;
+        estimatedOffset += 33.0 + (rows * (tileWidth + 5.0)) + 12.0;
+      }
+      if (_contentScrollController.hasClients) {
+        final maxScroll = _contentScrollController.position.maxScrollExtent;
+        await _contentScrollController.animateTo(
+          estimatedOffset.clamp(0.0, maxScroll),
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeInOutCubic,
+        );
+        await WidgetsBinding.instance.endOfFrame;
+        final resolvedContext = _sectionKeys[sectionId]?.currentContext;
+        if (resolvedContext != null && mounted) {
+          await Scrollable.ensureVisible(
+            resolvedContext,
+            alignment: 0,
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      }
+    }
     _ensureSelectorVisible(sectionId);
   }
 
@@ -794,7 +829,7 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
   }
 
   Future<void> _searchGifs({bool reset = true}) async {
-    if (_searching || _loadingMore) return;
+    if (_searching) return;
     final query = _searchController.text.trim();
     setState(() {
       _searching = true;
