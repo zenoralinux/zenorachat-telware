@@ -1328,7 +1328,7 @@ class ChattingController {
         chatId: normalizedChatId,
         count: 8,
         pageMsgId: '',
-        afterMessageId: messageId > 1 ? messageId - 1 : 0,
+        afterMessageId: messageId > 1 ? messageId - 1 : null,
       );
       if (!refreshed) {
         unawaited(syncNewMessages(chatId: normalizedChatId));

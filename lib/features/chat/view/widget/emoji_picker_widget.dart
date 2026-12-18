@@ -270,7 +270,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
     final target = (index * 51.0).clamp(
       0.0,
       _selectorScrollController.position.maxScrollExtent,
-    );
+    ).toDouble();
     _selectorScrollController.animateTo(
       target,
       duration: const Duration(milliseconds: 180),
@@ -297,7 +297,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
       final viewportWidth = viewportObject is RenderBox
           ? viewportObject.size.width
           : MediaQuery.of(context).size.width;
-      final tileWidth = ((viewportWidth - 37.0) / 4).clamp(1.0, viewportWidth);
+      final tileWidth = ((viewportWidth - 37.0) / 4).clamp(1.0, viewportWidth).toDouble();
       var estimatedOffset = 0.0;
       final sections = _sections();
       for (var index = 0; index < targetIndex && index < sections.length; index++) {
@@ -307,7 +307,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
       if (_contentScrollController.hasClients) {
         final maxScroll = _contentScrollController.position.maxScrollExtent;
         await _contentScrollController.animateTo(
-          estimatedOffset.clamp(0.0, maxScroll),
+          estimatedOffset.clamp(0.0, maxScroll).toDouble(),
           duration: const Duration(milliseconds: 260),
           curve: Curves.easeInOutCubic,
         );
