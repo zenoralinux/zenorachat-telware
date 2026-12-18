@@ -1782,12 +1782,28 @@ class _ChatScreen extends ConsumerState<ChatScreen>
             ? 'Join Channel'
             : 'Join Group';
     return Container(
-      color: Palette.trinary,
+      decoration: const BoxDecoration(
+        color: Palette.secondary,
+        border: Border(
+          top: BorderSide(color: Palette.quaternary, width: 0.7),
+        ),
+      ),
       padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 10),
       child: SizedBox(
         width: double.infinity,
         height: 46,
         child: FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: Palette.primary,
+            foregroundColor: Colors.white,
+            disabledBackgroundColor: Palette.quaternary,
+            disabledForegroundColor: Palette.accentText,
+            elevation: 0,
+            minimumSize: const Size.fromHeight(46),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
           onPressed: _joiningPreviewRoom || _previewJoinRequestSent || roomId <= 0
               ? null
               : _joinPreviewRoom,
