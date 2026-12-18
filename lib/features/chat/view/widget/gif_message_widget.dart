@@ -36,8 +36,8 @@ class GifMessageWidget extends StatelessWidget {
         final availableWidth = constraints.maxWidth.isFinite
             ? constraints.maxWidth
             : screenWidth * .72;
-        final maxWidth = math.min(320.0, math.min(availableWidth, screenWidth * .78));
-        final maxHeight = math.min(300.0, MediaQuery.sizeOf(context).height * .42);
+        final maxWidth = math.min(320.0, math.min(availableWidth, screenWidth * .78)).toDouble();
+        final maxHeight = math.min(300.0, MediaQuery.sizeOf(context).height * .42).toDouble();
         var width = maxWidth;
         var height = width / ratio;
         if (height > maxHeight) {
