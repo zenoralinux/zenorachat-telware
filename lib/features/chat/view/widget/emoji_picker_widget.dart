@@ -772,18 +772,11 @@ class _GifPickerPanel extends StatefulWidget {
 
 class _GifPickerPanelState extends State<_GifPickerPanel> {
   final GifRepository _repository = GifRepository();
-  final TextEditingController _searchController = TextEditingController();
+  final Set<int> _busyItems = <int>{};
   List<GifItem> _saved = <GifItem>[];
-  List<GifItem> _results = <GifItem>[];
-  String _nextCursor = '';
-  String _query = '';
-  String _mode = 'saved';
-  bool _loadingSaved = true;
-  bool _searching = false;
-  bool _loadingMore = false;
-  String? _savedError;
-  String? _searchError;
-  final Set<String> _busyItems = <String>{};
+  bool _loading = true;
+  bool _refreshing = false;
+  String? _error;
 
   @override
   void initState() {
@@ -791,89 +784,34 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
     unawaited(_loadSaved());
   }
 
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
   Future<void> _loadSaved() async {
-    if (mounted) {
-      setState(() {
-        _loadingSaved = true;
-        _savedError = null;
-      });
-    }
+    if (!mounted) return;
+    setState(() {
+      _loading = _saved.isEmpty;
+      _refreshing = _saved.isNotEmpty;
+      _error = null;
+    });
     try {
       final items = await _repository.loadSavedGifs();
       if (!mounted) return;
       setState(() {
         _saved = items;
-        _loadingSaved = false;
+        _loading = false;
+        _refreshing = false;
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _savedError = error.toString();
-        _loadingSaved = false;
+        _error = error.toString();
+        _loading = false;
+        _refreshing = false;
       });
-    }
-  }
-
-  Future<void> _openSearch() async {
-    setState(() {
-      _mode = 'search';
-      _searchError = null;
-    });
-    if (_results.isEmpty && !_searching) await _searchGifs(reset: true);
-  }
-
-  Future<void> _searchGifs({bool reset = true}) async {
-    if (_searching) return;
-    final query = _searchController.text.trim();
-    setState(() {
-      _searching = true;
-      _searchError = null;
-      if (reset) {
-        _query = query;
-        _results = <GifItem>[];
-        _nextCursor = '';
-      }
-    });
-    try {
-      final page = await _repository.searchGifs(
-        query: reset ? query : _query,
-        cursor: reset ? null : _nextCursor,
-        limit: 24,
-      );
-      if (!mounted) return;
-      setState(() {
-        if (reset) {
-          _results = page.gifs;
-        } else {
-          final seen = _results.map((item) => item.tenorId).toSet();
-          _results = <GifItem>[
-            ..._results,
-            ...page.gifs.where((item) => seen.add(item.tenorId)),
-          ];
-        }
-        _nextCursor = page.next;
-        _searching = false;
-        _loadingMore = false;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _searchError = error.toString();
-        _searching = false;
-        _loadingMore = false;
-      });
+      debugPrint('Saved GIF library load failed: $error');
     }
   }
 
   Future<void> _sendSaved(GifItem gif) async {
-    final key = 'send:' + gif.uploadId.toString();
-    if (gif.uploadId <= 0 || !_busyItems.add(key)) return;
+    if (gif.uploadId <= 0 || !_busyItems.add(gif.uploadId)) return;
     setState(() {});
     try {
       final sent = await widget.onGifSelected(gif.uploadId);
@@ -884,71 +822,20 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
         );
       }
     } finally {
-      _busyItems.remove(key);
-      if (mounted) setState(() {});
-    }
-  }
-
-  Future<void> _importAndSend(GifItem gif) async {
-    final key = 'import:' + gif.tenorId;
-    if (gif.tenorId.isEmpty || !_busyItems.add(key)) return;
-    setState(() {});
-    try {
-      final imported = await _repository.importGif(gif.tenorId);
-      final sent = await widget.onGifSelected(imported.uploadId);
-      if (!mounted) return;
-      if (!sent) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not send this GIF. Please try again.')),
-        );
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not import this GIF from Tenor.')),
-        );
-      }
-      debugPrint('Tenor GIF import/send failed: $error');
-    } finally {
-      _busyItems.remove(key);
-      if (mounted) setState(() {});
-    }
-  }
-
-  Future<void> _saveSearchResult(GifItem gif) async {
-    final key = 'save:' + gif.tenorId;
-    if (gif.tenorId.isEmpty || !_busyItems.add(key)) return;
-    setState(() {});
-    try {
-      final imported = await _repository.importGif(gif.tenorId);
-      await _repository.saveGif(imported.uploadId);
-      await _loadSaved();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('GIF saved to your collection.')),
-        );
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not save this GIF. Please try again.')),
-        );
-      }
-      debugPrint('Tenor GIF save failed: $error');
-    } finally {
-      _busyItems.remove(key);
+      _busyItems.remove(gif.uploadId);
       if (mounted) setState(() {});
     }
   }
 
   Future<void> _removeSaved(GifItem gif) async {
-    final key = 'remove:' + gif.uploadId.toString();
-    if (gif.uploadId <= 0 || !_busyItems.add(key)) return;
+    if (gif.uploadId <= 0 || !_busyItems.add(gif.uploadId)) return;
     setState(() {});
     try {
       await _repository.removeSavedGif(gif.uploadId);
       if (!mounted) return;
-      setState(() => _saved.removeWhere((item) => item.uploadId == gif.uploadId));
+      setState(() {
+        _saved.removeWhere((item) => item.uploadId == gif.uploadId);
+      });
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -957,131 +844,28 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
       }
       debugPrint('Saved GIF removal failed: $error');
     } finally {
-      _busyItems.remove(key);
+      _busyItems.remove(gif.uploadId);
       if (mounted) setState(() {});
     }
   }
 
-  Widget _modeButton(String value, String label, IconData icon) {
-    final selected = _mode == value;
-    return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Material(
-          color: selected ? Palette.accent.withOpacity(.16) : Palette.secondary,
-          borderRadius: BorderRadius.circular(12),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () {
-              if (value == 'search') {
-                unawaited(_openSearch());
-              } else {
-                setState(() => _mode = 'saved');
-              }
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, size: 16, color: selected ? Palette.accent : Palette.accentText),
-                  const SizedBox(width: 6),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: selected ? Palette.accent : Palette.accentText,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+  Future<void> _showGifActions(GifItem gif) async {
+    HapticFeedback.selectionClick();
+    final remove = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Palette.secondary,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: ListTile(
+          leading: const Icon(Icons.bookmark_remove_outlined, color: Palette.accentText),
+          title: const Text('Remove from GIFs'),
+          onTap: () => Navigator.of(sheetContext).pop(true),
         ),
       ),
     );
-  }
-
-  Widget _gifGrid({required List<GifItem> items, required bool searchMode}) {
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        crossAxisSpacing: 7,
-        mainAxisSpacing: 7,
-        childAspectRatio: 1.12,
-      ),
-      itemCount: items.length,
-      itemBuilder: (context, index) {
-        final gif = items[index];
-        final actionKey = searchMode
-            ? 'save:' + gif.tenorId
-            : 'remove:' + gif.uploadId.toString();
-        final busy = _busyItems.contains(actionKey) ||
-            _busyItems.contains(searchMode
-                ? 'import:' + gif.tenorId
-                : 'send:' + gif.uploadId.toString());
-        final preview = gif.previewUrl.isNotEmpty ? gif.previewUrl : gif.url;
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Material(
-            color: Palette.secondary,
-            child: InkWell(
-              onTap: busy
-                  ? null
-                  : () => searchMode ? _importAndSend(gif) : _sendSaved(gif),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  GifMediaPreview(
-                    url: preview,
-                    mime: preview == gif.url ? gif.mime : 'image/gif',
-                    fileName: gif.name,
-                    fit: BoxFit.cover,
-                  ),
-                  if (busy)
-                    ColoredBox(
-                      color: Colors.black.withOpacity(.30),
-                      child: const Center(
-                        child: SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      ),
-                    ),
-                  Positioned(
-                    top: 3,
-                    right: 3,
-                    child: Material(
-                      color: Colors.black.withOpacity(.45),
-                      shape: const CircleBorder(),
-                      child: IconButton(
-                        visualDensity: VisualDensity.compact,
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-                        tooltip: searchMode ? 'Save GIF' : 'Remove saved GIF',
-                        onPressed: busy
-                            ? null
-                            : () => searchMode
-                                ? _saveSearchResult(gif)
-                                : _removeSaved(gif),
-                        icon: Icon(
-                          searchMode ? Icons.bookmark_add_outlined : Icons.delete_outline,
-                          size: 17,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
+    if (remove == true && mounted) await _removeSaved(gif);
   }
 
   Widget _emptyState({
@@ -1092,30 +876,89 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
   }) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 32, color: Palette.accentText.withOpacity(.75)),
-            const SizedBox(height: 9),
-            Text(title, textAlign: TextAlign.center),
+            Icon(icon, size: 38, color: Palette.accentText.withOpacity(.72)),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
             if (description != null) ...[
-              const SizedBox(height: 5),
+              const SizedBox(height: 6),
               Text(
                 description,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: Palette.accentText.withOpacity(.75),
-                  fontSize: 11,
+                  color: Palette.accentText.withOpacity(.72),
+                  fontSize: 12,
                 ),
               ),
             ],
             if (onRetry != null) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               TextButton(onPressed: onRetry, child: const Text('Retry')),
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildGrid() {
+    return RefreshIndicator(
+      onRefresh: _loadSaved,
+      child: GridView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 14),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          crossAxisSpacing: 7,
+          mainAxisSpacing: 7,
+          childAspectRatio: 1,
+        ),
+        itemCount: _saved.length,
+        itemBuilder: (context, index) {
+          final gif = _saved[index];
+          final busy = _busyItems.contains(gif.uploadId);
+          final preview = gif.previewUrl.isNotEmpty ? gif.previewUrl : gif.url;
+          final isOriginal = preview == gif.url;
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(13),
+            child: Material(
+              color: Palette.secondary,
+              child: InkWell(
+                onTap: busy ? null : () => _sendSaved(gif),
+                onLongPress: busy ? null : () => _showGifActions(gif),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    GifMediaPreview(
+                      url: preview,
+                      mime: isOriginal ? gif.mime : '',
+                      fileName: isOriginal ? gif.name : '',
+                      fit: BoxFit.cover,
+                    ),
+                    if (busy)
+                      ColoredBox(
+                        color: Colors.black.withOpacity(.34),
+                        child: const Center(
+                          child: SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -1127,107 +970,58 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(7, 7, 7, 4),
+            padding: const EdgeInsets.fromLTRB(14, 8, 8, 4),
             child: Row(
               children: [
-                _modeButton('saved', 'Saved', Icons.bookmark_outline_rounded),
-                _modeButton('search', 'Search', Icons.search_rounded),
-                IconButton(
-                  tooltip: 'Refresh saved GIFs',
-                  onPressed: _mode == 'saved' && !_loadingSaved ? _loadSaved : null,
-                  icon: const Icon(Icons.refresh_rounded, size: 20),
-                  color: Palette.accentText,
-                ),
-              ],
-            ),
-          ),
-          if (_mode == 'search')
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 3, 10, 8),
-              child: SizedBox(
-                height: 40,
-                child: TextField(
-                  controller: _searchController,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (_) => _searchGifs(reset: true),
-                  decoration: InputDecoration(
-                    hintText: 'Search Tenor GIFs',
-                    prefixIcon: const Icon(Icons.search_rounded, size: 19),
-                    suffixIcon: IconButton(
-                      tooltip: 'Search',
-                      onPressed: _searching ? null : () => _searchGifs(reset: true),
-                      icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                    ),
-                    filled: true,
-                    fillColor: Palette.secondary,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
+                Expanded(
+                  child: Text(
+                    'GIFs',
+                    style: TextStyle(
+                      color: Palette.accentText,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-              ),
+                if (_refreshing)
+                  const Padding(
+                    padding: EdgeInsets.all(10),
+                    child: SizedBox(
+                      width: 17,
+                      height: 17,
+                      child: CircularProgressIndicator(strokeWidth: 1.8),
+                    ),
+                  )
+                else
+                  IconButton(
+                    tooltip: 'Refresh GIFs',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _loading ? null : _loadSaved,
+                    icon: const Icon(Icons.refresh_rounded, size: 20),
+                    color: Palette.accentText,
+                  ),
+              ],
             ),
+          ),
           Expanded(
-            child: _mode == 'saved'
-                ? _loadingSaved
-                    ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-                    : _savedError != null
+            child: _loading
+                ? const Center(
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : _error != null && _saved.isEmpty
+                    ? _emptyState(
+                        icon: Icons.cloud_off_outlined,
+                        title: 'Could not load GIFs.',
+                        description: 'Check your connection and try again.',
+                        onRetry: _loadSaved,
+                      )
+                    : _saved.isEmpty
                         ? _emptyState(
-                            icon: Icons.cloud_off_outlined,
-                            title: 'Could not load saved GIFs.',
-                            description: 'Check your connection and try again.',
-                            onRetry: _loadSaved,
+                            icon: Icons.gif_box_outlined,
+                            title: 'No saved GIFs yet.',
+                            description: 'Save a GIF from a chat message to keep it here.',
                           )
-                        : _saved.isEmpty
-                            ? _emptyState(
-                                icon: Icons.bookmark_border_rounded,
-                                title: 'No saved GIFs yet.',
-                                description: 'Open Search to discover GIFs, or save a GIF from a chat message.',
-                              )
-                            : _gifGrid(items: _saved, searchMode: false)
-                : _searching && _results.isEmpty
-                    ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-                    : _searchError != null && _results.isEmpty
-                        ? _emptyState(
-                            icon: Icons.cloud_off_outlined,
-                            title: 'GIF search is unavailable.',
-                            description: 'Please try again.',
-                            onRetry: () => _searchGifs(reset: true),
-                          )
-                        : _results.isEmpty
-                            ? _emptyState(
-                                icon: Icons.search_off_rounded,
-                                title: 'No GIFs found.',
-                                description: 'Try another search.',
-                              )
-                            : Column(
-                                children: [
-                                  Expanded(
-                                    child: _gifGrid(items: _results, searchMode: true),
-                                  ),
-                                  if (_nextCursor.isNotEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.only(bottom: 3),
-                                      child: TextButton(
-                                        onPressed: _searching || _loadingMore
-                                            ? null
-                                            : () {
-                                                setState(() => _loadingMore = true);
-                                                unawaited(_searchGifs(reset: false));
-                                              },
-                                        child: _loadingMore
-                                            ? const SizedBox(
-                                                width: 18,
-                                                height: 18,
-                                                child: CircularProgressIndicator(strokeWidth: 2),
-                                              )
-                                            : const Text('Load More'),
-                                      ),
-                                    ),
-                                ],
-                              ),
+                        : _buildGrid(),
           ),
         ],
       ),
