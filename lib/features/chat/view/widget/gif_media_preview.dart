@@ -282,14 +282,11 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     if (!widget.enableTapToPause) return;
     setState(() => _paused = !_paused);
     if (_isVideo) {
-      final controller = _controller;
-      if (controller != null && controller.value.isInitialized) {
-        if (_paused) {
-          unawaited(controller.pause());
-        } else if (_visible && _appIsActive) {
-          unawaited(controller.play());
-        }
-      } else if (!_paused) {
+      if (_paused) {
+        // Release this decoder slot while the user has paused the GIF so
+        // another visible GIF can use the limited playback budget.
+        unawaited(_disposeController());
+      } else {
         _syncPlayback();
       }
     }
