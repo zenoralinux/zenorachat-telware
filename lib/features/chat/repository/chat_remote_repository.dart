@@ -592,7 +592,7 @@ class ChatRemoteRepository {
     String fallbackName,
   ) {
     final storedName =
-        (row['stored_name'] ?? '').toString().replaceAll('\\\\', '/');
+        (row['stored_name'] ?? '').toString().replaceAll('\\', '/');
     const prefix = 'stickers/';
     if (storedName.startsWith(prefix)) {
       return storedName.substring(prefix.length);

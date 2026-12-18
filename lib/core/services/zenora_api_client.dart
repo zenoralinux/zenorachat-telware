@@ -2042,7 +2042,7 @@ class ZenoraApiClient {
     required String stickerName,
     int replyToId = 0,
   }) async {
-    final token = stickerName.trim().replaceAll('\\\\', '/');
+    final token = stickerName.trim().replaceAll('\\', '/');
     final validToken = token.isNotEmpty &&
         !token.startsWith('/') &&
         !token.contains('..') &&
@@ -2075,6 +2075,7 @@ class ZenoraApiClient {
     return payload;
   }
 
+  /// Edits an existing plain-text ZenoraChat message using optimistic-concurrency
   /// and idempotency tokens. The operation ID is retained in the local message
   /// until the server acknowledges the edit.
   Future<Map<String, dynamic>> editTextMessage({

@@ -172,7 +172,7 @@ class StickerCatalog {
   }
 
   StickerPack? findPackForSticker(String rawToken) {
-    final token = rawToken.trim().replaceAll('\\\\', '/');
+    final token = rawToken.trim().replaceAll('\\', '/');
     if (token.isEmpty) return null;
     final packSlug = token.split('/').first;
     for (final pack in packs) {
