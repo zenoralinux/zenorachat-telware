@@ -6,6 +6,7 @@ import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/models/sticker_models.dart';
 import 'package:telware_cross_platform/features/chat/repository/sticker_repository.dart';
+import 'package:telware_cross_platform/features/chat/repository/zenora_gif_repository.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_media_preview.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_pack_sheet.dart';
 
@@ -103,8 +104,8 @@ class EmojiPickerWidget extends StatelessWidget {
                   indicatorSize: TabBarIndicatorSize.label,
                   indicatorWeight: 2,
                   tabs: [
-                    _tab('ایموجی', Icons.emoji_emotions_outlined),
-                    _tab('استیکر', Icons.sticky_note_2_outlined),
+                    _tab('Emoji', Icons.emoji_emotions_outlined),
+                    _tab('Stickers', Icons.sticky_note_2_outlined),
                     _tab('GIF', Icons.gif_box_outlined),
                   ],
                 ),
@@ -217,7 +218,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('ذخیره علاقه‌مندی انجام نشد. دوباره تلاش کنید.')),
+          const SnackBar(content: Text('Could not save favorites. Try again.')),
         );
       }
     } finally {
@@ -319,12 +320,12 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                       _collectionButton(
                         keyName: 'recent',
                         icon: Icons.access_time_rounded,
-                        tooltip: 'استیکرهای اخیر',
+                        tooltip: 'Recent',
                       ),
                       _collectionButton(
                         keyName: 'favorites',
                         icon: Icons.star_outline_rounded,
-                        tooltip: 'علاقه‌مندی‌ها',
+                        tooltip: 'Favorites',
                       ),
                       if (catalog != null)
                         for (final pack in catalog.installedPacks)
@@ -338,7 +339,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'مدیریت پک‌ها',
+                  tooltip: 'Manage Packs',
                   onPressed: _loading || _saving ? null : _openPackManager,
                   icon: const Icon(Icons.add_circle_outline_rounded),
                   color: Palette.accent,
@@ -356,8 +357,8 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                           children: [
                             const Icon(Icons.cloud_off_outlined, color: Palette.accentText),
                             const SizedBox(height: 8),
-                            const Text('دریافت پک‌های استیکر ناموفق بود.'),
-                            TextButton(onPressed: _load, child: const Text('تلاش دوباره')),
+                            const Text('Could not load sticker packs.'),
+                            TextButton(onPressed: _load, child: const Text('Retry')),
                           ],
                         ),
                       )
@@ -376,17 +377,17 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                                 const SizedBox(height: 7),
                                 Text(
                                   _collection == 'favorites'
-                                      ? 'هنوز استیکری ذخیره نکرده‌اید.'
+                                      ? 'No favorite stickers yet.'
                                       : _collection == 'recent'
-                                          ? 'هنوز استیکری ارسال نکرده‌اید.'
-                                          : 'این پک استیکر قابل ارسالی ندارد.',
+                                          ? 'No recently used stickers.'
+                                          : 'This pack has no sendable stickers.',
                                   style: TextStyle(
                                     color: Palette.accentText.withOpacity(.85),
                                     fontSize: 12,
                                   ),
                                 ),
                                 if (_collection == 'recent' && (catalog?.packs.isEmpty ?? true))
-                                  TextButton(onPressed: _openPackManager, child: const Text('مدیریت پک‌ها')),
+                                  TextButton(onPressed: _openPackManager, child: const Text('Manage Packs')),
                               ],
                             ),
                           )
@@ -433,7 +434,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                                       height: 28,
                                       child: IconButton(
                                         padding: EdgeInsets.zero,
-                                        tooltip: favorite ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها',
+                                        tooltip: favorite ? 'Remove from Favorites' : 'Add to Favorites',
                                         onPressed: _saving ? null : () => _toggleFavorite(sticker),
                                         icon: Icon(
                                           favorite ? Icons.star_rounded : Icons.star_border_rounded,
@@ -491,7 +492,7 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تغییر پک ذخیره نشد. اتصال را بررسی کنید.')),
+          const SnackBar(content: Text('Could not update pack. Check your connection.')),
         );
       }
     } finally {
@@ -522,7 +523,7 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
                 children: [
                   const Expanded(
                     child: Text(
-                      'مدیریت پک‌های استیکر',
+                      'Manage Sticker Packs',
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
                     ),
                   ),
@@ -564,7 +565,7 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : IconButton(
-                            tooltip: isEnabled ? 'حذف پک از مجموعه من' : 'افزودن پک',
+                            tooltip: isEnabled ? 'Remove Pack' : 'Add Pack',
                             onPressed: () => _toggle(pack),
                             icon: Icon(
                               isEnabled ? Icons.remove_circle_outline : Icons.add_circle_outline,
@@ -581,7 +582,7 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
                 width: double.infinity,
                 child: TextButton(
                   onPressed: () => Navigator.of(context).pop(_preferences),
-                  child: const Text('انجام شد'),
+                  child: const Text('Done'),
                 ),
               ),
             ),
@@ -592,45 +593,221 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
   }
 }
 
-class _GifPickerPanel extends StatelessWidget {
+class _GifPickerPanel extends StatefulWidget {
   const _GifPickerPanel({required this.onSelectedMedia});
-
   final void Function(String filePath, String type) onSelectedMedia;
 
-  static const List<String> _gifs = <String>[
-    'assets/gifs/angry-birds-parak.gif',
-    'assets/gifs/cat-vibing-cat.gif',
-    'assets/gifs/catpop.gif',
-    'assets/gifs/change-number.gif',
-    'assets/gifs/potato-fox-from-telegram-bouncing.gif',
-    'assets/gifs/self-destruct-timer.gif',
-    'assets/gifs/shut-up-i-want-you-to-shut-up.gif',
-    'assets/gifs/team-nn.gif',
-    'assets/gifs/telegram-russian-ban.gif',
-    'assets/gifs/utya-utya-duck.gif',
-  ];
+  @override
+  State<_GifPickerPanel> createState() => _GifPickerPanelState();
+}
+
+class _GifPickerPanelState extends State<_GifPickerPanel> {
+  final ZenoraGifRepository _repository = ZenoraGifRepository();
+  final TextEditingController _searchController = TextEditingController();
+  List<ZenoraGif> _saved = const <ZenoraGif>[];
+  List<Map<String, dynamic>> _results = const <Map<String, dynamic>>[];
+  bool _loading = true;
+  bool _searching = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadSaved());
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadSaved() async {
+    if (mounted) setState(() { _loading = true; _error = null; });
+    try {
+      final gifs = await _repository.loadSaved();
+      if (mounted) setState(() { _saved = gifs; _loading = false; });
+    } catch (error) {
+      if (mounted) setState(() { _loading = false; _error = error.toString(); });
+    }
+  }
+
+  Future<void> _search() async {
+    final query = _searchController.text.trim();
+    if (_searching) return;
+    setState(() { _searching = true; _error = null; });
+    try {
+      final payload = await _repository.search(query);
+      final raw = payload['gifs'];
+      if (mounted) setState(() {
+        _results = raw is List
+            ? raw.whereType<Map>().map((item) =>
+                item.map((key, value) => MapEntry(key.toString(), value)))
+                .toList(growable: false)
+            : const <Map<String, dynamic>>[];
+        _searching = false;
+      });
+    } catch (error) {
+      if (mounted) setState(() { _searching = false; _error = error.toString(); });
+    }
+  }
+
+  Future<void> _importAndSend(Map<String, dynamic> result) async {
+    final id = (result['id'] ?? '').toString();
+    if (id.isEmpty) return;
+    try {
+      final imported = await _repository.importTenor(id);
+      final uploadId = int.tryParse((imported['upload_id'] ?? '').toString()) ?? 0;
+      if (uploadId <= 0) throw StateError('GIF import returned no upload ID');
+      await _repository.save(uploadId);
+      await _loadSaved();
+      if (mounted) widget.onSelectedMedia(uploadId.toString(), 'GIF_SAVED');
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not import GIF. Try again.')),
+      );
+    }
+  }
+
+  Future<void> _remove(ZenoraGif gif) async {
+    try {
+      await _repository.remove(gif.uploadId);
+      if (mounted) setState(() => _saved =
+        _saved.where((item) => item.uploadId != gif.uploadId).toList(growable: false));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not remove saved GIF.')),
+      );
+    }
+  }
+
+  Widget _gifTile({
+    required Widget child,
+    required VoidCallback onTap,
+    VoidCallback? onLongPress,
+  }) {
+    return Material(
+      color: Palette.secondary,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: AspectRatio(aspectRatio: 1, child: child),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    return GridView.builder(
-      padding: const EdgeInsets.all(8),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-      ),
-      itemCount: _gifs.length,
-      itemBuilder: (context, index) {
-        final path = _gifs[index];
-        return InkWell(
-          onTap: () => onSelectedMedia(path, 'GIF'),
-          borderRadius: BorderRadius.circular(12),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Image.asset(path, fit: BoxFit.cover),
+    final showingSearch = _searchController.text.trim().isNotEmpty;
+    final visible = showingSearch ? _results : const <Map<String, dynamic>>[];
+    return Container(
+      color: Palette.trinary,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+            child: Row(children: [
+              Expanded(
+                child: TextField(
+                  controller: _searchController,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => _search(),
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: 'Search GIFs',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: IconButton(
+                      tooltip: 'Search',
+                      onPressed: _searching ? null : _search,
+                      icon: const Icon(Icons.arrow_forward_rounded),
+                    ),
+                    isDense: true,
+                    filled: true,
+                    fillColor: Palette.secondary,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Refresh saved GIFs',
+                onPressed: _loading ? null : _loadSaved,
+                icon: const Icon(Icons.refresh_rounded),
+              ),
+            ]),
           ),
-        );
-      },
+          Expanded(
+            child: _loading
+              ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+              : _error != null && _saved.isEmpty && visible.isEmpty
+                ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.cloud_off_outlined, color: Palette.accentText),
+                    const SizedBox(height: 8),
+                    const Text('Could not load GIFs'),
+                    TextButton(onPressed: _loadSaved, child: const Text('Retry')),
+                  ]))
+                : showingSearch
+                  ? _searching
+                    ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+                    : visible.isEmpty
+                      ? const Center(child: Text('No GIFs found'))
+                      : GridView.builder(
+                          padding: const EdgeInsets.all(8),
+                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 3, crossAxisSpacing: 7, mainAxisSpacing: 7),
+                          itemCount: visible.length,
+                          itemBuilder: (context, index) {
+                            final item = visible[index];
+                            final url = (item['preview_url'] ?? item['gif_url'] ?? '').toString();
+                            return _gifTile(
+                              onTap: () => _importAndSend(item),
+                              child: Image.network(url, fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined)),
+                            );
+                          },
+                        )
+                  : _saved.isEmpty
+                    ? const Center(child: Text('No saved GIFs yet. Search and add one.'))
+                    : GridView.builder(
+                        padding: const EdgeInsets.all(8),
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3, crossAxisSpacing: 7, mainAxisSpacing: 7),
+                        itemCount: _saved.length,
+                        itemBuilder: (context, index) {
+                          final gif = _saved[index];
+                          return _gifTile(
+                            onTap: () => widget.onSelectedMedia(gif.uploadId.toString(), 'GIF_SAVED'),
+                            onLongPress: () => _remove(gif),
+                            child: Stack(fit: StackFit.expand, children: [
+                              StickerMediaPreview(url: gif.url, animated: gif.isVideo, fit: BoxFit.cover),
+                              Positioned(
+                                right: 4, top: 4,
+                                child: Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withOpacity(.48),
+                                    shape: BoxShape.circle),
+                                  child: const Icon(Icons.more_horiz, size: 15, color: Colors.white),
+                                ),
+                              ),
+                            ]),
+                          );
+                        },
+                      ),
+          ),
+          if (!_loading && !showingSearch && _saved.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 5),
+              child: Text('Tap to send · Long press to remove',
+                style: TextStyle(fontSize: 10, color: Palette.accentText.withOpacity(.7))),
+            ),
+        ],
+      ),
     );
   }
 }
