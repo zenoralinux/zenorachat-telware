@@ -327,19 +327,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         fit: StackFit.expand,
         children: [
           media,
-          if (_paused && widget.enableTapToPause)
-            Center(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(.48),
-                  shape: BoxShape.circle,
-                ),
-                child: const Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 30),
-                ),
-              ),
-            ),
+
         ],
       ),
     );
