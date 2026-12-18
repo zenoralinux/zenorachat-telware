@@ -14,6 +14,16 @@ void main() {
       expect(target?.inviteToken, token);
     });
 
+    test('removes sentence punctuation after an invite URL', () {
+      const token = '0123456789abcdef0123456789abcdef0123456789abcdef';
+      final uri = ZenoraRoomLinkHandler.uriFromTappedLink(
+        '\${base}?joinchat=$token.',
+      );
+      expect(uri, isNotNull);
+      final target = ZenoraRoomLinkHandler.parseUri(uri!, webBaseUrl: base);
+      expect(target?.inviteToken, token);
+    });
+
     test('resolves a numeric public room id from the existing web origin', () {
       final target = ZenoraRoomLinkHandler.parseUri(
         Uri.parse('${base}?room_id=87'),
