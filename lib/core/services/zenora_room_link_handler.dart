@@ -33,6 +33,17 @@ class ZenoraRoomLinkTarget {
 class ZenoraRoomLinkHandler {
   static const String _chatRoute = '/chat';
 
+  /// Removes punctuation that commonly follows a URL in a message sentence.
+  /// The message itself is left untouched.
+  static Uri? uriFromTappedLink(String raw) {
+    final value = _stripTrailingLinkPunctuation(raw);
+    if (value.isEmpty) return null;
+    return Uri.tryParse(value);
+  }
+
+  static String _stripTrailingLinkPunctuation(String value) =>
+      value.trim().replaceFirst(RegExp(r'[.,!?;:،؛؟)\]}]+$'), '');
+
   static ZenoraRoomLinkTarget? parseUri(
     Uri uri, {
     required String webBaseUrl,
@@ -41,12 +52,12 @@ class ZenoraRoomLinkHandler {
     if (base == null ||
         !base.hasAuthority ||
         !uri.hasAuthority ||
-        uri.scheme != base.scheme ||
+        !const <String>{'http', 'https'}.contains(uri.scheme.toLowerCase()) ||
         uri.host.toLowerCase() != base.host.toLowerCase() ||
-        uri.port != base.port) {
+        (uri.hasPort && uri.port != 80 && uri.port != 443) ||
+        (base.hasPort && base.port != 80 && base.port != 443)) {
       return null;
     }
-
     final baseSegments = base.pathSegments.where((part) => part.isNotEmpty).toList();
     final pathSegments = uri.pathSegments.where((part) => part.isNotEmpty).toList();
     if (pathSegments.length < baseSegments.length) return null;
@@ -54,7 +65,9 @@ class ZenoraRoomLinkHandler {
       if (pathSegments[index] != baseSegments[index]) return null;
     }
 
-    final token = (uri.queryParameters['joinchat'] ?? '').trim();
+    final token = _stripTrailingLinkPunctuation(
+      uri.queryParameters['joinchat'] ?? '',
+    );
     if (token.isNotEmpty) {
       return RegExp(r'^[a-f0-9]{48}$', caseSensitive: false).hasMatch(token)
           ? ZenoraRoomLinkTarget.invite(token)
@@ -83,7 +96,7 @@ class ZenoraRoomLinkHandler {
     final tail = pathSegments.skip(baseSegments.length).toList();
     if (tail.isEmpty) return null;
     if (tail.first.toLowerCase() == 'joinchat' && tail.length > 1) {
-      final invite = tail[1].trim();
+      final invite = _stripTrailingLinkPunctuation(tail[1]);
       return RegExp(r'^[a-f0-9]{48}$', caseSensitive: false).hasMatch(invite)
           ? ZenoraRoomLinkTarget.invite(invite)
           : null;
@@ -200,7 +213,14 @@ class ZenoraRoomLinkHandler {
           _int(profile['owner_user_id']) ==
               _int(container.read(userProvider)?.id);
       if (!_bool(profile['is_banned']) && (isMember || isOwner)) {
-        final memberChat = await _refreshMemberRoom(container, roomId);
+        final memberChat = await _refreshMemberRoom(
+          container,
+          roomId,
+          profile: profile,
+        );
+        // A room confirmed by the profile endpoint opens immediately. The
+        // full chat list refresh is useful, but is no longer a prerequisite.
+        unawaited(container.read(chattingControllerProvider).refreshRoomsConfirmed());
         if (context.mounted) await context.push(_chatRoute, extra: memberChat);
         return;
       }
@@ -250,19 +270,52 @@ class ZenoraRoomLinkHandler {
 
   static Future<ChatModel> _refreshMemberRoom(
     ProviderContainer container,
-    int roomId,
-  ) async {
-    final controller = container.read(chattingControllerProvider);
-    final refreshed = await controller.refreshRoomsConfirmed();
-    if (!refreshed) {
-      throw const ZenoraApiException('ROOMS_REFRESH_FAILED', 502);
+    int roomId, {
+    Map<String, dynamic>? profile,
+  }) async {
+    final chats = container.read(chatsViewModelProvider.notifier);
+    final cached = chats.getChatById(roomId.toString());
+    if (cached != null) return cached;
+
+    final resolvedProfile =
+        profile ?? await ZenoraApiClient.instance.fetchRoomProfile(roomId: roomId);
+    final type = (resolvedProfile['type'] ?? '').toString().toLowerCase();
+    if (!const <String>{'group', 'channel'}.contains(type) ||
+        (!_bool(resolvedProfile['is_member']) &&
+            !_bool(resolvedProfile['can_manage']))) {
+      throw const ZenoraApiException('ROOM_MEMBERSHIP_NOT_CONFIRMED', 403);
     }
-    final chat = container.read(chatsViewModelProvider.notifier)
-        .getChatById(roomId.toString());
-    if (chat == null) {
-      throw const ZenoraApiException('ROOM_MEMBERSHIP_CHAT_MISSING', 502);
-    }
-    return chat;
+
+    final currentUserId = _int(container.read(userProvider)?.id);
+    final isOwner = _int(resolvedProfile['owner_user_id']) > 0 &&
+        _int(resolvedProfile['owner_user_id']) == currentUserId;
+    final canManage = _bool(resolvedProfile['can_manage']) || isOwner;
+    final permissions = _map(resolvedProfile['chat_permissions']);
+    final allowMessages = permissions.containsKey('allow_messages')
+        ? _bool(permissions['allow_messages'])
+        : true;
+    final rawAvatar = (resolvedProfile['avatar_path'] ?? '').toString().trim();
+    final client = ZenoraApiClient.instance;
+    final photo = rawAvatar.isEmpty ? null : client.resolvePublicUrl(rawAvatar);
+    final photoBytes = rawAvatar.isEmpty
+        ? null
+        : await client.downloadAvatarBytes(rawAvatar);
+
+    return ChatModel(
+      id: roomId.toString(),
+      title: (resolvedProfile['name'] ?? '').toString(),
+      userIds: <String>[],
+      photo: photo,
+      photoBytes: photoBytes,
+      type: ChatType.getType(type),
+      description: (resolvedProfile['bio'] ?? '').toString(),
+      messages: <MessageModel>[],
+      memberCount: _int(resolvedProfile['member_count']),
+      isVerified: _bool(resolvedProfile['is_verified']),
+      messagingPermission: allowMessages,
+      canSendMessages: type == 'channel' ? canManage : (allowMessages || canManage),
+      isOwner: isOwner,
+    );
   }
 
   static Future<void> _openInvite(BuildContext context, String token) async {
@@ -290,6 +343,22 @@ class ZenoraRoomLinkHandler {
     final kind = type == 'channel' ? 'Channel' : 'Group';
     final alreadyMember = _bool(room['is_member']);
     final requiresApproval = _bool(room['requires_approval']);
+
+    if (alreadyMember) {
+      final profile =
+          await ZenoraApiClient.instance.fetchRoomProfile(roomId: roomId);
+      if (_bool(profile['is_banned'])) {
+        throw const ZenoraApiException('BANNED_FROM_ROOM', 403);
+      }
+      final memberChat = await _refreshMemberRoom(
+        container,
+        roomId,
+        profile: profile,
+      );
+      unawaited(container.read(chattingControllerProvider).refreshRoomsConfirmed());
+      if (context.mounted) await context.push(_chatRoute, extra: memberChat);
+      return;
+    }
     var joining = false;
     var requestSent = false;
     String? errorText;
@@ -307,72 +376,260 @@ class ZenoraRoomLinkHandler {
                   : requiresApproval
                       ? 'Request to Join'
                       : 'Join $kind';
-          return AlertDialog(
+          return Dialog(
             backgroundColor: Palette.secondary,
-            title: Row(
-              children: [
-                Icon(
-                  type == 'channel' ? Icons.campaign_outlined : Icons.groups_outlined,
-                  color: Palette.primary,
-                ),
-                const SizedBox(width: 10),
-                Expanded(child: Text((room['name'] ?? kind).toString())),
-              ],
+            surfaceTintColor: Colors.transparent,
+            elevation: 12,
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 28,
+              vertical: 24,
             ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(kind),
-                if (_int(room['member_count']) > 0) ...[
-                  const SizedBox(height: 4),
-                  Text('${_int(room['member_count'])} members'),
-                ],
-                if ((room['bio'] ?? '').toString().trim().isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Text((room['bio'] ?? '').toString()),
-                ],
-                if (requiresApproval && !alreadyMember)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 10),
-                    child: Text('A room administrator must approve your request.'),
-                  ),
-                if (requestSent)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 10),
-                    child: Text('Your request has been sent and is waiting for an administrator.'),
-                  ),
-                if (errorText != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Text(
-                      errorText!,
-                      style: const TextStyle(color: Colors.redAccent),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 380),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: Palette.primary.withAlpha(26),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            type == 'channel'
+                                ? Icons.campaign_outlined
+                                : Icons.groups_outlined,
+                            color: Palette.primary,
+                            size: 23,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                (room['name'] ?? kind).toString(),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Palette.primaryText,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.2,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                kind +
+                                    (_int(room['member_count']) > 0
+                                        ? ' · ${_int(room['member_count'])} members'
+                                        : ''),
+                                style: const TextStyle(
+                                  color: Palette.accentText,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: joining ? null : () => Navigator.of(dialogContext).pop(),
-                child: Text(requestSent ? 'Close' : 'Cancel'),
+                    if ((room['bio'] ?? '').toString().trim().isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        (room['bio'] ?? '').toString(),
+                        style: const TextStyle(
+                          color: Palette.primaryText,
+                          fontSize: 14,
+                          height: 1.45,
+                        ),
+                      ),
+                    ],
+                    if (requiresApproval) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Palette.trinary,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.info_outline_rounded,
+                              color: Palette.accentText,
+                              size: 18,
+                            ),
+                            SizedBox(width: 9),
+                            Expanded(
+                              child: Text(
+                                'A room administrator must approve your request.',
+                                style: TextStyle(
+                                  color: Palette.accentText,
+                                  fontSize: 13,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (requestSent) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Palette.valid.withAlpha(18),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: Palette.valid.withAlpha(70),
+                          ),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(
+                              Icons.check_circle_outline_rounded,
+                              color: Palette.valid,
+                              size: 18,
+                            ),
+                            SizedBox(width: 9),
+                            Expanded(
+                              child: Text(
+                                'Your request has been sent and is waiting for an administrator.',
+                                style: TextStyle(
+                                  color: Palette.primaryText,
+                                  fontSize: 13,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (errorText != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        errorText!,
+                        style: const TextStyle(
+                          color: Palette.error,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 22),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextButton(
+                            style: TextButton.styleFrom(
+                              foregroundColor: Palette.accentText,
+                              minimumSize: const Size.fromHeight(46),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            onPressed: joining
+                                ? null
+                                : () => Navigator.of(dialogContext).pop(),
+                            child: Text(requestSent ? 'Close' : 'Cancel'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 2,
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Palette.primary,
+                              foregroundColor: Colors.white,
+                              disabledBackgroundColor: Palette.quaternary,
+                              disabledForegroundColor: Palette.accentText,
+                              elevation: 0,
+                              minimumSize: const Size.fromHeight(46),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            onPressed: joining || requestSent
+                                ? null
+                                : () async {
+                                    setDialogState(() {
+                                      joining = true;
+                                      errorText = null;
+                                    });
+                                    try {
+                                      final result =
+                                          await ZenoraApiClient.instance.joinRoom(
+                                        roomId: roomId,
+                                        inviteToken: token,
+                                      );
+                                      if (result['join_request_pending'] == true) {
+                                        setDialogState(() {
+                                          requestSent = true;
+                                          joining = false;
+                                        });
+                                        return;
+                                      }
+                                      final profile =
+                                          await ZenoraApiClient.instance.fetchRoomProfile(
+                                        roomId: roomId,
+                                      );
+                                      chatToOpen = await _refreshMemberRoom(
+                                        container,
+                                        roomId,
+                                        profile: profile,
+                                      );
+                                      unawaited(
+                                        container
+                                            .read(chattingControllerProvider)
+                                            .refreshRoomsConfirmed(),
+                                      );
+                                      if (dialogContext.mounted) {
+                                        Navigator.of(dialogContext).pop();
+                                      }
+                                    } catch (error) {
+                                      setDialogState(() {
+                                        joining = false;
+                                        errorText = error is ZenoraApiException
+                                            ? error.message
+                                            : 'Could not complete the request.';
+                                      });
+                                    }
+                                  },
+                            child: joining
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(actionLabel),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-              FilledButton(
-                onPressed: joining || requestSent
-                    ? null
-                    : () async {
-                        setDialogState(() {
-                          joining = true;
-                          errorText = null;
-                        });
-                        try {
-                          if (alreadyMember) {
-                            chatToOpen = await _refreshMemberRoom(container, roomId);
-                          } else {
-                            final result = await ZenoraApiClient.instance.joinRoom(
-                              roomId: roomId,
-                              inviteToken: token,
-                            );
+            ),
+          );
                             if (result['join_request_pending'] == true) {
                               setDialogState(() {
                                 requestSent = true;
