@@ -557,7 +557,7 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
                             ),
                     ),
                     title: Text(pack.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    subtitle: Text('${pack.sendableStickers.length} استیکر'),
+                    subtitle: Text('${pack.sendableStickers.length} stickers'),
                     trailing: _savingSlugs.contains(pack.slug)
                         ? const SizedBox(
                             width: 22,
