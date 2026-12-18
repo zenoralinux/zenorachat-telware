@@ -3,8 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/gif_media_preview.dart';
 
-/// Inline GIF layout follows the source media aspect ratio instead of forcing
-/// every message into a fixed rectangle.
+/// Displays animated GIFs inline, with the original media ratio.
 class GifMessageWidget extends StatelessWidget {
   const GifMessageWidget({
     super.key,
@@ -12,6 +11,9 @@ class GifMessageWidget extends StatelessWidget {
     required this.fileName,
     required this.mime,
     this.filePath,
+    this.downloadUrl,
+    this.thumbnailUrl,
+    this.uploadId = 0,
     this.gifWidth = 0,
     this.gifHeight = 0,
   });
@@ -20,6 +22,9 @@ class GifMessageWidget extends StatelessWidget {
   final String fileName;
   final String mime;
   final String? filePath;
+  final String? downloadUrl;
+  final String? thumbnailUrl;
+  final int uploadId;
   final int gifWidth;
   final int gifHeight;
 
@@ -27,26 +32,27 @@ class GifMessageWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final sourceRatio = gifWidth > 0 && gifHeight > 0
         ? gifWidth / gifHeight
-        : 1.0;
-    final ratio = sourceRatio.clamp(.45, 2.4).toDouble();
+        : 1.18;
+    final ratio = sourceRatio.clamp(.38, 2.6).toDouble();
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final screenWidth = MediaQuery.sizeOf(context).width;
+        final screen = MediaQuery.sizeOf(context);
         final availableWidth = constraints.maxWidth.isFinite
             ? constraints.maxWidth
-            : screenWidth * .72;
-        final maxWidth = math.min(320.0, math.min(availableWidth, screenWidth * .78)).toDouble();
-        final maxHeight = math.min(300.0, MediaQuery.sizeOf(context).height * .42).toDouble();
+            : screen.width * .72;
+        final maxWidth =
+            math.min(340.0, math.min(availableWidth, screen.width * .82))
+                .toDouble();
+        final maxHeight = math.min(320.0, screen.height * .44).toDouble();
         var width = maxWidth;
         var height = width / ratio;
         if (height > maxHeight) {
           height = maxHeight;
           width = height * ratio;
         }
-
         return ClipRRect(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(13),
           child: SizedBox(
             width: width,
             height: height,
@@ -55,6 +61,9 @@ class GifMessageWidget extends StatelessWidget {
               fileName: fileName,
               mime: mime,
               filePath: filePath,
+              downloadUrl: downloadUrl,
+              previewUrl: thumbnailUrl,
+              uploadId: uploadId,
               fit: BoxFit.contain,
               enableTapToPause: true,
             ),

@@ -4,11 +4,14 @@ class GifItem {
   final String title;
   final String url;
   final String previewUrl;
+  final String downloadUrl;
+  final String storedName;
   final String name;
   final String mime;
   final int width;
   final int height;
   final int sizeBytes;
+  final int duration;
 
   const GifItem({
     this.uploadId = 0,
@@ -16,26 +19,33 @@ class GifItem {
     this.title = '',
     required this.url,
     this.previewUrl = '',
+    this.downloadUrl = '',
+    this.storedName = '',
     this.name = 'GIF',
     this.mime = '',
     this.width = 0,
     this.height = 0,
     this.sizeBytes = 0,
+    this.duration = 0,
   });
 
   factory GifItem.fromSavedMap(Map<String, dynamic> map) {
     final url = (map['url'] ?? map['file_url'] ?? '').toString().trim();
-    final mime = (map['mime'] ?? map['mime_type'] ?? '').toString().trim().toLowerCase();
+    final mime = (map['mime'] ?? map['mime_type'] ?? '')
+        .toString().trim().toLowerCase();
     final name = (map['name'] ?? map['original_name'] ?? 'GIF').toString().trim();
     return GifItem(
       uploadId: _gifInt(map['upload_id'] ?? map['id']),
       url: url,
       previewUrl: (map['thumbnail_url'] ?? map['preview_url'] ?? url).toString().trim(),
+      downloadUrl: (map['download_url'] ?? '').toString().trim(),
+      storedName: (map['stored_name'] ?? '').toString().trim(),
       name: name.isEmpty ? 'GIF' : name,
       mime: mime,
-      width: _gifInt(map['width']),
-      height: _gifInt(map['height']),
+      width: _gifInt(map['width'] ?? map['media_width']),
+      height: _gifInt(map['height'] ?? map['media_height']),
       sizeBytes: _gifInt(map['size_bytes']),
+      duration: _gifInt(map['duration'] ?? map['media_duration']),
     );
   }
 
@@ -53,6 +63,7 @@ class GifItem {
       mime: (map['mime'] ?? 'image/gif').toString().trim().toLowerCase(),
       width: _gifInt(map['width']),
       height: _gifInt(map['height']),
+      duration: _gifInt(map['duration']),
     );
   }
 
@@ -62,26 +73,34 @@ class GifItem {
       tenorId: (map['tenor_id'] ?? '').toString().trim(),
       title: (map['name'] ?? 'GIF').toString().trim(),
       url: (map['url'] ?? '').toString().trim(),
-      previewUrl: (map['thumbnail_url'] ?? map['url'] ?? '').toString().trim(),
+      previewUrl: (map['thumbnail_url'] ?? map['preview_url'] ?? map['url'] ?? '')
+          .toString().trim(),
+      downloadUrl: (map['download_url'] ?? '').toString().trim(),
+      storedName: (map['stored_name'] ?? '').toString().trim(),
       name: (map['name'] ?? 'GIF').toString().trim(),
       mime: (map['mime'] ?? 'video/mp4').toString().trim().toLowerCase(),
       width: _gifInt(map['width']),
       height: _gifInt(map['height']),
       sizeBytes: _gifInt(map['size_bytes']),
+      duration: _gifInt(map['duration']),
     );
   }
 
-  GifItem copyWith({String? url, String? previewUrl}) => GifItem(
+  GifItem copyWith({String? url, String? previewUrl, String? downloadUrl}) =>
+      GifItem(
         uploadId: uploadId,
         tenorId: tenorId,
         title: title,
         url: url ?? this.url,
         previewUrl: previewUrl ?? this.previewUrl,
+        downloadUrl: downloadUrl ?? this.downloadUrl,
+        storedName: storedName,
         name: name,
         mime: mime,
         width: width,
         height: height,
         sizeBytes: sizeBytes,
+        duration: duration,
       );
 
   bool get isVideo {
@@ -97,7 +116,6 @@ class GifItem {
 class GifSearchPage {
   final List<GifItem> gifs;
   final String next;
-
   const GifSearchPage({required this.gifs, required this.next});
 }
 

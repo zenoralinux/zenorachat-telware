@@ -8,10 +8,17 @@ class GifRepository {
   GifRepository({ZenoraApiClient? client})
       : _client = client ?? ZenoraApiClient.instance;
 
-  GifItem _resolve(GifItem item) => item.copyWith(
-        url: _client.resolvePublicUrl(item.url),
-        previewUrl: _client.resolvePublicUrl(item.previewUrl),
-      );
+  GifItem _resolve(GifItem item) {
+    final publicUrl = _client.resolvePublicUrl(item.url);
+    final protectedUrl = item.downloadUrl.trim().isNotEmpty
+        ? item.downloadUrl
+        : _client.mediaDownloadUrlFromPublicUrl(publicUrl);
+    return item.copyWith(
+      url: publicUrl,
+      previewUrl: _client.resolvePublicUrl(item.previewUrl),
+      downloadUrl: protectedUrl,
+    );
+  }
 
   Future<List<GifItem>> loadSavedGifs() async {
     final payload = await _client.fetchSavedGifs();

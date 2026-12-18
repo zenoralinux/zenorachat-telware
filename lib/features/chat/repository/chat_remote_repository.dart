@@ -1019,6 +1019,17 @@ class ChatRemoteRepository {
             break;
           case 'gif':
             contentType = MessageContentType.GIF;
+            final gifStoredName = (row['stored_name'] ?? '').toString().trim();
+            final protectedGifUrl = client.mediaDownloadUrl(gifStoredName);
+            final gifDownloadUrl = protectedGifUrl.isNotEmpty
+                ? protectedGifUrl
+                : client.mediaDownloadUrlFromPublicUrl(row['file_url']);
+            final gifThumbnail = client.resolvePublicUrl(_firstNonEmpty(<dynamic>[
+              row['message_thumbnail_url'],
+              row['thumbnail_url'],
+              row['preview_url'],
+              row['thumbnail_path'],
+            ]));
             content = GIFContent(
               mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
               fileName: rawFileName.isEmpty ? 'GIF' : rawFileName,
@@ -1026,6 +1037,11 @@ class ChatRemoteRepository {
               mime: (row['mime'] ?? 'video/mp4').toString(),
               gifWidth: _asInt(row['media_width'] ?? row['width'] ?? row['image_width'] ?? row['video_width']),
               gifHeight: _asInt(row['media_height'] ?? row['height'] ?? row['image_height'] ?? row['video_height']),
+              downloadUrl: gifDownloadUrl.isEmpty ? null : gifDownloadUrl,
+              storedName: gifStoredName.isEmpty ? null : gifStoredName,
+              sizeBytes: _asInt(row['size_bytes']),
+              thumbnailUrl: gifThumbnail.isEmpty ? null : gifThumbnail,
+              duration: duration > 0 ? duration : null,
             );
             break;
           case 'sticker':

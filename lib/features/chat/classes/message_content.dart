@@ -458,11 +458,21 @@ class GIFContent extends MessageContent {
   final int? uploadId;
   @HiveField(4)
   final String? mime;
-  // Source dimensions preserve the native media ratio in chat bubbles.
   @HiveField(5)
   final int? gifWidth;
   @HiveField(6)
   final int? gifHeight;
+  // Appended Hive fields preserve the adapter contract for existing messages.
+  @HiveField(7)
+  final String? downloadUrl;
+  @HiveField(8)
+  final String? storedName;
+  @HiveField(9)
+  final int? sizeBytes;
+  @HiveField(10)
+  final String? thumbnailUrl;
+  @HiveField(11)
+  final int? duration;
 
   GIFContent({
     super.mediaUrl,
@@ -472,6 +482,11 @@ class GIFContent extends MessageContent {
     this.mime,
     this.gifWidth,
     this.gifHeight,
+    this.downloadUrl,
+    this.storedName,
+    this.sizeBytes,
+    this.thumbnailUrl,
+    this.duration,
   });
 
   @override
@@ -483,6 +498,11 @@ class GIFContent extends MessageContent {
         'mime': mime,
         'gifWidth': gifWidth,
         'gifHeight': gifHeight,
+        'downloadUrl': downloadUrl,
+        'storedName': storedName,
+        'sizeBytes': sizeBytes,
+        'thumbnailUrl': thumbnailUrl,
+        'duration': duration,
       };
 
   @override
@@ -494,6 +514,11 @@ class GIFContent extends MessageContent {
     String? mime,
     int? gifWidth,
     int? gifHeight,
+    String? downloadUrl,
+    String? storedName,
+    int? sizeBytes,
+    String? thumbnailUrl,
+    int? duration,
   }) {
     return GIFContent(
       mediaUrl: gifUrl ?? super.mediaUrl,
@@ -503,18 +528,19 @@ class GIFContent extends MessageContent {
       mime: mime ?? this.mime,
       gifWidth: gifWidth ?? this.gifWidth,
       gifHeight: gifHeight ?? this.gifHeight,
+      downloadUrl: downloadUrl ?? this.downloadUrl,
+      storedName: storedName ?? this.storedName,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+      thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
+      duration: duration ?? this.duration,
     );
   }
 
   @override
-  String getContent() {
-    return fileName ?? '';
-  }
+  String getContent() => fileName ?? '';
 
   @override
-  String? getMediaURL() {
-    return mediaUrl;
-  }
+  String? getMediaURL() => mediaUrl;
 }
 
 @HiveType(typeId: 22)

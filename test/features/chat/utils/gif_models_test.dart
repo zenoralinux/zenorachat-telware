@@ -10,6 +10,10 @@ void main() {
         'name': 'Tenor-cat.mp4',
         'mime': 'video/mp4',
         'size_bytes': 12345,
+        'stored_name': 'tenor-cat.mp4',
+        'download_url': 'https://example.test/api/media_download.php?path=tenor-cat.mp4',
+        'width': 480,
+        'height': 270,
       });
 
       expect(gif.uploadId, 42);
@@ -17,6 +21,10 @@ void main() {
       expect(gif.name, 'Tenor-cat.mp4');
       expect(gif.mime, 'video/mp4');
       expect(gif.isVideo, isTrue);
+      expect(gif.storedName, 'tenor-cat.mp4');
+      expect(gif.downloadUrl, 'https://example.test/api/media_download.php?path=tenor-cat.mp4');
+      expect(gif.width, 480);
+      expect(gif.height, 270);
     });
 
     test('parses Tenor search results and preserves pagination identity', () {

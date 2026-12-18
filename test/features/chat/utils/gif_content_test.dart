@@ -11,6 +11,11 @@ void main() {
         mime: 'video/mp4',
         gifWidth: 480,
         gifHeight: 270,
+        downloadUrl: 'https://example.test/api/media_download.php?path=clip.mp4',
+        storedName: 'clip.mp4',
+        sizeBytes: 48000,
+        thumbnailUrl: 'https://example.test/uploads/clip-preview.jpg',
+        duration: 4,
       );
 
       expect(content.gifWidth, 480);
@@ -18,6 +23,11 @@ void main() {
       expect(content.toJson()['gifWidth'], 480);
       expect(content.toJson()['gifHeight'], 270);
       expect(content.toJson()['mime'], 'video/mp4');
+      expect(content.downloadUrl, 'https://example.test/api/media_download.php?path=clip.mp4');
+      expect(content.storedName, 'clip.mp4');
+      expect(content.sizeBytes, 48000);
+      expect(content.thumbnailUrl, 'https://example.test/uploads/clip-preview.jpg');
+      expect(content.duration, 4);
     });
 
     test('copyWith preserves dimensions unless replacements are provided', () {

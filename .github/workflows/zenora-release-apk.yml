@@ -18,6 +18,7 @@ on:
       - feat/zenora-native-sticker-packs-parity-20261218
       - feat/zenora-native-gif-picker-sticker-scroll-20261218
       - feat/zenora-gif-telegram-renderer-redesign-20261218
+      - feat/zenora-gif-inline-video-loop-download-picker-20261218
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205

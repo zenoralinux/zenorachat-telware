@@ -1291,6 +1291,9 @@ class MessageTileWidget extends ConsumerWidget {
             fileName: gifContent.fileName ?? 'GIF',
             url: gifContent.mediaUrl ?? '',
             mime: gifContent.mime ?? '',
+            downloadUrl: gifContent.downloadUrl,
+            thumbnailUrl: gifContent.thumbnailUrl,
+            uploadId: gifContent.uploadId ?? 0,
             gifWidth: gifContent.gifWidth ?? 0,
             gifHeight: gifContent.gifHeight ?? 0,
           );
