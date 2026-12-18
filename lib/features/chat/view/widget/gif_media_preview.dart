@@ -461,7 +461,9 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   Widget _buildImage() {
     final providedPath = widget.filePath?.trim() ?? '';
     final cachedPath = (_downloadedPath ?? '').trim();
-    final localPath = providedPath.isNotEmpty ? providedPath : cachedPath;
+    final providedFileExists =
+        providedPath.isNotEmpty && File(providedPath).existsSync();
+    final localPath = providedFileExists ? providedPath : cachedPath;
     if (localPath.isNotEmpty && File(localPath).existsSync()) {
       return Image.file(
         File(localPath),
