@@ -1294,6 +1294,8 @@ class ChattingController {
     required String chatId,
     required int uploadId,
     String? replyToMessageId,
+    int channelThreadChannelRoomId = 0,
+    int channelThreadChannelMessageId = 0,
   }) async {
     final normalizedChatId = chatId.trim();
     final roomId = int.tryParse(normalizedChatId) ?? 0;
@@ -1311,6 +1313,8 @@ class ChattingController {
         roomId: roomId,
         uploadId: uploadId,
         replyToId: replyToId,
+        channelThreadChannelRoomId: channelThreadChannelRoomId,
+        channelThreadChannelMessageId: channelThreadChannelMessageId,
       );
       final rawMessage = payload['message'];
       if (rawMessage is! Map) {

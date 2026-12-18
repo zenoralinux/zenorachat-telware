@@ -927,8 +927,13 @@ class ZenoraApiClient {
     required int roomId,
     required int uploadId,
     int replyToId = 0,
+    int channelThreadChannelRoomId = 0,
+    int channelThreadChannelMessageId = 0,
   }) async {
-    if (roomId <= 0 || uploadId <= 0 || replyToId < 0) {
+    if (roomId <= 0 ||
+        uploadId <= 0 ||
+        replyToId < 0 ||
+        ((channelThreadChannelRoomId > 0) != (channelThreadChannelMessageId > 0))) {
       throw const ZenoraApiException('INVALID_GIF_SEND_REQUEST', 422);
     }
     var csrf = await _getSavedCsrf();
@@ -940,6 +945,10 @@ class ZenoraApiClient {
         'body': '',
         'gif_upload_id': uploadId,
         'reply_to_id': replyToId,
+        if (channelThreadChannelRoomId > 0)
+          'channel_thread_channel_room_id': channelThreadChannelRoomId,
+        if (channelThreadChannelMessageId > 0)
+          'channel_thread_channel_message_id': channelThreadChannelMessageId,
       }),
       options: _zenoraCsrfFormOptions(csrf),
     );

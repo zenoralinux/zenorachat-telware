@@ -593,6 +593,56 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
 
   //TODO: Implement the sendMsg method with another types of messages
 
+  Future<bool> _sendSavedGifMessage(int uploadId) async {
+    if (editMessage != null || uploadId <= 0) return false;
+
+    if (_discussionRoomId > 0) {
+      if (!_canComment || _discussionRootMessageId <= 0) {
+        showToastMessage('You can’t comment in this discussion.');
+        return false;
+      }
+      if (_isDiscussionGuest) {
+        showToastMessage('Join the discussion group to send GIFs.');
+        return false;
+      }
+      try {
+        final channelRoomId = int.tryParse(widget.chatId) ??
+            int.tryParse(widget.chatModel?.id ?? '') ?? 0;
+        final channelMessageId = int.tryParse(widget.announcement.id ?? '') ?? 0;
+        await ZenoraApiClient.instance.sendSavedGifMessage(
+          roomId: _discussionRoomId,
+          uploadId: uploadId,
+          replyToId: _discussionRootMessageId,
+          channelThreadChannelRoomId: channelRoomId,
+          channelThreadChannelMessageId: channelMessageId,
+        );
+        await _pollNewThreadMessages();
+        _unreferenceMessages();
+        return true;
+      } catch (error) {
+        if (mounted) showToastMessage('Couldn’t send GIF comment. Please try again.');
+        debugPrint('Thread GIF send failed: $error');
+        return false;
+      }
+    }
+
+    if (!_canComment) return false;
+    final sent = await ref.read(chattingControllerProvider).sendSavedGifMessage(
+      chatId: chatModel.id ?? widget.chatId,
+      uploadId: uploadId,
+      replyToMessageId: replyMessage?.id ?? widget.announcement.id,
+      channelThreadChannelRoomId: int.tryParse(widget.chatId) ??
+          int.tryParse(widget.chatModel?.id ?? '') ?? 0,
+      channelThreadChannelMessageId: int.tryParse(widget.announcement.id ?? '') ?? 0,
+    );
+    if (!sent) {
+      showToastMessage('Failed to send GIF in this thread');
+      return false;
+    }
+    _unreferenceMessages();
+    return true;
+  }
+
   Future<bool> _sendStickerMessage(String stickerName) async {
     if (editMessage != null) return false;
     final token = stickerName.trim();
@@ -1303,6 +1353,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                             chatID: chatID,
                             sendMessage: _sendMessage,
                             onSendSticker: _sendStickerMessage,
+                             onSendGif: _sendSavedGifMessage,
                             sendAlbum: _sendPhotoAlbum,
                             unreferenceMessages: _unreferenceMessages,
                             editMessage: _editMessage,
