@@ -111,8 +111,9 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     final renderObject = context.findRenderObject();
     if (renderObject is RenderBox && renderObject.hasSize) {
       try {
-        final viewport = RenderAbstractViewport.of(renderObject);
-        if (viewport is RenderBox && viewport.hasSize) {
+        final viewport =
+            RenderAbstractViewport.of(renderObject) as RenderBox;
+        if (viewport.hasSize) {
           final itemTopLeft = renderObject.localToGlobal(
             Offset.zero,
             ancestor: viewport,
