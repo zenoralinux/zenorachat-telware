@@ -344,6 +344,8 @@ class ZenoraRoomLinkHandler {
     final alreadyMember = _bool(room['is_member']);
     final requiresApproval = _bool(room['requires_approval']);
 
+    // The invite resolver marks existing members and room managers. Confirm
+    // this with the room profile and go straight to the native chat.
     if (alreadyMember) {
       final profile =
           await ZenoraApiClient.instance.fetchRoomProfile(roomId: roomId);
@@ -359,6 +361,7 @@ class ZenoraRoomLinkHandler {
       if (context.mounted) await context.push(_chatRoute, extra: memberChat);
       return;
     }
+
     var joining = false;
     var requestSent = false;
     String? errorText;
@@ -369,13 +372,7 @@ class ZenoraRoomLinkHandler {
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) {
-          final actionLabel = requestSent
-              ? 'Request sent'
-              : alreadyMember
-                  ? 'Open $kind'
-                  : requiresApproval
-                      ? 'Request to Join'
-                      : 'Join $kind';
+          final actionLabel = requiresApproval ? 'Request to Join' : 'Join $kind';
           return Dialog(
             backgroundColor: Palette.secondary,
             surfaceTintColor: Colors.transparent,
@@ -620,7 +617,7 @@ class ZenoraRoomLinkHandler {
                                       color: Colors.white,
                                     ),
                                   )
-                                : Text(actionLabel),
+                                : Text(requestSent ? 'Request sent' : actionLabel),
                           ),
                         ),
                       ],
@@ -630,37 +627,6 @@ class ZenoraRoomLinkHandler {
               ),
             ),
           );
-                            if (result['join_request_pending'] == true) {
-                              setDialogState(() {
-                                requestSent = true;
-                                joining = false;
-                              });
-                              return;
-                            }
-                            chatToOpen = await _refreshMemberRoom(container, roomId);
-                          }
-                          if (dialogContext.mounted) {
-                            Navigator.of(dialogContext).pop();
-                          }
-                        } catch (error) {
-                          setDialogState(() {
-                            joining = false;
-                            errorText = error is ZenoraApiException
-                                ? error.message
-                                : 'Could not complete the request.';
-                          });
-                        }
-                      },
-                child: joining
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(actionLabel),
-              ),
-            ],
-          );
         },
       ),
     );
@@ -668,6 +634,7 @@ class ZenoraRoomLinkHandler {
       await context.push(_chatRoute, extra: chatToOpen);
     }
   }
+
 }
 
 /// HomeScreen remains the visible page; this small host only forwards the
