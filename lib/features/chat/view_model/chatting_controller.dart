@@ -20,6 +20,7 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_repository.dart';
 
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
+import 'package:telware_cross_platform/features/chat/models/sticker_models.dart';
 
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
@@ -79,6 +80,7 @@ class ChattingController {
   final Set<String> _videoSendInProgress = <String>{};
   final Set<String> _voiceSendInProgress = <String>{};
   final Set<String> _photoSendInProgress = <String>{};
+  final Set<String> _stickerSendInProgress = <String>{};
   final Set<String> _albumSendInProgress = <String>{};
   final Set<String> _textEditInProgress = <String>{};
   final Set<String> _groupReadStateSyncInProgress = <String>{};
@@ -1282,6 +1284,78 @@ class ChattingController {
       'forwarded_count': forwardedCount,
       'ids': createdIds,
     };
+  }
+
+
+  /// Sends one catalogue sticker through the native Zenora API contract.
+  /// The message is reconciled from server history rather than synthesised
+  /// locally, preserving the canonical sender, timestamp and media metadata.
+  Future<bool> sendStickerMessage({
+    required String chatId,
+    required String stickerName,
+    String? replyToMessageId,
+  }) async {
+    final normalizedChatId = chatId.trim();
+    final token = stickerName.trim().replaceAll('\\\\', '/');
+    final roomId = int.tryParse(normalizedChatId) ?? 0;
+    if (roomId <= 0 || !isSendableZenoraStickerToken(token)) return false;
+
+    final chat = _ref.read(chatsViewModelProvider.notifier)
+        .getChatById(normalizedChatId);
+    if (chat == null || !chat.canSendMessages) return false;
+
+    if (USE_MOCK_DATA) {
+      await sendMsg(
+        content: StickerContent(fileName: token),
+        msgType: MessageType.normal,
+        contentType: MessageContentType.sticker,
+        chatType: chat.type,
+        chatModel: chat,
+        parentMessgeId: replyToMessageId,
+        encryptionKey: chat.encryptionKey,
+        initializationVector: chat.initializationVector,
+      );
+      return true;
+    }
+
+    final operationKey = '$normalizedChatId:$token';
+    if (!_stickerSendInProgress.add(operationKey)) return false;
+    try {
+      final replyToId = int.tryParse(replyToMessageId ?? '') ?? 0;
+      final payload = await ZenoraApiClient.instance.sendStickerMessage(
+        roomId: roomId,
+        stickerName: token,
+        replyToId: replyToId,
+      );
+      final rawMessage = payload['message'];
+      if (rawMessage is! Map) {
+        throw const ZenoraApiException('STICKER_SEND_ACK_INVALID', 502);
+      }
+      final messageId = int.tryParse(
+            (rawMessage['message_id'] ?? rawMessage['id'] ?? '').toString(),
+          ) ??
+          0;
+      if (messageId <= 0) {
+        throw const ZenoraApiException('STICKER_SEND_ACK_INVALID', 502);
+      }
+
+      final refreshed = await loadOldMsgs(
+        chatId: normalizedChatId,
+        count: 8,
+        pageMsgId: '',
+        afterMessageId: messageId > 1 ? messageId - 1 : 0,
+      );
+      if (!refreshed) {
+        unawaited(syncNewMessages(chatId: normalizedChatId));
+      }
+      return true;
+    } catch (error, stackTrace) {
+      debugPrint('Zenora sticker send failed: $error');
+      debugPrint(stackTrace.toString());
+      return false;
+    } finally {
+      _stickerSendInProgress.remove(operationKey);
+    }
   }
 
   /// Send a text message.

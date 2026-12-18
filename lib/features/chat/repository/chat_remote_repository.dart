@@ -585,6 +585,26 @@ class ChatRemoteRepository {
     return DateTime.tryParse(value.toString());
   }
 
+
+  static String _stickerTokenFromRow(
+    Map<String, dynamic> row,
+    String rawBody,
+    String fallbackName,
+  ) {
+    final storedName =
+        (row['stored_name'] ?? '').toString().replaceAll('\\\\', '/');
+    const prefix = 'stickers/';
+    if (storedName.startsWith(prefix)) {
+      return storedName.substring(prefix.length);
+    }
+    const bodyPrefix = ':sticker:';
+    final body = rawBody.trim();
+    if (body.startsWith(bodyPrefix)) {
+      return body.substring(bodyPrefix.length).trim();
+    }
+    return fallbackName.trim();
+  }
+
   static String _firstNonEmpty(List<dynamic> values) {
     for (final value in values) {
       final text = (value ?? '').toString().trim();
@@ -1008,7 +1028,7 @@ class ChatRemoteRepository {
             contentType = MessageContentType.sticker;
             content = StickerContent(
               mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
-              fileName: rawFileName.isEmpty ? rawBody : rawFileName,
+              fileName: _stickerTokenFromRow(row, rawBody, rawFileName),
             );
             break;
           default:
@@ -1315,7 +1335,7 @@ class ChatRemoteRepository {
         contentType = MessageContentType.sticker;
         content = StickerContent(
           mediaUrl: fileUrl.isEmpty ? null : fileUrl,
-          fileName: rawName.isEmpty ? body : rawName,
+          fileName: _stickerTokenFromRow(row, body, rawName),
         );
         break;
       default:
