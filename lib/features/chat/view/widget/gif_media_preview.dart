@@ -1,6 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:video_player/video_player.dart';
+import 'package:telware_cross_platform/core/theme/palette.dart';
+
 /// Shared decoder budget for all chat and composer GIF previews. A few GIFs
 /// may be visible at once, but only three MP4 players are initialized at a
 /// time; visible items wait FIFO for a slot instead of exhausting decoders.
@@ -47,10 +52,6 @@ class _GifVideoPlaybackWaiter {
 }
 
 
-import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:video_player/video_player.dart';
-import 'package:telware_cross_platform/core/theme/palette.dart';
 
 /// Shared Telegram-style GIF renderer used by both the composer and chat.
 /// It only attaches animated image streams / video decoders while the item
