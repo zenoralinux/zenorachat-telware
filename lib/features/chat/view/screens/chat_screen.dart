@@ -1648,6 +1648,27 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         );
   }
 
+
+  Future<bool> _sendStickerMessage(String stickerName) async {
+    if (_isRoomPreview || editMessage != null || !chatModel.canSendMessages) {
+      return false;
+    }
+    final sent = await ref.read(chattingControllerProvider).sendStickerMessage(
+      chatId: chatModel.id ?? widget.chatId,
+      stickerName: stickerName,
+      replyToMessageId: replyMessage?.id,
+    );
+    if (!sent) {
+      showToastMessage('Failed to send sticker');
+      return false;
+    }
+    if (mounted && replyMessage != null) {
+      setState(() => replyMessage = null);
+    }
+    _unreferenceMessages();
+    return true;
+  }
+
   Future<void> _sendPhotoAlbum({
     required List<String> filePaths,
     required List<int> durationsSeconds,
@@ -2171,6 +2192,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             audioRecorderService: _audioRecorderService,
                             chatID: chatID,
                             sendMessage: _sendMessage,
+                            onSendSticker: _sendStickerMessage,
                             sendAlbum: _sendPhotoAlbum,
                             unreferenceMessages: _unreferenceMessages,
                             editMessage: _editMessage,
