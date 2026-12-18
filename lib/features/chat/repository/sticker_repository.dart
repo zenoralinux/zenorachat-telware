@@ -10,7 +10,31 @@ class StickerRepository {
 
   Future<StickerCatalog> loadCatalog() async {
     final payload = await _client.fetchStickerCatalog();
-    return StickerCatalog.fromMap(payload);
+    final parsed = StickerCatalog.fromMap(payload);
+
+    // Keep JSON model parsing pure and testable. Resolve PHP-relative media
+    // URLs only after the authenticated API client/environment is initialized.
+    StickerItem resolveSticker(StickerItem sticker) {
+      return StickerItem(
+        name: sticker.name,
+        displayName: sticker.displayName,
+        url: _client.resolvePublicUrl(sticker.url),
+        packSlug: sticker.packSlug,
+        packTitle: sticker.packTitle,
+      );
+    }
+
+    return StickerCatalog(
+      stickers: parsed.stickers.map(resolveSticker).toList(growable: false),
+      packs: parsed.packs.map((pack) {
+        return StickerPack(
+          slug: pack.slug,
+          title: pack.title,
+          stickers: pack.stickers.map(resolveSticker).toList(growable: false),
+        );
+      }).toList(growable: false),
+      preferences: parsed.preferences,
+    );
   }
 
   Future<StickerPreferences> savePreferences(

@@ -33,7 +33,7 @@ class StickerItem {
     return StickerItem(
       name: (map['name'] ?? '').toString().trim(),
       displayName: (map['display_name'] ?? '').toString().trim(),
-      url: ZenoraApiClient.instance.resolvePublicUrl(map['url']),
+      url: (map['url'] ?? '').toString().trim(),
       packSlug: (map['pack_slug'] ?? '').toString().trim(),
       packTitle: (map['pack_title'] ?? '').toString().trim(),
     );
