@@ -458,6 +458,11 @@ class GIFContent extends MessageContent {
   final int? uploadId;
   @HiveField(4)
   final String? mime;
+  // Source dimensions preserve the native media ratio in chat bubbles.
+  @HiveField(5)
+  final int? gifWidth;
+  @HiveField(6)
+  final int? gifHeight;
 
   GIFContent({
     super.mediaUrl,
@@ -465,6 +470,8 @@ class GIFContent extends MessageContent {
     super.filePath,
     this.uploadId,
     this.mime,
+    this.gifWidth,
+    this.gifHeight,
   });
 
   @override
@@ -474,6 +481,8 @@ class GIFContent extends MessageContent {
         'filePath': super.filePath,
         'uploadId': uploadId,
         'mime': mime,
+        'gifWidth': gifWidth,
+        'gifHeight': gifHeight,
       };
 
   @override
@@ -483,6 +492,8 @@ class GIFContent extends MessageContent {
     String? filePath,
     int? uploadId,
     String? mime,
+    int? gifWidth,
+    int? gifHeight,
   }) {
     return GIFContent(
       mediaUrl: gifUrl ?? super.mediaUrl,
@@ -490,8 +501,56 @@ class GIFContent extends MessageContent {
       filePath: filePath ?? super.filePath,
       uploadId: uploadId ?? this.uploadId,
       mime: mime ?? this.mime,
+      gifWidth: gifWidth ?? this.gifWidth,
+      gifHeight: gifHeight ?? this.gifHeight,
     );
   }
+
+  @override
+  String getContent() {
+    return fileName ?? '';
+  }
+
+  @override
+  String? getMediaURL() {
+    return mediaUrl;
+  }
+}
+
+@HiveType(typeId: 22)
+class StickerContent extends MessageContent {
+  StickerContent({super.mediaUrl, super.fileName, super.filePath});
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'stickerUrl': super.mediaUrl,
+        'stickerName': super.fileName,
+        'filePath': super.filePath,
+      };
+
+  @override
+  StickerContent copyWith({
+    String? stickerUrl,
+    String? stickerName,
+    String? filePath,
+  }) {
+    return StickerContent(
+      mediaUrl: stickerUrl ?? super.mediaUrl,
+      fileName: stickerName ?? super.fileName,
+      filePath: filePath ?? super.filePath,
+    );
+  }
+
+  @override
+  String getContent() {
+    return fileName ?? '';
+  }
+
+  @override
+  String? getMediaURL() {
+    return mediaUrl;
+  }
+}
 
   @override
   String getContent() {
