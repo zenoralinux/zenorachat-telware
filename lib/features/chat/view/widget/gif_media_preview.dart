@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:video_player/video_player.dart';
 
@@ -83,7 +83,6 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     with WidgetsBindingObserver {
   VideoPlayerController? _controller;
   ScrollPosition? _scrollPosition;
-  CancelToken? _downloadToken;
   bool _visible = true;
   bool _ready = false;
   bool _failed = false;
@@ -93,6 +92,8 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   bool _hasDecoderSlot = false;
   bool _downloading = false;
   double? _downloadProgress;
+  String? _downloadedPath;
+  Future<String>? _downloadFuture;
 
   bool get _isVideo {
     final mime = widget.mime.toLowerCase();
@@ -149,6 +150,8 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       _ready = false;
       _downloading = false;
       _downloadProgress = null;
+      _downloadedPath = null;
+      _downloadFuture = null;
       unawaited(_disposeController());
       _scheduleVisibilityCheck();
     }
@@ -215,59 +218,102 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     }
   }
 
+  Future<String?> _ensureDownloadedMedia() async {
+    final localPath = widget.filePath?.trim() ?? '';
+    if (localPath.isNotEmpty && await File(localPath).exists()) {
+      return localPath;
+    }
+
+    final completedPath = (_downloadedPath ?? '').trim();
+    if (completedPath.isNotEmpty && await File(completedPath).exists()) {
+      return completedPath;
+    }
+
+    final protectedUrl = (widget.downloadUrl ?? '').trim();
+    if (protectedUrl.isEmpty) return null;
+
+    final cacheKey = _cacheKey.isNotEmpty
+        ? _cacheKey
+        : 'gif-' + widget.uploadId.toString();
+    final cachedPath = await ZenoraApiClient.instance.cachedProtectedMediaPath(
+      url: protectedUrl,
+      cacheKey: cacheKey,
+      fileName: widget.fileName,
+    );
+    if (cachedPath != null) {
+      _downloadedPath = cachedPath;
+      return cachedPath;
+    }
+
+    final existingTransfer = _downloadFuture;
+    if (existingTransfer != null) return existingTransfer;
+
+    if (mounted) {
+      setState(() {
+        _downloading = true;
+        _downloadProgress = null;
+      });
+    }
+
+    final transfer = ZenoraMediaTransferManager.instance.download(
+      url: protectedUrl,
+      fileName: widget.fileName,
+      cacheKey: cacheKey,
+      onProgress: (received, total) {
+        if (!mounted) return;
+        setState(() {
+          _downloadProgress = total > 0
+              ? (received / total).clamp(0.0, 1.0).toDouble()
+              : null;
+        });
+      },
+    );
+    _downloadFuture = transfer;
+
+    try {
+      final path = await transfer;
+      final file = File(path);
+      if (!await file.exists() || await file.length() <= 0) {
+        throw const FormatException('Downloaded GIF is empty');
+      }
+      _downloadedPath = path;
+      return path;
+    } finally {
+      if (identical(_downloadFuture, transfer)) _downloadFuture = null;
+      if (mounted) {
+        setState(() {
+          _downloading = false;
+          _downloadProgress = 1;
+        });
+      }
+    }
+  }
+
   Future<void> _initialize() async {
     if (_initializing || !_canAnimate || !_isVideo) return;
     _initializing = true;
     VideoPlayerController? next;
     try {
+      // Finish the media transfer before reserving a hardware video decoder.
+      // The shared transfer manager owns the download independently of this
+      // widget, so scrolling the message off-screen does not cancel the file.
+      final localPath = await _ensureDownloadedMedia();
+      if (!mounted || !_canAnimate) return;
+
+      if (localPath != null && await File(localPath).exists()) {
+        next = VideoPlayerController.file(File(localPath));
+      } else {
+        final uri = Uri.tryParse(widget.url);
+        if (uri == null || !uri.hasScheme) {
+          throw const FormatException('Invalid GIF media URL');
+        }
+        next = VideoPlayerController.networkUrl(uri);
+      }
+
       _hasDecoderSlot = await _GifVideoPlaybackPool.acquire(this);
       if (!_hasDecoderSlot || !mounted || !_canAnimate) {
         _releaseDecoderSlot();
         return;
-      }
-
-      final localPath = widget.filePath?.trim() ?? '';
-      if (localPath.isNotEmpty && await File(localPath).exists()) {
-        next = VideoPlayerController.file(File(localPath));
-      } else {
-        final protectedUrl = (widget.downloadUrl ?? '').trim();
-        if (protectedUrl.isNotEmpty) {
-          final token = CancelToken();
-          _downloadToken = token;
-          if (mounted) setState(() {
-            _downloading = true;
-            _downloadProgress = null;
-          });
-          final key = _cacheKey;
-          final cachedPath = await ZenoraApiClient.instance.downloadProtectedMedia(
-            url: protectedUrl,
-            fileName: widget.fileName,
-            cacheKey: key.isEmpty ? null : key,
-            cancelToken: token,
-            onReceiveProgress: (received, total) {
-              if (!mounted) return;
-              setState(() {
-                _downloadProgress = total > 0
-                    ? (received / total).clamp(0.0, 1.0).toDouble()
-                    : null;
-              });
-            },
-          );
-          _downloadToken = null;
-          if (mounted) setState(() => _downloading = false);
-          if (!mounted || !_canAnimate) return;
-          final file = File(cachedPath);
-          if (!await file.exists() || await file.length() <= 0) {
-            throw const FormatException('Downloaded GIF is empty');
-          }
-          next = VideoPlayerController.file(file);
-        } else {
-          final uri = Uri.tryParse(widget.url);
-          if (uri == null || !uri.hasScheme) {
-            throw const FormatException('Invalid GIF media URL');
-          }
-          next = VideoPlayerController.networkUrl(uri);
-        }
       }
 
       if (!mounted || !_canAnimate) {
@@ -293,7 +339,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         });
       }
     } catch (error) {
-      debugPrint('GIF media initialization failed: $error');
+      debugPrint('GIF media initialization failed: ' + error.toString());
       if (mounted && _canAnimate) {
         setState(() {
           _failed = true;
@@ -303,7 +349,6 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       await next?.dispose();
       if (identical(_controller, next)) _controller = null;
     } finally {
-      _downloadToken = null;
       _initializing = false;
       if (_controller == null) _releaseDecoderSlot();
       if (mounted && _canAnimate && _isVideo && _controller == null && !_failed) {
@@ -319,10 +364,9 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   }
 
   Future<void> _disposeController() async {
+    // Only the decoder belongs to this widget. The shared download continues
+    // even when a message scrolls outside the viewport or its tile is disposed.
     _GifVideoPlaybackPool.cancel(this);
-    _downloadToken?.cancel('GIF is no longer visible');
-    _downloadToken = null;
-    _downloading = false;
     final current = _controller;
     _controller = null;
     _ready = false;
@@ -350,32 +394,38 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     }
   }
 
-  Widget _placeholder({bool showPlay = false}) => ColoredBox(
+  Widget _placeholder({
+    bool showPlay = false,
+    bool showDownload = false,
+  }) =>
+      ColoredBox(
         color: Palette.secondary.withOpacity(.28),
         child: Center(
           child: showPlay
               ? const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 38)
-              : _failed
-                  ? const Icon(Icons.refresh_rounded, color: Colors.white, size: 30)
-                  : const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 1.8),
-                    ),
+              : showDownload
+                  ? const Icon(Icons.download_rounded, color: Colors.white, size: 30)
+                  : _failed
+                      ? const Icon(Icons.refresh_rounded, color: Colors.white, size: 30)
+                      : const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 1.8),
+                        ),
         ),
       );
 
   Widget _buildPoster() {
     final preview = (widget.previewUrl ?? '').trim();
-    if (preview.isEmpty) return _placeholder();
+    if (preview.isEmpty) return _placeholder(showDownload: !_downloading);
     return Image.network(
       preview,
       fit: widget.fit,
       gaplessPlayback: true,
       filterQuality: FilterQuality.medium,
       loadingBuilder: (context, child, progress) =>
-          progress == null ? child : _placeholder(),
-      errorBuilder: (_, __, ___) => _placeholder(),
+          progress == null ? child : _placeholder(showDownload: !_downloading),
+      errorBuilder: (_, __, ___) => _placeholder(showDownload: !_downloading),
     );
   }
 

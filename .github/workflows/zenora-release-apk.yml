@@ -19,6 +19,7 @@ on:
       - feat/zenora-native-gif-picker-sticker-scroll-20261218
       - feat/zenora-gif-telegram-renderer-redesign-20261218
       - feat/zenora-gif-inline-video-loop-download-picker-20261218
+      - feat/zenora-gif-telegram-download-three-column-picker-20261218
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -762,7 +763,7 @@ jobs:
           flutter test test/features/chat/widgets/channel_comments_and_bubble_layout_test.dart
           echo "Native comments UI, authenticated avatars and short-bubble layout verified."
 
-      - name: Verify GIF picker search and cached looping media
+      - name: Verify Telegram-style GIF download lifecycle and picker
         shell: bash
         run: |
           set -euo pipefail
@@ -774,17 +775,27 @@ jobs:
           grep -Fq 'gifWidth:' lib/features/chat/repository/chat_remote_repository.dart
           grep -Fq 'gifHeight:' lib/features/chat/repository/chat_remote_repository.dart
           grep -Fq 'RenderAbstractViewport.of' lib/features/chat/view/widget/gif_media_preview.dart
-          grep -Fq 'downloadProtectedMedia(' lib/features/chat/view/widget/gif_media_preview.dart
+          grep -Fq 'ZenoraMediaTransferManager.instance.download' lib/features/chat/view/widget/gif_media_preview.dart
+          grep -Fq 'cachedProtectedMediaPath' lib/features/chat/view/widget/gif_media_preview.dart
+          grep -Fq 'await _ensureDownloadedMedia()' lib/features/chat/view/widget/gif_media_preview.dart
           grep -Fq 'setLooping(true)' lib/features/chat/view/widget/gif_media_preview.dart
           grep -Fq 'setVolume(0)' lib/features/chat/view/widget/gif_media_preview.dart
           grep -Fq 'enableTapToPause: true' lib/features/chat/view/widget/gif_message_widget.dart
-          grep -Fq 'searchGifs(query: query' lib/features/chat/view/widget/emoji_picker_widget.dart
-          grep -Fq "hintText: 'Search GIFs'" lib/features/chat/view/widget/emoji_picker_widget.dart
-          grep -Fq 'Remove from saved GIFs' lib/features/chat/view/widget/emoji_picker_widget.dart
+          grep -Fq 'SliverChildBuilderDelegate' lib/features/chat/view/widget/emoji_picker_widget.dart
+          grep -Fq 'rowIndex * 3' lib/features/chat/view/widget/emoji_picker_widget.dart
+          grep -Fq 'zenora-gif-recent.json' lib/features/chat/view/widget/emoji_picker_widget.dart
+          if grep -Fq 'Search GIFs' lib/features/chat/view/widget/emoji_picker_widget.dart; then
+            echo "The GIF picker must not expose search UI." >&2
+            exit 1
+          fi
+          if grep -Fq '_repository.searchGifs' lib/features/chat/view/widget/emoji_picker_widget.dart; then
+            echo "The GIF picker must not initiate search requests." >&2
+            exit 1
+          fi
           flutter test test/features/chat/utils/sticker_models_test.dart
           flutter test test/features/chat/utils/gif_models_test.dart
           flutter test test/features/chat/utils/gif_content_test.dart
-          echo "Searchable GIF picker, protected cached MP4 playback and source-aspect rendering verified."
+          echo "Shared GIF downloads, post-download decoder allocation, looping playback and lazy three-column picker verified."
 
       - name: Build release APK
         id: apk
@@ -868,4 +879,4 @@ jobs:
             "$APK_PATH" "$APK_PATH.sha256" \
             --target "$RELEASE_TARGET" \
             --title "Zenora chat Android v${APP_VERSION} (build ${BUILD_NUMBER})" \
-            --notes "Zenora chat Android arm64-v8a release.\n\n- GIF picker: one saved-only grid; separate Saved and Search tabs are removed.\n- GIF messages: source aspect ratio, silent looping playback, tap-to-pause and visibility-aware decoder lifecycle.\n- Existing Zenora API integration, sticker packs and Save GIF from chat messages are retained.\n- Artifact: Android arm64-v8a APK.\n- SHA-256 checksum is attached."
+            --notes "Zenora chat Android arm64-v8a release.\n\n- GIF messages: show the poster while the protected MP4 downloads; playback starts only after download completes, loops silently, and releases hardware decoders when off-screen.\n- GIF downloads are shared independently of widget visibility, so scrolling a message away does not cancel the transfer.\n- GIF picker: search UI and search requests removed; Recent and Saved GIF sections use a lazy three-column layout with per-item source aspect ratios.\n- Recent GIF order and available dimensions are cached locally; existing saved GIFs without server metadata use a fallback ratio until metadata is learned locally.\n- Existing Zenora Web/API contract is unchanged. Sticker packs and Save GIF from chat messages are retained.\n- Artifact: Android arm64-v8a APK.\n- SHA-256 checksum is attached."

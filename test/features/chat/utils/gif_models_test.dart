@@ -46,7 +46,22 @@ void main() {
       expect(gif.isVideo, isFalse);
     });
 
-    test('recognizes imported Tenor MP4 records as playable video GIFs', () {
+    test('copyWith keeps locally cached GIF aspect metadata', () {
+    const gif = GifItem(
+      uploadId: 7,
+      url: '/uploads/portrait.mp4',
+      width: 0,
+      height: 0,
+    );
+    final hydrated = gif.copyWith(width: 360, height: 640, sizeBytes: 120000);
+
+    expect(hydrated.width, 360);
+    expect(hydrated.height, 640);
+    expect(hydrated.sizeBytes, 120000);
+    expect(hydrated.url, gif.url);
+  });
+
+  test('recognizes imported Tenor MP4 records as playable video GIFs', () {
       final gif = GifItem.fromImportedMap({
         'upload_id': '99',
         'tenor_id': 'tenor_99',

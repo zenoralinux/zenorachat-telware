@@ -86,7 +86,18 @@ class GifItem {
     );
   }
 
-  GifItem copyWith({String? url, String? previewUrl, String? downloadUrl}) =>
+  GifItem copyWith({
+    String? url,
+    String? previewUrl,
+    String? downloadUrl,
+    String? storedName,
+    String? name,
+    String? mime,
+    int? width,
+    int? height,
+    int? sizeBytes,
+    int? duration,
+  }) =>
       GifItem(
         uploadId: uploadId,
         tenorId: tenorId,
@@ -94,13 +105,13 @@ class GifItem {
         url: url ?? this.url,
         previewUrl: previewUrl ?? this.previewUrl,
         downloadUrl: downloadUrl ?? this.downloadUrl,
-        storedName: storedName,
-        name: name,
-        mime: mime,
-        width: width,
-        height: height,
-        sizeBytes: sizeBytes,
-        duration: duration,
+        storedName: storedName ?? this.storedName,
+        name: name ?? this.name,
+        mime: mime ?? this.mime,
+        width: width ?? this.width,
+        height: height ?? this.height,
+        sizeBytes: sizeBytes ?? this.sizeBytes,
+        duration: duration ?? this.duration,
       );
 
   bool get isVideo {
