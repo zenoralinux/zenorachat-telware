@@ -1296,7 +1296,7 @@ class ChattingController {
     String? replyToMessageId,
   }) async {
     final normalizedChatId = chatId.trim();
-    final token = stickerName.trim().replaceAll('\\\\', '/');
+    final token = stickerName.trim().replaceAll('\\', '/');
     final roomId = int.tryParse(normalizedChatId) ?? 0;
     if (roomId <= 0 || !isSendableZenoraStickerToken(token)) return false;
 

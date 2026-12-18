@@ -3,17 +3,15 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 /// Accept only server pack tokens supported by message_send.php.
 bool isSendableZenoraStickerToken(String value) {
   final token = value.trim().replaceAll('\\', '/');
-  if (token.isEmpty ||
-      token.startsWith('/') ||
-      token.contains('..') ||
-      token.split('/').length < 2 ||
-      token.split('/').any((part) => part.isEmpty || part == '.' || part == '..')) {
-    return false;
-  }
-  return RegExp(
-    r'^[A-Za-z0-9._/-]+\.(webp|webm)
-    caseSensitive: false,
-  ).hasMatch(token);
+  final lowerToken = token.toLowerCase();
+  final allowedMatch = RegExp(r'^[A-Za-z0-9._/-]+').matchAsPrefix(token);
+  return token.isNotEmpty &&
+      !token.startsWith('/') &&
+      !token.contains('..') &&
+      token.split('/').length >= 2 &&
+      token.split('/').every((part) => part.isNotEmpty && part != '.' && part != '..') &&
+      allowedMatch?.group(0) == token &&
+      (lowerToken.endsWith('.webp') || lowerToken.endsWith('.webm'));
 }
 
 class StickerItem {

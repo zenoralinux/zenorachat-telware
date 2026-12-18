@@ -2043,12 +2043,15 @@ class ZenoraApiClient {
     int replyToId = 0,
   }) async {
     final token = stickerName.trim().replaceAll('\\', '/');
+    final extension = token.toLowerCase();
+    final allowedMatch = RegExp(r'^[A-Za-z0-9._/-]+').matchAsPrefix(token);
     final validToken = token.isNotEmpty &&
         !token.startsWith('/') &&
         !token.contains('..') &&
         token.split('/').length >= 2 &&
         token.split('/').every((part) => part.isNotEmpty && part != '.' && part != '..') &&
-        RegExp(r'^[A-Za-z0-9._/-]+\.(webp|webm)
+        allowedMatch?.group(0) == token &&
+        (extension.endsWith('.webp') || extension.endsWith('.webm'));
     if (roomId <= 0 || replyToId < 0 || !validToken) {
       throw const ZenoraApiException('INVALID_STICKER', 422);
     }
