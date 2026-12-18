@@ -420,6 +420,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                       backgroundColor: Colors.transparent,
                     ),
                     highlights: widget.highlights,
+                    enableLinks: false,
                     overFlow: TextOverflow.ellipsis,
                     maxLines: 1,
                   ),
@@ -758,6 +759,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                                           backgroundColor: Colors.transparent,
                                         ),
                                         highlights: widget.titleHighlights,
+                                        enableLinks: false,
                                       ),
                                     ),
                                     if (chatModel.isVerified)
