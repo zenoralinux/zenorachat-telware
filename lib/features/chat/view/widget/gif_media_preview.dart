@@ -1,6 +1,52 @@
 import 'dart:async';
 import 'dart:io';
 
+/// Shared decoder budget for all chat and composer GIF previews. A few GIFs
+/// may be visible at once, but only three MP4 players are initialized at a
+/// time; visible items wait FIFO for a slot instead of exhausting decoders.
+class _GifVideoPlaybackPool {
+  static const int _maxActive = 3;
+  static final Set<Object> _active = <Object>{};
+  static final List<_GifVideoPlaybackWaiter> _waiting =
+      <_GifVideoPlaybackWaiter>[];
+
+  static Future<bool> acquire(Object owner) {
+    if (_active.contains(owner)) return Future<bool>.value(true);
+    if (_active.length < _maxActive) {
+      _active.add(owner);
+      return Future<bool>.value(true);
+    }
+    final completer = Completer<bool>();
+    _waiting.add(_GifVideoPlaybackWaiter(owner, completer));
+    return completer.future;
+  }
+
+  static void cancel(Object owner) {
+    final index = _waiting.indexWhere((waiter) => identical(waiter.owner, owner));
+    if (index < 0) return;
+    final waiter = _waiting.removeAt(index);
+    if (!waiter.completer.isCompleted) waiter.completer.complete(false);
+  }
+
+  static void release(Object owner) {
+    if (!_active.remove(owner)) return;
+    while (_active.length < _maxActive && _waiting.isNotEmpty) {
+      final waiter = _waiting.removeAt(0);
+      if (waiter.completer.isCompleted) continue;
+      _active.add(waiter.owner);
+      waiter.completer.complete(true);
+    }
+  }
+}
+
+class _GifVideoPlaybackWaiter {
+  const _GifVideoPlaybackWaiter(this.owner, this.completer);
+
+  final Object owner;
+  final Completer<bool> completer;
+}
+
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:video_player/video_player.dart';
@@ -41,6 +87,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   bool _paused = false;
   bool _initializing = false;
   bool _visibilityCheckScheduled = false;
+  bool _hasDecoderSlot = false;
 
   bool get _isVideo {
     final mime = widget.mime.toLowerCase();
@@ -167,6 +214,12 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     _initializing = true;
     VideoPlayerController? next;
     try {
+      _hasDecoderSlot = await _GifVideoPlaybackPool.acquire(this);
+      if (!_hasDecoderSlot || !mounted || !_canAnimate) {
+        _releaseDecoderSlot();
+        return;
+      }
+
       final localPath = widget.filePath?.trim() ?? '';
       if (localPath.isNotEmpty && await File(localPath).exists()) {
         next = VideoPlayerController.file(File(localPath));
@@ -202,16 +255,25 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       if (identical(_controller, next)) _controller = null;
     } finally {
       _initializing = false;
+      if (_controller == null) _releaseDecoderSlot();
       if (mounted && _canAnimate && _isVideo && _controller == null && !_failed) {
         _scheduleVisibilityCheck();
       }
     }
   }
 
+  void _releaseDecoderSlot() {
+    if (!_hasDecoderSlot) return;
+    _hasDecoderSlot = false;
+    _GifVideoPlaybackPool.release(this);
+  }
+
   Future<void> _disposeController() async {
+    _GifVideoPlaybackPool.cancel(this);
     final current = _controller;
     _controller = null;
     _ready = false;
+    _releaseDecoderSlot();
     if (current != null) await current.dispose();
   }
 
