@@ -27,6 +27,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_video_me
 import 'package:telware_cross_platform/features/chat/view/widget/parent_message.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sender_name_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_message_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/gif_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_pack_sheet.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_player_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_player_widget.dart';
@@ -673,6 +674,31 @@ class MessageTileWidget extends ConsumerWidget {
                         messages: <MessageModel>[messageModel],
                       ));
                     },
+                    onSaveGif: messageModel.content is GIFContent &&
+                            ((messageModel.content as GIFContent).uploadId ?? 0) > 0
+                        ? () {
+                            overlayEntry.remove();
+                            unawaited(() async {
+                              try {
+                                await ZenoraApiClient.instance.saveGifToLibrary(
+                                  (messageModel.content as GIFContent).uploadId!,
+                                );
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('GIF saved to your collection.')),
+                                  );
+                                }
+                              } catch (error) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('Could not save this GIF. Please try again.')),
+                                  );
+                                }
+                                debugPrint('GIF save from message failed: $error');
+                              }
+                            }());
+                          }
+                        : null,
                     onPin: () {
                       overlayEntry.remove();
                       onPin(messageModel);
@@ -1258,12 +1284,16 @@ class MessageTileWidget extends ConsumerWidget {
           },
         );
       case MessageContentType.GIF:
-        return ImageMessageWidget(
-          onDownloadTap: onDownloadTap,
-          filePath: messageModel.content?.toJson()["filePath"],
-          fileName: messageModel.content?.toJson()["gifName"],
-          url: messageModel.content?.toJson()["gifUrl"],
-        );
+        final gifContent = messageModel.content;
+        if (gifContent is GIFContent) {
+          return GifMessageWidget(
+            filePath: gifContent.filePath,
+            fileName: gifContent.fileName ?? 'GIF',
+            url: gifContent.mediaUrl ?? '',
+            mime: gifContent.mime ?? '',
+          );
+        }
+        return const SizedBox.shrink();
       default:
         return const SizedBox.shrink();
     }

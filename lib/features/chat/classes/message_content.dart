@@ -454,13 +454,26 @@ class EmojiContent extends MessageContent {
 
 @HiveType(typeId: 21)
 class GIFContent extends MessageContent {
-  GIFContent({super.mediaUrl, super.fileName, super.filePath});
+  @HiveField(3)
+  final int? uploadId;
+  @HiveField(4)
+  final String? mime;
+
+  GIFContent({
+    super.mediaUrl,
+    super.fileName,
+    super.filePath,
+    this.uploadId,
+    this.mime,
+  });
 
   @override
   Map<String, dynamic> toJson() => {
         'gifUrl': super.mediaUrl,
         'gifName': super.fileName,
         'filePath': super.filePath,
+        'uploadId': uploadId,
+        'mime': mime,
       };
 
   @override
@@ -468,11 +481,15 @@ class GIFContent extends MessageContent {
     String? gifUrl,
     String? gifName,
     String? filePath,
+    int? uploadId,
+    String? mime,
   }) {
     return GIFContent(
       mediaUrl: gifUrl ?? super.mediaUrl,
       fileName: gifName ?? super.fileName,
       filePath: filePath ?? super.filePath,
+      uploadId: uploadId ?? this.uploadId,
+      mime: mime ?? this.mime,
     );
   }
 

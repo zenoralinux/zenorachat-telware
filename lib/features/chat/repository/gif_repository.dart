@@ -8,6 +8,11 @@ class GifRepository {
   GifRepository({ZenoraApiClient? client})
       : _client = client ?? ZenoraApiClient.instance;
 
+  GifItem _resolve(GifItem item) => item.copyWith(
+        url: _client.resolvePublicUrl(item.url),
+        previewUrl: _client.resolvePublicUrl(item.previewUrl),
+      );
+
   Future<List<GifItem>> loadSavedGifs() async {
     final payload = await _client.fetchSavedGifs();
     final raw = payload['saved'];
@@ -20,6 +25,7 @@ class GifRepository {
               item.map((key, value) => MapEntry(key.toString(), value)),
             ))
         .where((item) => item.uploadId > 0 && item.url.isNotEmpty)
+        .map(_resolve)
         .toList(growable: false);
   }
 
@@ -44,7 +50,7 @@ class GifRepository {
             ))
         .where((item) => item.tenorId.isNotEmpty && item.url.isNotEmpty)
         .toList(growable: false);
-    return GifSearchPage(gifs: gifs, next: (payload['next'] ?? '').toString());
+    return GifSearchPage(gifs: gifs.map(_resolve).toList(growable: false), next: (payload['next'] ?? '').toString());
   }
 
   Future<GifItem> importGif(String tenorId) async {
@@ -53,7 +59,7 @@ class GifRepository {
     if (imported.uploadId <= 0 || imported.url.isEmpty) {
       throw const ZenoraApiException('GIF_IMPORT_RESPONSE_INVALID', 502);
     }
-    return imported;
+    return _resolve(imported);
   }
 
   Future<void> saveGif(int uploadId) => _client.saveGifToLibrary(uploadId);

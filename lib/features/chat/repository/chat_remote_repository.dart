@@ -1022,6 +1022,8 @@ class ChatRemoteRepository {
             content = GIFContent(
               mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
               fileName: rawFileName.isEmpty ? 'GIF' : rawFileName,
+              uploadId: _asInt(row['upload_id']),
+              mime: (row['mime'] ?? 'video/mp4').toString(),
             );
             break;
           case 'sticker':
@@ -1329,6 +1331,8 @@ class ChatRemoteRepository {
         content = GIFContent(
           mediaUrl: fileUrl.isEmpty ? null : fileUrl,
           fileName: rawName.isEmpty ? 'GIF' : rawName,
+          uploadId: _asInt(row['upload_id']),
+          mime: (row['mime'] ?? 'video/mp4').toString(),
         );
         break;
       case 'sticker':

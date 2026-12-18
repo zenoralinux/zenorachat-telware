@@ -71,6 +71,19 @@ class GifItem {
     );
   }
 
+  GifItem copyWith({String? url, String? previewUrl}) => GifItem(
+        uploadId: uploadId,
+        tenorId: tenorId,
+        title: title,
+        url: url ?? this.url,
+        previewUrl: previewUrl ?? this.previewUrl,
+        name: name,
+        mime: mime,
+        width: width,
+        height: height,
+        sizeBytes: sizeBytes,
+      );
+
   bool get isVideo {
     final normalizedMime = mime.toLowerCase();
     final normalizedName = name.toLowerCase();

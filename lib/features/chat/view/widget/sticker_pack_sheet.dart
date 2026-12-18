@@ -37,10 +37,10 @@ class StickerPackSheet {
                     children: [
                       const Icon(Icons.cloud_off_outlined, size: 32),
                       const SizedBox(height: 10),
-                      const Text('اطلاعات پک استیکر دریافت نشد.'),
+                      const Text('Could not load sticker pack information.'),
                       TextButton(
                         onPressed: () => Navigator.of(sheetContext).pop(),
-                        child: const Text('بستن'),
+                        child: const Text('Close'),
                       ),
                     ],
                   ),
@@ -60,10 +60,10 @@ class StickerPackSheet {
                     children: [
                       const Icon(Icons.info_outline, size: 32),
                       const SizedBox(height: 8),
-                      const Text('پک مربوط به این استیکر پیدا نشد.'),
+                      const Text('Sticker pack not found.'),
                       TextButton(
                         onPressed: () => Navigator.of(sheetContext).pop(),
-                        child: const Text('بستن'),
+                        child: const Text('Close'),
                       ),
                     ],
                   ),
@@ -123,7 +123,7 @@ class _StickerPackDetailState extends State<_StickerPackDetail> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تغییر پک روی سرور ذخیره نشد.')),
+          const SnackBar(content: Text('Could not save pack changes to the server.')),
         );
       }
     } finally {
@@ -141,7 +141,7 @@ class _StickerPackDetailState extends State<_StickerPackDetail> {
         Navigator.of(context).pop();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('ارسال استیکر ناموفق بود.')),
+          const SnackBar(content: Text('Could not send sticker.')),
         );
       }
     } finally {
@@ -183,14 +183,14 @@ class _StickerPackDetailState extends State<_StickerPackDetail> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '${stickers.length} استیکر',
+                          '${stickers.length} stickers',
                           style: TextStyle(fontSize: 12, color: Palette.accentText.withOpacity(.75)),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
-                    tooltip: 'بستن',
+                    tooltip: 'Close',
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close),
                   ),
@@ -206,7 +206,7 @@ class _StickerPackDetailState extends State<_StickerPackDetail> {
                   icon: _saving
                       ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2))
                       : Icon(installed ? Icons.remove_circle_outline : Icons.add_circle_outline),
-                  label: Text(installed ? 'حذف پک از استیکرهای من' : 'افزودن پک به استیکرهای من'),
+                  label: Text(installed ? 'Remove Pack from My Stickers' : 'Add Pack to My Stickers'),
                 ),
               ),
             ),
@@ -215,7 +215,7 @@ class _StickerPackDetailState extends State<_StickerPackDetail> {
               child: Row(
                 children: [
                   const Expanded(
-                    child: Text('استیکرهای این پک', style: TextStyle(fontWeight: FontWeight.w700)),
+                    child: Text('Stickers in this Pack', style: TextStyle(fontWeight: FontWeight.w700)),
                   ),
                   Text('${stickers.length}', style: TextStyle(color: Palette.accentText.withOpacity(.75))),
                 ],
@@ -223,7 +223,7 @@ class _StickerPackDetailState extends State<_StickerPackDetail> {
             ),
             Expanded(
               child: stickers.isEmpty
-                  ? const Center(child: Text('استیکر قابل ارسالی در این پک وجود ندارد.'))
+                  ? const Center(child: Text('No sendable stickers in this pack.'))
                   : GridView.builder(
                       padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(

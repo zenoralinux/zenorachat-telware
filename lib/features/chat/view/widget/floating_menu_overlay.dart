@@ -9,6 +9,7 @@ class FloatingMenuOverlay extends StatefulWidget {
   final VoidCallback onDismiss;
   final VoidCallback onReply;
   final VoidCallback onCopy;
+  final VoidCallback? onSaveGif;
   final VoidCallback onForward;
   final VoidCallback onPin;
   final VoidCallback onEdit;
@@ -29,6 +30,7 @@ class FloatingMenuOverlay extends StatefulWidget {
     required this.onDismiss,
     required this.onReply,
     required this.onCopy,
+    this.onSaveGif,
     required this.onForward,
     required this.onPin,
     required this.onEdit,
@@ -111,6 +113,7 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
         const messageGap = 10.0;
 
         final menuRows = 4 +
+            (widget.onSaveGif != null ? 1 : 0) +
             (widget.showCopy ? 1 : 0) +
             (widget.isSentByMe ? 1 : 0) +
             (widget.showGroupReaders && widget.onViewReaders != null ? 1 : 0);
@@ -341,6 +344,16 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                                       onTap: () => unawaited(
                                           _invoke(widget.onForward)),
                                     ),
+                                    if (widget.onSaveGif != null)
+                                      ListTile(
+                                        dense: true,
+                                        minVerticalPadding: 1,
+                                        leading: const Icon(Icons.gif_box_outlined),
+                                        title: const Text('Save GIF'),
+                                        onTap: () => unawaited(
+                                          _invoke(widget.onSaveGif!),
+                                        ),
+                                      ),
                                     ListTile(
                                       dense: true,
                                       minVerticalPadding: 1,
