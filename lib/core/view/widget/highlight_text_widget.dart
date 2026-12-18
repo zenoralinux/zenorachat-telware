@@ -30,6 +30,7 @@ class HighlightTextWidget extends StatelessWidget {
   final TextStyle mentionStyle;
   final TextOverflow overFlow;
   final int? maxLines;
+  final bool enableLinks;
 
   final RegExp _linkRegExp = RegExp(
     r'((https?|ftp)://[^\s/$.?#].[^\s]*)',
@@ -63,10 +64,15 @@ class HighlightTextWidget extends StatelessWidget {
     ),
     this.overFlow = TextOverflow.clip,
     this.maxLines,
+    this.enableLinks = true,
   });
 
   Future<void> _launchURL(BuildContext context, String url) async {
-    final Uri uri = Uri.parse(url);
+    final uri = ZenoraRoomLinkHandler.uriFromTappedLink(url);
+    if (uri == null) {
+      showToastMessage('Could not launch $url');
+      return;
+    }
     if (await ZenoraRoomLinkHandler.handleUri(context, uri)) return;
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -218,16 +224,20 @@ class HighlightTextWidget extends StatelessWidget {
             spans.add(TextSpan(
               text: '\u2066$segment\u2069',
               style: linkStyle,
-              recognizer: TapGestureRecognizer()
-                ..onTap = () => _launchURL(context, segment),
+              recognizer: enableLinks
+                  ? (TapGestureRecognizer()
+                    ..onTap = () => _launchURL(context, segment))
+                  : null,
             ));
             break;
           case 'room_username':
             spans.add(TextSpan(
               text: segment,
               style: linkStyle,
-              recognizer: TapGestureRecognizer()
-                ..onTap = () => _openRoomUsername(context, segment),
+              recognizer: enableLinks
+                  ? (TapGestureRecognizer()
+                    ..onTap = () => _openRoomUsername(context, segment))
+                  : null,
             ));
             break;
           case 'mention':
