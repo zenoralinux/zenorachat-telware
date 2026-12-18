@@ -1291,6 +1291,8 @@ class MessageTileWidget extends ConsumerWidget {
             fileName: gifContent.fileName ?? 'GIF',
             url: gifContent.mediaUrl ?? '',
             mime: gifContent.mime ?? '',
+            gifWidth: gifContent.gifWidth ?? 0,
+            gifHeight: gifContent.gifHeight ?? 0,
           );
         }
         return const SizedBox.shrink();
