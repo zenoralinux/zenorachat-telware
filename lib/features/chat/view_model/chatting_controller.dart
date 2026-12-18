@@ -81,6 +81,7 @@ class ChattingController {
   final Set<String> _voiceSendInProgress = <String>{};
   final Set<String> _photoSendInProgress = <String>{};
   final Set<String> _stickerSendInProgress = <String>{};
+  final Set<String> _gifSendInProgress = <String>{};
   final Set<String> _albumSendInProgress = <String>{};
   final Set<String> _textEditInProgress = <String>{};
   final Set<String> _groupReadStateSyncInProgress = <String>{};
@@ -1286,6 +1287,61 @@ class ChattingController {
     };
   }
 
+
+  /// Sends an already-imported GIF through Zenora's upload_id contract.
+  /// The message is reconciled from server history, preserving canonical metadata.
+  Future<bool> sendSavedGifMessage({
+    required String chatId,
+    required int uploadId,
+    String? replyToMessageId,
+  }) async {
+    final normalizedChatId = chatId.trim();
+    final roomId = int.tryParse(normalizedChatId) ?? 0;
+    if (roomId <= 0 || uploadId <= 0 || USE_MOCK_DATA) return false;
+
+    final chat = _ref.read(chatsViewModelProvider.notifier)
+        .getChatById(normalizedChatId);
+    if (chat == null || !chat.canSendMessages) return false;
+
+    final operationKey = '$normalizedChatId:$uploadId';
+    if (!_gifSendInProgress.add(operationKey)) return false;
+    try {
+      final replyToId = int.tryParse(replyToMessageId ?? '') ?? 0;
+      final payload = await ZenoraApiClient.instance.sendSavedGifMessage(
+        roomId: roomId,
+        uploadId: uploadId,
+        replyToId: replyToId,
+      );
+      final rawMessage = payload['message'];
+      if (rawMessage is! Map) {
+        throw const ZenoraApiException('GIF_SEND_ACK_INVALID', 502);
+      }
+      final messageId = int.tryParse(
+            (rawMessage['message_id'] ?? rawMessage['id'] ?? '').toString(),
+          ) ??
+          0;
+      if (messageId <= 0) {
+        throw const ZenoraApiException('GIF_SEND_ACK_INVALID', 502);
+      }
+
+      final refreshed = await loadOldMsgs(
+        chatId: normalizedChatId,
+        count: 8,
+        pageMsgId: '',
+        afterMessageId: messageId > 1 ? messageId - 1 : 0,
+      );
+      if (!refreshed) {
+        unawaited(syncNewMessages(chatId: normalizedChatId));
+      }
+      return true;
+    } catch (error, stackTrace) {
+      debugPrint('Zenora GIF send failed: $error');
+      debugPrint(stackTrace.toString());
+      return false;
+    } finally {
+      _gifSendInProgress.remove(operationKey);
+    }
+  }
 
   /// Sends one catalogue sticker through the native Zenora API contract.
   /// The message is reconciled from server history rather than synthesised

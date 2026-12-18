@@ -1649,6 +1649,23 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
 
+  Future<bool> _sendSavedGifMessage(int uploadId) async {
+    if (_isRoomPreview || editMessage != null || !chatModel.canSendMessages) {
+      return false;
+    }
+    final sent = await ref.read(chattingControllerProvider).sendSavedGifMessage(
+      chatId: chatModel.id ?? widget.chatId,
+      uploadId: uploadId,
+      replyToMessageId: replyMessage?.id,
+    );
+    if (!sent) {
+      showToastMessage('Failed to send GIF');
+      return false;
+    }
+    _unreferenceMessages();
+    return true;
+  }
+
   Future<bool> _sendStickerMessage(String stickerName) async {
     if (_isRoomPreview || editMessage != null || !chatModel.canSendMessages) {
       return false;
@@ -2193,6 +2210,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             chatID: chatID,
                             sendMessage: _sendMessage,
                             onSendSticker: _sendStickerMessage,
+                            onSendGif: _sendSavedGifMessage,
                             sendAlbum: _sendPhotoAlbum,
                             unreferenceMessages: _unreferenceMessages,
                             editMessage: _editMessage,

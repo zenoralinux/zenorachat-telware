@@ -27,6 +27,7 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
   final bool notAllowedToSend;
   final String? chatID;
   final Future<bool> Function(String stickerName) onSendSticker;
+  final Future<bool> Function(int uploadId) onSendGif;
   final void Function() unreferenceMessages;
   final void Function() editMessage;
   final void Function({
@@ -54,6 +55,7 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
     required this.sendAlbum,
     required this.controller,
     required this.onSendSticker,
+    required this.onSendGif,
     required this.unreferenceMessages,
     required this.editMessage,
     required this.audioRecorderService,
@@ -827,6 +829,10 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
             onStickerSelected: (stickerName) async {
               if (widget.notAllowedToSend || widget.isEditing) return false;
               return widget.onSendSticker(stickerName);
+            },
+            onGifSelected: (uploadId) async {
+              if (widget.notAllowedToSend || widget.isEditing) return false;
+              return widget.onSendGif(uploadId);
             },
           )
         ],

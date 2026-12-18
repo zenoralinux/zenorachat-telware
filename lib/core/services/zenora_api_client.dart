@@ -811,6 +811,148 @@ class ZenoraApiClient {
     return payload;
   }
 
+  /// Loads the current user's saved GIF library from Zenora Web.
+  Future<Map<String, dynamic>> fetchSavedGifs() async {
+    final response = await dio.get(
+      'gifs_list.php',
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true || payload['saved'] is! List) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'GIF_LIBRARY_FETCH_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  /// Searches Tenor through Zenora's server-side API.
+  Future<Map<String, dynamic>> searchGifs({
+    String query = '',
+    String? cursor,
+    int limit = 24,
+  }) async {
+    final normalizedQuery = query.trim();
+    final normalizedCursor = (cursor ?? '').trim();
+    final response = await dio.get(
+      'gif_search.php',
+      queryParameters: <String, dynamic>{
+        if (normalizedQuery.isNotEmpty) 'q': normalizedQuery,
+        if (normalizedCursor.isNotEmpty) 'pos': normalizedCursor,
+        'limit': limit.clamp(1, 40).toInt(),
+      },
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true || payload['gifs'] is! List) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'GIF_SEARCH_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  /// Imports one Tenor result into Zenora storage and returns its stable upload ID.
+  Future<Map<String, dynamic>> importTenorGif({
+    required String tenorId,
+  }) async {
+    final id = tenorId.trim();
+    if (id.isEmpty || !RegExp(r'^[A-Za-z0-9_-]{1,96}$').hasMatch(id)) {
+      throw const ZenoraApiException('GIF_INVALID', 422);
+    }
+    var csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) csrf = await getCsrfToken();
+    final response = await dio.post(
+      'gif_import.php',
+      data: FormData.fromMap(<String, dynamic>{'id': id}),
+      options: _zenoraCsrfFormOptions(csrf),
+    );
+    final payload = _asStringMap(response.data);
+    final uploadId = int.tryParse((payload['upload_id'] ?? '').toString()) ?? 0;
+    if (payload['ok'] != true || uploadId <= 0) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'GIF_IMPORT_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
+  /// Adds an existing GIF upload to the account-scoped Saved GIFs collection.
+  Future<void> saveGifToLibrary(int uploadId) async {
+    if (uploadId <= 0) {
+      throw const ZenoraApiException('UPLOAD_REQUIRED', 422);
+    }
+    var csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) csrf = await getCsrfToken();
+    final response = await dio.post(
+      'gif_save.php',
+      data: FormData.fromMap(<String, dynamic>{'upload_id': uploadId}),
+      options: _zenoraCsrfFormOptions(csrf),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'GIF_SAVE_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+  }
+
+  /// Removes an upload from the current user's Saved GIFs collection.
+  Future<void> removeGifFromLibrary(int uploadId) async {
+    if (uploadId <= 0) {
+      throw const ZenoraApiException('UPLOAD_REQUIRED', 422);
+    }
+    var csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) csrf = await getCsrfToken();
+    final response = await dio.post(
+      'gif_remove.php',
+      data: FormData.fromMap(<String, dynamic>{'upload_id': uploadId}),
+      options: _zenoraCsrfFormOptions(csrf),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'GIF_REMOVE_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+  }
+
+  /// Sends a GIF already imported/stored on Zenora without uploading it again.
+  Future<Map<String, dynamic>> sendSavedGifMessage({
+    required int roomId,
+    required int uploadId,
+    int replyToId = 0,
+  }) async {
+    if (roomId <= 0 || uploadId <= 0 || replyToId < 0) {
+      throw const ZenoraApiException('INVALID_GIF_SEND_REQUEST', 422);
+    }
+    var csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) csrf = await getCsrfToken();
+    final response = await dio.post(
+      'message_send.php',
+      data: FormData.fromMap(<String, dynamic>{
+        'room_id': roomId,
+        'body': '',
+        'gif_upload_id': uploadId,
+        'reply_to_id': replyToId,
+      }),
+      options: _zenoraCsrfFormOptions(csrf),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true || payload['message'] is! Map) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'GIF_SEND_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
   String _newZenoraUploadToken() => List<String>.generate(
         16,
         (_) => math.Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
