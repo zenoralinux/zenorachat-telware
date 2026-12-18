@@ -103,8 +103,8 @@ class EmojiPickerWidget extends StatelessWidget {
                   indicatorSize: TabBarIndicatorSize.label,
                   indicatorWeight: 2,
                   tabs: [
-                    _tab('ایموجی', Icons.emoji_emotions_outlined),
-                    _tab('استیکر', Icons.sticky_note_2_outlined),
+                    _tab('Emoji', Icons.emoji_emotions_outlined),
+                    _tab('Stickers', Icons.sticky_note_2_outlined),
                     _tab('GIF', Icons.gif_box_outlined),
                   ],
                 ),
@@ -217,7 +217,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('ذخیره علاقه‌مندی انجام نشد. دوباره تلاش کنید.')),
+          const SnackBar(content: Text('Couldn't save favorites. Please try again.')),
         );
       }
     } finally {
@@ -319,7 +319,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                       _collectionButton(
                         keyName: 'recent',
                         icon: Icons.access_time_rounded,
-                        tooltip: 'استیکرهای اخیر',
+                        tooltip: 'Stickersهای اخیر',
                       ),
                       _collectionButton(
                         keyName: 'favorites',
@@ -356,7 +356,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                           children: [
                             const Icon(Icons.cloud_off_outlined, color: Palette.accentText),
                             const SizedBox(height: 8),
-                            const Text('دریافت پک‌های استیکر ناموفق بود.'),
+                            const Text('دریافت پک‌های Stickers ناموفق بود.'),
                             TextButton(onPressed: _load, child: const Text('تلاش دوباره')),
                           ],
                         ),
@@ -376,10 +376,10 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                                 const SizedBox(height: 7),
                                 Text(
                                   _collection == 'favorites'
-                                      ? 'هنوز استیکری ذخیره نکرده‌اید.'
+                                      ? 'هنوز Stickersی ذخیره نکرده‌اید.'
                                       : _collection == 'recent'
-                                          ? 'هنوز استیکری ارسال نکرده‌اید.'
-                                          : 'این پک استیکر قابل ارسالی ندارد.',
+                                          ? 'هنوز Stickersی ارسال نکرده‌اید.'
+                                          : 'این پک Stickers قابل ارسالی ندارد.',
                                   style: TextStyle(
                                     color: Palette.accentText.withOpacity(.85),
                                     fontSize: 12,
@@ -522,7 +522,7 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
                 children: [
                   const Expanded(
                     child: Text(
-                      'مدیریت پک‌های استیکر',
+                      'مدیریت پک‌های Stickers',
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
                     ),
                   ),
@@ -556,7 +556,7 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
                             ),
                     ),
                     title: Text(pack.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    subtitle: Text('${pack.sendableStickers.length} استیکر'),
+                    subtitle: Text('${pack.sendableStickers.length} Stickers'),
                     trailing: _savingSlugs.contains(pack.slug)
                         ? const SizedBox(
                             width: 22,
@@ -581,7 +581,7 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
                 width: double.infinity,
                 child: TextButton(
                   onPressed: () => Navigator.of(context).pop(_preferences),
-                  child: const Text('انجام شد'),
+                  child: const Text('Done'),
                 ),
               ),
             ),
