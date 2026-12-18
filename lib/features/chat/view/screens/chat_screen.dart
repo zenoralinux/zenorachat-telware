@@ -1471,6 +1471,22 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     String? thumbnailPath,
   }) async {
     if (_isRoomPreview) return;
+    if (contentType.trim().toUpperCase() == 'GIF_SAVED') {
+      final uploadId = int.tryParse((filePath ?? '').trim()) ?? 0;
+      final sent = await ref.read(chattingControllerProvider).sendSavedGifMessage(
+        chatId: chatModel.id ?? widget.chatId,
+        uploadId: uploadId,
+        replyToMessageId: replyMessage?.id,
+      );
+      if (!sent) {
+        showToastMessage('Failed to send GIF. Please try again.');
+        return;
+      }
+      _messageController.clear();
+      _updateDraft(true);
+      _unreferenceMessages();
+      return;
+    }
     // Still photos use Zenora's authenticated chunk API and idempotent photo message path.
     // Animated GIFs are classified separately by the existing media picker and do not enter here.
     if (contentType.trim().toLowerCase() == 'image') {
