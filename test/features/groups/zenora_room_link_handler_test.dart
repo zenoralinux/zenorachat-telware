@@ -35,7 +35,7 @@ void main() {
 
     test('keeps malformed room-invite URLs inside Zenora instead of browser fallback', () {
       final uri = Uri.parse('https://miladalizadw.ir/telegram/?joinchat=invalid');
-      expect(ZenoraRoomLinkHandler.isZenoraRoomLinkCandidate(uri), isTrue);
+      expect(ZenoraRoomLinkHandler.isZenoraRoomLinkCandidate(uri, webBaseUrl: base), isTrue);
       expect(
         ZenoraRoomLinkHandler.parseUri(uri, webBaseUrl: base),
         isNull,
@@ -46,12 +46,14 @@ void main() {
       expect(
         ZenoraRoomLinkHandler.isZenoraRoomLinkCandidate(
           Uri.parse('https://miladalizadw.ir/telegram/privacy'),
+        webBaseUrl: base,
         ),
         isFalse,
       );
       expect(
         ZenoraRoomLinkHandler.isZenoraRoomLinkCandidate(
           Uri.parse('https://example.com/telegram/?joinchat=invalid'),
+        webBaseUrl: base,
         ),
         isFalse,
       );

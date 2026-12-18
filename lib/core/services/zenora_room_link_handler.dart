@@ -44,8 +44,11 @@ class ZenoraRoomLinkHandler {
   static String _stripTrailingLinkPunctuation(String value) =>
       value.trim().replaceFirst(RegExp(r'[.,!?;:،؛؟)\]}]+$'), '');
 
-  static bool isZenoraRoomLinkCandidate(Uri uri) {
-    final base = Uri.tryParse(ZenoraApiClient.instance.webBaseUrl);
+  static bool isZenoraRoomLinkCandidate(
+    Uri uri, {
+    String? webBaseUrl,
+  }) {
+    final base = Uri.tryParse(webBaseUrl ?? ZenoraApiClient.instance.webBaseUrl);
     if (base == null ||
         !base.hasAuthority ||
         !uri.hasAuthority ||
