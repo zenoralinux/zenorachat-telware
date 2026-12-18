@@ -1358,6 +1358,66 @@ class ChattingController {
     }
   }
 
+  /// Sends a GIF already stored in the user's Zenora library by upload ID.
+  /// This intentionally skips upload_chunk.php and reuses the server asset.
+  Future<bool> sendSavedGifMessage({
+    required String chatId,
+    required int uploadId,
+    String? replyToMessageId,
+  }) async {
+    final normalizedChatId = chatId.trim();
+    final roomId = int.tryParse(normalizedChatId) ?? 0;
+    if (roomId <= 0 || uploadId <= 0) return false;
+    final chat = _ref.read(chatsViewModelProvider.notifier)
+        .getChatById(normalizedChatId);
+    if (chat == null || !chat.canSendMessages) return false;
+    if (USE_MOCK_DATA) {
+      await sendMsg(
+        content: GIFContent(fileName: 'gif:$uploadId'),
+        msgType: MessageType.normal,
+        contentType: MessageContentType.GIF,
+        chatType: chat.type,
+        chatModel: chat,
+        parentMessgeId: replyToMessageId,
+        encryptionKey: chat.encryptionKey,
+        initializationVector: chat.initializationVector,
+      );
+      return true;
+    }
+    final operationKey = '$normalizedChatId:gif:$uploadId';
+    if (!_stickerSendInProgress.add(operationKey)) return false;
+    try {
+      final payload = await ZenoraApiClient.instance.sendSavedGifMessage(
+        roomId: roomId,
+        uploadId: uploadId,
+        replyToId: int.tryParse(replyToMessageId ?? '') ?? 0,
+      );
+      final rawMessage = payload['message'];
+      if (rawMessage is! Map) {
+        throw const ZenoraApiException('GIF_SEND_ACK_INVALID', 502);
+      }
+      final messageId = int.tryParse(
+        (rawMessage['message_id'] ?? rawMessage['id'] ?? '').toString()) ?? 0;
+      if (messageId <= 0) {
+        throw const ZenoraApiException('GIF_SEND_ACK_INVALID', 502);
+      }
+      final refreshed = await loadOldMsgs(
+        chatId: normalizedChatId,
+        count: 8,
+        pageMsgId: '',
+        afterMessageId: messageId > 1 ? messageId - 1 : 0,
+      );
+      if (!refreshed) unawaited(syncNewMessages(chatId: normalizedChatId));
+      return true;
+    } catch (error, stackTrace) {
+      debugPrint('Zenora saved GIF send failed: $error');
+      debugPrint(stackTrace.toString());
+      return false;
+    } finally {
+      _stickerSendInProgress.remove(operationKey);
+    }
+  }
+
   /// Send a text message.
   /// Must specify either the chatID or userID in case of new chat,
   /// otherwise, it will throw an error
