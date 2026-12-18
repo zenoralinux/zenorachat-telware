@@ -258,7 +258,9 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         fit: widget.fit,
         gaplessPlayback: true,
         filterQuality: FilterQuality.medium,
-        errorBuilder: (_, __, ___) => _placeholder(),
+        errorBuilder: (_, __, ___) => const Center(
+          child: Icon(Icons.broken_image_outlined, color: Palette.accentText),
+        ),
       );
     }
     return Image.network(
@@ -270,17 +272,23 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         if (progress == null) return child;
         return _placeholder();
       },
-      errorBuilder: (_, __, ___) => _placeholder(),
+      errorBuilder: (_, __, ___) => const Center(
+        child: Icon(Icons.broken_image_outlined, color: Palette.accentText),
+      ),
     );
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      if (mounted) setState(() {});
       _scheduleVisibilityCheck();
       _syncPlayback();
-    } else if (_isVideo) {
-      unawaited(_disposeController());
+    } else {
+      if (_isVideo) unawaited(_disposeController());
+      // Rebuild without the Image widget so animated image GIFs also stop
+      // decoding while the application is in the background.
+      if (mounted) setState(() {});
     }
   }
 
