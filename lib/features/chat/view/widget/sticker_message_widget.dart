@@ -13,6 +13,7 @@ class StickerMessageWidget extends StatefulWidget {
   final String stickerName;
   final String? url;
   final void Function(String?) onDownloadTap;
+  final VoidCallback? onOpenPack;
 
   const StickerMessageWidget({
     super.key,
@@ -20,6 +21,7 @@ class StickerMessageWidget extends StatefulWidget {
     required this.onDownloadTap,
     this.url,
     required this.stickerName,
+    this.onOpenPack,
   });
 
   @override
@@ -187,7 +189,13 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(15),
-      child: path == null ? _buildDownloadControl() : _buildSticker(path),
+      child: path == null
+          ? _buildDownloadControl()
+          : GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onOpenPack,
+              child: _buildSticker(path),
+            ),
     );
   }
 }

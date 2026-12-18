@@ -27,6 +27,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_video_me
 import 'package:telware_cross_platform/features/chat/view/widget/parent_message.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sender_name_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_message_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/sticker_pack_sheet.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_player_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_player_widget.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
@@ -1240,6 +1241,21 @@ class MessageTileWidget extends ConsumerWidget {
           filePath: messageModel.content?.toJson()["filePath"],
           url: messageModel.content?.toJson()["stickerUrl"],
           stickerName: messageModel.content?.toJson()["stickerName"] ?? '',
+          onOpenPack: () {
+            final stickerName =
+                (messageModel.content?.toJson()["stickerName"] ?? '').toString();
+            if (stickerName.trim().isEmpty) return;
+            unawaited(StickerPackSheet.show(
+              context: context,
+              stickerName: stickerName,
+              onSendSticker: (selectedSticker) {
+                return ref.read(chattingControllerProvider).sendStickerMessage(
+                  chatId: chatId,
+                  stickerName: selectedSticker,
+                );
+              },
+            ));
+          },
         );
       case MessageContentType.GIF:
         return ImageMessageWidget(
