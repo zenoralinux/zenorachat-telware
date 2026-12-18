@@ -1024,6 +1024,8 @@ class ChatRemoteRepository {
               fileName: rawFileName.isEmpty ? 'GIF' : rawFileName,
               uploadId: _asInt(row['upload_id']),
               mime: (row['mime'] ?? 'video/mp4').toString(),
+              gifWidth: _asInt(row['width']),
+              gifHeight: _asInt(row['height']),
             );
             break;
           case 'sticker':
