@@ -44,6 +44,74 @@ class ZenoraRoomLinkHandler {
   static String _stripTrailingLinkPunctuation(String value) =>
       value.trim().replaceFirst(RegExp(r'[.,!?;:،؛؟)\]}]+$'), '');
 
+  static bool isZenoraRoomLinkCandidate(Uri uri) {
+    final base = Uri.tryParse(ZenoraApiClient.instance.webBaseUrl);
+    if (base == null ||
+        !base.hasAuthority ||
+        !uri.hasAuthority ||
+        !const <String>{'http', 'https'}.contains(uri.scheme.toLowerCase())) {
+      return false;
+    }
+
+    final baseHost = base.host.toLowerCase();
+    final uriHost = uri.host.toLowerCase();
+    final trustedHost = uriHost == baseHost ||
+        (!baseHost.startsWith('www.') && uriHost == 'www.$baseHost');
+    if (!trustedHost ||
+        uri.scheme.toLowerCase() != base.scheme.toLowerCase() ||
+        uri.port != base.port) {
+      return false;
+    }
+
+    final baseSegments = base.pathSegments
+        .where((part) => part.isNotEmpty)
+        .map((part) => part.toLowerCase())
+        .toList();
+    final pathSegments = uri.pathSegments
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (pathSegments.length < baseSegments.length) return false;
+    for (var index = 0; index < baseSegments.length; index++) {
+      if (pathSegments[index].toLowerCase() != baseSegments[index]) {
+        return false;
+      }
+    }
+
+    const roomQueryKeys = <String>{
+      'joinchat',
+      'room_id',
+      'group_id',
+      'channel_id',
+      'roomid',
+      'room',
+      'username',
+      'room_username',
+      'room_chat_id',
+      'chat_id',
+    };
+    if (uri.queryParameters.keys.any(
+      (key) => roomQueryKeys.contains(key.toLowerCase()),
+    )) {
+      return true;
+    }
+
+    final tail = pathSegments.skip(baseSegments.length).toList();
+    if (tail.isEmpty) return false;
+    final first = tail.first.toLowerCase();
+    return const <String>{'joinchat', 'group', 'channel', 'room'}
+            .contains(first) ||
+        first.startsWith('@');
+  }
+
+  static String _queryParameter(Uri uri, String key) {
+    for (final entry in uri.queryParameters.entries) {
+      if (entry.key.toLowerCase() == key.toLowerCase()) {
+        return entry.value;
+      }
+    }
+    return '';
+  }
+
   static ZenoraRoomLinkTarget? parseUri(
     Uri uri, {
     required String webBaseUrl,
@@ -52,21 +120,32 @@ class ZenoraRoomLinkHandler {
     if (base == null ||
         !base.hasAuthority ||
         !uri.hasAuthority ||
-        !const <String>{'http', 'https'}.contains(uri.scheme.toLowerCase()) ||
-        uri.host.toLowerCase() != base.host.toLowerCase() ||
-        (uri.hasPort && uri.port != 80 && uri.port != 443) ||
-        (base.hasPort && base.port != 80 && base.port != 443)) {
+        !const <String>{'http', 'https'}.contains(uri.scheme.toLowerCase())) {
       return null;
     }
-    final baseSegments = base.pathSegments.where((part) => part.isNotEmpty).toList();
+
+    final baseHost = base.host.toLowerCase();
+    final uriHost = uri.host.toLowerCase();
+    final trustedHost = uriHost == baseHost ||
+        (!baseHost.startsWith('www.') && uriHost == 'www.$baseHost');
+    if (!trustedHost ||
+        uri.scheme.toLowerCase() != base.scheme.toLowerCase() ||
+        uri.port != base.port) {
+      return null;
+    }
+
+    final baseSegments = base.pathSegments
+        .where((part) => part.isNotEmpty)
+        .map((part) => part.toLowerCase())
+        .toList();
     final pathSegments = uri.pathSegments.where((part) => part.isNotEmpty).toList();
     if (pathSegments.length < baseSegments.length) return null;
     for (var index = 0; index < baseSegments.length; index++) {
-      if (pathSegments[index] != baseSegments[index]) return null;
+      if (pathSegments[index].toLowerCase() != baseSegments[index]) return null;
     }
 
     final token = _stripTrailingLinkPunctuation(
-      uri.queryParameters['joinchat'] ?? '',
+      _queryParameter(uri, 'joinchat'),
     );
     if (token.isNotEmpty) {
       return RegExp(r'^[a-f0-9]{48}$', caseSensitive: false).hasMatch(token)
@@ -77,7 +156,7 @@ class ZenoraRoomLinkHandler {
     for (final key in const <String>[
       'room_id', 'group_id', 'channel_id', 'roomId', 'room',
     ]) {
-      final value = (uri.queryParameters[key] ?? '').trim();
+      final value = _queryParameter(uri, key).trim();
       final id = int.tryParse(value);
       if (id != null && id > 0) return ZenoraRoomLinkTarget.id(id);
       if (value.startsWith('@')) return _usernameTarget(value);
@@ -85,7 +164,7 @@ class ZenoraRoomLinkHandler {
     for (final key in const <String>[
       'username', 'room_username', 'room_chat_id', 'chat_id',
     ]) {
-      final value = (uri.queryParameters[key] ?? '').trim();
+      final value = _queryParameter(uri, key).trim();
       if (value.isNotEmpty) {
         final id = int.tryParse(value);
         if (id != null && id > 0) return ZenoraRoomLinkTarget.id(id);

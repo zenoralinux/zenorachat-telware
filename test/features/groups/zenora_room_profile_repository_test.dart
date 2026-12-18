@@ -121,6 +121,38 @@ void main() {
       );
     });
 
+    test('room deletion is limited to manageable groups and channels', () {
+      expect(
+        ZenoraRoomProfileRepository.canDeleteRoom(<String, dynamic>{
+          'type': 'group',
+          'can_manage': 1,
+        }),
+        isTrue,
+      );
+      expect(
+        ZenoraRoomProfileRepository.canDeleteRoom(<String, dynamic>{
+          'type': 'channel',
+          'can_manage': true,
+        }),
+        isTrue,
+      );
+      expect(
+        ZenoraRoomProfileRepository.canDeleteRoom(<String, dynamic>{
+          'type': 'group',
+          'can_manage': 0,
+          'can_manage_info': 1,
+        }),
+        isFalse,
+      );
+      expect(
+        ZenoraRoomProfileRepository.canDeleteRoom(<String, dynamic>{
+          'type': 'private',
+          'can_manage': 1,
+        }),
+        isFalse,
+      );
+    });
+
     test('visibility is owner/site-admin only', () {
       expect(
         ZenoraRoomProfileRepository.canManageVisibility(<String, dynamic>{

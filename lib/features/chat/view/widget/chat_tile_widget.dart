@@ -421,6 +421,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                     ),
                     highlights: widget.highlights,
                     enableLinks: false,
+                    plainMatchedTextStyle: true,
                     overFlow: TextOverflow.ellipsis,
                     maxLines: 1,
                   ),

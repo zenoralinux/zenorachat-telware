@@ -223,146 +223,217 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
     }
   }
 
-  void _confirmDelete(BuildContext context) {
-    bool isChecked = false;
+  bool get _isGroupOrChannel {
+    final type = chat.getChatTypeString().toLowerCase();
+    return type == 'group' || type == 'channel';
+  }
 
-    showDialog(
+  String get _roomKindLabel =>
+      chat.getChatTypeString().toLowerCase() == 'channel' ? 'Channel' : 'Group';
+
+  bool get _canDeleteCurrentRoom =>
+      chat.isOwner ||
+      _canManageRoom ||
+      ZenoraRoomProfileRepository.canDeleteRoom(_roomProfile);
+
+  String _roomActionErrorMessage(Object error, {required bool deleting}) {
+    final code = error is ZenoraApiException ? error.message : error.toString();
+    return switch (code) {
+      'ROOM_OWNER_CANNOT_LEAVE' =>
+        'The owner cannot leave this room. Delete it or transfer ownership first.',
+      'FORBIDDEN' =>
+        'You do not have permission to perform this operation.',
+      'ROOM_NOT_FOUND' =>
+        'This group or channel no longer exists.',
+      'ROOM_CONFIRMATION_MISMATCH' =>
+        'The room name did not match. Nothing was deleted.',
+      'ROOM_CONFIRMATION_REQUIRED' =>
+        'The room name is required to confirm deletion.',
+      _ => deleting
+          ? 'Could not delete this $_roomKindLabel. Please try again.'
+          : 'Could not leave this $_roomKindLabel. Please try again.',
+    };
+  }
+
+  Future<void> _confirmLeaveRoom() async {
+    final roomId = int.tryParse(chat.id ?? '') ?? 0;
+    if (roomId <= 0 || !_isGroupOrChannel) {
+      showToastMessage('This room cannot be left right now.');
+      return;
+    }
+
+    final kind = _roomKindLabel;
+    final confirmed = await showDialog<bool>(
       context: context,
-      builder: (BuildContext context) {
-        return StatefulBuilder(
-          builder: (BuildContext context, StateSetter setState) {
-            return AlertDialog(
-              insetPadding: EdgeInsets.symmetric(horizontal: 10),
-              backgroundColor: Palette.secondary,
-              title: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 20,
-                    backgroundImage: widget.chatModel.photoBytes != null
-                        ? MemoryImage(widget.chatModel.photoBytes!)
-                        : null,
-                    backgroundColor: widget.chatModel.photoBytes == null
-                        ? getRandomColor(chat.title)
-                        : null,
-                    child: widget.chatModel.photoBytes == null
-                        ? Text(
-                            getInitials(chat.title),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w500,
-                              color: Palette.primaryText,
-                            ),
-                          )
-                        : null,
-                  ),
-                  const SizedBox(width: 10),
-                  const Text(
-                    'Delete group',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: Palette.primaryText,
-                    ),
-                  ),
-                ],
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Palette.secondary,
+        title: Text(
+          'Leave $kind?',
+          style: const TextStyle(
+            color: Palette.primaryText,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        content: Text(
+          'You will leave this $kind and it will be removed from your chat list.',
+          style: const TextStyle(color: Palette.primaryText),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel', style: TextStyle(color: Palette.primary)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Leave', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+
+    try {
+      await _roomProfileRepository.leaveRoom(roomId: roomId);
+    } catch (error) {
+      if (mounted) {
+        showToastMessage(_roomActionErrorMessage(error, deleting: false));
+      }
+      return;
+    }
+
+    var refreshed = false;
+    try {
+      refreshed = await ref.read(chattingControllerProvider).refreshRoomsConfirmed();
+    } catch (error) {
+      debugPrint('[Zenora room leave] chat list refresh failed: $error');
+    }
+    if (!mounted) return;
+    if (!refreshed) {
+      showToastMessage('You left the $kind, but the chat list could not be refreshed.');
+    }
+    context.go(Routes.home);
+  }
+
+  Future<void> _confirmDeleteRoom() async {
+    final roomId = int.tryParse(chat.id ?? '') ?? 0;
+    if (roomId <= 0 || !_isGroupOrChannel) {
+      showToastMessage('This room cannot be deleted right now.');
+      return;
+    }
+
+    late final Map<String, dynamic> profile;
+    try {
+      profile = await _roomProfileRepository.fetchRoomProfile(roomId: roomId);
+    } catch (error) {
+      if (mounted) {
+        showToastMessage(_roomActionErrorMessage(error, deleting: true));
+      }
+      return;
+    }
+    if (!mounted) return;
+
+    if (!ZenoraRoomProfileRepository.canDeleteRoom(profile)) {
+      showToastMessage('Only the room owner or an authorized manager can delete this $_roomKindLabel.');
+      return;
+    }
+
+    final roomName = (profile['name'] ?? '').toString().trim();
+    if (roomName.isEmpty) {
+      showToastMessage('The current room name could not be verified.');
+      return;
+    }
+
+    final nameController = TextEditingController();
+    bool? confirmed;
+    try {
+      confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) => AlertDialog(
+            backgroundColor: Palette.secondary,
+            title: Text(
+              'Delete $_roomKindLabel',
+              style: const TextStyle(
+                color: Palette.primaryText,
+                fontWeight: FontWeight.w600,
               ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    "Are you sure you want to delete and leave this group?",
-                    textAlign: TextAlign.left,
-                    style: TextStyle(
-                      fontSize: 15,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Checkbox(
-                        value: isChecked,
-                        onChanged: (bool? value) {
-                          setState(() {
-                            isChecked = value ?? false;
-                          });
-                        },
-                      ),
-                      const Expanded(
-                        child: Text(
-                          "Delete the group for all members",
-                          style: TextStyle(color: Palette.primaryText),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    Navigator.of(context).pop(); // Close the dialog
-                  },
-                  child: const Text(
-                    "Cancel",
-                    style: TextStyle(color: Palette.primary),
-                  ),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'This permanently deletes this $_roomKindLabel and its content for everyone. This cannot be undone.',
+                  style: const TextStyle(color: Palette.primaryText),
                 ),
-                TextButton(
-                  onPressed: () async {
-                    _callSockets(isChecked);
-                  },
-                  child: const Text(
-                    "Delete Group",
-                    style: TextStyle(color: Colors.red),
+                const SizedBox(height: 12),
+                Text(
+                  'Type "$roomName" to confirm.',
+                  style: const TextStyle(color: Palette.inactiveSwitch),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: nameController,
+                  autofocus: false,
+                  textCapitalization: TextCapitalization.none,
+                  style: const TextStyle(color: Palette.primaryText),
+                  onChanged: (_) => setDialogState(() {}),
+                  decoration: InputDecoration(
+                    hintText: roomName,
+                    filled: true,
+                    fillColor: Palette.background,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
                   ),
                 ),
               ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Future<void> _callSockets(bool isChecked) async {
-    if (isChecked) {
-      await ref.read(chattingControllerProvider).deleteGroup(
-            chatId: chat.id ?? '',
-            onEventComplete: (res) async {
-              if (res['success'] == true) {
-                debugPrint('Group deleted successfully');
-              } else {
-                debugPrint('Failed to delete group try again later');
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Failed to delete group try again later'),
-                    backgroundColor: Colors.red,
-                  ),
-                );
-              }
-            },
-          );
-    } else {
-      await ref.read(chattingControllerProvider).leaveGroup(
-            chatId: chat.id ?? '',
-            onEventComplete: (res) async {
-              if (res['success'] == true) {
-                debugPrint('Group deleted successfully');
-              } else {
-                debugPrint('Failed to leave group try again later');
-                // Show a SnackBar if group creation failed
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Failed to leave group try again later'),
-                    backgroundColor: Colors.red,
-                  ),
-                );
-              }
-            },
-          );
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Cancel', style: TextStyle(color: Palette.primary)),
+              ),
+              TextButton(
+                onPressed: nameController.text.trim() == roomName
+                    ? () => Navigator.of(dialogContext).pop(true)
+                    : null,
+                child: const Text('Delete for Everyone', style: TextStyle(color: Colors.red)),
+              ),
+            ],
+          ),
+        ),
+      );
+    } finally {
+      nameController.dispose();
     }
-  }
+    if (!mounted || confirmed != true) return;
 
+    try {
+      await _roomProfileRepository.deleteRoom(
+        roomId: roomId,
+        confirmationName: roomName,
+      );
+    } catch (error) {
+      if (mounted) {
+        showToastMessage(_roomActionErrorMessage(error, deleting: true));
+      }
+      return;
+    }
+
+    var refreshed = false;
+    try {
+      refreshed = await ref.read(chattingControllerProvider).refreshRoomsConfirmed();
+    } catch (error) {
+      debugPrint('[Zenora room delete] chat list refresh failed: $error');
+    }
+    if (!mounted) return;
+    if (!refreshed) {
+      showToastMessage('The $_roomKindLabel was deleted, but the chat list could not be refreshed.');
+    }
+    context.go(Routes.home);
+  }
 
   void _showMoreSettings() {
     var items = [];
@@ -381,9 +452,17 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
           'trailing': const Icon(Icons.arrow_forward_ios, color: Palette.inactiveSwitch, size: 16)},
         {'icon': Icons.voice_chat_outlined, 'text': 'Start Video chat', 'value': 'video-call'},
         {'icon': Icons.search, 'text': 'Search Members', 'value': 'search'},
-        {'icon': Icons.logout_outlined, 'text': 'Delete and Leave Group', 'value': 'delete-group'},
         {'icon': Icons.add_home_outlined, 'text': 'Add to Home Screen', 'value': 'add-home'},
       ]);
+      if (_isGroupOrChannel) {
+        final canDelete = _canDeleteCurrentRoom;
+        items.add({
+          'icon': canDelete ? Icons.delete_outline : Icons.logout_outlined,
+          'text': '${canDelete ? 'Delete' : 'Leave'} $_roomKindLabel',
+          'value': canDelete ? 'delete-room' : 'leave-room',
+          'color': canDelete ? Colors.red : null,
+        });
+      }
     }
 
     final renderBox = context.findRenderObject() as RenderBox;
@@ -461,8 +540,11 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
       case 'unmute':
         _setChatMute(false, null);
         break;
-      case 'delete-group':
-        _confirmDelete(context);
+      case 'leave-room':
+        _confirmLeaveRoom();
+        break;
+      case 'delete-room':
+        _confirmDeleteRoom();
         break;
       case 'video-call':
         _createGroupCall();

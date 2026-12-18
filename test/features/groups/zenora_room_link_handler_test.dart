@@ -24,6 +24,39 @@ void main() {
       expect(target?.inviteToken, token);
     });
 
+    test('matches invite tokens when the web path and query key casing differs', () {
+      const token = '0123456789abcdef0123456789abcdef0123456789abcdef';
+      final target = ZenoraRoomLinkHandler.parseUri(
+        Uri.parse('https://miladalizadw.ir/Telegram/?JOINCHAT=$token'),
+        webBaseUrl: base,
+      );
+      expect(target?.inviteToken, token);
+    });
+
+    test('keeps malformed room-invite URLs inside Zenora instead of browser fallback', () {
+      final uri = Uri.parse('https://miladalizadw.ir/telegram/?joinchat=invalid');
+      expect(ZenoraRoomLinkHandler.isZenoraRoomLinkCandidate(uri), isTrue);
+      expect(
+        ZenoraRoomLinkHandler.parseUri(uri, webBaseUrl: base),
+        isNull,
+      );
+    });
+
+    test('does not classify ordinary or unrelated host URLs as Zenora room links', () {
+      expect(
+        ZenoraRoomLinkHandler.isZenoraRoomLinkCandidate(
+          Uri.parse('https://miladalizadw.ir/telegram/privacy'),
+        ),
+        isFalse,
+      );
+      expect(
+        ZenoraRoomLinkHandler.isZenoraRoomLinkCandidate(
+          Uri.parse('https://example.com/telegram/?joinchat=invalid'),
+        ),
+        isFalse,
+      );
+    });
+
     test('resolves a numeric public room id from the existing web origin', () {
       final target = ZenoraRoomLinkHandler.parseUri(
         Uri.parse('${base}?room_id=87'),

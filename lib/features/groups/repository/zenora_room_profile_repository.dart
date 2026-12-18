@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:uuid/uuid.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 
 /// Native adapter for the group/channel profile and access contract exposed by
@@ -435,6 +436,32 @@ class ZenoraRoomProfileRepository {
         (payload['error'] ?? 'CHANNEL_GROUP_LINK_UPDATE_FAILED').toString(),
         502,
       );
+    }
+    return payload;
+  }
+
+  /// Leaves the signed-in user's membership through Zenora's room_leave.php.
+  /// A per-request operation ID makes a retried request idempotent on the server.
+  Future<Map<String, dynamic>> leaveRoom({
+    required int roomId,
+  }) async {
+    if (roomId <= 0) {
+      throw const ZenoraApiException('ROOM_ID_REQUIRED', 422);
+    }
+
+    final payload = await _client.postRoomManagementForm(
+      'room_leave.php',
+      <String, dynamic>{
+        'room_id': roomId,
+        'operation_id': const Uuid().v4(),
+      },
+    );
+    final result = _asMap(payload['result']);
+    final operation = (result['operation'] ?? '').toString();
+    if (_asInt(result['room_id']) != roomId ||
+        !const <String>{'leave', 'already_left'}.contains(operation) ||
+        (result['scope'] ?? '').toString() != 'me') {
+      throw const ZenoraApiException('ROOM_LEAVE_RESPONSE_INVALID', 502);
     }
     return payload;
   }

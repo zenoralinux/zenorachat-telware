@@ -7,6 +7,7 @@ void main() {
     String text,
     TextDirection appDirection, {
     bool enableLinks = true,
+    bool plainMatchedTextStyle = false,
   }) {
     return Directionality(
       textDirection: appDirection,
@@ -14,8 +15,9 @@ void main() {
         child: HighlightTextWidget(
           text: text,
           highlights: const <MapEntry<int, int>>[],
-          normalStyle: const TextStyle(fontSize: 16),
+          normalStyle: const TextStyle(fontSize: 16, color: Colors.black),
           enableLinks: enableLinks,
+          plainMatchedTextStyle: plainMatchedTextStyle,
         ),
       ),
     );
@@ -106,6 +108,36 @@ void main() {
         (span) => (span.text ?? '').contains('miladalizadw.ir'),
       );
       expect(link.recognizer, isNull);
+    });
+
+    testWidgets('URL and room username use the normal text style in previews',
+        (tester) async {
+      await tester.pumpWidget(
+        buildSubject(
+          'https://example.com @zenora_news',
+          TextDirection.ltr,
+          enableLinks: false,
+          plainMatchedTextStyle: true,
+        ),
+      );
+
+      final richText = richTexts(tester).single;
+      final spans = <TextSpan>[];
+      (richText.text as TextSpan).visitChildren((span) {
+        if (span is TextSpan) spans.add(span);
+        return true;
+      });
+
+      final url = spans.firstWhere(
+        (span) => (span.text ?? '').contains('https://example.com'),
+      );
+      final username = spans.firstWhere(
+        (span) => (span.text ?? '').contains('@zenora_news'),
+      );
+      for (final span in <TextSpan>[url, username]) {
+        expect(span.style?.color, Colors.black);
+        expect(span.style?.decoration, TextDecoration.none);
+      }
     });
 
     for (final width in <double>[320, 360, 393]) {

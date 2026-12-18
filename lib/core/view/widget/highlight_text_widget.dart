@@ -31,6 +31,7 @@ class HighlightTextWidget extends StatelessWidget {
   final TextOverflow overFlow;
   final int? maxLines;
   final bool enableLinks;
+  final bool plainMatchedTextStyle;
 
   final RegExp _linkRegExp = RegExp(
     r'((https?|ftp)://[^\s/$.?#].[^\s]*)',
@@ -65,6 +66,7 @@ class HighlightTextWidget extends StatelessWidget {
     this.overFlow = TextOverflow.clip,
     this.maxLines,
     this.enableLinks = true,
+    this.plainMatchedTextStyle = false,
   });
 
   Future<void> _launchURL(BuildContext context, String url) async {
@@ -74,6 +76,10 @@ class HighlightTextWidget extends StatelessWidget {
       return;
     }
     if (await ZenoraRoomLinkHandler.handleUri(context, uri)) return;
+    if (ZenoraRoomLinkHandler.isZenoraRoomLinkCandidate(uri)) {
+      showToastMessage('This Zenora group or channel link is invalid or unsupported.');
+      return;
+    }
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else {
@@ -223,7 +229,9 @@ class HighlightTextWidget extends StatelessWidget {
             // API payload remain unchanged.
             spans.add(TextSpan(
               text: '\u2066$segment\u2069',
-              style: linkStyle,
+              style: plainMatchedTextStyle
+                  ? normalStyle.copyWith(decoration: TextDecoration.none)
+                  : linkStyle,
               recognizer: enableLinks
                   ? (TapGestureRecognizer()
                     ..onTap = () => _launchURL(context, segment))
@@ -233,7 +241,9 @@ class HighlightTextWidget extends StatelessWidget {
           case 'room_username':
             spans.add(TextSpan(
               text: segment,
-              style: linkStyle,
+              style: plainMatchedTextStyle
+                  ? normalStyle.copyWith(decoration: TextDecoration.none)
+                  : linkStyle,
               recognizer: enableLinks
                   ? (TapGestureRecognizer()
                     ..onTap = () => _openRoomUsername(context, segment))
@@ -247,7 +257,9 @@ class HighlightTextWidget extends StatelessWidget {
                 onMatch: (match) => match.group(1)!,
                 onNonMatch: (match) => match,
               )}',
-              style: mentionStyle,
+              style: plainMatchedTextStyle
+                  ? normalStyle.copyWith(decoration: TextDecoration.none)
+                  : mentionStyle,
             ));
             break;
         }
