@@ -762,7 +762,7 @@ jobs:
           flutter test test/features/chat/widgets/channel_comments_and_bubble_layout_test.dart
           echo "Native comments UI, authenticated avatars and short-bubble layout verified."
 
-      - name: Verify Telegram-style GIF renderer and saved-only picker
+      - name: Verify GIF picker search and cached looping media
         shell: bash
         run: |
           set -euo pipefail
@@ -774,16 +774,17 @@ jobs:
           grep -Fq 'gifWidth:' lib/features/chat/repository/chat_remote_repository.dart
           grep -Fq 'gifHeight:' lib/features/chat/repository/chat_remote_repository.dart
           grep -Fq 'RenderAbstractViewport.of' lib/features/chat/view/widget/gif_media_preview.dart
+          grep -Fq 'downloadProtectedMedia(' lib/features/chat/view/widget/gif_media_preview.dart
+          grep -Fq 'setLooping(true)' lib/features/chat/view/widget/gif_media_preview.dart
+          grep -Fq 'setVolume(0)' lib/features/chat/view/widget/gif_media_preview.dart
           grep -Fq 'enableTapToPause: true' lib/features/chat/view/widget/gif_message_widget.dart
-          grep -Fq 'Remove from GIFs' lib/features/chat/view/widget/emoji_picker_widget.dart
-          if grep -Fq 'Search Tenor GIFs' lib/features/chat/view/widget/emoji_picker_widget.dart; then
-            echo "The GIF picker must contain only the saved GIF library." >&2
-            exit 1
-          fi
+          grep -Fq 'searchGifs(query: query' lib/features/chat/view/widget/emoji_picker_widget.dart
+          grep -Fq "hintText: 'Search GIFs'" lib/features/chat/view/widget/emoji_picker_widget.dart
+          grep -Fq 'Remove from saved GIFs' lib/features/chat/view/widget/emoji_picker_widget.dart
           flutter test test/features/chat/utils/sticker_models_test.dart
           flutter test test/features/chat/utils/gif_models_test.dart
           flutter test test/features/chat/utils/gif_content_test.dart
-          echo "Saved-only GIF picker, visibility-aware playback and aspect-ratio-aware message rendering verified."
+          echo "Searchable GIF picker, protected cached MP4 playback and source-aspect rendering verified."
 
       - name: Build release APK
         id: apk

@@ -1075,7 +1075,10 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
           color: Palette.secondary,
           child: InkWell(
             onTap: busy ? null : () => _sendGif(gif),
-            onLongPress: !searchResult ? () => _showSavedGifActions(gif) : null,
+            onLongPress: !searchResult &&
+                    _saved.any((item) => item.uploadId == gif.uploadId)
+                ? () => _showSavedGifActions(gif)
+                : null,
             child: Stack(
               children: [
                 AspectRatio(
