@@ -135,11 +135,49 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
   bool _loading = true;
   bool _saving = false;
   String? _error;
+  final ScrollController _stickerGridController = ScrollController();
+  bool _autoSwitchingCollection = false;
+
+  List<String> get _orderedCollections => <String>[
+    'recent',
+    'favorites',
+    ...?_catalog?.installedPacks.map((pack) => 'pack:${pack.slug}'),
+  ];
+
+  void _switchCollection(String key) {
+    if (_collection == key) return;
+    setState(() => _collection = key);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_stickerGridController.hasClients) {
+        _stickerGridController.jumpTo(0);
+      }
+      _autoSwitchingCollection = false;
+    });
+  }
+
+  void _handleStickerGridScroll() {
+    if (_autoSwitchingCollection || !_stickerGridController.hasClients) return;
+    final position = _stickerGridController.position;
+    if (position.extentAfter > 18 || position.maxScrollExtent <= 0) return;
+    final collections = _orderedCollections;
+    final current = collections.indexOf(_collection);
+    if (current < 0 || current >= collections.length - 1) return;
+    _autoSwitchingCollection = true;
+    _switchCollection(collections[current + 1]);
+  }
 
   @override
   void initState() {
     super.initState();
+    _stickerGridController.addListener(_handleStickerGridScroll);
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _stickerGridController.removeListener(_handleStickerGridScroll);
+    _stickerGridController.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -279,7 +317,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
           borderRadius: BorderRadius.circular(13),
           child: InkWell(
             borderRadius: BorderRadius.circular(13),
-            onTap: () => setState(() => _collection = keyName),
+            onTap: () => _switchCollection(keyName),
             child: SizedBox(
               width: 43,
               height: 43,
@@ -392,6 +430,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                             ),
                           )
                         : GridView.builder(
+                            controller: _stickerGridController,
                             padding: const EdgeInsets.fromLTRB(8, 2, 8, 10),
                             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: 4,
