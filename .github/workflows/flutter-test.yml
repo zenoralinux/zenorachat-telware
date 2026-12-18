@@ -17,6 +17,7 @@ on:
       - feat/zenora-room-link-flow-polish-20261218
       - fix/zenora-invite-preview-room-exit-20261218
       - feat/zenora-native-sticker-packs-parity-20261218
+      - feat/zenora-native-gif-picker-sticker-scroll-20261218
       - feat/zenora-chat-branding-hide-stories-20261217
       - fix/zenora-telware-chat-list-preview-notification-contract-20261216
       - fix/zenora-telware-chat-list-media-preview-renderer-20261216
@@ -125,8 +126,10 @@ jobs:
       - name: Run Zenora public and private room-link contract tests
         run: flutter test test/features/groups/zenora_room_link_handler_test.dart
 
-      - name: Run Zenora sticker pack API model regression tests
-        run: flutter test test/features/chat/utils/sticker_models_test.dart
+      - name: Run Zenora sticker and GIF API model regression tests
+        run: |
+          flutter test test/features/chat/utils/sticker_models_test.dart
+          flutter test test/features/chat/utils/gif_models_test.dart
 
       - name: Run reaction model, sync and UI regression tests
         run: |
@@ -217,11 +220,18 @@ jobs:
           test/features/chat/reactions/message_reaction_model_test.dart
           test/features/chat/reactions/zenora_reaction_policy_test.dart
           lib/features/chat/models/sticker_models.dart
+          lib/features/chat/models/gif_models.dart
+          lib/features/chat/repository/gif_repository.dart
+          lib/features/chat/view/widget/gif_media_preview.dart
+          lib/features/chat/view/widget/gif_message_widget.dart
           lib/features/chat/repository/sticker_repository.dart
           lib/features/chat/view/widget/sticker_media_preview.dart
           lib/features/chat/view/widget/sticker_pack_sheet.dart
           lib/features/chat/view/widget/emoji_picker_widget.dart
+          lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          lib/features/chat/classes/message_content.dart
           test/features/chat/utils/sticker_models_test.dart
+          test/features/chat/utils/gif_models_test.dart
           test/features/chat/reactions/reaction_context_menu_layout_test.dart
           test/features/groups/zenora_reaction_settings_sheet_test.dart
           lib/core/services/zenora_api_client.dart

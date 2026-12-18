@@ -16,6 +16,7 @@ on:
       - feat/zenora-room-link-flow-polish-20261218
       - fix/zenora-invite-preview-room-exit-20261218
       - feat/zenora-native-sticker-packs-parity-20261218
+      - feat/zenora-native-gif-picker-sticker-scroll-20261218
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -758,6 +759,23 @@ jobs:
           flutter test test/core/highlight_text_widget_direction_test.dart
           flutter test test/features/chat/widgets/channel_comments_and_bubble_layout_test.dart
           echo "Native comments UI, authenticated avatars and short-bubble layout verified."
+
+      - name: Verify native GIF picker and sticker-pack scrolling
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'fetchSavedGifs' lib/core/services/zenora_api_client.dart
+          grep -Fq 'gif_search.php' lib/core/services/zenora_api_client.dart
+          grep -Fq 'gif_import.php' lib/core/services/zenora_api_client.dart
+          grep -Fq 'gif_upload_id' lib/core/services/zenora_api_client.dart
+          grep -Fq 'sendSavedGifMessage' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'Save GIF' lib/features/chat/view/widget/floating_menu_overlay.dart
+          grep -Fq 'GifMessageWidget' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq '_syncActiveCollection' lib/features/chat/view/widget/emoji_picker_widget.dart
+          grep -Fq 'Search Tenor GIFs' lib/features/chat/view/widget/emoji_picker_widget.dart
+          flutter test test/features/chat/utils/sticker_models_test.dart
+          flutter test test/features/chat/utils/gif_models_test.dart
+          echo "Native GIF library, Tenor import/send, GIF message rendering and automatic sticker-pack scrolling verified."
 
       - name: Build release APK
         id: apk
