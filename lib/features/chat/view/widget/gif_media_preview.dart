@@ -283,7 +283,6 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       if (mounted) {
         setState(() {
           _downloading = false;
-          _downloadProgress = 1;
         });
       }
     }
@@ -510,6 +509,22 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         fit: StackFit.expand,
         children: [
           media,
+          if (_isVideo && !_ready && !_downloading && !_failed && !_paused)
+            Center(
+              child: Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(.48),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.download_rounded,
+                  color: Colors.white,
+                  size: 23,
+                ),
+              ),
+            ),
           if (_downloading)
             Positioned(
               left: 0,

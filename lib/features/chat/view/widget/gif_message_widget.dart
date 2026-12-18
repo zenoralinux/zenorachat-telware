@@ -33,7 +33,8 @@ class GifMessageWidget extends StatelessWidget {
     final sourceRatio = gifWidth > 0 && gifHeight > 0
         ? gifWidth / gifHeight
         : 1.18;
-    final ratio = sourceRatio.clamp(.38, 2.6).toDouble();
+    final ratio =
+        sourceRatio.isFinite && sourceRatio > 0 ? sourceRatio : 1.18;
 
     return LayoutBuilder(
       builder: (context, constraints) {
