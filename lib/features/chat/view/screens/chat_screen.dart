@@ -200,7 +200,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
             } else {
               await controller.loadOldMsgs(chatId: roomId, pageMsgId: '');
               if (!mounted) return;
-              await _restoreSavedScrollPosition(roomId);
+              if (!_isRoomPreview) await _restoreSavedScrollPosition(roomId);
             }
             if (!mounted) return;
             _resetNewestMessageBaseline();
@@ -1046,7 +1046,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   void _scheduleScrollPositionSave() {
-    if (!_didRestoreScrollPosition || !mounted || !_scrollController.hasClients) return;
+    if (_isRoomPreview ||
+        !_didRestoreScrollPosition ||
+        !mounted ||
+        !_scrollController.hasClients) return;
     _scrollPositionSaveTimer?.cancel();
     _scrollPositionSaveTimer = Timer(const Duration(milliseconds: 300), () {
       unawaited(_saveScrollPositionNow());
@@ -1054,7 +1057,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   Future<void> _saveScrollPositionNow() async {
-    if (!_didRestoreScrollPosition || !_scrollController.hasClients) return;
+    if (_isRoomPreview || !_didRestoreScrollPosition || !_scrollController.hasClients) return;
     final roomId = chatModel.id ?? widget.chatId;
     if (roomId.isEmpty) return;
     try {

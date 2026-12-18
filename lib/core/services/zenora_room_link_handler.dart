@@ -297,7 +297,7 @@ class ZenoraRoomLinkHandler {
 
     await showDialog<void>(
       context: context,
-      barrierDismissible: true,
+      barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) {
           final actionLabel = requestSent
