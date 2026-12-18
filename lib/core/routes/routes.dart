@@ -432,6 +432,7 @@ class Routes {
                         chatModel: chat,
                         chatId: chat.id ?? '',
                         initialMessageId: extra['message_id']?.toString(),
+                        isRoomPreview: extra['is_room_preview'] == true,
                         forwardedMessages: forwarded is List
                             ? forwarded.whereType<MessageModel>().toList()
                             : null,

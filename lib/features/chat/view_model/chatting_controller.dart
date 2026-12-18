@@ -65,6 +65,8 @@ class ChattingController {
   bool isProcessingUnreadMsgs = false;
   bool _didFetchZenoraRooms = false;
   bool _isFetchingRooms = false;
+  bool _lastRoomsRefreshSucceeded = false;
+  final Set<String> _publicRoomPreviewIds = <String>{};
   bool _roomsRefreshRequested = false;
   Completer<void>? _queuedRoomsRefreshCompleter;
   Timer? _roomsRefreshTimer;
@@ -215,10 +217,79 @@ class ChattingController {
   Future<void> _persistCurrentZenoraChats() async {
     final userId = _ref.read(userProvider)?.id;
     if (userId == null) return;
-    await _localRepository.setChats(
-      _ref.read(chatsViewModelProvider),
-      userId,
-    );
+    final persistentChats = _ref
+        .read(chatsViewModelProvider)
+        .where((chat) => !_publicRoomPreviewIds.contains(chat.id))
+        .toList(growable: false);
+    await _localRepository.setChats(persistentChats, userId);
+  }
+
+  /// Adds a public non-member room to the live provider only. It is intentionally
+  /// excluded from Hive until Zenora confirms membership.
+  void registerPublicRoomPreview(ChatModel chat) {
+    final roomId = (chat.id ?? '').trim();
+    if (roomId.isEmpty ||
+        !const {ChatType.group, ChatType.channel}.contains(chat.type)) {
+      throw const ZenoraApiException('ROOM_PREVIEW_INVALID', 422);
+    }
+    _publicRoomPreviewIds.add(roomId);
+    final current = List<ChatModel>.from(_ref.read(chatsViewModelProvider));
+    final index = current.indexWhere((item) => item.id == roomId);
+    if (index >= 0) {
+      current[index] = chat;
+    } else {
+      current.insert(0, chat);
+    }
+    _ref.read(chatsViewModelProvider.notifier).setChats(current);
+  }
+
+  /// Removes an ephemeral public preview when its existing ChatScreen closes.
+  /// A room whose membership was confirmed is no longer marked as a preview.
+  void closePublicRoomPreview(String roomId) {
+    final normalized = roomId.trim();
+    if (normalized.isEmpty || !_publicRoomPreviewIds.remove(normalized)) return;
+    final remaining = _ref.read(chatsViewModelProvider)
+        .where((chat) => chat.id != normalized)
+        .toList(growable: false);
+    _ref.read(chatsViewModelProvider.notifier).setChats(remaining);
+  }
+
+  Future<bool> refreshRoomsConfirmed() async {
+    _lastRoomsRefreshSucceeded = false;
+    await getUserChats(forceRefresh: true);
+    return _lastRoomsRefreshSucceeded;
+  }
+
+  /// Completes a public-room join and verifies the membership through a fresh
+  /// rooms snapshot before converting the temporary preview into a real chat.
+  Future<Map<String, dynamic>> joinPublicRoom({required int roomId}) async {
+    if (USE_MOCK_DATA || roomId <= 0) {
+      throw const ZenoraApiException('ROOM_JOIN_UNAVAILABLE', 409);
+    }
+    final result = await ZenoraApiClient.instance.joinRoom(roomId: roomId);
+    if (result['join_request_pending'] == true) return result;
+
+    final profile = await ZenoraApiClient.instance.fetchRoomProfile(roomId: roomId);
+    final memberValue = profile['is_member'];
+    final isMember = memberValue == true || memberValue.toString() == '1';
+    if (!isMember) {
+      throw const ZenoraApiException('ROOM_JOIN_NOT_CONFIRMED', 502);
+    }
+    final refreshed = await refreshRoomsConfirmed();
+    if (!refreshed) {
+      throw const ZenoraApiException('ROOM_JOINED_BUT_LIST_REFRESH_FAILED', 502);
+    }
+    final joinedChat = _ref.read(chatsViewModelProvider.notifier)
+        .getChatById(roomId.toString());
+    if (joinedChat == null) {
+      throw const ZenoraApiException('ROOM_JOINED_BUT_CHAT_NOT_FOUND', 502);
+    }
+    _publicRoomPreviewIds.remove(roomId.toString());
+    final userId = _ref.read(userProvider)?.id;
+    if (userId != null) {
+      await _localRepository.setChats(_ref.read(chatsViewModelProvider), userId);
+    }
+    return result;
   }
 
   /// Retries locally persisted optimistic sends and edits. The send local ID
@@ -517,6 +588,7 @@ class ChattingController {
 
   Future<void> getUserChats({bool forceRefresh = false}) async {
     if (USE_MOCK_DATA) return;
+    _lastRoomsRefreshSucceeded = false;
     if (_isFetchingRooms) {
       if (!forceRefresh) return;
       _roomsRefreshRequested = true;
@@ -608,29 +680,31 @@ class ChattingController {
         for (final latest in _ref.read(chatsViewModelProvider))
           if (latest.id != null) latest.id!: latest,
       };
-      final reconciledChats = updatedChats.map((remoteChat) {
-        final latest = latestById[remoteChat.id];
-        if (latest == null) {
-          return _applyPrivateReadStateToChat(remoteChat, currentUserId);
-        }
-        final rebased = remoteChat.copyWith(
-          messages: _mergeCachedMessages(latest.messages, remoteChat.messages),
-          nextPage: latest.nextPage,
-          draft: remoteChat.draft?.isNotEmpty == true
-              ? remoteChat.draft
-              : latest.draft,
-        );
-        return _applyPrivateReadStateToChat(rebased, currentUserId);
-      }).toList()
+      final reconciledById = <String, ChatModel>{
+        for (final remoteChat in updatedChats)
+          if (remoteChat.id != null) remoteChat.id!: remoteChat,
+      };
+      // Keep public preview sessions alive across room-list refreshes, but only
+      // while the server has not yet returned that room as a real membership.
+      for (final previewId in _publicRoomPreviewIds) {
+        if (reconciledById.containsKey(previewId)) continue;
+        final preview = latestById[previewId] ?? liveById[previewId];
+        if (preview != null) reconciledById[previewId] = preview;
+      }
+      final reconciledChats = reconciledById.values.toList()
         ..sort(_compareChats);
       // Apply the re-based live state synchronously before any further await.
       // A history page that finishes during Hive persistence must not be
       // overwritten by this older room-list snapshot.
       _ref.read(chatsViewModelProvider.notifier).setChats(reconciledChats);
       _ref.read(chatsViewModelProvider.notifier).setOtherUsers(mergedUsers);
-      await _localRepository.setChats(reconciledChats, userId);
+      final persistentChats = reconciledChats
+          .where((chat) => !_publicRoomPreviewIds.contains(chat.id))
+          .toList(growable: false);
+      await _localRepository.setChats(persistentChats, userId);
       if (generation != _roomsGeneration) return;
       _didFetchZenoraRooms = true;
+      _lastRoomsRefreshSucceeded = true;
       unawaited(_syncPendingZenoraOperations());
     } catch (error, stackTrace) {
       debugPrint('Zenora chat-list refresh failed: $error');
@@ -722,6 +796,8 @@ class ChattingController {
     _roomsRefreshTimer?.cancel();
     _roomsRefreshTimer = null;
     _didFetchZenoraRooms = false;
+    _lastRoomsRefreshSucceeded = false;
+    _publicRoomPreviewIds.clear();
     _lastSyncedMessageIds.clear();
     _historyFetchInProgress.clear();
     _eventHandler.clear();
@@ -1003,7 +1079,9 @@ class ChattingController {
       // never treated as proof that a DM message was actually seen.
 
       await _localRepository.setChats(
-        _ref.read(chatsViewModelProvider),
+        _ref.read(chatsViewModelProvider)
+            .where((chat) => !_publicRoomPreviewIds.contains(chat.id))
+            .toList(growable: false),
         _ref.read(userProvider)!.id!,
       );
       if (afterMessageId != null && syncAfterSeconds != null) {

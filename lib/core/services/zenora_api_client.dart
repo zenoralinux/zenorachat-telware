@@ -2245,6 +2245,123 @@ class ZenoraApiClient {
     }
   }
 
+  /// Resolves an invitation token with the same authenticated PHP session used by Web.
+  /// The server deliberately returns only the room details needed by an invite landing.
+  Future<Map<String, dynamic>> resolveRoomInvite({
+    required String token,
+  }) async {
+    final normalized = token.trim();
+    if (!RegExp(r'^[a-f0-9]{48}$', caseSensitive: false).hasMatch(normalized)) {
+      throw const ZenoraApiException('INVITE_TOKEN_INVALID', 422);
+    }
+    try {
+      final response = await dio.get(
+        'room_invite_resolve.php',
+        queryParameters: <String, dynamic>{'token': normalized},
+        options: Options(headers: const {'Cache-Control': 'no-cache'}),
+      );
+      final payload = _asStringMap(response.data);
+      final room = _asStringMap(payload['room']);
+      if (payload['ok'] != true ||
+          room.isEmpty ||
+          _positiveInt(room['id']) <= 0 ||
+          !const <String>{'group', 'channel'}.contains(
+            (room['type'] ?? '').toString().toLowerCase(),
+          )) {
+        throw ZenoraApiException(
+          (payload['error'] ?? 'ROOM_INVITE_RESOLVE_FAILED').toString(),
+          response.statusCode ?? 502,
+        );
+      }
+      return room;
+    } on DioException catch (error) {
+      final payload = _asStringMap(error.response?.data);
+      throw ZenoraApiException(
+        (payload['error'] ?? 'ROOM_INVITE_RESOLVE_FAILED').toString(),
+        error.response?.statusCode ?? 502,
+      );
+    }
+  }
+
+  /// Finds one public group/channel by its public username. Exact matching is
+  /// required; a partial search result must never open a different room.
+  Future<Map<String, dynamic>> searchPublicRoomByUsername({
+    required String username,
+  }) async {
+    final normalized = username.trim().replaceFirst(RegExp(r'^@'), '').toLowerCase();
+    if (!RegExp(r'^[a-z][a-z0-9_]{3,31}$').hasMatch(normalized) ||
+        normalized.endsWith('_')) {
+      throw const ZenoraApiException('ROOM_USERNAME_INVALID', 422);
+    }
+    try {
+      final response = await dio.get(
+        'search.php',
+        queryParameters: <String, dynamic>{
+          'q': normalized,
+          'scope': 'rooms',
+          'limit': 30,
+        },
+        options: Options(headers: const {'Cache-Control': 'no-cache'}),
+      );
+      final payload = _asStringMap(response.data);
+      final results = _asStringMap(payload['results']);
+      final rawRooms = results['rooms'];
+      if (payload['ok'] != true || rawRooms is! List) {
+        throw ZenoraApiException(
+          (payload['error'] ?? 'ROOM_SEARCH_FAILED').toString(),
+          response.statusCode ?? 502,
+        );
+      }
+      for (final raw in rawRooms) {
+        final room = _asStringMap(raw);
+        final returnedUsername = (room['room_chat_id'] ?? '')
+            .toString().trim().replaceFirst(RegExp(r'^@'), '').toLowerCase();
+        if (returnedUsername == normalized &&
+            _positiveInt(room['id']) > 0 &&
+            const <String>{'group', 'channel'}.contains(
+              (room['type'] ?? '').toString().toLowerCase(),
+            )) {
+          return room;
+        }
+      }
+      throw const ZenoraApiException('ROOM_NOT_FOUND', 404);
+    } on DioException catch (error) {
+      final payload = _asStringMap(error.response?.data);
+      throw ZenoraApiException(
+        (payload['error'] ?? 'ROOM_SEARCH_FAILED').toString(),
+        error.response?.statusCode ?? 502,
+      );
+    }
+  }
+
+  /// Joins a public room or uses a private invite token. The API remains the
+  /// authority for bans, token limits, approval requests and duplicate joins.
+  Future<Map<String, dynamic>> joinRoom({
+    required int roomId,
+    String inviteToken = '',
+  }) async {
+    if (roomId <= 0) {
+      throw const ZenoraApiException('ROOM_ID_REQUIRED', 422);
+    }
+    final token = inviteToken.trim();
+    if (token.isNotEmpty &&
+        !RegExp(r'^[a-f0-9]{48}$', caseSensitive: false).hasMatch(token)) {
+      throw const ZenoraApiException('INVITE_TOKEN_INVALID', 422);
+    }
+    return postRoomManagementForm(
+      'room_join.php',
+      <String, dynamic>{
+        'room_id': roomId,
+        if (token.isNotEmpty) 'invite_token': token,
+      },
+    );
+  }
+
+  static int _positiveInt(dynamic value) {
+    final parsed = int.tryParse((value ?? '').toString()) ?? 0;
+    return parsed > 0 ? parsed : 0;
+  }
+
   /// Loads the server-authoritative management profile for a group or channel.
   /// The response is deliberately fetched on demand so stale room-list snapshots
   /// never grant or deny management access.

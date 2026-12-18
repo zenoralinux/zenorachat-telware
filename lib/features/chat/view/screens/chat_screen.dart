@@ -60,6 +60,7 @@ class ChatScreen extends ConsumerStatefulWidget {
   final ChatModel? chatModel;
   final List<MessageModel>? forwardedMessages;
   final String? initialMessageId;
+  final bool isRoomPreview;
 
   const ChatScreen({
     super.key,
@@ -67,6 +68,7 @@ class ChatScreen extends ConsumerStatefulWidget {
     this.chatModel,
     this.forwardedMessages,
     this.initialMessageId,
+    this.isRoomPreview = false,
   });
 
   @override
@@ -142,6 +144,9 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   bool _isMuted = false;
   bool isLoading = true;
   bool isTextEmpty = true;
+  bool _isRoomPreview = false;
+  bool _joiningPreviewRoom = false;
+  bool _previewJoinRequestSent = false;
   bool showMuteOptions = false;
   // ignore: prefer_final_fields
   int _currentMatch = 1;
@@ -156,6 +161,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   @override
   void initState() {
     super.initState();
+    _isRoomPreview = widget.isRoomPreview;
     _messageController.text = widget.chatModel?.draft ?? "";
     _messageController.addListener(_onComposerChanged);
     _scrollController.addListener(_scheduleAutoHistoryLoadCheck);
@@ -172,7 +178,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       if (roomId.isNotEmpty) {
         final controller = ref.read(chattingControllerProvider);
         final currentChat = _currentChatModel();
-        _ensureReactionPolicyForChat(currentChat);
+        if (!_isRoomPreview) _ensureReactionPolicyForChat(currentChat);
         // Initial history loading happens in the existing conversation view.
         final targetMessageId = widget.initialMessageId?.trim();
         if (targetMessageId != null && targetMessageId.isNotEmpty) {
@@ -198,18 +204,22 @@ class _ChatScreen extends ConsumerState<ChatScreen>
             }
             if (!mounted) return;
             _resetNewestMessageBaseline();
-            _startChatMessagePolling(roomId);
-            _startGroupReadStatePolling(roomId);
-            _startTypingStatusPolling(roomId);
-            _startChatNotificationStatusPolling(roomId);
-            _scheduleVisibleReadReceiptSync();
+            if (!_isRoomPreview) {
+              _startChatMessagePolling(roomId);
+              _startGroupReadStatePolling(roomId);
+              _startTypingStatusPolling(roomId);
+              _startChatNotificationStatusPolling(roomId);
+              _scheduleVisibleReadReceiptSync();
+            }
           } finally {
             _autoHistoryLoadInProgress = false;
             if (mounted) _scheduleAutoHistoryLoadCheck();
           }
         }());
-        unawaited(_refreshPinnedMessages(roomId));
-        _startPinnedMessagesPolling(roomId);
+        if (!_isRoomPreview) {
+          unawaited(_refreshPinnedMessages(roomId));
+          _startPinnedMessagesPolling(roomId);
+        }
       }
     });
     _chosenAnimation = utils.getRandomLottieAnimation();
@@ -471,6 +481,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
   void _startChatMessagePolling(String roomId) {
     _messageSyncTimer?.cancel();
+    if (_isRoomPreview) return;
     _messageSyncTimer = Timer.periodic(const Duration(seconds: 3), (_) {
       if (!mounted) return;
       unawaited(() async {
@@ -485,6 +496,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
   void _startChatNotificationStatusPolling(String roomId) {
     _notificationStatusTimer?.cancel();
+    if (_isRoomPreview) return;
     _notificationStatusGeneration++;
     _unreadMentionNotifications.clear();
     _unreadReactionNotifications.clear();
@@ -581,6 +593,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
   void _startGroupReadStatePolling(String roomId) {
     _groupReadStateTimer?.cancel();
+    if (_isRoomPreview) return;
     final chat = _currentChatModel();
     if (chat == null || chat.type != ChatType.group || roomId.isEmpty) return;
     unawaited(_syncCurrentGroupReadStates(roomId));
@@ -629,7 +642,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   Future<void> _refreshPinnedMessages(String roomId) async {
-    if (roomId.isEmpty || !mounted) return;
+    if (_isRoomPreview || roomId.isEmpty || !mounted) return;
     final items = await ref.read(chattingControllerProvider).loadPinnedMessages(roomId);
     if (!mounted ||
         const DeepCollectionEquality().equals(pinnedMessages, items)) {
@@ -651,6 +664,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   /// Retrying from build prevents the reaction policy from remaining disabled
   /// for the entire screen lifetime.
   void _ensureReactionPolicyForChat(ChatModel? chat) {
+    if (_isRoomPreview) return;
     final roomId = chat?.id ?? '';
     if (chat == null ||
         roomId.isEmpty ||
@@ -783,6 +797,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     MessageModel message,
     String emoji,
   ) async {
+    if (_isRoomPreview) return;
     final roomId = _currentChatModel()?.id ?? widget.chatId;
     final messageId = int.tryParse(message.id ?? '') ?? 0;
     // A user must still be able to remove their own reaction if the room's
@@ -841,6 +856,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   bool _supportsTyping(ChatModel? chat) =>
+      !_isRoomPreview &&
       chat != null &&
       (chat.type == ChatType.private || chat.type == ChatType.group);
 
@@ -930,7 +946,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   void _scheduleVisibleReadReceiptSync() {
-    if (!mounted || _historyReadDebounceTimer != null) return;
+    if (_isRoomPreview || !mounted || _historyReadDebounceTimer != null) return;
     _historyReadDebounceTimer = Timer(const Duration(milliseconds: 350), () {
       _historyReadDebounceTimer = null;
       unawaited(_syncVisibleReadRange());
@@ -967,7 +983,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   Future<void> _syncCurrentGroupReadStates(String roomId) async {
-    if (!mounted) return;
+    if (_isRoomPreview || !mounted) return;
     final chat = _currentChatModel();
     if (chat == null || chat.type != ChatType.group) return;
     final visibleIds = _currentVisibleMessageIds(chat);
@@ -979,6 +995,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   Future<void> _syncVisibleReadRange() async {
+    if (_isRoomPreview) return;
     final chat = _currentChatModel();
     if (!mounted ||
         chat == null ||
@@ -1279,6 +1296,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
+    if (_isRoomPreview) {
+      if (state == AppLifecycleState.resumed) _scheduleAutoHistoryLoadCheck();
+      return;
+    }
     final roomId = widget.chatModel?.id ?? widget.chatId;
     if (roomId.isEmpty) return;
     if (state == AppLifecycleState.resumed) {
@@ -1334,7 +1355,12 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     _historyReadDebounceTimer?.cancel();
     _scrollPositionSaveTimer?.cancel();
     _historyRetryTimer?.cancel();
-    unawaited(_saveScrollPositionNow());
+    if (_isRoomPreview) {
+      ref.read(chattingControllerProvider)
+          .closePublicRoomPreview(widget.chatModel?.id ?? widget.chatId);
+    } else {
+      unawaited(_saveScrollPositionNow());
+    }
     _typingStatusTimer?.cancel();
     _typingStopTimer?.cancel();
     _typingHeartbeatTimer?.cancel();
@@ -1349,7 +1375,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   void _updateDraft(bool saveLocal) {
-    if (!mounted) return;
+    if (_isRoomPreview || !mounted) return;
     final currentDraft = _messageController.text;
     ref
         .read(chattingControllerProvider)
@@ -1441,6 +1467,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     int? durationSeconds,
     String? thumbnailPath,
   }) async {
+    if (_isRoomPreview) return;
     // Still photos use Zenora's authenticated chunk API and idempotent photo message path.
     // Animated GIFs are classified separately by the existing media picker and do not enter here.
     if (contentType.trim().toLowerCase() == 'image') {
@@ -1623,6 +1650,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     required List<int> durationsSeconds,
     required WidgetRef ref,
   }) async {
+    if (_isRoomPreview) return;
     final sent = await ref.read(chattingControllerProvider).sendPhotoAlbum(
       chatId: chatModel.id ?? '',
       filePaths: filePaths,
@@ -1743,6 +1771,81 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     });
   }
 
+  Widget _buildPublicJoinBar() {
+    final roomId = int.tryParse(chatModel.id ?? widget.chatId) ?? 0;
+    final label = _previewJoinRequestSent
+        ? 'Request sent'
+        : chatModel.type == ChatType.channel
+            ? 'Join Channel'
+            : 'Join Group';
+    return Container(
+      color: Palette.trinary,
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 10),
+      child: SizedBox(
+        width: double.infinity,
+        height: 46,
+        child: FilledButton.icon(
+          onPressed: _joiningPreviewRoom || _previewJoinRequestSent || roomId <= 0
+              ? null
+              : _joinPreviewRoom,
+          icon: _joiningPreviewRoom
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Icon(_previewJoinRequestSent ? Icons.check : Icons.person_add_alt_1),
+          label: Text(_joiningPreviewRoom ? 'Please wait…' : label),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _joinPreviewRoom() async {
+    if (!_isRoomPreview || _joiningPreviewRoom) return;
+    final roomId = int.tryParse(chatModel.id ?? widget.chatId) ?? 0;
+    if (roomId <= 0) return;
+    setState(() => _joiningPreviewRoom = true);
+    try {
+      final result = await ref.read(chattingControllerProvider)
+          .joinPublicRoom(roomId: roomId);
+      if (result['join_request_pending'] == true) {
+        if (mounted) {
+          setState(() {
+            _previewJoinRequestSent = true;
+            _joiningPreviewRoom = false;
+          });
+        }
+        return;
+      }
+      if (!mounted) return;
+      setState(() {
+        _isRoomPreview = false;
+        _joiningPreviewRoom = false;
+      });
+      _ensureReactionPolicyForChat(_currentChatModel());
+      _startChatMessagePolling(roomId.toString());
+      _startGroupReadStatePolling(roomId.toString());
+      _startTypingStatusPolling(roomId.toString());
+      _startChatNotificationStatusPolling(roomId.toString());
+      unawaited(_refreshPinnedMessages(roomId.toString()));
+      _startPinnedMessagesPolling(roomId.toString());
+      _scheduleVisibleReadReceiptSync();
+      showToastMessage('You joined the conversation');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _joiningPreviewRoom = false);
+      final raw = error is ZenoraApiException ? error.message : error.toString();
+      final message = switch (raw) {
+        'BANNED_FROM_ROOM' => 'You cannot join this conversation.',
+        'ROOM_BLOCKED' => 'This conversation is currently unavailable.',
+        'ROOM_JOINED_BUT_LIST_REFRESH_FAILED' => 'Membership was sent to Zenora, but the chat list could not be refreshed. Tap Join again to retry.',
+        _ => 'Could not join this conversation. Please try again.',
+      };
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final requestedChatId = widget.chatModel?.id ?? widget.chatId;
@@ -1763,7 +1866,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     // Prefer the latest provider instance so polling and history updates
     // are reflected in the already-open conversation.
     chatModel = chat ?? widget.chatModel!;
-    _ensureReactionPolicyForChat(chatModel);
+    if (!_isRoomPreview) _ensureReactionPolicyForChat(chatModel);
     final type = chatModel.type;
     final String title = chatModel.title;
     final membersNumber = chatModel.memberCount > 0
@@ -1797,7 +1900,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       canPop: !_messageSelection.isActive && !isShowAsList && !isSearching,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) {
-          _updateDraft(true);
+          if (!_isRoomPreview) _updateDraft(true);
           return;
         }
         if (_messageSelection.isActive) {
@@ -1838,7 +1941,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                   title: !isSearching
                       ? GestureDetector(
                           onTap: () {
-                            if (chatModel.isSavedMessages) return;
+                            if (chatModel.isSavedMessages || _isRoomPreview) return;
                             if (chatModel.type == ChatType.private) {
                               final otherUserId = chatModel.userIds.firstWhere(
                                 (element) =>
@@ -1893,7 +1996,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                           },
                         ),
                   actions: [
-                    if (!isSearching)
+                    if (!isSearching && !_isRoomPreview)
                       IconButton(
                         icon: const Icon(Icons.more_vert),
                         onPressed: _showMoreSettings,
@@ -2011,8 +2114,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                       highlightedReactionEmoji: _highlightedReactionEmoji,
                                       chat: chat,
                                       reactionPolicy: _reactionPolicy,
-                                      onReact: _onMessageReaction,
-                                      onReactionDetails: _openReactionDetails,
+                                      onReact: _isRoomPreview ? null : _onMessageReaction,
+                                      onReactionDetails: _isRoomPreview ? null : _openReactionDetails,
                                     ),
                         ),
                         if (replyMessage != null)
@@ -2038,7 +2141,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                               });
                             },
                           ),
-                        if (!_messageSelection.isActive && !isSearching)
+                        if (_isRoomPreview &&
+                            !_messageSelection.isActive &&
+                            !isSearching)
+                          _buildPublicJoinBar()
+                        else if (!_messageSelection.isActive && !isSearching)
                           BottomInputBarWidget(
                             isEditing: editMessage != null,
                             controller: _messageController,
@@ -2713,6 +2820,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   Future<void> _onPin(MessageModel message) async {
+    if (_isRoomPreview) return;
     final messageId = message.id ?? '';
     final roomId = chatModel.id ?? widget.chatId;
     if (messageId.isEmpty || roomId.isEmpty) {
@@ -2790,10 +2898,12 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   void _onLongPress(MessageModel message) {
+    if (_isRoomPreview) return;
     _toggleMessageSelection(message);
   }
 
   void _onReply(MessageModel message) {
+    if (_isRoomPreview) return;
     setState(() {
       debugPrint('reply');
       replyMessage = message;
@@ -2802,6 +2912,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   void _onEdit(MessageModel message) {
+    if (_isRoomPreview) return;
     setState(() {
       debugPrint('edit');
       editMessage = message;

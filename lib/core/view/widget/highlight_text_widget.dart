@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils/message_text_direction.dart';
 import 'package:telware_cross_platform/core/utils.dart';
+import 'package:telware_cross_platform/core/services/zenora_room_link_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 bool isHighlight(
@@ -40,6 +41,11 @@ class HighlightTextWidget extends StatelessWidget {
     caseSensitive: false,
   );
 
+  final RegExp _roomUsernameRegExp = RegExp(
+    r'(?<![\w./])@[a-z][a-z0-9_]{3,31}\b',
+    caseSensitive: false,
+  );
+
   HighlightTextWidget({
     super.key,
     required this.text,
@@ -59,13 +65,18 @@ class HighlightTextWidget extends StatelessWidget {
     this.maxLines,
   });
 
-  Future<void> _launchURL(String url) async {
+  Future<void> _launchURL(BuildContext context, String url) async {
     final Uri uri = Uri.parse(url);
+    if (await ZenoraRoomLinkHandler.handleUri(context, uri)) return;
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else {
       showToastMessage('Could not launch $url');
     }
+  }
+
+  Future<void> _openRoomUsername(BuildContext context, String username) async {
+    await ZenoraRoomLinkHandler.openPublicUsername(context, username);
   }
 
   @override
@@ -82,6 +93,11 @@ class HighlightTextWidget extends StatelessWidget {
         .map((match) => MapEntry(match.start, match.end - match.start))
         .toList();
     final List<MapEntry<int, int>> mentionRanges = mantionMatches
+        .map((match) => MapEntry(match.start, match.end - match.start))
+        .toList();
+    final List<RegExpMatch> roomUsernameMatches =
+        _roomUsernameRegExp.allMatches(text).toList();
+    final List<MapEntry<int, int>> roomUsernameRanges = roomUsernameMatches
         .map((match) => MapEntry(match.start, match.end - match.start))
         .toList();
 
@@ -136,6 +152,22 @@ class HighlightTextWidget extends StatelessWidget {
         highlightRanges[i] = MapEntry(i, 'link');
         continue;
       }
+
+      lowerBoundIndex = lowerBound<MapEntry<int, int>>(
+        roomUsernameRanges,
+        MapEntry(i, 0),
+        compare: (a, b) => a.key.compareTo(b.key),
+      );
+      if (lowerBoundIndex != 0) {
+        lowerBoundIndex = (lowerBoundIndex < roomUsernameRanges.length &&
+                roomUsernameRanges[lowerBoundIndex].key == i)
+            ? lowerBoundIndex
+            : lowerBoundIndex - 1;
+      }
+      if (isHighlight(i, lowerBoundIndex, roomUsernameRanges)) {
+        highlightRanges[i] = MapEntry(i, 'room_username');
+        continue;
+      }
     }
 
     final List<MapEntry<String, MapEntry<int, int>>> groupedHighlights = [];
@@ -186,7 +218,16 @@ class HighlightTextWidget extends StatelessWidget {
             spans.add(TextSpan(
               text: '\u2066$segment\u2069',
               style: linkStyle,
-              recognizer: TapGestureRecognizer()..onTap = () => _launchURL(segment),
+              recognizer: TapGestureRecognizer()
+                ..onTap = () => _launchURL(context, segment),
+            ));
+            break;
+          case 'room_username':
+            spans.add(TextSpan(
+              text: segment,
+              style: linkStyle,
+              recognizer: TapGestureRecognizer()
+                ..onTap = () => _openRoomUsername(context, segment),
             ));
             break;
           case 'mention':
