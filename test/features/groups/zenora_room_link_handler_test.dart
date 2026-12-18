@@ -17,7 +17,7 @@ void main() {
     test('removes sentence punctuation after an invite URL', () {
       const token = '0123456789abcdef0123456789abcdef0123456789abcdef';
       final uri = ZenoraRoomLinkHandler.uriFromTappedLink(
-        '\${base}?joinchat=$token.',
+        '${base}?joinchat=$token.',
       );
       expect(uri, isNotNull);
       final target = ZenoraRoomLinkHandler.parseUri(uri!, webBaseUrl: base);
