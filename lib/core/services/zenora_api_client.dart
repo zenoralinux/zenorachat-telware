@@ -770,6 +770,8 @@ class ZenoraApiClient {
     required int roomId,
     required String stickerName,
     int replyToId = 0,
+    int channelThreadChannelRoomId = 0,
+    int channelThreadChannelMessageId = 0,
   }) async {
     final token = stickerName.trim().replaceAll('\\', '/');
     final extension = token.toLowerCase();
@@ -794,6 +796,8 @@ class ZenoraApiClient {
         'body': '',
         'sticker': token,
         'reply_to_id': replyToId,
+        if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
+        if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
       }),
       options: _zenoraCsrfFormOptions(csrf),
     );

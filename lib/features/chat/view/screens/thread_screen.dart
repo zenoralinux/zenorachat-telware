@@ -592,6 +592,53 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
   }
 
   //TODO: Implement the sendMsg method with another types of messages
+
+  Future<bool> _sendStickerMessage(String stickerName) async {
+    if (editMessage != null) return false;
+    final token = stickerName.trim();
+    if (token.isEmpty) return false;
+
+    if (_discussionRoomId > 0) {
+      if (!_canComment || _discussionRootMessageId <= 0) {
+        showToastMessage('You can’t comment in this discussion.');
+        return false;
+      }
+      if (_isDiscussionGuest) {
+        showToastMessage('Join the discussion group to send stickers.');
+        return false;
+      }
+      try {
+        final channelRoomId = int.tryParse(widget.chatId) ??
+            int.tryParse(widget.chatModel?.id ?? '') ?? 0;
+        final channelMessageId = int.tryParse(widget.announcement.id ?? '') ?? 0;
+        await ZenoraApiClient.instance.sendStickerMessage(
+          roomId: _discussionRoomId,
+          stickerName: token,
+          replyToId: _discussionRootMessageId,
+          channelThreadChannelRoomId: channelRoomId,
+          channelThreadChannelMessageId: channelMessageId,
+        );
+        await _pollNewThreadMessages();
+        return true;
+      } catch (error) {
+        if (mounted) showToastMessage('Couldn’t send sticker comment. Please try again.');
+        return false;
+      }
+    }
+
+    if (!_canComment) return false;
+    final sent = await ref.read(chattingControllerProvider).sendStickerMessage(
+      chatId: chatModel.id ?? widget.chatId,
+      stickerName: token,
+      replyToMessageId: widget.announcement.id,
+    );
+    if (!sent) {
+      showToastMessage('Failed to send sticker in this thread');
+      return false;
+    }
+    return true;
+  }
+
   void _sendMessage({
     required WidgetRef ref,
     required String contentType,
@@ -1255,6 +1302,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                             audioRecorderService: _audioRecorderService,
                             chatID: chatID,
                             sendMessage: _sendMessage,
+                            onSendSticker: _sendStickerMessage,
                             sendAlbum: _sendPhotoAlbum,
                             unreferenceMessages: _unreferenceMessages,
                             editMessage: _editMessage,
