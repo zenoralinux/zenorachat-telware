@@ -24,6 +24,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/document_messag
 import 'package:telware_cross_platform/features/chat/view/widget/image_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_photo_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_video_message_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_gif_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/parent_message.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sender_name_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_message_widget.dart';
@@ -1258,8 +1259,7 @@ class MessageTileWidget extends ConsumerWidget {
           },
         );
       case MessageContentType.GIF:
-        return ImageMessageWidget(
-          onDownloadTap: onDownloadTap,
+        return ZenoraGifMessageWidget(
           filePath: messageModel.content?.toJson()["filePath"],
           fileName: messageModel.content?.toJson()["gifName"],
           url: messageModel.content?.toJson()["gifUrl"],
