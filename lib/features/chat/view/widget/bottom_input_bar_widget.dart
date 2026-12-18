@@ -476,6 +476,17 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
   void sendGifsStickers(String mediaPath, String mediaType) async {
     if (widget.notAllowedToSend) return;
+    // Saved GIF tiles pass the server upload ID, not a local asset path.
+    // The chat screen routes this marker to message_send.php using gif_upload_id.
+    if (mediaType == 'GIF_SAVED') {
+      widget.sendMessage(
+        filePath: mediaPath,
+        fileName: 'saved-gif',
+        contentType: 'GIF_SAVED',
+        ref: ref,
+      );
+      return;
+    }
     try {
       // Get the app's documents directory
       final directory = await getTemporaryDirectory();
