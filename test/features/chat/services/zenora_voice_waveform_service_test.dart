@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_waveform_service.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('zenora_voice/waveform');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
