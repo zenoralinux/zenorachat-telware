@@ -59,6 +59,49 @@ class VideoNoteTrimService {
     }
   }
 
+  static Future<String> mergeSegments({
+    required List<String> inputPaths,
+    required String outputPath,
+  }) async {
+    final sources = inputPaths
+        .map((path) => path.trim())
+        .where((path) => path.isNotEmpty)
+        .toList(growable: false);
+    if (sources.length < 2 || outputPath.trim().isEmpty) {
+      throw ArgumentError('At least two video segments and an output path are required.');
+    }
+    for (final path in sources) {
+      final file = File(path);
+      if (!await file.exists() || await file.length() <= 0) {
+        throw StateError('A recorded Video Note segment is missing or empty.');
+      }
+    }
+    final output = File(outputPath);
+    await output.parent.create(recursive: true);
+    if (await output.exists()) await output.delete();
+    try {
+      final savedPath = await _channel.invokeMethod<String>(
+        'mergeVideos',
+        <String, dynamic>{
+          'inputPaths': sources,
+          'outputPath': output.path,
+        },
+      );
+      final merged = File((savedPath ?? output.path).trim());
+      if (!await merged.exists() || await merged.length() <= 0) {
+        throw StateError('The merged Video Note file is empty.');
+      }
+      return merged.path;
+    } catch (_) {
+      if (await output.exists()) {
+        try {
+          await output.delete();
+        } catch (_) {}
+      }
+      rethrow;
+    }
+  }
+
   static Future<List<String>> extractFrames({
     required String filePath,
     required int durationMilliseconds,
