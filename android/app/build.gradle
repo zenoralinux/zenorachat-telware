@@ -5,6 +5,11 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+dependencies {
+    implementation "androidx.media3:media3-common:1.6.1"
+    implementation "androidx.media3:media3-transformer:1.6.1"
+}
+
 android {
     namespace = "com.example.telware_cross_platform"
     compileSdk = 35
