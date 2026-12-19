@@ -63,7 +63,7 @@ class _SlideToCancelWidgetState extends State<SlideToCancelWidget>
       padding: const EdgeInsets.only(left: 0.0),
       child: SizedBox(
         height: 55,
-        width: 300,
+        width: widget.width,
         child: Opacity(
           opacity: opacity, // Apply dynamic opacity
           child: Center(
