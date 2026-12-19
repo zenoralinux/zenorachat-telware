@@ -132,7 +132,19 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
     final mime = _text(item['mime'] ?? item['mime_type']).toLowerCase();
     final name = _text(item['fileName'] ?? item['original_name']).toLowerCase();
     return explicit == 'gif' || item['is_gif'] == true || mime == 'image/gif' ||
-        RegExp(r'\.gif(?:[?#].*)?
+        name.endsWith('.gif');
+  }
+
+  bool _isVideo(Map<String, dynamic> item) {
+    final explicit = _text(item['mediaKind'] ?? item['media_kind']).toLowerCase();
+    final mime = _text(item['mime'] ?? item['mime_type']).toLowerCase();
+    final name = _text(item['fileName'] ?? item['original_name']).toLowerCase();
+    return explicit == 'video' || mime.startsWith('video/') ||
+        name.endsWith('.mp4') || name.endsWith('.m4v') ||
+        name.endsWith('.webm') || name.endsWith('.mov') ||
+        name.endsWith('.ogv') || name.endsWith('.mkv');
+  }
+
   String _thumbnailUrl(Map<String, dynamic> item) => _text(
         item['thumbnailUrl'] ??
             item['thumbnail_url'] ??
@@ -153,10 +165,12 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
       int.tryParse(_text(item['message_id'] ?? item['messageId'])) ?? widget.messageId;
 
   String _cacheKey(Map<String, dynamic> item) {
+    final uploadId = _uploadId(item);
+    if (_isGif(item) && uploadId > 0) return 'gif-$uploadId';
     final id = _messageId(item);
     final stableMessageKey = id > 0 ? id.toString() : widget.messageKey;
     final kind = _isGif(item) ? 'gif' : (_isVideo(item) ? 'video' : 'photo');
-    return '${kind}_${stableMessageKey}_${_uploadId(item)}';
+    return '${kind}_${stableMessageKey}_$uploadId';
   }
 
   String get _currentCaption =>
