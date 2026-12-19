@@ -88,6 +88,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
     _controller = null;
     _loadedFilePath = null;
     previous?.removeListener(_handlePlayerChanged);
+    VideoNotePlaybackCoordinator.release(previous);
     await previous?.dispose();
 
     final normalizedPath = (filePath ?? '').trim();
