@@ -22,6 +22,7 @@ import 'package:telware_cross_platform/features/chat/services/zenora_voice_wavef
 import 'package:telware_cross_platform/features/chat/services/video_note_recording_service.dart';
 import 'package:telware_cross_platform/features/chat/services/video_note_trim_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_trim_editor.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/video_note_mode_toggle.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/voice_trim_editor.dart';
 import 'package:telware_cross_platform/features/chat/models/gif_models.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/emoji_picker_widget.dart';
@@ -1109,37 +1110,13 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                   ),
                 ],
                 if (!widget.audioRecorderService.isRecordingCompleted) ...[
-                  GestureDetector(
-                    onTap: _toggleVideoNoteMode,
+                  VideoNoteModeToggle(
+                    isVideoNoteMode: _isVideoNoteMode,
+                    isStarting: _isStartingVideoNote,
+                    onToggleMode: _toggleVideoNoteMode,
                     onLongPress: _onComposerLongPress,
                     onLongPressUp: _onLongPressUp,
                     onLongPressMoveUpdate: _onLongPressMoveUpdate,
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 160),
-                      child: _isStartingVideoNote
-                          ? const SizedBox(
-                              key: ValueKey<String>('video-note-starting'),
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Palette.accent,
-                              ),
-                            )
-                          : _isVideoNoteMode
-                              ? const Icon(
-                                  Icons.videocam_rounded,
-                                  key: ValueKey<String>('video-note-mode'),
-                                  size: 29,
-                                  color: Palette.accent,
-                                )
-                              : const LottieViewer(
-                              path: "assets/json/voice_to_video.json",
-                              width: 29,
-                              height: 29,
-                              isIcon: true,
-                            ),
-                    ),
                   ),
                 ],
               ],
