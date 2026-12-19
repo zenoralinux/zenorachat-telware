@@ -1,0 +1,114 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/video_note_trim_editor.dart';
+
+void main() {
+  testWidgets('uses the compact Voice Trim capsule with video filmstrip handles',
+      (WidgetTester tester) async {
+    var previewed = false;
+    var discarded = false;
+    var sent = false;
+    var changedStart = 1000;
+    var changedEnd = 9000;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 360,
+            child: VideoNoteTrimBar(
+              durationMilliseconds: 10000,
+              startMilliseconds: 1000,
+              endMilliseconds: 9000,
+              framePaths: const <String>[],
+              positionMilliseconds: 3000,
+              isPlaying: false,
+              isPreparingPreview: false,
+              previewAvailable: true,
+              isSending: false,
+              onStartChanged: (value) => changedStart = value,
+              onEndChanged: (value) => changedEnd = value,
+              onPreview: () => previewed = true,
+              onDiscard: () => discarded = true,
+              onSend: () => sent = true,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final editor = find.byKey(const ValueKey<String>('video-note-trim-editor'));
+    expect(editor, findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('video-note-trim-filmstrip')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('video-note-trim-start-handle')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('video-note-trim-end-handle')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('video-note-trim-discard')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('video-note-trim-send')), findsOneWidget);
+    expect(find.byType(ClipOval), findsNothing);
+    expect(tester.getSize(editor).height, lessThan(90));
+
+    await tester.tap(find.byKey(const ValueKey<String>('video-note-trim-preview-button')));
+    expect(previewed, isTrue);
+
+    await tester.drag(
+      find.byKey(const ValueKey<String>('video-note-trim-start-handle')),
+      const Offset(12, 0),
+    );
+    await tester.pump();
+    expect(changedStart, greaterThan(1000));
+
+    await tester.tap(find.byKey(const ValueKey<String>('video-note-trim-end-handle')));
+    await tester.pump();
+    expect(changedEnd, 9000);
+
+    await tester.tap(find.byKey(const ValueKey<String>('video-note-trim-discard')));
+    await tester.tap(find.byKey(const ValueKey<String>('video-note-trim-send')));
+    expect(discarded, isTrue);
+    expect(sent, isTrue);
+  });
+
+  testWidgets('disables trim and send interactions while preparing upload',
+      (WidgetTester tester) async {
+    var previewed = false;
+    var discarded = false;
+    var sent = false;
+    var changedStart = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: VideoNoteTrimBar(
+            durationMilliseconds: 6000,
+            startMilliseconds: 0,
+            endMilliseconds: 6000,
+            framePaths: const <String>[],
+            positionMilliseconds: 0,
+            isPlaying: false,
+            isPreparingPreview: false,
+            previewAvailable: true,
+            isSending: true,
+            onStartChanged: (_) => changedStart = true,
+            onEndChanged: (_) {},
+            onPreview: () => previewed = true,
+            onDiscard: () => discarded = true,
+            onSend: () => sent = true,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey<String>('video-note-trim-preview-button')));
+    await tester.tap(find.byKey(const ValueKey<String>('video-note-trim-discard')));
+    await tester.tap(find.byKey(const ValueKey<String>('video-note-trim-send')));
+    await tester.drag(
+      find.byKey(const ValueKey<String>('video-note-trim-start-handle')),
+      const Offset(10, 0),
+    );
+    await tester.pump();
+
+    expect(previewed, isFalse);
+    expect(discarded, isFalse);
+    expect(sent, isFalse);
+    expect(changedStart, isFalse);
+  });
+}
