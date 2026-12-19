@@ -30,9 +30,9 @@ class VideoNoteTrimService {
       throw StateError('The original video note is missing or empty.');
     }
     final support = await getApplicationSupportDirectory();
-    final directory = Directory('\${support.path}/zenora-video-note-trim');
+    final directory = Directory('${support.path}/zenora-video-note-trim');
     await directory.create(recursive: true);
-    final outputPath = '\${directory.path}/video-note-\${DateTime.now().microsecondsSinceEpoch}.mp4';
+    final outputPath = '${directory.path}/video-note-${DateTime.now().microsecondsSinceEpoch}.mp4';
     try {
       final result = await _channel.invokeMapMethod<String, dynamic>(
         'trimVideo',
@@ -66,7 +66,7 @@ class VideoNoteTrimService {
   }) async {
     if (filePath.trim().isEmpty || durationMilliseconds <= 0) return const <String>[];
     final support = await getApplicationSupportDirectory();
-    final directory = Directory('\${support.path}/zenora-video-note-frames');
+    final directory = Directory('${support.path}/zenora-video-note-frames');
     await directory.create(recursive: true);
     final result = await _channel.invokeListMethod<dynamic>(
       'extractFrames',
