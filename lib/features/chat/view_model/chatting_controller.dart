@@ -1293,6 +1293,16 @@ class ChattingController {
   Future<bool> sendSavedGifMessage({
     required String chatId,
     required int uploadId,
+    String? filePath,
+    String? mediaUrl,
+    String? downloadUrl,
+    String? thumbnailUrl,
+    String? fileName,
+    String? mime,
+    int? gifWidth,
+    int? gifHeight,
+    int? sizeBytes,
+    int? duration,
     String? replyToMessageId,
     int channelThreadChannelRoomId = 0,
     int channelThreadChannelMessageId = 0,
@@ -1301,12 +1311,39 @@ class ChattingController {
     final roomId = int.tryParse(normalizedChatId) ?? 0;
     if (roomId <= 0 || uploadId <= 0 || USE_MOCK_DATA) return false;
 
-    final chat = _ref.read(chatsViewModelProvider.notifier)
-        .getChatById(normalizedChatId);
+    final notifier = _ref.read(chatsViewModelProvider.notifier);
+    final chat = notifier.getChatById(normalizedChatId);
     if (chat == null || !chat.canSendMessages) return false;
 
-    final operationKey = '$normalizedChatId:$uploadId';
+    final operationKey = '$normalizedChatId:$uploadId:${DateTime.now().microsecondsSinceEpoch}';
     if (!_gifSendInProgress.add(operationKey)) return false;
+
+    // Publish a complete optimistic GIF bubble before waiting on the send API.
+    final pending = notifier.addSentMessage(
+      content: GIFContent(
+        mediaUrl: mediaUrl,
+        filePath: filePath,
+        fileName: fileName ?? 'GIF',
+        uploadId: uploadId,
+        mime: mime,
+        gifWidth: gifWidth,
+        gifHeight: gifHeight,
+        downloadUrl: downloadUrl,
+        thumbnailUrl: thumbnailUrl,
+        sizeBytes: sizeBytes,
+        duration: duration,
+      ),
+      chatId: normalizedChatId,
+      msgType: MessageType.normal,
+      msgContentType: MessageContentType.GIF,
+      parentMessageId: replyToMessageId,
+      isForward: false,
+    );
+    await _localRepository.setChats(
+      _ref.read(chatsViewModelProvider),
+      _ref.read(userProvider)!.id!,
+    );
+
     try {
       final replyToId = int.tryParse(replyToMessageId ?? '') ?? 0;
       final payload = await ZenoraApiClient.instance.sendSavedGifMessage(
@@ -1328,6 +1365,18 @@ class ChattingController {
         throw const ZenoraApiException('GIF_SEND_ACK_INVALID', 502);
       }
 
+      // Promote the exact pending object; history refresh deduplicates by this ID.
+      notifier.updateMsgId(
+        newMsgId: messageId.toString(),
+        msgLocalId: pending.msgLocalId,
+        chatId: normalizedChatId,
+        isAppropriate: true,
+      );
+      await _localRepository.setChats(
+        _ref.read(chatsViewModelProvider),
+        _ref.read(userProvider)!.id!,
+      );
+
       final refreshed = await loadOldMsgs(
         chatId: normalizedChatId,
         count: 8,
@@ -1341,6 +1390,11 @@ class ChattingController {
     } catch (error, stackTrace) {
       debugPrint('Zenora GIF send failed: $error');
       debugPrint(stackTrace.toString());
+      notifier.removeLocalMessage(normalizedChatId, pending.msgLocalId);
+      await _localRepository.setChats(
+        _ref.read(chatsViewModelProvider),
+        _ref.read(userProvider)!.id!,
+      );
       return false;
     } finally {
       _gifSendInProgress.remove(operationKey);

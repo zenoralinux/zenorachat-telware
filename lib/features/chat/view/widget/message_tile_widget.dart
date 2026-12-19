@@ -584,7 +584,6 @@ class MessageTileWidget extends ConsumerWidget {
         videoContent.isVideoNote;
     bool noBackGround =
         messageModel.messageContentType == MessageContentType.sticker ||
-            messageModel.messageContentType == MessageContentType.GIF ||
             messageModel.messageContentType == MessageContentType.emoji ||
             isVideoNote;
     final bool isTextMessage =
@@ -593,7 +592,8 @@ class MessageTileWidget extends ConsumerWidget {
     bool mediaMessage =
         messageModel.messageContentType == MessageContentType.audio ||
             messageModel.messageContentType == MessageContentType.image ||
-            messageModel.messageContentType == MessageContentType.video;
+            messageModel.messageContentType == MessageContentType.video ||
+            messageModel.messageContentType == MessageContentType.GIF;
 
     BuildContext? bubbleAnchorContext;
 
@@ -1296,6 +1296,7 @@ class MessageTileWidget extends ConsumerWidget {
             uploadId: gifContent.uploadId ?? 0,
             gifWidth: gifContent.gifWidth ?? 0,
             gifHeight: gifContent.gifHeight ?? 0,
+            autoDownload: messageModel.id == null,
           );
         }
         return const SizedBox.shrink();

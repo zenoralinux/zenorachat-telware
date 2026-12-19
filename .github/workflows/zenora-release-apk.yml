@@ -20,6 +20,7 @@ on:
       - feat/zenora-gif-telegram-renderer-redesign-20261218
       - feat/zenora-gif-inline-video-loop-download-picker-20261218
       - feat/zenora-gif-telegram-download-three-column-picker-20261218
+      - feat/zenora-gif-picker-masonry-pending-bubble-parity-20261219
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -780,9 +781,14 @@ jobs:
           grep -Fq 'await _ensureDownloadedMedia()' lib/features/chat/view/widget/gif_media_preview.dart
           grep -Fq 'setLooping(true)' lib/features/chat/view/widget/gif_media_preview.dart
           grep -Fq 'setVolume(0)' lib/features/chat/view/widget/gif_media_preview.dart
-          grep -Fq 'enableTapToPause: true' lib/features/chat/view/widget/gif_message_widget.dart
-          grep -Fq 'SliverChildBuilderDelegate' lib/features/chat/view/widget/emoji_picker_widget.dart
-          grep -Fq 'rowIndex * 3' lib/features/chat/view/widget/emoji_picker_widget.dart
+          grep -Fq 'manualDownload: !autoDownload' lib/features/chat/view/widget/gif_message_widget.dart
+          grep -Fq 'autoDownload: true' lib/features/chat/view/widget/emoji_picker_widget.dart
+          grep -Fq 'SliverMasonryGrid.count' lib/features/chat/view/widget/emoji_picker_widget.dart
+          grep -Fq 'crossAxisCount: 3' lib/features/chat/view/widget/emoji_picker_widget.dart
+          grep -Fq 'Skeletonizer' lib/features/chat/view/widget/emoji_picker_widget.dart
+          grep -Fq 'onDownloaded:' lib/features/chat/view/widget/emoji_picker_widget.dart
+          grep -Fq 'addSentMessage(' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'notifier.updateMsgId(' lib/features/chat/view_model/chatting_controller.dart
           grep -Fq 'zenora-gif-recent.json' lib/features/chat/view/widget/emoji_picker_widget.dart
           if grep -Fq 'Search GIFs' lib/features/chat/view/widget/emoji_picker_widget.dart; then
             echo "The GIF picker must not expose search UI." >&2
@@ -795,7 +801,7 @@ jobs:
           flutter test test/features/chat/utils/sticker_models_test.dart
           flutter test test/features/chat/utils/gif_models_test.dart
           flutter test test/features/chat/utils/gif_content_test.dart
-          echo "Shared GIF downloads, post-download decoder allocation, looping playback and lazy three-column picker verified."
+          echo "Masonry GIF picker, skeleton loading, auto-downloaded previews, optimistic pending send and manual bubble downloads verified."
 
       - name: Build release APK
         id: apk

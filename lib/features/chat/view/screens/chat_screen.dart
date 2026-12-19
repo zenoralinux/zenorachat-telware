@@ -24,6 +24,7 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/popup_menu_widget.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
+import 'package:telware_cross_platform/features/chat/models/gif_models.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/services/audio_recording_service.dart';
@@ -1649,13 +1650,23 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
 
-  Future<bool> _sendSavedGifMessage(int uploadId) async {
+  Future<bool> _sendSavedGifMessage(GifItem gif) async {
     if (_isRoomPreview || editMessage != null || !chatModel.canSendMessages) {
       return false;
     }
     final sent = await ref.read(chattingControllerProvider).sendSavedGifMessage(
       chatId: chatModel.id ?? widget.chatId,
-      uploadId: uploadId,
+      uploadId: gif.uploadId,
+      filePath: gif.filePath.trim().isNotEmpty ? gif.filePath : null,
+      mediaUrl: gif.url,
+      downloadUrl: gif.downloadUrl,
+      thumbnailUrl: gif.previewUrl,
+      fileName: gif.name,
+      mime: gif.mime,
+      gifWidth: gif.width,
+      gifHeight: gif.height,
+      sizeBytes: gif.sizeBytes,
+      duration: gif.duration,
       replyToMessageId: replyMessage?.id,
     );
     if (!sent) {

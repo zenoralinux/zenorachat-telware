@@ -18,6 +18,7 @@ import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
 import 'package:telware_cross_platform/features/chat/services/audio_recording_service.dart';
 import 'package:telware_cross_platform/features/chat/services/video_note_recording_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_voice_message_widget.dart';
+import 'package:telware_cross_platform/features/chat/models/gif_models.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/emoji_picker_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/slide_to_cancel_widget.dart';
 
@@ -27,7 +28,7 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
   final bool notAllowedToSend;
   final String? chatID;
   final Future<bool> Function(String stickerName) onSendSticker;
-  final Future<bool> Function(int uploadId) onSendGif;
+  final Future<bool> Function(GifItem gif) onSendGif;
   final void Function() unreferenceMessages;
   final void Function() editMessage;
   final void Function({

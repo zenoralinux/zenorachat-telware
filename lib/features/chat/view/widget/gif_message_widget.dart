@@ -16,6 +16,7 @@ class GifMessageWidget extends StatelessWidget {
     this.uploadId = 0,
     this.gifWidth = 0,
     this.gifHeight = 0,
+    this.autoDownload = false,
   });
 
   final String url;
@@ -27,6 +28,7 @@ class GifMessageWidget extends StatelessWidget {
   final int uploadId;
   final int gifWidth;
   final int gifHeight;
+  final bool autoDownload;
 
   @override
   Widget build(BuildContext context) {
@@ -52,8 +54,10 @@ class GifMessageWidget extends StatelessWidget {
           height = maxHeight;
           width = height * ratio;
         }
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(13),
+        return Material(
+          color: const Color(0xFF202127),
+          borderRadius: BorderRadius.circular(12),
+          clipBehavior: Clip.antiAlias,
           child: SizedBox(
             width: width,
             height: height,
@@ -65,8 +69,10 @@ class GifMessageWidget extends StatelessWidget {
               downloadUrl: downloadUrl,
               previewUrl: thumbnailUrl,
               uploadId: uploadId,
-              fit: BoxFit.contain,
-              enableTapToPause: true,
+              fit: BoxFit.cover,
+              enableTapToPause: false,
+              autoDownload: autoDownload,
+              manualDownload: !autoDownload,
             ),
           ),
         );

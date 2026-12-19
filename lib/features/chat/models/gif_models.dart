@@ -6,6 +6,7 @@ class GifItem {
   final String previewUrl;
   final String downloadUrl;
   final String storedName;
+  final String filePath;
   final String name;
   final String mime;
   final int width;
@@ -21,6 +22,7 @@ class GifItem {
     this.previewUrl = '',
     this.downloadUrl = '',
     this.storedName = '',
+    this.filePath = '',
     this.name = 'GIF',
     this.mime = '',
     this.width = 0,
@@ -40,6 +42,7 @@ class GifItem {
       previewUrl: (map['thumbnail_url'] ?? map['preview_url'] ?? url).toString().trim(),
       downloadUrl: (map['download_url'] ?? '').toString().trim(),
       storedName: (map['stored_name'] ?? '').toString().trim(),
+      filePath: (map['file_path'] ?? map['filePath'] ?? '').toString().trim(),
       name: name.isEmpty ? 'GIF' : name,
       mime: mime,
       width: _gifInt(map['width'] ?? map['media_width']),
@@ -91,6 +94,7 @@ class GifItem {
     String? previewUrl,
     String? downloadUrl,
     String? storedName,
+    String? filePath,
     String? name,
     String? mime,
     int? width,
@@ -106,6 +110,7 @@ class GifItem {
         previewUrl: previewUrl ?? this.previewUrl,
         downloadUrl: downloadUrl ?? this.downloadUrl,
         storedName: storedName ?? this.storedName,
+        filePath: filePath ?? this.filePath,
         name: name ?? this.name,
         mime: mime ?? this.mime,
         width: width ?? this.width,

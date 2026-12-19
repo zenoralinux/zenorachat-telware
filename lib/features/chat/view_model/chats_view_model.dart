@@ -188,6 +188,17 @@ class ChatsViewModel extends _$ChatsViewModel {
             ),
           );
           merged[index] = mergedMessage.preserveReactionSnapshotFrom(existing);
+        } else if (existing.content is GIFContent && message.content is GIFContent) {
+          final oldContent = existing.content as GIFContent;
+          final newContent = message.content as GIFContent;
+          final localPath = (oldContent.filePath ?? '').trim();
+          final mergedMessage = message.copyWith(
+            localId: existing.localId.isNotEmpty ? existing.localId : message.localId,
+            content: newContent.copyWith(
+              filePath: localPath.isNotEmpty ? oldContent.filePath : newContent.filePath,
+            ),
+          );
+          merged[index] = mergedMessage.preserveReactionSnapshotFrom(existing);
         } else {
           final mergedMessage = message.copyWith(
             localId: existing.localId.isNotEmpty ? existing.localId : message.localId,

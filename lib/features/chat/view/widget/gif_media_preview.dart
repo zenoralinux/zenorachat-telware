@@ -7,6 +7,7 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:video_player/video_player.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 /// Bounds concurrent decoders so long conversations cannot exhaust Android codecs.
 class _GifVideoPlaybackPool {
@@ -63,6 +64,9 @@ class GifMediaPreview extends StatefulWidget {
     this.uploadId = 0,
     this.fit = BoxFit.contain,
     this.enableTapToPause = false,
+    this.autoDownload = false,
+    this.manualDownload = false,
+    this.onDownloaded,
   });
 
   final String url;
@@ -74,6 +78,9 @@ class GifMediaPreview extends StatefulWidget {
   final int uploadId;
   final BoxFit fit;
   final bool enableTapToPause;
+  final bool autoDownload;
+  final bool manualDownload;
+  final void Function(String path)? onDownloaded;
 
   @override
   State<GifMediaPreview> createState() => _GifMediaPreviewState();
@@ -112,6 +119,11 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
 
   bool get _canAnimate => _visible && _appIsActive && !_paused;
 
+  String get _downloadSource {
+    final protected = (widget.downloadUrl ?? '').trim();
+    return protected.isNotEmpty ? protected : widget.url.trim();
+  }
+
   String get _cacheKey {
     if (widget.uploadId > 0) return 'gif-' + widget.uploadId.toString();
     final path = Uri.tryParse(widget.downloadUrl ?? '')
@@ -125,6 +137,26 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(_restoreCachedMedia());
+  }
+
+  Future<void> _restoreCachedMedia() async {
+    if (_downloadSource.isEmpty) return;
+    final local = (widget.filePath ?? '').trim();
+    if (local.isNotEmpty && await File(local).exists()) return;
+    try {
+      final path = await ZenoraApiClient.instance.cachedProtectedMediaPath(
+        url: _downloadSource,
+        cacheKey: _cacheKey.isNotEmpty ? _cacheKey : 'gif-' + widget.uploadId.toString(),
+        fileName: widget.fileName,
+      );
+      if (!mounted || path == null) return;
+      setState(() => _downloadedPath = path);
+      widget.onDownloaded?.call(path);
+      _syncPlayback();
+    } catch (error) {
+      debugPrint('GIF cache restore failed: $error');
+    }
   }
 
   @override
@@ -204,10 +236,9 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
 
   void _syncPlayback() {
     if (!_isVideo) {
-      final protectedUrl = (widget.downloadUrl ?? '').trim();
-      if (widget.enableTapToPause &&
+      if ((widget.autoDownload || widget.enableTapToPause) &&
           _canAnimate &&
-          protectedUrl.isNotEmpty &&
+          _downloadSource.isNotEmpty &&
           _downloadedPath == null &&
           !_initializing &&
           !_failed) {
@@ -216,10 +247,14 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       return;
     }
     if (_canAnimate) {
-      if (_controller == null && !_initializing && !_failed) {
+      final providedPath = widget.filePath?.trim() ?? '';
+      final hasLocalFile =
+          (providedPath.isNotEmpty && File(providedPath).existsSync()) ||
+          ((_downloadedPath ?? '').isNotEmpty && File(_downloadedPath!).existsSync());
+      final shouldInitialize = widget.autoDownload || !widget.manualDownload || hasLocalFile;
+      if (shouldInitialize && _controller == null && !_initializing && !_failed) {
         unawaited(_initialize());
-      } else if (_ready && _controller != null &&
-          !_controller!.value.isPlaying) {
+      } else if (_ready && _controller != null && !_controller!.value.isPlaying) {
         unawaited(_controller!.play());
       }
     } else if (!_visible || !_appIsActive) {
@@ -240,7 +275,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       return completedPath;
     }
 
-    final protectedUrl = (widget.downloadUrl ?? '').trim();
+    final protectedUrl = _downloadSource;
     if (protectedUrl.isEmpty) return null;
 
     final cacheKey = _cacheKey.isNotEmpty
@@ -309,6 +344,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
           _downloadedPath = path;
           _failed = false;
         });
+        widget.onDownloaded?.call(path);
       }
     } catch (error) {
       debugPrint('GIF image download failed: ' + error.toString());
@@ -327,6 +363,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       // The shared transfer manager owns the download independently of this
       // widget, so scrolling the message off-screen does not cancel the file.
       final localPath = await _ensureDownloadedMedia();
+      if (localPath != null) widget.onDownloaded?.call(localPath);
       if (!mounted || !_canAnimate) return;
 
       if (localPath != null && await File(localPath).exists()) {
@@ -403,8 +440,32 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     if (current != null) await current.dispose();
   }
 
-  void _togglePlayback() {
-    if (!widget.enableTapToPause) return;
+  Future<void> _startManualDownload() async {
+    if (_downloading || _initializing || !_canAnimate) return;
+    if (_failed && mounted) setState(() => _failed = false);
+    try {
+      final path = await _ensureDownloadedMedia();
+      if (!mounted) return;
+      if (path == null || !await File(path).exists()) {
+        throw const FormatException('GIF download did not produce a local file');
+      }
+      setState(() {
+        _downloadedPath = path;
+        _failed = false;
+      });
+      widget.onDownloaded?.call(path);
+      if (_isVideo) _syncPlayback();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _failed = true;
+        _downloading = false;
+      });
+      debugPrint('GIF manual download failed: $error');
+    }
+  }
+
+  void _togglePlayback() {    if (!widget.enableTapToPause) return;
     if (_failed) {
       setState(() {
         _failed = false;
@@ -426,35 +487,51 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   Widget _placeholder({
     bool showPlay = false,
     bool showDownload = false,
-  }) =>
-      ColoredBox(
-        color: Palette.secondary.withOpacity(.28),
-        child: Center(
-          child: showPlay
-              ? const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 38)
-              : showDownload
-                  ? const Icon(Icons.download_rounded, color: Colors.white, size: 30)
-                  : _failed
-                      ? const Icon(Icons.refresh_rounded, color: Colors.white, size: 30)
-                      : const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 1.8),
-                        ),
+  }) {
+    if (widget.autoDownload) {
+      return Skeletonizer(
+        enabled: true,
+        child: ColoredBox(
+          color: Palette.secondary.withOpacity(.28),
+          child: const Center(child: Text('GIF')),
         ),
       );
+    }
+    return ColoredBox(
+      color: Palette.secondary.withOpacity(.28),
+      child: Center(
+        child: showPlay
+            ? const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 38)
+            : showDownload
+                ? const Icon(Icons.download_rounded, color: Colors.white, size: 30)
+                : _failed
+                    ? const Icon(Icons.refresh_rounded, color: Colors.white, size: 30)
+                    : const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 1.8),
+                      ),
+      ),
+    );
+  }
 
-  Widget _buildPoster() {
+  Widget _buildPoster()  Widget _buildPoster() {
     final preview = (widget.previewUrl ?? '').trim();
-    if (preview.isEmpty) return _placeholder(showDownload: !_downloading);
+    if (preview.isEmpty) return _placeholder(
+      showDownload: !widget.autoDownload && !widget.manualDownload && !_downloading,
+    );
     return Image.network(
       preview,
       fit: widget.fit,
       gaplessPlayback: true,
       filterQuality: FilterQuality.medium,
       loadingBuilder: (context, child, progress) =>
-          progress == null ? child : _placeholder(showDownload: !_downloading),
-      errorBuilder: (_, __, ___) => _placeholder(showDownload: !_downloading),
+          progress == null ? child : _placeholder(
+            showDownload: !widget.autoDownload && !widget.manualDownload && !_downloading,
+          ),
+      errorBuilder: (_, __, ___) => _placeholder(
+        showDownload: !widget.autoDownload && !widget.manualDownload && !_downloading,
+      ),
     );
   }
 
@@ -474,8 +551,9 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       );
     }
 
-    final protectedUrl = (widget.downloadUrl ?? '').trim();
-    if (widget.enableTapToPause && protectedUrl.isNotEmpty) {
+    final protectedUrl = _downloadSource;
+    if ((widget.enableTapToPause || widget.autoDownload || widget.manualDownload) &&
+        protectedUrl.isNotEmpty) {
       final preview = (widget.previewUrl ?? '').trim();
       if (preview.isNotEmpty && preview != widget.url) {
         return _buildPoster();
@@ -517,12 +595,13 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
 
   @override
   Widget build(BuildContext context) {
-    if (widget.url.isEmpty &&
-        (widget.filePath ?? '').isEmpty &&
-        (widget.downloadUrl ?? '').isEmpty) {
+    if (widget.url.isEmpty && (widget.filePath ?? '').isEmpty && (widget.downloadUrl ?? '').isEmpty) {
       return _placeholder();
     }
-
+    final providedPath = widget.filePath?.trim() ?? '';
+    final cachedPath = (_downloadedPath ?? '').trim();
+    final hasLocalFile = (providedPath.isNotEmpty && File(providedPath).existsSync()) ||
+        (cachedPath.isNotEmpty && File(cachedPath).existsSync());
     Widget media;
     if (!_visible || !_appIsActive) {
       media = _placeholder();
@@ -545,7 +624,6 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     } else {
       media = _buildImage();
     }
-
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: widget.enableTapToPause ? _togglePlayback : null,
@@ -553,48 +631,54 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         fit: StackFit.expand,
         children: [
           media,
-          if (_isVideo && !_ready && !_downloading && !_failed && !_paused)
+          if (widget.manualDownload && !hasLocalFile && !_ready && _visible && _appIsActive)
             Center(
-              child: Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(.48),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.download_rounded,
-                  color: Colors.white,
-                  size: 23,
+              child: Material(
+                color: Colors.black.withOpacity(.55),
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: _downloading ? null : _startManualDownload,
+                  child: SizedBox(
+                    width: 58, height: 58,
+                    child: Center(
+                      child: _downloading
+                          ? SizedBox(
+                              width: 35, height: 35,
+                              child: CircularProgressIndicator(
+                                value: _downloadProgress, strokeWidth: 2.8,
+                                color: Colors.white, backgroundColor: Colors.white24,
+                              ),
+                            )
+                          : Icon(_failed ? Icons.refresh_rounded : Icons.download_rounded,
+                              color: Colors.white, size: 31),
+                    ),
+                  ),
                 ),
               ),
             ),
-          if (_downloading)
+          if (!widget.manualDownload && !widget.autoDownload && _isVideo && !_ready && !_downloading && !_failed && !_paused)
+            Center(
+              child: Container(
+                width: 42, height: 42,
+                decoration: BoxDecoration(color: Colors.black.withOpacity(.48), shape: BoxShape.circle),
+                child: const Icon(Icons.download_rounded, color: Colors.white, size: 23),
+              ),
+            ),
+          if (_downloading && !widget.manualDownload && !widget.autoDownload)
             Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
+              left: 0, right: 0, bottom: 0,
               child: LinearProgressIndicator(
-                minHeight: 2,
-                value: _downloadProgress,
+                minHeight: 2, value: _downloadProgress,
                 backgroundColor: Colors.black26,
                 valueColor: AlwaysStoppedAnimation<Color>(Palette.accent),
               ),
             ),
           if (_failed && widget.enableTapToPause)
             Positioned(
-              left: 0,
-              right: 0,
-              bottom: 6,
-              child: Text(
-                'Tap to retry',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white.withOpacity(.9),
-                  fontSize: 11,
-                  shadows: const [Shadow(blurRadius: 4, color: Colors.black)],
-                ),
-              ),
+              left: 0, right: 0, bottom: 6,
+              child: Text('Tap to retry', textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white.withOpacity(.9), fontSize: 11, shadows: const [Shadow(blurRadius: 4, color: Colors.black)])),
             ),
         ],
       ),

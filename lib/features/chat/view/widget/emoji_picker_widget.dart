@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
@@ -33,7 +35,7 @@ class EmojiPickerWidget extends StatelessWidget {
   final void Function(Category? category, Emoji? emoji)? onEmojiSelected;
   final void Function(String filePath, String type) onSelectedMedia;
   final Future<bool> Function(String stickerName) onStickerSelected;
-  final Future<bool> Function(int uploadId) onGifSelected;
+  final Future<bool> Function(GifItem gif) onGifSelected;
   final void Function()? onBackspacePressed;
   final ScrollController _scrollController = ScrollController();
 
@@ -768,7 +770,7 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
 class _GifPickerPanel extends StatefulWidget {
   const _GifPickerPanel({required this.onGifSelected});
 
-  final Future<bool> Function(int uploadId) onGifSelected;
+  final Future<bool> Function(GifItem gif) onGifSelected;
 
   @override
   State<_GifPickerPanel> createState() => _GifPickerPanelState();
@@ -778,6 +780,7 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
   final GifRepository _repository = GifRepository();
   final ScrollController _gridScrollController = ScrollController();
   final Set<String> _busyItems = <String>{};
+  final Map<int, String> _downloadedPaths = <int, String>{};
 
   List<GifItem> _saved = <GifItem>[];
   List<GifItem> _recent = <GifItem>[];
@@ -836,6 +839,7 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
         'thumbnail_url': gif.previewUrl,
         'download_url': gif.downloadUrl,
         'stored_name': gif.storedName,
+        'file_path': _downloadedPaths[gif.uploadId] ?? gif.filePath,
         'name': gif.name,
         'mime': gif.mime,
         'width': gif.width,
@@ -874,6 +878,7 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
           height: cached.height > 0 ? cached.height : current.height,
           sizeBytes: cached.sizeBytes > 0 ? cached.sizeBytes : current.sizeBytes,
           duration: cached.duration > 0 ? cached.duration : current.duration,
+          filePath: cached.filePath.isNotEmpty ? cached.filePath : current.filePath,
         ));
       }
       if (!mounted) return;
@@ -910,7 +915,10 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
       if (_recent.length > 20) _recent.removeRange(20, _recent.length);
       unawaited(_persistRecentCache());
 
-      final sent = await widget.onGifSelected(imported.uploadId);
+      final localPath = _downloadedPaths[imported.uploadId] ?? imported.filePath;
+      final sent = await widget.onGifSelected(
+        imported.copyWith(filePath: localPath),
+      );
       if (!mounted) return;
       if (!sent) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1012,52 +1020,46 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
   Widget _gifTile(
     GifItem gif, {
     required bool isSaved,
-    required double width,
   }) {
     final key = _busyKey(gif);
     final busy = _busyItems.contains(key);
     final ratio = _aspectRatio(gif);
-    final height = width / ratio;
     final preview = gif.previewUrl.isNotEmpty ? gif.previewUrl : gif.url;
-    final isOriginal = preview == gif.url;
-    return SizedBox(
-      width: width,
-      height: height,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(11),
-        child: Material(
-          color: Palette.secondary,
-          child: InkWell(
-            onTap: busy ? null : () => _sendGif(gif),
-            onLongPress: isSaved ? () => _showSavedGifActions(gif) : null,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                GifMediaPreview(
-                  url: preview,
-                  mime: isOriginal ? gif.mime : 'image/gif',
-                  fileName: isOriginal ? gif.name : '',
-                  downloadUrl: isOriginal ? gif.downloadUrl : null,
-                  previewUrl: isOriginal ? null : preview,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : (MediaQuery.sizeOf(context).width - 32) / 3;
+        return SizedBox(
+          height: width / ratio,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(11),
+            child: Material(
+              color: Palette.secondary,
+              child: InkWell(
+                onTap: busy ? null : () => _sendGif(gif),
+                onLongPress: isSaved ? () => _showSavedGifActions(gif) : null,
+                child: GifMediaPreview(
+                  url: gif.url,
+                  mime: gif.mime,
+                  fileName: gif.name,
+                  filePath: gif.filePath,
+                  downloadUrl: gif.downloadUrl,
+                  previewUrl: preview != gif.url ? preview : null,
                   uploadId: gif.uploadId,
-                  fit: BoxFit.contain,
+                  fit: BoxFit.cover,
+                  autoDownload: true,
+                  onDownloaded: (path) {
+                    if (gif.uploadId <= 0 || _downloadedPaths[gif.uploadId] == path) return;
+                    if (!mounted) return;
+                    setState(() => _downloadedPaths[gif.uploadId] = path);
+                  },
                 ),
-                if (busy)
-                  ColoredBox(
-                    color: Colors.black.withOpacity(.34),
-                    child: const Center(
-                      child: SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    ),
-                  ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -1065,44 +1067,50 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
     List<GifItem> items, {
     required bool isSaved,
   }) {
-    return SliverList(
-      delegate: SliverChildBuilderDelegate(
-        (context, rowIndex) {
-          final start = rowIndex * 3;
-          final rowItems = items.skip(start).take(3).toList(growable: false);
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              const horizontalPadding = 8.0;
-              const spacing = 7.0;
-              final tileWidth =
-                  (constraints.maxWidth - (horizontalPadding * 2) - (spacing * 2)) / 3;
-              final rowHeight = rowItems
-                  .map((gif) => tileWidth / _aspectRatio(gif))
-                  .fold<double>(0, (current, value) => value > current ? value : current);
-              return Padding(
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                child: SizedBox(
-                  height: rowHeight,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (var index = 0; index < rowItems.length; index++) ...[
-                        if (index > 0) const SizedBox(width: spacing),
-                        _gifTile(
-                          rowItems[index],
-                          isSaved: isSaved,
-                          width: tileWidth,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              );
-            },
-          );
-        },
-        childCount: (items.length / 3).ceil(),
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(8, 2, 8, 12),
+      sliver: SliverMasonryGrid.count(
+        crossAxisCount: 3,
+        mainAxisSpacing: 7,
+        crossAxisSpacing: 7,
+        childCount: items.length,
+        itemBuilder: (context, index) => _gifTile(items[index], isSaved: isSaved),
       ),
+    );
+  }
+
+  Widget _buildSkeletonGrid() {
+    const ratios = <double>[1.15, .82, 1.45, .95, 1.2, .72, 1.35, .9, 1.05, .78, 1.28, .88];
+    return CustomScrollView(
+      physics: const NeverScrollableScrollPhysics(),
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(8, 2, 8, 12),
+          sliver: SliverMasonryGrid.count(
+            crossAxisCount: 3,
+            mainAxisSpacing: 7,
+            crossAxisSpacing: 7,
+            childCount: ratios.length,
+            itemBuilder: (context, index) => LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth;
+                return Skeletonizer(
+                  enabled: true,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(11),
+                    child: Container(
+                      height: width / ratios[index],
+                      color: Palette.secondary,
+                      alignment: Alignment.center,
+                      child: const Text('GIF'),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -1165,7 +1173,7 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
 
     Widget content;
     if (_loading && !hasItems) {
-      content = const Center(child: CircularProgressIndicator(strokeWidth: 2));
+      content = _buildSkeletonGrid();
     } else if (_error != null && !hasItems) {
       content = _emptyState(
         icon: Icons.cloud_off_outlined,
