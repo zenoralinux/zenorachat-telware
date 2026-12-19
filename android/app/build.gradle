@@ -42,3 +42,11 @@ android {
 flutter {
     source = "../.."
 }
+
+
+dependencies {
+    // Transformer provides accurate video/audio clipping while preserving
+    // synchronization in circular Video Note exports.
+    implementation("androidx.media3:media3-common:1.6.1")
+    implementation("androidx.media3:media3-transformer:1.6.1")
+}
