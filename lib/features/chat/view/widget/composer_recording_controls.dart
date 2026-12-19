@@ -77,7 +77,7 @@ class ComposerRecordingControls extends StatelessWidget {
             tooltip: 'Finish recording',
             icon: const Icon(
               Icons.stop_circle_outlined,
-              color: Color(0xFF2D8CFF),
+              color: Palette.accent,
             ),
             onPressed: onFinish,
           ),
