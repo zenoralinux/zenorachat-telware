@@ -2440,6 +2440,13 @@ class ChattingController {
     required String chatId,
     required String localMessageId,
   }) {
+    _ref.read(chatsViewModelProvider.notifier).updateVoiceUploadState(
+      chatId: chatId,
+      localMessageId: localMessageId,
+      progress: 0,
+      isUploading: false,
+      uploadFailed: false,
+    );
     unawaited(_sendPendingZenoraVoiceMessage(
       chatId: chatId,
       localMessageId: localMessageId,
@@ -2481,6 +2488,9 @@ class ChattingController {
       }
 
       final voice = pendingMessage.content as AudioContent;
+      // Failed transfers stay pending for an explicit user retry; routine
+      // room refreshes must not repeatedly restart a failed upload.
+      if (voice.uploadFailed) return;
       sourceFilePath = (voice.filePath ?? '').trim();
       if (sourceFilePath!.isEmpty) return;
 
