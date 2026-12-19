@@ -972,8 +972,9 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                     ),
               if (widget.controller.text.isEmpty && isTextEmpty) ...[
                 if (isAnyCaptureActive) ...[
-                  ComposerRecordingControls(
-                    elapsedText: captureElapsedText,
+                  Expanded(
+                    child: ComposerRecordingControls(
+                      elapsedText: captureElapsedText,
                     isLocked: isCaptureLocked,
                     isPaused: isCapturePaused,
                     dragPosition: _dragPosition,
@@ -989,9 +990,10 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                             widget.audioRecorderService.pauseRecording();
                             if (mounted) setState(() {});
                           },
-                    onFinish: isVideoNoteCaptureActive
-                        ? () => unawaited(_stopVideoNoteToDraft())
-                        : () => unawaited(_finishVoiceRecordingDraft()),
+                      onFinish: isVideoNoteCaptureActive
+                          ? () => unawaited(_stopVideoNoteToDraft())
+                          : () => unawaited(_finishVoiceRecordingDraft()),
+                    ),
                   ),
                 ] else ...[
                   IconButton(
