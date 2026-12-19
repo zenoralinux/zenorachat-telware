@@ -16,8 +16,9 @@ import 'package:camera/camera.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
 import 'package:telware_cross_platform/features/chat/services/audio_recording_service.dart';
+import 'package:telware_cross_platform/features/chat/services/voice_trim_service.dart';
 import 'package:telware_cross_platform/features/chat/services/video_note_recording_service.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/zenora_voice_message_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/voice_trim_editor.dart';
 import 'package:telware_cross_platform/features/chat/models/gif_models.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/emoji_picker_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/slide_to_cancel_widget.dart';
@@ -87,6 +88,10 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   bool _videoNoteFingerReleased = false;
   Timer? _videoNoteTimer;
   int _videoNoteElapsedSeconds = 0;
+  int _voiceTrimStartMilliseconds = 0;
+  int _voiceTrimEndMilliseconds = 0;
+  List<double> _voiceDraftWaveform = <double>[];
+  bool _isSendingVoiceDraft = false;
 
   bool get _isVideoNoteCaptureActive => _videoNoteRecorder.isRecording;
 
@@ -518,18 +523,117 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       return;
     }
 
-    if (widget.audioRecorderService.isRecordingLocked || isCanceled) {
+    if (widget.audioRecorderService.isRecordingLocked || isCanceled) return;
+    await _finishVoiceRecordingDraft();
+  }
+
+  Future<void> _finishVoiceRecordingDraft() async {
+    if (!widget.audioRecorderService.isRecording) return;
+    final path = await widget.audioRecorderService.stopRecording();
+    if (!mounted) return;
+    if (path == null || path.trim().isEmpty) {
+      widget.audioRecorderService.resetRecording();
+      showToastMessage('Voice recording could not be saved.');
+      setState(() {});
       return;
     }
-    String? recordingPath = await widget.audioRecorderService.stopRecording();
-    final durationSeconds = widget.audioRecorderService.getDuration();
-    widget.sendMessage(
-      ref: ref,
-      contentType: 'audio',
-      filePath: recordingPath,
-      durationSeconds: durationSeconds,
-    );
-    widget.audioRecorderService.resetRecording();
+
+    final duration = widget.audioRecorderService.recordedDuration.inMilliseconds;
+    if (duration < VoiceTrimService.minimumTrimMilliseconds) {
+      widget.audioRecorderService.deleteRecording();
+      showToastMessage('Record a slightly longer voice message.');
+      setState(() {});
+      return;
+    }
+
+    setState(() {
+      _voiceTrimStartMilliseconds = 0;
+      _voiceTrimEndMilliseconds = duration;
+      _voiceDraftWaveform = widget.audioRecorderService.waveformData;
+      _isSendingVoiceDraft = false;
+    });
+  }
+
+  Future<void> _sendVoiceDraft() async {
+    if (_isSendingVoiceDraft || !widget.audioRecorderService.isRecordingCompleted) return;
+    final sourcePath = (widget.audioRecorderService.recordingPath ?? '').trim();
+    final sourceDuration = widget.audioRecorderService.recordedDuration.inMilliseconds;
+    if (sourcePath.isEmpty || sourceDuration < VoiceTrimService.minimumTrimMilliseconds) {
+      showToastMessage('The voice recording is no longer available.');
+      return;
+    }
+
+    final start = _voiceTrimStartMilliseconds.clamp(0, sourceDuration).toInt();
+    final end = _voiceTrimEndMilliseconds.clamp(start, sourceDuration).toInt();
+    if (end - start < VoiceTrimService.minimumTrimMilliseconds) {
+      showToastMessage('Select a longer section of the recording.');
+      return;
+    }
+
+    setState(() => _isSendingVoiceDraft = true);
+    String sendPath = sourcePath;
+    var sendDurationMilliseconds = end - start;
+    var wasTrimmed = false;
+    try {
+      final trimChanged = start > 20 || end < sourceDuration - 20;
+      if (trimChanged) {
+        final trimmed = await VoiceTrimService.trim(
+          inputPath: sourcePath,
+          startMilliseconds: start,
+          endMilliseconds: end,
+        );
+        sendPath = trimmed.filePath;
+        sendDurationMilliseconds = trimmed.durationMilliseconds;
+        wasTrimmed = true;
+      }
+
+      final durationSeconds =
+          (sendDurationMilliseconds / 1000).round().clamp(1, 86400).toInt();
+
+      widget.audioRecorderService.resetRecording();
+      widget.sendMessage(
+        ref: ref,
+        contentType: 'audio',
+        filePath: sendPath,
+        durationSeconds: durationSeconds,
+      );
+      widget.unreferenceMessages();
+
+      if (wasTrimmed) {
+        final original = File(sourcePath);
+        if (await original.exists()) {
+          try {
+            await original.delete();
+          } catch (_) {}
+        }
+      }
+
+      if (mounted) {
+        setState(() {
+          _voiceTrimStartMilliseconds = 0;
+          _voiceTrimEndMilliseconds = 0;
+          _voiceDraftWaveform = <double>[];
+          _isSendingVoiceDraft = false;
+        });
+      }
+    } catch (error) {
+      debugPrint('Voice trim/send preparation failed: $error');
+      if (mounted) {
+        setState(() => _isSendingVoiceDraft = false);
+        showToastMessage('Could not prepare the trimmed voice message. The original recording is kept.');
+      }
+    }
+  }
+
+  void _discardVoiceDraft() {
+    widget.audioRecorderService.deleteRecording();
+    if (!mounted) return;
+    setState(() {
+      _voiceTrimStartMilliseconds = 0;
+      _voiceTrimEndMilliseconds = 0;
+      _voiceDraftWaveform = <double>[];
+      _isSendingVoiceDraft = false;
+    });
   }
 
   void _onLongPressMoveUpdate(LongPressMoveUpdateDetails details) {
@@ -569,19 +673,13 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     if (widget.notAllowedToSend) return;
 
     if (widget.audioRecorderService.isRecordingCompleted) {
-      final durationSeconds = widget.audioRecorderService.getDuration();
-      String? filePath = widget.audioRecorderService.resetRecording();
-      widget.sendMessage(
-        ref: ref,
-        contentType: 'audio',
-        filePath: filePath,
-        durationSeconds: durationSeconds,
-      );
-    } else {
-      widget.isEditing
-          ? widget.editMessage()
-          : widget.sendMessage(ref: ref, contentType: 'text');
+      unawaited(_sendVoiceDraft());
+      return;
     }
+
+    widget.isEditing
+        ? widget.editMessage()
+        : widget.sendMessage(ref: ref, contentType: 'text');
     widget.unreferenceMessages();
   }
 
@@ -596,6 +694,28 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       color: Palette.trinary,
       child: Column(
         children: [
+          if (widget.audioRecorderService.isRecordingCompleted &&
+              (widget.audioRecorderService.recordingPath ?? '').trim().isNotEmpty)
+            VoiceTrimEditor(
+              filePath: widget.audioRecorderService.recordingPath!,
+              waveform: _voiceDraftWaveform,
+              durationMilliseconds: widget.audioRecorderService.recordedDuration.inMilliseconds,
+              startMilliseconds: _voiceTrimStartMilliseconds,
+              endMilliseconds: _voiceTrimEndMilliseconds,
+              onRangeChanged: (range) {
+                if (!mounted) return;
+                setState(() {
+                  final duration = widget.audioRecorderService.recordedDuration.inMilliseconds;
+                  _voiceTrimStartMilliseconds =
+                      range.start.round().clamp(0, duration).toInt();
+                  _voiceTrimEndMilliseconds =
+                      range.end.round().clamp(_voiceTrimStartMilliseconds, duration).toInt();
+                });
+              },
+              onDiscard: _discardVoiceDraft,
+              onSend: () => unawaited(_sendVoiceDraft()),
+              isSending: _isSendingVoiceDraft,
+            ),
           Row(
             children: [
               _videoNoteRecorder.isRecording
@@ -699,57 +819,51 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                     ),
                     const Spacer()
                   ],
-                  if (widget.audioRecorderService.isRecordingLocked) ...[
-                    if (widget.audioRecorderService.isRecordingCompleted) ...[
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        child: LottieViewer(
-                          lottieKey: GlobalKeyCategoryManager.addKey(
-                              'deleteRecording'),
-                          path: "assets/json/group_pip_delete_icon.json",
-                          width: 40,
-                          height: 40,
-                          isLooping: true,
-                          onTap: () {
-                            widget.audioRecorderService.deleteRecording();
-                          },
-                        ),
-                      ),
-                      ZenoraVoiceMessageWidget(
-                        roomId: widget.chatID ?? 'voice-draft',
-                        messageId: 'draft-${widget.audioRecorderService.recordingPath!.hashCode}',
-                        duration: widget.audioRecorderService.getDuration(),
-                        filePath: widget.audioRecorderService.recordingPath!,
-                        fileName: widget.audioRecorderService.recordingPath!.split('/').last,
-                        onDownloadTap: (String? _) {},
-                      ),
-                    ] else ...[
-                      GestureDetector(
-                        key: GlobalKeyCategoryManager.addKey('cancelRecording'),
-                        onTap: () {
-                          widget.audioRecorderService.cancelRecording();
-                          setState(() {});
-                        },
-                        child: const SizedBox(
-                          width: 100,
-                          height: 50,
-                          child: Padding(
-                            padding: EdgeInsets.only(right: 30.0),
-                            child: Center(
-                              child: Text(
-                                "CANCEL",
-                                style: TextStyle(
-                                    color: Palette.accent,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w500),
-                              ),
+                  if (widget.audioRecorderService.isRecordingLocked &&
+                      !widget.audioRecorderService.isRecordingCompleted) ...[
+                    GestureDetector(
+                      key: GlobalKeyCategoryManager.addKey('cancelRecording'),
+                      onTap: () {
+                        widget.audioRecorderService.cancelRecording();
+                        setState(() {});
+                      },
+                      child: const SizedBox(
+                        width: 80,
+                        height: 50,
+                        child: Center(
+                          child: Text(
+                            'CANCEL',
+                            style: TextStyle(
+                              color: Palette.accent,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ),
                       ),
-                      const Spacer(),
-                    ],
-                  ] else
+                    ),
+                    IconButton(
+                      tooltip: widget.audioRecorderService.isRecordingPaused
+                          ? 'Resume recording'
+                          : 'Pause recording',
+                      icon: Icon(
+                        widget.audioRecorderService.isRecordingPaused
+                            ? Icons.play_arrow_rounded
+                            : Icons.pause_rounded,
+                        color: Palette.accent,
+                      ),
+                      onPressed: () {
+                        widget.audioRecorderService.pauseRecording();
+                        if (mounted) setState(() {});
+                      },
+                    ),
+                    IconButton(
+                      tooltip: 'Finish recording',
+                      icon: const Icon(Icons.stop_circle_outlined, color: Palette.accent),
+                      onPressed: () => unawaited(_finishVoiceRecordingDraft()),
+                    ),
+                    const Spacer(),
+                  ] else if (!widget.audioRecorderService.isRecordingCompleted)
                     SlideToCancelWidget(dragPosition: _dragPosition),
                 ] else ...[
                   IconButton(
@@ -808,7 +922,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                   ),
                 ],
               ],
-              if (widget.audioRecorderService.isRecordingCompleted ||
+              if (!widget.audioRecorderService.isRecordingCompleted &&
                   (widget.controller.text.isNotEmpty || !isTextEmpty)) ...[
                 IconButton(
                   key: MessageKeys.messageSendButton,
