@@ -209,7 +209,7 @@ class VideoNoteRecordingService {
     final directory = Directory(p.join(support.path, 'video_notes'));
     await directory.create(recursive: true);
     final destination = File(
-      p.join(directory.path, 'video-note-\${DateTime.now().microsecondsSinceEpoch}.mp4'),
+      p.join(directory.path, 'video-note-${DateTime.now().microsecondsSinceEpoch}.mp4'),
     );
 
     try {
