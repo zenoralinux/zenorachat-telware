@@ -20,7 +20,12 @@ class AudioRecorderService {
   final lockPath = "assets/json/passcode_lock.json";
   String? recordingPath;
   int _lastDurationSeconds = 0;
+  Duration _lastRecordedDuration = Duration.zero;
+  List<double> _lastWaveformData = <double>[];
   late Directory appDirectory;
+
+  Duration get recordedDuration => _lastRecordedDuration;
+  List<double> get waveformData => List<double>.unmodifiable(_lastWaveformData);
 
   final Function updateUI; // Function to update the chat screen
 
@@ -39,7 +44,10 @@ class AudioRecorderService {
 
   int getDuration() {
     if (_lastDurationSeconds > 0) return _lastDurationSeconds;
-    return _recorderController.recordedDuration.inSeconds;
+    final duration = _lastRecordedDuration > Duration.zero
+        ? _lastRecordedDuration
+        : _recorderController.recordedDuration;
+    return duration.inSeconds;
   }
 
   void getDir() async {
@@ -48,19 +56,21 @@ class AudioRecorderService {
     updateUI(() {});
   }
 
-  void _record() async {
+  Future<void> _record() async {
     try {
-      await _recorderController
-          .record(); // This will save the recording with a name of the current date and time
-      debugPrint("Recording started");
-    } catch (e) {
-      debugPrint(e.toString());
-    } finally {
+      await _recorderController.record();
       if (!isRecording) {
         updateUI(() {
           isRecording = true;
+          isRecordingPaused = false;
         });
       }
+      debugPrint("Recording started");
+    } catch (e) {
+      debugPrint('Voice recording could not start: $e');
+      updateUI(() {
+        isRecording = false;
+      });
     }
   }
 
@@ -69,7 +79,9 @@ class AudioRecorderService {
   Future<String?> stopRecording({bool waitForSending = false}) async {
     try {
       recordingPath = await _recorderController.stop(false);
-      _lastDurationSeconds = _recorderController.recordedDuration.inSeconds;
+      _lastRecordedDuration = _recorderController.recordedDuration;
+      _lastDurationSeconds = _lastRecordedDuration.inSeconds;
+      _lastWaveformData = List<double>.from(_recorderController.waveData);
       _recorderController.reset();
 
       if (recordingPath != null) {
@@ -98,6 +110,8 @@ class AudioRecorderService {
       });
     }
     _lastDurationSeconds = 0;
+    _lastRecordedDuration = Duration.zero;
+    _lastWaveformData = <double>[];
 
     var status = await Permission.microphone.status;
     if (status.isGranted) {
@@ -148,6 +162,8 @@ class AudioRecorderService {
   String? resetRecording() {
     String? tempPath = recordingPath;
     _lastDurationSeconds = 0;
+    _lastRecordedDuration = Duration.zero;
+    _lastWaveformData = <double>[];
     isRecording = false;
     isRecordingLocked = false;
     isRecordingPaused = false;
