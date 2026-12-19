@@ -39,7 +39,7 @@ void main() {
   testWidgets('voice and video use the same complete recording surface geometry',
       (WidgetTester tester) async {
     await tester.pumpWidget(buildComposer(videoMode: false));
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     final voiceSurface = find.byKey(
       const ValueKey<String>('zenora-shared-recording-composer-surface'),
@@ -54,7 +54,7 @@ void main() {
     );
 
     await tester.pumpWidget(buildComposer(videoMode: true));
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     final videoSurface = find.byKey(
       const ValueKey<String>('zenora-shared-recording-composer-surface'),
