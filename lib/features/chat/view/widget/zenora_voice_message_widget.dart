@@ -21,6 +21,7 @@ class ZenoraVoiceMessageWidget extends StatefulWidget {
   final bool isUploading;
   final double uploadProgress;
   final bool uploadFailed;
+  final String? uploadError;
   final VoidCallback? onCancelUpload;
   final VoidCallback? onRetryUpload;
   final void Function(String?) onDownloadTap;
@@ -37,6 +38,7 @@ class ZenoraVoiceMessageWidget extends StatefulWidget {
     this.isUploading = false,
     this.uploadProgress = 0,
     this.uploadFailed = false,
+    this.uploadError,
     this.onCancelUpload,
     this.onRetryUpload,
   });
@@ -585,6 +587,20 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                     ),
                   ],
                 ),
+                if (widget.uploadFailed &&
+                    (widget.uploadError ?? '').trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      widget.uploadError!.trim(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.red.shade100,
+                        fontSize: 9,
+                      ),
+                    ),
+                  ),
                 if (_errorMessage != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
@@ -641,15 +657,18 @@ class _ZenoraVoiceWavePainter extends CustomPainter {
 
     for (var index = 0; index < count; index++) {
       final amplitude = amplitudes[index].abs().clamp(0.0, 1.0).toDouble();
-      if (amplitude < .018) continue;
-      final height = math.max(2.0, size.height * amplitude * .88).toDouble();
+      final visibleAmplitude =
+          ZenoraVoiceWaveformService.displayAmplitude(amplitude);
+      final isQuiet = amplitude < .018;
+      final height =
+          math.max(2.0, size.height * visibleAmplitude * .88).toDouble();
       final top = (size.height - height) / 2;
       final left = startX + index * (barWidth + gap);
       final rect = Rect.fromLTWH(left, top, barWidth, height);
       final radius = Radius.circular(barWidth / 2);
       canvas.drawRRect(
         RRect.fromRectAndRadius(rect, radius),
-        Paint()..color = baseColor,
+        Paint()..color = isQuiet ? baseColor.withOpacity(.22) : baseColor,
       );
 
       final playedPart = (playedBars - index).clamp(0.0, 1.0).toDouble();
@@ -662,7 +681,7 @@ class _ZenoraVoiceWavePainter extends CustomPainter {
         );
         canvas.drawRRect(
           RRect.fromRectAndRadius(playedRect, radius),
-          Paint()..color = playedColor,
+          Paint()..color = isQuiet ? playedColor.withOpacity(.32) : playedColor,
         );
       }
     }
