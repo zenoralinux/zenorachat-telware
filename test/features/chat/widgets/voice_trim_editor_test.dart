@@ -16,7 +16,7 @@ void main() {
             child: VoiceTrimEditor(
               filePath: '',
               waveform: List<double>.generate(
-                48,
+                52,
                 (index) => .2 + (index % 7) / 10,
               ),
               durationMilliseconds: 10000,
@@ -32,19 +32,23 @@ void main() {
     );
   }
 
-  testWidgets('trim uses waveform handles instead of a separate range slider',
+  testWidgets('trim is rendered as a compact Telegram-style action bar',
       (tester) async {
-    RangeValues? changedRange;
     await tester.pumpWidget(
-      buildEditor(onRangeChanged: (range) => changedRange = range),
+      buildEditor(onRangeChanged: (_) {}),
     );
     await tester.pump();
 
-    expect(find.text('Trim voice message'), findsOneWidget);
+    expect(find.byKey(const ValueKey('voice-trim-toolbar')), findsOneWidget);
+    expect(find.byKey(const ValueKey('voice-trim-trash')), findsOneWidget);
     expect(find.byKey(const ValueKey('voice-trim-waveform')), findsOneWidget);
+    expect(find.byKey(const ValueKey('voice-trim-preview-button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('voice-trim-send')), findsOneWidget);
     expect(find.byKey(const ValueKey('voice-trim-start-handle')), findsOneWidget);
     expect(find.byKey(const ValueKey('voice-trim-end-handle')), findsOneWidget);
-    expect(find.byType(RangeSlider), findsNothing);
+    expect(find.text('Trim voice message'), findsNothing);
+    expect(find.text('Discard'), findsNothing);
+    expect(find.text('Send'), findsNothing);
   });
 
   testWidgets('dragging the end handle trims directly on the waveform',
@@ -86,7 +90,7 @@ void main() {
     expect(changedRange!.end - changedRange!.start, greaterThanOrEqualTo(250));
   });
 
-  testWidgets('discard and send remain available in the existing composer',
+  testWidgets('trash and paper-plane actions preserve discard and send behavior',
       (tester) async {
     var discarded = false;
     var sent = false;
@@ -99,8 +103,8 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.text('Discard'));
-    await tester.tap(find.text('Send'));
+    await tester.tap(find.byKey(const ValueKey('voice-trim-trash')));
+    await tester.tap(find.byKey(const ValueKey('voice-trim-send')));
     expect(discarded, isTrue);
     expect(sent, isTrue);
   });
