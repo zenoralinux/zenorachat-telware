@@ -2374,11 +2374,16 @@ class ChattingController {
       );
       operationLocalId = identifier.msgLocalId;
     } else {
-      final pending = chat.messages.where((candidate) =>
-          candidate.localId == localMessageId &&
-          candidate.id == null &&
-          candidate.content is VideoContent &&
-          (candidate.content as VideoContent).isVideoNote).firstOrNull;
+      MessageModel? pending;
+      for (final candidate in chat.messages) {
+        if (candidate.localId == localMessageId &&
+            candidate.id == null &&
+            candidate.content is VideoContent &&
+            (candidate.content as VideoContent).isVideoNote) {
+          pending = candidate;
+          break;
+        }
+      }
       if (pending == null) return false;
       final pendingContent = pending.content as VideoContent;
       if (pendingContent.uploadFailed || pendingContent.isUploading) return false;
