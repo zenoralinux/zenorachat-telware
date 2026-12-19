@@ -903,6 +903,7 @@ jobs:
           flutter test test/features/chat/widgets/video_note_camera_preview_test.dart
           flutter test test/features/chat/widgets/video_note_trim_editor_test.dart
           flutter test test/features/chat/widgets/composer_recording_controls_test.dart
+          flutter test test/features/chat/widgets/zenora_recording_composer_test.dart
           flutter test test/features/chat/services/video_note_trim_service_test.dart
           echo "Video Note capture/draft/trim, upload status and circular playback verified."
 
