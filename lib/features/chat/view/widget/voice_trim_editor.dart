@@ -154,7 +154,9 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
     final seconds = math.max(0, milliseconds ~/ 1000).toInt();
     final minutes = seconds ~/ 60;
     final remainder = seconds % 60;
-    return '\${minutes.toString().padLeft(2, '0')}:\${remainder.toString().padLeft(2, '0')}';
+    return minutes.toString().padLeft(2, '0') +
+        ':' +
+        remainder.toString().padLeft(2, '0');
   }
 
   Widget _buildTrimHandle({
