@@ -475,7 +475,7 @@ class _VoiceTrimWavePainter extends CustomPainter {
     final innerWidth = math.max(1.0, size.width - edgeInset * 2);
     final maxBars = math.max(
       28,
-      math.min(96, ((innerWidth + gap) / 2.35).floor()),
+      math.min(72, ((innerWidth + gap) / 3.2).floor()),
     ).toInt();
     final source = waveform.isEmpty
         ? List<double>.generate(
