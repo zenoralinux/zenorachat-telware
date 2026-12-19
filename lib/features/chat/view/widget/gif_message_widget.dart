@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/gif_media_preview.dart';
 import 'package:telware_cross_platform/features/chat/utils/gif_message_layout.dart';
