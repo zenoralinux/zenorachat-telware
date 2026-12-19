@@ -418,6 +418,8 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         GestureDetector(
+          key: const ValueKey<String>('video-note-surface'),
+          behavior: HitTestBehavior.opaque,
           onTap: _handleSurfaceTap,
           onPanUpdate: _handleScrubUpdate,
           onDoubleTapDown: _handleDoubleTapDown,
