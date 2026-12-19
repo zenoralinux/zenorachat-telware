@@ -1,0 +1,91 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_voice_waveform_service.dart';
+
+void main() {
+  const channel = MethodChannel('zenora_voice/waveform');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+  setUp(() {
+    ZenoraVoiceWaveformService.clearMemoryCache();
+  });
+
+  tearDown(() {
+    messenger.setMockMethodCallHandler(channel, null);
+  });
+
+  Future<File> createVoiceFile() async {
+    final directory = await Directory.systemTemp.createTemp('zenora-waveform-');
+    final file = File(directory.path + '/voice.m4a');
+    await file.writeAsBytes(<int>[1, 2, 3, 4], flush: true);
+    return file;
+  }
+
+  test('extracts waveform from the local file and caches decoded samples',
+      () async {
+    final file = await createVoiceFile();
+    var nativeCalls = 0;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      nativeCalls++;
+      expect(call.method, 'extractWaveform');
+      final arguments = call.arguments as Map<dynamic, dynamic>;
+      expect(arguments['filePath'], file.path);
+      expect(arguments['sampleCount'], 52);
+      return List<double>.generate(
+        52,
+        (index) => (index + 1) / 52,
+        growable: false,
+      );
+    });
+
+    final first = await ZenoraVoiceWaveformService.extract(
+      filePath: file.path,
+    );
+    final second = await ZenoraVoiceWaveformService.extract(
+      filePath: file.path,
+    );
+
+    expect(first, hasLength(52));
+    expect(first.first, closeTo(1 / 52, .0001));
+    expect(first.last, closeTo(1, .0001));
+    expect(second, equals(first));
+    expect(nativeCalls, 1);
+
+    await file.parent.delete(recursive: true);
+  });
+
+  test('does not turn a silent or invalid decode into a synthetic waveform',
+      () async {
+    final file = await createVoiceFile();
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      return List<double>.filled(52, 0);
+    });
+
+    await expectLater(
+      ZenoraVoiceWaveformService.extract(filePath: file.path),
+      throwsA(isA<StateError>()),
+    );
+
+    await file.parent.delete(recursive: true);
+  });
+
+  test('resamples native output to the requested sample count', () async {
+    final file = await createVoiceFile();
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      return <double>[.1, .3, .7, 1];
+    });
+
+    final values = await ZenoraVoiceWaveformService.extract(
+      filePath: file.path,
+      sampleCount: 48,
+    );
+
+    expect(values, hasLength(48));
+    expect(values.first, .1);
+    expect(values.last, 1);
+    await file.parent.delete(recursive: true);
+  });
+}
