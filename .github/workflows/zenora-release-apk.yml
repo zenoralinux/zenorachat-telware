@@ -784,6 +784,7 @@ jobs:
           grep -Fq 'setVolume(0)' lib/features/chat/view/widget/gif_media_preview.dart
           grep -Fq 'manualDownload: !autoDownload' lib/features/chat/view/widget/gif_message_widget.dart
           grep -Fq 'autoDownload: messageModel.id == null' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'messageModel.localId.isNotEmpty ? messageModel.localId' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'onTap: () {}' lib/features/chat/view/widget/gif_message_widget.dart
           grep -Fq "final operationKey = '\$normalizedChatId:\$uploadId';" lib/features/chat/view_model/chatting_controller.dart
           grep -Fq 'autoDownload: true' lib/features/chat/view/widget/emoji_picker_widget.dart

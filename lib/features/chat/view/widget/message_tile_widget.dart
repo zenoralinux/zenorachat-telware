@@ -809,7 +809,9 @@ class MessageTileWidget extends ConsumerWidget {
             borderRadius: isVideoNote ? BorderRadius.zero : BorderRadius.circular(20),
           ),
           key: ValueKey<String>(
-            'message-bubble-$chatId-${messageModel.id ?? messageModel.localId}',
+            // Keep the media subtree mounted when an optimistic local message
+            // receives its server ID, so a playing GIF does not restart.
+            'message-bubble-$chatId-${messageModel.localId.isNotEmpty ? messageModel.localId : (messageModel.id ?? keyValue.toString())}',
           ),
           child: Builder(
             builder: (bubbleContext) {
