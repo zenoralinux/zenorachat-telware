@@ -25,6 +25,7 @@ on:
       - feat/zenora-telegram-voice-trim-upload-20261219
       - feat/zenora-telegram-native-voice-ui-20261219
       - feat/zenora-telegram-voice-trim-bubble-redesign-20261219
+      - fix/zenora-voice-waveform-trim-composer-theme-20261219
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -828,9 +829,22 @@ jobs:
           grep -Fq 'onUploadProgress:' lib/features/chat/repository/chat_remote_repository.dart
           grep -Fq "'client_message_id': clientMessageId" lib/core/services/zenora_api_client.dart
           grep -Fq 'onCancelUpload' lib/features/chat/view/widget/zenora_voice_message_widget.dart
-          grep -Fq 'PlayerController()' lib/features/chat/view/widget/zenora_voice_message_widget.dart
+          grep -Fq 'VoiceTrimEditor(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'if (isVoiceTrimActive)' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'if (!isVoiceTrimActive) EmojiPickerWidget' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'ZenoraVoiceWaveformService.extract' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'ZenoraVoiceWaveformService.extract' lib/features/chat/view/widget/zenora_voice_message_widget.dart
+          grep -Fq 'class ZenoraVoiceWaveformService' lib/features/chat/services/zenora_voice_waveform_service.dart
+          grep -Fq 'VoiceWaveformExtractor.extract' android/app/src/main/kotlin/com/example/telware_cross_platform/MainActivity.kt
+          grep -Fq 'class VoiceWaveformExtractor' android/app/src/main/kotlin/com/example/telware_cross_platform/VoiceWaveformExtractor.kt
+          grep -Fq 'MediaCodec' android/app/src/main/kotlin/com/example/telware_cross_platform/VoiceWaveformExtractor.kt
+          grep -Fq 'Palette.quaternary' lib/features/chat/view/widget/voice_trim_editor.dart
+          grep -Fq 'Palette.accent' lib/features/chat/view/widget/voice_trim_editor.dart
+          ! grep -Fq '_wavePattern' lib/features/chat/view/widget/zenora_voice_message_widget.dart
+          ! grep -Fq 'PlayerController()' lib/features/chat/view/widget/zenora_voice_message_widget.dart
           flutter test test/features/chat/widgets/voice_trim_editor_test.dart
-          echo "Voice recording, trim, waveform, optimistic bubble, progress, cancel and retry wiring verified."
+          flutter test test/features/chat/services/zenora_voice_waveform_service_test.dart
+          echo "Voice trim composer replacement, local PCM waveform decode/cache, theme and upload lifecycle verified."
 
       - name: Build release APK
         id: apk
@@ -914,4 +928,5 @@ jobs:
             "$APK_PATH" "$APK_PATH.sha256" \
             --target "$RELEASE_TARGET" \
             --title "Zenora chat Android v${APP_VERSION} (build ${BUILD_NUMBER})" \
-            --notes "Zenora chat Android arm64-v8a release.\n\n- GIF Picker uses a true three-column Masonry layout with original media ratios, skeleton placeholders, automatic preview downloads and silent looping playback; picker tiles show no download controls or progress bars.\n- Selecting a GIF immediately creates an optimistic pending message. The same local media/cache is retained while the server acknowledgement promotes it to the sent message.\n- GIF bubbles use the standard media-message bubble spacing and background. They show a thumbnail with a centered circular download/cancel/retry control and circular progress; after download they autoplay silently in an infinite loop inline without opening Media Viewer or requiring a Play tap.\n- GIF playback is visibility-aware and shares protected-media downloads/cache; hardware decoders are released off-screen and in background.\n- Existing Zenora Web/API contract is unchanged. Sticker packs and Save GIF from chat messages are retained.\n- Voice recording keeps the existing composer gesture and adds an inline trim preview with a native Android AAC trim output; the original draft is preserved if trim preparation fails.\n- Voice bubbles use waveform extraction, a circular upload-progress/cancel control, retry after failed transfer, and the authenticated chunked Zenora upload API.\n- The client remains compatible with existing deployed API revisions; the companion API branch adds voice-permission validation at chunk initialization and idempotent voice-send acknowledgements.\n- Artifact: Android arm64-v8a APK.\n- SHA-256 checksum is attached."
+            --notes "Zenora chat Android arm64-v8a release.\n\n- GIF Picker uses a true three-column Masonry layout with original media ratios, skeleton placeholders, automatic preview downloads and silent looping playback; picker tiles show no download controls or progress bars.\n- Selecting a GIF immediately creates an optimistic pending message. The same local media/cache is retained while the server acknowledgement promotes it to the sent message.\n- GIF bubbles use the standard media-message bubble spacing and background. They show a thumbnail with a centered circular download/cancel/retry control and circular progress; after download they autoplay silently in an infinite loop inline without opening Media Viewer or requiring a Play tap.\n- GIF playback is visibility-aware and shares protected-media downloads/cache; hardware decoders are released off-screen and in background.\n- Existing Zenora Web/API contract is unchanged. Sticker packs and Save GIF from chat messages are retained.\n- Voice recording keeps the existing composer gesture and adds an inline trim preview with a native Android AAC trim output; the original draft is preserved if trim preparation fails.\n- Voice bubbles decode real PCM waveform samples locally on-device and cache them beside the media file; no waveform metadata is requested from the API. The circular upload-progress/cancel control, retry after failed transfer, and authenticated chunked Zenora upload API are retained.
+- Voice Trim replaces the normal composer row while active, hiding Attach and the emoji picker; its waveform and send action use the active Zenora theme palette.\n- The client remains compatible with existing deployed API revisions; the companion API branch adds voice-permission validation at chunk initialization and idempotent voice-send acknowledgements.\n- Artifact: Android arm64-v8a APK.\n- SHA-256 checksum is attached."
