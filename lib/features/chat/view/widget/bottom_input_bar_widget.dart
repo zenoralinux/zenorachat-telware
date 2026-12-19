@@ -17,6 +17,7 @@ import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
 import 'package:telware_cross_platform/features/chat/services/audio_recording_service.dart';
 import 'package:telware_cross_platform/features/chat/services/voice_trim_service.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_voice_waveform_service.dart';
 import 'package:telware_cross_platform/features/chat/services/video_note_recording_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/voice_trim_editor.dart';
 import 'package:telware_cross_platform/features/chat/models/gif_models.dart';
@@ -91,6 +92,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   int _voiceTrimStartMilliseconds = 0;
   int _voiceTrimEndMilliseconds = 0;
   List<double> _voiceDraftWaveform = <double>[];
+  bool _isLoadingVoiceDraftWaveform = false;
   bool _isSendingVoiceDraft = false;
 
   bool get _isVideoNoteCaptureActive => _videoNoteRecorder.isRecording;
@@ -549,9 +551,35 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     setState(() {
       _voiceTrimStartMilliseconds = 0;
       _voiceTrimEndMilliseconds = duration;
-      _voiceDraftWaveform = widget.audioRecorderService.waveformData;
+      _voiceDraftWaveform = <double>[];
+      _isLoadingVoiceDraftWaveform = true;
       _isSendingVoiceDraft = false;
     });
+    unawaited(_loadVoiceDraftWaveform(path));
+  }
+
+  Future<void> _loadVoiceDraftWaveform(String path) async {
+    try {
+      final waveform = await ZenoraVoiceWaveformService.extract(
+        filePath: path,
+        sampleCount: 64,
+      );
+      if (!mounted ||
+          widget.audioRecorderService.recordingPath != path ||
+          !widget.audioRecorderService.isRecordingCompleted) {
+        return;
+      }
+      setState(() => _voiceDraftWaveform = waveform);
+    } catch (error) {
+      debugPrint('Local voice trim waveform extraction failed: $error');
+      // Keep the waveform empty rather than drawing fabricated amplitudes.
+    } finally {
+      if (mounted &&
+          widget.audioRecorderService.recordingPath == path &&
+          widget.audioRecorderService.isRecordingCompleted) {
+        setState(() => _isLoadingVoiceDraftWaveform = false);
+      }
+    }
   }
 
   Future<void> _sendVoiceDraft() async {
@@ -613,6 +641,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           _voiceTrimStartMilliseconds = 0;
           _voiceTrimEndMilliseconds = 0;
           _voiceDraftWaveform = <double>[];
+          _isLoadingVoiceDraftWaveform = false;
           _isSendingVoiceDraft = false;
         });
       }
@@ -632,6 +661,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       _voiceTrimStartMilliseconds = 0;
       _voiceTrimEndMilliseconds = 0;
       _voiceDraftWaveform = <double>[];
+      _isLoadingVoiceDraftWaveform = false;
       _isSendingVoiceDraft = false;
     });
   }
@@ -685,6 +715,9 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final isVoiceTrimActive =
+        widget.audioRecorderService.isRecordingCompleted &&
+        (widget.audioRecorderService.recordingPath ?? '').trim().isNotEmpty;
     debugPrint('this is in the input field widget: ${widget.controller.text}');
     return Container(
       padding: EdgeInsets.symmetric(
@@ -694,11 +727,11 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       color: Palette.trinary,
       child: Column(
         children: [
-          if (widget.audioRecorderService.isRecordingCompleted &&
-              (widget.audioRecorderService.recordingPath ?? '').trim().isNotEmpty)
+          if (isVoiceTrimActive)
             VoiceTrimEditor(
               filePath: widget.audioRecorderService.recordingPath!,
               waveform: _voiceDraftWaveform,
+              waveformLoading: _isLoadingVoiceDraftWaveform,
               durationMilliseconds: widget.audioRecorderService.recordedDuration.inMilliseconds,
               startMilliseconds: _voiceTrimStartMilliseconds,
               endMilliseconds: _voiceTrimEndMilliseconds,
@@ -715,8 +748,9 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
               onDiscard: _discardVoiceDraft,
               onSend: () => unawaited(_sendVoiceDraft()),
               isSending: _isSendingVoiceDraft,
-            ),
-          Row(
+            )
+          else
+            Row(
             children: [
               _videoNoteRecorder.isRecording
                   ? Expanded(child: _buildVideoNoteCaptureRow())
@@ -937,7 +971,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
               ],
             ],
           ),
-          EmojiPickerWidget(
+          if (!isVoiceTrimActive) EmojiPickerWidget(
             textEditingController: widget.controller,
             emojiShowing: _emojiShowing,
             onSelectedMedia: sendGifsStickers,
