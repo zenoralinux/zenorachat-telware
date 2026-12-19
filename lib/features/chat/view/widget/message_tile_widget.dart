@@ -1192,6 +1192,18 @@ class MessageTileWidget extends ConsumerWidget {
             thumbnailUrl: content.thumbnailUrl,
             duration: content.duration,
             caption: content.caption,
+            isUploading: content.isUploading,
+            uploadProgress: content.uploadProgress,
+            uploadFailed: content.uploadFailed,
+            uploadError: content.uploadError,
+            onCancelUpload: () => ref.read(chattingControllerProvider).cancelVideoNoteUpload(
+              chatId: chatId,
+              localMessageId: messageModel.localId,
+            ),
+            onRetryUpload: () => ref.read(chattingControllerProvider).retryVideoNoteUpload(
+              chatId: chatId,
+              localMessageId: messageModel.localId,
+            ),
             onDownloadTap: onDownloadTap,
           );
         }
