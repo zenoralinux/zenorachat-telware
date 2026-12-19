@@ -555,8 +555,38 @@ class ChatsViewModel extends _$ChatsViewModel {
     required bool uploadFailed,
     String? uploadError,
     bool clearUploadError = false,
+  }) {
+    final chatIndex = getChatIndex(chatId);
+    if (chatIndex < 0 || localMessageId.isEmpty) return;
+    final chat = state[chatIndex];
+    final messageIndex = chat.messages.indexWhere((message) => message.localId == localMessageId);
+    if (messageIndex < 0) return;
+    final current = chat.messages[messageIndex];
+    if (current.content is! AudioContent) return;
+    final audio = current.content as AudioContent;
+    final normalizedProgress = progress.clamp(0.0, 1.0).toDouble();
+    final nextError = clearUploadError ? null : (uploadError ?? audio.uploadError);
+    if (audio.uploadProgress == normalizedProgress &&
+        audio.isUploading == isUploading &&
+        audio.uploadFailed == uploadFailed &&
+        audio.uploadError == nextError) return;
+    final updatedMessages = List<MessageModel>.from(chat.messages);
+    updatedMessages[messageIndex] = current.copyWith(
+      content: audio.copyWith(
+        uploadProgress: normalizedProgress,
+        isUploading: isUploading,
+        uploadFailed: uploadFailed,
+        uploadError: uploadError,
+        clearUploadError: clearUploadError,
+      ),
+    );
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(messages: updatedMessages),
+      ...state.sublist(chatIndex + 1),
+    ];
   }
-  
+
   void updateVideoNoteUploadState({
     required String chatId,
     required String localMessageId,
@@ -583,43 +613,6 @@ class ChatsViewModel extends _$ChatsViewModel {
     final updatedMessages = List<MessageModel>.from(chat.messages);
     updatedMessages[messageIndex] = current.copyWith(
       content: video.copyWith(
-        uploadProgress: normalizedProgress,
-        isUploading: isUploading,
-        uploadFailed: uploadFailed,
-        uploadError: uploadError,
-        clearUploadError: clearUploadError,
-      ),
-    );
-    state = [
-      ...state.sublist(0, chatIndex),
-      chat.copyWith(messages: updatedMessages),
-      ...state.sublist(chatIndex + 1),
-    ];
-  }
-) {
-    final chatIndex = getChatIndex(chatId);
-    if (chatIndex < 0 || localMessageId.isEmpty) return;
-    final chat = state[chatIndex];
-    final messageIndex = chat.messages.indexWhere(
-      (message) => message.localId == localMessageId,
-    );
-    if (messageIndex < 0) return;
-    final current = chat.messages[messageIndex];
-    if (current.content is! AudioContent) return;
-    final audio = current.content as AudioContent;
-    final normalizedProgress = progress.clamp(0.0, 1.0).toDouble();
-    final nextUploadError =
-        clearUploadError ? null : (uploadError ?? audio.uploadError);
-    if (audio.uploadProgress == normalizedProgress &&
-        audio.isUploading == isUploading &&
-        audio.uploadFailed == uploadFailed &&
-        audio.uploadError == nextUploadError) {
-      return;
-    }
-
-    final updatedMessages = List<MessageModel>.from(chat.messages);
-    updatedMessages[messageIndex] = current.copyWith(
-      content: audio.copyWith(
         uploadProgress: normalizedProgress,
         isUploading: isUploading,
         uploadFailed: uploadFailed,
