@@ -567,7 +567,7 @@ class _VoiceTrimWavePainter extends CustomPainter {
       for (var cursor = start; cursor < end && cursor < source.length; cursor++) {
         peak = math.max(peak, source[cursor].abs());
       }
-      return peak.clamp(.05, 1.0).toDouble();
+      return peak.clamp(0.0, 1.0).toDouble();
     }, growable: false);
   }
 
