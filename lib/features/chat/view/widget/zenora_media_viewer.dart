@@ -138,9 +138,16 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
   bool _isVideo(Map<String, dynamic> item) {
     final explicit = _text(item['mediaKind'] ?? item['media_kind']).toLowerCase();
     final mime = _text(item['mime'] ?? item['mime_type']).toLowerCase();
-    final name = _text(item['fileName'] ?? item['original_name']).toLowerCase();
+    final name = _text(item['fileName'] ?? item['original_name'])
+        .toLowerCase()
+        .split('?')
+        .first
+        .split('#')
+        .first;
     return explicit == 'video' || mime.startsWith('video/') ||
-        RegExp(r'\\.(mp4|m4v|webm|mov|ogv|mkv)(?:[?#].*)?$').hasMatch(name);
+        name.endsWith('.mp4') || name.endsWith('.m4v') ||
+        name.endsWith('.webm') || name.endsWith('.mov') ||
+        name.endsWith('.ogv') || name.endsWith('.mkv');
   }
 
   String _thumbnailUrl(Map<String, dynamic> item) => _text(
