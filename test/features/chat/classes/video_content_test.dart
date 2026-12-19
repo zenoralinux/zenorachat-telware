@@ -22,6 +22,33 @@ void main() {
     expect(updated.filePath, '/cache/note-updated.mp4');
   });
 
+  test('VideoContent preserves transient upload progress across copyWith', () {
+    final pending = VideoContent(
+      fileName: 'note.mp4',
+      filePath: '/cache/note.mp4',
+      isVideoNote: true,
+      uploadProgress: .42,
+      isUploading: true,
+    );
+    final failed = pending.copyWith(
+      isUploading: false,
+      uploadFailed: true,
+      uploadError: 'NETWORK_TIMEOUT',
+    );
+    expect(failed.isVideoNote, isTrue);
+    expect(failed.uploadProgress, .42);
+    expect(failed.isUploading, isFalse);
+    expect(failed.uploadFailed, isTrue);
+    expect(failed.uploadError, 'NETWORK_TIMEOUT');
+    final retry = failed.copyWith(
+      uploadProgress: 0,
+      uploadFailed: false,
+      clearUploadError: true,
+    );
+    expect(retry.uploadFailed, isFalse);
+    expect(retry.uploadError, isNull);
+  });
+
   test('ordinary VideoContent remains an ordinary rectangular video', () {
     final ordinary = VideoContent(mediaUrl: 'https://example.invalid/movie.mp4');
     expect(ordinary.isVideoNote, isFalse);
