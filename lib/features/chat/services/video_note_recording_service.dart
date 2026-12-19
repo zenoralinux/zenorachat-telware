@@ -135,7 +135,7 @@ class VideoNoteRecordingService {
     await directory.create(recursive: true);
     var extension = p.extension(recorded.path).toLowerCase();
     if (extension.isEmpty) extension = '.mp4';
-    final name = 'video-note-\${DateTime.now().microsecondsSinceEpoch}$extension';
+    final name = 'video-note-${DateTime.now().microsecondsSinceEpoch}$extension';
     final destination = File(p.join(directory.path, name));
     await source.copy(destination.path);
     try {
