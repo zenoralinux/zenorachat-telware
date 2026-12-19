@@ -457,15 +457,20 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
                       icon: Icons.close_rounded,
                       showDownloadProgress: true,
                       progress: widget.uploadProgress,
+                      onTap: widget.onCancelUpload,
                     )
                   else if (widget.uploadFailed)
-                    const _CenterActionIcon(icon: Icons.refresh_rounded)
+                    _CenterActionIcon(
+                      icon: Icons.refresh_rounded,
+                      onTap: widget.onRetryUpload,
+                    )
                   else if (_isDownloading)
                     _CenterActionIcon(
                       icon: Icons.close_rounded,
                       showDownloadProgress: true,
                       progress: _downloadProgress,
                       indeterminate: _totalBytes <= 0,
+                      onTap: _cancelDownload,
                     )
                   else if (_isInitializing || isBuffering)
                     const _CenterActionIcon(
@@ -595,6 +600,7 @@ class _CenterActionIcon extends StatelessWidget {
     this.progress = 0,
     this.indeterminate = false,
     this.showBusyIndicator = false,
+    this.onTap,
   });
 
   final IconData icon;
@@ -602,29 +608,37 @@ class _CenterActionIcon extends StatelessWidget {
   final double progress;
   final bool indeterminate;
   final bool showBusyIndicator;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final button = Container(
-      key: const ValueKey<String>('video-note-center-action'),
-      width: 56,
-      height: 56,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: Colors.black.withOpacity(0.48),
-        border: Border.all(color: Colors.white54, width: 1),
-      ),
-      child: Center(
-        child: showBusyIndicator
-            ? const SizedBox(
-                width: 25,
-                height: 25,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  color: Colors.white,
-                ),
-              )
-            : Icon(icon, size: 31, color: Colors.white),
+    final button = Material(
+      color: Colors.black.withOpacity(0.48),
+      shape: const CircleBorder(),
+      child: InkWell(
+        key: const ValueKey<String>('video-note-center-action'),
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white54, width: 1),
+          ),
+          child: Center(
+            child: showBusyIndicator
+                ? const SizedBox(
+                    width: 25,
+                    height: 25,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: Colors.white,
+                    ),
+                  )
+                : Icon(icon, size: 31, color: Colors.white),
+          ),
+        ),
       ),
     );
 
