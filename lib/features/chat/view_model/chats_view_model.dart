@@ -555,7 +555,48 @@ class ChatsViewModel extends _$ChatsViewModel {
     required bool uploadFailed,
     String? uploadError,
     bool clearUploadError = false,
+  }
+  
+  void updateVideoNoteUploadState({
+    required String chatId,
+    required String localMessageId,
+    required double progress,
+    required bool isUploading,
+    required bool uploadFailed,
+    String? uploadError,
+    bool clearUploadError = false,
   }) {
+    final chatIndex = getChatIndex(chatId);
+    if (chatIndex < 0 || localMessageId.isEmpty) return;
+    final chat = state[chatIndex];
+    final messageIndex = chat.messages.indexWhere((message) => message.localId == localMessageId);
+    if (messageIndex < 0) return;
+    final current = chat.messages[messageIndex];
+    if (current.content is! VideoContent) return;
+    final video = current.content as VideoContent;
+    final normalizedProgress = progress.clamp(0.0, 1.0).toDouble();
+    final nextError = clearUploadError ? null : (uploadError ?? video.uploadError);
+    if (video.uploadProgress == normalizedProgress &&
+        video.isUploading == isUploading &&
+        video.uploadFailed == uploadFailed &&
+        video.uploadError == nextError) return;
+    final updatedMessages = List<MessageModel>.from(chat.messages);
+    updatedMessages[messageIndex] = current.copyWith(
+      content: video.copyWith(
+        uploadProgress: normalizedProgress,
+        isUploading: isUploading,
+        uploadFailed: uploadFailed,
+        uploadError: uploadError,
+        clearUploadError: clearUploadError,
+      ),
+    );
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(messages: updatedMessages),
+      ...state.sublist(chatIndex + 1),
+    ];
+  }
+) {
     final chatIndex = getChatIndex(chatId);
     if (chatIndex < 0 || localMessageId.isEmpty) return;
     final chat = state[chatIndex];
