@@ -877,6 +877,9 @@ jobs:
           grep -Fq 'canSwitchCamera: _videoNoteRecorder.canSwitchCamera' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'mergeSegments(' lib/features/chat/services/video_note_recording_service.dart
           grep -Fq '"mergeVideos" ->' android/app/src/main/kotlin/com/example/telware_cross_platform/MainActivity.kt
+          grep -Fq 'EditedMediaItemSequence.Builder()' android/app/src/main/kotlin/com/example/telware_cross_platform/MainActivity.kt
+          grep -Fq '.addItems(editedItems)' android/app/src/main/kotlin/com/example/telware_cross_platform/MainActivity.kt
+          ! grep -Fq 'withAudioAndVideoFrom' android/app/src/main/kotlin/com/example/telware_cross_platform/MainActivity.kt
           ! grep -Fq 'ColoredBox' lib/features/chat/view/widget/video_note_camera_preview.dart
           grep -Fq 'onTap: onToggleMode' lib/features/chat/view/widget/video_note_mode_toggle.dart
           grep -Fq 'dragPosition: dragPosition' lib/features/chat/view/widget/composer_recording_controls.dart
