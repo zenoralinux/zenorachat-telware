@@ -36,6 +36,8 @@ class VoiceTrimEditor extends StatefulWidget {
 class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
   late final AudioPlayer _previewPlayer;
   StreamSubscription<Duration>? _positionSubscription;
+  Future<void> _prepareQueue = Future<void>.value();
+
   bool _sourceReady = false;
   bool _isPreparing = false;
   String? _previewError;
@@ -61,7 +63,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.filePath != widget.filePath) {
       _sourceReady = false;
-      _prepareGeneration++;
+      _previewError = null;
       unawaited(_preparePreview());
     }
     if (oldWidget.startMilliseconds != widget.startMilliseconds ||
@@ -76,27 +78,40 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
     }
   }
 
-  Future<void> _preparePreview() async {
-    if (_isPreparing || widget.filePath.trim().isEmpty) return;
-    _isPreparing = true;
+  Future<void> _preparePreview() {
+    if (widget.filePath.trim().isEmpty) return Future<void>.value();
+
     final generation = ++_prepareGeneration;
-    try {
-      await _previewPlayer.setFilePath(widget.filePath);
+    _isPreparing = true;
+    final request = _prepareQueue.then((_) async {
       if (!mounted || generation != _prepareGeneration) return;
-      await _previewPlayer.seek(Duration(milliseconds: _start));
-      if (!mounted || generation != _prepareGeneration) return;
-      setState(() {
-        _sourceReady = true;
-        _previewError = null;
-        _previewPositionMilliseconds = _start;
-      });
-    } catch (error) {
-      if (mounted && generation == _prepareGeneration) {
-        setState(() => _previewError = 'Preview unavailable');
+      try {
+        await _previewPlayer.stop();
+        if (!mounted || generation != _prepareGeneration) return;
+        await _previewPlayer.setFilePath(widget.filePath);
+        if (!mounted || generation != _prepareGeneration) return;
+        await _previewPlayer.seek(Duration(milliseconds: _start));
+        if (!mounted || generation != _prepareGeneration) return;
+        setState(() {
+          _sourceReady = true;
+          _previewError = null;
+          _previewPositionMilliseconds = _start;
+        });
+      } catch (_) {
+        if (mounted && generation == _prepareGeneration) {
+          setState(() {
+            _sourceReady = false;
+            _previewError = 'Preview unavailable';
+          });
+        }
+      } finally {
+        if (mounted && generation == _prepareGeneration) {
+          setState(() => _isPreparing = false);
+        }
       }
-    } finally {
-      if (generation == _prepareGeneration) _isPreparing = false;
-    }
+    });
+    _prepareQueue = request.catchError((Object _) {});
+    return request;
   }
 
   void _onPosition(Duration position) {
@@ -108,7 +123,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
       setState(() => _previewPositionMilliseconds = _start);
       return;
     }
-    if ((milliseconds - _previewPositionMilliseconds).abs() >= 70) {
+    if ((milliseconds - _previewPositionMilliseconds).abs() >= 55) {
       setState(() => _previewPositionMilliseconds = milliseconds);
     }
   }
@@ -175,29 +190,17 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
         slider: true,
         child: Center(
           child: Container(
-            width: 18,
-            height: 54,
+            width: 2.5,
+            height: 22,
             decoration: BoxDecoration(
-              color: Palette.secondary,
-              borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: Palette.accent, width: 1.8),
+              color: Colors.white.withOpacity(.94),
+              borderRadius: BorderRadius.circular(3),
               boxShadow: [
                 BoxShadow(
-                  color: Palette.black.withOpacity(.18),
-                  blurRadius: 5,
-                  offset: const Offset(0, 2),
+                  color: Colors.black.withOpacity(.16),
+                  blurRadius: 2,
                 ),
               ],
-            ),
-            child: Center(
-              child: Container(
-                width: 3,
-                height: 29,
-                decoration: BoxDecoration(
-                  color: Palette.accent,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
             ),
           ),
         ),
@@ -215,241 +218,227 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final startFraction = (_start / _duration).clamp(0.0, 1.0).toDouble();
-    final endFraction = (_end / _duration).clamp(0.0, 1.0).toDouble();
+    final startFraction =
+        (_start / _duration).clamp(0.0, 1.0).toDouble();
+    final endFraction =
+        (_end / _duration).clamp(0.0, 1.0).toDouble();
     final playbackFraction =
         (_previewPositionMilliseconds / _duration).clamp(0.0, 1.0).toDouble();
 
     return Container(
+      key: const ValueKey('voice-trim-toolbar'),
       width: double.infinity,
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      padding: const EdgeInsets.fromLTRB(13, 11, 13, 10),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
       decoration: BoxDecoration(
         color: Palette.secondary,
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: Palette.accent.withOpacity(.18)),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: Palette.accent.withOpacity(.20)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
         children: [
-          Row(
-            children: [
-              const Icon(Icons.content_cut_rounded,
-                  color: Palette.accent, size: 18),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Trim voice message',
-                  style: TextStyle(
-                    color: Palette.primaryText,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(
-                  color: Palette.accent.withOpacity(.13),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  _formatTime(_selectedDuration),
-                  style: const TextStyle(
-                    color: Palette.accent,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-            ],
+          _RoundTrimAction(
+            key: const ValueKey('voice-trim-trash'),
+            background: Palette.primaryText.withOpacity(.10),
+            icon: Icons.delete_outline_rounded,
+            tooltip: 'Discard voice message',
+            onTap: widget.isSending ? null : widget.onDiscard,
           ),
-          const SizedBox(height: 9),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Material(
-                color: Palette.accent,
-                shape: const CircleBorder(),
-                child: InkWell(
-                  key: const ValueKey('voice-trim-preview-button'),
-                  customBorder: const CircleBorder(),
-                  onTap: _sourceReady && !widget.isSending
-                      ? _togglePreview
-                      : null,
-                  child: SizedBox(
-                    width: 40,
-                    height: 40,
-                    child: Center(
-                      child: !_sourceReady && _isPreparing
-                          ? const SizedBox(
-                              width: 17,
-                              height: 17,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor:
-                                    AlwaysStoppedAnimation<Color>(Colors.white),
-                              ),
-                            )
-                          : Icon(
-                              _previewPlayer.playing
-                                  ? Icons.pause_rounded
-                                  : Icons.play_arrow_rounded,
-                              color: Colors.white,
-                              size: 24,
-                            ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final trackWidth = math.max(1.0, constraints.maxWidth);
-                    final usableWidth = math.max(1.0, trackWidth - 24.0);
-                    final startLeft = startFraction * usableWidth;
-                    final endLeft = endFraction * usableWidth;
-                    final millisecondsPerPixel = _duration / usableWidth;
+          const SizedBox(width: 7),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final trackWidth = math.max(1.0, constraints.maxWidth);
+                final handleWidth = 28.0;
+                final maxHandleLeft =
+                    math.max(0.0, trackWidth - handleWidth).toDouble();
+                final startLeft = (startFraction * trackWidth - handleWidth / 2)
+                    .clamp(0.0, maxHandleLeft)
+                    .toDouble();
+                final endLeft = (endFraction * trackWidth - handleWidth / 2)
+                    .clamp(0.0, maxHandleLeft)
+                    .toDouble();
+                final millisecondsPerPixel = _duration / trackWidth;
 
-                    return SizedBox(
-                      key: const ValueKey('voice-trim-waveform'),
-                      height: 66,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Positioned.fill(
-                            child: CustomPaint(
-                              painter: _VoiceTrimWavePainter(
-                                waveform: widget.waveform,
-                                startFraction: startFraction,
-                                endFraction: endFraction,
-                                playbackFraction: playbackFraction,
-                                isPlaying: _previewPlayer.playing,
-                                baseColor:
-                                    Palette.primaryText.withOpacity(.24),
-                                selectedColor: Palette.accent,
+                return SizedBox(
+                  key: const ValueKey('voice-trim-waveform'),
+                  height: 44,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.center,
+                    children: [
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _VoiceTrimWavePainter(
+                            waveform: widget.waveform,
+                            startFraction: startFraction,
+                            endFraction: endFraction,
+                            playbackFraction: playbackFraction,
+                            isPlaying: _previewPlayer.playing,
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: 0,
+                        bottom: 0,
+                        child: Center(
+                          child: Material(
+                            color: Colors.white.withOpacity(.16),
+                            borderRadius: BorderRadius.circular(20),
+                            child: InkWell(
+                              key: const ValueKey('voice-trim-preview-button'),
+                              borderRadius: BorderRadius.circular(20),
+                              onTap: _sourceReady && !widget.isSending
+                                  ? _togglePreview
+                                  : null,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 11,
+                                  vertical: 5,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (!_sourceReady && _isPreparing)
+                                      const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          valueColor:
+                                              AlwaysStoppedAnimation<Color>(
+                                            Colors.white,
+                                          ),
+                                        ),
+                                      )
+                                    else
+                                      Icon(
+                                        _previewPlayer.playing
+                                            ? Icons.pause_rounded
+                                            : Icons.play_arrow_rounded,
+                                        color: Colors.white,
+                                        size: 19,
+                                      ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      _formatTime(_selectedDuration),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                          Positioned(
-                            left: startLeft,
-                            top: 0,
-                            bottom: 0,
-                            width: 24,
-                            child: _buildTrimHandle(
-                              key: const ValueKey('voice-trim-start-handle'),
-                              label: 'Trim start',
-                              onDrag: widget.isSending
-                                  ? null
-                                  : (delta) => _changeStartBy(
-                                        delta * millisecondsPerPixel,
-                                      ),
-                            ),
-                          ),
-                          Positioned(
-                            left: endLeft,
-                            top: 0,
-                            bottom: 0,
-                            width: 24,
-                            child: _buildTrimHandle(
-                              key: const ValueKey('voice-trim-end-handle'),
-                              label: 'Trim end',
-                              onDrag: widget.isSending
-                                  ? null
-                                  : (delta) => _changeEndBy(
-                                        delta * millisecondsPerPixel,
-                                      ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 3),
-          Padding(
-            padding: const EdgeInsets.only(left: 49, right: 2),
-            child: Row(
-              children: [
-                Text(
-                  _formatTime(_start),
-                  style: TextStyle(
-                    color: Palette.primaryText.withOpacity(.72),
-                    fontSize: 10,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  _formatTime(_end),
-                  style: TextStyle(
-                    color: Palette.primaryText.withOpacity(.72),
-                    fontSize: 10,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (_previewError != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 5),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  _previewError!,
-                  style: const TextStyle(
-                    color: Colors.redAccent,
-                    fontSize: 10,
-                  ),
-                ),
-              ),
-            ),
-          const SizedBox(height: 7),
-          Row(
-            children: [
-              TextButton.icon(
-                onPressed: widget.isSending ? null : widget.onDiscard,
-                icon: const Icon(Icons.close_rounded, size: 17),
-                label: const Text('Discard'),
-                style: TextButton.styleFrom(
-                  foregroundColor: Palette.primaryText.withOpacity(.76),
-                  padding: const EdgeInsets.symmetric(horizontal: 9),
-                ),
-              ),
-              const Spacer(),
-              FilledButton.icon(
-                onPressed: widget.isSending ? null : widget.onSend,
-                icon: widget.isSending
-                    ? const SizedBox(
-                        width: 15,
-                        height: 15,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor:
-                              AlwaysStoppedAnimation<Color>(Colors.white),
                         ),
-                      )
-                    : const Icon(Icons.send_rounded, size: 16),
-                label: Text(widget.isSending ? 'Preparing…' : 'Send'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: Palette.accent,
-                  foregroundColor: Colors.white,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 17, vertical: 10),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(22),
+                      ),
+                      Positioned(
+                        left: startLeft,
+                        top: 0,
+                        bottom: 0,
+                        width: handleWidth,
+                        child: _buildTrimHandle(
+                          key: const ValueKey('voice-trim-start-handle'),
+                          label: 'Trim start',
+                          onDrag: widget.isSending
+                              ? null
+                              : (delta) => _changeStartBy(
+                                    delta * millisecondsPerPixel,
+                                  ),
+                        ),
+                      ),
+                      Positioned(
+                        left: endLeft,
+                        top: 0,
+                        bottom: 0,
+                        width: handleWidth,
+                        child: _buildTrimHandle(
+                          key: const ValueKey('voice-trim-end-handle'),
+                          label: 'Trim end',
+                          onDrag: widget.isSending
+                              ? null
+                              : (delta) => _changeEndBy(
+                                    delta * millisecondsPerPixel,
+                                  ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ),
-            ],
+                );
+              },
+            ),
+          ),
+          const SizedBox(width: 7),
+          _RoundTrimAction(
+            key: const ValueKey('voice-trim-send'),
+            background: Palette.accent,
+            icon: Icons.send_rounded,
+            tooltip: 'Send voice message',
+            onTap: widget.isSending ? null : widget.onSend,
+            child: widget.isSending
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  )
+                : null,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _RoundTrimAction extends StatelessWidget {
+  const _RoundTrimAction({
+    super.key,
+    required this.background,
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.child,
+  });
+
+  final Color background;
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onTap;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: background,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 42,
+            height: 42,
+            child: Center(
+              child: child ??
+                  Icon(
+                    icon,
+                    color: Colors.white,
+                    size: 23,
+                  ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -462,8 +451,6 @@ class _VoiceTrimWavePainter extends CustomPainter {
     required this.endFraction,
     required this.playbackFraction,
     required this.isPlaying,
-    required this.baseColor,
-    required this.selectedColor,
   });
 
   final List<double> waveform;
@@ -471,23 +458,21 @@ class _VoiceTrimWavePainter extends CustomPainter {
   final double endFraction;
   final double playbackFraction;
   final bool isPlaying;
-  final Color baseColor;
-  final Color selectedColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.width <= 0 || size.height <= 0) return;
-    const inset = 12.0;
-    const gap = 2.0;
-    final innerWidth = math.max(1.0, size.width - inset * 2);
+
+    const gap = 1.25;
+    final innerWidth = math.max(1.0, size.width);
     final maxBars = math.max(
-      24,
-      math.min(64, ((innerWidth + gap) / 3.4).floor()),
+      28,
+      math.min(96, ((innerWidth + gap) / 2.35).floor()),
     ).toInt();
     final source = waveform.isEmpty
         ? List<double>.generate(
-            48,
-            (index) => .18 + ((index * 17) % 70) / 100,
+            52,
+            (index) => .16 + ((index * 17) % 70) / 100,
             growable: false,
           )
         : waveform;
@@ -495,89 +480,94 @@ class _VoiceTrimWavePainter extends CustomPainter {
         ? _downsample(source, maxBars)
         : source;
     final barWidth = math.max(
-      1.3,
+      .9,
       (innerWidth - (values.length - 1) * gap) / values.length,
     ).toDouble();
     final actualWidth = barWidth * values.length + gap * (values.length - 1);
-    final startX = inset + math.max(0.0, (innerWidth - actualWidth) / 2);
-    final selectedLeft = inset + startFraction * innerWidth;
-    final selectedRight = inset + endFraction * innerWidth;
+    final startX = math.max(0.0, (innerWidth - actualWidth) / 2);
+    final selectedLeft = startFraction * size.width;
+    final selectedRight = endFraction * size.width;
 
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTRB(
           selectedLeft,
-          3,
+          8,
           math.max(selectedLeft + 1, selectedRight),
-          size.height - 3,
+          size.height - 8,
         ),
-        const Radius.circular(9),
+        const Radius.circular(8),
       ),
-      Paint()..color = selectedColor.withOpacity(.10),
+      Paint()..color = Colors.white.withOpacity(.055),
     );
 
-    final backgroundPaint = Paint()..color = baseColor;
-    final selectedPaint = Paint()..color = selectedColor;
+    final backgroundPaint = Paint()
+      ..color = Colors.white.withOpacity(.42);
+    final selectedPaint = Paint()
+      ..color = Colors.white.withOpacity(.96);
+
     for (var index = 0; index < values.length; index++) {
-      final amplitude = values[index].abs().clamp(.06, 1.0).toDouble();
-      final height = math.max(7.0, amplitude * (size.height * .76)).toDouble();
+      final amplitude = values[index].abs().clamp(.05, 1.0).toDouble();
+      final height = math.max(4.0, amplitude * (size.height * .62)).toDouble();
       final fraction = (index + .5) / values.length;
       final x = startX + index * (barWidth + gap);
-      final paint = fraction >= startFraction && fraction <= endFraction
-          ? selectedPaint
-          : backgroundPaint;
+      final isSelected = fraction >= startFraction && fraction <= endFraction;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(x, (size.height - height) / 2, barWidth, height),
           Radius.circular(barWidth / 2),
         ),
-        paint,
+        isSelected ? selectedPaint : backgroundPaint,
       );
     }
 
     final edgePaint = Paint()
-      ..color = selectedColor
-      ..strokeWidth = 1.5;
-    canvas.drawLine(Offset(selectedLeft, 4),
-        Offset(selectedLeft, size.height - 4), edgePaint);
-    canvas.drawLine(Offset(selectedRight, 4),
-        Offset(selectedRight, size.height - 4), edgePaint);
+      ..color = Colors.white.withOpacity(.88)
+      ..strokeWidth = 1.15;
+    canvas.drawLine(
+      Offset(selectedLeft, 7),
+      Offset(selectedLeft, size.height - 7),
+      edgePaint,
+    );
+    canvas.drawLine(
+      Offset(selectedRight, 7),
+      Offset(selectedRight, size.height - 7),
+      edgePaint,
+    );
 
     if (isPlaying &&
         playbackFraction >= startFraction &&
         playbackFraction <= endFraction) {
-      final playheadX = inset + playbackFraction * innerWidth;
-      final playheadPaint = Paint()
-        ..color = Palette.primaryText
-        ..strokeWidth = 1.5;
-      canvas.drawLine(Offset(playheadX, 2),
-          Offset(playheadX, size.height - 2), playheadPaint);
+      final playheadX = playbackFraction * size.width;
+      canvas.drawCircle(
+        Offset(playheadX, size.height / 2),
+        2.1,
+        Paint()..color = Colors.white,
+      );
     }
   }
 
   List<double> _downsample(List<double> source, int targetCount) {
     return List<double>.generate(targetCount, (index) {
       final start = (index * source.length / targetCount).floor();
-      final end = math.min(
-        source.length,
+      final end = math.max(
+        start + 1,
         ((index + 1) * source.length / targetCount).ceil(),
       );
       var peak = 0.0;
-      for (var sample = start; sample < end; sample++) {
-        peak = math.max(peak, source[sample].abs());
+      for (var cursor = start; cursor < end && cursor < source.length; cursor++) {
+        peak = math.max(peak, source[cursor].abs());
       }
-      return peak.clamp(0.0, 1.0).toDouble();
+      return peak.clamp(.05, 1.0).toDouble();
     }, growable: false);
   }
 
   @override
   bool shouldRepaint(covariant _VoiceTrimWavePainter oldDelegate) {
-    return oldDelegate.startFraction != startFraction ||
+    return oldDelegate.waveform != waveform ||
+        oldDelegate.startFraction != startFraction ||
         oldDelegate.endFraction != endFraction ||
         oldDelegate.playbackFraction != playbackFraction ||
-        oldDelegate.isPlaying != isPlaying ||
-        oldDelegate.baseColor != baseColor ||
-        oldDelegate.selectedColor != selectedColor ||
-        !identical(oldDelegate.waveform, waveform);
+        oldDelegate.isPlaying != isPlaying;
   }
 }
