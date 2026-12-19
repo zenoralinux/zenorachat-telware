@@ -936,6 +936,25 @@ jobs:
             "$APK_PATH" "$APK_PATH.sha256" \
             --target "$RELEASE_TARGET" \
             --title "Zenora chat Android v${APP_VERSION} (build ${BUILD_NUMBER})" \
-            --notes "Zenora chat Android arm64-v8a release.\n\n- GIF Picker uses a true three-column Masonry layout with original media ratios, skeleton placeholders, automatic preview downloads and silent looping playback; picker tiles show no download controls or progress bars.\n- Selecting a GIF immediately creates an optimistic pending message. The same local media/cache is retained while the server acknowledgement promotes it to the sent message.\n- GIF bubbles use the standard media-message bubble spacing and background. They show a thumbnail with a centered circular download/cancel/retry control and circular progress; after download they autoplay silently in an infinite loop inline without opening Media Viewer or requiring a Play tap.\n- GIF playback is visibility-aware and shares protected-media downloads/cache; hardware decoders are released off-screen and in background.\n- Existing Zenora Web/API contract is unchanged. Sticker packs and Save GIF from chat messages are retained.\n- Voice recording keeps the existing composer gesture and adds an inline trim preview with a native Android AAC trim output; the original draft is preserved if trim preparation fails.\n- Voice recordings use the matching AAC-in-MPEG-4 (.m4a) container; the client sends its actual audio MIME and retains a compatibility fallback for older API revisions that incorrectly gate voice uploads on music permission.
-- Voice upload failures now retain the failing API stage, HTTP status, and server error code in the bubble; retry clears the diagnostic and reuses the original local recording and message operation ID with a fresh upload session.
-- Voice bubbles decode real PCM waveform samples locally on-device and cache them beside the media file; quiet leading samples render as short muted bars without shifting playback time or waveform alignment. No waveform metadata is requested from the API.\n- Voice Trim replaces the normal composer row while active, hiding Attach and the emoji picker; its waveform and send action use the active Zenora theme palette.\n- The client remains compatible with existing deployed API revisions; the companion API branch adds voice-permission validation at chunk initialization and idempotent voice-send acknowledgements.\n- Artifact: Android arm64-v8a APK.\n- SHA-256 checksum is attached."
+            NOTES_FILE="$RUNNER_TEMP/zenora-release-notes.md"
+          cat > "$NOTES_FILE" <<'NOTES'
+          Zenora chat Android arm64-v8a release.
+
+          - GIF Picker uses a true three-column Masonry layout with original media ratios, skeleton placeholders, automatic preview downloads and silent looping playback.
+          - GIF bubbles retain the standard media-message styling and use centered download/cancel/retry controls with inline silent looping playback after download.
+          - Existing Zenora Web/API contract is unchanged. Sticker packs and Save GIF from chat messages are retained.
+          - Voice Trim keeps the existing composer gesture with inline trim preview and native Android AAC trimming; the original draft is preserved if trim preparation fails.
+          - Voice recordings now use the matching AAC-in-MPEG-4 (.m4a) container. The client sends its actual audio MIME and retains a compatibility fallback for older API revisions that incorrectly gate voice uploads on music permission.
+          - Voice upload failures retain the failing API stage, HTTP status, and server error code in the bubble. Retry clears the diagnostic and reuses the original local recording and message operation ID with a fresh upload session.
+          - Real PCM waveform samples are decoded locally and cached beside the media file. Quiet leading samples render as short muted bars without shifting playback time or waveform alignment.
+          - Voice Trim replaces the normal composer row while active, hiding Attach and the emoji picker; its waveform and send action use the active Zenora theme palette.
+          - The client remains compatible with existing deployed API revisions; the companion API branch adds voice-permission validation at chunk initialization and idempotent voice-send acknowledgements.
+          - Artifact: Android arm64-v8a APK.
+          - SHA-256 checksum is attached.
+          NOTES
+
+          gh release create "$RELEASE_TAG" \
+            "$APK_PATH" "$APK_PATH.sha256" \
+            --target "$RELEASE_TARGET" \
+            --title "Zenora chat Android v${APP_VERSION} (build ${BUILD_NUMBER})" \
+            --notes-file "$NOTES_FILE"
