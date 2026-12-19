@@ -553,6 +553,8 @@ class ChatsViewModel extends _$ChatsViewModel {
     required double progress,
     required bool isUploading,
     required bool uploadFailed,
+    String? uploadError,
+    bool clearUploadError = false,
   }) {
     final chatIndex = getChatIndex(chatId);
     if (chatIndex < 0 || localMessageId.isEmpty) return;
@@ -565,9 +567,12 @@ class ChatsViewModel extends _$ChatsViewModel {
     if (current.content is! AudioContent) return;
     final audio = current.content as AudioContent;
     final normalizedProgress = progress.clamp(0.0, 1.0).toDouble();
+    final nextUploadError =
+        clearUploadError ? null : (uploadError ?? audio.uploadError);
     if (audio.uploadProgress == normalizedProgress &&
         audio.isUploading == isUploading &&
-        audio.uploadFailed == uploadFailed) {
+        audio.uploadFailed == uploadFailed &&
+        audio.uploadError == nextUploadError) {
       return;
     }
 
@@ -577,6 +582,8 @@ class ChatsViewModel extends _$ChatsViewModel {
         uploadProgress: normalizedProgress,
         isUploading: isUploading,
         uploadFailed: uploadFailed,
+        uploadError: uploadError,
+        clearUploadError: clearUploadError,
       ),
     );
     state = [
