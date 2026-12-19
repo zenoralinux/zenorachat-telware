@@ -160,7 +160,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       _videoNoteTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted || !_videoNoteRecorder.isRecording) return;
         setState(() { _videoNoteElapsedSeconds = _videoNoteRecorder.elapsed.inSeconds; });
-        if (_videoNoteRecorder.elapsed >= const Duration(milliseconds: 59500)) {
+        if (_videoNoteRecorder.elapsed >= const Duration(seconds: 59)) {
           unawaited(_stopVideoNoteToDraft());
         }
       });
@@ -174,6 +174,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         setState(() {
           _isStartingVideoNote = false;
           _isVideoNoteMode = false;
+          _activeCaptureMode = null;
         });
         showToastMessage('Camera recording could not start: $error');
       }
@@ -191,7 +192,10 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       if (result.durationMilliseconds < VideoNoteTrimService.minimumTrimMilliseconds) {
         final file = File(result.filePath);
         if (await file.exists()) await file.delete();
-        if (mounted) showToastMessage('Record a slightly longer video message.');
+        if (mounted) {
+          setState(() { _activeCaptureMode = null; _isVideoNoteMode = false; });
+          showToastMessage('Record a slightly longer video message.');
+        }
         return;
       }
       if (!mounted) return;
@@ -374,29 +378,6 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                   strokeWidth: 4,
                   color: Palette.accent,
                   backgroundColor: Colors.white24,
-                ),
-              ),
-              Positioned(
-                top: 8,
-                right: 8,
-                child: Material(
-                  color: Colors.black.withOpacity(.48),
-                  shape: const CircleBorder(),
-                  child: IconButton(
-                    tooltip: 'Switch camera',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: _videoNoteRecorder.isRecording
-                        ? null
-                        : () async {
-                            try {
-                              await _videoNoteRecorder.switchCamera();
-                              if (mounted) setState(() {});
-                            } catch (error) {
-                              if (mounted) showToastMessage('Could not switch camera: $error');
-                            }
-                          },
-                    icon: const Icon(Icons.flip_camera_android_rounded, color: Colors.white, size: 20),
-                  ),
                 ),
               ),
               Positioned(
