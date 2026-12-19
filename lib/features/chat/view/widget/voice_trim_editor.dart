@@ -70,7 +70,9 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
         unawaited(_previewPlayer.pause());
       }
       _previewPositionMilliseconds = _start;
-      unawaited(_previewPlayer.seek(Duration(milliseconds: _start)));
+      if (_sourceReady) {
+        unawaited(_previewPlayer.seek(Duration(milliseconds: _start)));
+      }
     }
   }
 
