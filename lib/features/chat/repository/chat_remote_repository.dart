@@ -1812,6 +1812,8 @@ class ChatRemoteRepository {
     required String clientMessageId,
     int durationSeconds = 0,
     String? replyToMessageId,
+    CancelToken? cancelToken,
+    void Function(int sentBytes, int totalBytes)? onUploadProgress,
   }) async {
     try {
       final roomId = int.tryParse(chatId);
@@ -1824,6 +1826,8 @@ class ChatRemoteRepository {
         clientMessageId: clientMessageId,
         durationSeconds: durationSeconds,
         replyToId: int.tryParse(replyToMessageId ?? '') ?? 0,
+        cancelToken: cancelToken,
+        onUploadProgress: onUploadProgress,
       );
       final message = _asMap(payload['message']);
       if (message.isEmpty) {
