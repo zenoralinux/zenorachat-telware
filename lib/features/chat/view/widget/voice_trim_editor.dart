@@ -252,13 +252,14 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
                 final handleWidth = 28.0;
                 final maxHandleLeft =
                     math.max(0.0, trackWidth - handleWidth).toDouble();
-                final startLeft = (startFraction * trackWidth - handleWidth / 2)
+                final usableWidth = math.max(1.0, trackWidth - handleWidth);
+                final startLeft = (startFraction * usableWidth)
                     .clamp(0.0, maxHandleLeft)
                     .toDouble();
-                final endLeft = (endFraction * trackWidth - handleWidth / 2)
+                final endLeft = (endFraction * usableWidth)
                     .clamp(0.0, maxHandleLeft)
                     .toDouble();
-                final millisecondsPerPixel = _duration / trackWidth;
+                final millisecondsPerPixel = _duration / usableWidth;
 
                 return SizedBox(
                   key: const ValueKey('voice-trim-waveform'),
@@ -464,7 +465,8 @@ class _VoiceTrimWavePainter extends CustomPainter {
     if (size.width <= 0 || size.height <= 0) return;
 
     const gap = 1.25;
-    final innerWidth = math.max(1.0, size.width);
+    const edgeInset = 14.0;
+    final innerWidth = math.max(1.0, size.width - edgeInset * 2);
     final maxBars = math.max(
       28,
       math.min(96, ((innerWidth + gap) / 2.35).floor()),
@@ -484,9 +486,9 @@ class _VoiceTrimWavePainter extends CustomPainter {
       (innerWidth - (values.length - 1) * gap) / values.length,
     ).toDouble();
     final actualWidth = barWidth * values.length + gap * (values.length - 1);
-    final startX = math.max(0.0, (innerWidth - actualWidth) / 2);
-    final selectedLeft = startFraction * size.width;
-    final selectedRight = endFraction * size.width;
+    final startX = edgeInset + math.max(0.0, (innerWidth - actualWidth) / 2);
+    final selectedLeft = edgeInset + startFraction * innerWidth;
+    final selectedRight = edgeInset + endFraction * innerWidth;
 
     canvas.drawRRect(
       RRect.fromRectAndRadius(
@@ -538,7 +540,7 @@ class _VoiceTrimWavePainter extends CustomPainter {
     if (isPlaying &&
         playbackFraction >= startFraction &&
         playbackFraction <= endFraction) {
-      final playheadX = playbackFraction * size.width;
+      final playheadX = edgeInset + playbackFraction * innerWidth;
       canvas.drawCircle(
         Offset(playheadX, size.height / 2),
         2.1,
