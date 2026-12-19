@@ -31,6 +31,7 @@ on:
       - feat/zenora-telegram-video-note-trim-upload-player-20261219
       - fix/zenora-video-note-mode-tap-routing-20261219
       - feat/zenora-video-note-voice-recorder-trim-ui-parity-20261219
+      - feat/zenora-video-note-standalone-preview-camera-switch-20261220
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -872,6 +873,11 @@ jobs:
           grep -Fq 'ComposerRecordingControls(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'VideoNoteCameraPreview(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'VideoNoteTrimBar(' lib/features/chat/view/widget/video_note_trim_editor.dart
+          grep -Fq 'VideoNoteCircularPreview(' lib/features/chat/view/widget/video_note_trim_editor.dart
+          grep -Fq 'canSwitchCamera: _videoNoteRecorder.canSwitchCamera' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'mergeSegments(' lib/features/chat/services/video_note_recording_service.dart
+          grep -Fq '"mergeVideos" ->' android/app/src/main/kotlin/com/example/telware_cross_platform/MainActivity.kt
+          ! grep -Fq 'ColoredBox' lib/features/chat/view/widget/video_note_camera_preview.dart
           grep -Fq 'onTap: onToggleMode' lib/features/chat/view/widget/video_note_mode_toggle.dart
           grep -Fq 'dragPosition: dragPosition' lib/features/chat/view/widget/composer_recording_controls.dart
           grep -Fq 'width: slideWidth' lib/features/chat/view/widget/composer_recording_controls.dart
@@ -983,6 +989,8 @@ jobs:
           - Voice Trim replaces the normal composer row while active, hiding Attach and the emoji picker; its waveform and send action use the active Zenora theme palette.
           - Video Notes use an explicit capture-mode snapshot, a circular live recording preview, a persistent local draft, Media3 MP4 trimming, real extracted filmstrip frames and a sender-selected poster.
           - Video Note recording now shares the exact composer recording row with Voice Messages: the same timer, slide-to-cancel, lock, pause, cancel and finish controls sit below a circular live camera viewfinder.
+          - The Video Note viewfinder is a fully transparent, independent circular live preview with no card or backdrop; the front/rear camera control sits separately beside the circle.
+          - Switching cameras during recording closes the current capture segment, resumes on the selected lens and joins all video/audio segments with AndroidX Media3 into one MP4 before Trim.
           - Video Note trimming now uses the compact Voice Trim capsule layout with a real video filmstrip, draggable start/end handles, inline preview duration and matching discard/send actions.
           - Video Note pending uploads expose progress, cancellation and retry in the circular bubble. Playback supports single-active-player coordination, a draggable circular seek ring and animated expand/shrink controls.
           - The client remains compatible with existing deployed API revisions; the companion API branch adds voice-permission validation at chunk initialization and idempotent voice-send acknowledgements.
