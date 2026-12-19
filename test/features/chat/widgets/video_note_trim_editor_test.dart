@@ -57,9 +57,12 @@ void main() {
     await tester.pump();
     expect(changedStart, greaterThan(1000));
 
-    await tester.tap(find.byKey(const ValueKey<String>('video-note-trim-end-handle')));
+    await tester.drag(
+      find.byKey(const ValueKey<String>('video-note-trim-end-handle')),
+      const Offset(12, 0),
+    );
     await tester.pump();
-    expect(changedEnd, 9000);
+    expect(changedEnd, greaterThan(9000));
 
     await tester.tap(find.byKey(const ValueKey<String>('video-note-trim-discard')));
     await tester.tap(find.byKey(const ValueKey<String>('video-note-trim-send')));
