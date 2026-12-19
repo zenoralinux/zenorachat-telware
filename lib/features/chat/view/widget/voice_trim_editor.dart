@@ -237,8 +237,10 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
         borderRadius: BorderRadius.circular(30),
         border: Border.all(color: Palette.accent.withOpacity(.20)),
       ),
-      child: Row(
-        children: [
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Row(
+          children: [
           _RoundTrimAction(
             key: const ValueKey('voice-trim-trash'),
             background: Palette.primaryText.withOpacity(.10),
@@ -404,7 +406,8 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
                   )
                 : null,
           ),
-        ],
+          ],
+        ),
       ),
     );
   }
