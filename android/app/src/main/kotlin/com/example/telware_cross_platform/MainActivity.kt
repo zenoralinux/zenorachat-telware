@@ -320,7 +320,9 @@ class MainActivity : FlutterActivity() {
             }
             // Media3 normalizes differing camera dimensions/codecs into one
             // MP4 while preserving the microphone audio from each segment.
-            val sequence = EditedMediaItemSequence.withAudioAndVideoFrom(editedItems)
+            val sequence = EditedMediaItemSequence.Builder()
+                .addItems(editedItems)
+                .build()
             val composition = Composition.Builder(sequence).build()
             val transformer = Transformer.Builder(this)
                 .setVideoMimeType(MimeTypes.VIDEO_H264)
