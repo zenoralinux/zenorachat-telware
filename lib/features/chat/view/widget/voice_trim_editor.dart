@@ -17,6 +17,7 @@ class VoiceTrimEditor extends StatefulWidget {
     required this.onDiscard,
     required this.onSend,
     this.isSending = false,
+    this.waveformLoading = false,
   });
 
   final String filePath;
@@ -28,6 +29,7 @@ class VoiceTrimEditor extends StatefulWidget {
   final VoidCallback onDiscard;
   final VoidCallback onSend;
   final bool isSending;
+  final bool waveformLoading;
 
   @override
   State<VoiceTrimEditor> createState() => _VoiceTrimEditorState();
@@ -271,7 +273,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
                       Positioned.fill(
                         child: DecoratedBox(
                           decoration: BoxDecoration(
-                            color: const Color(0xFF8F56C8),
+                            color: Palette.quaternary,
                             borderRadius: BorderRadius.circular(22),
                           ),
                           child: CustomPaint(
@@ -308,7 +310,8 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    if (!_sourceReady && _isPreparing)
+                                    if (widget.waveformLoading ||
+                                        (!_sourceReady && _isPreparing))
                                       const SizedBox(
                                         width: 16,
                                         height: 16,
@@ -386,7 +389,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
           const SizedBox(width: 7),
           _RoundTrimAction(
             key: const ValueKey('voice-trim-send'),
-            background: const Color(0xFF8F56C8),
+            background: Palette.accent,
             icon: Icons.send_rounded,
             tooltip: 'Send voice message',
             onTap: widget.isSending ? null : widget.onSend,
@@ -477,13 +480,10 @@ class _VoiceTrimWavePainter extends CustomPainter {
       28,
       math.min(72, ((innerWidth + gap) / 3.2).floor()),
     ).toInt();
-    final source = waveform.isEmpty
-        ? List<double>.generate(
-            52,
-            (index) => .16 + ((index * 17) % 70) / 100,
-            growable: false,
-          )
-        : waveform;
+    // Never invent waveform data. An empty list means the local decoder has
+    // not completed or the file did not contain readable PCM audio.
+    if (waveform.isEmpty) return;
+    final source = waveform;
     final values = source.length > maxBars
         ? _downsample(source, maxBars)
         : source;
@@ -515,8 +515,9 @@ class _VoiceTrimWavePainter extends CustomPainter {
       ..color = Colors.white.withOpacity(.96);
 
     for (var index = 0; index < values.length; index++) {
-      final amplitude = values[index].abs().clamp(.05, 1.0).toDouble();
-      final height = math.max(4.0, amplitude * (size.height * .62)).toDouble();
+      final amplitude = values[index].abs().clamp(0.0, 1.0).toDouble();
+      if (amplitude < .018) continue;
+      final height = math.max(2.0, amplitude * (size.height * .72)).toDouble();
       final fraction = (index + .5) / values.length;
       final x = startX + index * (barWidth + gap);
       final isSelected = fraction >= startFraction && fraction <= endFraction;
