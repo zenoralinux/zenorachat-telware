@@ -36,7 +36,7 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
   final Future<bool> Function(GifItem gif) onSendGif;
   final void Function() unreferenceMessages;
   final void Function() editMessage;
-  final void Function({
+  final Future<bool> Function({
     required String contentType,
     required WidgetRef ref,
     String? fileName,
@@ -411,7 +411,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           IconButton(
             tooltip: 'Send Video Note',
             visualDensity: VisualDensity.compact,
-            onPressed: _stopAndSendVideoNote,
+            onPressed: _finishVideoNoteRecordingDraft,
             icon: const Icon(Icons.send_rounded, color: Palette.accent),
           ),
         ],
