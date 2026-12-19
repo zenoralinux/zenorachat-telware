@@ -932,11 +932,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gh release create "$RELEASE_TAG" \
-            "$APK_PATH" "$APK_PATH.sha256" \
-            --target "$RELEASE_TARGET" \
-            --title "Zenora chat Android v${APP_VERSION} (build ${BUILD_NUMBER})" \
-            NOTES_FILE="$RUNNER_TEMP/zenora-release-notes.md"
+          NOTES_FILE="$RUNNER_TEMP/zenora-release-notes.md"
           cat > "$NOTES_FILE" <<'NOTES'
           Zenora chat Android arm64-v8a release.
 
