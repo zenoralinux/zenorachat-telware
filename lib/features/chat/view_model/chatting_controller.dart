@@ -2446,6 +2446,7 @@ class ChattingController {
       progress: 0,
       isUploading: false,
       uploadFailed: false,
+      clearUploadError: true,
     );
     unawaited(_sendPendingZenoraVoiceMessage(
       chatId: chatId,
@@ -2500,6 +2501,7 @@ class ChattingController {
         progress: 0,
         isUploading: true,
         uploadFailed: false,
+        clearUploadError: true,
       );
 
       final result = await _remoteRepository.sendVoiceMessage(
@@ -2547,8 +2549,10 @@ class ChattingController {
           progress: 0,
           isUploading: false,
           uploadFailed: true,
+          uploadError: result.appError?.error ??
+              'The server did not confirm this voice message. Tap to retry.',
         );
-        debugPrint('Zenora voice message remains pending: ${result.appError ?? 'missing server id'}');
+        debugPrint('Zenora voice message remains pending: ${result.appError?.error ?? 'missing server id'}');
         await _persistCurrentZenoraChats();
         return;
       }
@@ -2559,6 +2563,7 @@ class ChattingController {
         progress: 1,
         isUploading: false,
         uploadFailed: false,
+        clearUploadError: true,
       );
       await updateMessageId(
         msgId: serverMessageId,
@@ -2583,6 +2588,9 @@ class ChattingController {
           progress: 0,
           isUploading: false,
           uploadFailed: true,
+          uploadError: error is ZenoraApiException
+              ? error.message
+              : 'Voice upload failed. Check your connection and tap to retry.',
         );
         debugPrint('Zenora voice message send failed: $error');
         debugPrint(stackTrace.toString());
