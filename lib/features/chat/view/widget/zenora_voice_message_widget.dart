@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:audio_waveforms/audio_waveforms.dart' show PlayerController;
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_playback_service.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_voice_waveform_service.dart';
 
 /// Telegram-like voice bubble backed only by ZenoraChat's authenticated media API.
 class ZenoraVoiceMessageWidget extends StatefulWidget {
@@ -47,23 +47,12 @@ class ZenoraVoiceMessageWidget extends StatefulWidget {
 }
 
 class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
-  static const List<double> _wavePattern = <double>[
-    .35, .45, .60, .78, .58, .42, .66, .50, .32, .54,
-    .74, .44, .62, .38, .82, .52, .31, .69, .47, .76,
-    .40, .57, .88, .46, .64, .34, .72, .50, .81, .43,
-    .60, .37, .70, .48, .84, .55, .33, .67, .45, .75,
-  ];
-
-  static final Map<String, List<double>> _waveformCache =
-      <String, List<double>>{};
-
   final ZenoraVoicePlaybackService _playback =
       ZenoraVoicePlaybackService.instance;
-  List<double> _waveform = List<double>.generate(
-    52,
-    (index) => _wavePattern[index % _wavePattern.length],
-    growable: false,
-  );
+  // Empty until the local PCM decoder produces real samples. Never render a
+  // fabricated pattern as if it represented the voice recording.
+  List<double> _waveform = <double>[];
+  int _waveformGeneration = 0;
 
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<Duration?>? _durationSubscription;
@@ -141,6 +130,8 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
         oldWidget.filePath != widget.filePath) {
       _localFilePath = widget.filePath;
       _localFileReady = false;
+      _waveformGeneration++;
+      _waveform = <double>[];
       _errorMessage = null;
       unawaited(_restoreCachedFile());
     }
@@ -148,6 +139,8 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
 
   Future<void> _restoreCachedFile() async {
     final generation = ++_restoreGeneration;
+    _waveformGeneration++;
+    _waveform = <double>[];
     final suppliedPath = (widget.filePath ?? '').trim();
     if (suppliedPath.isNotEmpty) {
       final suppliedFile = File(suppliedPath);
@@ -196,30 +189,27 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
   Future<void> _extractVoiceWaveform(String path) async {
     final normalizedPath = path.trim();
     if (normalizedPath.isEmpty) return;
-    final cached = _waveformCache[normalizedPath];
-    if (cached != null) {
-      if (mounted) setState(() => _waveform = cached);
-      return;
-    }
-
-    final file = File(normalizedPath);
-    if (!await file.exists() || await file.length() <= 0) return;
-    final extractor = PlayerController();
+    final generation = ++_waveformGeneration;
     try {
-      final values = await extractor.extractWaveformData(
-        path: normalizedPath,
-        noOfSamples: 52,
+      final values = await ZenoraVoiceWaveformService.extract(
+        filePath: normalizedPath,
+        sampleCount: 52,
       );
-      if (values.isEmpty) return;
-      final normalized = List<double>.unmodifiable(
-        values.map((value) => value.abs().clamp(.05, 1.0).toDouble()),
-      );
-      _waveformCache[normalizedPath] = normalized;
-      if (mounted) setState(() => _waveform = normalized);
+      if (!mounted ||
+          generation != _waveformGeneration ||
+          _localFilePath != normalizedPath) {
+        return;
+      }
+      setState(() => _waveform = values);
     } catch (error) {
-      debugPrint('Zenora voice waveform extraction skipped: $error');
-    } finally {
-      extractor.dispose();
+      if (mounted &&
+          generation == _waveformGeneration &&
+          _localFilePath == normalizedPath) {
+        // Leave the waveform empty on decode failure instead of displaying
+        // a flat or fabricated line.
+        setState(() => _waveform = <double>[]);
+      }
+      debugPrint('Zenora local voice waveform extraction failed: $error');
     }
   }
 
@@ -422,9 +412,11 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
 
     return ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 210, maxWidth: 286),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 7),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
           Material(
             color: Colors.transparent,
             shape: const CircleBorder(),
@@ -579,7 +571,8 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
               ],
             ),
           ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -616,8 +609,9 @@ class _ZenoraVoiceWavePainter extends CustomPainter {
       ..strokeWidth = 1.1;
 
     for (var index = 0; index < count; index++) {
-      final amplitude = amplitudes[index].abs().clamp(.06, 1.0).toDouble();
-      final height = math.max(3.5, size.height * amplitude * .78).toDouble();
+      final amplitude = amplitudes[index].abs().clamp(0.0, 1.0).toDouble();
+      if (amplitude < .018) continue;
+      final height = math.max(2.0, size.height * amplitude * .88).toDouble();
       final top = (size.height - height) / 2;
       final left = startX + index * (barWidth + gap);
       final rect = Rect.fromLTWH(left, top, barWidth, height);
