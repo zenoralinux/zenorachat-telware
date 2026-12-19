@@ -185,21 +185,23 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
   @override
   Widget build(BuildContext context) {
     final player = _player;
-    final previewReady = _ready &&
-        player != null &&
-        player.value.isInitialized &&
-        player.value.size.width > 0 &&
-        player.value.size.height > 0;
-    final previewChild = previewReady
-        ? FittedBox(
+    final readyPlayer = _ready &&
+            player != null &&
+            player.value.isInitialized &&
+            player.value.size.width > 0 &&
+            player.value.size.height > 0
+        ? player
+        : null;
+    final previewChild = readyPlayer == null
+        ? null
+        : FittedBox(
             fit: BoxFit.cover,
             child: SizedBox(
-              width: player.value.size.width,
-              height: player.value.size.height,
-              child: VideoPlayer(player),
+              width: readyPlayer.value.size.width,
+              height: readyPlayer.value.size.height,
+              child: VideoPlayer(readyPlayer),
             ),
-          )
-        : null;
+          );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
