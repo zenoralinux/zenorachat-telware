@@ -19,10 +19,14 @@ import 'package:telware_cross_platform/features/chat/services/audio_recording_se
 import 'package:telware_cross_platform/features/chat/services/voice_trim_service.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_waveform_service.dart';
 import 'package:telware_cross_platform/features/chat/services/video_note_recording_service.dart';
+import 'package:telware_cross_platform/features/chat/services/video_note_trim_service.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/video_note_trim_editor.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/voice_trim_editor.dart';
 import 'package:telware_cross_platform/features/chat/models/gif_models.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/emoji_picker_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/slide_to_cancel_widget.dart';
+
+enum _ComposerCaptureMode { voice, videoNote }
 
 class BottomInputBarWidget extends ConsumerStatefulWidget {
   final TextEditingController controller; // Accept controller as a parameter
@@ -94,12 +98,21 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   List<double> _voiceDraftWaveform = <double>[];
   bool _isLoadingVoiceDraftWaveform = false;
   bool _isSendingVoiceDraft = false;
+  _ComposerCaptureMode? _activeCaptureMode;
+  String? _videoNoteDraftPath;
+  int _videoNoteDraftDurationMilliseconds = 0;
+  int _videoNoteTrimStartMilliseconds = 0;
+  int _videoNoteTrimEndMilliseconds = 0;
+  List<String> _videoNoteDraftFrames = <String>[];
+  bool _isPreparingVideoNoteFrames = false;
+  bool _isSendingVideoNoteDraft = false;
 
   bool get _isVideoNoteCaptureActive => _videoNoteRecorder.isRecording;
 
   Future<void> _toggleVideoNoteMode() async {
     if (widget.notAllowedToSend || _videoNoteRecorder.isRecording ||
-        _isStartingVideoNote) {
+        _isStartingVideoNote || widget.audioRecorderService.isRecording ||
+        widget.audioRecorderService.isRecordingCompleted) {
       return;
     }
     final enableVideoMode = !_isVideoNoteMode;
@@ -110,7 +123,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   }
 
   Future<void> _startVideoNoteRecording() async {
-    if (!_isVideoNoteMode || widget.notAllowedToSend ||
+    if (_activeCaptureMode != _ComposerCaptureMode.videoNote || widget.notAllowedToSend ||
         _videoNoteRecorder.isRecording || _isStartingVideoNote) {
       return;
     }
@@ -132,14 +145,15 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       });
       _videoNoteTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted || !_videoNoteRecorder.isRecording) return;
-        setState(() {
-          _videoNoteElapsedSeconds = _videoNoteRecorder.elapsed.inSeconds;
-        });
+        setState(() { _videoNoteElapsedSeconds = _videoNoteRecorder.elapsed.inSeconds; });
+        if (_videoNoteRecorder.elapsed >= const Duration(milliseconds: 59500)) {
+          unawaited(_stopVideoNoteToDraft());
+        }
       });
       // Camera initialization can take longer than the platform long-press
       // callback. Honour a finger release that happened while it initialized.
       if (_videoNoteFingerReleased && !_isVideoNoteLocked) {
-        unawaited(_stopAndSendVideoNote());
+        unawaited(_stopVideoNoteToDraft());
       }
     } catch (error) {
       if (mounted) {
@@ -153,41 +167,139 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     }
   }
 
-  Future<void> _stopAndSendVideoNote() async {
+  Future<void> _stopVideoNoteToDraft() async {
     if (!_videoNoteRecorder.isRecording) return;
     _videoNoteTimer?.cancel();
     _videoNoteTimer = null;
     try {
       final result = await _videoNoteRecorder.stopRecording();
-      if (result == null || result.filePath.isEmpty) {
-        throw StateError('The recorded video note is empty.');
+      if (result == null || result.filePath.isEmpty) throw StateError('The recorded video note is empty.');
+      if (result.durationMilliseconds < VideoNoteTrimService.minimumTrimMilliseconds) {
+        final file = File(result.filePath);
+        if (await file.exists()) await file.delete();
+        if (mounted) showToastMessage('Record a slightly longer video message.');
+        return;
       }
       if (!mounted) return;
       setState(() {
         _isVideoNoteLocked = false;
         _videoNoteElapsedSeconds = result.durationSeconds;
         _isVideoNoteMode = false;
+        _activeCaptureMode = null;
+        _videoNoteDraftPath = result.filePath;
+        _videoNoteDraftDurationMilliseconds = result.durationMilliseconds;
+        _videoNoteTrimStartMilliseconds = 0;
+        _videoNoteTrimEndMilliseconds = result.durationMilliseconds;
+        _videoNoteDraftFrames = <String>[];
+        _isPreparingVideoNoteFrames = true;
+        _isSendingVideoNoteDraft = false;
       });
-      widget.sendMessage(
-        ref: ref,
-        contentType: 'video_note',
-        filePath: result.filePath,
-        fileName: result.filePath.split('/').last,
-        durationSeconds: result.durationSeconds,
-      );
-      widget.unreferenceMessages();
       await _videoNoteRecorder.dispose();
+      try {
+        final frames = await VideoNoteTrimService.extractFrames(
+          filePath: result.filePath, durationMilliseconds: result.durationMilliseconds, count: 12);
+        if (mounted && _videoNoteDraftPath == result.filePath) {
+          setState(() => _videoNoteDraftFrames = frames);
+        }
+      } catch (error) {
+        debugPrint('Video Note filmstrip extraction failed: $error');
+      } finally {
+        if (mounted && _videoNoteDraftPath == result.filePath) {
+          setState(() => _isPreparingVideoNoteFrames = false);
+        }
+      }
     } catch (error) {
       if (mounted) showToastMessage('Failed to finish Video Note: $error');
       await _videoNoteRecorder.cancelRecording();
-      if (mounted) {
-        setState(() {
-          _isVideoNoteLocked = false;
-          _isVideoNoteMode = false;
-        });
-      }
+      if (mounted) setState(() {
+        _isVideoNoteLocked = false;
+        _isVideoNoteMode = false;
+        _activeCaptureMode = null;
+      });
       await _videoNoteRecorder.dispose();
     }
+  }
+
+  Future<void> _sendVideoNoteDraft() async {
+    if (_isSendingVideoNoteDraft) return;
+    final sourcePath = (_videoNoteDraftPath ?? '').trim();
+    final sourceDuration = _videoNoteDraftDurationMilliseconds;
+    if (sourcePath.isEmpty || sourceDuration < VideoNoteTrimService.minimumTrimMilliseconds) {
+      showToastMessage('The video message draft is no longer available.');
+      return;
+    }
+    final start = _videoNoteTrimStartMilliseconds.clamp(0, sourceDuration).toInt();
+    final end = _videoNoteTrimEndMilliseconds.clamp(start, sourceDuration).toInt();
+    if (end - start < VideoNoteTrimService.minimumTrimMilliseconds) {
+      showToastMessage('Select at least one second of video.');
+      return;
+    }
+    setState(() => _isSendingVideoNoteDraft = true);
+    String sendPath = sourcePath;
+    var durationMs = end - start;
+    try {
+      if (start > 20 || end < sourceDuration - 20) {
+        final trimmed = await VideoNoteTrimService.trim(
+          inputPath: sourcePath, startMilliseconds: start, endMilliseconds: end);
+        sendPath = trimmed.filePath;
+        durationMs = trimmed.durationMilliseconds;
+      }
+      String? thumbnailPath;
+      if (_videoNoteDraftFrames.isNotEmpty) {
+        final index = (((start + end) / 2 / sourceDuration) *
+          (_videoNoteDraftFrames.length - 1)).round().clamp(0, _videoNoteDraftFrames.length - 1);
+        thumbnailPath = _videoNoteDraftFrames[index];
+      }
+      widget.sendMessage(
+        ref: ref,
+        contentType: 'video_note',
+        filePath: sendPath,
+        fileName: sendPath.split('/').last,
+        durationSeconds: (durationMs / 1000).round().clamp(1, 60).toInt(),
+        thumbnailPath: thumbnailPath,
+      );
+      widget.unreferenceMessages();
+      if (!mounted) return;
+      setState(() {
+        _videoNoteDraftPath = null;
+        _videoNoteDraftDurationMilliseconds = 0;
+        _videoNoteTrimStartMilliseconds = 0;
+        _videoNoteTrimEndMilliseconds = 0;
+        _videoNoteDraftFrames = <String>[];
+        _isPreparingVideoNoteFrames = false;
+        _isSendingVideoNoteDraft = false;
+        _activeCaptureMode = null;
+      });
+    } catch (error) {
+      debugPrint('Video Note trim/send preparation failed: $error');
+      if (mounted) {
+        setState(() => _isSendingVideoNoteDraft = false);
+        showToastMessage('Could not prepare the video message. The original recording is kept.');
+      }
+    }
+  }
+
+  Future<void> _discardVideoNoteDraft() async {
+    final path = _videoNoteDraftPath;
+    final frames = List<String>.from(_videoNoteDraftFrames);
+    if (path != null && path.isNotEmpty) {
+      final file = File(path);
+      if (await file.exists()) { try { await file.delete(); } catch (_) {} }
+    }
+    for (final framePath in frames) {
+      final frame = File(framePath);
+      if (await frame.exists()) { try { await frame.delete(); } catch (_) {} }
+    }
+    if (!mounted) return;
+    setState(() {
+      _videoNoteDraftPath = null;
+      _videoNoteDraftDurationMilliseconds = 0;
+      _videoNoteTrimStartMilliseconds = 0;
+      _videoNoteTrimEndMilliseconds = 0;
+      _videoNoteDraftFrames = <String>[];
+      _isPreparingVideoNoteFrames = false;
+      _isSendingVideoNoteDraft = false;
+    });
   }
 
   Future<void> _cancelVideoNoteRecording() async {
@@ -198,6 +310,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     setState(() {
       _isVideoNoteLocked = false;
       _videoNoteElapsedSeconds = 0;
+      _activeCaptureMode = null;
     });
   }
 
@@ -285,7 +398,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           IconButton(
             tooltip: 'Send Video Note',
             visualDensity: VisualDensity.compact,
-            onPressed: _stopAndSendVideoNote,
+            onPressed: _stopVideoNoteToDraft,
             icon: const Icon(Icons.send_rounded, color: Palette.accent),
           ),
         ],
@@ -512,16 +625,30 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     }
   }
 
+  void _onComposerLongPress() {
+    if (widget.notAllowedToSend || _videoNoteRecorder.isRecording ||
+        widget.audioRecorderService.isRecording || _isStartingVideoNote ||
+        _videoNoteDraftPath != null) return;
+    // Snapshot the selected mode for the whole pointer gesture.
+    if (_isVideoNoteMode) {
+      _activeCaptureMode = _ComposerCaptureMode.videoNote;
+      unawaited(_startVideoNoteRecording());
+    } else {
+      _activeCaptureMode = _ComposerCaptureMode.voice;
+      widget.audioRecorderService.startRecording(context);
+    }
+  }
+
   void _onLongPressUp() async {
     if (widget.notAllowedToSend) return;
 
-    if (_isVideoNoteMode) {
+    if (_activeCaptureMode == _ComposerCaptureMode.videoNote) {
       if (_isStartingVideoNote) {
         _videoNoteFingerReleased = true;
         return;
       }
       if (_isVideoNoteLocked || !_videoNoteRecorder.isRecording) return;
-      await _stopAndSendVideoNote();
+      await _stopVideoNoteToDraft();
       return;
     }
 
@@ -669,7 +796,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   void _onLongPressMoveUpdate(LongPressMoveUpdateDetails details) {
     if (widget.notAllowedToSend) return;
 
-    if (_isVideoNoteMode) {
+    if (_activeCaptureMode == _ComposerCaptureMode.videoNote) {
       if (_videoNoteRecorder.isRecording &&
           details.localPosition.dx.abs() > _cancelThreshold) {
         unawaited(_cancelVideoNoteRecording());
@@ -715,9 +842,9 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final isVoiceTrimActive =
-        widget.audioRecorderService.isRecordingCompleted &&
+    final isVoiceTrimActive = widget.audioRecorderService.isRecordingCompleted &&
         (widget.audioRecorderService.recordingPath ?? '').trim().isNotEmpty;
+    final isVideoNoteDraftActive = (_videoNoteDraftPath ?? '').trim().isNotEmpty;
     debugPrint('this is in the input field widget: ${widget.controller.text}');
     return Container(
       padding: EdgeInsets.symmetric(
@@ -727,7 +854,25 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       color: Palette.trinary,
       child: Column(
         children: [
-          if (isVoiceTrimActive)
+          if (isVideoNoteDraftActive)
+            VideoNoteTrimEditor(
+              filePath: _videoNoteDraftPath!,
+              durationMilliseconds: _videoNoteDraftDurationMilliseconds,
+              framePaths: _videoNoteDraftFrames,
+              startMilliseconds: _videoNoteTrimStartMilliseconds,
+              endMilliseconds: _videoNoteTrimEndMilliseconds,
+              onRangeChanged: (start, end) {
+                if (!mounted) return;
+                setState(() {
+                  _videoNoteTrimStartMilliseconds = start;
+                  _videoNoteTrimEndMilliseconds = end;
+                });
+              },
+              onDiscard: () => unawaited(_discardVideoNoteDraft()),
+              onSend: () => unawaited(_sendVideoNoteDraft()),
+              isSending: _isSendingVideoNoteDraft || _isPreparingVideoNoteFrames,
+            )
+          else if (isVoiceTrimActive)
             VoiceTrimEditor(
               filePath: widget.audioRecorderService.recordingPath!,
               waveform: _voiceDraftWaveform,
@@ -917,14 +1062,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                 if (!widget.audioRecorderService.isRecordingCompleted) ...[
                   GestureDetector(
                     onTap: _toggleVideoNoteMode,
-                    onLongPress: () {
-                      if (widget.notAllowedToSend) return;
-                      if (_isVideoNoteMode) {
-                        unawaited(_startVideoNoteRecording());
-                      } else {
-                        widget.audioRecorderService.startRecording(context);
-                      }
-                    },
+                    onLongPress: _onComposerLongPress,
                     onLongPressUp: _onLongPressUp,
                     onLongPressMoveUpdate: _onLongPressMoveUpdate,
                     child: AnimatedSwitcher(
@@ -971,7 +1109,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
               ],
             ],
           ),
-          if (!isVoiceTrimActive) EmojiPickerWidget(
+          if (!isVoiceTrimActive && !isVideoNoteDraftActive) EmojiPickerWidget(
             textEditingController: widget.controller,
             emojiShowing: _emojiShowing,
             onSelectedMedia: sendGifsStickers,
