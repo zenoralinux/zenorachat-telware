@@ -33,7 +33,7 @@ class AudioRecorderService {
   AudioRecorderService({required this.updateUI})
       : _recorderController = RecorderController()
           ..androidEncoder = AndroidEncoder.aac
-          ..androidOutputFormat = AndroidOutputFormat.aac_adts
+          ..androidOutputFormat = AndroidOutputFormat.mpeg4
           ..iosEncoder = IosEncoder.kAudioFormatMPEG4AAC
           ..bitRate = 128000
           ..sampleRate = 44100;
