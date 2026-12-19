@@ -1990,17 +1990,36 @@ class ZenoraApiClient {
         if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
       };
 
-      var sendResponse = await dio.post(
-        'message_send.php',
-        data: FormData.fromMap(sendFields),
-        options: csrfFormOptions(),
-        cancelToken: cancelToken,
-      );
-      var sendPayload = _asStringMap(sendResponse.data);
+      Response<dynamic> sendResponse;
+      Map<String, dynamic> sendPayload;
+      try {
+        sendResponse = await dio.post(
+          'message_send.php',
+          data: FormData.fromMap(sendFields),
+          options: csrfFormOptions(),
+          cancelToken: cancelToken,
+        );
+        sendPayload = _asStringMap(sendResponse.data);
+      } on DioException catch (error) {
+        final rejectedPayload = _asStringMap(error.response?.data);
+        if ((rejectedPayload['error'] ?? '').toString() !=
+            'CLIENT_MESSAGE_ID_TEXT_ONLY') {
+          rethrow;
+        }
+        // Older deployed API versions send this validation as HTTP 422,
+        // which Dio surfaces as DioException. Retry the already-finished
+        // upload once without the optional media idempotency field.
+        sendFields.remove('client_message_id');
+        sendResponse = await dio.post(
+          'message_send.php',
+          data: FormData.fromMap(sendFields),
+          options: csrfFormOptions(),
+          cancelToken: cancelToken,
+        );
+        sendPayload = _asStringMap(sendResponse.data);
+      }
 
-      // Backward compatibility: older deployed Zenora API revisions reject
-      // client_message_id for media. Retry the same finished upload once
-      // without that optional field; newer API branches provide deduplication.
+      // Some proxies/API revisions return the same validation in a 2xx JSON body.
       if (sendPayload['ok'] != true &&
           (sendPayload['error'] ?? '').toString() == 'CLIENT_MESSAGE_ID_TEXT_ONLY') {
         sendFields.remove('client_message_id');
