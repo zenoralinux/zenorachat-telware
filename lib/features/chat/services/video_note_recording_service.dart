@@ -3,6 +3,7 @@ import 'package:camera/camera.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:telware_cross_platform/features/chat/services/video_note_trim_service.dart';
 
 class VideoNoteRecordingResult {
   const VideoNoteRecordingResult({
@@ -17,17 +18,21 @@ class VideoNoteRecordingResult {
       (durationMilliseconds / 1000).round().clamp(1, 60).toInt();
 }
 
-/// Camera-only recorder. It never falls back to the audio recorder and returns
-/// a durable local draft; sending is owned by the composer after trimming.
+/// Camera recorder with segmented lens switching. Every switch closes the
+/// current camera segment and resumes on the new lens. The segments are
+/// composed into one MP4 before the draft is returned to the trim editor.
 class VideoNoteRecordingService {
   CameraController? _controller;
   Stopwatch? _stopwatch;
+  List<CameraDescription> _availableCameras = <CameraDescription>[];
+  final List<String> _recordedSegments = <String>[];
   bool isRecording = false;
   bool isPaused = false;
   CameraLensDirection _lensDirection = CameraLensDirection.front;
 
   CameraController? get controller => _controller;
   Duration get elapsed => _stopwatch?.elapsed ?? Duration.zero;
+  bool get canSwitchCamera => _availableCameras.length > 1 && _controller != null;
 
   Future<void> initialize() async {
     if (_controller?.value.isInitialized == true) return;
@@ -40,12 +45,18 @@ class VideoNoteRecordingService {
       throw StateError('Microphone permission is required for Video Notes.');
     }
 
-    final cameras = await availableCameras();
-    if (cameras.isEmpty) throw StateError('No camera is available on this device.');
-    final selected = cameras.firstWhere(
+    _availableCameras = await availableCameras();
+    if (_availableCameras.isEmpty) {
+      throw StateError('No camera is available on this device.');
+    }
+    final selected = _availableCameras.firstWhere(
       (candidate) => candidate.lensDirection == _lensDirection,
-      orElse: () => cameras.first,
+      orElse: () => _availableCameras.first,
     );
+    await _initializeCamera(selected);
+  }
+
+  Future<void> _initializeCamera(CameraDescription selected) async {
     final next = CameraController(
       selected,
       ResolutionPreset.medium,
@@ -63,21 +74,81 @@ class VideoNoteRecordingService {
   }
 
   Future<void> switchCamera() async {
-    if (isRecording) throw StateError('Stop recording before switching cameras.');
-    final cameras = await availableCameras();
-    if (cameras.length < 2) return;
+    final current = _controller;
+    if (current == null || !current.value.isInitialized) return;
+    if (_availableCameras.length < 2) {
+      _availableCameras = await availableCameras();
+    }
+    if (_availableCameras.length < 2) return;
+
+    final previousDescription = current.description;
     final nextDirection = _lensDirection == CameraLensDirection.front
         ? CameraLensDirection.back
         : CameraLensDirection.front;
-    final selected = cameras.firstWhere(
+    final selected = _availableCameras.firstWhere(
       (camera) => camera.lensDirection == nextDirection,
-      orElse: () => cameras.first,
+      orElse: () => _availableCameras.firstWhere(
+        (camera) => camera.name != previousDescription.name,
+        orElse: () => _availableCameras.first,
+      ),
     );
-    final old = _controller;
+
+    final wasRecording = isRecording;
+    final wasPaused = isPaused;
+    if (wasRecording) {
+      _stopwatch?.stop();
+      late final XFile recorded;
+      try {
+        recorded = await current.stopVideoRecording();
+        await _rememberSegment(recorded.path);
+      } catch (_) {
+        if (!wasPaused) _stopwatch?.start();
+        rethrow;
+      }
+      isRecording = false;
+      isPaused = false;
+    }
+
     _controller = null;
-    await old?.dispose();
-    _lensDirection = selected.lensDirection;
-    await initialize();
+    try {
+      await current.dispose();
+      await _initializeCamera(selected);
+      if (wasRecording) {
+        final nextController = _controller!;
+        await nextController.startVideoRecording();
+        isRecording = true;
+        if (wasPaused) {
+          await nextController.pauseVideoRecording();
+          isPaused = true;
+        } else {
+          _stopwatch?.start();
+        }
+      }
+    } catch (error) {
+      // Recover the old lens if the requested camera fails to initialize.
+      try {
+        final failedController = _controller;
+        _controller = null;
+        await failedController?.dispose();
+        await _initializeCamera(previousDescription);
+        if (wasRecording) {
+          final restored = _controller!;
+          await restored.startVideoRecording();
+          isRecording = true;
+          if (wasPaused) {
+            await restored.pauseVideoRecording();
+            isPaused = true;
+          } else {
+            _stopwatch?.start();
+          }
+        }
+      } catch (_) {
+        isRecording = false;
+        isPaused = false;
+        _stopwatch?.stop();
+      }
+      rethrow;
+    }
   }
 
   Future<void> setFlashMode(FlashMode mode) async {
@@ -93,6 +164,7 @@ class VideoNoteRecordingService {
       throw StateError('Camera initialization did not complete.');
     }
     if (isRecording) return;
+    _recordedSegments.clear();
     await camera.startVideoRecording();
     _stopwatch = Stopwatch()..start();
     isRecording = true;
@@ -115,6 +187,14 @@ class VideoNoteRecordingService {
     isPaused = false;
   }
 
+  Future<void> _rememberSegment(String path) async {
+    final file = File(path);
+    if (!await file.exists() || await file.length() <= 0) {
+      throw StateError('A Video Note camera segment is missing or empty.');
+    }
+    _recordedSegments.add(path);
+  }
+
   Future<VideoNoteRecordingResult?> stopRecording() async {
     final camera = _controller;
     if (!isRecording || camera == null) return null;
@@ -123,30 +203,51 @@ class VideoNoteRecordingService {
     isRecording = false;
     isPaused = false;
     stopwatch?.stop();
-
-    final source = File(recorded.path);
-    if (!await source.exists() || await source.length() <= 0) {
-      _stopwatch = null;
-      throw StateError('The recorded Video Note file is empty.');
-    }
+    await _rememberSegment(recorded.path);
 
     final support = await getApplicationSupportDirectory();
     final directory = Directory(p.join(support.path, 'video_notes'));
     await directory.create(recursive: true);
-    var extension = p.extension(recorded.path).toLowerCase();
-    if (extension.isEmpty) extension = '.mp4';
-    final name = 'video-note-${DateTime.now().microsecondsSinceEpoch}$extension';
-    final destination = File(p.join(directory.path, name));
-    await source.copy(destination.path);
-    try {
-      await source.delete();
-    } catch (_) {}
-    final elapsedMs = stopwatch?.elapsedMilliseconds ?? 0;
-    _stopwatch = null;
-    return VideoNoteRecordingResult(
-      filePath: destination.path,
-      durationMilliseconds: elapsedMs,
+    final destination = File(
+      p.join(directory.path, 'video-note-\${DateTime.now().microsecondsSinceEpoch}.mp4'),
     );
+
+    try {
+      if (_recordedSegments.length == 1) {
+        await File(_recordedSegments.single).copy(destination.path);
+      } else {
+        await VideoNoteTrimService.mergeSegments(
+          inputPaths: List<String>.unmodifiable(_recordedSegments),
+          outputPath: destination.path,
+        );
+      }
+      if (!await destination.exists() || await destination.length() <= 0) {
+        throw StateError('The final Video Note file is empty.');
+      }
+
+      for (final path in _recordedSegments) {
+        final source = File(path);
+        if (await source.exists()) {
+          try {
+            await source.delete();
+          } catch (_) {}
+        }
+      }
+      final elapsedMs = stopwatch?.elapsedMilliseconds ?? 0;
+      _recordedSegments.clear();
+      _stopwatch = null;
+      return VideoNoteRecordingResult(
+        filePath: destination.path,
+        durationMilliseconds: elapsedMs,
+      );
+    } catch (_) {
+      if (await destination.exists()) {
+        try {
+          await destination.delete();
+        } catch (_) {}
+      }
+      rethrow;
+    }
   }
 
   Future<void> cancelRecording() async {
@@ -154,14 +255,22 @@ class VideoNoteRecordingService {
     if (isRecording && camera != null) {
       try {
         final recorded = await camera.stopVideoRecording();
-        final file = File(recorded.path);
-        if (await file.exists()) await file.delete();
+        await _rememberSegment(recorded.path);
       } catch (_) {}
     }
     _stopwatch?.stop();
     _stopwatch = null;
     isRecording = false;
     isPaused = false;
+    for (final path in _recordedSegments) {
+      final file = File(path);
+      if (await file.exists()) {
+        try {
+          await file.delete();
+        } catch (_) {}
+      }
+    }
+    _recordedSegments.clear();
   }
 
   Future<void> dispose() async {
