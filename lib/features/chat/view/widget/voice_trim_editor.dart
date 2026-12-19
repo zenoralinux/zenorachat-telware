@@ -40,9 +40,9 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
   bool _isPreparing = false;
   String? _previewError;
 
-  int get _duration => math.max(1, widget.durationMilliseconds);
-  int get _start => widget.startMilliseconds.clamp(0, _duration);
-  int get _end => widget.endMilliseconds.clamp(_start, _duration);
+  int get _duration => math.max(1, widget.durationMilliseconds).toInt();
+  int get _start => widget.startMilliseconds.clamp(0, _duration).toInt();
+  int get _end => widget.endMilliseconds.clamp(_start, _duration).toInt();
 
   @override
   void initState() {
@@ -116,16 +116,16 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
     var end = (values.end * _duration).round().toDouble();
     if (end - start < minimumGap) {
       if (start > widget.startMilliseconds) {
-        start = math.max(0, end - minimumGap);
+        start = math.max(0, end - minimumGap).toDouble();
       } else {
-        end = math.min(_duration.toDouble(), start + minimumGap);
+        end = math.min(_duration.toDouble(), start + minimumGap).toDouble();
       }
     }
     widget.onRangeChanged(RangeValues(start, end));
   }
 
   String _formatTime(int milliseconds) {
-    final seconds = math.max(0, milliseconds ~/ 1000);
+    final seconds = math.max(0, milliseconds ~/ 1000).toInt();
     final minutes = seconds ~/ 60;
     final remainder = seconds % 60;
     return '${minutes.toString().padLeft(2, '0')}:${remainder.toString().padLeft(2, '0')}';
@@ -140,7 +140,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final selectedDuration = math.max(0, _end - _start);
+    final selectedDuration = math.max(0, _end - _start).toInt();
     final range = RangeValues(
       (_start / _duration).clamp(0.0, 1.0).toDouble(),
       (_end / _duration).clamp(0.0, 1.0).toDouble(),
@@ -225,7 +225,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
             values: range,
             min: 0,
             max: 1,
-            divisions: math.max(1, math.min(1000, _duration ~/ 50)),
+            divisions: math.max(1, math.min(1000, _duration ~/ 50)).toInt(),
             activeColor: Palette.accent,
             inactiveColor: Palette.primaryText.withOpacity(.18),
             onChanged: widget.isSending ? null : _changeRange,
@@ -321,14 +321,14 @@ class _VoiceTrimWavePainter extends CustomPainter {
           )
         : waveform;
     final gap = 2.2;
-    final barWidth = math.max(1.4, (size.width - (values.length - 1) * gap) / values.length);
+    final barWidth = math.max(1.4, (size.width - (values.length - 1) * gap) / values.length).toDouble();
     final center = size.height / 2;
     final backgroundPaint = Paint()..color = baseColor;
     final selectedPaint = Paint()..color = selectedColor;
 
     for (var index = 0; index < values.length; index++) {
       final amplitude = values[index].abs().clamp(.06, 1.0).toDouble();
-      final height = math.max(5.0, amplitude * (size.height * .82));
+      final height = math.max(5.0, amplitude * (size.height * .82)).toDouble();
       final x = index * (barWidth + gap);
       final fraction = (index + .5) / values.length;
       final paint = fraction >= startFraction && fraction <= endFraction
