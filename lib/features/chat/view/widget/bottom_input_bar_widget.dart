@@ -91,6 +91,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   bool _isVideoNoteMode = false;
   bool _isVideoNoteLocked = false;
   bool _isStartingVideoNote = false;
+  bool _isSwitchingVideoNoteCamera = false;
   bool _videoNoteFingerReleased = false;
   bool _videoNoteCancelledWhileStarting = false;
   Timer? _videoNoteTimer;
@@ -364,6 +365,24 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     }
   }
 
+  Future<void> _switchVideoNoteCamera() async {
+    if (_isSwitchingVideoNoteCamera ||
+        !_videoNoteRecorder.canSwitchCamera ||
+        !_videoNoteRecorder.isRecording) {
+      return;
+    }
+    setState(() => _isSwitchingVideoNoteCamera = true);
+    try {
+      await _videoNoteRecorder.switchCamera();
+    } catch (error) {
+      if (mounted) {
+        showToastMessage('Could not switch Video Note camera: $error');
+      }
+    } finally {
+      if (mounted) setState(() => _isSwitchingVideoNoteCamera = false);
+    }
+  }
+
   Widget _buildVideoNoteCameraPreview() {
     final progress = (_videoNoteRecorder.elapsed.inMilliseconds / 59500)
         .clamp(0.0, 1.0)
@@ -372,6 +391,9 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       controller: _videoNoteRecorder.controller,
       progress: progress,
       isStarting: _isStartingVideoNote,
+      canSwitchCamera: _videoNoteRecorder.canSwitchCamera,
+      isSwitchingCamera: _isSwitchingVideoNoteCamera,
+      onSwitchCamera: () => unawaited(_switchVideoNoteCamera()),
     );
   }
 
