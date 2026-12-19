@@ -21,6 +21,16 @@ void main() {
     );
   });
 
+  test('rejects attempts to merge fewer than two camera segments', () async {
+    await expectLater(
+      VideoNoteTrimService.mergeSegments(
+        inputPaths: const <String>[],
+        outputPath: '/tmp/video-note-merged.mp4',
+      ),
+      throwsArgumentError,
+    );
+  });
+
   test('Video Note trim duration is normalized to a valid send duration', () {
     const result = VideoNoteTrimResult(
       filePath: '/cache/trimmed.mp4',
