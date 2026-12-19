@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
@@ -62,7 +64,8 @@ class GifMediaPreview extends StatefulWidget {
     this.previewUrl,
     this.uploadId = 0,
     this.fit = BoxFit.contain,
-    this.enableTapToPause = false,
+    this.autoDownload = false,
+    this.onTap,
   });
 
   final String url;
@@ -73,7 +76,8 @@ class GifMediaPreview extends StatefulWidget {
   final String? previewUrl;
   final int uploadId;
   final BoxFit fit;
-  final bool enableTapToPause;
+  final bool autoDownload;
+  final VoidCallback? onTap;
 
   @override
   State<GifMediaPreview> createState() => _GifMediaPreviewState();
@@ -86,13 +90,13 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   bool _visible = true;
   bool _ready = false;
   bool _failed = false;
-  bool _paused = false;
   bool _initializing = false;
   bool _visibilityCheckScheduled = false;
   bool _hasDecoderSlot = false;
   bool _downloading = false;
   double? _downloadProgress;
   String? _downloadedPath;
+  Duration _resumePosition = Duration.zero;
   Future<String>? _downloadFuture;
 
   bool get _isVideo {
@@ -110,7 +114,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       WidgetsBinding.instance.lifecycleState == null ||
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
-  bool get _canAnimate => _visible && _appIsActive && !_paused;
+  bool get _canAnimate => _visible && _appIsActive;
 
   String get _cacheKey {
     if (widget.uploadId > 0) return 'gif-' + widget.uploadId.toString();
@@ -145,14 +149,13 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         oldWidget.previewUrl != widget.previewUrl ||
         oldWidget.uploadId != widget.uploadId;
     if (changed) {
-      _paused = false;
       _failed = false;
       _ready = false;
       _downloading = false;
       _downloadProgress = null;
       _downloadedPath = null;
       _downloadFuture = null;
-      unawaited(_disposeController());
+      unawaited(_disposeController(preservePosition: false));
       _scheduleVisibilityCheck();
     }
   }
@@ -204,10 +207,8 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
 
   void _syncPlayback() {
     if (!_isVideo) {
-      final protectedUrl = (widget.downloadUrl ?? '').trim();
-      if (widget.enableTapToPause &&
+      if (widget.autoDownload &&
           _canAnimate &&
-          protectedUrl.isNotEmpty &&
           _downloadedPath == null &&
           !_initializing &&
           !_failed) {
@@ -222,21 +223,23 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
           !_controller!.value.isPlaying) {
         unawaited(_controller!.play());
       }
-    } else if (!_visible || !_appIsActive) {
+    } else {
       unawaited(_disposeController());
-    } else if (_controller != null) {
-      unawaited(_controller!.pause());
     }
   }
 
   Future<String?> _ensureDownloadedMedia() async {
     final localPath = widget.filePath?.trim() ?? '';
-    if (localPath.isNotEmpty && await File(localPath).exists()) {
+    if (localPath.isNotEmpty &&
+        await File(localPath).exists() &&
+        await File(localPath).length() > 0) {
       return localPath;
     }
 
     final completedPath = (_downloadedPath ?? '').trim();
-    if (completedPath.isNotEmpty && await File(completedPath).exists()) {
+    if (completedPath.isNotEmpty &&
+        await File(completedPath).exists() &&
+        await File(completedPath).length() > 0) {
       return completedPath;
     }
 
@@ -311,8 +314,9 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         });
       }
     } catch (error) {
+      final cancelled = error is DioException && error.type == DioExceptionType.cancel;
       debugPrint('GIF image download failed: ' + error.toString());
-      if (mounted && _canAnimate) setState(() => _failed = true);
+      if (mounted && _canAnimate) setState(() => _failed = !cancelled);
     } finally {
       _initializing = false;
     }
@@ -329,15 +333,12 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       final localPath = await _ensureDownloadedMedia();
       if (!mounted || !_canAnimate) return;
 
-      if (localPath != null && await File(localPath).exists()) {
-        next = VideoPlayerController.file(File(localPath));
-      } else {
-        final uri = Uri.tryParse(widget.url);
-        if (uri == null || !uri.hasScheme) {
-          throw const FormatException('Invalid GIF media URL');
-        }
-        next = VideoPlayerController.networkUrl(uri);
+      if (localPath == null ||
+          !await File(localPath).exists() ||
+          await File(localPath).length() <= 0) {
+        throw const FormatException('GIF download did not produce a complete local file');
       }
+      next = VideoPlayerController.file(File(localPath));
 
       _hasDecoderSlot = await _GifVideoPlaybackPool.acquire(this);
       if (!_hasDecoderSlot || !mounted || !_canAnimate) {
@@ -352,6 +353,11 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       }
       _controller = next;
       await next.initialize();
+      if (_resumePosition > Duration.zero &&
+          (_resumePosition < next.value.duration || next.value.duration == Duration.zero)) {
+        await next.seekTo(_resumePosition);
+      }
+      _resumePosition = Duration.zero;
       if (!mounted || !identical(_controller, next) || !_canAnimate) {
         await next.dispose();
         if (identical(_controller, next)) _controller = null;
@@ -369,9 +375,10 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       }
     } catch (error) {
       debugPrint('GIF media initialization failed: ' + error.toString());
+      final cancelled = error is DioException && error.type == DioExceptionType.cancel;
       if (mounted && _canAnimate) {
         setState(() {
-          _failed = true;
+          _failed = !cancelled;
           _downloading = false;
         });
       }
@@ -392,35 +399,35 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     _GifVideoPlaybackPool.release(this);
   }
 
-  Future<void> _disposeController() async {
-    // Only the decoder belongs to this widget. The shared download continues
-    // even when a message scrolls outside the viewport or its tile is disposed.
+  Future<void> _disposeController({bool preservePosition = true}) async {
+    // The completed file remains cached. Preserve the playback timestamp when
+    // visibility or app lifecycle releases a decoder so it can resume smoothly.
     _GifVideoPlaybackPool.cancel(this);
     final current = _controller;
     _controller = null;
     _ready = false;
+    if (current != null && preservePosition) {
+      _resumePosition = current.value.position;
+    }
     _releaseDecoderSlot();
     if (current != null) await current.dispose();
   }
 
-  void _togglePlayback() {
-    if (!widget.enableTapToPause) return;
-    if (_failed) {
+  void _cancelDownload() {
+    final key = _cacheKey;
+    if (key.isNotEmpty) ZenoraMediaTransferManager.instance.cancel(key);
+  }
+
+  void _handleTap() {
+    if (_failed && widget.autoDownload) {
       setState(() {
         _failed = false;
-        _paused = false;
+        _downloadProgress = null;
       });
       _syncPlayback();
       return;
     }
-    setState(() => _paused = !_paused);
-    if (_isVideo) {
-      if (_paused) {
-        unawaited(_disposeController());
-      } else {
-        _syncPlayback();
-      }
-    }
+    widget.onTap?.call();
   }
 
   Widget _placeholder({
@@ -474,14 +481,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       );
     }
 
-    final protectedUrl = (widget.downloadUrl ?? '').trim();
-    if (widget.enableTapToPause && protectedUrl.isNotEmpty) {
-      final preview = (widget.previewUrl ?? '').trim();
-      if (preview.isNotEmpty && preview != widget.url) {
-        return _buildPoster();
-      }
-      return _placeholder(showDownload: !_downloading);
-    }
+    if (widget.autoDownload) return _buildPoster();
 
     return Image.network(
       widget.url,
@@ -511,8 +511,39 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     WidgetsBinding.instance.removeObserver(this);
     _scrollPosition?.removeListener(_scheduleVisibilityCheck);
     _scrollPosition = null;
-    unawaited(_disposeController());
+    unawaited(_disposeController(preservePosition: false));
     super.dispose();
+  }
+
+  Widget _downloadProgressControl() {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _cancelDownload,
+      child: Container(
+        width: 54,
+        height: 54,
+        decoration: BoxDecoration(
+          color: Colors.black.withOpacity(.52),
+          shape: BoxShape.circle,
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            SizedBox(
+              width: 34,
+              height: 34,
+              child: CircularProgressIndicator(
+                value: _downloadProgress,
+                strokeWidth: 2.4,
+                backgroundColor: Colors.white24,
+                valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+              ),
+            ),
+            const Icon(Icons.close_rounded, color: Colors.white, size: 17),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -525,9 +556,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
 
     Widget media;
     if (!_visible || !_appIsActive) {
-      media = _placeholder();
-    } else if (_paused) {
-      media = _placeholder(showPlay: true);
+      media = _buildPoster();
     } else if (_isVideo) {
       final controller = _controller;
       if (_ready && controller != null && controller.value.isInitialized) {
@@ -548,12 +577,21 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: widget.enableTapToPause ? _togglePlayback : null,
+      onTap: widget.onTap == null && !_failed ? null : _handleTap,
       child: Stack(
         fit: StackFit.expand,
         children: [
           media,
-          if (_isVideo && !_ready && !_downloading && !_failed && !_paused)
+          if (_downloading)
+            Center(child: _downloadProgressControl())
+          else if (_failed)
+            const Center(
+              child: Icon(Icons.refresh_rounded, color: Colors.white, size: 34),
+            )
+          else if (widget.autoDownload &&
+              _downloadedPath == null &&
+              !_ready &&
+              _visible)
             Center(
               child: Container(
                 width: 42,
@@ -562,38 +600,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
                   color: Colors.black.withOpacity(.48),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
-                  Icons.download_rounded,
-                  color: Colors.white,
-                  size: 23,
-                ),
-              ),
-            ),
-          if (_downloading)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: LinearProgressIndicator(
-                minHeight: 2,
-                value: _downloadProgress,
-                backgroundColor: Colors.black26,
-                valueColor: AlwaysStoppedAnimation<Color>(Palette.accent),
-              ),
-            ),
-          if (_failed && widget.enableTapToPause)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 6,
-              child: Text(
-                'Tap to retry',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white.withOpacity(.9),
-                  fontSize: 11,
-                  shadows: const [Shadow(blurRadius: 4, color: Colors.black)],
-                ),
+                child: const Icon(Icons.download_rounded, color: Colors.white, size: 23),
               ),
             ),
         ],
