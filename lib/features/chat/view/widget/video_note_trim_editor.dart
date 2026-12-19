@@ -1,9 +1,14 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:video_player/video_player.dart';
 
-/// Inline Video Note draft/trim editor inside the existing chat composer.
+/// Video Note editor that deliberately shares the compact capsule geometry
+/// and action placement of VoiceTrimEditor. The waveform is replaced by the
+/// extracted, equally-spaced video filmstrip.
 class VideoNoteTrimEditor extends StatefulWidget {
   const VideoNoteTrimEditor({
     super.key,
@@ -17,6 +22,7 @@ class VideoNoteTrimEditor extends StatefulWidget {
     required this.onSend,
     required this.isSending,
   });
+
   final String filePath;
   final int durationMilliseconds;
   final List<String> framePaths;
@@ -34,275 +40,526 @@ class VideoNoteTrimEditor extends StatefulWidget {
 class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
   VideoPlayerController? _player;
   bool _ready = false;
+  bool _preparing = true;
   String? _previewError;
   int _lastPosition = -1;
+  int _initializationGeneration = 0;
 
-  double get _start => (widget.startMilliseconds / widget.durationMilliseconds).clamp(0.0, 1.0).toDouble();
-  double get _end => (widget.endMilliseconds / widget.durationMilliseconds).clamp(0.0, 1.0).toDouble();
+  int get _duration => math.max(1, widget.durationMilliseconds).toInt();
+  int get _start => widget.startMilliseconds.clamp(0, _duration).toInt();
+  int get _end => widget.endMilliseconds.clamp(_start, _duration).toInt();
+  int get _position => _ready
+      ? (_player?.value.position.inMilliseconds ?? _start).clamp(0, _duration).toInt()
+      : _start;
 
   @override
-  void initState() { super.initState(); _initialize(); }
+  void initState() {
+    super.initState();
+    unawaited(_initializePreview());
+  }
 
-  Future<void> _initialize() async {
+  Future<void> _initializePreview() async {
+    final generation = ++_initializationGeneration;
     final player = VideoPlayerController.file(File(widget.filePath));
     _player = player;
+    _preparing = true;
     try {
       await player.initialize();
+      if (!mounted || generation != _initializationGeneration) {
+        await player.dispose();
+        return;
+      }
       await player.setLooping(false);
       await player.setVolume(1);
-      player.addListener(_onChanged);
-      if (!mounted) return;
-      setState(() { _ready = true; _previewError = null; });
-      await player.seekTo(Duration(milliseconds: widget.startMilliseconds));
+      player.addListener(_onPlayerChanged);
+      await player.seekTo(Duration(milliseconds: _start));
+      if (!mounted || generation != _initializationGeneration) return;
+      setState(() {
+        _ready = true;
+        _preparing = false;
+        _previewError = null;
+        _lastPosition = _start;
+      });
     } catch (error) {
-      if (mounted) setState(() => _previewError = error.toString());
-      await player.dispose();
+      if (mounted && generation == _initializationGeneration) {
+        setState(() {
+          _ready = false;
+          _preparing = false;
+          _previewError = error.toString();
+        });
+      }
+      try {
+        await player.dispose();
+      } catch (_) {}
     }
   }
 
-  void _onChanged() {
+  void _onPlayerChanged() {
     final player = _player;
     if (!mounted || player == null || !player.value.isInitialized) return;
     final position = player.value.position.inMilliseconds;
-    if (player.value.isPlaying && position >= widget.endMilliseconds) {
-      player.seekTo(Duration(milliseconds: widget.startMilliseconds));
+    if (player.value.isPlaying && position >= _end) {
+      unawaited(player.pause());
+      unawaited(player.seekTo(Duration(milliseconds: _start)));
+      if (_lastPosition != _start) {
+        _lastPosition = _start;
+        setState(() {});
+      }
+      return;
     }
-    if (position != _lastPosition) { _lastPosition = position; setState(() {}); }
+    if ((position - _lastPosition).abs() >= 45) {
+      _lastPosition = position;
+      setState(() {});
+    }
   }
 
   @override
   void didUpdateWidget(covariant VideoNoteTrimEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.filePath != widget.filePath) {
-      _player?.removeListener(_onChanged);
-      _player?.dispose();
+      final oldPlayer = _player;
+      oldPlayer?.removeListener(_onPlayerChanged);
+      if (oldPlayer != null) unawaited(oldPlayer.dispose());
       _player = null;
       _ready = false;
-      _initialize();
-    } else if (oldWidget.startMilliseconds != widget.startMilliseconds &&
-        _player?.value.isInitialized == true && !_player!.value.isPlaying) {
-      _player!.seekTo(Duration(milliseconds: widget.startMilliseconds));
+      _previewError = null;
+      unawaited(_initializePreview());
+      return;
+    }
+
+    if (oldWidget.startMilliseconds != widget.startMilliseconds ||
+        oldWidget.endMilliseconds != widget.endMilliseconds) {
+      final player = _player;
+      if (_ready && player != null) {
+        if (player.value.isPlaying) unawaited(player.pause());
+        unawaited(player.seekTo(Duration(milliseconds: _start)));
+        _lastPosition = _start;
+      }
     }
   }
 
   Future<void> _togglePreview() async {
     final player = _player;
     if (!_ready || player == null || widget.isSending) return;
-    if (player.value.isPlaying) {
-      await player.pause();
-    } else {
-      final position = player.value.position.inMilliseconds;
-      if (position < widget.startMilliseconds || position >= widget.endMilliseconds) {
-        await player.seekTo(Duration(milliseconds: widget.startMilliseconds));
+    try {
+      if (player.value.isPlaying) {
+        await player.pause();
+      } else {
+        final position = player.value.position.inMilliseconds;
+        if (position < _start || position >= _end) {
+          await player.seekTo(Duration(milliseconds: _start));
+        }
+        await player.play();
       }
-      await player.play();
+      if (mounted) setState(() {});
+    } catch (error) {
+      if (mounted) setState(() => _previewError = error.toString());
     }
-    if (mounted) setState(() {});
   }
 
-  void _moveStart(double delta, double width) {
-    if (widget.isSending || width <= 0) return;
-    final next = (widget.startMilliseconds + delta / width * widget.durationMilliseconds)
-        .round().clamp(0, widget.endMilliseconds - 1000).toInt();
-    widget.onRangeChanged(next, widget.endMilliseconds);
+  void _changeStart(int next) {
+    if (widget.isSending) return;
+    final minimumGap = math.min(1000, _duration);
+    final value = next.clamp(0, math.max(0, _end - minimumGap)).toInt();
+    widget.onRangeChanged(value, _end);
   }
 
-  void _moveEnd(double delta, double width) {
-    if (widget.isSending || width <= 0) return;
-    final next = (widget.endMilliseconds + delta / width * widget.durationMilliseconds)
-        .round().clamp(widget.startMilliseconds + 1000, widget.durationMilliseconds).toInt();
-    widget.onRangeChanged(widget.startMilliseconds, next);
-  }
-
-  String _time(int ms) {
-    final seconds = (ms / 1000).floor();
-    return '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
+  void _changeEnd(int next) {
+    if (widget.isSending) return;
+    final minimumGap = math.min(1000, _duration);
+    final value = next.clamp(math.min(_duration, _start + minimumGap), _duration).toInt();
+    widget.onRangeChanged(_start, value);
   }
 
   @override
   void dispose() {
-    _player?.removeListener(_onChanged);
-    _player?.dispose();
+    _initializationGeneration++;
+    final player = _player;
+    player?.removeListener(_onPlayerChanged);
+    if (player != null) unawaited(player.dispose());
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final player = _player;
-    final playing = _ready && player?.value.isPlaying == true;
-    final position = _ready ? player!.value.position.inMilliseconds : widget.startMilliseconds;
-    return Container(
-      key: const ValueKey<String>('video-note-trim-editor'),
-      width: double.infinity,
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
-      decoration: BoxDecoration(
-        color: Palette.secondary,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Palette.primaryText.withOpacity(.10)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(children: [
-            const Expanded(child: Text('Video message', style: TextStyle(color: Palette.primaryText, fontWeight: FontWeight.w600))),
-            Text('${_time(widget.endMilliseconds - widget.startMilliseconds)} selected',
-                style: const TextStyle(color: Palette.accentText, fontSize: 11)),
-          ]),
-          const SizedBox(height: 10),
-          GestureDetector(
-            onTap: _togglePreview,
-            child: SizedBox(
-              width: 184, height: 184,
-              child: ClipOval(
-                child: Stack(fit: StackFit.expand, children: [
-                  if (_ready && player != null)
-                    FittedBox(
-                      fit: BoxFit.cover,
-                      child: SizedBox(width: player.value.size.width, height: player.value.size.height, child: VideoPlayer(player)),
-                    )
-                  else
-                    const ColoredBox(color: Color(0xFF20242D)),
-                  if (!_ready)
-                    Center(child: _previewError == null
-                        ? const CircularProgressIndicator(strokeWidth: 2, color: Colors.white)
-                        : const Icon(Icons.error_outline, color: Colors.white, size: 30)),
-                  if (_ready)
-                    Center(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(color: Colors.black.withOpacity(.42), shape: BoxShape.circle),
-                        child: Padding(
-                          padding: const EdgeInsets.all(13),
-                          child: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 31),
-                        ),
-                      ),
-                    ),
-                  Positioned(
-                    left: 0, right: 0, bottom: 12,
-                    child: Center(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(color: Colors.black.withOpacity(.58), borderRadius: BorderRadius.circular(20)),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                          child: Text(_time(position), style: const TextStyle(color: Colors.white, fontSize: 11)),
-                        ),
-                      ),
-                    ),
-                  ),
-                ]),
-              ),
+    return VideoNoteTrimBar(
+      durationMilliseconds: _duration,
+      startMilliseconds: _start,
+      endMilliseconds: _end,
+      framePaths: widget.framePaths,
+      positionMilliseconds: _position,
+      isPlaying: _ready && player?.value.isPlaying == true,
+      isPreparingPreview: _preparing,
+      previewAvailable: _ready && _previewError == null,
+      isSending: widget.isSending,
+      onStartChanged: _changeStart,
+      onEndChanged: _changeEnd,
+      onPreview: _togglePreview,
+      onDiscard: widget.onDiscard,
+      onSend: widget.onSend,
+    );
+  }
+}
+
+/// Presentation-only capsule. Keeping it separate makes the Voice/Video trim
+/// parity testable without invoking the platform video-player plugin.
+class VideoNoteTrimBar extends StatelessWidget {
+  const VideoNoteTrimBar({
+    super.key,
+    required this.durationMilliseconds,
+    required this.startMilliseconds,
+    required this.endMilliseconds,
+    required this.framePaths,
+    required this.positionMilliseconds,
+    required this.isPlaying,
+    required this.isPreparingPreview,
+    required this.previewAvailable,
+    required this.isSending,
+    required this.onStartChanged,
+    required this.onEndChanged,
+    required this.onPreview,
+    required this.onDiscard,
+    required this.onSend,
+  });
+
+  final int durationMilliseconds;
+  final int startMilliseconds;
+  final int endMilliseconds;
+  final List<String> framePaths;
+  final int positionMilliseconds;
+  final bool isPlaying;
+  final bool isPreparingPreview;
+  final bool previewAvailable;
+  final bool isSending;
+  final ValueChanged<int> onStartChanged;
+  final ValueChanged<int> onEndChanged;
+  final VoidCallback onPreview;
+  final VoidCallback onDiscard;
+  final VoidCallback onSend;
+
+  int get _duration => math.max(1, durationMilliseconds).toInt();
+  int get _start => startMilliseconds.clamp(0, _duration).toInt();
+  int get _end => endMilliseconds.clamp(_start, _duration).toInt();
+  int get _selectedDuration => math.max(0, _end - _start).toInt();
+
+  String _time(int milliseconds) {
+    final seconds = math.max(0, milliseconds ~/ 1000).toInt();
+    return '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
+  }
+
+  Widget _trimHandle({
+    required Key key,
+    required String label,
+    required ValueChanged<double>? onDrag,
+  }) {
+    return GestureDetector(
+      key: key,
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragUpdate: onDrag == null
+          ? null
+          : (details) => onDrag(details.delta.dx),
+      child: Semantics(
+        label: label,
+        slider: true,
+        child: Center(
+          child: Container(
+            width: 2.5,
+            height: 23,
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(.96),
+              borderRadius: BorderRadius.circular(3),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withOpacity(.22), blurRadius: 2),
+              ],
             ),
           ),
-          const SizedBox(height: 13),
-          LayoutBuilder(builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            final left = width * _start;
-            final right = width * _end;
-            return SizedBox(
-              height: 66, width: width,
-              child: Stack(clipBehavior: Clip.none, children: [
-                Positioned.fill(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Row(children: [
-                      for (final frame in widget.framePaths)
-                        Expanded(child: Image.file(File(frame), fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF30343D)))),
-                      if (widget.framePaths.isEmpty)
-                        const Expanded(child: ColoredBox(color: Color(0xFF30343D))),
-                    ]),
-                  ),
-                ),
-                Positioned(left: 0, top: 0, bottom: 0, width: left,
-                    child: IgnorePointer(child: ColoredBox(color: Colors.black.withOpacity(.58)))),
-                Positioned(right: 0, top: 0, bottom: 0, width: width - right,
-                    child: IgnorePointer(child: ColoredBox(color: Colors.black.withOpacity(.58)))),
-                Positioned(
-                  left: left.clamp(0, width - 18).toDouble(), top: -3, bottom: -3,
-                  child: GestureDetector(
-                    onHorizontalDragUpdate: (details) => _moveStart(details.delta.dx, width),
-                    child: _handle,
-                  ),
-                ),
-                Positioned(
-                  left: (right - 18).clamp(0, width - 18).toDouble(), top: -3, bottom: -3,
-                  child: GestureDetector(
-                    onHorizontalDragUpdate: (details) => _moveEnd(details.delta.dx, width),
-                    child: _handle,
-                  ),
-                ),
-                Positioned(
-                  left: left,
-                  width: (right - left).clamp(0.0, width).toDouble(),
-                  top: 0,
-                  bottom: 0,
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.white, width: 2),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                  ),
-                ),
-              ]),
-            );
-          }),
-          Padding(
-            padding: const EdgeInsets.only(top: 5),
-            child: Row(children: [
-              Text(_time(widget.startMilliseconds), style: const TextStyle(color: Palette.accentText, fontSize: 10)),
-              const Spacer(),
-              Text(_time(widget.endMilliseconds), style: const TextStyle(color: Palette.accentText, fontSize: 10)),
-            ]),
-          ),
-          const SizedBox(height: 10),
-          Row(children: [
-            _ActionButton(icon: Icons.delete_outline_rounded, color: Palette.primaryText.withOpacity(.12),
-              tooltip: 'Discard video message', onTap: widget.isSending ? null : widget.onDiscard),
-            const Spacer(),
-            _ActionButton(icon: Icons.send_rounded, color: Palette.accent,
-              tooltip: 'Send video message', onTap: widget.isSending ? null : widget.onSend,
-              child: widget.isSending
-                  ? const SizedBox(width: 19, height: 19, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : null),
-          ]),
-        ],
+        ),
       ),
     );
   }
 
-  Widget get _handle => Container(
-    width: 18,
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(5),
-      border: Border.all(color: Palette.accent, width: 2),
-      boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 4)],
-    ),
-    child: Center(child: Container(width: 2, height: 23, color: Palette.accent)),
-  );
+  @override
+  Widget build(BuildContext context) {
+    final startFraction = (_start / _duration).clamp(0.0, 1.0).toDouble();
+    final endFraction = (_end / _duration).clamp(0.0, 1.0).toDouble();
+    final playbackFraction =
+        (positionMilliseconds / _duration).clamp(0.0, 1.0).toDouble();
+
+    return Container(
+      key: const ValueKey<String>('video-note-trim-editor'),
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+      decoration: BoxDecoration(
+        color: Palette.secondary,
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: Palette.accent.withOpacity(.20)),
+      ),
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Row(
+          children: [
+            _TrimAction(
+              key: const ValueKey<String>('video-note-trim-discard'),
+              background: Palette.primaryText.withOpacity(.10),
+              icon: Icons.delete_outline_rounded,
+              tooltip: 'Discard video message',
+              onTap: isSending ? null : onDiscard,
+            ),
+            const SizedBox(width: 7),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final trackWidth = math.max(1.0, constraints.maxWidth).toDouble();
+                  const handleWidth = 28.0;
+                  final usableWidth = math.max(1.0, trackWidth - handleWidth).toDouble();
+                  final maxHandleLeft = math.max(0.0, trackWidth - handleWidth).toDouble();
+                  final startLeft = (startFraction * usableWidth)
+                      .clamp(0.0, maxHandleLeft).toDouble();
+                  final endLeft = (endFraction * usableWidth)
+                      .clamp(0.0, maxHandleLeft).toDouble();
+                  final selectedLeft = (startLeft + handleWidth / 2)
+                      .clamp(0.0, trackWidth).toDouble();
+                  final selectedRight = (endLeft + handleWidth / 2)
+                      .clamp(selectedLeft, trackWidth).toDouble();
+                  final millisecondsPerPixel = _duration / usableWidth;
+                  final playheadLeft = (playbackFraction * usableWidth + handleWidth / 2)
+                      .clamp(0.0, trackWidth - 2).toDouble();
+
+                  return SizedBox(
+                    key: const ValueKey<String>('video-note-trim-filmstrip'),
+                    height: 44,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned.fill(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(22),
+                            child: widget.framePaths.isEmpty
+                                ? const ColoredBox(color: Color(0xFF30343D))
+                                : Row(
+                                    children: [
+                                      for (final frame in widget.framePaths)
+                                        Expanded(
+                                          child: Image.file(
+                                            File(frame),
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) =>
+                                                const ColoredBox(color: Color(0xFF30343D)),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                          ),
+                        ),
+                        Positioned(
+                          left: 0,
+                          top: 0,
+                          bottom: 0,
+                          width: selectedLeft,
+                          child: IgnorePointer(
+                            child: ColoredBox(color: Colors.black.withOpacity(.58)),
+                          ),
+                        ),
+                        Positioned(
+                          left: selectedRight,
+                          right: 0,
+                          top: 0,
+                          bottom: 0,
+                          child: IgnorePointer(
+                            child: ColoredBox(color: Colors.black.withOpacity(.58)),
+                          ),
+                        ),
+                        Positioned(
+                          left: selectedLeft,
+                          width: math.max(0.0, selectedRight - selectedLeft).toDouble(),
+                          top: 1,
+                          bottom: 1,
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: Colors.white.withOpacity(.88),
+                                  width: 1.6,
+                                ),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (previewAvailable &&
+                            playbackFraction >= startFraction &&
+                            playbackFraction <= endFraction)
+                          Positioned(
+                            left: playheadLeft,
+                            top: 4,
+                            bottom: 4,
+                            child: IgnorePointer(
+                              child: Container(
+                                width: 2,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(2),
+                                  boxShadow: const [
+                                    BoxShadow(color: Colors.black38, blurRadius: 2),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        Positioned(
+                          left: startLeft,
+                          top: 0,
+                          bottom: 0,
+                          width: handleWidth,
+                          child: _trimHandle(
+                            key: const ValueKey<String>('video-note-trim-start-handle'),
+                            label: 'Trim start',
+                            onDrag: isSending
+                                ? null
+                                : (delta) => onStartChanged(
+                                      (_start + delta * millisecondsPerPixel).round(),
+                                    ),
+                          ),
+                        ),
+                        Positioned(
+                          left: endLeft,
+                          top: 0,
+                          bottom: 0,
+                          width: handleWidth,
+                          child: _trimHandle(
+                            key: const ValueKey<String>('video-note-trim-end-handle'),
+                            label: 'Trim end',
+                            onDrag: isSending
+                                ? null
+                                : (delta) => onEndChanged(
+                                      (_end + delta * millisecondsPerPixel).round(),
+                                    ),
+                          ),
+                        ),
+                        Positioned.fill(
+                          child: Center(
+                            child: Material(
+                              color: Colors.black.withOpacity(.34),
+                              borderRadius: BorderRadius.circular(20),
+                              child: InkWell(
+                                key: const ValueKey<String>('video-note-trim-preview-button'),
+                                borderRadius: BorderRadius.circular(20),
+                                onTap: previewAvailable && !isSending ? onPreview : null,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 11,
+                                    vertical: 5,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (isPreparingPreview && !previewAvailable)
+                                        const SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                          ),
+                                        )
+                                      else
+                                        Icon(
+                                          isPlaying
+                                              ? Icons.pause_rounded
+                                              : Icons.play_arrow_rounded,
+                                          color: Colors.white,
+                                          size: 19,
+                                        ),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        _time(_selectedDuration),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          fontFeatures: [FontFeature.tabularFigures()],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(width: 7),
+            _TrimAction(
+              key: const ValueKey<String>('video-note-trim-send'),
+              background: Palette.accent,
+              icon: Icons.send_rounded,
+              tooltip: 'Send video message',
+              onTap: isSending ? null : onSend,
+              child: isSending
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                      ),
+                    )
+                  : null,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-class _ActionButton extends StatelessWidget {
-  const _ActionButton({required this.icon, required this.color, required this.tooltip, required this.onTap, this.child});
+class _TrimAction extends StatelessWidget {
+  const _TrimAction({
+    super.key,
+    required this.background,
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.child,
+  });
+
+  final Color background;
   final IconData icon;
-  final Color color;
   final String tooltip;
   final VoidCallback? onTap;
   final Widget? child;
 
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: tooltip,
-    child: Material(
-      color: color,
-      shape: const CircleBorder(),
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: SizedBox(width: 42, height: 42, child: Center(child: child ?? Icon(icon, color: Colors.white, size: 21))),
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: background,
+        shape: const CircleBorder(),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: 42,
+            height: 42,
+            child: Center(
+              child: child ??
+                  Icon(
+                    icon,
+                    color: Colors.white,
+                    size: 23,
+                  ),
+            ),
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
