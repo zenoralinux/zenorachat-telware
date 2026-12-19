@@ -420,10 +420,13 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
         GestureDetector(
           key: const ValueKey<String>('video-note-surface'),
           behavior: HitTestBehavior.opaque,
-          onTap: _handleSurfaceTap,
-          onPanUpdate: _handleScrubUpdate,
-          onDoubleTapDown: _handleDoubleTapDown,
-          onDoubleTap: _handleDoubleTap,
+          // Upload and failed states are controlled exclusively by the centre
+          // action. Disable parent playback/seek recognizers so they cannot
+          // compete with the cancel/retry button in the gesture arena.
+          onTap: widget.isUploading || widget.uploadFailed ? null : _handleSurfaceTap,
+          onPanUpdate: widget.isUploading || widget.uploadFailed ? null : _handleScrubUpdate,
+          onDoubleTapDown: widget.isUploading || widget.uploadFailed ? null : _handleDoubleTapDown,
+          onDoubleTap: widget.isUploading || widget.uploadFailed ? null : _handleDoubleTap,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
