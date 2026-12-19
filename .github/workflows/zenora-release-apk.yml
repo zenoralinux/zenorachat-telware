@@ -755,7 +755,7 @@ jobs:
           grep -Fq 'avatarIdentity: senderAvatarIdentity' lib/features/chat/view/widget/chat_messages_list.dart
           grep -Fq 'ZenoraAvatarAccent.forUserId(senderId)' lib/features/chat/view/widget/chat_messages_list.dart
           grep -Fq 'ZenoraAvatarAccent.forUserId(userId)' lib/features/chat/view/widget/announcement_message_extention.dart
-          if grep -nP '[\\x{0600}-\\x{06FF}]' lib/features/chat/view/widget/announcement_message_extention.dart lib/features/chat/view/screens/thread_screen.dart lib/features/chat/view/widget/chat_messages_list.dart; then
+          if grep -nP '[\x{0600}-\x{06FF}]' lib/features/chat/view/widget/announcement_message_extention.dart lib/features/chat/view/screens/thread_screen.dart lib/features/chat/view/widget/chat_messages_list.dart; then
             echo "Persian copy found in the English comments UI."
             exit 1
           fi
@@ -789,7 +789,8 @@ jobs:
           grep -Fq 'SliverMasonryGrid.count' lib/features/chat/view/widget/emoji_picker_widget.dart
           grep -Fq 'SliverToBoxAdapter' lib/features/chat/view/widget/emoji_picker_widget.dart
           grep -Fq 'zenora-gif-recent.json' lib/features/chat/view/widget/emoji_picker_widget.dart
-          grep -Fq '_GifPickerEntry.gif(gif, isSaved: savedIds.contains(gif.uploadId))' lib/features/chat/view/widget/emoji_picker_widget.dart
+          grep -Fq 'savedIds.contains(gif.uploadId)' lib/features/chat/view/widget/emoji_picker_widget.dart
+          grep -Fq '_buildMasonrySection(recentItems, savedIds: savedIds)' lib/features/chat/view/widget/emoji_picker_widget.dart
           if grep -Fq 'Search GIFs' lib/features/chat/view/widget/emoji_picker_widget.dart; then
             echo "The GIF picker must not expose search UI." >&2
             exit 1
