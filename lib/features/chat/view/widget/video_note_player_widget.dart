@@ -473,13 +473,13 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
                     _CenterActionIcon(icon: centerIcon)
                   else if (!isPlaying)
                     const _CenterActionIcon(icon: Icons.play_arrow_rounded),
-                  if (_errorMessage != null && !_isDownloading)
+                  if ((widget.uploadFailed && !widget.isUploading) || (_errorMessage != null && !_isDownloading))
                     Positioned(
                       top: 0,
                       left: 12,
                       right: 12,
                       child: Text(
-                        _errorMessage!,
+                        widget.uploadFailed ? (widget.uploadError ?? 'Upload failed. Tap to retry.') : _errorMessage!,
                         maxLines: 2,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
