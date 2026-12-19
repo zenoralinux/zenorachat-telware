@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
 
 /// One capture button for both Voice Messages and Video Notes.
 ///
-/// The hit target, tap handling and long-press gesture recognizers never
-/// change between modes. Only the glyph changes from microphone to camera.
+/// The voice Lottie and camera glyph occupy the same original 29x29 slot.
+/// The same parent owns long-press capture gestures in both modes.
 class VideoNoteModeToggle extends StatelessWidget {
   final bool isVideoNoteMode;
   final bool isStarting;
@@ -26,15 +27,13 @@ class VideoNoteModeToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: isStarting ? null : onToggleMode,
       onLongPress: onLongPress,
       onLongPressUp: onLongPressUp,
       onLongPressMoveUpdate: onLongPressMoveUpdate,
       child: SizedBox(
         key: const ValueKey<String>('composer-capture-button-hit-target'),
-        width: 48,
-        height: 48,
+        width: 29,
+        height: 29,
         child: Center(
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 160),
@@ -48,14 +47,25 @@ class VideoNoteModeToggle extends StatelessWidget {
                       color: Palette.accent,
                     ),
                   )
-                : Icon(
-                    isVideoNoteMode ? Icons.videocam_rounded : Icons.mic_rounded,
-                    key: ValueKey<String>(
-                      isVideoNoteMode ? 'video-note-capture-icon' : 'voice-capture-icon',
-                    ),
-                    size: 29,
-                    color: Palette.accent,
-                  ),
+                : isVideoNoteMode
+                    ? GestureDetector(
+                        key: const ValueKey<String>('video-note-mode-tap'),
+                        onTap: onToggleMode,
+                        child: const Icon(
+                          Icons.videocam_rounded,
+                          key: ValueKey<String>('video-note-capture-icon'),
+                          size: 29,
+                          color: Palette.accent,
+                        ),
+                      )
+                    : LottieViewer(
+                        key: const ValueKey<String>('voice-to-video-mode'),
+                        path: 'assets/json/voice_to_video.json',
+                        width: 29,
+                        height: 29,
+                        isIcon: true,
+                        onTap: onToggleMode,
+                      ),
           ),
         ),
       ),

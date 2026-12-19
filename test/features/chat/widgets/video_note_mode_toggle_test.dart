@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_mode_toggle.dart';
 
 void main() {
   testWidgets(
-    'voice and Video Note share one capture button hit target and gesture surface',
+    'voice and Video Note share one capture slot and long-press gesture surface',
     (WidgetTester tester) async {
       var isVideoNoteMode = false;
       var longPressCount = 0;
@@ -36,17 +37,17 @@ void main() {
         const ValueKey<String>('composer-capture-button-hit-target'),
       );
       expect(hitTarget, findsOneWidget);
-      expect(tester.getSize(hitTarget), const Size(48, 48));
-      expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
+      expect(tester.getSize(hitTarget), const Size(29, 29));
+      expect(find.byType(LottieViewer), findsOneWidget);
       expect(find.byIcon(Icons.videocam_rounded), findsNothing);
 
-      await tester.tap(find.byIcon(Icons.mic_rounded));
+      await tester.tap(find.byType(LottieViewer));
       await tester.pumpAndSettle();
 
       expect(isVideoNoteMode, isTrue);
-      expect(tester.getSize(hitTarget), const Size(48, 48));
+      expect(tester.getSize(hitTarget), const Size(29, 29));
+      expect(find.byType(LottieViewer), findsNothing);
       expect(find.byIcon(Icons.videocam_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.mic_rounded), findsNothing);
       expect(longPressCount, 0);
 
       await tester.longPress(find.byIcon(Icons.videocam_rounded));
@@ -59,12 +60,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(isVideoNoteMode, isFalse);
-      expect(tester.getSize(hitTarget), const Size(48, 48));
-      expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
+      expect(tester.getSize(hitTarget), const Size(29, 29));
+      expect(find.byType(LottieViewer), findsOneWidget);
     },
   );
 
-  testWidgets('capture-start spinner keeps the same shared hit-target size',
+  testWidgets('capture-start spinner keeps the original shared slot size',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -86,7 +87,7 @@ void main() {
     final hitTarget = find.byKey(
       const ValueKey<String>('composer-capture-button-hit-target'),
     );
-    expect(tester.getSize(hitTarget), const Size(48, 48));
+    expect(tester.getSize(hitTarget), const Size(29, 29));
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 }
