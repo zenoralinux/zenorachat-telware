@@ -28,6 +28,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/parent_message.
 import 'package:telware_cross_platform/features/chat/view/widget/sender_name_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/gif_message_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_pack_sheet.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_player_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_player_widget.dart';
@@ -582,9 +583,10 @@ class MessageTileWidget extends ConsumerWidget {
         messageModel.messageContentType == MessageContentType.video &&
         videoContent is VideoContent &&
         videoContent.isVideoNote;
+    final bool isGifMessage = messageModel.messageContentType == MessageContentType.GIF;
     bool noBackGround =
         messageModel.messageContentType == MessageContentType.sticker ||
-            messageModel.messageContentType == MessageContentType.GIF ||
+            isGifMessage ||
             messageModel.messageContentType == MessageContentType.emoji ||
             isVideoNote;
     final bool isTextMessage =
@@ -593,7 +595,8 @@ class MessageTileWidget extends ConsumerWidget {
     bool mediaMessage =
         messageModel.messageContentType == MessageContentType.audio ||
             messageModel.messageContentType == MessageContentType.image ||
-            messageModel.messageContentType == MessageContentType.video;
+            messageModel.messageContentType == MessageContentType.video ||
+            isGifMessage;
 
     BuildContext? bubbleAnchorContext;
 
@@ -823,72 +826,70 @@ class MessageTileWidget extends ConsumerWidget {
               // Text messages need one shared intrinsic content width so the
               // sender heading and bidi body align against the real bubble edges.
               // Other message types keep their previous shrink-wrap behavior.
-              final Widget nonForwardedMetadata =
-                    Padding(
-                      padding: const EdgeInsets.only(top: 5),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (isPinned) ...[
-                            Transform.rotate(
-                              angle: 45 * (3.141592653589793 / 180),
-                              child: const Icon(Icons.push_pin_rounded, size: 12),
-                            ),
-                            const SizedBox(width: 2),
-                          ],
-                          if (isEdited) ...[
-                            const Text(
-                              "edited",
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: Palette.primaryText,
-                              ),
-                            ),
-                            const SizedBox(width: 2),
-                          ],
-                          if (chat?.type == ChatType.channel ||
-                              messageModel.viewCount > 0) ...[
-                            const Icon(
-                              Icons.remove_red_eye_outlined,
-                              size: 12,
-                              color: Palette.primaryText,
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              messageModel.viewCount.toString(),
-                              style: const TextStyle(
-                                fontSize: 10,
-                                color: Palette.primaryText,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                          ],
-                          Text(
-                            key: ValueKey(
-                              '$keyValue${MessageKeys.messageTimePostfix.value}',
-                            ),
-                            formatTimestamp(messageModel.timestamp),
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Palette.primaryText,
-                            ),
-                          ),
-                          if (isSentByMe) ...[
-                            const SizedBox(width: 4),
-                            Icon(
-                              key: ValueKey(
-                                '$keyValue${MessageKeys.messageStatusPostfix.value}',
-                              ),
-                              messageState,
-                              size: 12,
-                              color: messageModel.hasReadReceipt
-                                  ? const Color(0xFF4DA3FF)
-                                  : Palette.primaryText,
-                            ),
-                          ],
-                        ],
+              final metadataColor = isGifMessage ? Colors.white : Palette.primaryText;
+              final Widget nonForwardedMetadata = Padding(
+                padding: EdgeInsets.only(top: isGifMessage ? 0 : 5),
+                child: IconTheme(
+                  data: IconThemeData(color: metadataColor),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (isPinned) ...[
+                        Transform.rotate(
+                          angle: 45 * (3.141592653589793 / 180),
+                          child: Icon(Icons.push_pin_rounded, size: 12, color: metadataColor),
+                        ),
+                        const SizedBox(width: 2),
+                      ],
+                      if (isEdited) ...[
+                        Text(
+                          "edited",
+                          style: TextStyle(fontSize: 11, color: metadataColor),
+                        ),
+                        const SizedBox(width: 2),
+                      ],
+                      if (chat?.type == ChatType.channel || messageModel.viewCount > 0) ...[
+                        Icon(Icons.remove_red_eye_outlined, size: 12, color: metadataColor),
+                        const SizedBox(width: 3),
+                        Text(
+                          messageModel.viewCount.toString(),
+                          style: TextStyle(fontSize: 10, color: metadataColor),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      Text(
+                        key: ValueKey(
+                          '$keyValue${MessageKeys.messageTimePostfix.value}',
+                        ),
+                        formatTimestamp(messageModel.timestamp),
+                        style: TextStyle(fontSize: 11, color: metadataColor),
                       ),
-                    );
+                      if (isSentByMe) ...[
+                        const SizedBox(width: 4),
+                        Icon(
+                          key: ValueKey(
+                            '$keyValue${MessageKeys.messageStatusPostfix.value}',
+                          ),
+                          messageState,
+                          size: 12,
+                          color: messageModel.hasReadReceipt
+                              ? const Color(0xFF69B4FF)
+                              : metadataColor,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+              final Widget messageContentWidget = _createMessageTile(
+                context,
+                messageModel.messageContentType,
+                keyValue,
+                ref,
+                messageModel.isAppropriate
+                    ? text
+                    : 'This message has inappropriate content.',
+              );
               final bubbleColumn = Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: (isForwarded || isTextMessage)
@@ -1015,15 +1016,29 @@ class MessageTileWidget extends ConsumerWidget {
                         ),
                       ),
                     ),
-                  _createMessageTile(
-                    context,
-                    messageModel.messageContentType,
-                    keyValue,
-                    ref,
-                    messageModel.isAppropriate
-                        ? text
-                        : 'This message has inappropriate content.',
-                  ),
+                  if (isGifMessage && !isForwarded)
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        messageContentWidget,
+                        Positioned(
+                          right: 6,
+                          bottom: 6,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Colors.black.withOpacity(.48),
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                              child: nonForwardedMetadata,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  else
+                    messageContentWidget,
                   if (isTextMessage && !isForwarded)
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
@@ -1110,7 +1125,7 @@ class MessageTileWidget extends ConsumerWidget {
                       alignment: AlignmentDirectional.centerEnd,
                       child: nonForwardedMetadata,
                     )
-                  else
+                  else if (!isGifMessage)
                     nonForwardedMetadata,
                   if (showChannelComments)
                     Align(
@@ -1296,6 +1311,70 @@ class MessageTileWidget extends ConsumerWidget {
             uploadId: gifContent.uploadId ?? 0,
             gifWidth: gifContent.gifWidth ?? 0,
             gifHeight: gifContent.gifHeight ?? 0,
+            onTap: () {
+              final uploadId = gifContent.uploadId ?? 0;
+              final roomId = int.tryParse(chatId) ?? 0;
+              final messageId = int.tryParse(messageModel.id ?? '') ?? 0;
+              final fileName = gifContent.fileName ?? 'GIF.mp4';
+              final mime = gifContent.mime ?? 'video/mp4';
+              final mediaUrl = gifContent.mediaUrl ?? '';
+              final downloadUrl = (gifContent.downloadUrl ?? '').trim();
+              final item = <String, dynamic>{
+                'upload_id': uploadId,
+                'uploadId': uploadId,
+                'fileName': fileName,
+                'original_name': fileName,
+                'mime': mime,
+                'media_kind': 'gif',
+                'mediaKind': 'gif',
+                'is_gif': true,
+                'size_bytes': gifContent.sizeBytes ?? 0,
+                'sizeBytes': gifContent.sizeBytes ?? 0,
+                'duration': gifContent.duration ?? 0,
+                'media_duration': gifContent.duration ?? 0,
+                'media_width': gifContent.gifWidth ?? 0,
+                'media_height': gifContent.gifHeight ?? 0,
+                'file_url': mediaUrl,
+                'fileUrl': mediaUrl,
+                'thumbnail_url': gifContent.thumbnailUrl ?? '',
+                'thumbnailUrl': gifContent.thumbnailUrl ?? '',
+                'download_url': downloadUrl,
+                'downloadUrl': downloadUrl,
+                'filePath': gifContent.filePath ?? '',
+                'message_id': messageId,
+                'room_id': roomId,
+                'created_at': messageModel.timestamp.toIso8601String(),
+                'sender_display_name': isSentByMe ? 'You' : messageModel.senderId,
+                'caption': '',
+              };
+              showZenoraMediaViewer(
+                context: context,
+                items: <Map<String, dynamic>>[item],
+                initialIndex: 0,
+                caption: '',
+                senderName: isSentByMe ? 'You' : messageModel.senderId,
+                timestamp: messageModel.timestamp,
+                messageKey: messageModel.id ?? messageModel.localId ?? 'gif-$uploadId',
+                roomId: roomId,
+                messageId: messageId,
+                uploadId: uploadId,
+                onDownloaded: (downloadedUploadId, path) {
+                  if (downloadedUploadId > 0) {
+                    onMediaItemDownloaded?.call(downloadedUploadId, path);
+                  } else {
+                    onDownloadTap(path);
+                  }
+                },
+                onForward: () {
+                  unawaited(openForwardDestination(
+                    context: context,
+                    ref: ref,
+                    sourceRoomId: chatId,
+                    messages: <MessageModel>[messageModel],
+                  ));
+                },
+              );
+            },
           );
         }
         return const SizedBox.shrink();
