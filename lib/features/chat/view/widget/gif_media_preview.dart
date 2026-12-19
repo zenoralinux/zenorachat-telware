@@ -521,7 +521,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     );
   }
 
-  Widget _buildPoster()  Widget _buildPoster() {
+  Widget _buildPoster() {
     final preview = (widget.previewUrl ?? '').trim();
     if (preview.isEmpty) return _placeholder(
       showDownload: !widget.autoDownload && !widget.manualDownload && !_downloading,
