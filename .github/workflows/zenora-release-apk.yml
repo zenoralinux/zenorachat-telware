@@ -30,6 +30,7 @@ on:
       - fix/zenora-voice-upload-waveform-gap-20261219
       - feat/zenora-telegram-video-note-trim-upload-player-20261219
       - fix/zenora-video-note-mode-tap-routing-20261219
+      - feat/zenora-video-note-voice-recorder-trim-ui-parity-20261219
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -868,6 +869,9 @@ jobs:
           grep -Fq 'VideoNoteTrimEditor(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq '_activeCaptureMode' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'VideoNoteModeToggle(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'ComposerRecordingControls(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'VideoNoteCameraPreview(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'VideoNoteTrimBar(' lib/features/chat/view/widget/video_note_trim_editor.dart
           grep -Fq 'onTap: onToggleMode' lib/features/chat/view/widget/video_note_mode_toggle.dart
           grep -Fq 'release to review' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'updateVideoNoteUploadState' lib/features/chat/view_model/chatting_controller.dart
@@ -879,6 +883,9 @@ jobs:
           flutter test test/features/chat/classes/video_content_test.dart
           flutter test test/features/chat/widgets/video_note_player_widget_test.dart
           flutter test test/features/chat/widgets/video_note_mode_toggle_test.dart
+          flutter test test/features/chat/widgets/video_note_camera_preview_test.dart
+          flutter test test/features/chat/widgets/video_note_trim_editor_test.dart
+          flutter test test/features/chat/widgets/composer_recording_controls_test.dart
           flutter test test/features/chat/services/video_note_trim_service_test.dart
           echo "Video Note capture/draft/trim, upload status and circular playback verified."
 
@@ -973,6 +980,8 @@ jobs:
           - Real PCM waveform samples are decoded locally and cached beside the media file. Quiet leading samples render as short muted bars without shifting playback time or waveform alignment.
           - Voice Trim replaces the normal composer row while active, hiding Attach and the emoji picker; its waveform and send action use the active Zenora theme palette.
           - Video Notes use an explicit capture-mode snapshot, a circular live recording preview, a persistent local draft, Media3 MP4 trimming, real extracted filmstrip frames and a sender-selected poster.
+          - Video Note recording now shares the exact composer recording row with Voice Messages: the same timer, slide-to-cancel, lock, pause, cancel and finish controls sit below a circular live camera viewfinder.
+          - Video Note trimming now uses the compact Voice Trim capsule layout with a real video filmstrip, draggable start/end handles, inline preview duration and matching discard/send actions.
           - Video Note pending uploads expose progress, cancellation and retry in the circular bubble. Playback supports single-active-player coordination, a draggable circular seek ring and animated expand/shrink controls.
           - The client remains compatible with existing deployed API revisions; the companion API branch adds voice-permission validation at chunk initialization and idempotent voice-send acknowledgements.
           - Artifact: Android arm64-v8a APK.
