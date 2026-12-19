@@ -1850,6 +1850,7 @@ class ZenoraApiClient {
       (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
     ).join();
     var uploadSessionCreated = false;
+    var uploadStage = 'validation';
 
     Options csrfFormOptions() => Options(
           headers: {'X-CSRF-Token': csrf},
@@ -1862,13 +1863,12 @@ class ZenoraApiClient {
           : 'voice-message.mp4';
       final normalizedName = fileName.isEmpty ? 'voice-message.mp4' : fileName;
       final lowerName = normalizedName.toLowerCase();
-      // Legacy upload_chunk.php checks audio MIME against allow_music before
-      // message_send.php can apply allow_voice. Use a generic client MIME for
-      // voice only; the PHP staging layer sniffs the actual bytes and stores
-      // the verified audio MIME. This keeps existing deployed API branches usable.
-      final fileType = !isMusic
-          ? 'application/octet-stream'
-          : lowerName.endsWith('.webm')
+      // Send the actual container MIME so current APIs can validate allow_voice
+      // at initialization. Older deployed endpoints incorrectly route audio
+      // MIME through allow_music; only that exact denial gets a generic-MIME
+      // fallback. message_send.php still enforces the voice permission.
+      var fileType = isMusic
+          ? (lowerName.endsWith('.webm')
               ? 'audio/webm'
               : lowerName.endsWith('.ogg') || lowerName.endsWith('.opus')
                   ? 'audio/ogg'
@@ -1878,23 +1878,50 @@ class ZenoraApiClient {
                           ? 'audio/wav'
                           : lowerName.endsWith('.aac')
                               ? 'audio/aac'
-                              : 'audio/mp4';
+                              : 'audio/mp4')
+          : (lookupMimeType(normalizedName) ?? 'audio/mp4');
 
-      final initResponse = await dio.post(
-        'upload_chunk.php',
-        data: FormData.fromMap(<String, dynamic>{
-          'op': 'init',
-          'token': uploadToken,
-          'room_id': roomId,
-          'file_name': normalizedName,
-          'file_type': fileType,
-          'file_size': fileSize,
-          'media_kind': isMusic ? 'music' : 'voice',
-        }),
-        options: csrfFormOptions(),
-        cancelToken: cancelToken,
-      );
-      final initPayload = _asStringMap(initResponse.data);
+      Future<Response<dynamic>> initializeVoiceUpload(String mime) {
+        return dio.post(
+          'upload_chunk.php',
+          data: FormData.fromMap(<String, dynamic>{
+            'op': 'init',
+            'token': uploadToken,
+            'room_id': roomId,
+            'file_name': normalizedName,
+            'file_type': mime,
+            'file_size': fileSize,
+            'media_kind': isMusic ? 'music' : 'voice',
+          }),
+          options: csrfFormOptions(),
+          cancelToken: cancelToken,
+        );
+      }
+
+      uploadStage = 'initialization';
+      Response<dynamic> initResponse;
+      try {
+        initResponse = await initializeVoiceUpload(fileType);
+      } on DioException catch (error) {
+        final rejected = _asStringMap(error.response?.data);
+        if (!isMusic &&
+            fileType != 'application/octet-stream' &&
+            (rejected['error'] ?? '').toString() == 'ROOM_MUSIC_DISABLED') {
+          fileType = 'application/octet-stream';
+          initResponse = await initializeVoiceUpload(fileType);
+        } else {
+          rethrow;
+        }
+      }
+      var initPayload = _asStringMap(initResponse.data);
+      if (!isMusic &&
+          initPayload['ok'] != true &&
+          (initPayload['error'] ?? '').toString() == 'ROOM_MUSIC_DISABLED' &&
+          fileType != 'application/octet-stream') {
+        fileType = 'application/octet-stream';
+        initResponse = await initializeVoiceUpload(fileType);
+        initPayload = _asStringMap(initResponse.data);
+      }
       if (initPayload['ok'] != true) {
         throw ZenoraApiException(
           (initPayload['error'] ?? 'VOICE_UPLOAD_INIT_FAILED').toString(),
@@ -1914,6 +1941,7 @@ class ZenoraApiClient {
 
       var uploadedBytes = 0;
       for (var index = 0; index < chunkCount; index++) {
+        uploadStage = 'chunk ${index + 1} of $chunkCount';
         if (cancelToken?.isCancelled == true) {
           throw StateError('voice message upload cancelled.');
         }
@@ -1957,6 +1985,7 @@ class ZenoraApiClient {
         onUploadProgress?.call(uploadedBytes, fileSize);
       }
 
+      uploadStage = 'finalization';
       final finishResponse = await dio.post(
         'upload_chunk.php',
         data: FormData.fromMap(<String, dynamic>{
@@ -1990,6 +2019,7 @@ class ZenoraApiClient {
         if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
       };
 
+      uploadStage = 'message send';
       Response<dynamic> sendResponse;
       Map<String, dynamic> sendPayload;
       try {
@@ -2070,6 +2100,26 @@ class ZenoraApiClient {
         } catch (_) {
           // Preserve the original upload/send exception.
         }
+      }
+      if (error is DioException && error.type != DioExceptionType.cancel) {
+        final payload = _asStringMap(error.response?.data);
+        final serverCode = (payload['error'] ?? payload['message'] ?? '')
+            .toString()
+            .trim();
+        final statusCode = error.response?.statusCode;
+        final networkDetail = switch (error.type) {
+          DioExceptionType.connectionTimeout => 'Connection timed out',
+          DioExceptionType.sendTimeout => 'Upload timed out',
+          DioExceptionType.receiveTimeout => 'Server response timed out',
+          DioExceptionType.connectionError => 'Network connection failed',
+          _ => (error.message ?? 'Network request failed').trim(),
+        };
+        final detail = serverCode.isNotEmpty ? serverCode : networkDetail;
+        final status = statusCode == null ? '' : ' (HTTP $statusCode)';
+        throw ZenoraApiException(
+          'Voice upload failed during $uploadStage$status: $detail',
+          statusCode ?? 500,
+        );
       }
       rethrow;
     }
