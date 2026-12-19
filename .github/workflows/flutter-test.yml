@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - develop
+      - feat/zenora-video-note-standalone-preview-camera-switch-20261220
       - main
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217
