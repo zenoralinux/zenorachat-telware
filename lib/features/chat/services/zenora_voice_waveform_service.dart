@@ -17,6 +17,11 @@ class ZenoraVoiceWaveformService {
   /// Creates a stable visual placeholder while remote voice media is not local.
   /// These samples are deliberately used only with muted, non-seekable rendering;
   /// they are not presented as decoded audio data.
+  static double displayAmplitude(double amplitude) {
+    final normalized = amplitude.abs().clamp(0.0, 1.0).toDouble();
+    return normalized < .018 ? .018 : normalized;
+  }
+
   static List<double> placeholder({
     required String seed,
     int sampleCount = 52,
