@@ -1066,58 +1066,76 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
     );
   }
 
+  Widget _buildMasonrySection(
+    List<GifItem> items, {
+    required Set<int> savedIds,
+  }) {
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      sliver: SliverMasonryGrid.count(
+        crossAxisCount: 3,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 7,
+        childCount: items.length,
+        itemBuilder: (context, index) {
+          final gif = items[index];
+          return LayoutBuilder(
+            builder: (context, constraints) => _gifTile(
+              gif,
+              isSaved: savedIds.contains(gif.uploadId),
+              width: constraints.maxWidth,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildSections(
     List<GifItem> recentItems,
     List<GifItem> savedItems,
   ) {
     final savedIds = _saved.map((item) => item.uploadId).toSet();
-    final entries = <_GifPickerEntry>[
-      if (recentItems.isNotEmpty) ...[
-        const _GifPickerEntry.header('Recent'),
-        for (final gif in recentItems)
-          _GifPickerEntry.gif(gif, isSaved: savedIds.contains(gif.uploadId)),
-      ],
-      if (savedItems.isNotEmpty) ...[
-        const _GifPickerEntry.header('Saved GIFs'),
-        for (final gif in savedItems)
-          _GifPickerEntry.gif(gif, isSaved: true),
-      ],
-    ];
-
     return RefreshIndicator(
       onRefresh: _loadSaved,
-      child: MasonryGridView.count(
+      child: CustomScrollView(
         controller: _gridScrollController,
         physics: const AlwaysScrollableScrollPhysics(),
-        crossAxisCount: 3,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 7,
-        padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-        itemCount: entries.length,
-        isFullSpan: (index) => entries[index].isHeader,
-        itemBuilder: (context, index) {
-          final entry = entries[index];
-          if (entry.isHeader) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(4, index == 0 ? 12 : 5, 4, 1),
-              child: Text(
-                entry.title!,
-                style: TextStyle(
-                  color: Palette.accentText,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+        slivers: [
+          if (recentItems.isNotEmpty) ...[
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                child: Text(
+                  'Recent',
+                  style: TextStyle(
+                    color: Palette.accentText,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            );
-          }
-          return LayoutBuilder(
-            builder: (context, constraints) => _gifTile(
-              entry.gif!,
-              isSaved: entry.isSaved,
-              width: constraints.maxWidth,
             ),
-          );
-        },
+            _buildMasonrySection(recentItems, savedIds: savedIds),
+          ],
+          if (savedItems.isNotEmpty) ...[
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(12, recentItems.isEmpty ? 12 : 5, 12, 8),
+                child: Text(
+                  'Saved GIFs',
+                  style: TextStyle(
+                    color: Palette.accentText,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            _buildMasonrySection(savedItems, savedIds: savedIds),
+          ],
+          const SliverToBoxAdapter(child: SizedBox(height: 8)),
+        ],
       ),
     );
   }
@@ -1196,16 +1214,3 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
   }
 }
 
-class _GifPickerEntry {
-  const _GifPickerEntry.header(this.title)
-      : gif = null,
-        isSaved = false;
-
-  const _GifPickerEntry.gif(this.gif, {required this.isSaved}) : title = null;
-
-  final String? title;
-  final GifItem? gif;
-  final bool isSaved;
-
-  bool get isHeader => gif == null;
-}
