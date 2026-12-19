@@ -149,6 +149,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         if (mounted) setState(() {
           _isStartingVideoNote = false;
           _isVideoNoteLocked = false;
+          _dragPosition = 0;
           _activeCaptureMode = null;
         });
         await _videoNoteRecorder.dispose();
@@ -157,6 +158,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       setState(() {
         _isStartingVideoNote = false;
         _videoNoteElapsedSeconds = 0;
+        _dragPosition = 0;
       });
       _videoNoteTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted || !_videoNoteRecorder.isRecording) return;
@@ -175,6 +177,8 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         setState(() {
           _isStartingVideoNote = false;
           _isVideoNoteMode = false;
+          _isVideoNoteLocked = false;
+          _dragPosition = 0;
           _activeCaptureMode = null;
         });
         showToastMessage('Camera recording could not start: $error');
@@ -194,7 +198,12 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         final file = File(result.filePath);
         if (await file.exists()) await file.delete();
         if (mounted) {
-          setState(() { _activeCaptureMode = null; _isVideoNoteMode = false; });
+          setState(() {
+            _activeCaptureMode = null;
+            _isVideoNoteMode = false;
+            _isVideoNoteLocked = false;
+            _dragPosition = 0;
+          });
           showToastMessage('Record a slightly longer video message.');
         }
         return;
@@ -203,6 +212,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       setState(() {
         _isVideoNoteLocked = false;
         _videoNoteElapsedSeconds = result.durationSeconds;
+        _dragPosition = 0;
         _isVideoNoteMode = false;
         _activeCaptureMode = null;
         _videoNoteDraftPath = result.filePath;
@@ -233,6 +243,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       if (mounted) setState(() {
         _isVideoNoteLocked = false;
         _isVideoNoteMode = false;
+        _dragPosition = 0;
         _activeCaptureMode = null;
       });
       await _videoNoteRecorder.dispose();
@@ -603,9 +614,11 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     if (_activeCaptureMode == _ComposerCaptureMode.videoNote) {
       if (_isStartingVideoNote) {
         _videoNoteFingerReleased = true;
+        _dragPosition = 0;
         return;
       }
       if (_isVideoNoteLocked || !_videoNoteRecorder.isRecording) return;
+      _dragPosition = 0;
       await _stopVideoNoteToDraft();
       return;
     }
@@ -824,7 +837,10 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     debugPrint('this is in the input field widget: ${widget.controller.text}');
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: widget.audioRecorderService.isRecordingCompleted ? 0 : 10,
+        horizontal: (widget.audioRecorderService.isRecordingCompleted ||
+                isVideoNoteDraftActive)
+            ? 0
+            : 10,
         vertical: 0,
       ),
       color: Palette.trinary,
