@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
@@ -45,8 +47,8 @@ class ComposerRecordingControls extends StatelessWidget {
             fontWeight: FontWeight.w400,
           ),
         ),
-        const Spacer(),
         if (isLocked) ...[
+          const Spacer(),
           GestureDetector(
             key: GlobalKeyCategoryManager.addKey('cancelRecording'),
             onTap: onCancel,
@@ -83,7 +85,23 @@ class ComposerRecordingControls extends StatelessWidget {
           ),
           const Spacer(),
         ] else
-          SlideToCancelWidget(dragPosition: dragPosition),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final slideWidth = math.min(300.0, constraints.maxWidth).toDouble();
+                return Align(
+                  alignment: Alignment.centerRight,
+                  child: SizedBox(
+                    width: slideWidth,
+                    child: SlideToCancelWidget(
+                      dragPosition: dragPosition,
+                      width: slideWidth,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
       ],
     );
   }
