@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
@@ -457,11 +458,13 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       if (_isVideo) _syncPlayback();
     } catch (error) {
       if (!mounted) return;
+      final cancelled = error is DioException && error.type == DioExceptionType.cancel;
       setState(() {
-        _failed = true;
+        _failed = !cancelled;
         _downloading = false;
+        _downloadProgress = null;
       });
-      debugPrint('GIF manual download failed: $error');
+      if (!cancelled) debugPrint('GIF manual download failed: $error');
     }
   }
 
@@ -641,7 +644,11 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
                 shape: const CircleBorder(),
                 child: InkWell(
                   customBorder: const CircleBorder(),
-                  onTap: _downloading ? null : _startManualDownload,
+                  onTap: _downloading
+                      ? () => ZenoraMediaTransferManager.instance.cancel(
+                            _cacheKey.isNotEmpty ? _cacheKey : 'gif-' + widget.uploadId.toString(),
+                          )
+                      : _startManualDownload,
                   child: SizedBox(
                     width: 58, height: 58,
                     child: Center(
