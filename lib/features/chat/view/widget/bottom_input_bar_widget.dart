@@ -268,17 +268,11 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         thumbnailPath: thumbnailPath,
         isMusic: false,
       );
-      if (!sent) {
-        await VideoNoteTrimService.deleteFile(trimmedPath);
-        await VideoNoteTrimService.deleteFile(thumbnailPath);
-        if (mounted) setState(() => _isSendingVideoDraft = false);
-        return;
-      }
-
-      widget.unreferenceMessages();
-      await VideoNoteTrimService.deleteFile(sourcePath);
-      if (trimmedPath.isNotEmpty && trimmedPath != sourcePath) {
-        await VideoNoteTrimService.deleteFile(trimmedPath);
+      // The optimistic chat bubble and the room-refresh retry loop both
+      // reference sendPath. Keep that final media file on disk after the
+      // request, including when its first network attempt fails.
+      if (sendPath != sourcePath) {
+        await VideoNoteTrimService.deleteFile(sourcePath);
       }
       await VideoNoteTrimService.deleteFile(thumbnailPath);
       if (mounted) {
@@ -290,6 +284,9 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           _videoTrimEndMilliseconds = 0;
           _isSendingVideoDraft = false;
         });
+      }
+      if (sent) {
+        widget.unreferenceMessages();
       }
     } catch (error) {
       await VideoNoteTrimService.deleteFile(trimmedPath);
