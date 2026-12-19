@@ -259,7 +259,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
       final durationSeconds =
           (sendDurationMilliseconds / 1000).round().clamp(1, 86400).toInt();
-      final sent = await widget.sendMessage(
+      await widget.sendMessage(
         ref: ref,
         contentType: 'video_note',
         filePath: sendPath,
@@ -285,9 +285,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           _isSendingVideoDraft = false;
         });
       }
-      if (sent) {
-        widget.unreferenceMessages();
-      }
+      widget.unreferenceMessages();
     } catch (error) {
       await VideoNoteTrimService.deleteFile(trimmedPath);
       await VideoNoteTrimService.deleteFile(thumbnailPath);
