@@ -80,6 +80,17 @@ class VideoNoteCameraPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cameraReady = controller?.value.isInitialized == true;
+    final previewSize = controller?.value.previewSize;
+    final livePreview = cameraReady && previewSize != null
+        ? FittedBox(
+            fit: BoxFit.cover,
+            child: SizedBox(
+              width: previewSize.width,
+              height: previewSize.height,
+              child: CameraPreview(controller!),
+            ),
+          )
+        : (cameraReady ? CameraPreview(controller!) : null);
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 5),
       child: Center(
@@ -92,7 +103,7 @@ class VideoNoteCameraPreview extends StatelessWidget {
                 alignment: Alignment.center,
                 child: VideoNoteCircularPreview(
                   key: const ValueKey<String>('video-note-camera-viewfinder'),
-                  child: cameraReady ? CameraPreview(controller!) : null,
+                  child: livePreview,
                   progress: progress,
                   isStarting: isStarting,
                 ),
