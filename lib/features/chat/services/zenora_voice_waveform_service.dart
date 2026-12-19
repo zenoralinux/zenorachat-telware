@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -43,6 +44,31 @@ class ZenoraVoiceWaveformService {
     final cached = _cache[key];
     if (cached != null) return cached;
 
+    final sidecar = File(path + '.zenora-waveform-' + count.toString() + '.json');
+    if (await sidecar.exists()) {
+      try {
+        final decoded = jsonDecode(await sidecar.readAsString());
+        if (decoded is Map &&
+            decoded['fileSize'] == stat.size &&
+            decoded['modifiedMicros'] == stat.modified.microsecondsSinceEpoch &&
+            decoded['sampleCount'] == count &&
+            decoded['values'] is List) {
+          final stored = (decoded['values'] as List)
+              .whereType<num>()
+              .map((value) => value.toDouble().clamp(0.0, 1.0).toDouble())
+              .toList(growable: false);
+          if (stored.length == count &&
+              stored.any((value) => value > 0.0001)) {
+            final immutable = List<double>.unmodifiable(stored);
+            _cache[key] = immutable;
+            return immutable;
+          }
+        }
+      } catch (_) {
+        // A corrupt or stale sidecar is ignored and regenerated from the file.
+      }
+    }
+
     final pending = _inFlight[key];
     if (pending != null) return pending;
 
@@ -56,6 +82,19 @@ class ZenoraVoiceWaveformService {
       _cache[key] = values;
       if (_cache.length > 128) {
         _cache.remove(_cache.keys.first);
+      }
+      try {
+        await sidecar.writeAsString(
+          jsonEncode(<String, Object>{
+            'fileSize': stat.size,
+            'modifiedMicros': stat.modified.microsecondsSinceEpoch,
+            'sampleCount': count,
+            'values': values,
+          }),
+          flush: true,
+        );
+      } catch (_) {
+        // Memory caching remains available when the media directory is read-only.
       }
       return values;
     } finally {
