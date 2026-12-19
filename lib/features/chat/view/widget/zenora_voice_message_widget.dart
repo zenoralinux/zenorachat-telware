@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:audio_waveforms/audio_waveforms.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
@@ -17,6 +18,11 @@ class ZenoraVoiceMessageWidget extends StatefulWidget {
   final String? fileName;
   final String? url;
   final int? duration;
+  final bool isUploading;
+  final double uploadProgress;
+  final bool uploadFailed;
+  final VoidCallback? onCancelUpload;
+  final VoidCallback? onRetryUpload;
   final void Function(String?) onDownloadTap;
 
   const ZenoraVoiceMessageWidget({
@@ -28,6 +34,11 @@ class ZenoraVoiceMessageWidget extends StatefulWidget {
     this.fileName,
     this.url,
     this.duration,
+    this.isUploading = false,
+    this.uploadProgress = 0,
+    this.uploadFailed = false,
+    this.onCancelUpload,
+    this.onRetryUpload,
   });
 
   @override
@@ -43,9 +54,12 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
     .60, .37, .70, .48, .84, .55, .33, .67, .45, .75,
   ];
 
+  static final Map<String, List<double>> _waveformCache =
+      <String, List<double>>{};
+
   final ZenoraVoicePlaybackService _playback =
       ZenoraVoicePlaybackService.instance;
-  final List<double> _waveform = List<double>.generate(
+  List<double> _waveform = List<double>.generate(
     40,
     (index) => _wavePattern[index % _wavePattern.length],
     growable: false,
@@ -143,6 +157,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
           _localFilePath = suppliedPath;
           _localFileReady = true;
         });
+        unawaited(_extractVoiceWaveform(suppliedPath));
         return;
       }
     }
@@ -172,12 +187,51 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
       });
       // Persist cache recovery through the existing chat message update callback.
       widget.onDownloadTap(cachedPath);
+      unawaited(_extractVoiceWaveform(cachedPath));
     } catch (error) {
       debugPrint('Zenora voice cache restore failed: ' + error.toString());
     }
   }
 
+  Future<void> _extractVoiceWaveform(String path) async {
+    final normalizedPath = path.trim();
+    if (normalizedPath.isEmpty) return;
+    final cached = _waveformCache[normalizedPath];
+    if (cached != null) {
+      if (mounted) setState(() => _waveform = cached);
+      return;
+    }
+
+    final file = File(normalizedPath);
+    if (!await file.exists() || await file.length() <= 0) return;
+    final extractor = PlayerController();
+    try {
+      final values = await extractor.extractWaveformData(
+        path: normalizedPath,
+        noOfSamples: 40,
+      );
+      if (values.isEmpty) return;
+      final normalized = List<double>.unmodifiable(
+        values.map((value) => value.abs().clamp(.05, 1.0).toDouble()),
+      );
+      _waveformCache[normalizedPath] = normalized;
+      if (mounted) setState(() => _waveform = normalized);
+    } catch (error) {
+      debugPrint('Zenora voice waveform extraction skipped: $error');
+    } finally {
+      extractor.dispose();
+    }
+  }
+
   Future<void> _handleAction() async {
+    if (widget.isUploading) {
+      widget.onCancelUpload?.call();
+      return;
+    }
+    if (widget.uploadFailed) {
+      widget.onRetryUpload?.call();
+      return;
+    }
     if (_isDownloading) {
       _downloadToken?.cancel('Voice download cancelled by user.');
       return;
@@ -257,6 +311,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
         _errorMessage = null;
       });
       widget.onDownloadTap(savedPath);
+      unawaited(_extractVoiceWaveform(savedPath));
     } on DioException catch (error) {
       if (!token.isCancelled && mounted) {
         setState(() {
@@ -343,9 +398,13 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
     final progress = _playbackProgress;
     final totalDuration = _duration;
     final visibleTime = _isActive ? _position : totalDuration;
-    final IconData icon = _isDownloading
+    final isTransferring = _isDownloading || widget.isUploading;
+    final transferProgress = widget.isUploading
+        ? widget.uploadProgress.clamp(0.0, 1.0).toDouble()
+        : _downloadProgress;
+    final IconData icon = widget.isUploading || _isDownloading
         ? Icons.close_rounded
-        : _errorMessage != null && !hasLocalFile
+        : widget.uploadFailed || (_errorMessage != null && !hasLocalFile)
             ? Icons.refresh_rounded
             : _isPlaying
                 ? Icons.pause_rounded
@@ -353,8 +412,9 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                     ? Icons.play_arrow_rounded
                     : Icons.download_rounded;
 
-    return SizedBox(
-      width: 252,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 210, maxWidth: 280),
+      child: Row(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -366,12 +426,14 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  if (_isDownloading)
+                  if (isTransferring)
                     SizedBox(
                       width: 43,
                       height: 43,
                       child: CircularProgressIndicator(
-                        value: _totalBytes > 0 ? _downloadProgress : null,
+                        value: widget.isUploading
+                            ? transferProgress
+                            : (_totalBytes > 0 ? transferProgress : null),
                         strokeWidth: 2.8,
                         backgroundColor: Palette.primaryText.withOpacity(.18),
                         valueColor:
@@ -423,7 +485,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                       return GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTapDown: (details) {
-                          if (!hasLocalFile || _isDownloading) return;
+                          if (!hasLocalFile || isTransferring) return;
                           final next = _progressFromX(
                             details.localPosition.dx,
                             constraints.maxWidth,
@@ -431,7 +493,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                           unawaited(_seekTo(next));
                         },
                         onHorizontalDragStart: (details) {
-                          if (!hasLocalFile || _isDownloading) return;
+                          if (!hasLocalFile || isTransferring) return;
                           setState(() {
                             _seekPreview = _progressFromX(
                               details.localPosition.dx,
@@ -440,7 +502,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                           });
                         },
                         onHorizontalDragUpdate: (details) {
-                          if (!hasLocalFile || _isDownloading) return;
+                          if (!hasLocalFile || isTransferring) return;
                           setState(() {
                             _seekPreview = _progressFromX(
                               details.localPosition.dx,
@@ -490,11 +552,15 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                     ),
                   ],
                 ),
-                if (_isDownloading && _totalBytes > 0)
+                if ((widget.isUploading && widget.uploadProgress > 0) ||
+                    (_isDownloading && _totalBytes > 0))
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(
-                      (_downloadProgress * 100).round().toString() + '٪',
+                      ((widget.isUploading ? transferProgress : _downloadProgress) * 100)
+                              .round()
+                              .toString() +
+                          '٪',
                       style: TextStyle(
                         color: Palette.primaryText.withOpacity(.72),
                         fontSize: 9,
