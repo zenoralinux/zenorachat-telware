@@ -251,7 +251,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
         } catch (error) {
           debugPrint('Zenora voice could not start: ' + error.toString());
           if (mounted) {
-            setState(() => _errorMessage = 'پخش ویس ناموفق بود؛ دوباره تلاش کنید');
+            setState(() => _errorMessage = 'Voice playback failed. Tap to retry.');
           }
           return;
         }
@@ -270,7 +270,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
   Future<void> _downloadVoice() async {
     final url = (widget.url ?? '').trim();
     if (url.isEmpty) {
-      setState(() => _errorMessage = 'مسیر دانلود ویس از سرور دریافت نشد');
+      setState(() => _errorMessage = 'The voice download URL is unavailable.');
       return;
     }
     if (_isDownloading) return;
@@ -316,14 +316,14 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
       if (!token.isCancelled && mounted) {
         setState(() {
           _errorMessage = error.response?.statusCode == 404
-              ? 'فایل ویس در سرور پیدا نشد'
-              : 'دانلود ناموفق بود؛ برای تلاش مجدد بزنید';
+              ? 'Voice file not found on the server.'
+              : 'Download failed. Tap to retry.';
         });
       }
     } catch (error) {
       if (!token.isCancelled && mounted) {
         debugPrint('Zenora voice download failed: ' + error.toString());
-        setState(() => _errorMessage = 'دانلود ناموفق بود؛ برای تلاش مجدد بزنید');
+        setState(() => _errorMessage = 'Download failed. Tap to retry.');
       }
     } finally {
       if (mounted && identical(_downloadToken, token)) {
@@ -535,7 +535,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      _isActive ? _formatTime(visibleTime) : 'ویس',
+                      _isActive ? _formatTime(visibleTime) : 'Voice',
                       style: TextStyle(
                         color: Palette.primaryText,
                         fontSize: 11,
@@ -559,7 +559,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                       ((widget.isUploading ? transferProgress : _downloadProgress) * 100)
                               .round()
                               .toString() +
-                          '٪',
+                          '%',
                       style: TextStyle(
                         color: Palette.primaryText.withOpacity(.72),
                         fontSize: 9,
