@@ -89,7 +89,7 @@ internal object VoiceWaveformExtractor {
                                 0,
                                 size,
                                 presentationTime,
-                                extractor.sampleFlags
+                                0
                             )
                             extractor.advance()
                         }
