@@ -786,8 +786,8 @@ jobs:
           grep -Fq 'autoDownload: true' lib/features/chat/view/widget/gif_message_widget.dart
           grep -Fq 'showZenoraMediaViewer' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'isGifMessage' lib/features/chat/view/widget/message_tile_widget.dart
-          grep -Fq 'MasonryGridView.count' lib/features/chat/view/widget/emoji_picker_widget.dart
-          grep -Fq 'isFullSpan' lib/features/chat/view/widget/emoji_picker_widget.dart
+          grep -Fq 'SliverMasonryGrid.count' lib/features/chat/view/widget/emoji_picker_widget.dart
+          grep -Fq 'SliverToBoxAdapter' lib/features/chat/view/widget/emoji_picker_widget.dart
           grep -Fq 'zenora-gif-recent.json' lib/features/chat/view/widget/emoji_picker_widget.dart
           grep -Fq '_GifPickerEntry.gif(gif, isSaved: savedIds.contains(gif.uploadId))' lib/features/chat/view/widget/emoji_picker_widget.dart
           if grep -Fq 'Search GIFs' lib/features/chat/view/widget/emoji_picker_widget.dart; then
