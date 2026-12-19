@@ -32,4 +32,59 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('00:12'), findsOneWidget);
   });
+  testWidgets('shows upload progress and exposes cancel from the round bubble',
+      (WidgetTester tester) async {
+    var cancelled = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: VideoNotePlayerWidget(
+              filePath: null,
+              fileName: 'video-note.mp4',
+              downloadUrl: '',
+              duration: 7,
+              isUploading: true,
+              uploadProgress: .42,
+              onCancelUpload: () => cancelled = true,
+              onDownloadTap: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(ClipOval), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.tap(find.byType(ClipOval));
+    await tester.pump();
+    expect(cancelled, isTrue);
+  });
+
+  testWidgets('failed video-note upload can be retried from its bubble',
+      (WidgetTester tester) async {
+    var retried = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: VideoNotePlayerWidget(
+              filePath: null,
+              fileName: 'video-note.mp4',
+              downloadUrl: '',
+              duration: 7,
+              uploadFailed: true,
+              uploadError: 'NETWORK_TIMEOUT',
+              onRetryUpload: () => retried = true,
+              onDownloadTap: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(ClipOval));
+    await tester.pump();
+    expect(retried, isTrue);
+    expect(find.text('NETWORK_TIMEOUT'), findsOneWidget);
+  });
+
 }
