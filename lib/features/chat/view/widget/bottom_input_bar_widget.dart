@@ -330,78 +330,125 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   Widget _buildVideoNoteCaptureRow() {
     final camera = _videoNoteRecorder.controller;
     final cameraReady = camera?.value.isInitialized == true;
-    return Row(
+    final progress = (_videoNoteRecorder.elapsed.inMilliseconds / 59500)
+        .clamp(0.0, 1.0)
+        .toDouble();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        if (cameraReady)
-          SizedBox(
-            width: 48,
-            height: 48,
-            child: ClipOval(
-              child: CameraPreview(camera!),
-            ),
-          ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+        const SizedBox(height: 8),
+        SizedBox(
+          width: 184,
+          height: 184,
+          child: Stack(
+            fit: StackFit.expand,
             children: [
-              Row(
-                children: [
-                  const Icon(Icons.fiber_manual_record,
-                      color: Palette.accent, size: 12),
-                  const SizedBox(width: 5),
-                  Text(
-                    formatTime(_videoNoteElapsedSeconds),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+              ClipOval(
+                child: cameraReady
+                    ? CameraPreview(camera!)
+                    : const ColoredBox(color: Color(0xFF20242D)),
+              ),
+              IgnorePointer(
+                child: CircularProgressIndicator(
+                  value: progress,
+                  strokeWidth: 4,
+                  color: Palette.accent,
+                  backgroundColor: Colors.white24,
+                ),
+              ),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Material(
+                  color: Colors.black.withOpacity(.48),
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    tooltip: 'Switch camera',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _videoNoteRecorder.isRecording
+                        ? null
+                        : () async {
+                            try {
+                              await _videoNoteRecorder.switchCamera();
+                              if (mounted) setState(() {});
+                            } catch (error) {
+                              if (mounted) showToastMessage('Could not switch camera: $error');
+                            }
+                          },
+                    icon: const Icon(Icons.flip_camera_android_rounded, color: Colors.white, size: 20),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 12,
+                child: Center(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.black.withOpacity(.62),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      child: Text(
+                        formatTime(_videoNoteElapsedSeconds),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
                     ),
                   ),
-                ],
-              ),
-              Text(
-                _isStartingVideoNote
-                    ? 'Opening camera…'
-                    : _isVideoNoteLocked
-                        ? 'Video Note recording locked'
-                        : 'Swipe up to lock • release to send',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Palette.accentText,
-                  fontSize: 11,
                 ),
               ),
             ],
           ),
         ),
-        if (_isVideoNoteLocked) ...[
-          IconButton(
-            tooltip: _videoNoteRecorder.isPaused ? 'Resume' : 'Pause',
-            visualDensity: VisualDensity.compact,
-            onPressed: _toggleVideoNotePause,
-            icon: Icon(
-              _videoNoteRecorder.isPaused
-                  ? Icons.play_arrow_rounded
-                  : Icons.pause_rounded,
-              color: Colors.white,
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            const Icon(Icons.fiber_manual_record, color: Palette.accent, size: 11),
+            const SizedBox(width: 5),
+            Expanded(
+              child: Text(
+                _isStartingVideoNote
+                    ? 'Opening camera…'
+                    : _isVideoNoteLocked
+                        ? 'Video message recording locked'
+                        : 'Swipe up to lock • release to review',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Palette.accentText, fontSize: 11),
+              ),
             ),
-          ),
-          IconButton(
-            tooltip: 'Discard Video Note',
-            visualDensity: VisualDensity.compact,
-            onPressed: _cancelVideoNoteRecording,
-            icon: const Icon(Icons.delete_outline, color: Palette.accent),
-          ),
-          IconButton(
-            tooltip: 'Send Video Note',
-            visualDensity: VisualDensity.compact,
-            onPressed: _stopVideoNoteToDraft,
-            icon: const Icon(Icons.send_rounded, color: Palette.accent),
-          ),
-        ],
+            if (_isVideoNoteLocked) ...[
+              IconButton(
+                tooltip: _videoNoteRecorder.isPaused ? 'Resume' : 'Pause',
+                visualDensity: VisualDensity.compact,
+                onPressed: _toggleVideoNotePause,
+                icon: Icon(
+                  _videoNoteRecorder.isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                  color: Colors.white,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Discard recording',
+                visualDensity: VisualDensity.compact,
+                onPressed: _cancelVideoNoteRecording,
+                icon: const Icon(Icons.delete_outline, color: Palette.accent),
+              ),
+              IconButton(
+                tooltip: 'Review video message',
+                visualDensity: VisualDensity.compact,
+                onPressed: _stopVideoNoteToDraft,
+                icon: const Icon(Icons.check_circle_outline_rounded, color: Palette.accent),
+              ),
+            ],
+          ],
+        ),
       ],
     );
   }
