@@ -5,6 +5,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.graphics.Bitmap
+import android.net.Uri
 import android.media.MediaMetadataRetriever
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
@@ -296,7 +297,7 @@ class MainActivity : FlutterActivity() {
                 .setEndPositionMs(endMs)
                 .build()
             val item = MediaItem.Builder()
-                .setUri(input.absolutePath)
+                .setUri(Uri.fromFile(input))
                 .setClippingConfiguration(clipping)
                 .build()
             val edited = EditedMediaItem.Builder(item).build()
