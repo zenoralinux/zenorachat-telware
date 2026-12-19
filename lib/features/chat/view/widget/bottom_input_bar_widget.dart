@@ -21,6 +21,7 @@ import 'package:telware_cross_platform/features/chat/services/video_note_recordi
 import 'package:telware_cross_platform/features/chat/services/video_note_trim_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_trim_editor.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/composer_recording_controls.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_recording_composer.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_camera_preview.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_mode_toggle.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/voice_trim_editor.dart';
@@ -897,7 +898,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       );
     }
 
-    final Widget composerSurface = Container(
+    final Widget idleComposerSurface = Container(
       padding: EdgeInsets.symmetric(
         horizontal: widget.audioRecorderService.isRecordingCompleted ? 0 : 10,
         vertical: 0,
@@ -1089,6 +1090,51 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         ],
       ),
     );
+
+    // Voice and Video Note now enter the exact same complete recording
+    // composer subtree. Their recorder services and callbacks remain separate.
+    final Widget composerSurface = isAnyCaptureActive
+        ? ZenoraRecordingComposer(
+            elapsedText: captureElapsedText,
+            isLocked: isCaptureLocked,
+            isPaused: isCapturePaused,
+            dragPosition: _dragPosition,
+            isVideoNoteMode: _isVideoNoteMode,
+            isStarting: _isStartingVideoNote,
+            onCancel: isVideoNoteCaptureActive
+                ? () => unawaited(_cancelVideoNoteRecording())
+                : () {
+                    widget.audioRecorderService.cancelRecording();
+                    if (mounted) setState(() {});
+                  },
+            onPauseToggle: isVideoNoteCaptureActive
+                ? () => unawaited(_toggleVideoNotePause())
+                : () {
+                    widget.audioRecorderService.pauseRecording();
+                    if (mounted) setState(() {});
+                  },
+            onFinish: isVideoNoteCaptureActive
+                ? () => unawaited(_stopVideoNoteToDraft())
+                : () => unawaited(_finishVoiceRecordingDraft()),
+            onToggleMode: _toggleVideoNoteMode,
+            onLongPress: _onComposerLongPress,
+            onLongPressUp: _onLongPressUp,
+            onLongPressMoveUpdate: _onLongPressMoveUpdate,
+            emojiPicker: EmojiPickerWidget(
+              textEditingController: widget.controller,
+              emojiShowing: _emojiShowing,
+              onSelectedMedia: sendGifsStickers,
+              onStickerSelected: (stickerName) async {
+                if (widget.notAllowedToSend || widget.isEditing) return false;
+                return widget.onSendSticker(stickerName);
+              },
+              onGifSelected: (uploadId) async {
+                if (widget.notAllowedToSend || widget.isEditing) return false;
+                return widget.onSendGif(uploadId);
+              },
+            ),
+          )
+        : idleComposerSurface;
 
     // The preview and composer are siblings: Palette.trinary is limited to the
     // controls surface and cannot paint behind the circular camera image.
