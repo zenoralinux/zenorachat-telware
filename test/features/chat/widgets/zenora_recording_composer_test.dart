@@ -54,7 +54,7 @@ void main() {
     );
 
     await tester.pumpWidget(buildComposer(videoMode: true));
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
 
     final videoSurface = find.byKey(
       const ValueKey<String>('zenora-shared-recording-composer-surface'),
