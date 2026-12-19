@@ -421,7 +421,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                     : Icons.arrow_downward_rounded;
 
     return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 210, maxWidth: 300),
+      constraints: const BoxConstraints(minWidth: 210, maxWidth: 286),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -561,16 +561,6 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                         fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
-                    if (isTransferring) ...[
-                      const SizedBox(width: 5),
-                      Text(
-                        widget.isUploading ? 'Sending' : 'Downloading',
-                        style: TextStyle(
-                          color: Colors.white.withOpacity(.72),
-                          fontSize: 10,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
                 if (_errorMessage != null)
