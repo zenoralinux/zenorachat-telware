@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/gif_media_preview.dart';
+import 'package:telware_cross_platform/features/chat/utils/gif_message_layout.dart';
 
 /// Displays animated GIFs inline, with the original media ratio.
 class GifMessageWidget extends StatelessWidget {
@@ -16,6 +17,7 @@ class GifMessageWidget extends StatelessWidget {
     this.uploadId = 0,
     this.gifWidth = 0,
     this.gifHeight = 0,
+    this.onTap,
   });
 
   final String url;
@@ -27,36 +29,25 @@ class GifMessageWidget extends StatelessWidget {
   final int uploadId;
   final int gifWidth;
   final int gifHeight;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final sourceRatio = gifWidth > 0 && gifHeight > 0
-        ? gifWidth / gifHeight
-        : 1.18;
-    final ratio =
-        sourceRatio.isFinite && sourceRatio > 0 ? sourceRatio : 1.18;
-
     return LayoutBuilder(
       builder: (context, constraints) {
         final screen = MediaQuery.sizeOf(context);
-        final availableWidth = constraints.maxWidth.isFinite
-            ? constraints.maxWidth
-            : screen.width * .72;
-        final maxWidth =
-            math.min(340.0, math.min(availableWidth, screen.width * .82))
-                .toDouble();
-        final maxHeight = math.min(320.0, screen.height * .44).toDouble();
-        var width = maxWidth;
-        var height = width / ratio;
-        if (height > maxHeight) {
-          height = maxHeight;
-          width = height * ratio;
-        }
+        final size = GifMessageLayout.calculate(
+          availableWidth: constraints.maxWidth,
+          screenWidth: screen.width,
+          screenHeight: screen.height,
+          sourceWidth: gifWidth,
+          sourceHeight: gifHeight,
+        );
         return ClipRRect(
           borderRadius: BorderRadius.circular(13),
           child: SizedBox(
-            width: width,
-            height: height,
+            width: size.width,
+            height: size.height,
             child: GifMediaPreview(
               url: url,
               fileName: fileName,
@@ -66,7 +57,8 @@ class GifMessageWidget extends StatelessWidget {
               previewUrl: thumbnailUrl,
               uploadId: uploadId,
               fit: BoxFit.contain,
-              enableTapToPause: true,
+              autoDownload: true,
+              onTap: onTap,
             ),
           ),
         );
