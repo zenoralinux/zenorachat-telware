@@ -23,6 +23,7 @@ on:
       - feat/zenora-gif-picker-masonry-pending-bubble-parity-20261219
       - feat/zenora-gif-masonry-autoplay-pending-release-20261219
       - feat/zenora-telegram-voice-trim-upload-20261219
+      - feat/zenora-telegram-native-voice-ui-20261219
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -815,7 +816,9 @@ jobs:
         run: |
           set -euo pipefail
           grep -Fq 'class VoiceTrimService' lib/features/chat/services/voice_trim_service.dart
-          grep -Fq 'RangeSlider(' lib/features/chat/view/widget/voice_trim_editor.dart
+          grep -Fq 'voice-trim-start-handle' lib/features/chat/view/widget/voice_trim_editor.dart
+          grep -Fq 'voice-trim-end-handle' lib/features/chat/view/widget/voice_trim_editor.dart
+          grep -Fq 'voice-trim-waveform' lib/features/chat/view/widget/voice_trim_editor.dart
           grep -Fq 'MediaExtractor' android/app/src/main/kotlin/com/example/telware_cross_platform/MainActivity.kt
           grep -Fq 'MediaMuxer' android/app/src/main/kotlin/com/example/telware_cross_platform/MainActivity.kt
           grep -Fq 'VoiceTrimEditor(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
@@ -825,6 +828,7 @@ jobs:
           grep -Fq "'client_message_id': clientMessageId" lib/core/services/zenora_api_client.dart
           grep -Fq 'onCancelUpload' lib/features/chat/view/widget/zenora_voice_message_widget.dart
           grep -Fq 'PlayerController()' lib/features/chat/view/widget/zenora_voice_message_widget.dart
+          flutter test test/features/chat/widgets/voice_trim_editor_test.dart
           echo "Voice recording, trim, waveform, optimistic bubble, progress, cancel and retry wiring verified."
 
       - name: Build release APK

@@ -60,7 +60,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
   final ZenoraVoicePlaybackService _playback =
       ZenoraVoicePlaybackService.instance;
   List<double> _waveform = List<double>.generate(
-    40,
+    44,
     (index) => _wavePattern[index % _wavePattern.length],
     growable: false,
   );
@@ -208,7 +208,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
     try {
       final values = await extractor.extractWaveformData(
         path: normalizedPath,
-        noOfSamples: 40,
+        noOfSamples: 44,
       );
       if (values.isEmpty) return;
       final normalized = List<double>.unmodifiable(
@@ -391,13 +391,14 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final hasLocalFile = _localFileReady && (_localFilePath ?? '').trim().isNotEmpty;
+    final hasLocalFile =
+        _localFileReady && (_localFilePath ?? '').trim().isNotEmpty;
     final isBuffering = _isActive &&
         (_playback.player.processingState == ProcessingState.loading ||
             _playback.player.processingState == ProcessingState.buffering);
     final progress = _playbackProgress;
     final totalDuration = _duration;
-    final visibleTime = _isActive ? _position : totalDuration;
+    final currentDuration = _isActive ? _position : Duration.zero;
     final isTransferring = _isDownloading || widget.isUploading;
     final transferProgress = widget.isUploading
         ? widget.uploadProgress.clamp(0.0, 1.0).toDouble()
@@ -410,67 +411,77 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                 ? Icons.pause_rounded
                 : hasLocalFile
                     ? Icons.play_arrow_rounded
-                    : Icons.download_rounded;
+                    : Icons.arrow_downward_rounded;
 
     return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 210, maxWidth: 280),
+      constraints: const BoxConstraints(minWidth: 210, maxWidth: 286),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          GestureDetector(
-            onTap: _handleAction,
-            child: SizedBox(
-              width: 46,
-              height: 46,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  if (isTransferring)
-                    SizedBox(
-                      width: 43,
-                      height: 43,
-                      child: CircularProgressIndicator(
-                        value: widget.isUploading
-                            ? transferProgress
-                            : (_totalBytes > 0 ? transferProgress : null),
-                        strokeWidth: 2.8,
-                        backgroundColor: Palette.primaryText.withOpacity(.18),
-                        valueColor:
-                            AlwaysStoppedAnimation<Color>(Palette.accent),
+          Material(
+            color: Colors.transparent,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: _handleAction,
+              child: SizedBox(
+                width: 46,
+                height: 46,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (isTransferring)
+                      SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: CircularProgressIndicator(
+                          value: (widget.isUploading && transferProgress <= 0) ||
+                                  (_isDownloading && _totalBytes <= 0)
+                              ? null
+                              : transferProgress,
+                          strokeWidth: 2.5,
+                          backgroundColor:
+                              Palette.primaryText.withOpacity(.18),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Palette.accent,
+                          ),
+                        ),
+                      ),
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 150),
+                      width: 36,
+                      height: 36,
+                      decoration: const BoxDecoration(
+                        color: Palette.accent,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: isBuffering
+                            ? const SizedBox(
+                                width: 17,
+                                height: 17,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    Colors.white,
+                                  ),
+                                ),
+                              )
+                            : Icon(
+                                icon,
+                                size: widget.isUploading || _isDownloading
+                                    ? 20
+                                    : 22,
+                                color: Colors.white,
+                              ),
                       ),
                     ),
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: Palette.primaryText.withOpacity(.09),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: isBuffering
-                          ? SizedBox(
-                              width: 19,
-                              height: 19,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  Palette.primaryText,
-                                ),
-                              ),
-                            )
-                          : Icon(
-                              icon,
-                              size: 23,
-                              color: Palette.primaryText,
-                            ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 9),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -483,7 +494,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                     builder: (context, constraints) {
                       return GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTapDown: (details) {
+                        onTapUp: (details) {
                           if (!hasLocalFile || isTransferring) return;
                           final next = _progressFromX(
                             details.localPosition.dx,
@@ -522,7 +533,8 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                           painter: _ZenoraVoiceWavePainter(
                             amplitudes: _waveform,
                             progress: progress,
-                            baseColor: Palette.primaryText.withOpacity(.38),
+                            baseColor:
+                                Palette.primaryText.withOpacity(.34),
                             playedColor: Palette.accent,
                           ),
                         ),
@@ -530,16 +542,17 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                     },
                   ),
                 ),
-                const SizedBox(height: 1),
+                const SizedBox(height: 2),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      _isActive ? _formatTime(visibleTime) : 'Voice',
+                      _formatTime(currentDuration),
                       style: TextStyle(
                         color: Palette.primaryText,
                         fontSize: 11,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     Text(
@@ -547,28 +560,14 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                       style: TextStyle(
                         color: Palette.primaryText.withOpacity(.76),
                         fontSize: 11,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
                 ),
-                if ((widget.isUploading && widget.uploadProgress > 0) ||
-                    (_isDownloading && _totalBytes > 0))
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      ((widget.isUploading ? transferProgress : _downloadProgress) * 100)
-                              .round()
-                              .toString() +
-                          '%',
-                      style: TextStyle(
-                        color: Palette.primaryText.withOpacity(.72),
-                        fontSize: 9,
-                      ),
-                    ),
-                  ),
                 if (_errorMessage != null)
                   Padding(
-                    padding: const EdgeInsets.only(top: 2),
+                    padding: const EdgeInsets.only(top: 3),
                     child: Text(
                       _errorMessage!,
                       maxLines: 1,
@@ -604,29 +603,28 @@ class _ZenoraVoiceWavePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (amplitudes.isEmpty || size.width <= 0 || size.height <= 0) return;
-    const gap = 2.2;
+    const gap = 2.0;
     final count = amplitudes.length;
     final double barWidth = math.max(
-      1.2,
+      1.25,
       (size.width - gap * (count - 1)) / count,
     ).toDouble();
     final double totalWidth = barWidth * count + gap * (count - 1);
-    final double startX = math.max(0.0, (size.width - totalWidth) / 2).toDouble();
+    final double startX =
+        math.max(0.0, (size.width - totalWidth) / 2).toDouble();
     final playedBars = progress.clamp(0.0, 1.0).toDouble() * count;
     final basePaint = Paint()..color = baseColor;
     final playedPaint = Paint()..color = playedColor;
 
     for (var index = 0; index < count; index++) {
       final amplitude = amplitudes[index].clamp(.12, 1.0).toDouble();
-      final double height = math.max(4.0, size.height * amplitude * .86).toDouble();
+      final double height =
+          math.max(4.0, size.height * amplitude * .86).toDouble();
       final top = (size.height - height) / 2;
       final left = startX + index * (barWidth + gap);
       final fullRect = Rect.fromLTWH(left, top, barWidth, height);
       final radius = Radius.circular(barWidth / 2);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(fullRect, radius),
-        basePaint,
-      );
+      canvas.drawRRect(RRect.fromRectAndRadius(fullRect, radius), basePaint);
 
       final playedPart = (playedBars - index).clamp(0.0, 1.0).toDouble();
       if (playedPart > 0) {
@@ -641,6 +639,18 @@ class _ZenoraVoiceWavePainter extends CustomPainter {
           playedPaint,
         );
       }
+    }
+
+    final playheadX = startX + playedBars * (barWidth + gap);
+    final playheadPaint = Paint()
+      ..color = playedColor
+      ..strokeWidth = 1.2;
+    if (progress > 0 && progress < 1) {
+      canvas.drawLine(
+        Offset(playheadX, 2),
+        Offset(playheadX, size.height - 2),
+        playheadPaint,
+      );
     }
   }
 
