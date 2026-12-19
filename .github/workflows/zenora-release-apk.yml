@@ -28,6 +28,7 @@ on:
       - fix/zenora-voice-waveform-trim-composer-theme-20261219
       - fix/zenora-voice-waveform-rtl-spacing-placeholder-20261219
       - fix/zenora-voice-upload-waveform-gap-20261219
+      - feat/zenora-telegram-video-note-trim-upload-player-20261219
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -854,6 +855,29 @@ jobs:
           flutter test test/features/chat/services/zenora_voice_waveform_service_test.dart
           echo "Voice trim composer replacement, local PCM waveform decode/cache, theme and upload lifecycle verified."
 
+      - name: Verify Telegram-style Video Note capture, trim, upload and playback
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'class VideoNoteTrimService' lib/features/chat/services/video_note_trim_service.dart
+          grep -Fq 'class VideoNoteTrimEditor' lib/features/chat/view/widget/video_note_trim_editor.dart
+          grep -Fq 'trimVideo' android/app/src/main/kotlin/com/example/telware_cross_platform/MainActivity.kt
+          grep -Fq 'extractFrames' android/app/src/main/kotlin/com/example/telware_cross_platform/MainActivity.kt
+          grep -Fq 'media3-transformer' android/app/build.gradle
+          grep -Fq 'VideoNoteTrimEditor(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq '_activeCaptureMode' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'release to review' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'updateVideoNoteUploadState' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'cancelVideoNoteUpload' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'retryVideoNoteUpload' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'VideoNotePlaybackCoordinator' lib/features/chat/view/widget/video_note_player_widget.dart
+          grep -Fq '_handleScrubUpdate' lib/features/chat/view/widget/video_note_player_widget.dart
+          grep -Fq 'uploadProgress' lib/features/chat/view/widget/message_tile_widget.dart
+          flutter test test/features/chat/classes/video_content_test.dart
+          flutter test test/features/chat/widgets/video_note_player_widget_test.dart
+          flutter test test/features/chat/services/video_note_trim_service_test.dart
+          echo "Video Note capture/draft/trim, upload status and circular playback verified."
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
@@ -944,6 +968,8 @@ jobs:
           - Voice upload failures retain the failing API stage, HTTP status, and server error code in the bubble. Retry clears the diagnostic and reuses the original local recording and message operation ID with a fresh upload session.
           - Real PCM waveform samples are decoded locally and cached beside the media file. Quiet leading samples render as short muted bars without shifting playback time or waveform alignment.
           - Voice Trim replaces the normal composer row while active, hiding Attach and the emoji picker; its waveform and send action use the active Zenora theme palette.
+          - Video Notes use an explicit capture-mode snapshot, a circular live recording preview, a persistent local draft, Media3 MP4 trimming, real extracted filmstrip frames and a sender-selected poster.
+          - Video Note pending uploads expose progress, cancellation and retry in the circular bubble. Playback supports single-active-player coordination, a draggable circular seek ring and animated expand/shrink controls.
           - The client remains compatible with existing deployed API revisions; the companion API branch adds voice-permission validation at chunk initialization and idempotent voice-send acknowledgements.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
