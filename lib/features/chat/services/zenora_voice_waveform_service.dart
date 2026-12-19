@@ -14,6 +14,29 @@ class ZenoraVoiceWaveformService {
   static const MethodChannel _channel =
       MethodChannel('zenora_voice/waveform');
 
+  /// Creates a stable visual placeholder while remote voice media is not local.
+  /// These samples are deliberately used only with muted, non-seekable rendering;
+  /// they are not presented as decoded audio data.
+  static List<double> placeholder({
+    required String seed,
+    int sampleCount = 52,
+  }) {
+    final count = sampleCount.clamp(24, 160).toInt();
+    var state = 0x811c9dc5;
+    for (final unit in seed.codeUnits) {
+      state = ((state ^ unit) * 0x01000193) & 0x7fffffff;
+    }
+    if (state == 0) state = 0x13579bdf;
+
+    return List<double>.generate(count, (index) {
+      state = (state * 1664525 + 1013904223) & 0x7fffffff;
+      final noise = state / 0x7fffffff;
+      final contour =
+          0.28 + 0.72 * ((math.sin(index * 0.37 + seed.length) + 1) / 2);
+      return (0.10 + noise * 0.78) * contour;
+    }, growable: false);
+  }
+
   static final Map<String, List<double>> _cache =
       <String, List<double>>{};
   static final Map<String, Future<List<double>>> _inFlight =
