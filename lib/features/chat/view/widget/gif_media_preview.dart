@@ -307,7 +307,10 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     _initializing = true;
     try {
       final path = await _ensureDownloadedMedia();
-      if (mounted && path != null) {
+      if (path == null) {
+        throw const FormatException('Protected GIF download URL is unavailable');
+      }
+      if (mounted) {
         setState(() {
           _downloadedPath = path;
           _failed = false;
