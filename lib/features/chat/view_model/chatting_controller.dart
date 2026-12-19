@@ -2442,9 +2442,9 @@ class ChattingController {
           localMessageId: operationLocalId,
           progress: 0,
           isUploading: false,
-          uploadFailed: !wasCancelled,
-          uploadError: wasCancelled ? null : result.appError.toString(),
-          clearUploadError: wasCancelled,
+          uploadFailed: true,
+          uploadError: wasCancelled ? 'Upload cancelled. Tap to retry.' : result.appError.toString(),
+          clearUploadError: false,
         );
         await _persistCurrentZenoraChats();
         return false;
