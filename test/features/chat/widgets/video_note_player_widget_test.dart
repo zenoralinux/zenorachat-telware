@@ -55,6 +55,7 @@ void main() {
     );
     expect(find.byType(ClipOval), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(tester.widget<IconButton>(find.byKey(const ValueKey<String>('video-note-center-action'))).onPressed, isNotNull);
     await tester.tapAt(tester.getCenter(find.byKey(const ValueKey<String>('video-note-center-action'))));
     await tester.pump();
     expect(cancelled, isTrue);
