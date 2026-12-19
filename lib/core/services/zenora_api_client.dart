@@ -1897,6 +1897,7 @@ class ZenoraApiClient {
       }
       uploadSessionCreated = true;
 
+      onUploadProgress?.call(0, fileSize);
       final chunkSize =
           int.tryParse((initPayload['chunk_size'] ?? '').toString()) ?? 0;
       final chunkCount =
@@ -1978,6 +1979,7 @@ class ZenoraApiClient {
         if (!isMusic) 'voice_message': '1',
         'media_duration': durationSeconds.clamp(0, 86400),
         'reply_to_id': replyToId,
+        'client_message_id': clientMessageId,
         if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
         if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
       };
