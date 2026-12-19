@@ -10,7 +10,7 @@ void main() {
         home: Scaffold(
           body: VideoNoteTrimEditor(
             filePath: '',
-            frames: const <List<int>>[],
+            frames: const [],
             durationMilliseconds: 2400,
             startMilliseconds: 0,
             endMilliseconds: 2400,
