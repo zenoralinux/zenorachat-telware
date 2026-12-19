@@ -612,33 +612,31 @@ class _CenterActionIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final button = GestureDetector(
-      key: const ValueKey<String>('video-note-center-action'),
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Material(
-        color: Colors.black.withOpacity(0.48),
-        shape: const CircleBorder(),
-        child: Container(
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white54, width: 1),
-          ),
-          child: Center(
-            child: showBusyIndicator
-                ? const SizedBox(
-                    width: 25,
-                    height: 25,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: Colors.white,
-                    ),
-                  )
-                : Icon(icon, size: 31, color: Colors.white),
-          ),
+    final button = SizedBox(
+      width: 56,
+      height: 56,
+      child: IconButton(
+        key: const ValueKey<String>('video-note-center-action'),
+        onPressed: onTap,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 56, height: 56),
+        iconSize: 31,
+        style: IconButton.styleFrom(
+          backgroundColor: Colors.black.withOpacity(0.48),
+          foregroundColor: Colors.white,
+          side: const BorderSide(color: Colors.white54, width: 1),
+          shape: const CircleBorder(),
         ),
+        icon: showBusyIndicator
+            ? const SizedBox(
+                width: 25,
+                height: 25,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: Colors.white,
+                ),
+              )
+            : Icon(icon, size: 31, color: Colors.white),
       ),
     );
 
