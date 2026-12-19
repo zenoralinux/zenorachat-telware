@@ -21,7 +21,9 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    // The preview deliberately contains an indeterminate loading indicator
+    // until the local media controller is ready; pump one frame only.
+    await tester.pump();
 
     expect(find.byKey(const ValueKey<String>('video-note-trim-toolbar')), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('video-note-trim-preview')), findsOneWidget);
