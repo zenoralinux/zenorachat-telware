@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/video_note_camera_preview.dart';
 import 'package:video_player/video_player.dart';
 
 /// Video Note editor that deliberately shares the compact capsule geometry
@@ -184,21 +185,53 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
   @override
   Widget build(BuildContext context) {
     final player = _player;
-    return VideoNoteTrimBar(
-      durationMilliseconds: _duration,
-      startMilliseconds: _start,
-      endMilliseconds: _end,
-      framePaths: widget.framePaths,
-      positionMilliseconds: _position,
-      isPlaying: _ready && player?.value.isPlaying == true,
-      isPreparingPreview: _preparing,
-      previewAvailable: _ready && _previewError == null,
-      isSending: widget.isSending,
-      onStartChanged: _changeStart,
-      onEndChanged: _changeEnd,
-      onPreview: _togglePreview,
-      onDiscard: widget.onDiscard,
-      onSend: widget.onSend,
+    final previewReady = _ready &&
+        player != null &&
+        player.value.isInitialized &&
+        player.value.size.width > 0 &&
+        player.value.size.height > 0;
+    final previewChild = previewReady
+        ? FittedBox(
+            fit: BoxFit.cover,
+            child: SizedBox(
+              width: player.value.size.width,
+              height: player.value.size.height,
+              child: VideoPlayer(player),
+            ),
+          )
+        : null;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 5),
+          child: Center(
+            child: VideoNoteCircularPreview(
+              key: const ValueKey<String>('video-note-trim-preview-circle'),
+              child: previewChild,
+              isStarting: _preparing,
+              placeholderIcon: Icons.videocam_rounded,
+            ),
+          ),
+        ),
+        VideoNoteTrimBar(
+          durationMilliseconds: _duration,
+          startMilliseconds: _start,
+          endMilliseconds: _end,
+          framePaths: widget.framePaths,
+          positionMilliseconds: _position,
+          isPlaying: _ready && player?.value.isPlaying == true,
+          isPreparingPreview: _preparing,
+          previewAvailable: _ready && _previewError == null,
+          isSending: widget.isSending,
+          onStartChanged: _changeStart,
+          onEndChanged: _changeEnd,
+          onPreview: _togglePreview,
+          onDiscard: widget.onDiscard,
+          onSend: widget.onSend,
+        ),
+      ],
     );
   }
 }
