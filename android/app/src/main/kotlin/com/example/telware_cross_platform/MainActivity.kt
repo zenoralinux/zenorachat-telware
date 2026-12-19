@@ -1,5 +1,6 @@
 package com.example.telware_cross_platform
 
+import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
@@ -122,7 +123,7 @@ class MainActivity : FlutterActivity() {
             }
             val bufferCapacity = max(256 * 1024, min(maxInputSize, 8 * 1024 * 1024))
             val buffer = ByteBuffer.allocateDirect(bufferCapacity)
-            val info = MediaMuxer.BufferInfo()
+            val info = MediaCodec.BufferInfo()
             var samplesWritten = 0
             var previousPresentationTimeUs = -1L
 
