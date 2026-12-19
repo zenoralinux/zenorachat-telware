@@ -1256,6 +1256,7 @@ class MessageTileWidget extends ConsumerWidget {
           isUploading: audioContent is AudioContent && audioContent.isUploading,
           uploadProgress: audioContent is AudioContent ? audioContent.uploadProgress : 0,
           uploadFailed: audioContent is AudioContent && audioContent.uploadFailed,
+          uploadError: audioContent is AudioContent ? audioContent.uploadError : null,
           onCancelUpload: () => ref.read(chattingControllerProvider).cancelVoiceMessageUpload(
             chatId: chatId,
             localMessageId: messageModel.localId,
