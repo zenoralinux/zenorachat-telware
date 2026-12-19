@@ -29,6 +29,7 @@ on:
       - fix/zenora-voice-waveform-rtl-spacing-placeholder-20261219
       - fix/zenora-voice-upload-waveform-gap-20261219
       - feat/zenora-video-note-trim-telegram-parity-20261219
+      - fix/zenora-video-note-mode-toggle-20261219
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -864,6 +865,7 @@ jobs:
           grep -Fq 'video-note-trim-filmstrip' lib/features/chat/view/widget/video_note_trim_editor.dart
           grep -Fq 'video-note-trim-range' lib/features/chat/view/widget/video_note_trim_editor.dart
           grep -Fq 'VideoNoteTrimEditor(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'onTap: () => unawaited(_toggleVideoNoteMode())' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq '_finishVideoNoteRecordingDraft' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq '_sendVideoNoteDraft' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'isVideoNote: true' lib/features/chat/view_model/chatting_controller.dart
@@ -965,6 +967,7 @@ jobs:
           - Real PCM waveform samples are decoded locally and cached beside the media file. Quiet leading samples render as short muted bars without shifting playback time or waveform alignment.
           - Voice Trim replaces the normal composer row while active, hiding Attach and the emoji picker; its waveform and send action use the active Zenora theme palette.
           - Video Messages now stop into an inline review draft, show actual decoded MP4 Filmstrip frames, support synchronized audio/video trimming with Media3 Transformer, and send through the existing Zenora video_note chunk-upload/message contract. The original recording is retained until the send ACK succeeds.
+          - Fixed the Video Note mode toggle: tapping the animated voice/video icon now updates the real mode state through LottieViewer's inner tap handler, preventing the next long-press from accidentally starting voice recording.
           - The client remains compatible with existing deployed API revisions; the companion API branch adds voice-permission validation at chunk initialization and idempotent voice-send acknowledgements.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
