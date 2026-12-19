@@ -397,7 +397,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     }
   }
 
-  Future<void> _sendChannelDiscussionMessage({
+  Future<bool> _sendChannelDiscussionMessage({
     required String contentType,
     String? filePath,
     String? fileName,
@@ -408,11 +408,11 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
   }) async {
     if (!_canComment || _discussionRoomId <= 0 || _discussionRootMessageId <= 0) {
       showToastMessage('You can’t comment in this discussion.');
-      return;
+      return false;
     }
     if (_isDiscussionGuest && contentType.trim().toLowerCase() != 'text') {
       showToastMessage('Join the discussion group to send media.');
-      return;
+      return false;
     }
     final client = ZenoraApiClient.instance;
     final text = (caption ?? _messageController.text).trim();
@@ -422,7 +422,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     try {
       switch (contentType.trim().toLowerCase()) {
         case 'text':
-          if (text.isEmpty) return;
+          if (text.isEmpty) return false;
           await client.sendTextMessage(
             roomId: _discussionRoomId,
             text: text,
@@ -433,7 +433,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           );
           break;
         case 'image':
-          if (filePath == null || filePath.trim().isEmpty) return;
+          if (filePath == null || filePath.trim().isEmpty) return false;
           await client.sendPhotoMessage(
             roomId: _discussionRoomId,
             filePath: filePath,
@@ -445,10 +445,10 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           );
           break;
         case 'gif':
-          if (filePath == null || filePath.trim().isEmpty) return;
+          if (filePath == null || filePath.trim().isEmpty) return false;
           if (text.isNotEmpty) {
             showToastMessage('GIF captions aren’t supported. Send the text separately.');
-            return;
+            return false;
           }
           await client.sendGifMessage(
             roomId: _discussionRoomId,
@@ -460,7 +460,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           break;
         case 'file':
         case 'document':
-          if (filePath == null || filePath.trim().isEmpty) return;
+          if (filePath == null || filePath.trim().isEmpty) return false;
           await client.sendDocumentMessage(
             roomId: _discussionRoomId,
             filePath: filePath,
@@ -472,9 +472,9 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           break;
         case 'sticker':
           showToastMessage('This sticker format isn’t supported for comments yet.');
-          return;
+          return false;
         case 'video':
-          if (filePath == null || filePath.trim().isEmpty) return;
+          if (filePath == null || filePath.trim().isEmpty) return false;
           await client.sendVideoMessage(
             roomId: _discussionRoomId,
             filePath: filePath,
@@ -487,7 +487,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           );
           break;
         case 'video_note':
-          if (filePath == null || filePath.trim().isEmpty) return;
+          if (filePath == null || filePath.trim().isEmpty) return false;
           await client.sendVideoNote(
             roomId: _discussionRoomId,
             filePath: filePath,
@@ -501,7 +501,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           );
           break;
         case 'audio':
-          if (filePath == null || filePath.trim().isEmpty) return;
+          if (filePath == null || filePath.trim().isEmpty) return false;
           await client.sendVoiceMessage(
             roomId: _discussionRoomId,
             filePath: filePath,
@@ -516,12 +516,14 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           break;
         default:
           showToastMessage('This media type can’t be sent as a comment.');
-          return;
+          return false;
       }
       _messageController.clear();
       await _pollNewThreadMessages();
+      return true;
     } catch (error) {
       if (mounted) showToastMessage('Couldn’t send comment. Please try again.');
+      return false;
     }
   }
 
@@ -700,7 +702,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     return true;
   }
 
-  void _sendMessage({
+  Future<bool> _sendMessage({
     required WidgetRef ref,
     required String contentType,
     String? fileName,
@@ -712,7 +714,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     String? thumbnailPath,
   }) async {
     if (_discussionRoomId > 0) {
-      await _sendChannelDiscussionMessage(
+      return _sendChannelDiscussionMessage(
         contentType: contentType,
         filePath: filePath,
         fileName: fileName,
@@ -721,13 +723,12 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         durationSeconds: durationSeconds,
         thumbnailPath: thumbnailPath,
       );
-      return;
     }
 
     if (contentType.trim().toLowerCase() == 'video') {
       if (filePath == null || filePath.trim().isEmpty) {
         showToastMessage("Media file is missing");
-        return;
+        return false;
       }
       final sent = await ref.read(chattingControllerProvider).sendVideoMessage(
         chatId: chatModel.id ?? widget.chatId,
@@ -739,17 +740,18 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
       );
       if (!sent) {
         showToastMessage("Failed to send video in this thread");
-        return;
+        return false;
       }
       _messageController.clear();
-      return;
+      return true;
     }
+
     // Still-photo replies use the authenticated Zenora photo endpoint. Keep
     // the announcement as the reply parent so the message remains in this thread.
     if (contentType.trim().toLowerCase() == 'image') {
       if (filePath == null || filePath.trim().isEmpty) {
         showToastMessage("Media file is missing");
-        return;
+        return false;
       }
       final sent = await ref.read(chattingControllerProvider).sendPhotoMessage(
         chatId: chatModel.id ?? widget.chatId,
@@ -760,10 +762,10 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
       );
       if (!sent) {
         showToastMessage("Failed to send photo");
-        return;
+        return false;
       }
       _messageController.clear();
-      return;
+      return true;
     }
 
     // Send voice replies through the authenticated Zenora voice endpoint.
@@ -771,7 +773,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     if (contentType.trim().toLowerCase() == 'audio' && !isMusic) {
       if (filePath == null || filePath.trim().isEmpty) {
         showToastMessage("Media file is missing");
-        return;
+        return false;
       }
       final path = filePath.trim();
       final voiceContent = AudioContent(
@@ -794,15 +796,16 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
             initializationVector: chatModel.initializationVector,
           );
       _messageController.clear();
-      return;
+      return true;
     }
+
     // Thread replies use the same Zenora Video Note endpoint as normal chats.
     // The channel announcement remains the reply parent; regular videos and
     // other media continue through the existing Telware send path.
     if (contentType.trim().toLowerCase() == 'video_note') {
       if (filePath == null || filePath.trim().isEmpty) {
         showToastMessage("Media file is missing");
-        return;
+        return false;
       }
       final sent = await ref.read(chattingControllerProvider).sendVideoNote(
             chatId: chatModel.id ?? widget.chatId,
@@ -815,41 +818,38 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           );
       if (!sent) {
         showToastMessage("Failed to send video note");
-        return;
+        return false;
       }
       _messageController.clear();
-      return;
+      return true;
     }
 
-    MessageContentType messageContentType =
-        MessageContentType.getType(contentType);
+    final messageContentType = MessageContentType.getType(contentType);
     MessageContent content;
-    bool needUploadMedia = contentType != 'text';
+    final needUploadMedia = contentType != 'text';
     String? mediaUrl;
-    String messageText = _messageController.text;
-    // Upload the media file before sending the message
+    var messageText = _messageController.text;
     if (needUploadMedia) {
-      if (filePath != null) {
-        if (UPLOAD_MEDIA) {
-          mediaUrl = await ref
-              .read(chattingControllerProvider)
-              .uploadMedia(filePath, contentType);
-          if (mediaUrl == null) {
-            showToastMessage("Failed to upload media file");
-            return;
-          }
-        }
-      } else {
+      if (filePath == null || filePath.trim().isEmpty) {
         showToastMessage("Media file is missing");
-        return;
+        return false;
+      }
+      if (UPLOAD_MEDIA) {
+        mediaUrl = await ref
+            .read(chattingControllerProvider)
+            .uploadMedia(filePath, contentType);
+        if (mediaUrl == null) {
+          showToastMessage("Failed to upload media file");
+          return false;
+        }
       }
     }
 
     if (mediaUrl != null || (!UPLOAD_MEDIA && needUploadMedia)) {
       messageText = caption ?? '';
       if (isMusic == false && contentType == 'audio') {
-        UserModel me = ref.read(userProvider)!;
-        String displayName =
+        final me = ref.read(userProvider)!;
+        final displayName =
             (me.screenFirstName.isEmpty) && (me.screenLastName.isEmpty)
                 ? me.username
                 : '${me.screenFirstName} ${me.screenLastName}'.trim();
@@ -865,20 +865,17 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
       isMusic: isMusic,
       text: messageText,
     );
-    // TODO : Handle media attribute in the request of sending a message
-    print('##############3');
-    print(widget.announcement);
-    MessageModel newMessage = MessageModel(
+    final newMessage = MessageModel(
       senderId: ref.read(userProvider)!.id!,
       messageContentType: messageContentType,
       content: content,
       timestamp: DateTime.now(),
       messageType: MessageType.normal,
-      userStates: {},
+      userStates: <String, MessageState>{},
       parentMessage: replyMessage?.id,
     );
     _messageController.clear();
-    ref.read(chattingControllerProvider).sendMsg(
+    await ref.read(chattingControllerProvider).sendMsg(
         content: newMessage.content!,
         msgType: newMessage.messageType,
         contentType: newMessage.messageContentType,
@@ -888,6 +885,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         isReply: true,
         encryptionKey: chatModel.encryptionKey,
         initializationVector: chatModel.initializationVector);
+    return true;
   }
 
   Future<void> _sendPhotoAlbum({
