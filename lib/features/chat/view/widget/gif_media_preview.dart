@@ -497,6 +497,9 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         ),
       );
     }
+    if (widget.manualDownload) {
+      return ColoredBox(color: Palette.secondary.withOpacity(.28));
+    }
     return ColoredBox(
       color: Palette.secondary.withOpacity(.28),
       child: Center(
