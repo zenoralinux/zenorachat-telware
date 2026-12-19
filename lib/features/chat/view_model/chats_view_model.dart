@@ -547,6 +547,45 @@ class ChatsViewModel extends _$ChatsViewModel {
   }
 
 
+  void updateVoiceUploadState({
+    required String chatId,
+    required String localMessageId,
+    required double progress,
+    required bool isUploading,
+    required bool uploadFailed,
+  }) {
+    final chatIndex = getChatIndex(chatId);
+    if (chatIndex < 0 || localMessageId.isEmpty) return;
+    final chat = state[chatIndex];
+    final messageIndex = chat.messages.indexWhere(
+      (message) => message.localId == localMessageId,
+    );
+    if (messageIndex < 0) return;
+    final current = chat.messages[messageIndex];
+    if (current.content is! AudioContent) return;
+    final audio = current.content as AudioContent;
+    final normalizedProgress = progress.clamp(0.0, 1.0).toDouble();
+    if (audio.uploadProgress == normalizedProgress &&
+        audio.isUploading == isUploading &&
+        audio.uploadFailed == uploadFailed) {
+      return;
+    }
+
+    final updatedMessages = List<MessageModel>.from(chat.messages);
+    updatedMessages[messageIndex] = current.copyWith(
+      content: audio.copyWith(
+        uploadProgress: normalizedProgress,
+        isUploading: isUploading,
+        uploadFailed: uploadFailed,
+      ),
+    );
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(messages: updatedMessages),
+      ...state.sublist(chatIndex + 1),
+    ];
+  }
+
   void setMessageReactions({
     required String chatId,
     required String messageId,
