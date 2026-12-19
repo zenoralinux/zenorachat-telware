@@ -155,6 +155,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       _downloadProgress = null;
       _downloadedPath = null;
       _downloadFuture = null;
+      _resumePosition = Duration.zero;
       unawaited(_disposeController(preservePosition: false));
       _scheduleVisibilityCheck();
     }
@@ -346,12 +347,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       _hasDecoderSlot = await _GifVideoPlaybackPool.acquire(this);
       if (!_hasDecoderSlot || !mounted || !_canAnimate) {
         _releaseDecoderSlot();
-        return;
-      }
-
-      if (!mounted || !_canAnimate) {
         await next.dispose();
-        _releaseDecoderSlot();
         return;
       }
       _controller = next;
