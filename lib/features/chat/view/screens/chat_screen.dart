@@ -1460,7 +1460,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   //TODO: Implement the sendMsg method with another types of messages
-  void _sendMessage({
+  Future<bool> _sendMessage({
     required WidgetRef ref,
     required String contentType,
     String? fileName,
@@ -1471,13 +1471,13 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     int? durationSeconds,
     String? thumbnailPath,
   }) async {
-    if (_isRoomPreview) return;
+    if (_isRoomPreview) return false;
     // Still photos use Zenora's authenticated chunk API and idempotent photo message path.
     // Animated GIFs are classified separately by the existing media picker and do not enter here.
     if (contentType.trim().toLowerCase() == 'image') {
       if (filePath == null || filePath.trim().isEmpty) {
         showToastMessage("Media file is missing");
-        return;
+        return false;
       }
       final sent = await ref.read(chattingControllerProvider).sendPhotoMessage(
         chatId: chatModel.id ?? '',
@@ -1488,19 +1488,19 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       );
       if (!sent) {
         showToastMessage("Failed to send photo. The pending send can be retried after reconnecting.");
-        return;
+        return false;
       }
       _messageController.clear();
       _updateDraft(true);
       _unreferenceMessages();
-      return;
+      return true;
     }
 
 
     if (contentType.trim().toLowerCase() == 'video') {
       if (filePath == null || filePath.trim().isEmpty) {
         showToastMessage("Media file is missing");
-        return;
+        return false;
       }
       final sent = await ref.read(chattingControllerProvider).sendVideoMessage(
         chatId: chatModel.id ?? '',
@@ -1512,12 +1512,12 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       );
       if (!sent) {
         showToastMessage("Failed to send video. The pending send can be retried after reconnecting.");
-        return;
+        return false;
       }
       _messageController.clear();
       _updateDraft(true);
       _unreferenceMessages();
-      return;
+      return true;
     }
 
     // Route voice recordings through the authenticated Zenora chunk API.
@@ -1525,7 +1525,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     if (contentType.trim().toLowerCase() == 'audio' && !isMusic) {
       if (filePath == null || filePath.trim().isEmpty) {
         showToastMessage("Media file is missing");
-        return;
+        return false;
       }
       final path = filePath.trim();
       final voiceContent = AudioContent(
@@ -1550,7 +1550,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           );
       _messageController.clear();
       _updateDraft(true);
-      return;
+      return true;
     }
 
     // Video notes use the dedicated Zenora upload_chunk.php + message_send.php
@@ -1559,7 +1559,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     if (contentType.trim().toLowerCase() == 'video_note') {
       if (filePath == null || filePath.trim().isEmpty) {
         showToastMessage("Media file is missing");
-        return;
+        return false;
       }
       final sent = await ref.read(chattingControllerProvider).sendVideoNote(
             chatId: chatModel.id ?? '',
@@ -1572,11 +1572,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           );
       if (!sent) {
         showToastMessage("Failed to send video note");
-        return;
+        return false;
       }
       _messageController.clear();
       _updateDraft(true);
-      return;
+      return true;
     }
 
     MessageContentType messageContentType =
@@ -1594,12 +1594,12 @@ class _ChatScreen extends ConsumerState<ChatScreen>
               .uploadMedia(filePath, contentType);
           if (mediaUrl == null) {
             showToastMessage("Failed to upload media file");
-            return;
+            return false;
           }
         }
       } else {
         showToastMessage("Media file is missing");
-        return;
+        return false;
       }
     }
 
@@ -1635,7 +1635,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     );
     _messageController.clear();
     _updateDraft(true);
-    ref.read(chattingControllerProvider).sendMsg(
+    await ref.read(chattingControllerProvider).sendMsg(
           content: newMessage.content!,
           msgType: newMessage.messageType,
           contentType: newMessage.messageContentType,
@@ -1645,8 +1645,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
           encryptionKey: chatModel.encryptionKey,
           initializationVector: chatModel.initializationVector,
-
         );
+    return true;
   }
 
 

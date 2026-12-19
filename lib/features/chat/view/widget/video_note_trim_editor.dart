@@ -220,7 +220,7 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
                           fit: BoxFit.cover,
                           child: SizedBox(
                             width: controller!.value.size.width,
-                            height: controller.value.size.height,
+                            height: controller!.value.size.height,
                             child: VideoPlayer(controller),
                           ),
                         )
@@ -291,9 +291,6 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
                       style: const TextStyle(
                         color: Palette.accentText,
                         fontSize: 12,
-                        fontFeatures: <FontFeature>[
-                          FontFeature.tabularFigures(),
-                        ],
                       ),
                     ),
                     const SizedBox(height: 3),
