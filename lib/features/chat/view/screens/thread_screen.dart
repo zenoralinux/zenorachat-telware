@@ -22,6 +22,7 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/popup_menu_widget.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
+import 'package:telware_cross_platform/features/chat/models/gif_models.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/providers/chat_provider.dart';
@@ -593,8 +594,8 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
 
   //TODO: Implement the sendMsg method with another types of messages
 
-  Future<bool> _sendSavedGifMessage(int uploadId) async {
-    if (editMessage != null || uploadId <= 0) return false;
+  Future<bool> _sendSavedGifMessage(GifItem gif) async {
+    if (editMessage != null || gif.uploadId <= 0) return false;
 
     if (_discussionRoomId > 0) {
       if (!_canComment || _discussionRootMessageId <= 0) {
@@ -611,7 +612,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         final channelMessageId = int.tryParse(widget.announcement.id ?? '') ?? 0;
         await ZenoraApiClient.instance.sendSavedGifMessage(
           roomId: _discussionRoomId,
-          uploadId: uploadId,
+          uploadId: gif.uploadId,
           replyToId: _discussionRootMessageId,
           channelThreadChannelRoomId: channelRoomId,
           channelThreadChannelMessageId: channelMessageId,
@@ -629,7 +630,17 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     if (!_canComment) return false;
     final sent = await ref.read(chattingControllerProvider).sendSavedGifMessage(
       chatId: chatModel.id ?? widget.chatId,
-      uploadId: uploadId,
+      uploadId: gif.uploadId,
+      filePath: gif.filePath.trim().isNotEmpty ? gif.filePath : null,
+      mediaUrl: gif.url,
+      downloadUrl: gif.downloadUrl,
+      thumbnailUrl: gif.previewUrl,
+      fileName: gif.name,
+      mime: gif.mime,
+      gifWidth: gif.width,
+      gifHeight: gif.height,
+      sizeBytes: gif.sizeBytes,
+      duration: gif.duration,
       replyToMessageId: replyMessage?.id ?? widget.announcement.id,
       channelThreadChannelRoomId: int.tryParse(widget.chatId) ??
           int.tryParse(widget.chatModel?.id ?? '') ?? 0,
@@ -1353,7 +1364,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                             chatID: chatID,
                             sendMessage: _sendMessage,
                             onSendSticker: _sendStickerMessage,
-                             onSendGif: _sendSavedGifMessage,
+                            onSendGif: _sendSavedGifMessage,
                             sendAlbum: _sendPhotoAlbum,
                             unreferenceMessages: _unreferenceMessages,
                             editMessage: _editMessage,
