@@ -1862,17 +1862,23 @@ class ZenoraApiClient {
           : 'voice-message.mp4';
       final normalizedName = fileName.isEmpty ? 'voice-message.mp4' : fileName;
       final lowerName = normalizedName.toLowerCase();
-      final fileType = lowerName.endsWith('.webm')
-          ? 'audio/webm'
-          : lowerName.endsWith('.ogg') || lowerName.endsWith('.opus')
-              ? 'audio/ogg'
-              : lowerName.endsWith('.mp3')
-                  ? 'audio/mpeg'
-                  : lowerName.endsWith('.wav')
-                      ? 'audio/wav'
-                      : lowerName.endsWith('.aac')
-                          ? 'audio/aac'
-                          : 'audio/mp4';
+      // Legacy upload_chunk.php checks audio MIME against allow_music before
+      // message_send.php can apply allow_voice. Use a generic client MIME for
+      // voice only; the PHP staging layer sniffs the actual bytes and stores
+      // the verified audio MIME. This keeps existing deployed API branches usable.
+      final fileType = !isMusic
+          ? 'application/octet-stream'
+          : lowerName.endsWith('.webm')
+              ? 'audio/webm'
+              : lowerName.endsWith('.ogg') || lowerName.endsWith('.opus')
+                  ? 'audio/ogg'
+                  : lowerName.endsWith('.mp3')
+                      ? 'audio/mpeg'
+                      : lowerName.endsWith('.wav')
+                          ? 'audio/wav'
+                          : lowerName.endsWith('.aac')
+                              ? 'audio/aac'
+                              : 'audio/mp4';
 
       final initResponse = await dio.post(
         'upload_chunk.php',
@@ -1984,13 +1990,29 @@ class ZenoraApiClient {
         if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
       };
 
-      final sendResponse = await dio.post(
+      var sendResponse = await dio.post(
         'message_send.php',
         data: FormData.fromMap(sendFields),
         options: csrfFormOptions(),
         cancelToken: cancelToken,
       );
-      final sendPayload = _asStringMap(sendResponse.data);
+      var sendPayload = _asStringMap(sendResponse.data);
+
+      // Backward compatibility: older deployed Zenora API revisions reject
+      // client_message_id for media. Retry the same finished upload once
+      // without that optional field; newer API branches provide deduplication.
+      if (sendPayload['ok'] != true &&
+          (sendPayload['error'] ?? '').toString() == 'CLIENT_MESSAGE_ID_TEXT_ONLY') {
+        sendFields.remove('client_message_id');
+        sendResponse = await dio.post(
+          'message_send.php',
+          data: FormData.fromMap(sendFields),
+          options: csrfFormOptions(),
+          cancelToken: cancelToken,
+        );
+        sendPayload = _asStringMap(sendResponse.data);
+      }
+
       if (sendPayload['ok'] != true || sendPayload['message'] is! Map) {
         throw ZenoraApiException(
           (sendPayload['error'] ?? 'VOICE_SEND_FAILED').toString(),
