@@ -1122,11 +1122,15 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                                   size: 29,
                                   color: Palette.accent,
                                 )
-                              : const LottieViewer(
+                              : LottieViewer(
                               path: "assets/json/voice_to_video.json",
                               width: 29,
                               height: 29,
                               isIcon: true,
+                              // LottieViewer owns an inner GestureDetector. Its tap
+                              // recognizer wins over the parent GestureDetector, so
+                              // mode changes must be handled here as well.
+                              onTap: () => unawaited(_toggleVideoNoteMode()),
                             ),
                     ),
                   ),
