@@ -2,8 +2,13 @@ import 'package:flutter/material.dart';
 
 class SlideToCancelWidget extends StatefulWidget {
   final double dragPosition;
+  final double width;
 
-  const SlideToCancelWidget({super.key, required this.dragPosition});
+  const SlideToCancelWidget({
+    super.key,
+    required this.dragPosition,
+    this.width = 300,
+  });
 
   @override
   State<SlideToCancelWidget> createState() => _SlideToCancelWidgetState();
