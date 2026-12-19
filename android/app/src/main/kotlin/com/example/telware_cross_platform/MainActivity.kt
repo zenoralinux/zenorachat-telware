@@ -8,9 +8,11 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.media.MediaMetadataRetriever
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
@@ -45,6 +47,21 @@ class MainActivity : FlutterActivity() {
                         result.error("VIDEO_NOTE_TRIM_ARGUMENTS_INVALID", "Input, output and trim range are required.", null)
                     } else {
                         trimVideoNote(input, output, start, end, result)
+                    }
+                }
+                "mergeVideos" -> {
+                    val inputPaths = (arguments?.get("inputPaths") as? List<*>)
+                        ?.mapNotNull { it as? String }
+                        ?: emptyList()
+                    val output = arguments?.get("outputPath") as? String
+                    if (inputPaths.size < 2 || output.isNullOrBlank()) {
+                        result.error(
+                            "VIDEO_NOTE_MERGE_ARGUMENTS_INVALID",
+                            "At least two input segments and an output path are required.",
+                            null
+                        )
+                    } else {
+                        mergeVideoNoteSegments(inputPaths, output, result)
                     }
                 }
                 "extractFrames" -> {
@@ -274,6 +291,80 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+
+    @OptIn(UnstableApi::class)
+    private fun mergeVideoNoteSegments(
+        inputPaths: List<String>,
+        outputPath: String,
+        result: MethodChannel.Result
+    ) {
+        val inputs = inputPaths.map { File(it) }
+        if (inputs.any { !it.isFile || it.length() <= 0L }) {
+            result.error(
+                "VIDEO_NOTE_MERGE_INPUT_MISSING",
+                "One or more recorded camera segments are missing.",
+                null
+            )
+            return
+        }
+
+        val output = File(outputPath)
+        output.parentFile?.mkdirs()
+        if (output.exists()) output.delete()
+
+        try {
+            val editedItems = inputs.map { input ->
+                EditedMediaItem.Builder(
+                    MediaItem.fromUri(Uri.fromFile(input))
+                ).build()
+            }
+            // Media3 normalizes differing camera dimensions/codecs into one
+            // MP4 while preserving the microphone audio from each segment.
+            val sequence = EditedMediaItemSequence.withAudioAndVideoFrom(editedItems)
+            val composition = Composition.Builder(sequence).build()
+            val transformer = Transformer.Builder(this)
+                .setVideoMimeType(MimeTypes.VIDEO_H264)
+                .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                .addListener(object : Transformer.Listener {
+                    override fun onCompleted(
+                        composition: Composition,
+                        exportResult: ExportResult
+                    ) {
+                        if (output.isFile && output.length() > 0L) {
+                            result.success(output.absolutePath)
+                        } else {
+                            result.error(
+                                "VIDEO_NOTE_MERGE_EMPTY",
+                                "The merged Video Note export is empty.",
+                                null
+                            )
+                        }
+                    }
+
+                    override fun onError(
+                        composition: Composition,
+                        exportResult: ExportResult,
+                        exportException: ExportException
+                    ) {
+                        if (output.exists()) output.delete()
+                        result.error(
+                            "VIDEO_NOTE_MERGE_FAILED",
+                            exportException.message ?: "Media3 could not merge camera segments.",
+                            null
+                        )
+                    }
+                })
+                .build()
+            transformer.start(composition, output.absolutePath)
+        } catch (error: Exception) {
+            if (output.exists()) output.delete()
+            result.error(
+                "VIDEO_NOTE_MERGE_FAILED",
+                error.message ?: "Unable to merge Video Note camera segments.",
+                null
+            )
+        }
+    }
 
     @OptIn(UnstableApi::class)
     private fun trimVideoNote(
