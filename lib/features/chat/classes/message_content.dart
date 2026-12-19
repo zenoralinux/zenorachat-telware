@@ -91,6 +91,11 @@ class AudioContent extends MessageContent {
   @HiveField(13)
   final String? storedName;
 
+  // Transfer state is ephemeral and deliberately excluded from the Hive schema.
+  final double uploadProgress;
+  final bool isUploading;
+  final bool uploadFailed;
+
   AudioContent({
     this.isMusic,
     this.downloadUrl,
@@ -106,6 +111,9 @@ class AudioContent extends MessageContent {
     this.sizeBytes,
     this.uploadId,
     this.storedName,
+    this.uploadProgress = 0,
+    this.isUploading = false,
+    this.uploadFailed = false,
   });
 
   @override
@@ -124,6 +132,9 @@ class AudioContent extends MessageContent {
         'sizeBytes': sizeBytes,
         'uploadId': uploadId,
         'storedName': storedName,
+        'uploadProgress': uploadProgress,
+        'isUploading': isUploading,
+        'uploadFailed': uploadFailed,
       };
 
   @override
@@ -142,6 +153,9 @@ class AudioContent extends MessageContent {
     int? sizeBytes,
     int? uploadId,
     String? storedName,
+    double? uploadProgress,
+    bool? isUploading,
+    bool? uploadFailed,
   }) {
     return AudioContent(
       mediaUrl: audioUrl ?? super.mediaUrl,
@@ -158,6 +172,9 @@ class AudioContent extends MessageContent {
       sizeBytes: sizeBytes ?? this.sizeBytes,
       uploadId: uploadId ?? this.uploadId,
       storedName: storedName ?? this.storedName,
+      uploadProgress: uploadProgress ?? this.uploadProgress,
+      isUploading: isUploading ?? this.isUploading,
+      uploadFailed: uploadFailed ?? this.uploadFailed,
     );
   }
 
