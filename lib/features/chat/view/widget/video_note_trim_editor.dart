@@ -232,10 +232,16 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
                   ),
                 ),
                 Positioned(
-                  left: left + 10, right: width - right + 10, top: 0, bottom: 0,
+                  left: left,
+                  width: (right - left).clamp(0.0, width).toDouble(),
+                  top: 0,
+                  bottom: 0,
                   child: IgnorePointer(
                     child: DecoratedBox(
-                      decoration: BoxDecoration(border: Border.all(color: Colors.white, width: 2), borderRadius: BorderRadius.circular(3)),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.white, width: 2),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
                     ),
                   ),
                 ),
