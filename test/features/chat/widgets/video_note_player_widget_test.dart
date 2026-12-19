@@ -55,7 +55,7 @@ void main() {
     );
     expect(find.byType(ClipOval), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey<String>('video-note-surface')));
+    await tester.tap(find.byKey(const ValueKey<String>('video-note-center-action')));
     await tester.pump();
     expect(cancelled, isTrue);
   });
@@ -81,7 +81,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.byKey(const ValueKey<String>('video-note-surface')));
+    await tester.tap(find.byKey(const ValueKey<String>('video-note-center-action')));
     await tester.pump();
     expect(retried, isTrue);
     expect(find.text('NETWORK_TIMEOUT'), findsOneWidget);
