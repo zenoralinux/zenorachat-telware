@@ -612,13 +612,13 @@ class _CenterActionIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final button = Material(
-      color: Colors.black.withOpacity(0.48),
-      shape: const CircleBorder(),
-      child: InkWell(
-        key: const ValueKey<String>('video-note-center-action'),
-        onTap: onTap,
-        customBorder: const CircleBorder(),
+    final button = GestureDetector(
+      key: const ValueKey<String>('video-note-center-action'),
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Material(
+        color: Colors.black.withOpacity(0.48),
+        shape: const CircleBorder(),
         child: Container(
           width: 56,
           height: 56,
