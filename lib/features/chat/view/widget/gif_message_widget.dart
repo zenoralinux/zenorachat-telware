@@ -54,25 +54,31 @@ class GifMessageWidget extends StatelessWidget {
           height = maxHeight;
           width = height * ratio;
         }
-        return Material(
-          color: const Color(0xFF202127),
-          borderRadius: BorderRadius.circular(12),
-          clipBehavior: Clip.antiAlias,
-          child: SizedBox(
-            width: width,
-            height: height,
-            child: GifMediaPreview(
-              url: url,
-              fileName: fileName,
-              mime: mime,
-              filePath: filePath,
-              downloadUrl: downloadUrl,
-              previewUrl: thumbnailUrl,
-              uploadId: uploadId,
-              fit: BoxFit.cover,
-              enableTapToPause: false,
-              autoDownload: autoDownload,
-              manualDownload: !autoDownload,
+        return GestureDetector(
+          // Inline GIF taps are inert: unlike ordinary videos they never open
+          // the media viewer or the generic message action menu.
+          behavior: HitTestBehavior.opaque,
+          onTap: () {},
+          child: Material(
+            color: const Color(0xFF202127),
+            borderRadius: BorderRadius.circular(12),
+            clipBehavior: Clip.antiAlias,
+            child: SizedBox(
+              width: width,
+              height: height,
+              child: GifMediaPreview(
+                url: url,
+                fileName: fileName,
+                mime: mime,
+                filePath: filePath,
+                downloadUrl: downloadUrl,
+                previewUrl: thumbnailUrl,
+                uploadId: uploadId,
+                fit: BoxFit.cover,
+                enableTapToPause: false,
+                autoDownload: autoDownload,
+                manualDownload: !autoDownload,
+              ),
             ),
           ),
         );

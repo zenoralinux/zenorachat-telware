@@ -21,6 +21,7 @@ on:
       - feat/zenora-gif-inline-video-loop-download-picker-20261218
       - feat/zenora-gif-telegram-download-three-column-picker-20261218
       - feat/zenora-gif-picker-masonry-pending-bubble-parity-20261219
+      - feat/zenora-gif-masonry-autoplay-pending-release-20261219
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -782,6 +783,9 @@ jobs:
           grep -Fq 'setLooping(true)' lib/features/chat/view/widget/gif_media_preview.dart
           grep -Fq 'setVolume(0)' lib/features/chat/view/widget/gif_media_preview.dart
           grep -Fq 'manualDownload: !autoDownload' lib/features/chat/view/widget/gif_message_widget.dart
+          grep -Fq 'autoDownload: messageModel.id == null' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'onTap: () {}' lib/features/chat/view/widget/gif_message_widget.dart
+          grep -Fq "final operationKey = '\$normalizedChatId:\$uploadId';" lib/features/chat/view_model/chatting_controller.dart
           grep -Fq 'autoDownload: true' lib/features/chat/view/widget/emoji_picker_widget.dart
           grep -Fq 'SliverMasonryGrid.count' lib/features/chat/view/widget/emoji_picker_widget.dart
           grep -Fq 'crossAxisCount: 3' lib/features/chat/view/widget/emoji_picker_widget.dart
@@ -885,4 +889,4 @@ jobs:
             "$APK_PATH" "$APK_PATH.sha256" \
             --target "$RELEASE_TARGET" \
             --title "Zenora chat Android v${APP_VERSION} (build ${BUILD_NUMBER})" \
-            --notes "Zenora chat Android arm64-v8a release.\n\n- GIF messages: show the poster while the protected MP4 downloads; playback starts only after download completes, loops silently, and releases hardware decoders when off-screen.\n- GIF downloads are shared independently of widget visibility, so scrolling a message away does not cancel the transfer.\n- GIF picker: search UI and search requests removed; Recent and Saved GIF sections use a lazy three-column layout with per-item source aspect ratios.\n- Recent GIF order and available dimensions are cached locally; existing saved GIFs without server metadata use a fallback ratio until metadata is learned locally.\n- Existing Zenora Web/API contract is unchanged. Sticker packs and Save GIF from chat messages are retained.\n- Artifact: Android arm64-v8a APK.\n- SHA-256 checksum is attached."
+            --notes "Zenora chat Android arm64-v8a release.\n\n- GIF Picker uses a true three-column Masonry layout with original media ratios, skeleton placeholders, automatic preview downloads and silent looping playback; picker tiles show no download controls or progress bars.\n- Selecting a GIF immediately creates an optimistic pending message. The same local media/cache is retained while the server acknowledgement promotes it to the sent message.\n- GIF bubbles use the standard media-message bubble spacing and background. They show a thumbnail with a centered circular download/cancel/retry control and circular progress; after download they autoplay silently in an infinite loop inline without opening Media Viewer or requiring a Play tap.\n- GIF playback is visibility-aware and shares protected-media downloads/cache; hardware decoders are released off-screen and in background.\n- Existing Zenora Web/API contract is unchanged. Sticker packs and Save GIF from chat messages are retained.\n- Artifact: Android arm64-v8a APK.\n- SHA-256 checksum is attached."

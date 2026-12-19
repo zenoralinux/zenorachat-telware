@@ -1315,7 +1315,7 @@ class ChattingController {
     final chat = notifier.getChatById(normalizedChatId);
     if (chat == null || !chat.canSendMessages) return false;
 
-    final operationKey = '$normalizedChatId:$uploadId:${DateTime.now().microsecondsSinceEpoch}';
+    final operationKey = '$normalizedChatId:$uploadId';
     if (!_gifSendInProgress.add(operationKey)) return false;
 
     // Publish a complete optimistic GIF bubble before waiting on the send API.
@@ -1339,12 +1339,13 @@ class ChattingController {
       parentMessageId: replyToMessageId,
       isForward: false,
     );
-    await _localRepository.setChats(
-      _ref.read(chatsViewModelProvider),
-      _ref.read(userProvider)!.id!,
-    );
-
     try {
+      // Persist the optimistic bubble before the network request. Keep this
+      // inside the guarded path so a local-storage failure also rolls it back.
+      await _localRepository.setChats(
+        _ref.read(chatsViewModelProvider),
+        _ref.read(userProvider)!.id!,
+      );
       final replyToId = int.tryParse(replyToMessageId ?? '') ?? 0;
       final payload = await ZenoraApiClient.instance.sendSavedGifMessage(
         roomId: roomId,
@@ -1391,10 +1392,14 @@ class ChattingController {
       debugPrint('Zenora GIF send failed: $error');
       debugPrint(stackTrace.toString());
       notifier.removeLocalMessage(normalizedChatId, pending.msgLocalId);
-      await _localRepository.setChats(
-        _ref.read(chatsViewModelProvider),
-        _ref.read(userProvider)!.id!,
-      );
+      try {
+        await _localRepository.setChats(
+          _ref.read(chatsViewModelProvider),
+          _ref.read(userProvider)!.id!,
+        );
+      } catch (persistError) {
+        debugPrint('Failed to persist removed pending GIF message: $persistError');
+      }
       return false;
     } finally {
       _gifSendInProgress.remove(operationKey);
