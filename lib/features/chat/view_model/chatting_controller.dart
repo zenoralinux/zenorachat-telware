@@ -79,6 +79,8 @@ class ChattingController {
   final Set<String> _videoNoteSendInProgress = <String>{};
   final Set<String> _videoSendInProgress = <String>{};
   final Set<String> _voiceSendInProgress = <String>{};
+  final Map<String, CancelToken> _voiceUploadCancelTokens = <String, CancelToken>{};
+  final Map<String, int> _voiceUploadLastProgress = <String, int>{};
   final Set<String> _photoSendInProgress = <String>{};
   final Set<String> _stickerSendInProgress = <String>{};
   final Set<String> _gifSendInProgress = <String>{};
@@ -2423,6 +2425,27 @@ class ChattingController {
     }
   }
 
+  void cancelVoiceMessageUpload({
+    required String chatId,
+    required String localMessageId,
+  }) {
+    final key = '$chatId:$localMessageId';
+    final token = _voiceUploadCancelTokens[key];
+    if (token != null && !token.isCancelled) {
+      token.cancel('Voice upload cancelled by user.');
+    }
+  }
+
+  void retryVoiceMessageUpload({
+    required String chatId,
+    required String localMessageId,
+  }) {
+    unawaited(_sendPendingZenoraVoiceMessage(
+      chatId: chatId,
+      localMessageId: localMessageId,
+    ));
+  }
+
   Future<void> _sendPendingZenoraVoiceMessage({
     required String chatId,
     required String localMessageId,
@@ -2430,8 +2453,15 @@ class ChattingController {
     if (USE_MOCK_DATA) return;
     final operationKey = '$chatId:$localMessageId';
     if (!_voiceSendInProgress.add(operationKey)) return;
+
+    final cancelToken = CancelToken();
+    _voiceUploadCancelTokens[operationKey] = cancelToken;
+    _voiceUploadLastProgress.remove(operationKey);
+    final chatNotifier = _ref.read(chatsViewModelProvider.notifier);
+    String? sourceFilePath;
+
     try {
-      final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+      final chat = chatNotifier.getChatById(chatId);
       if (chat == null) return;
       MessageModel? pendingMessage;
       for (final candidate in chat.messages) {
@@ -2449,24 +2479,77 @@ class ChattingController {
           (pendingMessage.content as AudioContent).isMusic == true) {
         return;
       }
+
       final voice = pendingMessage.content as AudioContent;
-      final filePath = (voice.filePath ?? '').trim();
-      if (filePath.isEmpty) return;
+      sourceFilePath = (voice.filePath ?? '').trim();
+      if (sourceFilePath!.isEmpty) return;
+
+      chatNotifier.updateVoiceUploadState(
+        chatId: chatId,
+        localMessageId: localMessageId,
+        progress: 0,
+        isUploading: true,
+        uploadFailed: false,
+      );
+
       final result = await _remoteRepository.sendVoiceMessage(
         chatId: chatId,
-        filePath: filePath,
+        filePath: sourceFilePath!,
         clientMessageId: pendingMessage.localId,
         durationSeconds: voice.duration ?? 0,
         replyToMessageId: pendingMessage.parentMessage,
+        cancelToken: cancelToken,
+        onUploadProgress: (sentBytes, totalBytes) {
+          if (cancelToken.isCancelled || totalBytes <= 0) return;
+          final percent =
+              (sentBytes * 100 ~/ totalBytes).clamp(0, 99).toInt();
+          if (_voiceUploadLastProgress[operationKey] == percent) return;
+          _voiceUploadLastProgress[operationKey] = percent;
+          chatNotifier.updateVoiceUploadState(
+            chatId: chatId,
+            localMessageId: localMessageId,
+            progress: percent / 100,
+            isUploading: true,
+            uploadFailed: false,
+          );
+        },
       );
+
+      if (cancelToken.isCancelled) {
+        chatNotifier.deleteMessage(localMessageId, chatId);
+        final cancelledFile = File(sourceFilePath!);
+        if (await cancelledFile.exists()) {
+          try { await cancelledFile.delete(); } catch (_) {}
+        }
+        await _persistCurrentZenoraChats();
+        return;
+      }
+
       final responseMessage = result.message;
       final serverMessageId =
           (responseMessage?['message_id'] ?? responseMessage?['id'] ?? '').toString();
-      if (result.appError != null || serverMessageId.isEmpty || serverMessageId == '0') {
+      if (result.appError != null ||
+          serverMessageId.isEmpty ||
+          serverMessageId == '0') {
+        chatNotifier.updateVoiceUploadState(
+          chatId: chatId,
+          localMessageId: localMessageId,
+          progress: 0,
+          isUploading: false,
+          uploadFailed: true,
+        );
         debugPrint('Zenora voice message remains pending: ${result.appError ?? 'missing server id'}');
         await _persistCurrentZenoraChats();
         return;
       }
+
+      chatNotifier.updateVoiceUploadState(
+        chatId: chatId,
+        localMessageId: localMessageId,
+        progress: 1,
+        isUploading: false,
+        uploadFailed: false,
+      );
       await updateMessageId(
         msgId: serverMessageId,
         msgLocalId: localMessageId,
@@ -2474,10 +2557,30 @@ class ChattingController {
         isAppropriate: true,
       );
     } catch (error, stackTrace) {
-      debugPrint('Zenora voice message send failed: $error');
-      debugPrint(stackTrace.toString());
+      if (cancelToken.isCancelled) {
+        chatNotifier.deleteMessage(localMessageId, chatId);
+        final cancelledFilePath = sourceFilePath;
+        if (cancelledFilePath != null && cancelledFilePath.isNotEmpty) {
+          final cancelledFile = File(cancelledFilePath);
+          if (await cancelledFile.exists()) {
+            try { await cancelledFile.delete(); } catch (_) {}
+          }
+        }
+      } else {
+        chatNotifier.updateVoiceUploadState(
+          chatId: chatId,
+          localMessageId: localMessageId,
+          progress: 0,
+          isUploading: false,
+          uploadFailed: true,
+        );
+        debugPrint('Zenora voice message send failed: $error');
+        debugPrint(stackTrace.toString());
+      }
       await _persistCurrentZenoraChats();
     } finally {
+      _voiceUploadCancelTokens.remove(operationKey);
+      _voiceUploadLastProgress.remove(operationKey);
       _voiceSendInProgress.remove(operationKey);
     }
   }
