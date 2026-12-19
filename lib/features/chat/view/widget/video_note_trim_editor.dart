@@ -337,11 +337,11 @@ class VideoNoteTrimBar extends StatelessWidget {
                         Positioned.fill(
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(22),
-                            child: widget.framePaths.isEmpty
+                            child: framePaths.isEmpty
                                 ? const ColoredBox(color: Color(0xFF30343D))
                                 : Row(
                                     children: [
-                                      for (final frame in widget.framePaths)
+                                      for (final frame in framePaths)
                                         Expanded(
                                           child: Image.file(
                                             File(frame),
