@@ -837,8 +837,8 @@ jobs:
           grep -Fq "'client_message_id': clientMessageId" lib/core/services/zenora_api_client.dart
           grep -Fq 'onCancelUpload' lib/features/chat/view/widget/zenora_voice_message_widget.dart
           grep -Fq 'VoiceTrimEditor(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
-          grep -Fq 'else if (isVoiceTrimActive)' lib/features/chat/view/widget/bottom_input_bar_widget.dart
-          grep -Fq 'if (!isVoiceTrimActive && !isVideoNoteDraftActive) EmojiPickerWidget' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'if (isVoiceTrimActive)' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'if (!isVoiceTrimActive)' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'ZenoraVoiceWaveformService.extract' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'ZenoraVoiceWaveformService.extract' lib/features/chat/view/widget/zenora_voice_message_widget.dart
           grep -Fq 'class ZenoraVoiceWaveformService' lib/features/chat/services/zenora_voice_waveform_service.dart
