@@ -29,6 +29,7 @@ on:
       - fix/zenora-voice-waveform-rtl-spacing-placeholder-20261219
       - fix/zenora-voice-upload-waveform-gap-20261219
       - feat/zenora-telegram-video-note-trim-upload-player-20261219
+      - fix/zenora-video-note-mode-tap-routing-20261219
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -866,6 +867,8 @@ jobs:
           grep -Fq 'media3-transformer' android/app/build.gradle
           grep -Fq 'VideoNoteTrimEditor(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq '_activeCaptureMode' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'VideoNoteModeToggle(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'onTap: onToggleMode' lib/features/chat/view/widget/video_note_mode_toggle.dart
           grep -Fq 'release to review' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'updateVideoNoteUploadState' lib/features/chat/view_model/chatting_controller.dart
           grep -Fq 'cancelVideoNoteUpload' lib/features/chat/view_model/chatting_controller.dart
@@ -875,6 +878,7 @@ jobs:
           grep -Fq 'uploadProgress' lib/features/chat/view/widget/message_tile_widget.dart
           flutter test test/features/chat/classes/video_content_test.dart
           flutter test test/features/chat/widgets/video_note_player_widget_test.dart
+          flutter test test/features/chat/widgets/video_note_mode_toggle_test.dart
           flutter test test/features/chat/services/video_note_trim_service_test.dart
           echo "Video Note capture/draft/trim, upload status and circular playback verified."
 
