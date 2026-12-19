@@ -44,7 +44,7 @@ class VoiceTrimService {
       throw StateError('The original voice recording is missing or empty.');
     }
 
-    final directory = await getTemporaryDirectory();
+    final directory = await getApplicationDocumentsDirectory();
     final outputDirectory = Directory('${directory.path}/zenora-voice-trim');
     await outputDirectory.create(recursive: true);
     final outputPath =
