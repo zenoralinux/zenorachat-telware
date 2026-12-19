@@ -4,6 +4,15 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -19,6 +28,48 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "zenora_video/trim"
+        ).setMethodCallHandler { call, result ->
+            val arguments = call.arguments as? Map<*, *>
+            when (call.method) {
+                "trimVideo" -> {
+                    val input = arguments?.get("inputPath") as? String
+                    val output = arguments?.get("outputPath") as? String
+                    val start = (arguments?.get("startMilliseconds") as? Number)?.toLong()
+                    val end = (arguments?.get("endMilliseconds") as? Number)?.toLong()
+                    if (input.isNullOrBlank() || output.isNullOrBlank() || start == null || end == null) {
+                        result.error("VIDEO_NOTE_TRIM_ARGUMENTS_INVALID", "Input, output and trim range are required.", null)
+                    } else {
+                        trimVideoNote(input, output, start, end, result)
+                    }
+                }
+                "extractFrames" -> {
+                    val input = arguments?.get("inputPath") as? String
+                    val directory = arguments?.get("outputDirectory") as? String
+                    val duration = (arguments?.get("durationMilliseconds") as? Number)?.toLong()
+                    val count = (arguments?.get("count") as? Number)?.toInt() ?: 12
+                    if (input.isNullOrBlank() || directory.isNullOrBlank() || duration == null) {
+                        result.error("VIDEO_NOTE_FRAMES_ARGUMENTS_INVALID", "A video file and output directory are required.", null)
+                    } else {
+                        trimExecutor.execute {
+                            try {
+                                val frames = extractVideoFrames(input, directory, duration, count)
+                                runOnUiThread { result.success(frames) }
+                            } catch (error: Exception) {
+                                runOnUiThread {
+                                    result.error("VIDEO_NOTE_FRAMES_FAILED", error.message ?: "Frame extraction failed.", null)
+                                }
+                            }
+                        }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "zenora_voice/trim"
@@ -220,6 +271,112 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+    }
+
+
+    @OptIn(UnstableApi::class)
+    private fun trimVideoNote(
+        inputPath: String,
+        outputPath: String,
+        startMs: Long,
+        endMs: Long,
+        result: MethodChannel.Result
+    ) {
+        val input = File(inputPath)
+        if (!input.isFile || input.length() <= 0L || startMs < 0L || endMs - startMs < 1000L) {
+            result.error("VIDEO_NOTE_TRIM_ARGUMENTS_INVALID", "Invalid input file or trim range.", null)
+            return
+        }
+        val output = File(outputPath)
+        output.parentFile?.mkdirs()
+        if (output.exists()) output.delete()
+        try {
+            val clipping = MediaItem.ClippingConfiguration.Builder()
+                .setStartPositionMs(startMs)
+                .setEndPositionMs(endMs)
+                .build()
+            val item = MediaItem.Builder()
+                .setUri(input.absolutePath)
+                .setClippingConfiguration(clipping)
+                .build()
+            val edited = EditedMediaItem.Builder(item).build()
+            val transformer = Transformer.Builder(this)
+                .addListener(object : Transformer.Listener {
+                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                        val bytes = if (output.exists()) output.length() else 0L
+                        if (bytes <= 0L) {
+                            result.error("VIDEO_NOTE_TRIM_EMPTY", "The trimmed video export is empty.", null)
+                        } else {
+                            result.success(mapOf(
+                                "path" to output.absolutePath,
+                                "durationMilliseconds" to (endMs - startMs)
+                            ))
+                        }
+                    }
+
+                    override fun onError(
+                        composition: Composition,
+                        exportResult: ExportResult,
+                        exportException: ExportException
+                    ) {
+                        if (output.exists()) output.delete()
+                        result.error("VIDEO_NOTE_TRIM_FAILED", exportException.message ?: "Media3 export failed.", null)
+                    }
+                })
+                .build()
+            transformer.start(edited, output.absolutePath)
+        } catch (error: Exception) {
+            if (output.exists()) output.delete()
+            result.error("VIDEO_NOTE_TRIM_FAILED", error.message ?: "Unable to trim the video note.", null)
+        }
+    }
+
+    private fun extractVideoFrames(
+        inputPath: String,
+        outputDirectory: String,
+        durationMs: Long,
+        requestedCount: Int
+    ): List<String> {
+        val input = File(inputPath)
+        if (!input.isFile || input.length() <= 0L || durationMs <= 0L) {
+            throw IOException("The video note source is missing or empty.")
+        }
+        val directory = File(outputDirectory)
+        if (!directory.exists() && !directory.mkdirs()) {
+            throw IOException("Unable to create the video-note frame cache.")
+        }
+        val count = requestedCount.coerceIn(4, 18)
+        val retriever = MediaMetadataRetriever()
+        val saved = mutableListOf<String>()
+        try {
+            retriever.setDataSource(input.absolutePath)
+            for (index in 0 until count) {
+                val timeMs = if (count == 1) 0L else (durationMs - 1L) * index / (count - 1)
+                val bitmap = retriever.getFrameAtTime(
+                    timeMs * 1000L,
+                    MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+                ) ?: continue
+                try {
+                    val scale = min(1.0, 144.0 / max(bitmap.width, bitmap.height))
+                    val width = max(1, (bitmap.width * scale).toInt())
+                    val height = max(1, (bitmap.height * scale).toInt())
+                    val scaled = if (width != bitmap.width || height != bitmap.height)
+                        Bitmap.createScaledBitmap(bitmap, width, height, true) else bitmap
+                    val target = File(directory, "frame_" + System.nanoTime() + "_" + index + ".jpg")
+                    target.outputStream().use { stream ->
+                        scaled.compress(Bitmap.CompressFormat.JPEG, 72, stream)
+                    }
+                    saved.add(target.absolutePath)
+                    if (scaled !== bitmap) scaled.recycle()
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+        } finally {
+            retriever.release()
+        }
+        if (saved.isEmpty()) throw IOException("No video frames could be extracted.")
+        return saved
     }
 
     override fun onDestroy() {
