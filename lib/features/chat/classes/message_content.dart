@@ -358,6 +358,12 @@ class VideoContent extends MessageContent {
   @HiveField(13)
   final String? storedName;
 
+  // Transfer state is intentionally ephemeral, like AudioContent's fields.
+  final double uploadProgress;
+  final bool isUploading;
+  final bool uploadFailed;
+  final String? uploadError;
+
   VideoContent({
     super.mediaUrl,
     this.duration,
@@ -373,6 +379,10 @@ class VideoContent extends MessageContent {
     this.videoWidth,
     this.videoHeight,
     this.storedName,
+    this.uploadProgress = 0,
+    this.isUploading = false,
+    this.uploadFailed = false,
+    this.uploadError,
   });
 
   @override
@@ -391,6 +401,10 @@ class VideoContent extends MessageContent {
         'videoWidth': videoWidth,
         'videoHeight': videoHeight,
         'storedName': storedName,
+        'uploadProgress': uploadProgress,
+        'isUploading': isUploading,
+        'uploadFailed': uploadFailed,
+        'uploadError': uploadError,
       };
 
   @override
@@ -409,6 +423,11 @@ class VideoContent extends MessageContent {
     int? videoWidth,
     int? videoHeight,
     String? storedName,
+    double? uploadProgress,
+    bool? isUploading,
+    bool? uploadFailed,
+    String? uploadError,
+    bool clearUploadError = false,
   }) {
     return VideoContent(
       mediaUrl: videoUrl ?? super.mediaUrl,
@@ -425,18 +444,18 @@ class VideoContent extends MessageContent {
       videoWidth: videoWidth ?? this.videoWidth,
       videoHeight: videoHeight ?? this.videoHeight,
       storedName: storedName ?? this.storedName,
+      uploadProgress: uploadProgress ?? this.uploadProgress,
+      isUploading: isUploading ?? this.isUploading,
+      uploadFailed: uploadFailed ?? this.uploadFailed,
+      uploadError: clearUploadError ? null : (uploadError ?? this.uploadError),
     );
   }
 
   @override
-  String getContent() {
-    return caption?.isNotEmpty == true ? caption! : (fileName ?? '');
-  }
+  String getContent() => caption?.isNotEmpty == true ? caption! : (fileName ?? '');
 
   @override
-  String? getMediaURL() {
-    return mediaUrl;
-  }
+  String? getMediaURL() => mediaUrl;
 }
 
 // for emoji, gifs and stickers
