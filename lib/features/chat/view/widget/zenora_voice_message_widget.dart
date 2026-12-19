@@ -52,7 +52,15 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
   // Empty until the local PCM decoder produces real samples. Never render a
   // fabricated pattern as if it represented the voice recording.
   List<double> _waveform = <double>[];
+  List<double> _placeholderWaveform = <double>[];
   int _waveformGeneration = 0;
+
+  void _refreshPlaceholderWaveform() {
+    _placeholderWaveform = ZenoraVoiceWaveformService.placeholder(
+      seed: '${widget.roomId}:${widget.messageId}:${widget.duration ?? 0}',
+      sampleCount: 52,
+    );
+  }
 
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<Duration?>? _durationSubscription;
@@ -108,6 +116,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
   @override
   void initState() {
     super.initState();
+    _refreshPlaceholderWaveform();
     _localFilePath = widget.filePath;
     _playback.activeMessageKey.addListener(_handlePlaybackChanged);
     _positionSubscription = _playback.positionStream.listen((_) {
@@ -125,6 +134,11 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
   @override
   void didUpdateWidget(covariant ZenoraVoiceMessageWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.roomId != widget.roomId ||
+        oldWidget.messageId != widget.messageId ||
+        oldWidget.duration != widget.duration) {
+      _refreshPlaceholderWaveform();
+    }
     if (oldWidget.roomId != widget.roomId ||
         oldWidget.messageId != widget.messageId ||
         oldWidget.filePath != widget.filePath) {
@@ -383,6 +397,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
   Widget build(BuildContext context) {
     final hasLocalFile =
         _localFileReady && (_localFilePath ?? '').trim().isNotEmpty;
+    final hasRealWaveform = _waveform.isNotEmpty;
     final isBuffering = _isActive &&
         (_playback.player.processingState == ProcessingState.loading ||
             _playback.player.processingState == ProcessingState.buffering);
@@ -414,9 +429,11 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
       constraints: const BoxConstraints(minWidth: 210, maxWidth: 286),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 7),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
           Material(
             color: Colors.transparent,
             shape: const CircleBorder(),
@@ -486,10 +503,12 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                  height: 29,
-                  width: double.infinity,
-                  child: LayoutBuilder(
+                Padding(
+                  padding: const EdgeInsets.only(right: 9),
+                  child: SizedBox(
+                    height: 29,
+                    width: double.infinity,
+                    child: LayoutBuilder(
                     builder: (context, constraints) {
                       return GestureDetector(
                         behavior: HitTestBehavior.opaque,
@@ -527,17 +546,28 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                         onHorizontalDragCancel: () {
                           if (mounted) setState(() => _seekPreview = null);
                         },
-                        child: CustomPaint(
-                          size: Size(constraints.maxWidth, 29),
-                          painter: _ZenoraVoiceWavePainter(
-                            amplitudes: _waveform,
-                            progress: progress,
-                            baseColor: Colors.white.withOpacity(.38),
-                            playedColor: Colors.white.withOpacity(.96),
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 180),
+                          child: CustomPaint(
+                            key: ValueKey<bool>(hasRealWaveform),
+                            size: Size(constraints.maxWidth, 29),
+                            painter: _ZenoraVoiceWavePainter(
+                              amplitudes: hasRealWaveform
+                                  ? _waveform
+                                  : _placeholderWaveform,
+                              progress: hasRealWaveform ? progress : 0,
+                              baseColor: hasRealWaveform
+                                  ? Colors.white.withOpacity(.38)
+                                  : Colors.white.withOpacity(.22),
+                              playedColor: hasRealWaveform
+                                  ? Colors.white.withOpacity(.96)
+                                  : Colors.white.withOpacity(.22),
+                            ),
                           ),
                         ),
                       );
                     },
+                    ),
                   ),
                 ),
                 const SizedBox(height: 1),
@@ -571,7 +601,8 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
               ],
             ),
           ),
-          ],
+            ],
+          ),
         ),
       ),
     );
