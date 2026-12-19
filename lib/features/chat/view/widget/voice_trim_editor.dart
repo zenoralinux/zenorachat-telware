@@ -475,16 +475,23 @@ class _VoiceTrimWavePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.width <= 0 || size.height <= 0) return;
-    final values = waveform.isEmpty
+    const inset = 12.0;
+    const gap = 2.0;
+    final innerWidth = math.max(1.0, size.width - inset * 2);
+    final maxBars = math.max(
+      24,
+      math.min(64, ((innerWidth + gap) / 3.4).floor()),
+    ).toInt();
+    final source = waveform.isEmpty
         ? List<double>.generate(
             48,
             (index) => .18 + ((index * 17) % 70) / 100,
             growable: false,
           )
         : waveform;
-    const inset = 12.0;
-    const gap = 2.0;
-    final innerWidth = math.max(1.0, size.width - inset * 2);
+    final values = source.length > maxBars
+        ? _downsample(source, maxBars)
+        : source;
     final barWidth = math.max(
       1.3,
       (innerWidth - (values.length - 1) * gap) / values.length,
@@ -544,6 +551,21 @@ class _VoiceTrimWavePainter extends CustomPainter {
       canvas.drawLine(Offset(playheadX, 2),
           Offset(playheadX, size.height - 2), playheadPaint);
     }
+  }
+
+  List<double> _downsample(List<double> source, int targetCount) {
+    return List<double>.generate(targetCount, (index) {
+      final start = (index * source.length / targetCount).floor();
+      final end = math.min(
+        source.length,
+        ((index + 1) * source.length / targetCount).ceil(),
+      );
+      var peak = 0.0;
+      for (var sample = start; sample < end; sample++) {
+        peak = math.max(peak, source[sample].abs());
+      }
+      return peak.clamp(0.0, 1.0).toDouble();
+    }, growable: false);
   }
 
   @override
