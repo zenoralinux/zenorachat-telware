@@ -71,19 +71,40 @@ class _SlideToCancelWidgetState extends State<SlideToCancelWidget>
               offset: Offset(_dragPosition, 0),
               child: SlideTransition(
                 position: _animation,
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      size: 20,
-                      Icons.arrow_back_ios,
-                      color: Colors.white,
-                    ),
-                    Text(
-                      "Slide to cancel",
-                      style: TextStyle(color: Colors.white, fontSize: 16),
-                    ),
-                  ],
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final availableWidth = constraints.maxWidth;
+                    final isCompact = availableWidth < 150;
+                    final showArrow = availableWidth >= 150;
+                    final label = isCompact ? 'Cancel' : 'Slide to cancel';
+                    return SizedBox(
+                      width: availableWidth,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (showArrow)
+                            const Icon(
+                              Icons.arrow_back_ios,
+                              size: 20,
+                              color: Colors.white,
+                            ),
+                          Flexible(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: isCompact ? 13 : 16,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
               ),
             ),
