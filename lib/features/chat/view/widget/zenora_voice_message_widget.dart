@@ -415,7 +415,6 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
     return ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 210, maxWidth: 280),
       child: Row(
-      child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           GestureDetector(
