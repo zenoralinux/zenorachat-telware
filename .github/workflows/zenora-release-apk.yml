@@ -836,7 +836,7 @@ jobs:
           grep -Fq 'ZenoraVoiceWaveformService.extract' lib/features/chat/view/widget/zenora_voice_message_widget.dart
           grep -Fq 'class ZenoraVoiceWaveformService' lib/features/chat/services/zenora_voice_waveform_service.dart
           grep -Fq 'VoiceWaveformExtractor.extract' android/app/src/main/kotlin/com/example/telware_cross_platform/MainActivity.kt
-          grep -Fq 'class VoiceWaveformExtractor' android/app/src/main/kotlin/com/example/telware_cross_platform/VoiceWaveformExtractor.kt
+          grep -Fq 'object VoiceWaveformExtractor' android/app/src/main/kotlin/com/example/telware_cross_platform/VoiceWaveformExtractor.kt
           grep -Fq 'MediaCodec' android/app/src/main/kotlin/com/example/telware_cross_platform/VoiceWaveformExtractor.kt
           grep -Fq 'Palette.quaternary' lib/features/chat/view/widget/voice_trim_editor.dart
           grep -Fq 'Palette.accent' lib/features/chat/view/widget/voice_trim_editor.dart
