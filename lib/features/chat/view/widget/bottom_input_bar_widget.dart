@@ -788,40 +788,57 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   }
 
   void _onLongPressMoveUpdate(LongPressMoveUpdateDetails details) {
-    if (widget.notAllowedToSend) return;
+    if (widget.notAllowedToSend || _activeCaptureMode == null) return;
 
-    if (_activeCaptureMode == _ComposerCaptureMode.videoNote) {
-      if ((_videoNoteRecorder.isRecording || _isStartingVideoNote) &&
-          details.localPosition.dx.abs() > _cancelThreshold) {
-        unawaited(_cancelVideoNoteRecording());
-        return;
+    final captureMode = _activeCaptureMode!;
+    final isVideoNote = captureMode == _ComposerCaptureMode.videoNote;
+    final isLocked = isVideoNote
+        ? _isVideoNoteLocked
+        : widget.audioRecorderService.isRecordingLocked;
+
+    // Both capture modes use one gesture policy. Only the media-engine action
+    // differs; cancel and lock directions/thresholds are identical.
+    if (ComposerRecordingGesturePolicy.shouldCancel(
+      details.localPosition,
+      threshold: _cancelThreshold,
+    )) {
+      if (isVideoNote) {
+        if (_videoNoteRecorder.isRecording || _isStartingVideoNote) {
+          unawaited(_cancelVideoNoteRecording());
+        }
+      } else {
+        isCanceled = true;
+        widget.audioRecorderService.cancelRecording();
+        if (mounted) setState(() {});
       }
-      if (!_isVideoNoteLocked && details.localPosition.dy < -_lockThreshold) {
+      return;
+    }
+
+    if (!isVideoNote) {
+      widget.audioRecorderService
+          .lockRecordingDragPositionUpdate(details.localPosition.dy);
+    }
+
+    if (!isLocked &&
+        ComposerRecordingGesturePolicy.shouldLock(
+          details.localPosition,
+          threshold: _lockThreshold,
+        )) {
+      if (isVideoNote) {
         setState(() {
           _isVideoNoteLocked = true;
           _dragPosition = 0;
         });
-      } else if (!_isVideoNoteLocked) {
-        setState(() => _dragPosition = details.localPosition.dx);
+      } else {
+        widget.audioRecorderService.lockRecording();
+        setState(() => _dragPosition = 0);
       }
       return;
     }
 
-    if (details.localPosition.dx.abs() > _cancelThreshold) {
-      isCanceled = true;
-      widget.audioRecorderService.cancelRecording();
-      setState(() {});
-      return;
+    if (!isLocked) {
+      setState(() => _dragPosition = details.localPosition.dx);
     }
-    widget.audioRecorderService
-        .lockRecordingDragPositionUpdate(details.localPosition.dy);
-    if (details.localPosition.dy.abs() > _lockThreshold) {
-      widget.audioRecorderService.lockRecording();
-      return;
-    }
-    setState(() {
-      _dragPosition = details.localPosition.dx;
-    });
   }
 
   void _onSend() {

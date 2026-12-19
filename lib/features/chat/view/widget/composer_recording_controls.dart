@@ -6,6 +6,20 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/slide_to_cancel_widget.dart';
 
+/// Shared gesture rules for Voice Messages and Video Notes.
+///
+/// The recorder engines stay separate, but the button applies the same
+/// horizontal cancellation and vertical locking thresholds in both modes.
+class ComposerRecordingGesturePolicy {
+  const ComposerRecordingGesturePolicy._();
+
+  static bool shouldCancel(Offset localPosition, {double threshold = 100.0}) =>
+      localPosition.dx.abs() > threshold;
+
+  static bool shouldLock(Offset localPosition, {double threshold = 100.0}) =>
+      localPosition.dy.abs() > threshold;
+}
+
 /// The shared recording control row used by Voice Messages and Video Notes.
 /// Only the callbacks and elapsed time differ; the interaction layout stays
 /// identical so both capture modes feel like one composer.

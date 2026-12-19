@@ -4,6 +4,34 @@ import 'package:telware_cross_platform/features/chat/view/widget/composer_record
 import 'package:telware_cross_platform/features/chat/view/widget/slide_to_cancel_widget.dart';
 
 void main() {
+  test('Voice and Video Note apply the same cancel and lock gesture thresholds', () {
+    expect(
+      ComposerRecordingGesturePolicy.shouldCancel(const Offset(-101, 0)),
+      isTrue,
+    );
+    expect(
+      ComposerRecordingGesturePolicy.shouldCancel(const Offset(101, 0)),
+      isTrue,
+    );
+    expect(
+      ComposerRecordingGesturePolicy.shouldCancel(const Offset(100, 0)),
+      isFalse,
+    );
+
+    expect(
+      ComposerRecordingGesturePolicy.shouldLock(const Offset(0, -101)),
+      isTrue,
+    );
+    expect(
+      ComposerRecordingGesturePolicy.shouldLock(const Offset(0, 101)),
+      isTrue,
+    );
+    expect(
+      ComposerRecordingGesturePolicy.shouldLock(const Offset(0, 100)),
+      isFalse,
+    );
+  });
+
   testWidgets('unlocked Voice and Video capture share the slide-to-cancel row',
       (WidgetTester tester) async {
     await tester.pumpWidget(
