@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/composer_recording_controls.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/slide_to_cancel_widget.dart';
 
 void main() {
   testWidgets('unlocked Voice and Video capture share the slide-to-cancel row',
@@ -24,6 +25,32 @@ void main() {
     expect(find.text('00:07'), findsOneWidget);
     expect(find.text('Slide to cancel'), findsOneWidget);
     expect(find.text('CANCEL'), findsNothing);
+  });
+
+  testWidgets('slide-to-cancel respects the available narrow width',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 154,
+            child: ComposerRecordingControls(
+              elapsedText: '00:07',
+              isLocked: false,
+              isPaused: false,
+              dragPosition: 0,
+              onCancel: _noop,
+              onPauseToggle: _noop,
+              onFinish: _noop,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final slide = find.byType(SlideToCancelWidget);
+    expect(slide, findsOneWidget);
+    expect(tester.getSize(slide).width, lessThanOrEqualTo(154));
   });
 
   testWidgets('locked Voice and Video capture share cancel, pause and finish',
