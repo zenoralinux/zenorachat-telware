@@ -28,6 +28,7 @@ on:
       - fix/zenora-voice-waveform-trim-composer-theme-20261219
       - fix/zenora-voice-waveform-rtl-spacing-placeholder-20261219
       - fix/zenora-voice-upload-waveform-gap-20261219
+      - feat/zenora-video-note-trim-telegram-parity-20261219
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -854,6 +855,25 @@ jobs:
           flutter test test/features/chat/services/zenora_voice_waveform_service_test.dart
           echo "Voice trim composer replacement, local PCM waveform decode/cache, theme and upload lifecycle verified."
 
+      - name: Verify Telegram-style Video Note trim lifecycle
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'class VideoNoteTrimService' lib/features/chat/services/video_note_trim_service.dart
+          grep -Fq 'Media3 Transformer' lib/features/chat/services/video_note_trim_service.dart
+          grep -Fq 'video-note-trim-filmstrip' lib/features/chat/view/widget/video_note_trim_editor.dart
+          grep -Fq 'video-note-trim-range' lib/features/chat/view/widget/video_note_trim_editor.dart
+          grep -Fq 'VideoNoteTrimEditor(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq '_finishVideoNoteRecordingDraft' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq '_sendVideoNoteDraft' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'isVideoNote: true' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'media_kind' lib/core/services/zenora_api_client.dart
+          grep -Fq 'zenora_video_note/media' android/app/src/main/kotlin/com/example/telware_cross_platform/MainActivity.kt
+          grep -Fq 'androidx.media3:media3-transformer:1.6.1' android/app/build.gradle
+          flutter test test/features/chat/services/video_note_trim_service_test.dart
+          flutter test test/features/chat/widgets/video_note_trim_editor_test.dart
+          echo "Video Note capture draft, real Filmstrip preview, Media3 trim and Zenora video_note send path verified."
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
@@ -944,6 +964,7 @@ jobs:
           - Voice upload failures retain the failing API stage, HTTP status, and server error code in the bubble. Retry clears the diagnostic and reuses the original local recording and message operation ID with a fresh upload session.
           - Real PCM waveform samples are decoded locally and cached beside the media file. Quiet leading samples render as short muted bars without shifting playback time or waveform alignment.
           - Voice Trim replaces the normal composer row while active, hiding Attach and the emoji picker; its waveform and send action use the active Zenora theme palette.
+          - Video Messages now stop into an inline review draft, show actual decoded MP4 Filmstrip frames, support synchronized audio/video trimming with Media3 Transformer, and send through the existing Zenora video_note chunk-upload/message contract. The original recording is retained until the send ACK succeeds.
           - The client remains compatible with existing deployed API revisions; the companion API branch adds voice-permission validation at chunk initialization and idempotent voice-send acknowledgements.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.

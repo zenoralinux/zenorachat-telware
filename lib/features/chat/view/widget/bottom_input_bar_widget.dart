@@ -604,7 +604,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   Future<void> _sendCaptionMedia({
     required String caption,
     required String filePath,
-  }) {
+  }) async {
     final mimeType = (lookupMimeType(filePath) ?? '').toLowerCase();
     final contentType = mimeType == 'image/gif' ? 'GIF' : 'image';
     await widget.sendMessage(

@@ -188,7 +188,7 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final divisions = (_duration / 200).round().clamp(1, 200);
+    final divisions = (_duration / 200).round().clamp(1, 200).toInt();
     final values = RangeValues(_start.toDouble(), _end.toDouble());
     final controller = _controller;
     final previewReady = controller?.value.isInitialized == true;
@@ -221,7 +221,7 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
                           child: SizedBox(
                             width: controller!.value.size.width,
                             height: controller!.value.size.height,
-                            child: VideoPlayer(controller),
+                            child: VideoPlayer(controller!),
                           ),
                         )
                       else

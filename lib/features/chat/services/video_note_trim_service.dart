@@ -58,7 +58,7 @@ class VideoNoteTrimService {
     if (frameCount <= 1 || durationMilliseconds <= 0) return 0;
     final midpoint = (startMilliseconds + endMilliseconds) / 2;
     final fraction = (midpoint / durationMilliseconds).clamp(0.0, 1.0);
-    return (fraction * (frameCount - 1)).round().clamp(0, frameCount - 1);
+    return (fraction * (frameCount - 1)).round().clamp(0, frameCount - 1).toInt();
   }
 
   static Future<VideoNoteMediaPreview> inspect({
