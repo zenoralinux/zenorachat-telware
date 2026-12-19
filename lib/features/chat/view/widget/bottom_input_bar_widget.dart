@@ -857,36 +857,38 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       isVideoNoteCaptureActive ? _videoNoteElapsedSeconds : elapsedTime,
     );
     debugPrint('this is in the input field widget: ${widget.controller.text}');
-    return Container(
+
+    // Keep the draft preview/trim editor completely outside the colored
+    // composer surface. The trim capsule paints only its own controls.
+    if (isVideoNoteDraftActive) {
+      return VideoNoteTrimEditor(
+        filePath: _videoNoteDraftPath!,
+        durationMilliseconds: _videoNoteDraftDurationMilliseconds,
+        framePaths: _videoNoteDraftFrames,
+        startMilliseconds: _videoNoteTrimStartMilliseconds,
+        endMilliseconds: _videoNoteTrimEndMilliseconds,
+        onRangeChanged: (start, end) {
+          if (!mounted) return;
+          setState(() {
+            _videoNoteTrimStartMilliseconds = start;
+            _videoNoteTrimEndMilliseconds = end;
+          });
+        },
+        onDiscard: () => unawaited(_discardVideoNoteDraft()),
+        onSend: () => unawaited(_sendVideoNoteDraft()),
+        isSending: _isSendingVideoNoteDraft || _isPreparingVideoNoteFrames,
+      );
+    }
+
+    final Widget composerSurface = Container(
       padding: EdgeInsets.symmetric(
-        horizontal: (widget.audioRecorderService.isRecordingCompleted ||
-                isVideoNoteDraftActive)
-            ? 0
-            : 10,
+        horizontal: widget.audioRecorderService.isRecordingCompleted ? 0 : 10,
         vertical: 0,
       ),
       color: Palette.trinary,
       child: Column(
         children: [
-          if (isVideoNoteDraftActive)
-            VideoNoteTrimEditor(
-              filePath: _videoNoteDraftPath!,
-              durationMilliseconds: _videoNoteDraftDurationMilliseconds,
-              framePaths: _videoNoteDraftFrames,
-              startMilliseconds: _videoNoteTrimStartMilliseconds,
-              endMilliseconds: _videoNoteTrimEndMilliseconds,
-              onRangeChanged: (start, end) {
-                if (!mounted) return;
-                setState(() {
-                  _videoNoteTrimStartMilliseconds = start;
-                  _videoNoteTrimEndMilliseconds = end;
-                });
-              },
-              onDiscard: () => unawaited(_discardVideoNoteDraft()),
-              onSend: () => unawaited(_sendVideoNoteDraft()),
-              isSending: _isSendingVideoNoteDraft || _isPreparingVideoNoteFrames,
-            )
-          else if (isVoiceTrimActive)
+          if (isVoiceTrimActive)
             VoiceTrimEditor(
               filePath: widget.audioRecorderService.recordingPath!,
               waveform: _voiceDraftWaveform,
@@ -907,169 +909,178 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
               onDiscard: _discardVoiceDraft,
               onSend: () => unawaited(_sendVoiceDraft()),
               isSending: _isSendingVoiceDraft,
-            )
-          else ...[
-            if (isVideoNoteCaptureActive) _buildVideoNoteCameraPreview(),
+            ),
+          if (!isVoiceTrimActive)
             Row(
-            children: [
-              isVideoNoteCaptureActive ||
-                      widget.audioRecorderService.isRecording ||
-                      widget.audioRecorderService.isRecordingCompleted
-                  ? const SizedBox.shrink()
-                  : Expanded(
-                      child: Row(
-                        children: [
-                          isCanceled
-                              ? LottieViewer(
-                                  path:
-                                      "assets/json/chat_audio_record_delete_3.json",
-                                  width: 20,
-                                  height: 20,
-                                  onCompleted: () {
-                                    isCanceled = false;
-                                    setState(() {});
-                                  },
-                                )
-                              : LottieViewer(
-                                  lottieKey: GlobalKeyCategoryManager.addKey(
-                                      'emojiPickerToggle'),
-                                  path: "assets/json/sticker_to_keyboard.json",
-                                  width: 30,
-                                  height: 30,
-                                  isIcon: true,
-                                  onTap: () {
-                                    if (widget.notAllowedToSend) return;
-                                    _emojiShowing = !_emojiShowing;
-                                    if (_emojiShowing) {
-                                      FocusScope.of(context).unfocus();
-                                    } else {
-                                      FocusScope.of(context)
-                                          .requestFocus(_textFieldFocusNode);
-                                    }
-                                    setState(() {});
-                                  },
+              children: [
+                isVideoNoteCaptureActive ||
+                        widget.audioRecorderService.isRecording ||
+                        widget.audioRecorderService.isRecordingCompleted
+                    ? const SizedBox.shrink()
+                    : Expanded(
+                        child: Row(
+                          children: [
+                            isCanceled
+                                ? LottieViewer(
+                                    path: "assets/json/chat_audio_record_delete_3.json",
+                                    width: 20,
+                                    height: 20,
+                                    onCompleted: () {
+                                      isCanceled = false;
+                                      setState(() {});
+                                    },
+                                  )
+                                : LottieViewer(
+                                    lottieKey: GlobalKeyCategoryManager.addKey(
+                                      'emojiPickerToggle',
+                                    ),
+                                    path: "assets/json/sticker_to_keyboard.json",
+                                    width: 30,
+                                    height: 30,
+                                    isIcon: true,
+                                    onTap: () {
+                                      if (widget.notAllowedToSend) return;
+                                      _emojiShowing = !_emojiShowing;
+                                      if (_emojiShowing) {
+                                        FocusScope.of(context).unfocus();
+                                      } else {
+                                        FocusScope.of(context)
+                                            .requestFocus(_textFieldFocusNode);
+                                      }
+                                      setState(() {});
+                                    },
+                                  ),
+                            Expanded(
+                              child: TextField(
+                                focusNode: _textFieldFocusNode,
+                                controller: widget.controller,
+                                enabled: widget.notAllowedToSend == false,
+                                decoration: InputDecoration(
+                                  hintText: widget.notAllowedToSend
+                                      ? 'Text not Allowed'
+                                      : 'Message',
+                                  hintStyle: const TextStyle(
+                                    fontSize: 18,
+                                    color: Palette.accentText,
+                                    fontWeight: FontWeight.w400,
+                                  ),
+                                  border: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  prefixIcon: widget.notAllowedToSend
+                                      ? const Icon(
+                                          Icons.lock,
+                                          color: Palette.accentText,
+                                        )
+                                      : null,
                                 ),
-                          Expanded(
-                            child: TextField(
-                              focusNode: _textFieldFocusNode,
-                              controller: widget.controller,
-                              enabled: widget.notAllowedToSend == false,
-                              decoration: InputDecoration(
-                                hintText: widget.notAllowedToSend
-                                    ? 'Text not Allowed'
-                                    : 'Message',
-                                hintStyle: const TextStyle(
-                                  fontSize: 18,
-                                  color: Palette.accentText,
-                                  fontWeight: FontWeight.w400,
-                                ),
-                                border: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                prefixIcon: widget.notAllowedToSend
-                                    ? const Icon(
-                                        Icons.lock,
-                                        color: Palette.accentText,
-                                      )
-                                    : null,
-                              ),
-                              cursorColor: Palette.accent,
-                              onTap: () {
-                                if (widget.notAllowedToSend) return;
-                                setState(() {
-                                  _emojiShowing = false;
-                                });
-                              },
-                              onChanged: (text) {
-                                if (isTextEmpty ^ text.isEmpty) {
+                                cursorColor: Palette.accent,
+                                onTap: () {
+                                  if (widget.notAllowedToSend) return;
                                   setState(() {
-                                    isTextEmpty = text.isEmpty;
+                                    _emojiShowing = false;
                                   });
-                                }
-                              },
+                                },
+                                onChanged: (text) {
+                                  if (isTextEmpty ^ text.isEmpty) {
+                                    setState(() {
+                                      isTextEmpty = text.isEmpty;
+                                    });
+                                  }
+                                },
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
+                      ),
+                if (widget.controller.text.isEmpty && isTextEmpty) ...[
+                  if (isAnyCaptureActive) ...[
+                    Expanded(
+                      child: ComposerRecordingControls(
+                        elapsedText: captureElapsedText,
+                        isLocked: isCaptureLocked,
+                        isPaused: isCapturePaused,
+                        dragPosition: _dragPosition,
+                        onCancel: isVideoNoteCaptureActive
+                            ? () => unawaited(_cancelVideoNoteRecording())
+                            : () {
+                                widget.audioRecorderService.cancelRecording();
+                                if (mounted) setState(() {});
+                              },
+                        onPauseToggle: isVideoNoteCaptureActive
+                            ? () => unawaited(_toggleVideoNotePause())
+                            : () {
+                                widget.audioRecorderService.pauseRecording();
+                                if (mounted) setState(() {});
+                              },
+                        onFinish: isVideoNoteCaptureActive
+                            ? () => unawaited(_stopVideoNoteToDraft())
+                            : () => unawaited(_finishVoiceRecordingDraft()),
                       ),
                     ),
-              if (widget.controller.text.isEmpty && isTextEmpty) ...[
-                if (isAnyCaptureActive) ...[
-                  Expanded(
-                    child: ComposerRecordingControls(
-                      elapsedText: captureElapsedText,
-                    isLocked: isCaptureLocked,
-                    isPaused: isCapturePaused,
-                    dragPosition: _dragPosition,
-                    onCancel: isVideoNoteCaptureActive
-                        ? () => unawaited(_cancelVideoNoteRecording())
-                        : () {
-                            widget.audioRecorderService.cancelRecording();
-                            if (mounted) setState(() {});
-                          },
-                    onPauseToggle: isVideoNoteCaptureActive
-                        ? () => unawaited(_toggleVideoNotePause())
-                        : () {
-                            widget.audioRecorderService.pauseRecording();
-                            if (mounted) setState(() {});
-                          },
-                      onFinish: isVideoNoteCaptureActive
-                          ? () => unawaited(_stopVideoNoteToDraft())
-                          : () => unawaited(_finishVoiceRecordingDraft()),
+                  ] else ...[
+                    IconButton(
+                      key: MessageKeys.messageAttachmentButton,
+                      icon: const Icon(Icons.attach_file_rounded),
+                      color: Palette.accentText,
+                      onPressed: () {
+                        if (widget.notAllowedToSend) return;
+                        _loadMediaFiles();
+                      },
                     ),
-                  ),
-                ] else ...[
+                  ],
+                  if (!widget.audioRecorderService.isRecordingCompleted) ...[
+                    VideoNoteModeToggle(
+                      isVideoNoteMode: _isVideoNoteMode,
+                      isStarting: _isStartingVideoNote,
+                      onToggleMode: _toggleVideoNoteMode,
+                      onLongPress: _onComposerLongPress,
+                      onLongPressUp: _onLongPressUp,
+                      onLongPressMoveUpdate: _onLongPressMoveUpdate,
+                    ),
+                  ],
+                ],
+                if (!widget.audioRecorderService.isRecordingCompleted &&
+                    (widget.controller.text.isNotEmpty || !isTextEmpty)) ...[
                   IconButton(
-                    key: MessageKeys.messageAttachmentButton,
-                    icon: const Icon(Icons.attach_file_rounded),
-                    color: Palette.accentText,
-                    onPressed: () {
-                      if (widget.notAllowedToSend) return;
-                      _loadMediaFiles();
-                    },
-                  ),
-                ],
-                if (!widget.audioRecorderService.isRecordingCompleted) ...[
-                  VideoNoteModeToggle(
-                    isVideoNoteMode: _isVideoNoteMode,
-                    isStarting: _isStartingVideoNote,
-                    onToggleMode: _toggleVideoNoteMode,
-                    onLongPress: _onComposerLongPress,
-                    onLongPressUp: _onLongPressUp,
-                    onLongPressMoveUpdate: _onLongPressMoveUpdate,
+                    key: MessageKeys.messageSendButton,
+                    padding: const EdgeInsets.only(left: 10),
+                    iconSize: 28,
+                    icon: widget.isEditing
+                        ? const Icon(Icons.check_circle)
+                        : const Icon(Icons.send),
+                    color: Palette.accent,
+                    onPressed: _onSend,
                   ),
                 ],
               ],
-              if (!widget.audioRecorderService.isRecordingCompleted &&
-                  (widget.controller.text.isNotEmpty || !isTextEmpty)) ...[
-                IconButton(
-                  key: MessageKeys.messageSendButton,
-                  padding: const EdgeInsets.only(left: 10),
-                  iconSize: 28,
-                  icon: widget.isEditing
-                      ? const Icon(Icons.check_circle)
-                      : const Icon(Icons.send),
-                  color: Palette.accent,
-                  onPressed: _onSend,
-                ),
-              ],
-            ],
-          ),
-          ],
-          if (!isVoiceTrimActive && !isVideoNoteDraftActive) EmojiPickerWidget(
-            textEditingController: widget.controller,
-            emojiShowing: _emojiShowing,
-            onSelectedMedia: sendGifsStickers,
-            onStickerSelected: (stickerName) async {
-              if (widget.notAllowedToSend || widget.isEditing) return false;
-              return widget.onSendSticker(stickerName);
-            },
-            onGifSelected: (uploadId) async {
-              if (widget.notAllowedToSend || widget.isEditing) return false;
-              return widget.onSendGif(uploadId);
-            },
-          )
+            ),
+          if (!isVoiceTrimActive)
+            EmojiPickerWidget(
+              textEditingController: widget.controller,
+              emojiShowing: _emojiShowing,
+              onSelectedMedia: sendGifsStickers,
+              onStickerSelected: (stickerName) async {
+                if (widget.notAllowedToSend || widget.isEditing) return false;
+                return widget.onSendSticker(stickerName);
+              },
+              onGifSelected: (uploadId) async {
+                if (widget.notAllowedToSend || widget.isEditing) return false;
+                return widget.onSendGif(uploadId);
+              },
+            ),
         ],
       ),
     );
+
+    // The preview and composer are siblings: Palette.trinary is limited to the
+    // controls surface and cannot paint behind the circular camera image.
+    if (isVideoNoteCaptureActive) {
+      return VideoNoteFloatingPreviewLayout(
+        preview: _buildVideoNoteCameraPreview(),
+        controls: composerSurface,
+      );
+    }
+    return composerSurface;
   }
 }

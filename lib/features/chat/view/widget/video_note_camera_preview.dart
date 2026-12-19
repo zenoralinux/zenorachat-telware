@@ -57,6 +57,39 @@ class VideoNoteCircularPreview extends StatelessWidget {
   }
 }
 
+
+/// Places the camera/video preview and the composer controls in independent
+/// sibling layers. The controls background can never fill the preview area.
+class VideoNoteFloatingPreviewLayout extends StatelessWidget {
+  const VideoNoteFloatingPreviewLayout({
+    super.key,
+    required this.preview,
+    required this.controls,
+  });
+
+  final Widget preview;
+  final Widget controls;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      key: const ValueKey<String>('video-note-floating-preview-layout'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        KeyedSubtree(
+          key: const ValueKey<String>('video-note-floating-preview-layer'),
+          child: preview,
+        ),
+        KeyedSubtree(
+          key: const ValueKey<String>('video-note-floating-controls-layer'),
+          child: controls,
+        ),
+      ],
+    );
+  }
+}
+
 /// Circular live camera viewfinder above the shared composer recording row.
 /// The switch control is detached from the image and never covers the video.
 class VideoNoteCameraPreview extends StatelessWidget {

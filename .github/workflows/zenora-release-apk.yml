@@ -32,6 +32,7 @@ on:
       - fix/zenora-video-note-mode-tap-routing-20261219
       - feat/zenora-video-note-voice-recorder-trim-ui-parity-20261219
       - feat/zenora-video-note-standalone-preview-camera-switch-20261220
+      - fix/zenora-video-note-floating-composer-parity-20261220
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -872,6 +873,9 @@ jobs:
           grep -Fq 'VideoNoteModeToggle(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'ComposerRecordingControls(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'VideoNoteCameraPreview(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'class VideoNoteFloatingPreviewLayout' lib/features/chat/view/widget/video_note_camera_preview.dart
+          grep -Fq 'VideoNoteFloatingPreviewLayout(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'VideoNoteFloatingPreviewLayout(' lib/features/chat/view/widget/video_note_trim_editor.dart
           grep -Fq 'VideoNoteTrimBar(' lib/features/chat/view/widget/video_note_trim_editor.dart
           grep -Fq 'VideoNoteCircularPreview(' lib/features/chat/view/widget/video_note_trim_editor.dart
           grep -Fq 'canSwitchCamera: _videoNoteRecorder.canSwitchCamera' lib/features/chat/view/widget/bottom_input_bar_widget.dart

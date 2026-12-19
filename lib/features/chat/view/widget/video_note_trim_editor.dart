@@ -203,37 +203,34 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
             ),
           );
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 8, bottom: 5),
-          child: Center(
-            child: VideoNoteCircularPreview(
-              key: const ValueKey<String>('video-note-trim-preview-circle'),
-              child: previewChild,
-              isStarting: _preparing,
-              placeholderIcon: Icons.videocam_rounded,
-            ),
+    return VideoNoteFloatingPreviewLayout(
+      preview: Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 5),
+        child: Center(
+          child: VideoNoteCircularPreview(
+            key: const ValueKey<String>('video-note-trim-preview-circle'),
+            child: previewChild,
+            isStarting: _preparing,
+            placeholderIcon: Icons.videocam_rounded,
           ),
         ),
-        VideoNoteTrimBar(
-          durationMilliseconds: _duration,
-          startMilliseconds: _start,
-          endMilliseconds: _end,
-          framePaths: widget.framePaths,
-          positionMilliseconds: _position,
-          isPlaying: _ready && player?.value.isPlaying == true,
-          isPreparingPreview: _preparing,
-          previewAvailable: _ready && _previewError == null,
-          isSending: widget.isSending,
-          onStartChanged: _changeStart,
-          onEndChanged: _changeEnd,
-          onPreview: _togglePreview,
-          onDiscard: widget.onDiscard,
-          onSend: widget.onSend,
-        ),
-      ],
+      ),
+      controls: VideoNoteTrimBar(
+        durationMilliseconds: _duration,
+        startMilliseconds: _start,
+        endMilliseconds: _end,
+        framePaths: widget.framePaths,
+        positionMilliseconds: _position,
+        isPlaying: _ready && player?.value.isPlaying == true,
+        isPreparingPreview: _preparing,
+        previewAvailable: _ready && _previewError == null,
+        isSending: widget.isSending,
+        onStartChanged: _changeStart,
+        onEndChanged: _changeEnd,
+        onPreview: _togglePreview,
+        onDiscard: widget.onDiscard,
+        onSend: widget.onSend,
+      ),
     );
   }
 }

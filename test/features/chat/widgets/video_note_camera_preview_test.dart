@@ -60,4 +60,47 @@ void main() {
     expect(find.byType(ColoredBox), findsNothing);
     expect(find.byType(Container), findsNothing);
   });
+  testWidgets('keeps preview outside the composer background as a sibling layer',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: VideoNoteFloatingPreviewLayout(
+            preview: const SizedBox(
+              key: ValueKey<String>('test-floating-preview'),
+              width: 184,
+              height: 184,
+            ),
+            controls: const ColoredBox(
+              key: ValueKey<String>('test-composer-background'),
+              color: Colors.red,
+              child: SizedBox(height: 52),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final layout = tester.widget<Column>(
+      find.byKey(const ValueKey<String>('video-note-floating-preview-layout')),
+    );
+    expect(layout.children, hasLength(2));
+    expect(
+      layout.children[0].key,
+      const ValueKey<String>('video-note-floating-preview-layer'),
+    );
+    expect(
+      layout.children[1].key,
+      const ValueKey<String>('video-note-floating-controls-layer'),
+    );
+    expect(
+      find.ancestor(
+        of: find.byKey(const ValueKey<String>('test-floating-preview')),
+        matching: find.byKey(const ValueKey<String>('test-composer-background')),
+      ),
+      findsNothing,
+    );
+    expect(layout.crossAxisAlignment, CrossAxisAlignment.stretch);
+  });
+
 }
