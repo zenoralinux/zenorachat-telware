@@ -89,6 +89,14 @@ void main() {
     expect(values.last, 1);
     await file.parent.delete(recursive: true);
   });
+  test('quiet decoded bins remain visible as low waveform bars', () {
+    expect(ZenoraVoiceWaveformService.displayAmplitude(0), .018);
+    expect(ZenoraVoiceWaveformService.displayAmplitude(.004), .018);
+    expect(ZenoraVoiceWaveformService.displayAmplitude(.018), .018);
+    expect(ZenoraVoiceWaveformService.displayAmplitude(.42), .42);
+    expect(ZenoraVoiceWaveformService.displayAmplitude(2), 1);
+  });
+
   test('placeholder waveform stays stable for the same message key', () {
     final first = ZenoraVoiceWaveformService.placeholder(
       seed: 'room-12:message-84:6500',
