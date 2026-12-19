@@ -269,7 +269,12 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
                     alignment: Alignment.center,
                     children: [
                       Positioned.fill(
-                        child: CustomPaint(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF8F56C8),
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                          child: CustomPaint(
                           painter: _VoiceTrimWavePainter(
                             waveform: widget.waveform,
                             startFraction: startFraction,
@@ -277,6 +282,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
                             playbackFraction: playbackFraction,
                             isPlaying: _previewPlayer.playing,
                           ),
+                        ),
                         ),
                       ),
                       Positioned(
@@ -380,7 +386,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
           const SizedBox(width: 7),
           _RoundTrimAction(
             key: const ValueKey('voice-trim-send'),
-            background: Palette.accent,
+            background: const Color(0xFF8F56C8),
             icon: Icons.send_rounded,
             tooltip: 'Send voice message',
             onTap: widget.isSending ? null : widget.onSend,
