@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
@@ -858,6 +859,10 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
     });
     try {
       final cachedRecent = await _readRecentCache();
+      if (!mounted) return;
+      // Recent is a local send history, not a subset of the Saved GIF library.
+      // Show it immediately and keep it even when an item was never saved.
+      setState(() => _recent = cachedRecent);
       final items = await _repository.loadSavedGifs();
       final savedById = <int, GifItem>{
         for (final item in items) item.uploadId: item,
@@ -865,16 +870,17 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
       final recent = <GifItem>[];
       for (final cached in cachedRecent) {
         final current = savedById[cached.uploadId];
-        if (current == null) continue;
-        recent.add(current.copyWith(
-          previewUrl: cached.previewUrl.isNotEmpty
-              ? cached.previewUrl
-              : current.previewUrl,
-          width: cached.width > 0 ? cached.width : current.width,
-          height: cached.height > 0 ? cached.height : current.height,
-          sizeBytes: cached.sizeBytes > 0 ? cached.sizeBytes : current.sizeBytes,
-          duration: cached.duration > 0 ? cached.duration : current.duration,
-        ));
+        recent.add(current == null
+            ? cached
+            : current.copyWith(
+                previewUrl: cached.previewUrl.isNotEmpty
+                    ? cached.previewUrl
+                    : current.previewUrl,
+                width: cached.width > 0 ? cached.width : current.width,
+                height: cached.height > 0 ? cached.height : current.height,
+                sizeBytes: cached.sizeBytes > 0 ? cached.sizeBytes : current.sizeBytes,
+                duration: cached.duration > 0 ? cached.duration : current.duration,
+              ));
       }
       if (!mounted) return;
       setState(() {
@@ -905,10 +911,6 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
       if (imported.uploadId <= 0) {
         throw const FormatException('GIF import did not return an upload ID');
       }
-      _recent.removeWhere((item) => item.uploadId == imported.uploadId);
-      _recent.insert(0, imported);
-      if (_recent.length > 20) _recent.removeRange(20, _recent.length);
-      unawaited(_persistRecentCache());
 
       final sent = await widget.onGifSelected(imported.uploadId);
       if (!mounted) return;
@@ -916,7 +918,13 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not send this GIF. Please try again.')),
         );
+        return;
       }
+
+      _recent.removeWhere((item) => item.uploadId == imported.uploadId);
+      _recent.insert(0, imported);
+      if (_recent.length > 20) _recent.removeRange(20, _recent.length);
+      unawaited(_persistRecentCache());
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -939,7 +947,6 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
       if (!mounted) return;
       setState(() {
         _saved.removeWhere((item) => item.uploadId == gif.uploadId);
-        _recent.removeWhere((item) => item.uploadId == gif.uploadId);
       });
       unawaited(_persistRecentCache());
     } catch (error) {
@@ -1016,13 +1023,11 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
   }) {
     final key = _busyKey(gif);
     final busy = _busyItems.contains(key);
-    final ratio = _aspectRatio(gif);
-    final height = width / ratio;
     final preview = gif.previewUrl.isNotEmpty ? gif.previewUrl : gif.url;
     final isOriginal = preview == gif.url;
     return SizedBox(
       width: width,
-      height: height,
+      height: width / _aspectRatio(gif),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(11),
         child: Material(
@@ -1040,7 +1045,7 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
                   downloadUrl: isOriginal ? gif.downloadUrl : null,
                   previewUrl: isOriginal ? null : preview,
                   uploadId: gif.uploadId,
-                  fit: BoxFit.contain,
+                  fit: BoxFit.cover,
                 ),
                 if (busy)
                   ColoredBox(
@@ -1061,95 +1066,58 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
     );
   }
 
-  Widget _buildGridSection(
-    List<GifItem> items, {
-    required bool isSaved,
-  }) {
-    return SliverList(
-      delegate: SliverChildBuilderDelegate(
-        (context, rowIndex) {
-          final start = rowIndex * 3;
-          final rowItems = items.skip(start).take(3).toList(growable: false);
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              const horizontalPadding = 8.0;
-              const spacing = 7.0;
-              final tileWidth =
-                  (constraints.maxWidth - (horizontalPadding * 2) - (spacing * 2)) / 3;
-              final rowHeight = rowItems
-                  .map((gif) => tileWidth / _aspectRatio(gif))
-                  .fold<double>(0, (current, value) => value > current ? value : current);
-              return Padding(
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                child: SizedBox(
-                  height: rowHeight,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (var index = 0; index < rowItems.length; index++) ...[
-                        if (index > 0) const SizedBox(width: spacing),
-                        _gifTile(
-                          rowItems[index],
-                          isSaved: isSaved,
-                          width: tileWidth,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              );
-            },
-          );
-        },
-        childCount: (items.length / 3).ceil(),
-      ),
-    );
-  }
-
   Widget _buildSections(
     List<GifItem> recentItems,
     List<GifItem> savedItems,
   ) {
+    final savedIds = _saved.map((item) => item.uploadId).toSet();
+    final entries = <_GifPickerEntry>[
+      if (recentItems.isNotEmpty) ...[
+        const _GifPickerEntry.header('Recent'),
+        for (final gif in recentItems)
+          _GifPickerEntry.gif(gif, isSaved: savedIds.contains(gif.uploadId)),
+      ],
+      if (savedItems.isNotEmpty) ...[
+        const _GifPickerEntry.header('Saved GIFs'),
+        for (final gif in savedItems)
+          _GifPickerEntry.gif(gif, isSaved: true),
+      ],
+    ];
+
     return RefreshIndicator(
       onRefresh: _loadSaved,
-      child: CustomScrollView(
+      child: MasonryGridView.count(
         controller: _gridScrollController,
         physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          if (recentItems.isNotEmpty) ...[
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-                child: Text(
-                  'Recent',
-                  style: TextStyle(
-                    color: Palette.accentText,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
+        crossAxisCount: 3,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 7,
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+        itemCount: entries.length,
+        isFullSpan: (index) => entries[index].isHeader,
+        itemBuilder: (context, index) {
+          final entry = entries[index];
+          if (entry.isHeader) {
+            return Padding(
+              padding: EdgeInsets.fromLTRB(4, index == 0 ? 12 : 5, 4, 1),
+              child: Text(
+                entry.title!,
+                style: TextStyle(
+                  color: Palette.accentText,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
+            );
+          }
+          return LayoutBuilder(
+            builder: (context, constraints) => _gifTile(
+              entry.gif!,
+              isSaved: entry.isSaved,
+              width: constraints.maxWidth,
             ),
-            _buildGridSection(recentItems, isSaved: true),
-          ],
-          if (savedItems.isNotEmpty) ...[
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(12, recentItems.isEmpty ? 12 : 5, 12, 8),
-                child: Text(
-                  'Saved GIFs',
-                  style: TextStyle(
-                    color: Palette.accentText,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-            _buildGridSection(savedItems, isSaved: true),
-          ],
-          const SliverToBoxAdapter(child: SizedBox(height: 8)),
-        ],
+          );
+        },
       ),
     );
   }
@@ -1226,4 +1194,18 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
       ),
     );
   }
+}
+
+class _GifPickerEntry {
+  const _GifPickerEntry.header(this.title)
+      : gif = null,
+        isSaved = false;
+
+  const _GifPickerEntry.gif(this.gif, {required this.isSaved}) : title = null;
+
+  final String? title;
+  final GifItem? gif;
+  final bool isSaved;
+
+  bool get isHeader => gif == null;
 }
