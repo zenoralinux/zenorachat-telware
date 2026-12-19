@@ -116,7 +116,7 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
 
   String _time(int ms) {
     final seconds = (ms / 1000).floor();
-    return '\${(seconds ~/ 60).toString().padLeft(2, '0')}:\${(seconds % 60).toString().padLeft(2, '0')}';
+    return '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
   }
 
   @override
@@ -146,7 +146,7 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
         children: [
           Row(children: [
             const Expanded(child: Text('Video message', style: TextStyle(color: Palette.primaryText, fontWeight: FontWeight.w600))),
-            Text('\${_time(widget.endMilliseconds - widget.startMilliseconds)} selected',
+            Text('${_time(widget.endMilliseconds - widget.startMilliseconds)} selected',
                 style: const TextStyle(color: Palette.accentText, fontSize: 11)),
           ]),
           const SizedBox(height: 10),
