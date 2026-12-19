@@ -89,4 +89,22 @@ void main() {
     expect(values.last, 1);
     await file.parent.delete(recursive: true);
   });
+  test('placeholder waveform stays stable for the same message key', () {
+    final first = ZenoraVoiceWaveformService.placeholder(
+      seed: 'room-12:message-84:6500',
+    );
+    final second = ZenoraVoiceWaveformService.placeholder(
+      seed: 'room-12:message-84:6500',
+    );
+    final anotherMessage = ZenoraVoiceWaveformService.placeholder(
+      seed: 'room-12:message-85:6500',
+    );
+
+    expect(first, hasLength(52));
+    expect(second, equals(first));
+    expect(anotherMessage, isNot(equals(first)));
+    expect(first.every((value) => value > 0 && value <= 1), isTrue);
+    expect(first.toSet().length, greaterThan(1));
+  });
+
 }
