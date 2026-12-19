@@ -63,6 +63,44 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "zenora_voice/waveform"
+        ).setMethodCallHandler { call, result ->
+            if (call.method != "extractWaveform") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+
+            val arguments = call.arguments as? Map<*, *>
+            val filePath = arguments?.get("filePath") as? String
+            val sampleCount =
+                (arguments?.get("sampleCount") as? Number)?.toInt() ?: 52
+
+            if (filePath.isNullOrBlank() || sampleCount < 1) {
+                result.error(
+                    "VOICE_WAVEFORM_ARGUMENTS_INVALID",
+                    "A local audio file and sample count are required.",
+                    null
+                )
+                return@setMethodCallHandler
+            }
+
+            trimExecutor.execute {
+                try {
+                    val waveform = VoiceWaveformExtractor.extract(filePath, sampleCount)
+                    runOnUiThread { result.success(waveform) }
+                } catch (error: Exception) {
+                    runOnUiThread {
+                        result.error(
+                            "VOICE_WAVEFORM_EXTRACTION_FAILED",
+                            error.message ?: "Unable to decode the voice waveform.",
+                            null
+                        )
+                    }
+                }
+            }
+        }
     }
 
     private fun trimAacFile(
