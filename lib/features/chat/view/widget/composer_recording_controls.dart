@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
+import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/slide_to_cancel_widget.dart';
 
@@ -56,7 +57,7 @@ class ComposerRecordingControls extends StatelessWidget {
                 child: Text(
                   'CANCEL',
                   style: TextStyle(
-                    color: Color(0xFF2D8CFF),
+                    color: Palette.accent,
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
                   ),
