@@ -1761,6 +1761,8 @@ class ChatRemoteRepository {
     int durationSeconds = 0,
     String? thumbnailPath,
     String? replyToMessageId,
+    CancelToken? cancelToken,
+    void Function(int sentBytes, int totalBytes)? onUploadProgress,
   }) async {
     try {
       final roomId = int.tryParse(chatId);
@@ -1776,6 +1778,8 @@ class ChatRemoteRepository {
         durationSeconds: durationSeconds,
         replyToId: replyToId,
         thumbnailPath: thumbnailPath,
+        cancelToken: cancelToken,
+        onUploadProgress: onUploadProgress,
       );
       final message = _asMap(payload['message']);
       if (message.isEmpty) {
@@ -1783,26 +1787,17 @@ class ChatRemoteRepository {
       }
       return (appError: null, message: message);
     } on ZenoraApiException catch (error) {
-      return (
-        appError: AppError(error.message, code: error.statusCode ?? 500),
-        message: null,
-      );
+      return (appError: AppError(error.message, code: error.statusCode ?? 500), message: null);
     } on DioException catch (error) {
       debugPrint('Zenora video note send failed: ' + error.message.toString());
       return (
-        appError: AppError(
-          'Failed to send the video note.',
-          code: error.response?.statusCode ?? 500,
-        ),
+        appError: AppError('Failed to send the video note.', code: error.response?.statusCode ?? 500),
         message: null,
       );
     } catch (error, stackTrace) {
       debugPrint('Zenora video note send failed: ' + error.toString());
       debugPrint(stackTrace.toString());
-      return (
-        appError: AppError('Failed to send the video note.', code: 500),
-        message: null,
-      );
+      return (appError: AppError('Failed to send the video note.', code: 500), message: null);
     }
   }
 
