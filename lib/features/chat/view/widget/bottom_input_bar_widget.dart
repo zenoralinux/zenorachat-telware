@@ -1004,8 +1004,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                     },
                   ),
                 ],
-                if (!isVideoNoteCaptureActive &&
-                    !widget.audioRecorderService.isRecordingCompleted) ...[
+                if (!widget.audioRecorderService.isRecordingCompleted) ...[
                   VideoNoteModeToggle(
                     isVideoNoteMode: _isVideoNoteMode,
                     isStarting: _isStartingVideoNote,
