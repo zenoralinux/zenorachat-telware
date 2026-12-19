@@ -92,6 +92,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   bool _isVideoNoteLocked = false;
   bool _isStartingVideoNote = false;
   bool _videoNoteFingerReleased = false;
+  bool _videoNoteCancelledWhileStarting = false;
   Timer? _videoNoteTimer;
   int _videoNoteElapsedSeconds = 0;
   int _voiceTrimStartMilliseconds = 0;
@@ -129,6 +130,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       return;
     }
     _videoNoteFingerReleased = false;
+    _videoNoteCancelledWhileStarting = false;
     setState(() {
       _isStartingVideoNote = true;
       _isVideoNoteLocked = false;
@@ -140,6 +142,17 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         return;
       }
       _videoNoteTimer?.cancel();
+      if (_videoNoteCancelledWhileStarting) {
+        _videoNoteCancelledWhileStarting = false;
+        await _videoNoteRecorder.cancelRecording();
+        if (mounted) setState(() {
+          _isStartingVideoNote = false;
+          _isVideoNoteLocked = false;
+          _activeCaptureMode = null;
+        });
+        await _videoNoteRecorder.dispose();
+        return;
+      }
       setState(() {
         _isStartingVideoNote = false;
         _videoNoteElapsedSeconds = 0;
@@ -304,6 +317,12 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   }
 
   Future<void> _cancelVideoNoteRecording() async {
+    if (_isStartingVideoNote) {
+      _videoNoteCancelledWhileStarting = true;
+      _videoNoteFingerReleased = true;
+      if (mounted) setState(() { _activeCaptureMode = null; });
+      return;
+    }
     _videoNoteTimer?.cancel();
     _videoNoteTimer = null;
     await _videoNoteRecorder.cancelRecording();
@@ -688,7 +707,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   }
 
   void _onLongPressUp() async {
-    if (widget.notAllowedToSend) return;
+    if (widget.notAllowedToSend || _activeCaptureMode == null) return;
 
     if (_activeCaptureMode == _ComposerCaptureMode.videoNote) {
       if (_isStartingVideoNote) {
@@ -715,6 +734,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       return;
     }
 
+    _activeCaptureMode = null;
     final duration = widget.audioRecorderService.recordedDuration.inMilliseconds;
     if (duration < VoiceTrimService.minimumTrimMilliseconds) {
       widget.audioRecorderService.deleteRecording();
@@ -845,7 +865,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     if (widget.notAllowedToSend) return;
 
     if (_activeCaptureMode == _ComposerCaptureMode.videoNote) {
-      if (_videoNoteRecorder.isRecording &&
+      if ((_videoNoteRecorder.isRecording || _isStartingVideoNote) &&
           details.localPosition.dx.abs() > _cancelThreshold) {
         unawaited(_cancelVideoNoteRecording());
         return;
