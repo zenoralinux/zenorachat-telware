@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 
 import 'package:dio/dio.dart';
@@ -16,6 +17,12 @@ class VideoNotePlayerWidget extends StatefulWidget {
   final String? thumbnailUrl;
   final int? duration;
   final String? caption;
+  final bool isUploading;
+  final double uploadProgress;
+  final bool uploadFailed;
+  final String? uploadError;
+  final VoidCallback? onCancelUpload;
+  final VoidCallback? onRetryUpload;
   final void Function(String?) onDownloadTap;
 
   const VideoNotePlayerWidget({
@@ -26,6 +33,12 @@ class VideoNotePlayerWidget extends StatefulWidget {
     this.thumbnailUrl,
     this.duration,
     this.caption,
+    this.isUploading = false,
+    this.uploadProgress = 0,
+    this.uploadFailed = false,
+    this.uploadError,
+    this.onCancelUpload,
+    this.onRetryUpload,
     required this.onDownloadTap,
   });
 
@@ -48,6 +61,8 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
   int _initializationGeneration = 0;
   bool _handledEnd = false;
   Offset? _lastDoubleTapPosition;
+  bool _isExpanded = false;
+  double _renderedDiameter = _diameter;
 
   @override
   void initState() {
@@ -125,6 +140,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
       });
 
       if (autoPlay) {
+        VideoNotePlaybackCoordinator.play(controller);
         await controller.play();
       }
       return true;
@@ -133,7 +149,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
       if (!mounted || generation != _initializationGeneration) return false;
       setState(() {
         _isInitializing = false;
-        _errorMessage = 'ویدیو قابل پخش نیست';
+        _errorMessage = 'Video cannot be played';
       });
       return false;
     }
@@ -145,7 +161,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
 
     final value = controller.value;
     if (value.hasError) {
-      setState(() => _errorMessage = 'خطا در پخش ویدیو');
+      setState(() => _errorMessage = 'Video playback failed');
       return;
     }
 
@@ -173,7 +189,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
     final url = (widget.downloadUrl ?? '').trim();
     if (url.isEmpty) {
       if (mounted) {
-        setState(() => _errorMessage = 'مسیر دانلود ویدیو موجود نیست');
+        setState(() => _errorMessage = 'Video download link is unavailable');
       }
       return;
     }
@@ -221,13 +237,13 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
       if (!token.isCancelled && mounted) {
         setState(() {
           _errorMessage = error.response?.statusCode == 404
-              ? 'فایل ویدیو پیدا نشد'
-              : 'دانلود ناموفق بود؛ دوباره تلاش کنید';
+              ? 'Video file not found'
+              : 'Download failed. Tap to retry.';
         });
       }
     } catch (_) {
       if (!token.isCancelled && mounted) {
-        setState(() => _errorMessage = 'دانلود ناموفق بود؛ دوباره تلاش کنید');
+        setState(() => _errorMessage = 'Download failed. Tap to retry.');
       }
     } finally {
       if (mounted && identical(_downloadCancelToken, token)) {
@@ -246,6 +262,14 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
   }
 
   Future<void> _handleSurfaceTap() async {
+    if (widget.isUploading) {
+      widget.onCancelUpload?.call();
+      return;
+    }
+    if (widget.uploadFailed) {
+      widget.onRetryUpload?.call();
+      return;
+    }
     if (_isDownloading) {
       _cancelDownload();
       return;
@@ -276,6 +300,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
         await controller.seekTo(Duration.zero);
       }
       _handledEnd = false;
+      VideoNotePlaybackCoordinator.play(controller);
       await controller.play();
     }
   }
@@ -294,7 +319,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
       return;
     }
 
-    final direction = position.dx < _diameter / 2 ? -1 : 1;
+    final direction = position.dx < _renderedDiameter / 2 ? -1 : 1;
     final target = controller.value.position + _seekStep * direction;
     final duration = controller.value.duration;
     final clamped = target < Duration.zero
@@ -303,6 +328,25 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
             ? duration
             : target;
     await controller.seekTo(clamped);
+  }
+
+
+  Future<void> _handleScrubUpdate(DragUpdateDetails details) async {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized ||
+        _isDownloading || widget.isUploading || widget.uploadFailed) return;
+    final center = Offset(_renderedDiameter / 2, _renderedDiameter / 2);
+    final vector = details.localPosition - center;
+    var angle = math.atan2(vector.dy, vector.dx) + math.pi / 2;
+    if (angle < 0) angle += math.pi * 2;
+    final fraction = (angle / (math.pi * 2)).clamp(0.0, 1.0).toDouble();
+    final targetMs = (controller.value.duration.inMilliseconds * fraction).round();
+    await controller.seekTo(Duration(milliseconds: targetMs));
+  }
+
+  void _toggleExpanded() {
+    if (!mounted) return;
+    setState(() => _isExpanded = !_isExpanded);
   }
 
   String _formatDuration(Duration duration) {
@@ -345,6 +389,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
     _initializationGeneration++;
     _downloadCancelToken?.cancel('Video Note widget disposed.');
     _controller?.removeListener(_handlePlayerChanged);
+    VideoNotePlaybackCoordinator.release(_controller);
     _controller?.dispose();
     super.dispose();
   }
@@ -356,6 +401,10 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
     final isPlaying = isReady && controller.value.isPlaying;
     final isBuffering = isReady && controller.value.isBuffering;
     final durationText = _formatDuration(_visibleDuration);
+    final diameter = _isExpanded
+        ? (MediaQuery.sizeOf(context).width * .84).clamp(240.0, 360.0).toDouble()
+        : _diameter;
+    _renderedDiameter = diameter;
 
     final IconData centerIcon = _errorMessage != null
         ? Icons.refresh_rounded
@@ -369,11 +418,14 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
       children: [
         GestureDetector(
           onTap: _handleSurfaceTap,
+          onPanUpdate: _handleScrubUpdate,
           onDoubleTapDown: _handleDoubleTapDown,
           onDoubleTap: _handleDoubleTap,
-          child: SizedBox(
-            width: _diameter,
-            height: _diameter,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            width: diameter,
+            height: diameter,
             child: ClipOval(
               child: Stack(
                 fit: StackFit.expand,
@@ -395,9 +447,17 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
                     )
                   else
                     const _VideoNoteBackdrop(),
-                  if (_isDownloading || _isInitializing || isBuffering)
+                  if (_isDownloading || _isInitializing || isBuffering || widget.isUploading)
                     Container(color: Colors.black.withOpacity(0.24)),
-                  if (_isDownloading)
+                  if (widget.isUploading)
+                    _CenterActionIcon(
+                      icon: Icons.close_rounded,
+                      showDownloadProgress: true,
+                      progress: widget.uploadProgress,
+                    )
+                  else if (widget.uploadFailed)
+                    const _CenterActionIcon(icon: Icons.refresh_rounded)
+                  else if (_isDownloading)
                     _CenterActionIcon(
                       icon: Icons.close_rounded,
                       showDownloadProgress: true,
@@ -429,12 +489,31 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
                         ),
                       ),
                     ),
-                  if (isReady && !_isDownloading)
+                  if (isReady && !_isDownloading && !widget.isUploading)
                     Positioned.fill(
                       child: IgnorePointer(
                         child: CustomPaint(
                           painter: _VideoNoteRingPainter(
                             progress: _playbackProgress,
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (isReady && !_isDownloading && !widget.isUploading)
+                    Positioned(
+                      top: 7,
+                      right: 7,
+                      child: Material(
+                        color: Colors.black.withOpacity(.48),
+                        shape: const CircleBorder(),
+                        child: IconButton(
+                          tooltip: _isExpanded ? 'Shrink video message' : 'Expand video message',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _toggleExpanded,
+                          icon: Icon(
+                            _isExpanded ? Icons.close_fullscreen_rounded : Icons.open_in_full_rounded,
+                            color: Colors.white,
+                            size: 18,
                           ),
                         ),
                       ),
@@ -476,7 +555,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
         if ((widget.caption ?? '').trim().isNotEmpty) ...[
           const SizedBox(height: 7),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _diameter),
+            constraints: BoxConstraints(maxWidth: diameter),
             child: Text(
               widget.caption!,
               style: const TextStyle(fontSize: 13, color: Colors.white),
@@ -485,6 +564,24 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
         ],
       ],
     );
+  }
+}
+
+
+/// One active Video Note player at a time, matching Telegram's chat playback.
+class VideoNotePlaybackCoordinator {
+  static VideoPlayerController? _active;
+
+  static void play(VideoPlayerController controller) {
+    final previous = _active;
+    if (previous != null && !identical(previous, controller)) {
+      previous.pause();
+    }
+    _active = controller;
+  }
+
+  static void release(VideoPlayerController? controller) {
+    if (identical(_active, controller)) _active = null;
   }
 }
 
@@ -596,13 +693,13 @@ class _VideoNoteRingPainter extends CustomPainter {
       ..strokeWidth = 3.2;
 
     canvas.drawCircle(center, radius, track);
-    canvas.drawArc(
-      bounds,
-      -1.57079632679,
-      6.28318530718 * progress.clamp(0.0, 1.0).toDouble(),
-      false,
-      foreground,
-    );
+    final normalized = progress.clamp(0.0, 1.0).toDouble();
+    final sweep = 6.28318530718 * normalized;
+    canvas.drawArc(bounds, -1.57079632679, sweep, false, foreground);
+    final angle = -math.pi / 2 + sweep;
+    final knob = Offset(center.dx + math.cos(angle) * radius, center.dy + math.sin(angle) * radius);
+    canvas.drawCircle(knob, 4.2, Paint()..color = const Color(0xFF9BE2FF));
+    canvas.drawCircle(knob, 2.0, Paint()..color = Colors.white);
   }
 
   @override
