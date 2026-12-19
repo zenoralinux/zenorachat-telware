@@ -77,6 +77,8 @@ class ChattingController {
   final Map<String, int> _pinMutationEventCursors = <String, int>{};
   final Set<String> _pinMutationSyncInProgress = <String>{};
   final Set<String> _videoNoteSendInProgress = <String>{};
+  final Map<String, CancelToken> _videoNoteUploadCancelTokens = <String, CancelToken>{};
+  final Map<String, int> _videoNoteUploadLastProgress = <String, int>{};
   final Set<String> _videoSendInProgress = <String>{};
   final Set<String> _voiceSendInProgress = <String>{};
   final Map<String, CancelToken> _voiceUploadCancelTokens = <String, CancelToken>{};
@@ -328,7 +330,7 @@ class ChattingController {
             (message.content as VideoContent).isVideoNote) {
           final videoNote = message.content as VideoContent;
           final localPath = (videoNote.filePath ?? '').trim();
-          if (localPath.isNotEmpty) {
+          if (localPath.isNotEmpty && !videoNote.uploadFailed && !videoNote.isUploading) {
             await sendVideoNote(
               chatId: chatId,
               filePath: localPath,
@@ -2339,8 +2341,7 @@ class ChattingController {
     );
 
     if (USE_MOCK_DATA) {
-      final localChat =
-          _ref.read(chatsViewModelProvider.notifier).getChatById(normalizedChatId);
+      final localChat = _ref.read(chatsViewModelProvider.notifier).getChatById(normalizedChatId);
       if (localChat == null) return false;
       await sendMsg(
         content: content,
@@ -2357,38 +2358,49 @@ class ChattingController {
 
     final userId = _ref.read(userProvider)?.id;
     if (userId == null) return false;
-    final chat =
-        _ref.read(chatsViewModelProvider.notifier).getChatById(normalizedChatId);
+    final notifier = _ref.read(chatsViewModelProvider.notifier);
+    final chat = notifier.getChatById(normalizedChatId);
     if (chat == null) return false;
 
     late final String operationLocalId;
     if (localMessageId == null || localMessageId.trim().isEmpty) {
-      final identifier = _ref.read(chatsViewModelProvider.notifier).addSentMessage(
-            content: content,
-            chatId: normalizedChatId,
-            msgType: MessageType.normal,
-            msgContentType: MessageContentType.video,
-            parentMessageId: replyToMessageId,
-            isForward: false,
-          );
+      final identifier = notifier.addSentMessage(
+        content: content,
+        chatId: normalizedChatId,
+        msgType: MessageType.normal,
+        msgContentType: MessageContentType.video,
+        parentMessageId: replyToMessageId,
+        isForward: false,
+      );
       operationLocalId = identifier.msgLocalId;
     } else {
-      final pendingExists = chat.messages.any(
-        (candidate) =>
-            candidate.localId == localMessageId &&
-            candidate.id == null &&
-            candidate.content is VideoContent &&
-            (candidate.content as VideoContent).isVideoNote,
-      );
-      if (!pendingExists) return false;
+      final pending = chat.messages.where((candidate) =>
+          candidate.localId == localMessageId &&
+          candidate.id == null &&
+          candidate.content is VideoContent &&
+          (candidate.content as VideoContent).isVideoNote).firstOrNull;
+      if (pending == null) return false;
+      final pendingContent = pending.content as VideoContent;
+      if (pendingContent.uploadFailed || pendingContent.isUploading) return false;
       operationLocalId = localMessageId;
     }
 
     final operationKey = '$normalizedChatId:$operationLocalId';
     if (!_videoNoteSendInProgress.add(operationKey)) return false;
+    final cancelToken = CancelToken();
+    _videoNoteUploadCancelTokens[operationKey] = cancelToken;
+    _videoNoteUploadLastProgress.remove(operationKey);
 
     try {
       await _persistCurrentZenoraChats();
+      notifier.updateVideoNoteUploadState(
+        chatId: normalizedChatId,
+        localMessageId: operationLocalId,
+        progress: 0,
+        isUploading: true,
+        uploadFailed: false,
+        clearUploadError: true,
+      );
 
       final result = await _remoteRepository.sendVideoNote(
         chatId: normalizedChatId,
@@ -2398,21 +2410,49 @@ class ChattingController {
         durationSeconds: durationSeconds,
         thumbnailPath: thumbnailPath,
         replyToMessageId: replyToMessageId,
+        cancelToken: cancelToken,
+        onUploadProgress: (sentBytes, totalBytes) {
+          if (cancelToken.isCancelled || totalBytes <= 0) return;
+          final percent = ((sentBytes / totalBytes) * 100).floor().clamp(0, 100);
+          if (_videoNoteUploadLastProgress[operationKey] == percent) return;
+          _videoNoteUploadLastProgress[operationKey] = percent;
+          notifier.updateVideoNoteUploadState(
+            chatId: normalizedChatId,
+            localMessageId: operationLocalId,
+            progress: percent / 100,
+            isUploading: true,
+            uploadFailed: false,
+            clearUploadError: true,
+          );
+        },
       );
+
       final message = result.message;
       final serverMessageId =
           (message?['message_id'] ?? message?['id'] ?? '').toString();
-      if (result.appError != null ||
-          serverMessageId.isEmpty ||
-          serverMessageId == '0') {
-        // Keep the local file and stable operation ID. The room refresh retry
-        // loop will upload it again and let the server resolve an idempotent ACK.
-        debugPrint('Zenora video note remains pending: ' +
-            (result.appError?.toString() ?? 'missing server message id'));
+      if (result.appError != null || serverMessageId.isEmpty || serverMessageId == '0') {
+        final wasCancelled = cancelToken.isCancelled;
+        notifier.updateVideoNoteUploadState(
+          chatId: normalizedChatId,
+          localMessageId: operationLocalId,
+          progress: 0,
+          isUploading: false,
+          uploadFailed: !wasCancelled,
+          uploadError: wasCancelled ? null : result.appError.toString(),
+          clearUploadError: wasCancelled,
+        );
         await _persistCurrentZenoraChats();
         return false;
       }
 
+      notifier.updateVideoNoteUploadState(
+        chatId: normalizedChatId,
+        localMessageId: operationLocalId,
+        progress: 1,
+        isUploading: false,
+        uploadFailed: false,
+        clearUploadError: true,
+      );
       await updateMessageId(
         msgId: serverMessageId,
         msgLocalId: operationLocalId,
@@ -2422,7 +2462,57 @@ class ChattingController {
       return true;
     } finally {
       _videoNoteSendInProgress.remove(operationKey);
+      _videoNoteUploadCancelTokens.remove(operationKey);
+      _videoNoteUploadLastProgress.remove(operationKey);
     }
+  }
+
+  void cancelVideoNoteUpload({
+    required String chatId,
+    required String localMessageId,
+  }) {
+    final token = _videoNoteUploadCancelTokens['$chatId:$localMessageId'];
+    if (token != null && !token.isCancelled) {
+      token.cancel('Video Note upload cancelled by user.');
+    }
+  }
+
+  void retryVideoNoteUpload({
+    required String chatId,
+    required String localMessageId,
+  }) {
+    final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+    if (chat == null) return;
+    MessageModel? pending;
+    for (final message in chat.messages) {
+      if (message.localId == localMessageId && message.id == null &&
+          message.content is VideoContent &&
+          (message.content as VideoContent).isVideoNote) {
+        pending = message;
+        break;
+      }
+    }
+    if (pending == null) return;
+    final video = pending.content as VideoContent;
+    final path = (video.filePath ?? '').trim();
+    if (path.isEmpty) return;
+    _ref.read(chatsViewModelProvider.notifier).updateVideoNoteUploadState(
+      chatId: chatId,
+      localMessageId: localMessageId,
+      progress: 0,
+      isUploading: false,
+      uploadFailed: false,
+      clearUploadError: true,
+    );
+    unawaited(sendVideoNote(
+      chatId: chatId,
+      filePath: path,
+      fileName: video.fileName,
+      caption: video.caption ?? '',
+      durationSeconds: video.duration ?? 0,
+      replyToMessageId: pending.parentMessage,
+      localMessageId: localMessageId,
+    ));
   }
 
   void cancelVoiceMessageUpload({
