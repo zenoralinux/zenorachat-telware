@@ -139,7 +139,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
     final explicit = _text(item['mediaKind'] ?? item['media_kind']).toLowerCase();
     final mime = _text(item['mime'] ?? item['mime_type']).toLowerCase();
     final name = _text(item['fileName'] ?? item['original_name']).toLowerCase();
-    return explicit == 'video' || _isGif(item) || mime.startsWith('video/') ||
+    return explicit == 'video' || mime.startsWith('video/') ||
         RegExp(r'\\.(mp4|m4v|webm|mov|ogv|mkv)(?:[?#].*)?$').hasMatch(name);
   }
 
@@ -197,7 +197,11 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
 
   @override
   void dispose() {
-    ZenoraMediaTransferManager.instance.cancel(_cacheKey(_current));
+    // A GIF bubble may be awaiting the same keyed transfer. Let that shared
+    // download finish when the viewer closes so the inline tile can use it.
+    if (!_isGif(_current)) {
+      ZenoraMediaTransferManager.instance.cancel(_cacheKey(_current));
+    }
     _disposeVideoController();
     _pageController.dispose();
     super.dispose();
@@ -320,7 +324,9 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
   void _toggleChrome() => setState(() => _controlsVisible = !_controlsVisible);
 
   void _close() {
-    ZenoraMediaTransferManager.instance.cancel(_cacheKey(_current));
+    if (!_isGif(_current)) {
+      ZenoraMediaTransferManager.instance.cancel(_cacheKey(_current));
+    }
     Navigator.of(context).maybePop();
   }
 
