@@ -873,7 +873,7 @@ jobs:
           grep -Fq 'VideoNoteCameraPreview(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'VideoNoteTrimBar(' lib/features/chat/view/widget/video_note_trim_editor.dart
           grep -Fq 'onTap: onToggleMode' lib/features/chat/view/widget/video_note_mode_toggle.dart
-          grep -Fq 'release to review' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'SlideToCancelWidget(dragPosition: dragPosition)' lib/features/chat/view/widget/composer_recording_controls.dart
           grep -Fq 'updateVideoNoteUploadState' lib/features/chat/view_model/chatting_controller.dart
           grep -Fq 'cancelVideoNoteUpload' lib/features/chat/view_model/chatting_controller.dart
           grep -Fq 'retryVideoNoteUpload' lib/features/chat/view_model/chatting_controller.dart
