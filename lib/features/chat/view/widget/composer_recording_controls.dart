@@ -69,7 +69,7 @@ class ComposerRecordingControls extends StatelessWidget {
             tooltip: isPaused ? 'Resume recording' : 'Pause recording',
             icon: Icon(
               isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-              color: const Color(0xFF2D8CFF),
+              color: Palette.accent,
             ),
             onPressed: onPauseToggle,
           ),
