@@ -18,6 +18,7 @@ import 'package:telware_cross_platform/features/chat/services/zenora_voice_wavef
 import 'package:telware_cross_platform/features/chat/services/video_note_recording_service.dart';
 import 'package:telware_cross_platform/features/chat/services/video_note_trim_service.dart';
 import 'package:telware_cross_platform/features/chat/services/attachment_video_editor_service.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/attachment_photo_editor.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_trim_editor.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/composer_recording_controls.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_camera_preview.dart';
@@ -626,13 +627,15 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     const int maxSizeInBytes = MAX_FILE_SIZE;
     final Directory appDir = await getTemporaryDirectory();
     final selected = <Map<String, dynamic>>[];
-    var failedVideoExport = false;
+    var failedMediaExport = false;
 
     for (final asset in result.assets.take(maxFiles)) {
       final editedPath = result.editedFilePaths[asset.id];
       final videoDraft = result.videoEditDrafts[asset.id];
+      final photoDraft = result.photoEditDrafts[asset.id];
       String? copiedPath;
       File? generatedVideoExport;
+      File? generatedPhotoExport;
       try {
         File? sourceFile;
         if (editedPath != null) {
@@ -647,6 +650,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         if (asset.type == AssetType.video && videoDraft != null) {
           if (!videoDraft.isValid) {
             showToastMessage('The selected video trim range is invalid');
+            failedMediaExport = true;
             continue;
           }
           if (videoDraft.requiresExport) {
@@ -657,6 +661,21 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
             );
             sourceFile = generatedVideoExport;
           }
+        }
+
+        if (asset.type == AssetType.image &&
+            photoDraft != null &&
+            photoDraft.hasEdits) {
+          if (!photoDraft.isValid) {
+            showToastMessage('The selected photo crop is invalid');
+            failedMediaExport = true;
+            continue;
+          }
+          generatedPhotoExport = await AttachmentPhotoEditorService.export(
+            inputPath: sourceFile.path,
+            draft: photoDraft,
+          );
+          sourceFile = generatedPhotoExport;
         }
 
         final size = await sourceFile.length();
@@ -671,7 +690,9 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         }
 
         final rawName = (asset.title ?? '').trim();
-        final fileName = editedPath != null || generatedVideoExport != null
+        final fileName = editedPath != null ||
+                generatedVideoExport != null ||
+                generatedPhotoExport != null
             ? sourceFile.path.split('/').last
             : rawName.isNotEmpty
                 ? rawName
@@ -716,9 +737,13 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         copiedPath = null;
       } catch (error) {
         debugPrint('Could not prepare selected gallery item: $error');
-        if (videoDraft != null) {
-          failedVideoExport = true;
-          showToastMessage('Could not export a selected video');
+        if (videoDraft != null || (photoDraft != null && photoDraft.hasEdits)) {
+          failedMediaExport = true;
+          showToastMessage(
+            videoDraft != null
+                ? 'Could not export a selected video'
+                : 'Could not export a selected photo',
+          );
         }
       } finally {
         if (copiedPath != null) {
@@ -736,6 +761,15 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
             debugPrint('Could not clean exported gallery video: $error');
           }
         }
+        if (generatedPhotoExport != null) {
+          try {
+            if (await generatedPhotoExport.exists()) {
+              await generatedPhotoExport.delete();
+            }
+          } catch (error) {
+            debugPrint('Could not clean exported gallery photo: $error');
+          }
+        }
         if (editedPath != null) {
           try {
             final editedFile = File(editedPath);
@@ -748,7 +782,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     }
 
 
-    if (failedVideoExport) {
+    if (failedMediaExport) {
       for (final item in selected) {
         final path = item['path'] as String?;
         if (path == null) continue;
@@ -757,7 +791,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           if (await file.exists()) await file.delete();
         } catch (_) {}
       }
-      showToastMessage('The media group was not sent because video export failed');
+      showToastMessage('The media group was not sent because a media export failed');
       return;
     }
 
