@@ -93,6 +93,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
   @override
   void initState() {
     super.initState();
+    _playback.revisionNotifier.addListener(_handlePlayerChanged);
     final sharedController = _playback.controllerFor(_resolvedMessageKey);
     if (sharedController != null &&
         ((widget.filePath ?? '').trim().isEmpty ||
@@ -440,6 +441,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
   void dispose() {
     _initializationGeneration++;
     _downloadCancelToken?.cancel('Video Note widget disposed.');
+    _playback.revisionNotifier.removeListener(_handlePlayerChanged);
     _controller?.removeListener(_handlePlayerChanged);
     _playback.release(_controller, _resolvedMessageKey);
     super.dispose();
@@ -451,6 +453,9 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
     final isReady = controller != null && controller.value.isInitialized;
     final isPlaying = isReady && controller.value.isPlaying;
     final isBuffering = isReady && controller.value.isBuffering;
+    final activeSession = _playback.sessionNotifier.value;
+    final isDetachedToPip = activeSession?.messageKey == _resolvedMessageKey &&
+        !activeSession!.inlineVisible;
     final durationText = _formatDuration(_visibleDuration);
     final diameter = isPlaying
         ? (MediaQuery.sizeOf(context).width * .72).clamp(240.0, 320.0).toDouble()
@@ -492,7 +497,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (isReady)
+                  if (isReady && !isDetachedToPip)
                     FittedBox(
                       fit: BoxFit.cover,
                       child: SizedBox(
