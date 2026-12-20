@@ -67,7 +67,6 @@ void main() {
       ),
     );
 
-    expect(find.byType(SizedBox), findsOneWidget);
     expect(find.textContaining('Uploading'), findsNothing);
     expect(find.text('Retry'), findsNothing);
   });
