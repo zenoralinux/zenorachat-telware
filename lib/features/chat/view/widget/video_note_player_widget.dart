@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:video_player/video_player.dart';
 import 'package:visibility_detector/visibility_detector.dart';
+import 'package:telware_cross_platform/core/routes/zenora_route_observer.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_video_note_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
@@ -56,7 +57,8 @@ class VideoNotePlayerWidget extends StatefulWidget {
   State<VideoNotePlayerWidget> createState() => _VideoNotePlayerWidgetState();
 }
 
-class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
+class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
+    with RouteAware {
   static const double _diameter = 192;
   static const Duration _seekStep = Duration(seconds: 5);
 
@@ -73,6 +75,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
   Offset? _lastDoubleTapPosition;
   double _renderedDiameter = _diameter;
   bool _isBorrowedController = false;
+  ModalRoute<dynamic>? _observedRoute;
 
   final ZenoraVideoNotePlaybackService _playback =
       ZenoraVideoNotePlaybackService.instance;
@@ -107,6 +110,35 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
     } else {
       unawaited(_initializeLocalFile(widget.filePath));
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route == _observedRoute) return;
+    if (_observedRoute != null) {
+      zenoraRouteObserver.unsubscribe(this);
+    }
+    _observedRoute = route;
+    if (route != null) {
+      zenoraRouteObserver.subscribe(this, route);
+    }
+    if (route != null && !route.isCurrent) {
+      _playback.setRouteCurrent(_resolvedMessageKey, false);
+    } else {
+      _playback.setRouteCurrent(_resolvedMessageKey, true);
+    }
+  }
+
+  @override
+  void didPushNext() {
+    _playback.setRouteCurrent(_resolvedMessageKey, false);
+  }
+
+  @override
+  void didPopNext() {
+    _playback.setRouteCurrent(_resolvedMessageKey, true);
   }
 
   @override
@@ -463,6 +495,8 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
   @override
   void dispose() {
     _initializationGeneration++;
+    zenoraRouteObserver.unsubscribe(this);
+    _observedRoute = null;
     _downloadCancelToken?.cancel('Video Note widget disposed.');
     _playback.revisionNotifier.removeListener(_handlePlayerChanged);
     _controller?.removeListener(_handlePlayerChanged);
@@ -478,7 +512,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
     final isBuffering = isReady && controller.value.isBuffering;
     final activeSession = _playback.sessionNotifier.value;
     final isDetachedToPip = activeSession?.messageKey == _resolvedMessageKey &&
-        !activeSession!.inlineVisible;
+        (!activeSession!.inlineVisible || !activeSession.routeCurrent);
     final durationText = _formatDuration(_visibleDuration);
     final diameter = isPlaying
         ? (MediaQuery.sizeOf(context).width * .72).clamp(240.0, 320.0).toDouble()
