@@ -257,6 +257,12 @@ class ImageContent extends MessageContent {
   @HiveField(11)
   final List<Map<String, dynamic>>? mediaItems;
 
+  // Live upload state is intentionally not persisted by Hive.
+  final double uploadProgress;
+  final bool isUploading;
+  final bool uploadFailed;
+  final String? uploadError;
+
   ImageContent({
     super.mediaUrl,
     super.filePath,
@@ -270,6 +276,10 @@ class ImageContent extends MessageContent {
     this.imageWidth,
     this.imageHeight,
     this.mediaItems,
+    this.uploadProgress = 0,
+    this.isUploading = false,
+    this.uploadFailed = false,
+    this.uploadError,
   });
 
   @override
@@ -286,6 +296,10 @@ class ImageContent extends MessageContent {
         'imageWidth': imageWidth,
         'imageHeight': imageHeight,
         'mediaItems': mediaItems,
+        'uploadProgress': uploadProgress,
+        'isUploading': isUploading,
+        'uploadFailed': uploadFailed,
+        'uploadError': uploadError,
       };
 
   @override
@@ -303,6 +317,11 @@ class ImageContent extends MessageContent {
     int? imageWidth,
     int? imageHeight,
     List<Map<String, dynamic>>? mediaItems,
+    double? uploadProgress,
+    bool? isUploading,
+    bool? uploadFailed,
+    String? uploadError,
+    bool clearUploadError = false,
   }) {
     return ImageContent(
       mediaUrl: imageUrl ?? super.mediaUrl,
@@ -317,6 +336,10 @@ class ImageContent extends MessageContent {
       imageWidth: imageWidth ?? this.imageWidth,
       imageHeight: imageHeight ?? this.imageHeight,
       mediaItems: mediaItems ?? this.mediaItems,
+      uploadProgress: uploadProgress ?? this.uploadProgress,
+      isUploading: isUploading ?? this.isUploading,
+      uploadFailed: uploadFailed ?? this.uploadFailed,
+      uploadError: clearUploadError ? null : (uploadError ?? this.uploadError),
     );
   }
 
