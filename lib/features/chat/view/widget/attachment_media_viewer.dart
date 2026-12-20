@@ -899,25 +899,32 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
     final asset = _asset;
     if (_photoEditMode) {
       final source = _fileFor(asset);
-      return FutureBuilder<File?>(
-        future: source,
-        builder: (context, snapshot) {
-          final file = snapshot.data;
-          if (file == null) {
-            return const Material(
-              color: Color(0xFF101216),
-              child: Center(
-                child: CircularProgressIndicator(color: Palette.accent),
-              ),
-            );
-          }
-          return AttachmentPhotoEditor(
-            filePath: file.path,
-            initialDraft: _photoEditDrafts[asset.id] ?? AttachmentPhotoEditDraft.empty,
-            onCancel: () => _finishPhotoEditor(null),
-            onDone: _finishPhotoEditor,
-          );
+      return WillPopScope(
+        onWillPop: () async {
+          _finishPhotoEditor(null);
+          return false;
         },
+        child: FutureBuilder<File?>(
+          future: source,
+          builder: (context, snapshot) {
+            final file = snapshot.data;
+            if (file == null) {
+              return const Material(
+                color: Color(0xFF101216),
+                child: Center(
+                  child: CircularProgressIndicator(color: Palette.accent),
+                ),
+              );
+            }
+            return AttachmentPhotoEditor(
+              filePath: file.path,
+              initialDraft:
+                  _photoEditDrafts[asset.id] ?? AttachmentPhotoEditDraft.empty,
+              onCancel: () => _finishPhotoEditor(null),
+              onDone: _finishPhotoEditor,
+            );
+          },
+        ),
       );
     }
     final order = widget.selectionOrder(asset);
