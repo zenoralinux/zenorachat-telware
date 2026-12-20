@@ -120,7 +120,7 @@ class _ZenoraVideoNotePipOverlayState
                     builder: (context, revision, _) {
                       final controller = service.controller;
                       if (activeKind != ZenoraActiveMediaKind.videoNote ||
-                          session.inlineVisible ||
+                          (session.inlineVisible && session.routeCurrent) ||
                           controller == null ||
                           !controller.value.isInitialized) {
                         return const SizedBox.shrink();
