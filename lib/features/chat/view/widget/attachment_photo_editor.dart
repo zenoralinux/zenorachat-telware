@@ -162,7 +162,13 @@ class AttachmentPhotoEditorService {
       throw StateError('The selected photo is missing or empty.');
     }
     final bytes = await file.readAsBytes();
-    return ui.decodeImageFromList(bytes);
+    final codec = await ui.instantiateImageCodec(bytes);
+    try {
+      final frame = await codec.getNextFrame();
+      return frame.image;
+    } finally {
+      codec.dispose();
+    }
   }
 
   static Size outputSize(ui.Image image, AttachmentPhotoEditDraft draft) {
