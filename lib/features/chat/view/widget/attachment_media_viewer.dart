@@ -771,10 +771,9 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
               ),
               const SizedBox(width: 6),
               Text(
-                _timeLabel(position.clamp(
-                  _trimStartMilliseconds,
-                  _trimEndMilliseconds,
-                )),
+                _timeLabel(position
+                  .clamp(_trimStartMilliseconds, _trimEndMilliseconds)
+                  .toInt()),
                 style: const TextStyle(
                   color: Colors.white70,
                   fontSize: 12,
@@ -1065,7 +1064,7 @@ class AttachmentVideoFilmstrip extends StatelessWidget {
                   if (playheadMilliseconds >= startMilliseconds &&
                       playheadMilliseconds <= endMilliseconds)
                     Positioned(
-                      left: (playheadX - 1).clamp(0.0, width - 2),
+                      left: (playheadX - 1).clamp(0.0, width - 2).toDouble(),
                       top: 2,
                       bottom: 2,
                       child: IgnorePointer(
@@ -1083,7 +1082,8 @@ class AttachmentVideoFilmstrip extends StatelessWidget {
                     ),
                   Positioned(
                     left: (startX - handleWidth / 2)
-                        .clamp(0.0, width - handleWidth),
+                        .clamp(0.0, width - handleWidth)
+                        .toDouble(),
                     top: 0,
                     bottom: 0,
                     width: handleWidth,
