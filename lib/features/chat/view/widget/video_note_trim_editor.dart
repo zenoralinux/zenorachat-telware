@@ -417,8 +417,12 @@ class _VideoNoteTrimBarState extends State<VideoNoteTrimBar> {
   }) {
     if (widget.isSending) return;
     final usableWidth = math.max(1.0, trackWidth - handleWidth).toDouble();
-    final startLeft = (_start / _duration * usableWidth).clamp(0.0, usableWidth);
-    final endLeft = (_end / _duration * usableWidth).clamp(0.0, usableWidth);
+    final startLeft = (_start / _duration * usableWidth)
+        .clamp(0.0, usableWidth)
+        .toDouble();
+    final endLeft = (_end / _duration * usableWidth)
+        .clamp(0.0, usableWidth)
+        .toDouble();
     final pointerX = details.localPosition.dx;
     final startDistance = (pointerX - startLeft - handleWidth / 2).abs();
     final endDistance = (pointerX - endLeft - handleWidth / 2).abs();
