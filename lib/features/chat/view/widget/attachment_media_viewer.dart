@@ -959,6 +959,7 @@ enum _FilmstripHandle { start, end }
 class _AttachmentVideoFilmstripState
     extends State<AttachmentVideoFilmstrip> {
   _FilmstripHandle? _activeHandle;
+  double _dragGrabOffset = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -987,15 +988,20 @@ class _AttachmentVideoFilmstripState
               final touchX = details.localPosition.dx;
               final leftDistance = (touchX - startX).abs();
               final rightDistance = (touchX - endX).abs();
+              final selectedHandle = leftDistance <= rightDistance
+                  ? _FilmstripHandle.start
+                  : _FilmstripHandle.end;
               setState(() {
-                _activeHandle = leftDistance <= rightDistance
-                    ? _FilmstripHandle.start
-                    : _FilmstripHandle.end;
+                _activeHandle = selectedHandle;
+                final handleCenter =
+                    selectedHandle == _FilmstripHandle.start ? startX : endX;
+                _dragGrabOffset = touchX - handleCenter;
               });
             },
             onHorizontalDragUpdate: (details) {
               final handle = _activeHandle;
-              final ratio = details.localPosition.dx / math.max(1.0, width);
+              final handleCenter = details.localPosition.dx - _dragGrabOffset;
+              final ratio = handleCenter / math.max(1.0, width);
               final nextMilliseconds =
                   (ratio.clamp(0.0, 1.0) * duration).round();
               if (handle == _FilmstripHandle.start) {
