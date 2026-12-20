@@ -10,6 +10,8 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_playback_service.dart';
+import 'zenora_media_playback_focus.dart';
+import 'zenora_video_note_playback_service.dart';
 
 /// API booleans can arrive as JSON booleans or scalar 1/0 values on older
 /// PHP deployments. Keep the queue parser tolerant without treating arbitrary
@@ -246,12 +248,20 @@ class ZenoraMusicPlaybackService {
     if (_player.playing) await _player.pause();
   }
 
+  /// Pauses music when a Video Note takes playback focus.
+  Future<void> pauseForVideoNote() async {
+    if (_player.playing) await _player.pause();
+  }
+
   Future<void> togglePlayback() async {
     if (currentTrackNotifier.value == null) return;
     if (_player.playing) {
       await _player.pause();
       return;
     }
+    await ZenoraVoicePlaybackService.instance.pauseForMusic();
+    await ZenoraVideoNotePlaybackService.instance.pauseForAudio();
+    ZenoraMediaPlaybackFocus.activate(ZenoraActiveMediaKind.music);
     if (_player.processingState == ProcessingState.completed) {
       await _player.seek(Duration.zero);
     }
@@ -273,6 +283,8 @@ class ZenoraMusicPlaybackService {
     }
 
     await ZenoraVoicePlaybackService.instance.pauseForMusic();
+    await ZenoraVideoNotePlaybackService.instance.pauseForAudio();
+    ZenoraMediaPlaybackFocus.activate(ZenoraActiveMediaKind.music);
     await _player.stop();
     await _player.setFilePath(filePath);
     _loadedPath = filePath;
@@ -582,6 +594,7 @@ class ZenoraMusicPlaybackService {
     _activeRoomId = '';
     currentTrackNotifier.value = null;
     queueNotifier.value = <ZenoraMusicTrack>[];
+    ZenoraMediaPlaybackFocus.clear(ZenoraActiveMediaKind.music);
   }
 
   void _handleProcessingState(ProcessingState state) {
