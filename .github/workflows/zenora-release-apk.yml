@@ -35,6 +35,7 @@ on:
       - fix/zenora-video-note-floating-composer-parity-20261220
       - fix/zenora-voice-video-shared-recording-composer-20261220
       - fix/zenora-full-recording-composer-parity-20261220
+      - fix/zenora-unified-voice-video-recording-ui-20261220
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -874,6 +875,10 @@ jobs:
           grep -Fq '_activeCaptureMode' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'VideoNoteModeToggle(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'ComposerRecordingControls(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'ComposerRecordingOverlayController' lib/features/chat/view/widget/composer_recording_overlay_controller.dart
+          grep -Fq 'overlayController: _recordingOverlayController' lib/features/chat/view/screens/chat_screen.dart
+          grep -Fq 'AnimatedBuilder(' lib/features/chat/view/widget/magic_recording_button.dart
+          grep -Fq '_isPreparingVideoNoteCamera' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'VideoNoteCameraPreview(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'class VideoNoteFloatingPreviewLayout' lib/features/chat/view/widget/video_note_camera_preview.dart
           grep -Fq 'VideoNoteFloatingPreviewLayout(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
@@ -904,6 +909,7 @@ jobs:
           flutter test test/features/chat/widgets/video_note_trim_editor_test.dart
           flutter test test/features/chat/widgets/composer_recording_controls_test.dart
           flutter test test/features/chat/widgets/zenora_recording_composer_test.dart
+          flutter test test/features/chat/widgets/recording_overlay_parity_test.dart
           flutter test test/features/chat/services/video_note_trim_service_test.dart
           echo "Video Note capture/draft/trim, upload status and circular playback verified."
 
@@ -998,7 +1004,8 @@ jobs:
           - Real PCM waveform samples are decoded locally and cached beside the media file. Quiet leading samples render as short muted bars without shifting playback time or waveform alignment.
           - Voice Trim replaces the normal composer row while active, hiding Attach and the emoji picker; its waveform and send action use the active Zenora theme palette.
           - Video Notes use an explicit capture-mode snapshot, a circular live recording preview, a persistent local draft, Media3 MP4 trimming, real extracted filmstrip frames and a sender-selected poster.
-          - Video Note recording now shares the exact composer recording row with Voice Messages: the same timer, slide-to-cancel, lock, pause, cancel and finish controls sit below a circular live camera viewfinder.
+          - Video Note now reuses the full Voice recording presentation, including its floating lock/send control, recording animations, timer, slide-to-cancel, lock, pause, cancel and finish actions; the circular camera preview and switch-camera control are the only mode-specific additions.
+          - Selecting Video Note prewarms the camera and displays the live circular preview before capture, so camera initialization does not consume the user's long-press recording gesture.
           - The Video Note viewfinder is a fully transparent, independent circular live preview with no card or backdrop; the front/rear camera control sits separately beside the circle.
           - Switching cameras during recording closes the current capture segment, resumes on the selected lens and joins all video/audio segments with AndroidX Media3 into one MP4 before Trim.
           - Video Note trimming now uses the compact Voice Trim capsule layout with a real video filmstrip, draggable start/end handles, inline preview duration and matching discard/send actions.
