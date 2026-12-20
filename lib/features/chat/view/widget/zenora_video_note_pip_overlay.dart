@@ -13,7 +13,12 @@ import 'package:telware_cross_platform/features/chat/services/zenora_video_note_
 /// App-level floating Video Note surface. It borrows the active controller;
 /// it never creates another player or decoder.
 class ZenoraVideoNotePipOverlay extends StatefulWidget {
-  const ZenoraVideoNotePipOverlay({super.key});
+  const ZenoraVideoNotePipOverlay({
+    super.key,
+    required this.router,
+  });
+
+  final GoRouter router;
 
   @override
   State<ZenoraVideoNotePipOverlay> createState() =>
@@ -91,7 +96,7 @@ class _ZenoraVideoNotePipOverlayState
     ZenoraVideoNoteSession session,
   ) async {
     if (session.roomId.trim().isEmpty) return;
-    await context.push(
+    await widget.router.push(
       Routes.chatScreen,
       extra: <String, Object>{
         'chat_id': session.roomId,
