@@ -203,6 +203,7 @@ class DocumentContent extends MessageContent {
   final String? mime;
   final int? sizeBytes;
   final int? uploadId;
+  final String? caption;
 
   // Transfer state stays in memory; no existing Hive field IDs are changed.
   final double uploadProgress;
@@ -218,6 +219,7 @@ class DocumentContent extends MessageContent {
     this.mime,
     this.sizeBytes,
     this.uploadId,
+    this.caption,
     this.uploadProgress = 0,
     this.isUploading = false,
     this.uploadFailed = false,
@@ -233,6 +235,7 @@ class DocumentContent extends MessageContent {
         'mime': mime,
         'sizeBytes': sizeBytes,
         'uploadId': uploadId,
+        'caption': caption,
         'uploadProgress': uploadProgress,
         'isUploading': isUploading,
         'uploadFailed': uploadFailed,
@@ -248,6 +251,7 @@ class DocumentContent extends MessageContent {
     String? mime,
     int? sizeBytes,
     int? uploadId,
+    String? caption,
     double? uploadProgress,
     bool? isUploading,
     bool? uploadFailed,
@@ -262,6 +266,7 @@ class DocumentContent extends MessageContent {
       mime: mime ?? this.mime,
       sizeBytes: sizeBytes ?? this.sizeBytes,
       uploadId: uploadId ?? this.uploadId,
+      caption: caption ?? this.caption,
       uploadProgress: uploadProgress ?? this.uploadProgress,
       isUploading: isUploading ?? this.isUploading,
       uploadFailed: uploadFailed ?? this.uploadFailed,
