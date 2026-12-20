@@ -10,21 +10,28 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('rebuilt photo editor exposes contextual Telegram-style tools', (tester) async {
-    final directory = await Directory.systemTemp.createTemp('zenora-photo-editor-');
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    canvas.drawRect(
-      const Rect.fromLTWH(0, 0, 48, 48),
-      Paint()..color = Colors.blue,
-    );
-    final picture = recorder.endRecording();
-    final image = await picture.toImage(48, 48);
-    picture.dispose();
-    final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    expect(data, isNotNull);
-    final file = File('${directory.path}/source.png');
-    await file.writeAsBytes(data!.buffer.asUint8List(), flush: true);
+    late Directory directory;
+    late File file;
+
+    // Filesystem and engine image work must run outside the widget test's
+    // FakeAsync zone; otherwise codec/file futures can remain pending.
+    await tester.runAsync(() async {
+      directory = await Directory.systemTemp.createTemp('zenora-photo-editor-');
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      canvas.drawRect(
+        const Rect.fromLTWH(0, 0, 48, 48),
+        Paint()..color = Colors.blue,
+      );
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(48, 48);
+      picture.dispose();
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      if (data == null) throw StateError('Could not generate test source photo.');
+      file = File('${directory.path}/source.png');
+      await file.writeAsBytes(data.buffer.asUint8List(), flush: true);
+    });
 
     AttachmentPhotoEditDraft? savedDraft;
     await tester.pumpWidget(
@@ -39,9 +46,8 @@ void main() {
         ),
       ),
     );
-    // File IO and image decoding run outside FakeAsync. Wait for that bounded
-    // work explicitly instead of pumpAndSettle while the loading indicator
-    // may still be animating.
+
+    // Wait a bounded interval for the editor's asynchronous source decode.
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(seconds: 1)),
     );
@@ -76,6 +82,6 @@ void main() {
     expect(savedDraft!.isValid, isTrue);
 
     await tester.pumpWidget(const SizedBox.shrink());
-    await directory.delete(recursive: true);
+    await tester.runAsync(() => directory.delete(recursive: true));
   });
 }
