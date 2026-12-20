@@ -670,7 +670,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         }
 
         final rawName = (asset.title ?? '').trim();
-        final fileName = editedPath != null
+        final fileName = editedPath != null || generatedVideoExport != null
             ? sourceFile.path.split('/').last
             : rawName.isNotEmpty
                 ? rawName
