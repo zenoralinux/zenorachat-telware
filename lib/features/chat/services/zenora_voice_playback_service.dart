@@ -1,14 +1,33 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'zenora_media_playback_focus.dart';
+import 'zenora_media_playback_queue_service.dart';
 import 'zenora_video_note_playback_service.dart';
 
 /// App-wide native voice playback owner. A single AudioPlayer prevents
 /// overlapping voice messages and survives message-list widget recycling.
 class ZenoraVoicePlaybackService {
-  ZenoraVoicePlaybackService._();
+  ZenoraVoicePlaybackService._() {
+    _player.processingStateStream.listen((state) {
+      if (state == ProcessingState.completed && !_advancingQueue) {
+        _advancingQueue = true;
+        unawaited(
+          ZenoraMediaPlaybackQueueService.instance
+              .playNextAfterCompletion()
+              .whenComplete(() => _advancingQueue = false),
+        );
+      }
+    });
+    ZenoraMediaPlaybackQueueService.instance.registerHandler(
+      ZenoraMediaQueueKind.voice,
+      _playQueuedVoice,
+    );
+  }
 
   static final ZenoraVoicePlaybackService instance =
       ZenoraVoicePlaybackService._();
@@ -16,6 +35,7 @@ class ZenoraVoicePlaybackService {
   final AudioPlayer _player = AudioPlayer();
   final ValueNotifier<String?> activeMessageKey = ValueNotifier<String?>(null);
   String? _loadedPath;
+  bool _advancingQueue = false;
 
   /// Called before a voice starts so voice and music never overlap.
   Future<void> Function()? beforeVoicePlayback;
@@ -92,6 +112,7 @@ class ZenoraVoicePlaybackService {
     await _player.stop();
     _loadedPath = null;
     activeMessageKey.value = null;
+    ZenoraMediaPlaybackQueueService.instance.clearActive();
     ZenoraMediaPlaybackFocus.clear(ZenoraActiveMediaKind.voice);
   }
 
@@ -125,6 +146,42 @@ class ZenoraVoicePlaybackService {
     await _player.setFilePath(filePath);
     _loadedPath = filePath;
     activeMessageKey.value = messageKey;
+    ZenoraMediaPlaybackQueueService.instance.setActiveByMessageKey(
+      messageKey,
+      ZenoraMediaQueueKind.voice,
+      filePath: filePath,
+    );
+  }
+
+  Future<void> _playQueuedVoice(ZenoraMediaQueueItem item) async {
+    var path = item.filePath.trim();
+    if (path.isEmpty || !await File(path).exists()) {
+      final url = item.downloadUrl.trim();
+      if (url.isEmpty) {
+        throw StateError('The next voice message has no download URL.');
+      }
+      final cacheKey = 'voice-${item.roomId}-${item.messageId}';
+      path = await ZenoraApiClient.instance.cachedProtectedMediaPath(
+            url: url,
+            cacheKey: cacheKey,
+            fileName: item.fileName,
+          ) ??
+          await ZenoraApiClient.instance.downloadProtectedMedia(
+            url: url,
+            fileName: item.fileName,
+            cacheKey: cacheKey,
+            cancelToken: CancelToken(),
+          );
+    }
+    final file = File(path);
+    if (!await file.exists() || await file.length() <= 0) {
+      throw StateError('The next voice message is not available locally.');
+    }
+
+    await beforeVoicePlayback?.call();
+    await _loadSource(messageKey: item.messageKey, filePath: path);
+    ZenoraMediaPlaybackFocus.activate(ZenoraActiveMediaKind.voice);
+    _startPlayback();
   }
 
   void _startPlayback() {
