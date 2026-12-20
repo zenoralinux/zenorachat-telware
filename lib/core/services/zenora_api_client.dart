@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -981,6 +982,15 @@ class ZenoraApiClient {
     );
   }
 
+  /// Cancels a persisted chunk session when recovering an interrupted transfer.
+  /// The server only deletes the assembled upload when it is still unreferenced.
+  Future<void> cancelChunkUploadSession(String token) async {
+    final normalizedToken = token.trim();
+    if (normalizedToken.isEmpty) return;
+    final csrf = await getCsrfToken();
+    await _closeZenoraChunkSession(normalizedToken, csrf, 'cancel');
+  }
+
   /// Uploads one media file using the same authenticated chunk protocol as the web client.
   /// The returned upload row is still unlinked until message_send.php or the album staging API
   /// attaches it to a message.
@@ -991,6 +1001,8 @@ class ZenoraApiClient {
     required String csrf,
     CancelToken? cancelToken,
     void Function(int sentBytes, int totalBytes)? onProgress,
+    Future<void> Function(String token)? onSessionCreated,
+    void Function()? onFinalizing,
     String mediaKind = '',
   }) async {
     final fileSize = await file.length();
@@ -1026,6 +1038,7 @@ class ZenoraApiClient {
         );
       }
       uploadSessionCreated = true;
+      await onSessionCreated?.call(token);
       final chunkSize = int.tryParse((init['chunk_size'] ?? '').toString()) ?? 0;
       final chunkCount = int.tryParse((init['chunk_count'] ?? '').toString()) ?? 0;
       if (chunkSize <= 0 || chunkCount <= 0 || chunkCount > 4096) {
@@ -1071,6 +1084,7 @@ class ZenoraApiClient {
         onProgress?.call(uploadedBytes, fileSize);
       }
 
+      onFinalizing?.call();
       final finishResponse = await dio.post(
         'upload_chunk.php',
         data: FormData.fromMap(<String, dynamic>{'op': 'finish', 'token': token}),
@@ -1127,6 +1141,8 @@ class ZenoraApiClient {
     int channelThreadChannelMessageId = 0,
     CancelToken? cancelToken,
     void Function(int sentBytes, int totalBytes)? onUploadProgress,
+    Future<void> Function(String token)? onUploadSessionCreated,
+    void Function()? onUploadFinalizing,
   }) async {
     if ((channelThreadChannelRoomId > 0) != (channelThreadChannelMessageId > 0)) {
       throw const ZenoraApiException('Incomplete channel discussion context.', 422);
@@ -1160,6 +1176,8 @@ class ZenoraApiClient {
       csrf: csrf,
       cancelToken: cancelToken,
       onProgress: onUploadProgress,
+      onSessionCreated: onUploadSessionCreated,
+      onFinalizing: onUploadFinalizing,
       mediaKind: 'photo',
     );
 
@@ -1221,6 +1239,8 @@ class ZenoraApiClient {
     int channelThreadChannelMessageId = 0,
     CancelToken? cancelToken,
     void Function(int sentBytes, int totalBytes)? onUploadProgress,
+    Future<void> Function(String token)? onUploadSessionCreated,
+    void Function()? onUploadFinalizing,
   }) async {
     if ((channelThreadChannelRoomId > 0) != (channelThreadChannelMessageId > 0)) {
       throw const ZenoraApiException('Incomplete channel discussion context.', 422);
@@ -1251,6 +1271,8 @@ class ZenoraApiClient {
       csrf: csrf,
       cancelToken: cancelToken,
       onProgress: onUploadProgress,
+      onSessionCreated: onUploadSessionCreated,
+      onFinalizing: onUploadFinalizing,
       mediaKind: 'video',
     );
     try {
