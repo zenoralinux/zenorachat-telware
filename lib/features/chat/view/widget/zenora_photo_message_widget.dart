@@ -8,6 +8,7 @@ import 'package:telware_cross_platform/features/chat/utils/zenora_media_kind.dar
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_upload_status_bar.dart';
 
 class ZenoraPhotoMessageWidget extends StatelessWidget {
   final ImageContent content;
@@ -19,6 +20,8 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
   final void Function(String?) onDownloadTap;
   final ZenoraPhotoDownloaded? onMediaItemDownloaded;
   final VoidCallback? onForward;
+  final VoidCallback? onCancelUpload;
+  final VoidCallback? onRetryUpload;
 
   const ZenoraPhotoMessageWidget({
     super.key,
@@ -31,6 +34,8 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
     required this.onDownloadTap,
     this.onMediaItemDownloaded,
     this.onForward,
+    this.onCancelUpload,
+    this.onRetryUpload,
   });
 
   List<Map<String, dynamic>> _items() {
@@ -125,6 +130,14 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
                 ),
               ),
             ),
+          ),
+          ZenoraMediaUploadStatusBar(
+            isUploading: content.isUploading,
+            progress: content.uploadProgress,
+            uploadFailed: content.uploadFailed,
+            uploadError: content.uploadError,
+            onCancel: onCancelUpload,
+            onRetry: onRetryUpload,
           ),
           if ((content.caption ?? '').trim().isNotEmpty)
             Padding(
