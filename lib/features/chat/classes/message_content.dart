@@ -199,13 +199,44 @@ class AudioContent extends MessageContent {
 // For Document Messages (PDFs, Docs)
 @HiveType(typeId: 17)
 class DocumentContent extends MessageContent {
-  DocumentContent({super.fileName, super.mediaUrl, super.filePath});
+  final String? downloadUrl;
+  final String? mime;
+  final int? sizeBytes;
+  final int? uploadId;
+
+  // Transfer state stays in memory; no existing Hive field IDs are changed.
+  final double uploadProgress;
+  final bool isUploading;
+  final bool uploadFailed;
+  final String? uploadError;
+
+  DocumentContent({
+    super.fileName,
+    super.mediaUrl,
+    super.filePath,
+    this.downloadUrl,
+    this.mime,
+    this.sizeBytes,
+    this.uploadId,
+    this.uploadProgress = 0,
+    this.isUploading = false,
+    this.uploadFailed = false,
+    this.uploadError,
+  });
 
   @override
   Map<String, dynamic> toJson() => {
         'fileName': super.fileName,
         'fileUrl': super.mediaUrl,
         'filePath': super.filePath,
+        'downloadUrl': downloadUrl,
+        'mime': mime,
+        'sizeBytes': sizeBytes,
+        'uploadId': uploadId,
+        'uploadProgress': uploadProgress,
+        'isUploading': isUploading,
+        'uploadFailed': uploadFailed,
+        'uploadError': uploadError,
       };
 
   @override
@@ -213,11 +244,28 @@ class DocumentContent extends MessageContent {
     String? fileName,
     String? fileUrl,
     String? filePath,
+    String? downloadUrl,
+    String? mime,
+    int? sizeBytes,
+    int? uploadId,
+    double? uploadProgress,
+    bool? isUploading,
+    bool? uploadFailed,
+    String? uploadError,
+    bool clearUploadError = false,
   }) {
     return DocumentContent(
       fileName: fileName ?? super.fileName,
       mediaUrl: fileUrl ?? super.mediaUrl,
       filePath: filePath ?? super.filePath,
+      downloadUrl: downloadUrl ?? this.downloadUrl,
+      mime: mime ?? this.mime,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+      uploadId: uploadId ?? this.uploadId,
+      uploadProgress: uploadProgress ?? this.uploadProgress,
+      isUploading: isUploading ?? this.isUploading,
+      uploadFailed: uploadFailed ?? this.uploadFailed,
+      uploadError: clearUploadError ? null : (uploadError ?? this.uploadError),
     );
   }
 
@@ -257,6 +305,12 @@ class ImageContent extends MessageContent {
   @HiveField(11)
   final List<Map<String, dynamic>>? mediaItems;
 
+  // Upload state is ephemeral and does not alter the Hive adapter contract.
+  final double uploadProgress;
+  final bool isUploading;
+  final bool uploadFailed;
+  final String? uploadError;
+
   ImageContent({
     super.mediaUrl,
     super.filePath,
@@ -270,6 +324,10 @@ class ImageContent extends MessageContent {
     this.imageWidth,
     this.imageHeight,
     this.mediaItems,
+    this.uploadProgress = 0,
+    this.isUploading = false,
+    this.uploadFailed = false,
+    this.uploadError,
   });
 
   @override
@@ -286,6 +344,10 @@ class ImageContent extends MessageContent {
         'imageWidth': imageWidth,
         'imageHeight': imageHeight,
         'mediaItems': mediaItems,
+        'uploadProgress': uploadProgress,
+        'isUploading': isUploading,
+        'uploadFailed': uploadFailed,
+        'uploadError': uploadError,
       };
 
   @override
@@ -303,6 +365,11 @@ class ImageContent extends MessageContent {
     int? imageWidth,
     int? imageHeight,
     List<Map<String, dynamic>>? mediaItems,
+    double? uploadProgress,
+    bool? isUploading,
+    bool? uploadFailed,
+    String? uploadError,
+    bool clearUploadError = false,
   }) {
     return ImageContent(
       mediaUrl: imageUrl ?? super.mediaUrl,
@@ -317,6 +384,10 @@ class ImageContent extends MessageContent {
       imageWidth: imageWidth ?? this.imageWidth,
       imageHeight: imageHeight ?? this.imageHeight,
       mediaItems: mediaItems ?? this.mediaItems,
+      uploadProgress: uploadProgress ?? this.uploadProgress,
+      isUploading: isUploading ?? this.isUploading,
+      uploadFailed: uploadFailed ?? this.uploadFailed,
+      uploadError: clearUploadError ? null : (uploadError ?? this.uploadError),
     );
   }
 
