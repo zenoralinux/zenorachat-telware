@@ -254,6 +254,9 @@ jobs:
           test/features/chat/reactions/reaction_context_menu_layout_test.dart
           test/features/groups/zenora_reaction_settings_sheet_test.dart
           lib/core/services/zenora_api_client.dart
+          lib/core/services/zenora_upload_manager.dart
+          lib/main.dart
+          test/core/services/zenora_upload_manager_test.dart
           lib/core/theme/zenora_avatar_accent.dart
           test/core/theme/zenora_avatar_accent_test.dart
           test/features/chat/bulk_actions/chat_selection_english_test.dart
