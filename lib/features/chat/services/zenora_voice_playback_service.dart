@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
+import 'zenora_media_playback_focus.dart';
+import 'zenora_video_note_playback_service.dart';
 
 /// App-wide native voice playback owner. A single AudioPlayer prevents
 /// overlapping voice messages and survives message-list widget recycling.
@@ -22,6 +24,7 @@ class ZenoraVoicePlaybackService {
   Stream<Duration> get positionStream => _player.positionStream;
   Stream<Duration?> get durationStream => _player.durationStream;
   Stream<PlayerState> get playerStateStream => _player.playerStateStream;
+  String? get activeFilePath => _loadedPath;
 
   bool isActive(String messageKey) => activeMessageKey.value == messageKey;
 
@@ -31,6 +34,8 @@ class ZenoraVoicePlaybackService {
   }) async {
     if (!(isActive(messageKey) && _player.playing)) {
       await beforeVoicePlayback?.call();
+      await ZenoraVideoNotePlaybackService.instance.pauseForAudio();
+      ZenoraMediaPlaybackFocus.activate(ZenoraActiveMediaKind.voice);
     }
     if (isActive(messageKey) && _loadedPath == filePath) {
       if (_player.playing) {
@@ -51,6 +56,43 @@ class ZenoraVoicePlaybackService {
   /// Pauses voice playback when a music track starts.
   Future<void> pauseForMusic() async {
     if (_player.playing) await _player.pause();
+  }
+
+  /// Pauses the voice player when a Video Note takes playback focus.
+  Future<void> pauseForVideoNote() async {
+    if (_player.playing) await _player.pause();
+  }
+
+  /// Toggles the currently selected voice without needing its bubble to remain mounted.
+  Future<void> toggleActivePlayback() async {
+    final key = activeMessageKey.value;
+    final path = _loadedPath;
+    if (key == null || path == null) return;
+    if (_player.playing) {
+      await _player.pause();
+      return;
+    }
+    await beforeVoicePlayback?.call();
+    await ZenoraVideoNotePlaybackService.instance.pauseForAudio();
+    ZenoraMediaPlaybackFocus.activate(ZenoraActiveMediaKind.voice);
+    if (_player.processingState == ProcessingState.completed) {
+      await _player.seek(Duration.zero);
+    }
+    _startPlayback();
+  }
+
+  Future<void> seekActive(Duration position) async {
+    final key = activeMessageKey.value;
+    final path = _loadedPath;
+    if (key == null || path == null) return;
+    await seekTo(messageKey: key, filePath: path, position: position);
+  }
+
+  Future<void> stopPlayback() async {
+    await _player.stop();
+    _loadedPath = null;
+    activeMessageKey.value = null;
+    ZenoraMediaPlaybackFocus.clear(ZenoraActiveMediaKind.voice);
   }
 
   /// Seeking can initialize a paused source, but never starts playback.
@@ -78,6 +120,7 @@ class ZenoraVoicePlaybackService {
     required String messageKey,
     required String filePath,
   }) async {
+    await ZenoraVideoNotePlaybackService.instance.pauseForAudio();
     await _player.stop();
     await _player.setFilePath(filePath);
     _loadedPath = filePath;
