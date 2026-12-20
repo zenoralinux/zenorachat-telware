@@ -254,7 +254,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
             '${MessageKeys.messagePrefix}${item.localId.isNotEmpty ? item.localId : (item.id ?? index.toString())}',
           ),
           messageModel: tileMessage,
-          chatId: widget.chatId ?? '',
+          chatId: roomId,
           isSentByMe: isOutgoingMessage,
           showInfo: widget.type != ChatType.private,
           nameColor: senderNameColor,
