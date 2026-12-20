@@ -352,7 +352,14 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: () {
+                        final wasSelected =
+                            widget.selectionOrder(asset) != null;
                         widget.onToggleSelection(asset);
+                        if (wasSelected) {
+                          _editedPaths.remove(asset.id);
+                          _editedDurations.remove(asset.id);
+                          _fileCache.remove(asset.id);
+                        }
                         setState(() {});
                       },
                       style: OutlinedButton.styleFrom(
@@ -615,7 +622,7 @@ class _VideoAttachmentTrimSheetState extends State<VideoAttachmentTrimSheet> {
                 values: _range,
                 min: 0,
                 max: _durationMilliseconds.toDouble(),
-                divisions: (_durationMilliseconds ~/ 500).clamp(2, 1200),
+                divisions: (_durationMilliseconds ~/ 500).clamp(2, 1200).toInt(),
                 activeColor: Palette.accent,
                 inactiveColor: Palette.scrollBar,
                 onChanged: _isSaving
