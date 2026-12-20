@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feat/zenora-visible-media-upload-progress-phase3-20261220
+      - feat/zenora-media-upload-auto-recovery-phase4-20261220
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217
       - fix/zenora-comments-english-avatar-bubble-layout-20261217
@@ -948,6 +949,18 @@ jobs:
           flutter test test/core/services/zenora_upload_manager_test.dart
           echo "Ordinary photo/video upload progress, cancel and retry UI verified."
 
+      - name: Verify restart-safe automatic media upload recovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'claimAutomaticRecovery' lib/core/services/zenora_upload_manager.dart
+          grep -Fq '_resumeInterruptedMediaUpload' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq "record.error == 'APP_RESTARTED'" lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq '_sendPendingZenoraPhotoMessage' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq '_sendPendingZenoraVideoMessage' lib/features/chat/view_model/chatting_controller.dart
+          flutter test test/core/services/zenora_upload_manager_test.dart
+          echo "Restart-interrupted photo/video uploads recover once using the existing idempotent message identity."
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
@@ -1055,6 +1068,7 @@ jobs:
           - Voice messages and Video Notes in each conversation share one chronological playback queue. Completion advances to the next eligible media item, including across voice/video types, while music retains its existing dedicated track queue.
           - The client remains compatible with existing deployed API revisions; the companion API branch adds voice-permission validation at chunk initialization and idempotent voice-send acknowledgements.
           - Ordinary photo and video messages now display live byte-based upload progress inside the bubble, with Cancel during transfer and Retry after failure; the existing voice and Video Note flows remain separate.
+          - Photo and ordinary video uploads interrupted by an app restart now resume automatically once when their pending message is restored; failed and user-cancelled uploads remain manual-retry only.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
           NOTES
