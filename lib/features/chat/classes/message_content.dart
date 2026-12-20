@@ -236,7 +236,7 @@ class DocumentContent extends MessageContent {
   @override
   Map<String, dynamic> toJson() => {
         'fileName': super.fileName,
-        'fileUrl': super.mediaUrl,
+        'fileUrl': downloadUrl ?? super.mediaUrl,
         'filePath': super.filePath,
         'downloadUrl': downloadUrl,
         'mime': mime,
@@ -288,7 +288,7 @@ class DocumentContent extends MessageContent {
 
   @override
   String? getMediaURL() {
-    return mediaUrl;
+    return downloadUrl ?? mediaUrl;
   }
 }
 
