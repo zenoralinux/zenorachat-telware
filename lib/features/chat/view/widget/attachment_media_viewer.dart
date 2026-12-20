@@ -533,7 +533,10 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
     });
   }
 
-  Widget _buildSelectedMediaStrip({bool allowOpen = true}) {
+  Widget _buildSelectedMediaStrip({
+    bool allowOpen = true,
+    bool allowRemove = true,
+  }) {
     final selected = widget.selectedAssets();
     if (selected.isEmpty) return const SizedBox.shrink();
 
@@ -634,24 +637,25 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
                               ),
                             ),
                           ),
-                          Positioned(
-                            right: -4,
-                            top: -4,
-                            child: Material(
-                              color: const Color(0xFF343943),
-                              shape: const CircleBorder(),
-                              child: InkWell(
-                                customBorder: const CircleBorder(),
-                                onTap: () => _toggleSelectionFromViewer(selectedAsset),
-                                child: const SizedBox(
-                                  width: 19,
-                                  height: 19,
-                                  child: Icon(Icons.close_rounded,
-                                      color: Colors.white, size: 13),
+                          if (allowRemove)
+                            Positioned(
+                              right: -4,
+                              top: -4,
+                              child: Material(
+                                color: const Color(0xFF343943),
+                                shape: const CircleBorder(),
+                                child: InkWell(
+                                  customBorder: const CircleBorder(),
+                                  onTap: () => _toggleSelectionFromViewer(selectedAsset),
+                                  child: const SizedBox(
+                                    width: 19,
+                                    height: 19,
+                                    child: Icon(Icons.close_rounded,
+                                        color: Colors.white, size: 13),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
                         ],
                       ),
                     ),
@@ -686,7 +690,9 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
               ),
               const Spacer(),
               OutlinedButton.icon(
-                onPressed: () => _toggleSelectionFromViewer(asset),
+                onPressed: order == null
+                    ? () => _toggleSelectionFromViewer(asset)
+                    : null,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Colors.white,
                   side: BorderSide(
@@ -704,7 +710,7 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
             ],
           ),
         ),
-        _buildSelectedMediaStrip(allowOpen: false),
+        _buildSelectedMediaStrip(allowOpen: false, allowRemove: false),
       ],
     );
   }
@@ -1178,7 +1184,7 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
                 _buildVideoEditorPanel()
               else
                 _buildViewerFooter(asset, order),
-              _buildSelectedMediaStrip(),
+              _buildSelectedMediaStrip(allowRemove: !_videoEditMode),
             ],
           ),
         ),
