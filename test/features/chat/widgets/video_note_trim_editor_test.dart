@@ -194,7 +194,7 @@ void main() {
       final sendInkWell = tester.widget<InkWell>(
         find.descendant(of: send, matching: find.byType(InkWell)),
       );
-      final filmstripGesture = tester.widget<GestureDetector>(
+      final filmstripGestures = tester.widgetList<GestureDetector>(
         find.descendant(
           of: filmstrip,
           matching: find.byType(GestureDetector),
@@ -203,8 +203,14 @@ void main() {
 
       expect(discardInkWell.onTap, isNotNull);
       expect(sendInkWell.onTap, isNotNull);
-      expect(filmstripGesture.onHorizontalDragStart, isNotNull);
-      expect(filmstripGesture.onHorizontalDragUpdate, isNotNull);
+      expect(
+        filmstripGestures.any(
+          (gesture) =>
+              gesture.onHorizontalDragStart != null &&
+              gesture.onHorizontalDragUpdate != null,
+        ),
+        isTrue,
+      );
 
       await tester.tap(discard);
       await tester.pump();
