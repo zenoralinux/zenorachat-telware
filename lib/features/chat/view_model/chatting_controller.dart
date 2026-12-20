@@ -3253,6 +3253,7 @@ class ChattingController {
       filePath: normalizedPath,
       mime: lookupMimeType(normalizedPath) ?? 'application/octet-stream',
       sizeBytes: await file.length(),
+      caption: caption.trim().isEmpty ? null : caption,
     );
 
     if (USE_MOCK_DATA) {
@@ -3354,7 +3355,7 @@ class ChattingController {
         chatId: chatId,
         filePath: filePath,
         clientMessageId: pending.localId,
-        caption: caption,
+        caption: caption.trim().isNotEmpty ? caption : (document.caption ?? ''),
         replyToMessageId: pending.parentMessage,
         cancelToken: cancelToken,
         onUploadProgress: (sentBytes, totalBytes) {
@@ -3524,6 +3525,14 @@ class ChattingController {
       final path = (content.filePath ?? '').trim();
       if (path.isEmpty) return false;
       if (content.isVideoNote) {
+        _ref.read(chatsViewModelProvider.notifier).updateVideoNoteUploadState(
+          chatId: chatId,
+          localMessageId: localMessageId,
+          progress: 0,
+          isUploading: false,
+          uploadFailed: false,
+          clearUploadError: true,
+        );
         return sendVideoNote(
           chatId: chatId,
           filePath: path,
@@ -3551,6 +3560,7 @@ class ChattingController {
         chatId: chatId,
         filePath: path,
         fileName: content.fileName,
+        caption: content.caption ?? '',
         replyToMessageId: pending.parentMessage,
         localMessageId: localMessageId,
       );
