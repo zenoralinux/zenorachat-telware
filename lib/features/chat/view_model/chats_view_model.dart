@@ -587,6 +587,86 @@ class ChatsViewModel extends _$ChatsViewModel {
     ];
   }
 
+  void updatePhotoUploadState({
+    required String chatId,
+    required String localMessageId,
+    required double progress,
+    required bool isUploading,
+    required bool uploadFailed,
+    String? uploadError,
+    bool clearUploadError = false,
+  }) {
+    final chatIndex = getChatIndex(chatId);
+    if (chatIndex < 0 || localMessageId.isEmpty) return;
+    final chat = state[chatIndex];
+    final messageIndex = chat.messages.indexWhere((message) => message.localId == localMessageId);
+    if (messageIndex < 0) return;
+    final current = chat.messages[messageIndex];
+    if (current.content is! ImageContent) return;
+    final photo = current.content as ImageContent;
+    final normalizedProgress = progress.clamp(0.0, 1.0).toDouble();
+    final nextError = clearUploadError ? null : (uploadError ?? photo.uploadError);
+    if (photo.uploadProgress == normalizedProgress &&
+        photo.isUploading == isUploading &&
+        photo.uploadFailed == uploadFailed &&
+        photo.uploadError == nextError) return;
+    final updatedMessages = List<MessageModel>.from(chat.messages);
+    updatedMessages[messageIndex] = current.copyWith(
+      content: photo.copyWith(
+        uploadProgress: normalizedProgress,
+        isUploading: isUploading,
+        uploadFailed: uploadFailed,
+        uploadError: uploadError,
+        clearUploadError: clearUploadError,
+      ),
+    );
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(messages: updatedMessages),
+      ...state.sublist(chatIndex + 1),
+    ];
+  }
+
+  void updateDocumentUploadState({
+    required String chatId,
+    required String localMessageId,
+    required double progress,
+    required bool isUploading,
+    required bool uploadFailed,
+    String? uploadError,
+    bool clearUploadError = false,
+  }) {
+    final chatIndex = getChatIndex(chatId);
+    if (chatIndex < 0 || localMessageId.isEmpty) return;
+    final chat = state[chatIndex];
+    final messageIndex = chat.messages.indexWhere((message) => message.localId == localMessageId);
+    if (messageIndex < 0) return;
+    final current = chat.messages[messageIndex];
+    if (current.content is! DocumentContent) return;
+    final document = current.content as DocumentContent;
+    final normalizedProgress = progress.clamp(0.0, 1.0).toDouble();
+    final nextError = clearUploadError ? null : (uploadError ?? document.uploadError);
+    if (document.uploadProgress == normalizedProgress &&
+        document.isUploading == isUploading &&
+        document.uploadFailed == uploadFailed &&
+        document.uploadError == nextError) return;
+    final updatedMessages = List<MessageModel>.from(chat.messages);
+    updatedMessages[messageIndex] = current.copyWith(
+      content: document.copyWith(
+        uploadProgress: normalizedProgress,
+        isUploading: isUploading,
+        uploadFailed: uploadFailed,
+        uploadError: uploadError,
+        clearUploadError: clearUploadError,
+      ),
+    );
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(messages: updatedMessages),
+      ...state.sublist(chatIndex + 1),
+    ];
+  }
+
   void updateVideoNoteUploadState({
     required String chatId,
     required String localMessageId,
