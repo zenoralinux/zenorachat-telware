@@ -75,7 +75,7 @@ class _ZenoraVideoNotePipOverlayState
     final left = current.dx + _diameter / 2 < size.width / 2;
     final snappedX = left
         ? _edgeInset
-        : math.max(_edgeInset, size.width - _diameter - _edgeInset);
+        : math.max(_edgeInset, size.width - _diameter - _edgeInset).toDouble();
     setState(() {
       _dragging = false;
       _topLeft = _clampPosition(
