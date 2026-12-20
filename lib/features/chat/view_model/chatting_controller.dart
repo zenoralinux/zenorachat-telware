@@ -2806,13 +2806,14 @@ class ChattingController {
         return false;
       }
 
-      final video = pending.content as VideoContent;
+      final pendingMessage = pending;
+      final video = pendingMessage.content as VideoContent;
       final filePath = (video.filePath ?? '').trim();
       if (filePath.isEmpty || !await File(filePath).exists()) return false;
       final fileSize = await File(filePath).length();
       final transfer = await ZenoraMediaUploadManager.instance.execute(
         operationId: '$chatId:$localMessageId',
-        clientMessageId: pending.localId,
+        clientMessageId: pendingMessage.localId,
         roomId: int.tryParse(chatId) ?? 0,
         mediaKind: 'video',
         filePath: filePath,
@@ -2825,10 +2826,10 @@ class ChattingController {
         operation: (hooks) => _remoteRepository.sendVideoMessage(
           chatId: chatId,
           filePath: filePath,
-          clientMessageId: pending.localId,
+          clientMessageId: pendingMessage.localId,
           caption: video.caption ?? '',
           durationSeconds: video.duration ?? 0,
-          replyToMessageId: pending.parentMessage,
+          replyToMessageId: pendingMessage.parentMessage,
           cancelToken: hooks.cancelToken,
           onUploadProgress: hooks.onProgress,
           onUploadSessionCreated: hooks.onSessionCreated,
@@ -3006,13 +3007,14 @@ class ChattingController {
           pending.content is! ImageContent) {
         return false;
       }
-      final photo = pending.content as ImageContent;
+      final pendingMessage = pending;
+      final photo = pendingMessage.content as ImageContent;
       final filePath = (photo.filePath ?? '').trim();
       if (filePath.isEmpty) return false;
       final fileSize = await File(filePath).length();
       final transfer = await ZenoraMediaUploadManager.instance.execute(
         operationId: '$chatId:$localMessageId',
-        clientMessageId: pending.localId,
+        clientMessageId: pendingMessage.localId,
         roomId: int.tryParse(chatId) ?? 0,
         mediaKind: 'photo',
         filePath: filePath,
@@ -3025,9 +3027,9 @@ class ChattingController {
         operation: (hooks) => _remoteRepository.sendPhotoMessage(
           chatId: chatId,
           filePath: filePath,
-          clientMessageId: pending.localId,
+          clientMessageId: pendingMessage.localId,
           caption: photo.caption ?? '',
-          replyToMessageId: pending.parentMessage,
+          replyToMessageId: pendingMessage.parentMessage,
           cancelToken: hooks.cancelToken,
           onUploadProgress: hooks.onProgress,
           onUploadSessionCreated: hooks.onSessionCreated,
