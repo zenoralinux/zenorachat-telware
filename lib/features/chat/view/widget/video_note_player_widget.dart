@@ -7,6 +7,10 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:video_player/video_player.dart';
+import 'package:visibility_detector/visibility_detector.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_video_note_playback_service.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_voice_playback_service.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 
 /// Native circular playback surface for Zenora Video Notes only.
 /// Regular videos, GIFs and stickers deliberately keep their own widgets.
@@ -17,6 +21,9 @@ class VideoNotePlayerWidget extends StatefulWidget {
   final String? thumbnailUrl;
   final int? duration;
   final String? caption;
+  final String messageKey;
+  final String roomId;
+  final String messageId;
   final bool isUploading;
   final double uploadProgress;
   final bool uploadFailed;
@@ -33,6 +40,9 @@ class VideoNotePlayerWidget extends StatefulWidget {
     this.thumbnailUrl,
     this.duration,
     this.caption,
+    this.messageKey = '',
+    this.roomId = '',
+    this.messageId = '',
     this.isUploading = false,
     this.uploadProgress = 0,
     this.uploadFailed = false,
@@ -61,13 +71,39 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
   int _initializationGeneration = 0;
   bool _handledEnd = false;
   Offset? _lastDoubleTapPosition;
-  bool _isExpanded = false;
   double _renderedDiameter = _diameter;
+
+  final ZenoraVideoNotePlaybackService _playback =
+      ZenoraVideoNotePlaybackService.instance;
+  final ZenoraVoicePlaybackService _voicePlayback =
+      ZenoraVoicePlaybackService.instance;
+  final ZenoraMusicPlaybackService _musicPlayback =
+      ZenoraMusicPlaybackService.instance;
+
+  String get _resolvedMessageKey {
+    final supplied = widget.messageKey.trim();
+    if (supplied.isNotEmpty) return supplied;
+    final room = widget.roomId.trim();
+    final message = widget.messageId.trim();
+    if (room.isNotEmpty && message.isNotEmpty) return '$room:$message';
+    final fallback = (widget.filePath ?? widget.fileName ?? 'pending').trim();
+    return 'video-note:$fallback';
+  }
 
   @override
   void initState() {
     super.initState();
-    unawaited(_initializeLocalFile(widget.filePath));
+    final sharedController = _playback.controllerFor(_resolvedMessageKey);
+    if (sharedController != null &&
+        ((widget.filePath ?? '').trim().isEmpty ||
+            _playback.activeFilePath == widget.filePath)) {
+      _controller = sharedController;
+      _loadedFilePath = _playback.activeFilePath;
+      _controller!.addListener(_handlePlayerChanged);
+      _playback.attachOwner(_resolvedMessageKey);
+    } else {
+      unawaited(_initializeLocalFile(widget.filePath));
+    }
   }
 
   @override
@@ -88,8 +124,13 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
     _controller = null;
     _loadedFilePath = null;
     previous?.removeListener(_handlePlayerChanged);
-    VideoNotePlaybackCoordinator.release(previous);
-    await previous?.dispose();
+    if (previous != null) {
+      if (_playback.isActiveController(previous)) {
+        await _playback.stop();
+      } else {
+        await previous.dispose();
+      }
+    }
 
     final normalizedPath = (filePath ?? '').trim();
     if (normalizedPath.isEmpty) {
@@ -141,7 +182,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
       });
 
       if (autoPlay) {
-        VideoNotePlaybackCoordinator.play(controller);
+        await _activateForPlayback(controller);
         await controller.play();
       }
       return true;
@@ -154,6 +195,21 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
       });
       return false;
     }
+  }
+
+  Future<void> _activateForPlayback(VideoPlayerController controller) async {
+    await _voicePlayback.pauseForVideoNote();
+    await _musicPlayback.pauseForVideoNote();
+    await _playback.activate(
+      controller: controller,
+      messageKey: _resolvedMessageKey,
+      roomId: widget.roomId,
+      messageId: widget.messageId,
+      filePath: _loadedFilePath ?? widget.filePath ?? '',
+      thumbnailUrl: widget.thumbnailUrl,
+      caption: widget.caption,
+      durationSeconds: widget.duration,
+    );
   }
 
   void _handlePlayerChanged() {
@@ -301,7 +357,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
         await controller.seekTo(Duration.zero);
       }
       _handledEnd = false;
-      VideoNotePlaybackCoordinator.play(controller);
+      await _activateForPlayback(controller);
       await controller.play();
     }
   }
@@ -345,11 +401,6 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
     await controller.seekTo(Duration(milliseconds: targetMs));
   }
 
-  void _toggleExpanded() {
-    if (!mounted) return;
-    setState(() => _isExpanded = !_isExpanded);
-  }
-
   String _formatDuration(Duration duration) {
     final hours = duration.inHours;
     final minutes = duration.inMinutes.remainder(60).toString().padLeft(2, '0');
@@ -390,8 +441,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
     _initializationGeneration++;
     _downloadCancelToken?.cancel('Video Note widget disposed.');
     _controller?.removeListener(_handlePlayerChanged);
-    VideoNotePlaybackCoordinator.release(_controller);
-    _controller?.dispose();
+    _playback.release(_controller, _resolvedMessageKey);
     super.dispose();
   }
 
@@ -402,8 +452,8 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
     final isPlaying = isReady && controller.value.isPlaying;
     final isBuffering = isReady && controller.value.isBuffering;
     final durationText = _formatDuration(_visibleDuration);
-    final diameter = _isExpanded
-        ? (MediaQuery.sizeOf(context).width * .84).clamp(240.0, 360.0).toDouble()
+    final diameter = isPlaying
+        ? (MediaQuery.sizeOf(context).width * .72).clamp(240.0, 320.0).toDouble()
         : _diameter;
     _renderedDiameter = diameter;
 
@@ -417,7 +467,13 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GestureDetector(
+        VisibilityDetector(
+          key: Key('video-note-visibility-$_resolvedMessageKey'),
+          onVisibilityChanged: (info) => _playback.setInlineVisible(
+            _resolvedMessageKey,
+            info.visibleFraction >= 0.60,
+          ),
+          child: GestureDetector(
           key: const ValueKey<String>('video-note-surface'),
           behavior: HitTestBehavior.opaque,
           // Upload and failed states are controlled exclusively by the centre
@@ -510,25 +566,6 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
                         ),
                       ),
                     ),
-                  if (isReady && !_isDownloading && !widget.isUploading)
-                    Positioned(
-                      top: 7,
-                      right: 7,
-                      child: Material(
-                        color: Colors.black.withOpacity(.48),
-                        shape: const CircleBorder(),
-                        child: IconButton(
-                          tooltip: _isExpanded ? 'Shrink video message' : 'Expand video message',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: _toggleExpanded,
-                          icon: Icon(
-                            _isExpanded ? Icons.close_fullscreen_rounded : Icons.open_in_full_rounded,
-                            color: Colors.white,
-                            size: 18,
-                          ),
-                        ),
-                      ),
-                    ),
                   Positioned(
                     left: 12,
                     right: 12,
@@ -562,6 +599,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
               ),
             ),
           ),
+          ),
         ),
         if ((widget.caption ?? '').trim().isNotEmpty) ...[
           const SizedBox(height: 7),
@@ -579,20 +617,29 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
 }
 
 
-/// One active Video Note player at a time, matching Telegram's chat playback.
+/// Compatibility facade retained for the existing Video Note release checks.
+/// The actual controller ownership now lives in the app-wide playback service.
 class VideoNotePlaybackCoordinator {
-  static VideoPlayerController? _active;
+  static VideoPlayerController? get activeController =>
+      ZenoraVideoNotePlaybackService.instance.controller;
 
   static void play(VideoPlayerController controller) {
-    final previous = _active;
-    if (previous != null && !identical(previous, controller)) {
-      previous.pause();
-    }
-    _active = controller;
+    unawaited(
+      ZenoraVideoNotePlaybackService.instance.activate(
+        controller: controller,
+        messageKey: 'legacy-video-note',
+        roomId: '',
+        messageId: '',
+        filePath: '',
+      ),
+    );
   }
 
   static void release(VideoPlayerController? controller) {
-    if (identical(_active, controller)) _active = null;
+    ZenoraVideoNotePlaybackService.instance.release(
+      controller,
+      'legacy-video-note',
+    );
   }
 }
 
