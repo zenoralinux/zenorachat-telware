@@ -456,7 +456,7 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
           ),
           width: math.max(.05, dx.abs()).toDouble(),
           height: math.max(.05, dy.abs()).toDouble(),
-          points: <AttachmentPhotoPoint>[...masks[index].points, point],
+          points: <AttachmentPhotoPoint>[...masks[blurIndex].points, point],
         );
         _controller.setDraftDuringTransaction(
           _controller.draft.copyWith(blurMasks: masks),
