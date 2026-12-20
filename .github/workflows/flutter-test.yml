@@ -8,6 +8,7 @@ on:
       - fix/zenora-video-note-floating-composer-parity-20261220
       - fix/zenora-video-note-recording-gestures-20261220
       - feat/zenora-telegram-attachment-gallery-stage1-20261220
+      - fix/zenora-gallery-video-sort-editor-20261220
       - fix/zenora-voice-video-shared-recording-composer-20261220
       - main
       - fix/zenora-chat-message-sync-stability-20261217
