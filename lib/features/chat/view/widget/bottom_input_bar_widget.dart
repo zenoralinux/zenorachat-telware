@@ -99,6 +99,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   bool _isCancellingVideoNote = false;
   bool _isFinishingVideoNote = false;
   int _videoNoteFrameExtractionGeneration = 0;
+  bool _videoNoteLockRequestedWhileStarting = false;
   bool _videoNoteFingerReleased = false;
   bool _videoNoteCancelledWhileStarting = false;
   Timer? _videoNoteTimer;
@@ -191,6 +192,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     }
     _videoNoteFingerReleased = false;
     _videoNoteCancelledWhileStarting = false;
+    _videoNoteLockRequestedWhileStarting = false;
     setState(() {
       _isStartingVideoNote = true;
       _isVideoNoteLocked = false;
@@ -205,6 +207,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       if (_videoNoteCancelledWhileStarting) {
         _videoNoteCancelledWhileStarting = false;
         await _videoNoteRecorder.cancelRecording();
+        _videoNoteLockRequestedWhileStarting = false;
         if (mounted) setState(() {
           _isStartingVideoNote = false;
           _isCancellingVideoNote = false;
@@ -215,8 +218,13 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         widget.recordingOverlayController.clearVideoNote();
         return;
       }
+      if (_videoNoteLockRequestedWhileStarting) {
+        _videoNoteRecorder.lockRecording();
+      }
+      _videoNoteLockRequestedWhileStarting = false;
       setState(() {
         _isStartingVideoNote = false;
+        _isVideoNoteLocked = _videoNoteRecorder.isLocked;
         _videoNoteElapsedSeconds = 0;
         _dragPosition = 0;
       });
@@ -441,6 +449,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
     if (_isStartingVideoNote && !_videoNoteRecorder.isRecording) {
       _videoNoteCancelledWhileStarting = true;
+      _videoNoteLockRequestedWhileStarting = false;
       _videoNoteFingerReleased = true;
       _activeCaptureMode = null;
       widget.recordingOverlayController.clearVideoNote();
@@ -942,7 +951,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     final captureMode = _activeCaptureMode!;
     final isVideoNote = captureMode == _ComposerCaptureMode.videoNote;
     final isLocked = isVideoNote
-        ? _videoNoteRecorder.isLocked
+        ? (_videoNoteRecorder.isLocked || _videoNoteLockRequestedWhileStarting)
         : widget.audioRecorderService.isRecordingLocked;
 
     // Use displacement from the original pointer-down location. A local
@@ -977,7 +986,11 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           threshold: _lockThreshold,
         )) {
       if (isVideoNote) {
-        _videoNoteRecorder.lockRecording();
+        if (_videoNoteRecorder.isRecording) {
+          _videoNoteRecorder.lockRecording();
+        } else if (_isStartingVideoNote) {
+          _videoNoteLockRequestedWhileStarting = true;
+        }
         setState(() {
           _isVideoNoteLocked = true;
           _dragPosition = 0;
