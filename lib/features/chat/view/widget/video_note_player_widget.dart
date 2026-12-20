@@ -600,8 +600,6 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
                     )
                   else if (!isReady)
                     _CenterActionIcon(icon: centerIcon)
-                  else if (!isPlaying)
-                    const _CenterActionIcon(icon: Icons.play_arrow_rounded),
                   if ((widget.uploadFailed && !widget.isUploading) || (_errorMessage != null && !_isDownloading))
                     Positioned(
                       top: 0,

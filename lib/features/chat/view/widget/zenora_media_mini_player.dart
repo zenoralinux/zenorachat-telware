@@ -8,13 +8,23 @@ import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_media_playback_focus.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_video_note_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_playback_service.dart';
 
-/// Small Telegram-style media strip shown above every chat's message list.
-/// Voice and Music keep their existing singleton players and only share this
-/// presentation; Video Notes use their own floating circular PiP surface.
+typedef ZenoraMediaMessageOpener = Future<void> Function(
+  String roomId,
+  String messageId,
+);
+
+/// Compact app-wide media strip. It borrows the active service player for
+/// every media kind; this widget never creates another audio/video decoder.
 class ZenoraMediaMiniPlayer extends StatelessWidget {
-  const ZenoraMediaMiniPlayer({super.key});
+  const ZenoraMediaMiniPlayer({
+    super.key,
+    this.onOpenMessage,
+  });
+
+  final ZenoraMediaMessageOpener? onOpenMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -23,10 +33,11 @@ class ZenoraMediaMiniPlayer extends StatelessWidget {
       builder: (context, kind, _) {
         switch (kind) {
           case ZenoraActiveMediaKind.voice:
-            return const _VoiceMiniPlayer();
+            return _VoiceMiniPlayer(onOpenMessage: onOpenMessage);
           case ZenoraActiveMediaKind.music:
-            return const _MusicMiniPlayer();
+            return _MusicMiniPlayer(onOpenMessage: onOpenMessage);
           case ZenoraActiveMediaKind.videoNote:
+            return _VideoNoteMiniPlayer(onOpenMessage: onOpenMessage);
           case null:
             return const SizedBox.shrink();
         }
@@ -36,7 +47,9 @@ class ZenoraMediaMiniPlayer extends StatelessWidget {
 }
 
 class _VoiceMiniPlayer extends StatelessWidget {
-  const _VoiceMiniPlayer();
+  const _VoiceMiniPlayer({this.onOpenMessage});
+
+  final ZenoraMediaMessageOpener? onOpenMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -79,7 +92,12 @@ class _VoiceMiniPlayer extends StatelessWidget {
                       progress: _progress(position, duration),
                       isPlaying: isPlaying,
                       icon: Icons.graphic_eq_rounded,
-                      onTap: () => _openMessage(context, roomId, messageId),
+                      onTap: () => _openMessage(
+                        context,
+                        roomId,
+                        messageId,
+                        onOpenMessage: onOpenMessage,
+                      ),
                       onToggle: () => unawaited(service.toggleActivePlayback()),
                       onClose: () => unawaited(service.stopPlayback()),
                     );
@@ -95,7 +113,9 @@ class _VoiceMiniPlayer extends StatelessWidget {
 }
 
 class _MusicMiniPlayer extends StatelessWidget {
-  const _MusicMiniPlayer();
+  const _MusicMiniPlayer({this.onOpenMessage});
+
+  final ZenoraMediaMessageOpener? onOpenMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -127,9 +147,7 @@ class _MusicMiniPlayer extends StatelessWidget {
                         ? track.artist
                         : _formatTime(position) + ' / ' + _formatTime(duration);
                     return _MiniPlayerBar(
-                      title: track.title.trim().isEmpty
-                          ? 'Music'
-                          : track.title,
+                      title: track.title.trim().isEmpty ? 'Music' : track.title,
                       subtitle: subtitle,
                       progress: _progress(position, duration),
                       isPlaying: isPlaying,
@@ -138,6 +156,7 @@ class _MusicMiniPlayer extends StatelessWidget {
                         context,
                         track.roomId,
                         track.messageId,
+                        onOpenMessage: onOpenMessage,
                       ),
                       onToggle: () => unawaited(service.togglePlayback()),
                       onClose: () => unawaited(service.stopPlayback()),
@@ -145,6 +164,53 @@ class _MusicMiniPlayer extends StatelessWidget {
                   },
                 );
               },
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _VideoNoteMiniPlayer extends StatelessWidget {
+  const _VideoNoteMiniPlayer({this.onOpenMessage});
+
+  final ZenoraMediaMessageOpener? onOpenMessage;
+
+  @override
+  Widget build(BuildContext context) {
+    final service = ZenoraVideoNotePlaybackService.instance;
+    return ValueListenableBuilder<ZenoraVideoNoteSession?>(
+      valueListenable: service.sessionNotifier,
+      builder: (context, session, _) {
+        if (session == null ||
+            session.roomId.trim().isEmpty ||
+            session.messageId.trim().isEmpty) {
+          return const SizedBox.shrink();
+        }
+        return ValueListenableBuilder<int>(
+          valueListenable: service.revisionNotifier,
+          builder: (context, __, _) {
+            final controller = service.controller;
+            if (controller == null || !controller.value.isInitialized) {
+              return const SizedBox.shrink();
+            }
+            final position = controller.value.position;
+            final duration = controller.value.duration;
+            return _MiniPlayerBar(
+              title: 'Video message',
+              subtitle: _formatTime(position) + ' / ' + _formatTime(duration),
+              progress: _progress(position, duration),
+              isPlaying: controller.value.isPlaying,
+              icon: Icons.video_camera_back_rounded,
+              onTap: () => _openMessage(
+                context,
+                session.roomId,
+                session.messageId,
+                onOpenMessage: onOpenMessage,
+              ),
+              onToggle: () => unawaited(service.togglePlayback()),
+              onClose: () => unawaited(service.stop()),
             );
           },
         );
@@ -181,26 +247,30 @@ class _MiniPlayerBar extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: SizedBox(
-          height: 54,
+          height: 48,
           child: Stack(
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: Row(
                   children: [
                     IconButton(
                       visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(
+                        minWidth: 40,
+                        minHeight: 40,
+                      ),
                       tooltip: isPlaying ? 'Pause' : 'Play',
                       onPressed: onToggle,
                       icon: Icon(
                         isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
                         color: Palette.primaryText,
-                        size: 25,
+                        size: 23,
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    Icon(icon, size: 19, color: Palette.accent),
-                    const SizedBox(width: 9),
+                    const SizedBox(width: 3),
+                    Icon(icon, size: 18, color: Palette.accent),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -216,7 +286,7 @@ class _MiniPlayerBar extends StatelessWidget {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 1),
                           Text(
                             subtitle,
                             maxLines: 1,
@@ -231,12 +301,16 @@ class _MiniPlayerBar extends StatelessWidget {
                     ),
                     IconButton(
                       visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(
+                        minWidth: 40,
+                        minHeight: 40,
+                      ),
                       tooltip: 'Close player',
                       onPressed: onClose,
                       icon: const Icon(
                         Icons.close_rounded,
                         color: Palette.accentText,
-                        size: 19,
+                        size: 18,
                       ),
                     ),
                   ],
@@ -248,7 +322,7 @@ class _MiniPlayerBar extends StatelessWidget {
                 bottom: 0,
                 child: LinearProgressIndicator(
                   value: progress,
-                  minHeight: 2,
+                  minHeight: 1.5,
                   backgroundColor: Palette.primaryText.withOpacity(.07),
                   valueColor: const AlwaysStoppedAnimation<Color>(Palette.accent),
                 ),
@@ -264,9 +338,14 @@ class _MiniPlayerBar extends StatelessWidget {
 Future<void> _openMessage(
   BuildContext context,
   String roomId,
-  String messageId,
-) async {
-  if (roomId.trim().isEmpty) return;
+  String messageId, {
+  ZenoraMediaMessageOpener? onOpenMessage,
+}) async {
+  if (roomId.trim().isEmpty || messageId.trim().isEmpty) return;
+  if (onOpenMessage != null) {
+    await onOpenMessage(roomId, messageId);
+    return;
+  }
   await context.push(
     Routes.chatScreen,
     extra: <String, Object>{
@@ -286,5 +365,5 @@ String _formatTime(Duration value) {
   final seconds = value.inSeconds;
   final minutesPart = (seconds ~/ 60).toString().padLeft(2, '0');
   final secondsPart = (seconds % 60).toString().padLeft(2, '0');
-  return '$minutesPart:$secondsPart';
+  return minutesPart + ':' + secondsPart;
 }

@@ -54,6 +54,8 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
   int _initializationGeneration = 0;
   int _playbackCommandGeneration = 0;
   bool _isRangeOperationPending = false;
+  bool _isTrimDragging = false;
+  bool _rangeChangedDuringTrimDrag = false;
   Future<void> _playerOperationQueue = Future<void>.value();
 
   int get _duration => math.max(1, widget.durationMilliseconds).toInt();
@@ -193,12 +195,28 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
 
     if (oldWidget.startMilliseconds != widget.startMilliseconds ||
         oldWidget.endMilliseconds != widget.endMilliseconds) {
-      final player = _player;
-      if (_ready && player != null) {
-        _isRangeOperationPending = true;
-        final generation = ++_playbackCommandGeneration;
-        unawaited(_resetPreviewToRangeStart(player, generation));
+      if (_isTrimDragging) {
+        _rangeChangedDuringTrimDrag = true;
+      } else {
+        _resetPreviewForCommittedRange();
       }
+    }
+  }
+
+  void _resetPreviewForCommittedRange() {
+    final player = _player;
+    if (!_ready || player == null) return;
+    _isRangeOperationPending = true;
+    final generation = ++_playbackCommandGeneration;
+    unawaited(_resetPreviewToRangeStart(player, generation));
+  }
+
+  void _handleTrimDragStateChanged(bool dragging) {
+    if (_isTrimDragging == dragging) return;
+    _isTrimDragging = dragging;
+    if (!dragging && _rangeChangedDuringTrimDrag) {
+      _rangeChangedDuringTrimDrag = false;
+      _resetPreviewForCommittedRange();
     }
   }
 
@@ -311,6 +329,7 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
         isSending: widget.isSending,
         onStartChanged: _changeStart,
         onEndChanged: _changeEnd,
+        onDragStateChanged: _handleTrimDragStateChanged,
         onPreview: _togglePreview,
         onDiscard: widget.onDiscard,
         onSend: widget.onSend,
@@ -321,7 +340,7 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
 
 /// Presentation-only capsule. Keeping it separate makes the Voice/Video trim
 /// parity testable without invoking the platform video-player plugin.
-class VideoNoteTrimBar extends StatelessWidget {
+class VideoNoteTrimBar extends StatefulWidget {
   const VideoNoteTrimBar({
     super.key,
     required this.durationMilliseconds,
@@ -338,6 +357,7 @@ class VideoNoteTrimBar extends StatelessWidget {
     required this.onPreview,
     required this.onDiscard,
     required this.onSend,
+    this.onDragStateChanged,
   });
 
   final int durationMilliseconds;
@@ -354,11 +374,96 @@ class VideoNoteTrimBar extends StatelessWidget {
   final VoidCallback onPreview;
   final VoidCallback onDiscard;
   final VoidCallback onSend;
+  final ValueChanged<bool>? onDragStateChanged;
 
-  int get _duration => math.max(1, durationMilliseconds).toInt();
-  int get _start => startMilliseconds.clamp(0, _duration).toInt();
-  int get _end => endMilliseconds.clamp(_start, _duration).toInt();
+  @override
+  State<VideoNoteTrimBar> createState() => _VideoNoteTrimBarState();
+}
+
+enum _VideoNoteTrimHandle { start, end }
+
+class _VideoNoteTrimBarState extends State<VideoNoteTrimBar> {
+  int _draftStartMilliseconds = 0;
+  int _draftEndMilliseconds = 1;
+  _VideoNoteTrimHandle? _activeTrimHandle;
+  double _trimGrabOffset = 0;
+  double _trimUsableWidth = 1;
+
+  int get _duration => math.max(1, widget.durationMilliseconds).toInt();
+  int get _start => _draftStartMilliseconds.clamp(0, _duration).toInt();
+  int get _end => _draftEndMilliseconds.clamp(_start, _duration).toInt();
   int get _selectedDuration => math.max(0, _end - _start).toInt();
+
+  @override
+  void initState() {
+    super.initState();
+    _draftStartMilliseconds = widget.startMilliseconds;
+    _draftEndMilliseconds = widget.endMilliseconds;
+  }
+
+  @override
+  void didUpdateWidget(covariant VideoNoteTrimBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_activeTrimHandle == null) {
+      _draftStartMilliseconds = widget.startMilliseconds;
+      _draftEndMilliseconds = widget.endMilliseconds;
+    }
+  }
+
+  void _beginTrimDrag(
+    DragStartDetails details, {
+    required double trackWidth,
+    required double handleWidth,
+  }) {
+    if (widget.isSending) return;
+    final usableWidth = math.max(1.0, trackWidth - handleWidth).toDouble();
+    final startLeft = (_start / _duration * usableWidth).clamp(0.0, usableWidth);
+    final endLeft = (_end / _duration * usableWidth).clamp(0.0, usableWidth);
+    final pointerX = details.localPosition.dx;
+    final startDistance = (pointerX - startLeft - handleWidth / 2).abs();
+    final endDistance = (pointerX - endLeft - handleWidth / 2).abs();
+    if (math.min(startDistance, endDistance) > handleWidth / 2 + 4) return;
+
+    final selected = startDistance <= endDistance
+        ? _VideoNoteTrimHandle.start
+        : _VideoNoteTrimHandle.end;
+    final selectedLeft = selected == _VideoNoteTrimHandle.start ? startLeft : endLeft;
+    setState(() {
+      _activeTrimHandle = selected;
+      _trimGrabOffset = pointerX - selectedLeft;
+      _trimUsableWidth = usableWidth;
+    });
+    widget.onDragStateChanged?.call(true);
+  }
+
+  void _updateTrimDrag(DragUpdateDetails details) {
+    final activeHandle = _activeTrimHandle;
+    if (activeHandle == null || widget.isSending) return;
+    final nextLeft = details.localPosition.dx - _trimGrabOffset;
+    final candidate = (nextLeft / _trimUsableWidth * _duration).round();
+    final minimumGap = math.min(1000, _duration);
+
+    if (activeHandle == _VideoNoteTrimHandle.start) {
+      final nextStart = candidate.clamp(0, math.max(0, _end - minimumGap)).toInt();
+      if (nextStart == _start) return;
+      setState(() => _draftStartMilliseconds = nextStart);
+      widget.onStartChanged(nextStart);
+      return;
+    }
+
+    final nextEnd = candidate
+        .clamp(math.min(_duration, _start + minimumGap), _duration)
+        .toInt();
+    if (nextEnd == _end) return;
+    setState(() => _draftEndMilliseconds = nextEnd);
+    widget.onEndChanged(nextEnd);
+  }
+
+  void _endTrimDrag() {
+    if (_activeTrimHandle == null) return;
+    setState(() => _activeTrimHandle = null);
+    widget.onDragStateChanged?.call(false);
+  }
 
   String _time(int milliseconds) {
     final seconds = math.max(0, milliseconds ~/ 1000).toInt();
@@ -368,28 +473,21 @@ class VideoNoteTrimBar extends StatelessWidget {
   Widget _trimHandle({
     required Key key,
     required String label,
-    required ValueChanged<double>? onDrag,
   }) {
-    return GestureDetector(
+    return Semantics(
       key: key,
-      behavior: HitTestBehavior.opaque,
-      onHorizontalDragUpdate: onDrag == null
-          ? null
-          : (details) => onDrag(details.delta.dx),
-      child: Semantics(
-        label: label,
-        slider: true,
-        child: Center(
-          child: Container(
-            width: 2.5,
-            height: 23,
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(.96),
-              borderRadius: BorderRadius.circular(3),
-              boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(.22), blurRadius: 2),
-              ],
-            ),
+      label: label,
+      slider: true,
+      child: Center(
+        child: Container(
+          width: 2.5,
+          height: 23,
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(.96),
+            borderRadius: BorderRadius.circular(3),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withOpacity(.22), blurRadius: 2),
+            ],
           ),
         ),
       ),
@@ -401,7 +499,7 @@ class VideoNoteTrimBar extends StatelessWidget {
     final startFraction = (_start / _duration).clamp(0.0, 1.0).toDouble();
     final endFraction = (_end / _duration).clamp(0.0, 1.0).toDouble();
     final playbackFraction =
-        (positionMilliseconds / _duration).clamp(0.0, 1.0).toDouble();
+        (widget.positionMilliseconds / _duration).clamp(0.0, 1.0).toDouble();
 
     return Container(
       key: const ValueKey<String>('video-note-trim-editor'),
@@ -422,7 +520,7 @@ class VideoNoteTrimBar extends StatelessWidget {
               background: Palette.primaryText.withOpacity(.10),
               icon: Icons.delete_outline_rounded,
               tooltip: 'Discard video message',
-              onTap: isSending ? null : onDiscard,
+              onTap: widget.isSending ? null : widget.onDiscard,
             ),
             const SizedBox(width: 7),
             Expanded(
@@ -440,24 +538,41 @@ class VideoNoteTrimBar extends StatelessWidget {
                       .clamp(0.0, trackWidth).toDouble();
                   final selectedRight = (endLeft + handleWidth / 2)
                       .clamp(selectedLeft, trackWidth).toDouble();
-                  final millisecondsPerPixel = _duration / usableWidth;
                   final playheadLeft = (playbackFraction * usableWidth + handleWidth / 2)
                       .clamp(0.0, trackWidth - 2).toDouble();
 
                   return SizedBox(
                     key: const ValueKey<String>('video-note-trim-filmstrip'),
                     height: 44,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Positioned.fill(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onHorizontalDragStart: widget.isSending
+                          ? null
+                          : (details) => _beginTrimDrag(
+                                details,
+                                trackWidth: trackWidth,
+                                handleWidth: handleWidth,
+                              ),
+                      onHorizontalDragUpdate:
+                          widget.isSending ? null : _updateTrimDrag,
+                      onHorizontalDragEnd:
+                          widget.isSending ? null : (_) => _endTrimDrag(),
+                      onHorizontalDragCancel: _endTrimDrag,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                        Positioned(
+                          left: handleWidth / 2,
+                          right: handleWidth / 2,
+                          top: 0,
+                          bottom: 0,
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(22),
-                            child: framePaths.isEmpty
+                            child: widget.framePaths.isEmpty
                                 ? const ColoredBox(color: Color(0xFF30343D))
                                 : Row(
                                     children: [
-                                      for (final frame in framePaths)
+                                      for (final frame in widget.framePaths)
                                         Expanded(
                                           child: Image.file(
                                             File(frame),
@@ -505,7 +620,7 @@ class VideoNoteTrimBar extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (previewAvailable &&
+                        if (widget.previewAvailable &&
                             playbackFraction >= startFraction &&
                             playbackFraction <= endFraction)
                           Positioned(
@@ -533,11 +648,6 @@ class VideoNoteTrimBar extends StatelessWidget {
                           child: _trimHandle(
                             key: const ValueKey<String>('video-note-trim-start-handle'),
                             label: 'Trim start',
-                            onDrag: isSending
-                                ? null
-                                : (delta) => onStartChanged(
-                                      (_start + delta * millisecondsPerPixel).round(),
-                                    ),
                           ),
                         ),
                         Positioned(
@@ -548,11 +658,6 @@ class VideoNoteTrimBar extends StatelessWidget {
                           child: _trimHandle(
                             key: const ValueKey<String>('video-note-trim-end-handle'),
                             label: 'Trim end',
-                            onDrag: isSending
-                                ? null
-                                : (delta) => onEndChanged(
-                                      (_end + delta * millisecondsPerPixel).round(),
-                                    ),
                           ),
                         ),
                         Positioned.fill(
@@ -563,7 +668,7 @@ class VideoNoteTrimBar extends StatelessWidget {
                               child: InkWell(
                                 key: const ValueKey<String>('video-note-trim-preview-button'),
                                 borderRadius: BorderRadius.circular(20),
-                                onTap: previewAvailable && !isSending ? onPreview : null,
+                                onTap: widget.previewAvailable && !widget.isSending ? widget.onPreview : null,
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 11,
@@ -572,7 +677,7 @@ class VideoNoteTrimBar extends StatelessWidget {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      if (isPreparingPreview && !previewAvailable)
+                                      if (widget.isPreparingPreview && !widget.previewAvailable)
                                         const SizedBox(
                                           width: 16,
                                           height: 16,
@@ -583,7 +688,7 @@ class VideoNoteTrimBar extends StatelessWidget {
                                         )
                                       else
                                         Icon(
-                                          isPlaying
+                                          widget.isPlaying
                                               ? Icons.pause_rounded
                                               : Icons.play_arrow_rounded,
                                           color: Colors.white,
@@ -606,7 +711,8 @@ class VideoNoteTrimBar extends StatelessWidget {
                             ),
                           ),
                         ),
-                      ],
+                        ],
+                      ),
                     ),
                   );
                 },
@@ -618,8 +724,8 @@ class VideoNoteTrimBar extends StatelessWidget {
               background: Palette.accent,
               icon: Icons.send_rounded,
               tooltip: 'Send video message',
-              onTap: isSending ? null : onSend,
-              child: isSending
+              onTap: widget.isSending ? null : widget.onSend,
+              child: widget.isSending
                   ? const SizedBox(
                       width: 18,
                       height: 18,

@@ -2139,7 +2139,25 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                     Column(
                       children: [
                         if (!_messageSelection.isActive)
-                          const ZenoraMediaMiniPlayer(),
+                          ZenoraMediaMiniPlayer(
+                            onOpenMessage: (roomId, messageId) async {
+                              final activeRoomId = chatModel.id ?? widget.chatId;
+                              if (activeRoomId == roomId) {
+                                await _jumpToPinnedMessageId(
+                                  messageId,
+                                  forceAroundFetch: true,
+                                );
+                                return;
+                              }
+                              await context.push(
+                                Routes.chatScreen,
+                                extra: <String, Object>{
+                                  'chat_id': roomId,
+                                  'message_id': messageId,
+                                },
+                              );
+                            },
+                          ),
                         Expanded(
                           child: isShowAsList
                               ? Container(

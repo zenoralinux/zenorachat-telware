@@ -27,7 +27,7 @@ class ZenoraVideoNotePipOverlay extends StatefulWidget {
 
 class _ZenoraVideoNotePipOverlayState
     extends State<ZenoraVideoNotePipOverlay> {
-  static const double _diameter = 84;
+  static const double _diameter = 120;
   static const double _edgeInset = 12;
 
   final GlobalKey _layoutKey = GlobalKey();
@@ -185,34 +185,20 @@ class _ZenoraVideoNotePipOverlayState
                                     child: Stack(
                                       fit: StackFit.expand,
                                       children: [
-                                        VideoPlayer(controller),
-                                        DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            color: Colors.black.withOpacity(
-                                              playing ? .10 : .28,
+                                        Positioned.fill(
+                                          child: FittedBox(
+                                            fit: BoxFit.cover,
+                                            child: SizedBox(
+                                              width: controller.value.size.width,
+                                              height: controller.value.size.height,
+                                              child: VideoPlayer(controller),
                                             ),
                                           ),
                                         ),
-                                        Center(
-                                          child: DecoratedBox(
-                                            decoration: BoxDecoration(
-                                              color: Colors.black.withOpacity(.48),
-                                              shape: BoxShape.circle,
-                                              border: Border.all(
-                                                color: Colors.white.withOpacity(.25),
-                                                width: 1,
-                                              ),
-                                            ),
-                                            child: SizedBox(
-                                              width: 34,
-                                              height: 34,
-                                              child: Icon(
-                                                playing
-                                                    ? Icons.pause_rounded
-                                                    : Icons.play_arrow_rounded,
-                                                color: Colors.white,
-                                                size: 23,
-                                              ),
+                                        DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            color: Colors.black.withOpacity(
+                                              playing ? .05 : .10,
                                             ),
                                           ),
                                         ),

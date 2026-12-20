@@ -38,6 +38,7 @@ on:
       - fix/zenora-unified-voice-video-recording-ui-20261220
       - fix/zenora-recording-gesture-trim-preview-20261220
       - feat/zenora-global-video-note-pip-media-miniplayer-20261220
+      - fix/zenora-video-note-miniplayer-trim-20261220
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -1029,6 +1030,9 @@ jobs:
           - Video Note trimming now uses the compact Voice Trim capsule layout with a real video filmstrip, draggable start/end handles, inline preview duration and matching discard/send actions.
           - Video Note playback is owned by one app-wide VideoPlayerController. The active message automatically grows while playing; when it leaves the visible chat area, the same controller transfers into a draggable circular PiP bubble that stays above every app route. Tapping the PiP toggles playback, double-tapping returns to the source message, and holding/dragging docks it to either screen edge.
           - Voice and Music now share one compact Telegram-style mini-player strip above every chat. It displays the current source, elapsed time and progress, provides Play/Pause and Close, and opens the originating message when tapped. A shared media-focus coordinator pauses the other media type before playback starts.
+          - Voice, Music and Video Notes share a 48dp mini-player. Opening a message jumps inside the current chat when possible and only navigates to another chat when needed.
+          - The floating Video Note PiP uses a larger 120dp circular video surface without a central Play/Pause overlay; downloaded in-chat Video Notes also keep a clean paused frame.
+          - Voice and Video Note trim controls use one gesture owner per timeline, expanded 48dp touch zones, nearest-handle selection, preserved finger offset, local drag state and a single preview reset after the drag.
           - Voice messages and Video Notes in each conversation share one chronological playback queue. Completion advances to the next eligible media item, including across voice/video types, while music retains its existing dedicated track queue.
           - The client remains compatible with existing deployed API revisions; the companion API branch adds voice-permission validation at chunk initialization and idempotent voice-send acknowledgements.
           - Artifact: Android arm64-v8a APK.

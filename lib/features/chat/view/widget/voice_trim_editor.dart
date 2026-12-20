@@ -35,6 +35,8 @@ class VoiceTrimEditor extends StatefulWidget {
   State<VoiceTrimEditor> createState() => _VoiceTrimEditorState();
 }
 
+enum _VoiceTrimHandle { start, end }
+
 class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
   late final AudioPlayer _previewPlayer;
   StreamSubscription<Duration>? _positionSubscription;
@@ -45,15 +47,22 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
   String? _previewError;
   int _previewPositionMilliseconds = 0;
   int _prepareGeneration = 0;
+  int _draftStartMilliseconds = 0;
+  int _draftEndMilliseconds = 1;
+  _VoiceTrimHandle? _activeTrimHandle;
+  double _trimGrabOffset = 0;
+  double _trimUsableWidth = 1;
 
   int get _duration => math.max(1, widget.durationMilliseconds).toInt();
-  int get _start => widget.startMilliseconds.clamp(0, _duration).toInt();
-  int get _end => widget.endMilliseconds.clamp(_start, _duration).toInt();
+  int get _start => _draftStartMilliseconds.clamp(0, _duration).toInt();
+  int get _end => _draftEndMilliseconds.clamp(_start, _duration).toInt();
   int get _selectedDuration => math.max(0, _end - _start).toInt();
 
   @override
   void initState() {
     super.initState();
+    _draftStartMilliseconds = widget.startMilliseconds;
+    _draftEndMilliseconds = widget.endMilliseconds;
     _previewPlayer = AudioPlayer();
     _positionSubscription = _previewPlayer.positionStream.listen(_onPosition);
     _previewPositionMilliseconds = _start;
@@ -68,8 +77,11 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
       _previewError = null;
       unawaited(_preparePreview());
     }
-    if (oldWidget.startMilliseconds != widget.startMilliseconds ||
-        oldWidget.endMilliseconds != widget.endMilliseconds) {
+    if (_activeTrimHandle == null &&
+        (oldWidget.startMilliseconds != widget.startMilliseconds ||
+            oldWidget.endMilliseconds != widget.endMilliseconds)) {
+      _draftStartMilliseconds = widget.startMilliseconds;
+      _draftEndMilliseconds = widget.endMilliseconds;
       if (_previewPlayer.playing) {
         unawaited(_previewPlayer.pause());
       }
@@ -148,23 +160,62 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
     }
   }
 
-  void _changeStartBy(double deltaMilliseconds) {
+  void _beginTrimDrag(
+    DragStartDetails details, {
+    required double trackWidth,
+    required double handleWidth,
+  }) {
     if (widget.isSending) return;
-    final minimumGap = math.min(250.0, _duration.toDouble());
-    final nextStart = (_start + deltaMilliseconds)
-        .clamp(0.0, math.max(0.0, _end - minimumGap))
-        .roundToDouble();
-    widget.onRangeChanged(RangeValues(nextStart, _end.toDouble()));
+    final usableWidth = math.max(1.0, trackWidth - handleWidth).toDouble();
+    final startLeft = (_start / _duration * usableWidth).clamp(0.0, usableWidth);
+    final endLeft = (_end / _duration * usableWidth).clamp(0.0, usableWidth);
+    final pointerX = details.localPosition.dx;
+    final startDistance = (pointerX - startLeft - handleWidth / 2).abs();
+    final endDistance = (pointerX - endLeft - handleWidth / 2).abs();
+    if (math.min(startDistance, endDistance) > handleWidth / 2 + 4) return;
+
+    final selected = startDistance <= endDistance
+        ? _VoiceTrimHandle.start
+        : _VoiceTrimHandle.end;
+    final selectedLeft = selected == _VoiceTrimHandle.start ? startLeft : endLeft;
+    setState(() {
+      _activeTrimHandle = selected;
+      _trimGrabOffset = pointerX - selectedLeft;
+      _trimUsableWidth = usableWidth;
+    });
   }
 
-  void _changeEndBy(double deltaMilliseconds) {
-    if (widget.isSending) return;
-    final minimumGap = math.min(250.0, _duration.toDouble());
-    final nextEnd = (_end + deltaMilliseconds)
-        .clamp(math.min(_duration.toDouble(), _start + minimumGap),
-            _duration.toDouble())
-        .roundToDouble();
-    widget.onRangeChanged(RangeValues(_start.toDouble(), nextEnd));
+  void _updateTrimDrag(DragUpdateDetails details) {
+    final activeHandle = _activeTrimHandle;
+    if (activeHandle == null || widget.isSending) return;
+    final nextLeft = details.localPosition.dx - _trimGrabOffset;
+    final candidate = (nextLeft / _trimUsableWidth * _duration).round();
+    final minimumGap = math.min(250, _duration);
+
+    if (activeHandle == _VoiceTrimHandle.start) {
+      final nextStart = candidate.clamp(0, math.max(0, _end - minimumGap)).toInt();
+      if (nextStart == _start) return;
+      setState(() => _draftStartMilliseconds = nextStart);
+      widget.onRangeChanged(RangeValues(nextStart.toDouble(), _end.toDouble()));
+      return;
+    }
+
+    final nextEnd = candidate
+        .clamp(math.min(_duration, _start + minimumGap), _duration)
+        .toInt();
+    if (nextEnd == _end) return;
+    setState(() => _draftEndMilliseconds = nextEnd);
+    widget.onRangeChanged(RangeValues(_start.toDouble(), nextEnd.toDouble()));
+  }
+
+  void _endTrimDrag() {
+    if (_activeTrimHandle == null) return;
+    setState(() => _activeTrimHandle = null);
+    if (_previewPlayer.playing) unawaited(_previewPlayer.pause());
+    _previewPositionMilliseconds = _start;
+    if (_sourceReady) {
+      unawaited(_previewPlayer.seek(Duration(milliseconds: _start)));
+    }
   }
 
   String _formatTime(int milliseconds) {
@@ -178,32 +229,25 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
 
   Widget _buildTrimHandle({
     required Key key,
-    required ValueChanged<double>? onDrag,
     required String label,
   }) {
-    return GestureDetector(
+    return Semantics(
       key: key,
-      behavior: HitTestBehavior.opaque,
-      onHorizontalDragUpdate: onDrag == null
-          ? null
-          : (details) => onDrag(details.delta.dx),
-      child: Semantics(
-        label: label,
-        slider: true,
-        child: Center(
-          child: Container(
-            width: 2.5,
-            height: 22,
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(.94),
-              borderRadius: BorderRadius.circular(3),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(.16),
-                  blurRadius: 2,
-                ),
-              ],
-            ),
+      label: label,
+      slider: true,
+      child: Center(
+        child: Container(
+          width: 2.5,
+          height: 22,
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(.94),
+            borderRadius: BorderRadius.circular(3),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(.16),
+                blurRadius: 2,
+              ),
+            ],
           ),
         ),
       ),
@@ -253,7 +297,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final trackWidth = math.max(1.0, constraints.maxWidth);
-                final handleWidth = 28.0;
+                const handleWidth = 48.0;
                 final maxHandleLeft =
                     math.max(0.0, trackWidth - handleWidth).toDouble();
                 final usableWidth = math.max(1.0, trackWidth - handleWidth);
@@ -263,14 +307,27 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
                 final endLeft = (endFraction * usableWidth)
                     .clamp(0.0, maxHandleLeft)
                     .toDouble();
-                final millisecondsPerPixel = _duration / usableWidth;
 
                 return SizedBox(
                   key: const ValueKey('voice-trim-waveform'),
                   height: 44,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.center,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onHorizontalDragStart: widget.isSending
+                        ? null
+                        : (details) => _beginTrimDrag(
+                              details,
+                              trackWidth: trackWidth,
+                              handleWidth: handleWidth,
+                            ),
+                    onHorizontalDragUpdate:
+                        widget.isSending ? null : _updateTrimDrag,
+                    onHorizontalDragEnd:
+                        widget.isSending ? null : (_) => _endTrimDrag(),
+                    onHorizontalDragCancel: _endTrimDrag,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      alignment: Alignment.center,
                     children: [
                       Positioned.fill(
                         child: DecoratedBox(
@@ -360,11 +417,6 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
                         child: _buildTrimHandle(
                           key: const ValueKey('voice-trim-start-handle'),
                           label: 'Trim start',
-                          onDrag: widget.isSending
-                              ? null
-                              : (delta) => _changeStartBy(
-                                    delta * millisecondsPerPixel,
-                                  ),
                         ),
                       ),
                       Positioned(
@@ -375,14 +427,10 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
                         child: _buildTrimHandle(
                           key: const ValueKey('voice-trim-end-handle'),
                           label: 'Trim end',
-                          onDrag: widget.isSending
-                              ? null
-                              : (delta) => _changeEndBy(
-                                    delta * millisecondsPerPixel,
-                                  ),
                         ),
                       ),
                     ],
+                    ),
                   ),
                 );
               },
@@ -477,7 +525,7 @@ class _VoiceTrimWavePainter extends CustomPainter {
     if (size.width <= 0 || size.height <= 0) return;
 
     const gap = 1.25;
-    const edgeInset = 14.0;
+    const edgeInset = 24.0;
     final innerWidth = math.max(1.0, size.width - edgeInset * 2);
     final maxBars = math.max(
       28,
