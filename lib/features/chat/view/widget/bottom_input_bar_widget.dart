@@ -95,6 +95,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   bool _isVideoNoteMode = false;
   bool _isVideoNoteLocked = false;
   bool _isStartingVideoNote = false;
+  bool _isPreparingVideoNoteCamera = false;
   bool _isSwitchingVideoNoteCamera = false;
   bool _videoNoteFingerReleased = false;
   bool _videoNoteCancelledWhileStarting = false;
@@ -139,13 +140,43 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
   Future<void> _toggleVideoNoteMode() async {
     if (widget.notAllowedToSend || _videoNoteRecorder.isRecording ||
-        _isStartingVideoNote || widget.audioRecorderService.isRecording ||
+        _isStartingVideoNote || _isPreparingVideoNoteCamera ||
+        widget.audioRecorderService.isRecording ||
         widget.audioRecorderService.isRecordingCompleted) {
       return;
     }
-    final enableVideoMode = !_isVideoNoteMode;
-    setState(() => _isVideoNoteMode = enableVideoMode);
-    if (!enableVideoMode) {
+
+    if (_isVideoNoteMode) {
+      setState(() {
+        _isVideoNoteMode = false;
+        _isPreparingVideoNoteCamera = false;
+      });
+      widget.recordingOverlayController.clearVideoNote();
+      await _videoNoteRecorder.dispose();
+      return;
+    }
+
+    // Prepare the camera before long-press capture so recording starts
+    // immediately and the user can frame the shot in the circular preview.
+    setState(() {
+      _isVideoNoteMode = true;
+      _isPreparingVideoNoteCamera = true;
+    });
+    try {
+      await _videoNoteRecorder.initialize();
+      if (!mounted) {
+        await _videoNoteRecorder.dispose();
+        return;
+      }
+      setState(() => _isPreparingVideoNoteCamera = false);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _isVideoNoteMode = false;
+          _isPreparingVideoNoteCamera = false;
+        });
+        showToastMessage('Camera could not be prepared: $error');
+      }
       await _videoNoteRecorder.dispose();
     }
   }
@@ -178,7 +209,6 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           _activeCaptureMode = null;
         });
         widget.recordingOverlayController.clearVideoNote();
-        await _videoNoteRecorder.dispose();
         return;
       }
       setState(() {
@@ -227,6 +257,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         final file = File(result.filePath);
         if (await file.exists()) await file.delete();
         widget.recordingOverlayController.clearVideoNote();
+        await _videoNoteRecorder.dispose();
         if (mounted) {
           setState(() {
             _activeCaptureMode = null;
@@ -399,8 +430,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
   Future<void> _switchVideoNoteCamera() async {
     if (_isSwitchingVideoNoteCamera ||
-        !_videoNoteRecorder.canSwitchCamera ||
-        !_videoNoteRecorder.isRecording) {
+        !_videoNoteRecorder.canSwitchCamera) {
       return;
     }
     setState(() => _isSwitchingVideoNoteCamera = true);
@@ -422,7 +452,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     return VideoNoteCameraPreview(
       controller: _videoNoteRecorder.controller,
       progress: progress,
-      isStarting: _isStartingVideoNote,
+      isStarting: _isStartingVideoNote || _isPreparingVideoNoteCamera,
       canSwitchCamera: _videoNoteRecorder.canSwitchCamera,
       isSwitchingCamera: _isSwitchingVideoNoteCamera,
       onSwitchCamera: () => unawaited(_switchVideoNoteCamera()),
@@ -659,6 +689,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   void _onComposerLongPress() {
     if (widget.notAllowedToSend || _videoNoteRecorder.isRecording ||
         widget.audioRecorderService.isRecording || _isStartingVideoNote ||
+        _isPreparingVideoNoteCamera ||
         _videoNoteDraftPath != null) return;
     // Snapshot the selected mode for the whole pointer gesture.
     if (_isVideoNoteMode) {
@@ -903,6 +934,9 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         (widget.audioRecorderService.recordingPath ?? '').trim().isNotEmpty;
     final isVideoNoteDraftActive = (_videoNoteDraftPath ?? '').trim().isNotEmpty;
     final isVideoNoteCaptureActive = _isVideoNoteCaptureActive;
+    final isVideoNotePreviewVisible = _isVideoNoteMode &&
+        (_isPreparingVideoNoteCamera ||
+            _videoNoteRecorder.controller?.value.isInitialized == true);
     final isVoiceRecordingActive = widget.audioRecorderService.isRecording ||
         widget.audioRecorderService.isRecordingLocked;
     final isAnyCaptureActive = isVideoNoteCaptureActive || isVoiceRecordingActive;
@@ -1091,7 +1125,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                   if (!widget.audioRecorderService.isRecordingCompleted) ...[
                     VideoNoteModeToggle(
                       isVideoNoteMode: _isVideoNoteMode,
-                      isStarting: _isStartingVideoNote,
+                      isStarting: _isStartingVideoNote || _isPreparingVideoNoteCamera,
                       onToggleMode: _toggleVideoNoteMode,
                       onLongPress: _onComposerLongPress,
                       onLongPressUp: _onLongPressUp,
@@ -1140,8 +1174,10 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
             isLocked: isCaptureLocked,
             isPaused: isCapturePaused,
             dragPosition: _dragPosition,
-            isVideoNoteMode: _isVideoNoteMode,
-            isStarting: _isStartingVideoNote,
+            // Keep the active recording row identical in both capture modes.
+            // Video-only UI is the circular preview and switch-camera control.
+            isVideoNoteMode: false,
+            isStarting: _isStartingVideoNote || _isPreparingVideoNoteCamera,
             onCancel: isVideoNoteCaptureActive
                 ? () => unawaited(_cancelVideoNoteRecording())
                 : () {
@@ -1179,7 +1215,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
     // The preview and composer are siblings: Palette.trinary is limited to the
     // controls surface and cannot paint behind the circular camera image.
-    if (isVideoNoteCaptureActive) {
+    if (isVideoNoteCaptureActive || isVideoNotePreviewVisible) {
       return VideoNoteFloatingPreviewLayout(
         preview: _buildVideoNoteCameraPreview(),
         controls: composerSurface,
