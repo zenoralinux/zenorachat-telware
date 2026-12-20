@@ -1,18 +1,24 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/attachment_media_viewer.dart';
 
 class AttachmentGalleryResult {
   const AttachmentGalleryResult({
     required this.assets,
     required this.caption,
+    required this.editedFilePaths,
+    required this.editedDurationsSeconds,
   });
 
   final List<AssetEntity> assets;
   final String caption;
+  final Map<String, String> editedFilePaths;
+  final Map<String, int> editedDurationsSeconds;
 }
 
 Future<AttachmentGalleryResult?> showZenoraAttachmentGallery(
@@ -28,8 +34,8 @@ Future<AttachmentGalleryResult?> showZenoraAttachmentGallery(
   );
 }
 
-/// An in-app gallery picker. The sheet owns only browsing and selection;
-/// the existing chat composer remains responsible for sending media.
+/// An in-app gallery picker. The sheet owns browsing, selection and local
+/// edit drafts; the existing chat composer remains responsible for sending.
 class AttachmentGallerySheet extends StatefulWidget {
   const AttachmentGallerySheet({super.key});
 
@@ -49,13 +55,23 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
   AssetPathEntity? _selectedAlbum;
   List<AssetEntity> _assets = <AssetEntity>[];
   final List<AssetEntity> _selectedAssets = <AssetEntity>[];
+  final Map<String, String> _editedFilePaths = <String, String>{};
+  final Map<String, int> _editedDurationsSeconds = <String, int>{};
 
   bool _isLoading = true;
   bool _isLoadingMore = false;
   bool _permissionDenied = false;
+  bool _permissionLimited = false;
   bool _hasMore = false;
+  bool _submitted = false;
   String? _error;
   int _page = 0;
+
+  FilterOptionGroup get _mediaFilter => FilterOptionGroup(
+        orders: <OrderOption>[
+          OrderOption(type: OrderOptionType.createDate, asc: false),
+        ],
+      );
 
   @override
   void initState() {
@@ -66,7 +82,21 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
   @override
   void dispose() {
     _captionController.dispose();
+    if (!_submitted) {
+      for (final path in _editedFilePaths.values) {
+        unawaited(_deleteTemporaryFile(path));
+      }
+    }
     super.dispose();
+  }
+
+  Future<void> _deleteTemporaryFile(String path) async {
+    try {
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+    } catch (error) {
+      debugPrint('Could not clean attachment edit temporary file: $error');
+    }
   }
 
   Future<void> _loadGallery() async {
@@ -74,6 +104,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
       setState(() {
         _isLoading = true;
         _permissionDenied = false;
+        _permissionLimited = false;
         _error = null;
       });
     }
@@ -93,6 +124,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
       final albums = await PhotoManager.getAssetPathList(
         type: RequestType.common,
         hasAll: true,
+        filterOption: _mediaFilter,
       );
       if (!mounted) return;
 
@@ -103,18 +135,28 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
           _assets = <AssetEntity>[];
           _hasMore = false;
           _isLoading = false;
+          _permissionLimited = !permission.isAuth && permission.hasAccess;
         });
         return;
       }
 
       final allAlbum = albums.where((album) => album.isAll);
-      final preferredAlbum = allAlbum.isNotEmpty ? allAlbum.first : albums.first;
+      final preferredAlbum =
+          allAlbum.isNotEmpty ? allAlbum.first : albums.first;
       final assets = await preferredAlbum.getAssetListPaged(
         page: 0,
         size: _pageSize,
       );
       final assetCount = await preferredAlbum.assetCountAsync;
       if (!mounted) return;
+
+      final imageCount =
+          assets.where((asset) => asset.type == AssetType.image).length;
+      final videoCount =
+          assets.where((asset) => asset.type == AssetType.video).length;
+      debugPrint(
+        'Zenora attachment gallery first page: images=$imageCount, videos=$videoCount, total=$assetCount',
+      );
 
       setState(() {
         _albums = albums;
@@ -123,6 +165,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
         _page = 0;
         _hasMore = assets.length < assetCount;
         _isLoading = false;
+        _permissionLimited = !permission.isAuth && permission.hasAccess;
       });
     } catch (error, stackTrace) {
       debugPrint('Attachment gallery load failed: $error\n$stackTrace');
@@ -152,6 +195,13 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
       final assets = await album.getAssetListPaged(page: 0, size: _pageSize);
       final assetCount = await album.assetCountAsync;
       if (!mounted || _selectedAlbum?.id != album.id) return;
+      final videos =
+          assets.where((asset) => asset.type == AssetType.video).length;
+      debugPrint(
+        'Zenora attachment album ' + album.name + ': ' +
+            assets.length.toString() + ' items, ' +
+            videos.toString() + ' videos',
+      );
       setState(() {
         _assets = assets;
         _hasMore = assets.length < assetCount;
@@ -199,13 +249,23 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
   }
 
   Future<Uint8List?> _thumbnailFor(AssetEntity asset) {
-    return _thumbnailCache.putIfAbsent(
-      asset.id,
-      () => asset.thumbnailDataWithSize(
+    return _thumbnailCache.putIfAbsent(asset.id, () async {
+      final editedPath = _editedFilePaths[asset.id];
+      if (editedPath != null && asset.type == AssetType.image) {
+        final editedFile = File(editedPath);
+        if (await editedFile.exists()) return editedFile.readAsBytes();
+      }
+      return asset.thumbnailDataWithSize(
         const ThumbnailSize.square(320),
         quality: 78,
-      ),
-    );
+      );
+    });
+  }
+
+  int? _selectionOrderFor(AssetEntity asset) {
+    final index =
+        _selectedAssets.indexWhere((item) => item.id == asset.id);
+    return index < 0 ? null : index + 1;
   }
 
   void _toggleSelection(AssetEntity asset) {
@@ -213,6 +273,10 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
         _selectedAssets.indexWhere((item) => item.id == asset.id);
     if (selectedIndex >= 0) {
       setState(() => _selectedAssets.removeAt(selectedIndex));
+      final editedPath = _editedFilePaths.remove(asset.id);
+      _editedDurationsSeconds.remove(asset.id);
+      _thumbnailCache.remove(asset.id);
+      if (editedPath != null) unawaited(_deleteTemporaryFile(editedPath));
       return;
     }
 
@@ -230,14 +294,74 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
     setState(() {
       _selectedAssets.removeWhere((item) => item.id == asset.id);
     });
+    final editedPath = _editedFilePaths.remove(asset.id);
+    _editedDurationsSeconds.remove(asset.id);
+    _thumbnailCache.remove(asset.id);
+    if (editedPath != null) unawaited(_deleteTemporaryFile(editedPath));
+  }
+
+  void _applyEdit(
+    AssetEntity asset,
+    String filePath,
+    int durationSeconds,
+  ) {
+    final selected = _selectedAssets.any((item) => item.id == asset.id);
+    if (!selected && _selectedAssets.length >= _maxSelection) {
+      unawaited(_deleteTemporaryFile(filePath));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Remove an item before adding this edited media.'),
+        ),
+      );
+      return;
+    }
+
+    final previousPath = _editedFilePaths[asset.id];
+    setState(() {
+      if (!selected) _selectedAssets.add(asset);
+      _editedFilePaths[asset.id] = filePath;
+      if (asset.type == AssetType.video) {
+        _editedDurationsSeconds[asset.id] = durationSeconds;
+      } else {
+        _editedDurationsSeconds.remove(asset.id);
+      }
+      _thumbnailCache.remove(asset.id);
+    });
+    if (previousPath != null && previousPath != filePath) {
+      unawaited(_deleteTemporaryFile(previousPath));
+    }
+  }
+
+  Future<void> _openViewer(AssetEntity asset) async {
+    final initialIndex = _assets.indexWhere((item) => item.id == asset.id);
+    if (initialIndex < 0) return;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierColor: Colors.black,
+      builder: (_) => AttachmentMediaViewer(
+        assets: List<AssetEntity>.unmodifiable(_assets),
+        initialIndex: initialIndex,
+        editedFilePaths: Map<String, String>.of(_editedFilePaths),
+        editedDurationsSeconds: Map<String, int>.of(_editedDurationsSeconds),
+        selectionOrder: _selectionOrderFor,
+        onToggleSelection: _toggleSelection,
+        onEdited: _applyEdit,
+      ),
+    );
   }
 
   void _submitSelection() {
     if (_selectedAssets.isEmpty) return;
+    _submitted = true;
     Navigator.of(context).pop(
       AttachmentGalleryResult(
         assets: List<AssetEntity>.unmodifiable(_selectedAssets),
         caption: _captionController.text.trim(),
+        editedFilePaths: Map<String, String>.unmodifiable(_editedFilePaths),
+        editedDurationsSeconds:
+            Map<String, int>.unmodifiable(_editedDurationsSeconds),
       ),
     );
   }
@@ -255,56 +379,83 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
       padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
       child: Row(
         children: [
-          Expanded(
-            child: _albums.isEmpty || album == null
-                ? const Text(
-                    'Gallery',
-                    style: TextStyle(
-                      color: Palette.primaryText,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  )
-                : DropdownButtonHideUnderline(
-                    child: DropdownButton<AssetPathEntity>(
-                      value: album,
-                      dropdownColor: Palette.trinary,
-                      icon: const Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        color: Palette.primaryText,
-                      ),
-                      style: const TextStyle(
-                        color: Palette.primaryText,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      items: _albums
-                          .map(
-                            (path) => DropdownMenuItem<AssetPathEntity>(
-                              value: path,
-                              child: Text(
-                                path.isAll ? 'Gallery' : path.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: _isLoading
-                          ? null
-                          : (path) {
-                              if (path != null) unawaited(_selectAlbum(path));
-                            },
+          const Expanded(
+            child: Text(
+              'Gallery',
+              style: TextStyle(
+                color: Palette.primaryText,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          PopupMenuButton<AssetPathEntity>(
+            tooltip: 'Choose folder',
+            enabled: !_isLoading && _albums.isNotEmpty,
+            onSelected: (path) => unawaited(_selectAlbum(path)),
+            itemBuilder: (context) => _albums
+                .map(
+                  (path) => PopupMenuItem<AssetPathEntity>(
+                    value: path,
+                    child: Row(
+                      children: [
+                        Icon(
+                          path.isAll
+                              ? Icons.photo_library_outlined
+                              : Icons.folder_outlined,
+                          size: 18,
+                          color: path.id == album?.id
+                              ? Palette.accent
+                              : Palette.accentText,
+                        ),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            path.isAll ? 'Gallery' : path.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (path.id == album?.id) ...[
+                          const SizedBox(width: 8),
+                          const Icon(Icons.check_rounded,
+                              color: Palette.accent, size: 17),
+                        ],
+                      ],
                     ),
                   ),
-          ),
-          Text(
-            _selectedAssets.isEmpty
-                ? 'Select media'
-                : '${_selectedAssets.length}/$_maxSelection selected',
-            style: const TextStyle(
-              color: Palette.accentText,
-              fontSize: 12,
+                )
+                .toList(),
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 190),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              decoration: BoxDecoration(
+                color: Palette.background,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.folder_open_rounded,
+                      color: Palette.accentText, size: 17),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      album == null || album.isAll ? 'All Photos' : album.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Palette.primaryText,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 3),
+                  const Icon(Icons.keyboard_arrow_down_rounded,
+                      color: Palette.accentText, size: 18),
+                ],
+              ),
             ),
           ),
           IconButton(
@@ -331,7 +482,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
             ),
             const SizedBox(height: 14),
             const Text(
-              'Allow photo access to browse your gallery',
+              'Allow photo and video access to browse your gallery',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Palette.primaryText,
@@ -359,6 +510,37 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildLimitedAccessNotice() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: Palette.background,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.info_outline_rounded,
+              color: Palette.accentText, size: 17),
+          const SizedBox(width: 8),
+          const Expanded(
+            child: Text(
+              'Gallery access is limited. Include videos in Android photo access settings.',
+              style: TextStyle(color: Palette.accentText, fontSize: 11),
+            ),
+          ),
+          TextButton(
+            onPressed: () async {
+              await PhotoManager.openSetting();
+              if (mounted) await _loadGallery();
+            },
+            child: const Text('Manage'),
+          ),
+        ],
       ),
     );
   }
@@ -402,99 +584,134 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
   }
 
   Widget _buildMediaCell(AssetEntity asset) {
-    final selectedIndex =
-        _selectedAssets.indexWhere((item) => item.id == asset.id);
-    final isSelected = selectedIndex >= 0;
+    final selectedOrder = _selectionOrderFor(asset);
+    final isSelected = selectedOrder != null;
+    final isEdited = _editedFilePaths.containsKey(asset.id);
+    final durationSeconds =
+        _editedDurationsSeconds[asset.id] ?? asset.duration;
 
-    return GestureDetector(
-      onTap: () => _toggleSelection(asset),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(2),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Container(color: Palette.quaternary),
-            FutureBuilder<Uint8List?>(
-              future: _thumbnailFor(asset),
-              builder: (context, snapshot) {
-                final bytes = snapshot.data;
-                if (bytes == null) {
-                  return const Center(
-                    child: Icon(Icons.image_outlined,
-                        color: Palette.accentText, size: 24),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(2),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Material(
+            color: Palette.quaternary,
+            child: InkWell(
+              onTap: () => unawaited(_openViewer(asset)),
+              child: FutureBuilder<Uint8List?>(
+                future: _thumbnailFor(asset),
+                builder: (context, snapshot) {
+                  final bytes = snapshot.data;
+                  if (bytes == null) {
+                    return const Center(
+                      child: Icon(Icons.image_outlined,
+                          color: Palette.accentText, size: 24),
+                    );
+                  }
+                  return Image.memory(
+                    bytes,
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                    cacheWidth: 320,
+                    cacheHeight: 320,
                   );
-                }
-                return Image.memory(
-                  bytes,
-                  fit: BoxFit.cover,
-                  gaplessPlayback: true,
-                  cacheWidth: 320,
-                  cacheHeight: 320,
-                );
-              },
+                },
+              ),
             ),
-            if (asset.type == AssetType.video)
-              Positioned(
-                left: 6,
-                bottom: 6,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.62),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.play_arrow_rounded,
-                            color: Colors.white, size: 12),
-                        Text(
-                          _durationLabel(asset.duration),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                          ),
+          ),
+          if (asset.type == AssetType.video)
+            Positioned(
+              left: 6,
+              bottom: 6,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.62),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.play_arrow_rounded,
+                          color: Colors.white, size: 12),
+                      Text(
+                        _durationLabel(durationSeconds),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
                         ),
-                      ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          if (isEdited)
+            Positioned(
+              left: 6,
+              top: 6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.64),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: const Text(
+                  'EDITED',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 8,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ),
+            ),
+          if (isSelected)
+            IgnorePointer(
+              child: ColoredBox(color: Colors.black.withValues(alpha: 0.18)),
+            ),
+          Positioned(
+            top: 5,
+            right: 5,
+            child: Material(
+              color: Colors.transparent,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => _toggleSelection(asset),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 140),
+                  width: 29,
+                  height: 29,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: isSelected ? Palette.accent : Colors.black38,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white,
+                      width: isSelected ? 0 : 1.5,
                     ),
                   ),
+                  child: isSelected
+                      ? Text(
+                          selectedOrder.toString(),
+                          style: const TextStyle(
+                            color: Palette.background,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        )
+                      : null,
                 ),
-              ),
-            if (isSelected)
-              ColoredBox(color: Colors.black.withValues(alpha: 0.18)),
-            Positioned(
-              top: 7,
-              right: 7,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 140),
-                width: 25,
-                height: 25,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: isSelected ? Palette.accent : Colors.black26,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white,
-                    width: isSelected ? 0 : 1.5,
-                  ),
-                ),
-                child: isSelected
-                    ? Text(
-                        '${selectedIndex + 1}',
-                        style: const TextStyle(
-                          color: Palette.background,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      )
-                    : null,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -516,17 +733,25 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: SizedBox.expand(
-                    child: FutureBuilder<Uint8List?>(
-                      future: _thumbnailFor(asset),
-                      builder: (context, snapshot) {
-                        final bytes = snapshot.data;
-                        return bytes == null
-                            ? Container(color: Palette.quaternary)
-                            : Image.memory(bytes, fit: BoxFit.cover);
-                      },
+                Positioned.fill(
+                  child: Material(
+                    color: Palette.quaternary,
+                    borderRadius: BorderRadius.circular(8),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => unawaited(_openViewer(asset)),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: FutureBuilder<Uint8List?>(
+                          future: _thumbnailFor(asset),
+                          builder: (context, snapshot) {
+                            final bytes = snapshot.data;
+                            return bytes == null
+                                ? Container(color: Palette.quaternary)
+                                : Image.memory(bytes, fit: BoxFit.cover);
+                          },
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -542,7 +767,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
                       shape: BoxShape.circle,
                     ),
                     child: Text(
-                      '${index + 1}',
+                      (index + 1).toString(),
                       style: const TextStyle(
                         color: Palette.background,
                         fontSize: 10,
@@ -551,20 +776,28 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
                     ),
                   ),
                 ),
+                if (_editedFilePaths.containsKey(asset.id))
+                  const Positioned(
+                    right: 3,
+                    bottom: 3,
+                    child: Icon(Icons.edit_rounded,
+                        color: Colors.white, size: 13),
+                  ),
                 Positioned(
                   right: -5,
                   top: -5,
-                  child: GestureDetector(
-                    onTap: () => _removeSelection(asset),
-                    child: Container(
-                      width: 21,
-                      height: 21,
-                      decoration: const BoxDecoration(
-                        color: Palette.trinary,
-                        shape: BoxShape.circle,
+                  child: Material(
+                    color: Palette.trinary,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () => _removeSelection(asset),
+                      child: const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: Icon(Icons.close_rounded,
+                            color: Palette.primaryText, size: 15),
                       ),
-                      child: const Icon(Icons.close_rounded,
-                          color: Palette.primaryText, size: 15),
                     ),
                   ),
                 ),
@@ -626,7 +859,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
                               color: Palette.background, size: 18),
                           const SizedBox(width: 3),
                           Text(
-                            '${_selectedAssets.length}',
+                            _selectedAssets.length.toString(),
                             style: const TextStyle(
                               color: Palette.background,
                               fontSize: 13,
@@ -681,6 +914,43 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
     );
   }
 
+  Widget _buildMediaGrid(ScrollController scrollController) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification.metrics.extentAfter < 520) {
+          unawaited(_loadMore());
+        }
+        return false;
+      },
+      child: GridView.builder(
+        controller: scrollController,
+        padding: const EdgeInsets.fromLTRB(2, 0, 2, 4),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          crossAxisSpacing: 2,
+          mainAxisSpacing: 2,
+          childAspectRatio: 1,
+        ),
+        itemCount: _assets.length + (_hasMore ? 3 : 0),
+        itemBuilder: (context, index) {
+          if (index >= _assets.length) {
+            return const Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  color: Palette.accent,
+                  strokeWidth: 2,
+                ),
+              ),
+            );
+          }
+          return _buildMediaCell(_assets[index]);
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return DraggableScrollableSheet(
@@ -718,44 +988,17 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
                                 strokeWidth: 2,
                               ),
                             )
-                          : _assets.isEmpty
-                              ? _buildEmptyState()
-                              : NotificationListener<ScrollNotification>(
-                                  onNotification: (notification) {
-                                    if (notification.metrics.extentAfter < 520) {
-                                      unawaited(_loadMore());
-                                    }
-                                    return false;
-                                  },
-                                  child: GridView.builder(
-                                    controller: scrollController,
-                                    padding: const EdgeInsets.fromLTRB(2, 0, 2, 4),
-                                    gridDelegate:
-                                        const SliverGridDelegateWithFixedCrossAxisCount(
-                                      crossAxisCount: 3,
-                                      crossAxisSpacing: 2,
-                                      mainAxisSpacing: 2,
-                                      childAspectRatio: 1,
-                                    ),
-                                    itemCount:
-                                        _assets.length + (_hasMore ? 3 : 0),
-                                    itemBuilder: (context, index) {
-                                      if (index >= _assets.length) {
-                                        return const Center(
-                                          child: SizedBox(
-                                            width: 20,
-                                            height: 20,
-                                            child: CircularProgressIndicator(
-                                              color: Palette.accent,
-                                              strokeWidth: 2,
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                      return _buildMediaCell(_assets[index]);
-                                    },
-                                  ),
+                          : Column(
+                              children: [
+                                if (_permissionLimited)
+                                  _buildLimitedAccessNotice(),
+                                Expanded(
+                                  child: _assets.isEmpty
+                                      ? _buildEmptyState()
+                                      : _buildMediaGrid(scrollController),
                                 ),
+                              ],
+                            ),
                 ),
                 _buildFooter(),
               ],
