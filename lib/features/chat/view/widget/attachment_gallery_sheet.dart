@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/attachment_video_editor_service.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/attachment_gallery_selection.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/attachment_photo_editor.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/attachment_media_viewer.dart';
 
@@ -302,6 +303,12 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
     setState(() => _selectedAssets.add(asset));
   }
 
+  void _reorderSelection(int oldIndex, int newIndex) {
+    setState(() {
+      reorderGallerySelection<AssetEntity>(_selectedAssets, oldIndex, newIndex);
+    });
+  }
+
   void _removeSelection(AssetEntity asset) {
     setState(() {
       _selectedAssets.removeWhere((item) => item.id == asset.id);
@@ -403,6 +410,8 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
         photoEditDrafts:
             Map<String, AttachmentPhotoEditDraft>.of(_photoEditDrafts),
         selectionOrder: _selectionOrderFor,
+        selectedAssets: () => List<AssetEntity>.unmodifiable(_selectedAssets),
+        onReorderSelection: _reorderSelection,
         onToggleSelection: _toggleSelection,
         onEdited: _applyEdit,
         onVideoEditDraftChanged: _applyVideoEditDraft,
@@ -786,89 +795,97 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
 
     return SizedBox(
       height: 72,
-      child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+      child: ReorderableListView.builder(
         scrollDirection: Axis.horizontal,
+        buildDefaultDragHandles: false,
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
         itemCount: _selectedAssets.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        onReorder: _reorderSelection,
         itemBuilder: (context, index) {
           final asset = _selectedAssets[index];
-          return SizedBox(
-            width: 58,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned.fill(
-                  child: Material(
-                    color: Palette.quaternary,
-                    borderRadius: BorderRadius.circular(8),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: () => unawaited(_openViewer(asset)),
-                      child: ClipRRect(
+          return ReorderableDelayedDragStartListener(
+            key: ValueKey<String>('gallery-selection-${asset.id}'),
+            index: index,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: SizedBox(
+                width: 58,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: Material(
+                        color: Palette.quaternary,
                         borderRadius: BorderRadius.circular(8),
-                        child: FutureBuilder<Uint8List?>(
-                          future: _thumbnailFor(asset),
-                          builder: (context, snapshot) {
-                            final bytes = snapshot.data;
-                            return bytes == null
-                                ? Container(color: Palette.quaternary)
-                                : Image.memory(bytes, fit: BoxFit.cover);
-                          },
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () => unawaited(_openViewer(asset)),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: FutureBuilder<Uint8List?>(
+                              future: _thumbnailFor(asset),
+                              builder: (context, snapshot) {
+                                final bytes = snapshot.data;
+                                return bytes == null
+                                    ? Container(color: Palette.quaternary)
+                                    : Image.memory(bytes, fit: BoxFit.cover);
+                              },
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-                Positioned(
-                  left: 3,
-                  top: 3,
-                  child: Container(
-                    width: 19,
-                    height: 19,
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(
-                      color: Palette.accent,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      (index + 1).toString(),
-                      style: const TextStyle(
-                        color: Palette.background,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
+                    Positioned(
+                      left: 3,
+                      top: 3,
+                      child: Container(
+                        width: 19,
+                        height: 19,
+                        alignment: Alignment.center,
+                        decoration: const BoxDecoration(
+                          color: Palette.accent,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          (index + 1).toString(),
+                          style: const TextStyle(
+                            color: Palette.background,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-                if (_editedFilePaths.containsKey(asset.id) ||
-                    _videoEditDrafts.containsKey(asset.id) ||
-                    _photoEditDrafts.containsKey(asset.id))
-                  const Positioned(
-                    right: 3,
-                    bottom: 3,
-                    child: Icon(Icons.edit_rounded,
-                        color: Colors.white, size: 13),
-                  ),
-                Positioned(
-                  right: -5,
-                  top: -5,
-                  child: Material(
-                    color: Palette.trinary,
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () => _removeSelection(asset),
-                      child: const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: Icon(Icons.close_rounded,
-                            color: Palette.primaryText, size: 15),
+                    if (_editedFilePaths.containsKey(asset.id) ||
+                        _videoEditDrafts.containsKey(asset.id) ||
+                        _photoEditDrafts.containsKey(asset.id))
+                      const Positioned(
+                        right: 3,
+                        bottom: 3,
+                        child: Icon(Icons.edit_rounded,
+                            color: Colors.white, size: 13),
+                      ),
+                    Positioned(
+                      right: -5,
+                      top: -5,
+                      child: Material(
+                        color: Palette.trinary,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () => _removeSelection(asset),
+                          child: const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: Icon(Icons.close_rounded,
+                                color: Palette.primaryText, size: 15),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
           );
         },

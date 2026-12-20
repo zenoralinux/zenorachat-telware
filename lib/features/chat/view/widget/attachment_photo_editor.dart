@@ -414,12 +414,14 @@ class AttachmentPhotoEditor extends StatefulWidget {
     required this.initialDraft,
     required this.onCancel,
     required this.onDone,
+    this.selectionAccessory,
   });
 
   final String filePath;
   final AttachmentPhotoEditDraft initialDraft;
   final VoidCallback onCancel;
   final ValueChanged<AttachmentPhotoEditDraft> onDone;
+  final Widget? selectionAccessory;
 
   @override
   State<AttachmentPhotoEditor> createState() => _AttachmentPhotoEditorState();
@@ -1083,6 +1085,7 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
                 ],
               ),
             ),
+            if (widget.selectionAccessory != null) widget.selectionAccessory!,
           ],
         ),
       ),

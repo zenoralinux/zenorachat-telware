@@ -21,6 +21,8 @@ class AttachmentMediaViewer extends StatefulWidget {
     required this.videoEditDrafts,
     required this.photoEditDrafts,
     required this.selectionOrder,
+    required this.selectedAssets,
+    required this.onReorderSelection,
     required this.onToggleSelection,
     required this.onEdited,
     required this.onVideoEditDraftChanged,
@@ -34,6 +36,8 @@ class AttachmentMediaViewer extends StatefulWidget {
   final Map<String, AttachmentVideoEditDraft> videoEditDrafts;
   final Map<String, AttachmentPhotoEditDraft> photoEditDrafts;
   final int? Function(AssetEntity asset) selectionOrder;
+  final List<AssetEntity> Function() selectedAssets;
+  final void Function(int oldIndex, int newIndex) onReorderSelection;
   final ValueChanged<AssetEntity> onToggleSelection;
   final void Function(AssetEntity asset, String filePath, int durationSeconds)
       onEdited;
@@ -53,6 +57,8 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
   late final Map<String, AttachmentVideoEditDraft> _videoEditDrafts;
   late final Map<String, AttachmentPhotoEditDraft> _photoEditDrafts;
   final Map<String, Future<File?>> _fileCache = <String, Future<File?>>{};
+  final Map<String, Future<Uint8List?>> _selectionThumbnailCache =
+      <String, Future<Uint8List?>>{};
 
   int _index = 0;
   int _videoGeneration = 0;
@@ -86,6 +92,9 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
     _photoEditDrafts =
         Map<String, AttachmentPhotoEditDraft>.of(widget.photoEditDrafts);
     unawaited(_prepareCurrentVideo());
+    if (_asset.type == AssetType.image) {
+      unawaited(_editCurrentPhoto());
+    }
   }
 
   @override
@@ -268,6 +277,9 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
       unawaited(AttachmentVideoEditorService.deleteFiles(previousFrames));
     }
     unawaited(_prepareCurrentVideo());
+    if (widget.assets[index].type == AssetType.image) {
+      unawaited(_editCurrentPhoto());
+    }
   }
 
   Future<void> _clearFilmstrip() async {
@@ -476,6 +488,225 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
       widget.onPhotoEditDraftChanged(asset, draft);
     }
     if (mounted) setState(() => _photoEditMode = false);
+  }
+
+  Future<Uint8List?> _selectionThumbnailFor(AssetEntity asset) {
+    return _selectionThumbnailCache.putIfAbsent(
+      asset.id,
+      () => asset.thumbnailDataWithSize(
+        const ThumbnailSize.square(160),
+        quality: 82,
+      ),
+    );
+  }
+
+  void _toggleSelectionFromViewer(AssetEntity asset) {
+    final wasSelected = widget.selectionOrder(asset) != null;
+    widget.onToggleSelection(asset);
+    if (wasSelected) {
+      _editedPaths.remove(asset.id);
+      _editedDurations.remove(asset.id);
+      _videoEditDrafts.remove(asset.id);
+      _photoEditDrafts.remove(asset.id);
+      _fileCache.remove(asset.id);
+      _selectionThumbnailCache.remove(asset.id);
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _openSelectedAsset(AssetEntity asset) async {
+    final nextIndex = widget.assets.indexWhere((item) => item.id == asset.id);
+    if (nextIndex < 0 || nextIndex == _index) return;
+    if (_photoEditMode) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Finish editing this photo before switching media.'),
+        ),
+      );
+      return;
+    }
+    _handlePageChanged(nextIndex);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _pageController.hasClients) {
+        _pageController.jumpToPage(nextIndex);
+      }
+    });
+  }
+
+  Widget _buildSelectedMediaStrip({bool allowOpen = true}) {
+    final selected = widget.selectedAssets();
+    if (selected.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      height: 78,
+      color: const Color(0xFF171B22),
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Text(
+              selected.length.toString(),
+              style: const TextStyle(
+                color: Palette.accent,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          Expanded(
+            child: ReorderableListView.builder(
+              scrollDirection: Axis.horizontal,
+              buildDefaultDragHandles: false,
+              padding: const EdgeInsets.only(right: 10),
+              itemCount: selected.length,
+              onReorder: (oldIndex, newIndex) {
+                widget.onReorderSelection(oldIndex, newIndex);
+                if (mounted) setState(() {});
+              },
+              itemBuilder: (context, index) {
+                final selectedAsset = selected[index];
+                final isCurrent = selectedAsset.id == _asset.id;
+                return ReorderableDelayedDragStartListener(
+                  key: ValueKey<String>('viewer-selection-${selectedAsset.id}'),
+                  index: index,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 7),
+                    child: SizedBox(
+                      width: 56,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Positioned.fill(
+                            child: GestureDetector(
+                              onTap: allowOpen
+                                  ? () => unawaited(_openSelectedAsset(selectedAsset))
+                                  : null,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(7),
+                                  border: Border.all(
+                                    color: isCurrent
+                                        ? Palette.accent
+                                        : Colors.white24,
+                                    width: isCurrent ? 2 : 1,
+                                  ),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: FutureBuilder<Uint8List?>(
+                                    future: _selectionThumbnailFor(selectedAsset),
+                                    builder: (context, snapshot) {
+                                      final bytes = snapshot.data;
+                                      return bytes == null
+                                          ? const ColoredBox(color: Color(0xFF292D35))
+                                          : Image.memory(
+                                              bytes,
+                                              fit: BoxFit.cover,
+                                              gaplessPlayback: true,
+                                              cacheWidth: 160,
+                                              cacheHeight: 160,
+                                            );
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            left: 2,
+                            top: 2,
+                            child: Container(
+                              width: 18,
+                              height: 18,
+                              alignment: Alignment.center,
+                              decoration: const BoxDecoration(
+                                color: Palette.accent,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Text(
+                                (index + 1).toString(),
+                                style: const TextStyle(
+                                  color: Palette.background,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            right: -4,
+                            top: -4,
+                            child: Material(
+                              color: const Color(0xFF343943),
+                              shape: const CircleBorder(),
+                              child: InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: () => _toggleSelectionFromViewer(selectedAsset),
+                                child: const SizedBox(
+                                  width: 19,
+                                  height: 19,
+                                  child: Icon(Icons.close_rounded,
+                                      color: Colors.white, size: 13),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEditorSelectionAccessory(AssetEntity asset) {
+    final order = widget.selectionOrder(asset);
+    final selectedCount = widget.selectedAssets().length;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          color: const Color(0xFF171B22),
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
+          child: Row(
+            children: [
+              Text(
+                '$selectedCount selected',
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              OutlinedButton.icon(
+                onPressed: () => _toggleSelectionFromViewer(asset),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: BorderSide(
+                    color: order == null ? Colors.white38 : Palette.accent,
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                ),
+                icon: Icon(
+                  order == null ? Icons.circle_outlined : Icons.check_circle_rounded,
+                  size: 17,
+                  color: order == null ? Colors.white70 : Palette.accent,
+                ),
+                label: Text(order == null ? 'Select' : 'Selected $order'),
+              ),
+            ],
+          ),
+        ),
+        _buildSelectedMediaStrip(allowOpen: false),
+      ],
+    );
   }
 
   Widget _buildThumbnailFallback(AssetEntity asset) {
@@ -856,54 +1087,25 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
 
   Widget _buildViewerFooter(AssetEntity asset, int? order) {
     final selected = order != null;
-    final isVideo = asset.type == AssetType.video;
-
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
-      child: Row(
-        children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: () {
-                final wasSelected = widget.selectionOrder(asset) != null;
-                widget.onToggleSelection(asset);
-                if (wasSelected) {
-                  _editedPaths.remove(asset.id);
-                  _editedDurations.remove(asset.id);
-                  _videoEditDrafts.remove(asset.id);
-                  _photoEditDrafts.remove(asset.id);
-                  _fileCache.remove(asset.id);
-                }
-                setState(() {});
-              },
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.white,
-                side: BorderSide(
-                  color: selected ? Palette.accent : Colors.white54,
-                ),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-              ),
-              icon: Icon(
-                selected ? Icons.check_circle_rounded : Icons.circle_outlined,
-                color: selected ? Palette.accent : Colors.white,
-              ),
-              label: Text(selected ? 'Selected ' + order.toString() : 'Select'),
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+      child: SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: () => _toggleSelectionFromViewer(asset),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Colors.white,
+            side: BorderSide(
+              color: selected ? Palette.accent : Colors.white54,
             ),
+            padding: const EdgeInsets.symmetric(vertical: 12),
           ),
-          if (!isVideo) ...[
-            const SizedBox(width: 10),
-            FilledButton.icon(
-              onPressed: asset.type == AssetType.image ? _editCurrentPhoto : null,
-              style: FilledButton.styleFrom(
-                backgroundColor: Palette.accent,
-                foregroundColor: Palette.background,
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-              ),
-              icon: const Icon(Icons.tune_rounded),
-              label: const Text('Edit photo'),
-            ),
-          ],
-        ],
+          icon: Icon(
+            selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+            color: selected ? Palette.accent : Colors.white,
+          ),
+          label: Text(selected ? 'Selected $order' : 'Select'),
+        ),
       ),
     );
   }
@@ -934,6 +1136,7 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
               filePath: file.path,
               initialDraft:
                   _photoEditDrafts[asset.id] ?? AttachmentPhotoEditDraft.empty,
+              selectionAccessory: _buildEditorSelectionAccessory(asset),
               onCancel: () => _finishPhotoEditor(null),
               onDone: _finishPhotoEditor,
             );
@@ -975,6 +1178,7 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
                 _buildVideoEditorPanel()
               else
                 _buildViewerFooter(asset, order),
+              _buildSelectedMediaStrip(),
             ],
           ),
         ),
