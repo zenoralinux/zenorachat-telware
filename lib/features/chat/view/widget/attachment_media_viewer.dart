@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show FontFeature;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
