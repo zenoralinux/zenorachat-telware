@@ -244,9 +244,29 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
   }
 
   void _handlePageChanged(int index) {
-    if (index == _index || _videoEditMode) return;
-    unawaited(_clearFilmstrip());
-    setState(() => _index = index);
+    if (index == _index) return;
+    final previousAssetId = _asset.id;
+    final previousFrames = List<String>.of(_filmstripPaths);
+    _filmstripPaths = <String>[];
+    if (_videoEditMode) {
+      final previousDraft = _draftAtEditorOpen;
+      if (previousDraft == null) {
+        _videoEditDrafts.remove(previousAssetId);
+      } else {
+        _videoEditDrafts[previousAssetId] = previousDraft;
+      }
+    }
+    setState(() {
+      _index = index;
+      _videoEditMode = false;
+      _filmstripPreparing = false;
+      _filmstripError = null;
+      _draftAtEditorOpen = null;
+      _rangeEndPending = false;
+    });
+    if (previousFrames.isNotEmpty) {
+      unawaited(AttachmentVideoEditorService.deleteFiles(previousFrames));
+    }
     unawaited(_prepareCurrentVideo());
   }
 
@@ -919,9 +939,7 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
               Expanded(
                 child: PageView.builder(
                   controller: _pageController,
-                  physics: _videoEditMode
-                      ? const NeverScrollableScrollPhysics()
-                      : const PageScrollPhysics(),
+                  physics: const PageScrollPhysics(),
                   itemCount: widget.assets.length,
                   onPageChanged: _handlePageChanged,
                   itemBuilder: (context, index) {
