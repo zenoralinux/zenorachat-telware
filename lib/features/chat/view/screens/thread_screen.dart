@@ -468,6 +468,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           await client.sendDocumentMessage(
             roomId: _discussionRoomId,
             filePath: filePath,
+            clientMessageId: _newCommentOperationId('comment-file'),
             caption: text,
             replyToId: _discussionRootMessageId,
             channelThreadChannelRoomId: channelRoomId,
