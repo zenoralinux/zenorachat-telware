@@ -12,6 +12,7 @@ on:
       - fix/zenora-photo-video-send-contract-phase1-20261220
       - feat/zenora-central-upload-manager-phase2-20261220
       - feat/zenora-visible-media-upload-progress-phase3-20261220
+      - feat/zenora-media-upload-auto-recovery-phase4-20261220
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217
       - fix/zenora-comments-english-avatar-bubble-layout-20261217
@@ -173,6 +174,13 @@ jobs:
 
       - name: Run persistent media upload manager tests
         run: flutter test test/core/services/zenora_upload_manager_test.dart
+
+      - name: Verify restart recovery is connected to ordinary photo and video messages
+        run: |
+          set -euo pipefail
+          grep -Fq 'claimAutomaticRecovery' lib/core/services/zenora_upload_manager.dart
+          grep -Fq '_resumeInterruptedMediaUpload' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq "record.error == 'APP_RESTARTED'" lib/features/chat/view_model/chatting_controller.dart
 
       - name: Run tests
         run: |
