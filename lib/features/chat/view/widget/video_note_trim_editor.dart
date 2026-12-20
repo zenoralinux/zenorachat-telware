@@ -29,6 +29,7 @@ class VideoNoteTrimEditor extends StatefulWidget {
     required this.onDiscard,
     required this.onSend,
     required this.isSending,
+    required this.isPreparingFrames,
   });
 
   final String filePath;
@@ -40,6 +41,7 @@ class VideoNoteTrimEditor extends StatefulWidget {
   final VoidCallback onDiscard;
   final VoidCallback onSend;
   final bool isSending;
+  final bool isPreparingFrames;
 
   @override
   State<VideoNoteTrimEditor> createState() => _VideoNoteTrimEditorState();
@@ -309,6 +311,7 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
         isPreparingPreview: _preparing,
         previewAvailable: _ready && _previewError == null,
         isSending: widget.isSending,
+        isPreparingFrames: widget.isPreparingFrames,
         onStartChanged: _changeStart,
         onEndChanged: _changeEnd,
         onPreview: _togglePreview,
@@ -333,6 +336,7 @@ class VideoNoteTrimBar extends StatelessWidget {
     required this.isPreparingPreview,
     required this.previewAvailable,
     required this.isSending,
+    this.isPreparingFrames = false,
     required this.onStartChanged,
     required this.onEndChanged,
     required this.onPreview,
@@ -349,6 +353,7 @@ class VideoNoteTrimBar extends StatelessWidget {
   final bool isPreparingPreview;
   final bool previewAvailable;
   final bool isSending;
+  final bool isPreparingFrames;
   final ValueChanged<int> onStartChanged;
   final ValueChanged<int> onEndChanged;
   final VoidCallback onPreview;
@@ -454,7 +459,23 @@ class VideoNoteTrimBar extends StatelessWidget {
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(22),
                             child: framePaths.isEmpty
-                                ? const ColoredBox(color: Color(0xFF30343D))
+                                ? ColoredBox(
+                                    color: const Color(0xFF30343D),
+                                    child: isPreparingFrames
+                                        ? const Center(
+                                            child: SizedBox(
+                                              width: 15,
+                                              height: 15,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                valueColor: AlwaysStoppedAnimation<Color>(
+                                                  Colors.white70,
+                                                ),
+                                              ),
+                                            ),
+                                          )
+                                        : const SizedBox.expand(),
+                                  )
                                 : Row(
                                     children: [
                                       for (final frame in framePaths)
