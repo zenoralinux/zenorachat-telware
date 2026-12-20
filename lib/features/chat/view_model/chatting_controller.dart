@@ -80,10 +80,19 @@ class ChattingController {
   final Map<String, CancelToken> _videoNoteUploadCancelTokens = <String, CancelToken>{};
   final Map<String, int> _videoNoteUploadLastProgress = <String, int>{};
   final Set<String> _videoSendInProgress = <String>{};
+  final Map<String, CancelToken> _videoUploadCancelTokens = <String, CancelToken>{};
+  final Map<String, int> _videoUploadLastProgress = <String, int>{};
   final Set<String> _voiceSendInProgress = <String>{};
   final Map<String, CancelToken> _voiceUploadCancelTokens = <String, CancelToken>{};
   final Map<String, int> _voiceUploadLastProgress = <String, int>{};
   final Set<String> _photoSendInProgress = <String>{};
+  final Map<String, CancelToken> _photoUploadCancelTokens = <String, CancelToken>{};
+  final Map<String, int> _photoUploadLastProgress = <String, int>{};
+  final Set<String> _documentSendInProgress = <String>{};
+  final Map<String, CancelToken> _documentUploadCancelTokens = <String, CancelToken>{};
+  final Map<String, int> _documentUploadLastProgress = <String, int>{};
+  final Map<String, CancelToken> _albumUploadCancelTokens = <String, CancelToken>{};
+  final Map<String, int> _albumUploadLastProgress = <String, int>{};
   final Set<String> _stickerSendInProgress = <String>{};
   final Set<String> _gifSendInProgress = <String>{};
   final Set<String> _albumSendInProgress = <String>{};
@@ -373,15 +382,32 @@ class ChattingController {
             message.messageContentType == MessageContentType.image &&
             message.content is ImageContent &&
             ((message.content as ImageContent).mediaItems?.length ?? 0) > 1) {
-          // Album upload batches do not expose an idempotency key. A pending
-          // optimistic album left by a process death cannot be retried safely.
+          // Album batches have no client idempotency key. Keep an interrupted
+          // optimistic album visible, but do not replay an ambiguous finalize.
           final albumOperationKey = '$chatId:${message.localId}';
           if (!_albumSendInProgress.contains(albumOperationKey)) {
-            _ref.read(chatsViewModelProvider.notifier).removeLocalMessage(
-              chatId,
-              message.localId,
+            _ref.read(chatsViewModelProvider.notifier).updatePhotoUploadState(
+              chatId: chatId,
+              localMessageId: message.localId,
+              progress: 0,
+              isUploading: false,
+              uploadFailed: true,
+              uploadError: 'Album upload was interrupted. It was kept locally and was not retried automatically.',
             );
             await _persistCurrentZenoraChats();
+          }
+        } else if (message.id == null &&
+            message.localId.isNotEmpty &&
+            message.messageType == MessageType.normal &&
+            message.messageContentType == MessageContentType.file &&
+            message.content is DocumentContent) {
+          final document = message.content as DocumentContent;
+          if ((document.filePath ?? '').trim().isNotEmpty &&
+              !document.uploadFailed && !document.isUploading) {
+            await _sendPendingZenoraDocumentMessage(
+              chatId: chatId,
+              localMessageId: message.localId,
+            );
           }
         } else if (message.id == null &&
             message.localId.isNotEmpty &&
