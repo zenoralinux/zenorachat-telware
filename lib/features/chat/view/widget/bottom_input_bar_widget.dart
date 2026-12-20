@@ -741,6 +741,19 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     for (var index = 0; index < selected.length; index++) {
       final item = selected[index];
       widget.sendMessage(
+        ref: ref,
+        contentType: item['contentType'] as String,
+        fileName: item['fileName'] as String,
+        filePath: item['path'] as String,
+        caption: index == 0 ? result.caption : null,
+        durationSeconds: item['durationSeconds'] as int? ?? 0,
+        isMusic: true,
+      );
+      mediaFiles.add(item['path'] as String);
+    }
+
+    if (mounted) setState(() {});
+  }
 
   void sendGifsStickers(String mediaPath, String mediaType) async {
     if (widget.notAllowedToSend) return;
