@@ -5,6 +5,35 @@ import 'package:telware_cross_platform/features/chat/view/widget/video_note_came
 
 void main() {
 
+  test('uses the same orientation precedence as CameraPreview', () {
+    expect(
+      videoNoteApplicablePreviewOrientation(
+        isRecordingVideo: true,
+        recordingOrientation: DeviceOrientation.portraitUp,
+        deviceOrientation: DeviceOrientation.landscapeLeft,
+      ),
+      DeviceOrientation.portraitUp,
+    );
+    expect(
+      videoNoteApplicablePreviewOrientation(
+        isRecordingVideo: false,
+        previewPauseOrientation: DeviceOrientation.portraitDown,
+        lockedCaptureOrientation: DeviceOrientation.landscapeLeft,
+        deviceOrientation: DeviceOrientation.landscapeRight,
+      ),
+      DeviceOrientation.portraitDown,
+    );
+    expect(
+      videoNoteApplicablePreviewOrientation(
+        isRecordingVideo: false,
+        lockedCaptureOrientation: DeviceOrientation.landscapeLeft,
+        deviceOrientation: DeviceOrientation.portraitUp,
+      ),
+      DeviceOrientation.landscapeLeft,
+    );
+  });
+
+
   test('camera preview ratio follows CameraPreview orientation', () {
     expect(
       videoNoteOrientedPreviewAspectRatio(

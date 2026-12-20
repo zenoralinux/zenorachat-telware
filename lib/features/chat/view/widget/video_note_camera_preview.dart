@@ -3,6 +3,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 
+/// Mirrors CameraPreview's orientation priority: recording orientation,
+/// paused-preview orientation, locked capture orientation, then device UI
+/// orientation. Keeping the same source prevents the outer crop from fighting
+/// CameraPreview's own rotation/aspect-ratio calculation.
+DeviceOrientation videoNoteApplicablePreviewOrientation({
+  required bool isRecordingVideo,
+  required DeviceOrientation deviceOrientation,
+  DeviceOrientation? recordingOrientation,
+  DeviceOrientation? previewPauseOrientation,
+  DeviceOrientation? lockedCaptureOrientation,
+}) {
+  if (isRecordingVideo && recordingOrientation != null) {
+    return recordingOrientation;
+  }
+  return previewPauseOrientation ??
+      lockedCaptureOrientation ??
+      deviceOrientation;
+}
+
 /// Returns the display aspect ratio used by CameraPreview after its
 /// orientation-aware quarter-turn. Portrait presentation inverts the sensor
 /// ratio before the circular viewport applies a BoxFit.cover crop.
@@ -130,11 +149,20 @@ class VideoNoteCameraPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final cameraReady = controller?.value.isInitialized == true;
     final cameraValue = cameraReady ? controller!.value : null;
+    final previewOrientation = cameraValue == null
+        ? DeviceOrientation.portraitUp
+        : videoNoteApplicablePreviewOrientation(
+            isRecordingVideo: cameraValue.isRecordingVideo,
+            recordingOrientation: cameraValue.recordingOrientation,
+            previewPauseOrientation: cameraValue.previewPauseOrientation,
+            lockedCaptureOrientation: cameraValue.lockedCaptureOrientation,
+            deviceOrientation: cameraValue.deviceOrientation,
+          );
     final displayAspectRatio = cameraValue == null
         ? 1.0
         : videoNoteOrientedPreviewAspectRatio(
             cameraAspectRatio: cameraValue.aspectRatio,
-            deviceOrientation: cameraValue.deviceOrientation,
+            deviceOrientation: previewOrientation,
           );
     final previewWidth = displayAspectRatio >= 1.0
         ? displayAspectRatio * 1000
