@@ -72,6 +72,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
   bool _handledEnd = false;
   Offset? _lastDoubleTapPosition;
   double _renderedDiameter = _diameter;
+  bool _isBorrowedController = false;
 
   final ZenoraVideoNotePlaybackService _playback =
       ZenoraVideoNotePlaybackService.instance;
@@ -100,6 +101,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
             _playback.activeFilePath == widget.filePath)) {
       _controller = sharedController;
       _loadedFilePath = _playback.activeFilePath;
+      _isBorrowedController = true;
       _controller!.addListener(_handlePlayerChanged);
       _playback.attachOwner(_resolvedMessageKey);
     } else {
@@ -201,6 +203,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
   Future<void> _activateForPlayback(VideoPlayerController controller) async {
     await _voicePlayback.pauseForVideoNote();
     await _musicPlayback.pauseForVideoNote();
+    _isBorrowedController = true;
     await _playback.activate(
       controller: controller,
       messageKey: _resolvedMessageKey,
@@ -214,8 +217,36 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
   }
 
   void _handlePlayerChanged() {
+    if (!mounted) return;
+
+    final activeSession = _playback.sessionNotifier.value;
+    if (activeSession?.messageKey == _resolvedMessageKey) {
+      final shared = _playback.controllerFor(_resolvedMessageKey);
+      if (shared != null && !identical(shared, _controller)) {
+        final previous = _controller;
+        previous?.removeListener(_handlePlayerChanged);
+        _controller = shared;
+        _loadedFilePath = _playback.activeFilePath;
+        _isBorrowedController = true;
+        shared.addListener(_handlePlayerChanged);
+        if (previous != null) unawaited(previous.dispose());
+      }
+    } else if (_isBorrowedController) {
+      final previous = _controller;
+      _controller = null;
+      _loadedFilePath = null;
+      _isBorrowedController = false;
+      previous?.removeListener(_handlePlayerChanged);
+      if (previous != null) unawaited(previous.dispose());
+      setState(() {});
+      return;
+    }
+
     final controller = _controller;
-    if (!mounted || controller == null) return;
+    if (controller == null) {
+      setState(() {});
+      return;
+    }
 
     final value = controller.value;
     if (value.hasError) {
@@ -223,24 +254,10 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
       return;
     }
 
-    if (value.isCompleted && !_handledEnd) {
-      _handledEnd = true;
-      unawaited(_rewindCompletedVideo(controller));
-    } else if (!value.isCompleted) {
-      _handledEnd = false;
-    }
+    // Completion/auto-next is owned by ZenoraVideoNotePlaybackService so it
+    // also works when the active message row is no longer mounted.
+    _handledEnd = value.isCompleted;
     setState(() {});
-  }
-
-  Future<void> _rewindCompletedVideo(VideoPlayerController controller) async {
-    try {
-      await controller.seekTo(Duration.zero);
-    } catch (_) {
-      // The completed frame can disappear while a message is being recycled.
-    }
-    if (mounted && identical(controller, _controller)) {
-      setState(() => _handledEnd = false);
-    }
   }
 
   Future<void> _downloadVideoNote({bool playAfterDownload = true}) async {
