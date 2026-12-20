@@ -39,6 +39,7 @@ on:
       - fix/zenora-recording-gesture-trim-preview-20261220
       - feat/zenora-global-video-note-pip-media-miniplayer-20261220
       - fix/zenora-video-note-miniplayer-trim-20261220
+      - fix/zenora-video-note-recording-gestures-20261220
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -1024,6 +1025,7 @@ jobs:
           - Video Note now reuses the full Voice recording presentation, including its floating lock/send control, recording animations, timer, slide-to-cancel, lock, pause, cancel and finish actions; the circular camera preview and switch-camera control are the only mode-specific additions.
           - Selecting Video Note can prewarm the camera in the background, but the circular live preview stays hidden until capture actually starts.
           - Voice and Video Note keep one long-press recognizer mounted for the entire pointer sequence; only a left swipe cancels and only an upward swipe locks. Every voice finish path enters Voice Trim before sending.
+          - Video Note cancellation is idempotent, camera lifecycle calls are serialized, and Trim remains interactive while native filmstrip extraction runs. Lens switching keeps the capture state continuous and recovers the previous camera if initialization fails.
           - The camera viewfinder preserves the orientation-aware camera aspect ratio, and Video Note preview playback is bounded by the current trim selection with wider touch targets for both handles.
           - The Video Note viewfinder is a fully transparent, independent circular live preview with no card or backdrop; the front/rear camera control sits separately beside the circle.
           - Switching cameras during recording closes the current capture segment, resumes on the selected lens and joins all video/audio segments with AndroidX Media3 into one MP4 before Trim.
