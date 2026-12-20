@@ -281,6 +281,7 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
   Future<void> _openVideoEditor() async {
     final asset = _asset;
     final player = _videoPlayer;
+    final generation = _videoGeneration;
     if (asset.type != AssetType.video ||
         player == null ||
         !player.value.isInitialized ||
@@ -315,7 +316,12 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
       return;
     }
 
-    if (!mounted) return;
+    if (!mounted ||
+        generation != _videoGeneration ||
+        _asset.id != asset.id ||
+        !identical(player, _videoPlayer)) {
+      return;
+    }
     setState(() {
       _videoEditMode = true;
       _filmstripPreparing = true;
@@ -333,7 +339,11 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
         durationMilliseconds: duration,
         count: 18,
       );
-      if (!mounted || !_videoEditMode || _asset.id != asset.id) {
+      if (!mounted ||
+          generation != _videoGeneration ||
+          !_videoEditMode ||
+          _asset.id != asset.id ||
+          !identical(player, _videoPlayer)) {
         await AttachmentVideoEditorService.deleteFiles(frames);
         return;
       }
@@ -343,7 +353,11 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
       });
     } catch (error) {
       debugPrint('Gallery video filmstrip preparation failed: $error');
-      if (mounted && _videoEditMode && _asset.id == asset.id) {
+      if (mounted &&
+          generation == _videoGeneration &&
+          _videoEditMode &&
+          _asset.id == asset.id &&
+          identical(player, _videoPlayer)) {
         setState(() {
           _filmstripPreparing = false;
           _filmstripError = 'Could not load video frames. You can still trim.';
