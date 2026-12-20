@@ -437,8 +437,8 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
 
   AttachmentPhotoEditDraft _draft = AttachmentPhotoEditDraft.empty;
   AttachmentPhotoEditDraft? _gestureBaseDraft;
-  Future<ui.Image>? _imageFuture;
   ui.Image? _image;
+
   _PhotoTool _tool = _PhotoTool.crop;
   int _drawColor = Colors.white.value;
   double _brushWidth = .012;
@@ -453,16 +453,20 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
   void initState() {
     super.initState();
     _draft = widget.initialDraft;
-    _imageFuture = AttachmentPhotoEditorService.decodeImage(widget.filePath);
-    _imageFuture!.then((image) {
+    unawaited(_loadImage());
+  }
+
+  Future<void> _loadImage() async {
+    try {
+      final image = await AttachmentPhotoEditorService.decodeImage(widget.filePath);
       if (!mounted) {
         image.dispose();
-      } else {
-        setState(() => _image = image);
+        return;
       }
-    }).catchError((Object error) {
+      setState(() => _image = image);
+    } catch (error) {
       debugPrint('Photo editor image decode failed: $error');
-    });
+    }
   }
 
   @override
@@ -609,6 +613,7 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
       switch (_cropDragMode!) {
         case _CropDragMode.move:
           final width = right - left;
+          break;
           final height = bottom - top;
           left = (left + dx).clamp(0, 1 - width).toDouble();
           right = left + width;
@@ -616,15 +621,19 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
           bottom = top + height;
         case _CropDragMode.topLeft:
           left = (left + dx).clamp(0, right - .08).toDouble();
+          break;
           top = (top + dy).clamp(0, bottom - .08).toDouble();
         case _CropDragMode.topRight:
           right = (right + dx).clamp(left + .08, 1).toDouble();
+          break;
           top = (top + dy).clamp(0, bottom - .08).toDouble();
         case _CropDragMode.bottomLeft:
           left = (left + dx).clamp(0, right - .08).toDouble();
+          break;
           bottom = (bottom + dy).clamp(top + .08, 1).toDouble();
         case _CropDragMode.bottomRight:
           right = (right + dx).clamp(left + .08, 1).toDouble();
+          break;
           bottom = (bottom + dy).clamp(top + .08, 1).toDouble();
       }
       setState(() => _draft = _draft.copyWith(
@@ -937,7 +946,7 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
                   builder: (context, constraints) {
                     final maxWidth = constraints.maxWidth;
                     final maxHeight = constraints.maxHeight;
-                    final displayWidth = math.min(maxWidth, maxHeight * imageAspect);
+                    final displayWidth = math.min(maxWidth, maxHeight * imageAspect).toDouble();
                     final displayHeight = displayWidth / imageAspect;
                     return SizedBox(
                       width: displayWidth,
