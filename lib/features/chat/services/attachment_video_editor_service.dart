@@ -54,7 +54,7 @@ class AttachmentVideoEditorService {
 
     final temp = await getTemporaryDirectory();
     final directory = Directory(
-      '\${temp.path}/zenora-attachment-editor/frames-\${DateTime.now().microsecondsSinceEpoch}',
+      '${temp.path}/zenora-attachment-editor/frames-${DateTime.now().microsecondsSinceEpoch}',
     );
     await directory.create(recursive: true);
 
@@ -99,10 +99,10 @@ class AttachmentVideoEditorService {
     if (!draft.requiresExport) return source;
 
     final temp = await getTemporaryDirectory();
-    final directory = Directory('\${temp.path}/zenora-attachment-editor/exports');
+    final directory = Directory('${temp.path}/zenora-attachment-editor/exports');
     await directory.create(recursive: true);
     final outputPath =
-        '\${directory.path}/attachment-\${DateTime.now().microsecondsSinceEpoch}.mp4';
+        '${directory.path}/attachment-${DateTime.now().microsecondsSinceEpoch}.mp4';
 
     try {
       final response = await _channel.invokeMapMethod<String, dynamic>(
