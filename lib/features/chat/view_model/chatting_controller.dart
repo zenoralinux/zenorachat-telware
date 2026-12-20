@@ -357,7 +357,8 @@ class ChattingController {
             message.content is VideoContent &&
             !(message.content as VideoContent).isVideoNote) {
           final video = message.content as VideoContent;
-          if ((video.filePath ?? '').trim().isNotEmpty) {
+          if ((video.filePath ?? '').trim().isNotEmpty &&
+              !video.uploadFailed && !video.isUploading) {
             await _sendPendingZenoraVideoMessage(
               chatId: chatId,
               localMessageId: message.localId,
@@ -370,7 +371,8 @@ class ChattingController {
             message.content is ImageContent &&
             ((message.content as ImageContent).mediaItems?.length ?? 0) <= 1) {
           final photo = message.content as ImageContent;
-          if ((photo.filePath ?? '').trim().isNotEmpty) {
+          if ((photo.filePath ?? '').trim().isNotEmpty &&
+              !photo.uploadFailed && !photo.isUploading) {
             await _sendPendingZenoraPhotoMessage(
               chatId: chatId,
               localMessageId: message.localId,
@@ -2444,7 +2446,7 @@ class ChattingController {
         cancelToken: cancelToken,
         onUploadProgress: (sentBytes, totalBytes) {
           if (cancelToken.isCancelled || totalBytes <= 0) return;
-          final percent = ((sentBytes / totalBytes) * 100).floor().clamp(0, 100);
+          final percent = ((sentBytes / totalBytes) * 100).floor().clamp(0, 100).toInt();
           if (_videoNoteUploadLastProgress[operationKey] == percent) return;
           _videoNoteUploadLastProgress[operationKey] = percent;
           notifier.updateVideoNoteUploadState(
@@ -2861,7 +2863,7 @@ class ChattingController {
         cancelToken: cancelToken,
         onUploadProgress: (sentBytes, totalBytes) {
           if (cancelToken.isCancelled || totalBytes <= 0) return;
-          final percent = ((sentBytes / totalBytes) * 100).floor().clamp(0, 100);
+          final percent = ((sentBytes / totalBytes) * 100).floor().clamp(0, 100).toInt();
           if (_videoUploadLastProgress[operationKey] == percent) return;
           _videoUploadLastProgress[operationKey] = percent;
           notifier.updateVideoNoteUploadState(
@@ -3103,7 +3105,7 @@ class ChattingController {
         cancelToken: cancelToken,
         onUploadProgress: (sentBytes, totalBytes) {
           if (cancelToken.isCancelled || totalBytes <= 0) return;
-          final percent = ((sentBytes / totalBytes) * 100).floor().clamp(0, 100);
+          final percent = ((sentBytes / totalBytes) * 100).floor().clamp(0, 100).toInt();
           if (_photoUploadLastProgress[operationKey] == percent) return;
           _photoUploadLastProgress[operationKey] = percent;
           notifier.updatePhotoUploadState(
@@ -3357,7 +3359,7 @@ class ChattingController {
         cancelToken: cancelToken,
         onUploadProgress: (sentBytes, totalBytes) {
           if (cancelToken.isCancelled || totalBytes <= 0) return;
-          final percent = ((sentBytes / totalBytes) * 100).floor().clamp(0, 100);
+          final percent = ((sentBytes / totalBytes) * 100).floor().clamp(0, 100).toInt();
           if (_documentUploadLastProgress[operationKey] == percent) return;
           _documentUploadLastProgress[operationKey] = percent;
           notifier.updateDocumentUploadState(
