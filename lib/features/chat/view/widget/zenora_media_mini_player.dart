@@ -64,9 +64,7 @@ class _VoiceMiniPlayer extends StatelessWidget {
                 return StreamBuilder<PlayerState>(
                   stream: service.playerStateStream,
                   initialData: PlayerState(
-                    service.player.playing
-                        ? PlayerState.playing.processingState
-                        : service.player.processingState,
+                    service.player.processingState,
                     service.player.playing,
                   ),
                   builder: (context, stateSnapshot) {
@@ -117,9 +115,7 @@ class _MusicMiniPlayer extends StatelessWidget {
                 return StreamBuilder<PlayerState>(
                   stream: service.playerStateStream,
                   initialData: PlayerState(
-                    service.player.playing
-                        ? PlayerState.playing.processingState
-                        : service.player.processingState,
+                    service.player.processingState,
                     service.player.playing,
                   ),
                   builder: (context, stateSnapshot) {
