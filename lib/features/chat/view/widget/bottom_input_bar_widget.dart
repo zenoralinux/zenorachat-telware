@@ -530,9 +530,16 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         .clamp(0.0, 1.0)
         .toDouble();
     return VideoNoteCameraPreview(
-      controller: _videoNoteRecorder.controller,
+      // Detach the old CameraController while switchCamera disposes it and
+      // initializes the next lens; this prevents CameraPreview from retaining
+      // a controller that is in the middle of disposal.
+      controller: _isSwitchingVideoNoteCamera
+          ? null
+          : _videoNoteRecorder.controller,
       progress: progress,
-      isStarting: _isStartingVideoNote || _isPreparingVideoNoteCamera,
+      isStarting: _isStartingVideoNote ||
+          _isPreparingVideoNoteCamera ||
+          _isSwitchingVideoNoteCamera,
       canSwitchCamera: _videoNoteRecorder.canSwitchCamera,
       isSwitchingCamera: _isSwitchingVideoNoteCamera,
       onSwitchCamera: () => unawaited(_switchVideoNoteCamera()),
