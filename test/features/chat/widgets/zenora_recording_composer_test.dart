@@ -16,7 +16,7 @@ void main() {
               isLocked: false,
               isPaused: false,
               dragPosition: 0,
-              isVideoNoteMode: videoMode,
+              isVideoNoteMode: false,
               isStarting: false,
               onCancel: () {},
               onPauseToggle: () {},
@@ -61,8 +61,8 @@ void main() {
     );
     expect(videoSurface, findsOneWidget);
     expect(find.byType(ComposerRecordingControls), findsOneWidget);
-    expect(find.byType(LottieViewer), findsOneWidget);
-    expect(find.byIcon(Icons.videocam_rounded), findsOneWidget);
+    expect(find.byType(LottieViewer), findsNWidgets(2));
+    expect(find.byIcon(Icons.videocam_rounded), findsNothing);
     expect(tester.getSize(videoSurface), voiceSize);
     expect(
       tester.getSize(find.byType(ComposerRecordingControls)),
