@@ -57,6 +57,7 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
   bool _rangeEndPending = false;
   bool _isExporting = false;
   bool _lastIsPlaying = false;
+  int _lastUiPositionMilliseconds = -1000;
   String? _filmstripError;
   List<String> _filmstripPaths = <String>[];
   int _sourceDurationMilliseconds = 0;
@@ -174,8 +175,12 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
     }
 
     final isPlaying = player.value.isPlaying;
-    if (isPlaying != _lastIsPlaying) {
+    final position = player.value.position.inMilliseconds;
+    final playbackStateChanged = isPlaying != _lastIsPlaying;
+    final playheadMoved = (position - _lastUiPositionMilliseconds).abs() >= 140;
+    if (playbackStateChanged || (_videoEditMode && playheadMoved)) {
       _lastIsPlaying = isPlaying;
+      _lastUiPositionMilliseconds = position;
       setState(() {});
     }
   }
@@ -688,17 +693,14 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
               onDragEnd: _onTrimDragFinished,
             )
           else
-            Container(
-              height: 68,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: const Color(0xFF292D35),
-                borderRadius: BorderRadius.circular(7),
-              ),
-              child: Text(
-                _filmstripError ?? 'Video timeline unavailable',
-                style: const TextStyle(color: Colors.white70, fontSize: 12),
-              ),
+            AttachmentVideoFilmstrip(
+              framePaths: _filmstripPaths,
+              durationMilliseconds: _sourceDurationMilliseconds,
+              startMilliseconds: _trimStartMilliseconds,
+              endMilliseconds: _trimEndMilliseconds,
+              playheadMilliseconds: position,
+              onRangeChanged: _onTrimRangeChanged,
+              onDragEnd: _onTrimDragFinished,
             ),
           if (_filmstripError != null && _filmstripPaths.isEmpty)
             Align(
@@ -1033,20 +1035,22 @@ class _AttachmentVideoFilmstripState
               child: Stack(
                 children: [
                   Positioned.fill(
-                    child: Row(
-                      children: [
-                        for (final framePath in widget.framePaths)
-                          Expanded(
-                            child: Image.file(
-                              File(framePath),
-                              fit: BoxFit.cover,
-                              gaplessPlayback: true,
-                              errorBuilder: (_, __, ___) =>
-                                  const ColoredBox(color: Color(0xFF333943)),
-                            ),
+                    child: widget.framePaths.isEmpty
+                        ? const ColoredBox(color: Color(0xFF333943))
+                        : Row(
+                            children: [
+                              for (final framePath in widget.framePaths)
+                                Expanded(
+                                  child: Image.file(
+                                    File(framePath),
+                                    fit: BoxFit.cover,
+                                    gaplessPlayback: true,
+                                    errorBuilder: (_, __, ___) =>
+                                        const ColoredBox(color: Color(0xFF333943)),
+                                  ),
+                                ),
+                            ],
                           ),
-                      ],
-                    ),
                   ),
                   Positioned(
                     left: 0,
