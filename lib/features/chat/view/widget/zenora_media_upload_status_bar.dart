@@ -30,7 +30,7 @@ class ZenoraMediaUploadStatusBar extends StatelessWidget {
         error.startsWith('SocketException')) {
       return 'Upload failed';
     }
-    final normalized = error.replaceAll('_', ' ').replaceAll(RegExp(r'\\s+'), ' ');
+    final normalized = error.replaceAll('_', ' ').replaceAll(RegExp(r'\s+'), ' ');
     final short = normalized.length > 64
         ? '${normalized.substring(0, 61)}…'
         : normalized;
