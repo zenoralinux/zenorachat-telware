@@ -37,6 +37,7 @@ on:
       - fix/zenora-full-recording-composer-parity-20261220
       - fix/zenora-unified-voice-video-recording-ui-20261220
       - fix/zenora-recording-gesture-trim-preview-20261220
+      - fix/zenora-video-note-capture-state-machine-20261220
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -905,6 +906,10 @@ jobs:
           grep -Fq 'videoNoteOrientedPreviewAspectRatio' lib/features/chat/view/widget/video_note_camera_preview.dart
           grep -Fq '_playbackCommandGeneration' lib/features/chat/view/widget/video_note_trim_editor.dart
           grep -Fq 'handleWidth = 48.0' lib/features/chat/view/widget/video_note_trim_editor.dart
+          grep -Fq 'isPreparingFrames: _isPreparingVideoNoteFrames' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'VideoNoteOperationQueue' lib/features/chat/services/video_note_recording_service.dart
+          grep -Fq '_isCancellingVideoNote' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'isLocked: _videoNoteRecorder.isLocked' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'updateVideoNoteUploadState' lib/features/chat/view_model/chatting_controller.dart
           grep -Fq 'cancelVideoNoteUpload' lib/features/chat/view_model/chatting_controller.dart
           grep -Fq 'retryVideoNoteUpload' lib/features/chat/view_model/chatting_controller.dart
@@ -920,6 +925,7 @@ jobs:
           flutter test test/features/chat/widgets/zenora_recording_composer_test.dart
           flutter test test/features/chat/widgets/recording_overlay_parity_test.dart
           flutter test test/features/chat/services/video_note_trim_service_test.dart
+          flutter test test/features/chat/services/video_note_operation_queue_test.dart
           echo "Video Note capture/draft/trim, upload status and circular playback verified."
 
       - name: Build release APK
