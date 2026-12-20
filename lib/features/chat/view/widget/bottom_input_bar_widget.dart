@@ -1177,7 +1177,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
             // Keep the active recording row identical in both capture modes.
             // Video-only UI is the circular preview and switch-camera control.
             isVideoNoteMode: false,
-            isStarting: _isStartingVideoNote || _isPreparingVideoNoteCamera,
+            isStarting: false,
             onCancel: isVideoNoteCaptureActive
                 ? () => unawaited(_cancelVideoNoteRecording())
                 : () {
