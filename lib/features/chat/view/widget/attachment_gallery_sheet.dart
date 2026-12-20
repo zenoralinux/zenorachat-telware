@@ -113,6 +113,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
         page: 0,
         size: _pageSize,
       );
+      final assetCount = await preferredAlbum.assetCountAsync;
       if (!mounted) return;
 
       setState(() {
@@ -120,7 +121,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
         _selectedAlbum = preferredAlbum;
         _assets = assets;
         _page = 0;
-        _hasMore = assets.length < preferredAlbum.assetCount;
+        _hasMore = assets.length < assetCount;
         _isLoading = false;
       });
     } catch (error, stackTrace) {
@@ -141,7 +142,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
       _selectedAlbum = album;
       _assets = <AssetEntity>[];
       _page = 0;
-      _hasMore = album.assetCount > 0;
+      _hasMore = true;
       _isLoading = true;
       _error = null;
       _thumbnailCache.clear();
@@ -149,10 +150,11 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
 
     try {
       final assets = await album.getAssetListPaged(page: 0, size: _pageSize);
+      final assetCount = await album.assetCountAsync;
       if (!mounted || _selectedAlbum?.id != album.id) return;
       setState(() {
         _assets = assets;
-        _hasMore = assets.length < album.assetCount;
+        _hasMore = assets.length < assetCount;
         _isLoading = false;
       });
     } catch (error, stackTrace) {
@@ -182,11 +184,12 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
         page: nextPage,
         size: _pageSize,
       );
+      final assetCount = await album.assetCountAsync;
       if (!mounted || _selectedAlbum?.id != album.id) return;
       setState(() {
         _page = nextPage;
         _assets = <AssetEntity>[..._assets, ...nextAssets];
-        _hasMore = _assets.length < album.assetCount && nextAssets.isNotEmpty;
+        _hasMore = _assets.length < assetCount && nextAssets.isNotEmpty;
         _isLoadingMore = false;
       });
     } catch (error, stackTrace) {
