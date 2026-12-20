@@ -119,7 +119,7 @@ class _ZenoraChatState extends ConsumerState<ZenoraChat> {
         fit: StackFit.expand,
         children: [
           if (child != null) child,
-          const Positioned.fill(
+          Positioned.fill(
             child: ZenoraVideoNotePipOverlay(router: router),
           ),
         ],
