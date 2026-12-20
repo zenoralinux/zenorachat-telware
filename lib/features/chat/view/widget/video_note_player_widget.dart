@@ -233,11 +233,17 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget> {
       }
     } else if (_isBorrowedController) {
       final previous = _controller;
+      final serviceAlreadyDisposed = activeSession == null;
       _controller = null;
       _loadedFilePath = null;
       _isBorrowedController = false;
       previous?.removeListener(_handlePlayerChanged);
-      if (previous != null) unawaited(previous.dispose());
+      // stop() owns disposal when the shared session is cleared. When another
+      // Video Note replaces this one, the old message bubble releases its
+      // borrowed controller because the service has transferred ownership.
+      if (previous != null && !serviceAlreadyDisposed) {
+        unawaited(previous.dispose());
+      }
       setState(() {});
       return;
     }
