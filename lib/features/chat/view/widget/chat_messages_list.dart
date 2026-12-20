@@ -95,11 +95,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
   @override
   void didUpdateWidget(covariant ChatMessagesList oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.chatId != widget.chatId ||
-        !identical(oldWidget.messages, widget.messages) ||
-        oldWidget.messages.length != widget.messages.length) {
-      _syncMediaQueue();
-    }
+    _syncMediaQueue();
   }
 
   void _syncMediaQueue() {
