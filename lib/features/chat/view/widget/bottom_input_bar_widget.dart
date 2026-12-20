@@ -626,6 +626,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     const int maxSizeInBytes = MAX_FILE_SIZE;
     final Directory appDir = await getTemporaryDirectory();
     final selected = <Map<String, dynamic>>[];
+    var failedVideoExport = false;
 
     for (final asset in result.assets.take(maxFiles)) {
       final editedPath = result.editedFilePaths[asset.id];
@@ -716,6 +717,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       } catch (error) {
         debugPrint('Could not prepare selected gallery item: $error');
         if (videoDraft != null) {
+          failedVideoExport = true;
           showToastMessage('Could not export a selected video');
         }
       } finally {
@@ -743,6 +745,20 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           }
         }
       }
+    }
+
+
+    if (failedVideoExport) {
+      for (final item in selected) {
+        final path = item['path'] as String?;
+        if (path == null) continue;
+        try {
+          final file = File(path);
+          if (await file.exists()) await file.delete();
+        } catch (_) {}
+      }
+      showToastMessage('The media group was not sent because video export failed');
+      return;
     }
 
     if (selected.isEmpty) {
