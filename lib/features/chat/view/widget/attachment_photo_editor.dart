@@ -448,6 +448,8 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
   _CropDragMode? _cropDragMode;
   AttachmentPhotoPoint? _cropDragOrigin;
   List<AttachmentPhotoPoint>? _strokePoints;
+  int? _activeTextOverlay;
+  int? _activeStickerOverlay;
   final List<AttachmentPhotoEditDraft> _undo = <AttachmentPhotoEditDraft>[];
   final List<AttachmentPhotoEditDraft> _redo = <AttachmentPhotoEditDraft>[];
 
@@ -599,6 +601,18 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
       setState(() => _draft = _draft.copyWith(
         strokes: <AttachmentPhotoStroke>[..._draft.strokes, _activeStroke!],
       ));
+    } else if (_tool == _PhotoTool.text && _draft.textOverlays.isNotEmpty) {
+      final index = _nearestTextOverlay(point);
+      if (index != null) {
+        _pushUndo();
+        _activeTextOverlay = index;
+      }
+    } else if (_tool == _PhotoTool.stickers && _draft.stickerOverlays.isNotEmpty) {
+      final index = _nearestStickerOverlay(point);
+      if (index != null) {
+        _pushUndo();
+        _activeStickerOverlay = index;
+      }
     }
   }
 
@@ -650,7 +664,62 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
         strokes[strokes.length - 1] = replacement;
         _draft = _draft.copyWith(strokes: strokes);
       });
+    } else if (_tool == _PhotoTool.text && _activeTextOverlay != null) {
+      final index = _activeTextOverlay!;
+      final overlays = List<AttachmentPhotoTextOverlay>.of(_draft.textOverlays);
+      final previous = overlays[index];
+      overlays[index] = AttachmentPhotoTextOverlay(
+        text: previous.text,
+        x: point.x,
+        y: point.y,
+        colorValue: previous.colorValue,
+        fontSize: previous.fontSize,
+      );
+      setState(() => _draft = _draft.copyWith(textOverlays: overlays));
+    } else if (_tool == _PhotoTool.stickers && _activeStickerOverlay != null) {
+      final index = _activeStickerOverlay!;
+      final overlays = List<AttachmentPhotoStickerOverlay>.of(_draft.stickerOverlays);
+      final previous = overlays[index];
+      overlays[index] = AttachmentPhotoStickerOverlay(
+        emoji: previous.emoji,
+        x: point.x,
+        y: point.y,
+        size: previous.size,
+      );
+      setState(() => _draft = _draft.copyWith(stickerOverlays: overlays));
     }
+  }
+
+  int? _nearestTextOverlay(AttachmentPhotoPoint point) {
+    var bestIndex = -1;
+    var bestDistance = .18;
+    for (var index = 0; index < _draft.textOverlays.length; index++) {
+      final overlay = _draft.textOverlays[index];
+      final dx = overlay.x - point.x;
+      final dy = overlay.y - point.y;
+      final distance = math.sqrt(dx * dx + dy * dy);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestIndex = index;
+      }
+    }
+    return bestIndex < 0 ? null : bestIndex;
+  }
+
+  int? _nearestStickerOverlay(AttachmentPhotoPoint point) {
+    var bestIndex = -1;
+    var bestDistance = .18;
+    for (var index = 0; index < _draft.stickerOverlays.length; index++) {
+      final overlay = _draft.stickerOverlays[index];
+      final dx = overlay.x - point.x;
+      final dy = overlay.y - point.y;
+      final distance = math.sqrt(dx * dx + dy * dy);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestIndex = index;
+      }
+    }
+    return bestIndex < 0 ? null : bestIndex;
   }
 
   void _onCanvasPanEnd() {
@@ -659,6 +728,8 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
     _cropDragOrigin = null;
     _strokePoints = null;
     _activeStroke = null;
+    _activeTextOverlay = null;
+    _activeStickerOverlay = null;
   }
 
   Future<void> _addText() async {
@@ -710,7 +781,7 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
         AttachmentPhotoStickerOverlay(emoji: emoji, x: .5, y: .5, size: .13),
       ],
     ));
-    _setTool(_PhotoTool.draw);
+    _setTool(_PhotoTool.stickers);
   }
 
   Widget _toolButton(_PhotoTool tool, IconData icon, String title) {
