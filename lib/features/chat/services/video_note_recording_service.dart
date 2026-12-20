@@ -39,8 +39,7 @@ class VideoNoteRecordingService {
 
   CameraController? get controller => _controller;
   Duration get elapsed => _stopwatch?.elapsed ?? Duration.zero;
-  bool get canSwitchCamera =>
-      _availableCameras.length > 1 && _controller != null;
+  bool get canSwitchCamera => _availableCameras.length > 1;
 
   Future<T> _serialize<T>(Future<T> Function() operation) {
     final pending = _operationQueue.then<T>((_) => operation());
@@ -126,8 +125,9 @@ class VideoNoteRecordingService {
         if (!wasPaused) _stopwatch?.start();
         rethrow;
       }
-      isRecording = false;
-      isPaused = false;
+      // Keep the logical recording state active while the next lens is
+      // initialized. A queued pointer-up/finish action must still stop the
+      // resumed segment once this serialized switch operation completes.
     }
 
     _controller = null;
@@ -145,7 +145,7 @@ class VideoNoteRecordingService {
           _stopwatch?.start();
         }
       }
-    } catch (error) {
+    } catch (error, stackTrace) {
       // Recover the old lens if the requested camera fails to initialize.
       try {
         final failedController = _controller;
@@ -168,7 +168,7 @@ class VideoNoteRecordingService {
         isPaused = false;
         _stopwatch?.stop();
       }
-      Error.throwWithStackTrace(error, StackTrace.current);
+      Error.throwWithStackTrace(error, stackTrace);
     }
   }
 
