@@ -143,6 +143,16 @@ class ChattingController {
     }
     if (pending == null || pending.id != null) return;
 
+    if (record.state == ZenoraUploadState.interrupted &&
+        record.error == 'APP_RESTARTED') {
+      unawaited(_resumeInterruptedMediaUpload(
+        record: record,
+        chatId: chatId,
+        localMessageId: localMessageId,
+        pending: pending,
+      ));
+    }
+
     final isActive = const {
       ZenoraUploadState.queued,
       ZenoraUploadState.preparing,
@@ -203,6 +213,46 @@ class ChattingController {
       chatId: chatId,
       message: pending.copyWith(content: nextContent),
     );
+  }
+
+  Future<void> _resumeInterruptedMediaUpload({
+    required ZenoraUploadTransferRecord record,
+    required String chatId,
+    required String localMessageId,
+    required MessageModel pending,
+  }) async {
+    final isPhoto = pending.messageContentType == MessageContentType.image &&
+        pending.content is ImageContent;
+    final isVideo = pending.messageContentType == MessageContentType.video &&
+        pending.content is VideoContent &&
+        !(pending.content as VideoContent).isVideoNote;
+    if (!isPhoto && !isVideo) return;
+    if (pending.senderId != _ref.read(userProvider)?.id) return;
+
+    final filePath = isPhoto
+        ? ((pending.content as ImageContent).filePath ?? '').trim()
+        : ((pending.content as VideoContent).filePath ?? '').trim();
+    if (filePath.isEmpty || !await File(filePath).exists()) return;
+
+    final manager = ZenoraMediaUploadManager.instance;
+    if (!manager.claimAutomaticRecovery(record.operationId)) return;
+
+    try {
+      if (isPhoto) {
+        await _sendPendingZenoraPhotoMessage(
+          chatId: chatId,
+          localMessageId: localMessageId,
+        );
+      } else {
+        await _sendPendingZenoraVideoMessage(
+          chatId: chatId,
+          localMessageId: localMessageId,
+        );
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Zenora interrupted media recovery failed: $error');
+      debugPrint(stackTrace.toString());
+    }
   }
 
   DateTime _chatSortTimestamp(ChatModel chat) {
