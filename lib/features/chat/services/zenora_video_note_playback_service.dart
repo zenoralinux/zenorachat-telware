@@ -189,7 +189,21 @@ class ZenoraVideoNotePlaybackService {
     } catch (_) {
       // Ignore teardown races while the app changes routes.
     }
+    if (!identical(_controller, active)) return;
+
+    // Audio has taken playback focus. Release the video decoder and clear the
+    // old PiP session instead of retaining a paused controller in memory.
+    _controller = null;
+    _ownerAttached = false;
+    active.removeListener(_handleControllerChanged);
+    sessionNotifier.value = null;
+    ZenoraMediaPlaybackFocus.clear(ZenoraActiveMediaKind.videoNote);
     _notify();
+    try {
+      await active.dispose();
+    } catch (_) {
+      // The decoder may already be closing during a route transition.
+    }
   }
 
   Future<void> togglePlayback() async {
