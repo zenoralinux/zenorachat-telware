@@ -11,11 +11,15 @@ void main() {
     );
     expect(
       ComposerRecordingGesturePolicy.shouldCancel(const Offset(101, 0)),
-      isTrue,
+      isFalse,
     );
     expect(
-      ComposerRecordingGesturePolicy.shouldCancel(const Offset(100, 0)),
+      ComposerRecordingGesturePolicy.shouldCancel(const Offset(-100, 0)),
       isFalse,
+    );
+    expect(
+      ComposerRecordingGesturePolicy.shouldCancel(const Offset(-101, 0)),
+      isTrue,
     );
 
     expect(
@@ -24,11 +28,15 @@ void main() {
     );
     expect(
       ComposerRecordingGesturePolicy.shouldLock(const Offset(0, 101)),
-      isTrue,
+      isFalse,
     );
     expect(
-      ComposerRecordingGesturePolicy.shouldLock(const Offset(0, 100)),
+      ComposerRecordingGesturePolicy.shouldLock(const Offset(0, -100)),
       isFalse,
+    );
+    expect(
+      ComposerRecordingGesturePolicy.shouldLock(const Offset(0, -101)),
+      isTrue,
     );
   });
 

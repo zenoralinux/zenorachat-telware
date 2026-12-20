@@ -8,6 +8,12 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_camera_preview.dart';
 import 'package:video_player/video_player.dart';
 
+bool videoNotePreviewReachedSelectionEnd({
+  required int positionMilliseconds,
+  required int endMilliseconds,
+}) =>
+    positionMilliseconds >= endMilliseconds;
+
 /// Video Note editor that deliberately shares the compact capsule geometry
 /// and action placement of VoiceTrimEditor. The waveform is replaced by the
 /// extracted, equally-spaced video filmstrip.
@@ -46,6 +52,9 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
   String? _previewError;
   int _lastPosition = -1;
   int _initializationGeneration = 0;
+  int _playbackCommandGeneration = 0;
+  bool _isRangeOperationPending = false;
+  Future<void> _playerOperationQueue = Future<void>.value();
 
   int get _duration => math.max(1, widget.durationMilliseconds).toInt();
   int get _start => widget.startMilliseconds.clamp(0, _duration).toInt();
@@ -96,19 +105,70 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
     }
   }
 
+  bool _isCurrentPlayerCommand(
+    VideoPlayerController player,
+    int generation,
+  ) =>
+      mounted &&
+      generation == _playbackCommandGeneration &&
+      identical(_player, player);
+
+  Future<void> _enqueuePlayerOperation(
+    VideoPlayerController player,
+    int generation,
+    Future<void> Function() operation,
+  ) {
+    final queued = _playerOperationQueue.catchError((Object _) {}).then((_) async {
+      if (!_isCurrentPlayerCommand(player, generation)) return;
+      await operation();
+    });
+    _playerOperationQueue = queued;
+    return queued;
+  }
+
+  Future<void> _resetPreviewToRangeStart(
+    VideoPlayerController player,
+    int generation,
+  ) async {
+    try {
+      await _enqueuePlayerOperation(player, generation, () async {
+        await player.pause();
+        if (!_isCurrentPlayerCommand(player, generation)) return;
+        await player.seekTo(Duration(milliseconds: _start));
+        if (!_isCurrentPlayerCommand(player, generation)) return;
+        _lastPosition = _start;
+        _isRangeOperationPending = false;
+        if (mounted) setState(() {});
+      });
+    } catch (error) {
+      if (_isCurrentPlayerCommand(player, generation)) {
+        _isRangeOperationPending = false;
+        setState(() => _previewError = error.toString());
+      }
+    }
+  }
+
   void _onPlayerChanged() {
     final player = _player;
-    if (!mounted || player == null || !player.value.isInitialized) return;
-    final position = player.value.position.inMilliseconds;
-    if (player.value.isPlaying && position >= _end) {
-      unawaited(player.pause());
-      unawaited(player.seekTo(Duration(milliseconds: _start)));
-      if (_lastPosition != _start) {
-        _lastPosition = _start;
-        setState(() {});
-      }
+    if (!mounted ||
+        player == null ||
+        !player.value.isInitialized ||
+        _isRangeOperationPending) {
       return;
     }
+
+    final position = player.value.position.inMilliseconds;
+    if (player.value.isPlaying &&
+        videoNotePreviewReachedSelectionEnd(
+          positionMilliseconds: position,
+          endMilliseconds: _end,
+        )) {
+      _isRangeOperationPending = true;
+      final generation = ++_playbackCommandGeneration;
+      unawaited(_resetPreviewToRangeStart(player, generation));
+      return;
+    }
+
     if ((position - _lastPosition).abs() >= 45) {
       _lastPosition = position;
       setState(() {});
@@ -119,6 +179,8 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
   void didUpdateWidget(covariant VideoNoteTrimEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.filePath != widget.filePath) {
+      ++_playbackCommandGeneration;
+      _isRangeOperationPending = false;
       final oldPlayer = _player;
       oldPlayer?.removeListener(_onPlayerChanged);
       if (oldPlayer != null) unawaited(oldPlayer.dispose());
@@ -133,29 +195,50 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
         oldWidget.endMilliseconds != widget.endMilliseconds) {
       final player = _player;
       if (_ready && player != null) {
-        if (player.value.isPlaying) unawaited(player.pause());
-        unawaited(player.seekTo(Duration(milliseconds: _start)));
-        _lastPosition = _start;
+        _isRangeOperationPending = true;
+        final generation = ++_playbackCommandGeneration;
+        unawaited(_resetPreviewToRangeStart(player, generation));
       }
     }
   }
 
   Future<void> _togglePreview() async {
     final player = _player;
-    if (!_ready || player == null || widget.isSending) return;
+    if (!_ready ||
+        player == null ||
+        widget.isSending ||
+        _isRangeOperationPending) {
+      return;
+    }
+
+    final shouldPlay = !player.value.isPlaying;
+    final generation = ++_playbackCommandGeneration;
+    _isRangeOperationPending = true;
     try {
-      if (player.value.isPlaying) {
+      await _enqueuePlayerOperation(player, generation, () async {
         await player.pause();
-      } else {
-        final position = player.value.position.inMilliseconds;
-        if (position < _start || position >= _end) {
+        if (!_isCurrentPlayerCommand(player, generation)) return;
+
+        if (shouldPlay) {
+          // Always start at the selected beginning so a previous full-source
+          // position cannot leak outside the current trim range.
           await player.seekTo(Duration(milliseconds: _start));
+          if (!_isCurrentPlayerCommand(player, generation)) return;
+          _lastPosition = _start;
+          _isRangeOperationPending = false;
+          await player.play();
+          if (!_isCurrentPlayerCommand(player, generation)) return;
+        } else {
+          _isRangeOperationPending = false;
         }
-        await player.play();
-      }
-      if (mounted) setState(() {});
+
+        if (mounted) setState(() {});
+      });
     } catch (error) {
-      if (mounted) setState(() => _previewError = error.toString());
+      if (_isCurrentPlayerCommand(player, generation)) {
+        _isRangeOperationPending = false;
+        setState(() => _previewError = error.toString());
+      }
     }
   }
 
@@ -176,6 +259,7 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
   @override
   void dispose() {
     _initializationGeneration++;
+    _playbackCommandGeneration++;
     final player = _player;
     player?.removeListener(_onPlayerChanged);
     if (player != null) unawaited(player.dispose());
@@ -345,7 +429,7 @@ class VideoNoteTrimBar extends StatelessWidget {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final trackWidth = math.max(1.0, constraints.maxWidth).toDouble();
-                  const handleWidth = 28.0;
+                  const handleWidth = 48.0;
                   final usableWidth = math.max(1.0, trackWidth - handleWidth).toDouble();
                   final maxHandleLeft = math.max(0.0, trackWidth - handleWidth).toDouble();
                   final startLeft = (startFraction * usableWidth)

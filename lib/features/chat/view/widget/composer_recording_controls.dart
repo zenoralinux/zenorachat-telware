@@ -13,11 +13,17 @@ import 'package:telware_cross_platform/features/chat/view/widget/slide_to_cancel
 class ComposerRecordingGesturePolicy {
   const ComposerRecordingGesturePolicy._();
 
-  static bool shouldCancel(Offset localPosition, {double threshold = 100.0}) =>
-      localPosition.dx.abs() > threshold;
+  static bool shouldCancel(
+    Offset offsetFromOrigin, {
+    double threshold = 100.0,
+  }) =>
+      offsetFromOrigin.dx < -threshold;
 
-  static bool shouldLock(Offset localPosition, {double threshold = 100.0}) =>
-      localPosition.dy.abs() > threshold;
+  static bool shouldLock(
+    Offset offsetFromOrigin, {
+    double threshold = 100.0,
+  }) =>
+      offsetFromOrigin.dy < -threshold;
 }
 
 /// The shared recording control row used by Voice Messages and Video Notes.

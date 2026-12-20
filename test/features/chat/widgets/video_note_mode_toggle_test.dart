@@ -65,6 +65,67 @@ void main() {
     },
   );
 
+
+  testWidgets(
+    'keeps the long-press recognizer alive while the composer enters recording state',
+    (WidgetTester tester) async {
+      var isRecording = false;
+      var longPressCount = 0;
+      var moveUpdateCount = 0;
+      var longPressUpCount = 0;
+      Offset? lastOffsetFromOrigin;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) => Row(
+                children: [
+                  Expanded(
+                    child: Text(isRecording ? 'Recording' : 'Message'),
+                  ),
+                  VideoNoteModeToggle(
+                    isVideoNoteMode: true,
+                    isStarting: isRecording,
+                    onToggleMode: () {},
+                    onLongPress: () {
+                      longPressCount++;
+                      setState(() => isRecording = true);
+                    },
+                    onLongPressUp: () => longPressUpCount++,
+                    onLongPressMoveUpdate: (details) {
+                      moveUpdateCount++;
+                      lastOffsetFromOrigin = details.offsetFromOrigin;
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final hitTarget = find.byKey(
+        const ValueKey<String>('composer-capture-button-hit-target'),
+      );
+      final gesture = await tester.startGesture(tester.getCenter(hitTarget));
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(isRecording, isTrue);
+      expect(longPressCount, 1);
+      expect(hitTarget, findsOneWidget);
+
+      await gesture.moveBy(const Offset(-110, 0));
+      await tester.pump();
+      expect(moveUpdateCount, greaterThan(0));
+      expect(lastOffsetFromOrigin!.dx, lessThan(-100));
+
+      await gesture.up();
+      await tester.pump();
+      expect(longPressUpCount, 1);
+    },
+  );
+
   testWidgets('capture-start spinner keeps the original shared slot size',
       (WidgetTester tester) async {
     await tester.pumpWidget(

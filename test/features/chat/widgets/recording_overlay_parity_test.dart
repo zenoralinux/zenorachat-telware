@@ -83,6 +83,43 @@ void main() {
     overlayController.dispose();
   });
 
+
+  testWidgets('Voice overlay finish action does not send around Voice Trim',
+      (WidgetTester tester) async {
+    final audioRecorder = AudioRecorderService(updateUI: (callback) => callback());
+    final overlayController = ComposerRecordingOverlayController();
+    var directSendCount = 0;
+
+    audioRecorder.isRecording = true;
+    audioRecorder.isRecordingLocked = true;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MagicRecordingButton(
+            audioRecorderService: audioRecorder,
+            overlayController: overlayController,
+            sendMessage: ({
+              required String contentType,
+              String? filePath,
+              int? durationSeconds,
+            }) {
+              directSendCount++;
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pump();
+
+    expect(directSendCount, 0);
+
+    overlayController.dispose();
+    audioRecorder.dispose();
+  });
+
   testWidgets('locked Voice and Video Note overlays expose identical actions',
       (WidgetTester tester) async {
     final audioRecorder = AudioRecorderService(updateUI: (callback) => callback());

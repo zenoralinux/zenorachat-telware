@@ -3,6 +3,31 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_trim_editor.dart';
 
 void main() {
+
+  test('preview end detection stops exactly at or beyond selected range end', () {
+    expect(
+      videoNotePreviewReachedSelectionEnd(
+        positionMilliseconds: 4999,
+        endMilliseconds: 5000,
+      ),
+      isFalse,
+    );
+    expect(
+      videoNotePreviewReachedSelectionEnd(
+        positionMilliseconds: 5000,
+        endMilliseconds: 5000,
+      ),
+      isTrue,
+    );
+    expect(
+      videoNotePreviewReachedSelectionEnd(
+        positionMilliseconds: 7400,
+        endMilliseconds: 5000,
+      ),
+      isTrue,
+    );
+  });
+
   testWidgets('uses the compact Voice Trim capsule with video filmstrip handles',
       (WidgetTester tester) async {
     var previewed = false;
@@ -42,6 +67,14 @@ void main() {
     expect(find.byKey(const ValueKey<String>('video-note-trim-filmstrip')), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('video-note-trim-start-handle')), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('video-note-trim-end-handle')), findsOneWidget);
+    expect(
+      tester.getSize(find.byKey(const ValueKey<String>('video-note-trim-start-handle'))).width,
+      greaterThanOrEqualTo(44),
+    );
+    expect(
+      tester.getSize(find.byKey(const ValueKey<String>('video-note-trim-end-handle'))).width,
+      greaterThanOrEqualTo(44),
+    );
     expect(find.byKey(const ValueKey<String>('video-note-trim-discard')), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('video-note-trim-send')), findsOneWidget);
     expect(find.byType(ClipOval), findsNothing);

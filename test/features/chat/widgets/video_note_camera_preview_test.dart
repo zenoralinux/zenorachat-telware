@@ -1,8 +1,34 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_camera_preview.dart';
 
 void main() {
+
+  test('camera preview ratio follows CameraPreview orientation', () {
+    expect(
+      videoNoteOrientedPreviewAspectRatio(
+        cameraAspectRatio: 16 / 9,
+        deviceOrientation: DeviceOrientation.portraitUp,
+      ),
+      closeTo(9 / 16, 0.0001),
+    );
+    expect(
+      videoNoteOrientedPreviewAspectRatio(
+        cameraAspectRatio: 16 / 9,
+        deviceOrientation: DeviceOrientation.landscapeLeft,
+      ),
+      closeTo(16 / 9, 0.0001),
+    );
+    expect(
+      videoNoteOrientedPreviewAspectRatio(
+        cameraAspectRatio: 0,
+        deviceOrientation: DeviceOrientation.portraitUp,
+      ),
+      1.0,
+    );
+  });
+
   testWidgets('renders a floating transparent circular viewfinder and switch action',
       (WidgetTester tester) async {
     var switchCount = 0;

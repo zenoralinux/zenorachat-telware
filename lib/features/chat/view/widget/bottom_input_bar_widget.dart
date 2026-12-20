@@ -21,7 +21,6 @@ import 'package:telware_cross_platform/features/chat/services/video_note_recordi
 import 'package:telware_cross_platform/features/chat/services/video_note_trim_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_trim_editor.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/composer_recording_controls.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/zenora_recording_composer.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_camera_preview.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_mode_toggle.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/voice_trim_editor.dart';
@@ -867,10 +866,13 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         ? _isVideoNoteLocked
         : widget.audioRecorderService.isRecordingLocked;
 
-    // Both capture modes use one gesture policy. Only the media-engine action
-    // differs; cancel and lock directions/thresholds are identical.
+    // Use displacement from the original pointer-down location. A local
+    // coordinate is not a movement delta and can trigger in the wrong direction.
+    final Offset offsetFromOrigin = details.offsetFromOrigin;
+
+    // Left cancels; upward movement locks.
     if (ComposerRecordingGesturePolicy.shouldCancel(
-      details.localPosition,
+      offsetFromOrigin,
       threshold: _cancelThreshold,
     )) {
       if (isVideoNote) {
@@ -887,12 +889,12 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
     if (!isVideoNote) {
       widget.audioRecorderService
-          .lockRecordingDragPositionUpdate(details.localPosition.dy);
+          .lockRecordingDragPositionUpdate(offsetFromOrigin.dy);
     }
 
     if (!isLocked &&
         ComposerRecordingGesturePolicy.shouldLock(
-          details.localPosition,
+          offsetFromOrigin,
           threshold: _lockThreshold,
         )) {
       if (isVideoNote) {
@@ -909,7 +911,8 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     }
 
     if (!isLocked) {
-      setState(() => _dragPosition = details.localPosition.dx);
+      setState(() => _dragPosition =
+          offsetFromOrigin.dx.clamp(-_cancelThreshold, 0.0).toDouble());
       if (isVideoNote) _syncVideoNoteOverlayState();
     }
   }
@@ -934,9 +937,6 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         (widget.audioRecorderService.recordingPath ?? '').trim().isNotEmpty;
     final isVideoNoteDraftActive = (_videoNoteDraftPath ?? '').trim().isNotEmpty;
     final isVideoNoteCaptureActive = _isVideoNoteCaptureActive;
-    final isVideoNotePreviewVisible = _isVideoNoteMode &&
-        (_isPreparingVideoNoteCamera ||
-            _videoNoteRecorder.controller?.value.isInitialized == true);
     final isVoiceRecordingActive = widget.audioRecorderService.isRecording ||
         widget.audioRecorderService.isRecordingLocked;
     final isAnyCaptureActive = isVideoNoteCaptureActive || isVoiceRecordingActive;
@@ -973,13 +973,23 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       );
     }
 
-    final Widget idleComposerSurface = Container(
+    // Keep this capture button mounted in the same Row slot for idle,
+    // voice-recording and video-note-recording states. Only the Expanded
+    // content changes; the recognizer that owns the active pointer does not.
+    final bool shouldShowCaptureButton =
+        !widget.audioRecorderService.isRecordingCompleted &&
+        (isAnyCaptureActive ||
+            (widget.controller.text.isEmpty && isTextEmpty));
+
+    final Widget composerSurface = Container(
+      key: const ValueKey<String>('persistent-recording-composer-surface'),
       padding: EdgeInsets.symmetric(
         horizontal: widget.audioRecorderService.isRecordingCompleted ? 0 : 10,
         vertical: 0,
       ),
       color: Palette.trinary,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           if (isVoiceTrimActive)
             VoiceTrimEditor(
@@ -1005,13 +1015,32 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
             ),
           if (!isVoiceTrimActive)
             Row(
+              key: const ValueKey<String>('persistent-composer-capture-row'),
               children: [
-                isVideoNoteCaptureActive ||
-                        widget.audioRecorderService.isRecording ||
-                        widget.audioRecorderService.isRecordingCompleted
-                    ? const SizedBox.shrink()
-                    : Expanded(
-                        child: Row(
+                Expanded(
+                  child: isAnyCaptureActive
+                      ? ComposerRecordingControls(
+                          elapsedText: captureElapsedText,
+                          isLocked: isCaptureLocked,
+                          isPaused: isCapturePaused,
+                          dragPosition: _dragPosition,
+                          onCancel: isVideoNoteCaptureActive
+                              ? () => unawaited(_cancelVideoNoteRecording())
+                              : () {
+                                  widget.audioRecorderService.cancelRecording();
+                                  if (mounted) setState(() {});
+                                },
+                          onPauseToggle: isVideoNoteCaptureActive
+                              ? () => unawaited(_toggleVideoNotePause())
+                              : () {
+                                  widget.audioRecorderService.pauseRecording();
+                                  if (mounted) setState(() {});
+                                },
+                          onFinish: isVideoNoteCaptureActive
+                              ? () => unawaited(_stopVideoNoteToDraft())
+                              : () => unawaited(_finishVoiceRecordingDraft()),
+                        )
+                      : Row(
                           children: [
                             isCanceled
                                 ? LottieViewer(
@@ -1070,9 +1099,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                                 cursorColor: Palette.accent,
                                 onTap: () {
                                   if (widget.notAllowedToSend) return;
-                                  setState(() {
-                                    _emojiShowing = false;
-                                  });
+                                  setState(() => _emojiShowing = false);
                                 },
                                 onChanged: (text) {
                                   if (isTextEmpty ^ text.isEmpty) {
@@ -1085,57 +1112,45 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                             ),
                           ],
                         ),
-                      ),
-                if (widget.controller.text.isEmpty && isTextEmpty) ...[
-                  if (isAnyCaptureActive) ...[
-                    Expanded(
-                      child: ComposerRecordingControls(
-                        elapsedText: captureElapsedText,
-                        isLocked: isCaptureLocked,
-                        isPaused: isCapturePaused,
-                        dragPosition: _dragPosition,
-                        onCancel: isVideoNoteCaptureActive
-                            ? () => unawaited(_cancelVideoNoteRecording())
-                            : () {
-                                widget.audioRecorderService.cancelRecording();
-                                if (mounted) setState(() {});
-                              },
-                        onPauseToggle: isVideoNoteCaptureActive
-                            ? () => unawaited(_toggleVideoNotePause())
-                            : () {
-                                widget.audioRecorderService.pauseRecording();
-                                if (mounted) setState(() {});
-                              },
-                        onFinish: isVideoNoteCaptureActive
-                            ? () => unawaited(_stopVideoNoteToDraft())
-                            : () => unawaited(_finishVoiceRecordingDraft()),
-                      ),
-                    ),
-                  ] else ...[
-                    IconButton(
-                      key: MessageKeys.messageAttachmentButton,
-                      icon: const Icon(Icons.attach_file_rounded),
-                      color: Palette.accentText,
-                      onPressed: () {
-                        if (widget.notAllowedToSend) return;
-                        _loadMediaFiles();
-                      },
-                    ),
-                  ],
-                  if (!widget.audioRecorderService.isRecordingCompleted) ...[
-                    VideoNoteModeToggle(
-                      isVideoNoteMode: _isVideoNoteMode,
-                      isStarting: _isStartingVideoNote || _isPreparingVideoNoteCamera,
-                      onToggleMode: _toggleVideoNoteMode,
-                      onLongPress: _onComposerLongPress,
-                      onLongPressUp: _onLongPressUp,
-                      onLongPressMoveUpdate: _onLongPressMoveUpdate,
-                    ),
-                  ],
-                ],
-                if (!widget.audioRecorderService.isRecordingCompleted &&
-                    (widget.controller.text.isNotEmpty || !isTextEmpty)) ...[
-                  IconButton(
+                ),
+                Visibility(
+                  visible: !isAnyCaptureActive &&
+                      widget.controller.text.isEmpty &&
+                      isTextEmpty &&
+                      !widget.audioRecorderService.isRecordingCompleted,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  child: IconButton(
+                    key: MessageKeys.messageAttachmentButton,
+                    icon: const Icon(Icons.attach_file_rounded),
+                    color: Palette.accentText,
+                    onPressed: () {
+                      if (widget.notAllowedToSend) return;
+                      _loadMediaFiles();
+                    },
+                  ),
+                ),
+                Visibility(
+                  visible: shouldShowCaptureButton,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  child: VideoNoteModeToggle(
+                    key: const ValueKey<String>('persistent-composer-capture-toggle'),
+                    isVideoNoteMode: _isVideoNoteMode,
+                    isStarting: _isStartingVideoNote || _isPreparingVideoNoteCamera,
+                    onToggleMode: _toggleVideoNoteMode,
+                    onLongPress: _onComposerLongPress,
+                    onLongPressUp: _onLongPressUp,
+                    onLongPressMoveUpdate: _onLongPressMoveUpdate,
+                  ),
+                ),
+                Visibility(
+                  visible: !isAnyCaptureActive &&
+                      !widget.audioRecorderService.isRecordingCompleted &&
+                      (widget.controller.text.isNotEmpty || !isTextEmpty),
+                  maintainState: true,
+                  maintainAnimation: true,
+                  child: IconButton(
                     key: MessageKeys.messageSendButton,
                     padding: const EdgeInsets.only(left: 10),
                     iconSize: 28,
@@ -1145,7 +1160,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                     color: Palette.accent,
                     onPressed: _onSend,
                   ),
-                ],
+                ),
               ],
             ),
           if (!isVoiceTrimActive)
@@ -1166,61 +1181,14 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       ),
     );
 
-    // Voice and Video Note now enter the exact same complete recording
-    // composer subtree. Their recorder services and callbacks remain separate.
-    final Widget composerSurface = isAnyCaptureActive
-        ? ZenoraRecordingComposer(
-            elapsedText: captureElapsedText,
-            isLocked: isCaptureLocked,
-            isPaused: isCapturePaused,
-            dragPosition: _dragPosition,
-            // Keep the active recording row identical in both capture modes.
-            // Video-only UI is the circular preview and switch-camera control.
-            isVideoNoteMode: false,
-            isStarting: false,
-            onCancel: isVideoNoteCaptureActive
-                ? () => unawaited(_cancelVideoNoteRecording())
-                : () {
-                    widget.audioRecorderService.cancelRecording();
-                    if (mounted) setState(() {});
-                  },
-            onPauseToggle: isVideoNoteCaptureActive
-                ? () => unawaited(_toggleVideoNotePause())
-                : () {
-                    widget.audioRecorderService.pauseRecording();
-                    if (mounted) setState(() {});
-                  },
-            onFinish: isVideoNoteCaptureActive
-                ? () => unawaited(_stopVideoNoteToDraft())
-                : () => unawaited(_finishVoiceRecordingDraft()),
-            onToggleMode: _toggleVideoNoteMode,
-            onLongPress: _onComposerLongPress,
-            onLongPressUp: _onLongPressUp,
-            onLongPressMoveUpdate: _onLongPressMoveUpdate,
-            emojiPicker: EmojiPickerWidget(
-              textEditingController: widget.controller,
-              emojiShowing: _emojiShowing,
-              onSelectedMedia: sendGifsStickers,
-              onStickerSelected: (stickerName) async {
-                if (widget.notAllowedToSend || widget.isEditing) return false;
-                return widget.onSendSticker(stickerName);
-              },
-              onGifSelected: (uploadId) async {
-                if (widget.notAllowedToSend || widget.isEditing) return false;
-                return widget.onSendGif(uploadId);
-              },
-            ),
-          )
-        : idleComposerSurface;
-
-    // The preview and composer are siblings: Palette.trinary is limited to the
-    // controls surface and cannot paint behind the circular camera image.
-    if (isVideoNoteCaptureActive || isVideoNotePreviewVisible) {
-      return VideoNoteFloatingPreviewLayout(
-        preview: _buildVideoNoteCameraPreview(),
-        controls: composerSurface,
-      );
-    }
-    return composerSurface;
+    // Keep the preview-layout and controls layers mounted for every composer
+    // state. Before capture, the preview slot is zero-sized and invisible.
+    // Once capture starts, the same controls subtree remains beside the camera.
+    return VideoNoteFloatingPreviewLayout(
+      preview: isVideoNoteCaptureActive
+          ? _buildVideoNoteCameraPreview()
+          : const SizedBox.shrink(),
+      controls: composerSurface,
+    );
   }
 }

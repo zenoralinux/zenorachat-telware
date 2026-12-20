@@ -36,6 +36,7 @@ on:
       - fix/zenora-voice-video-shared-recording-composer-20261220
       - fix/zenora-full-recording-composer-parity-20261220
       - fix/zenora-unified-voice-video-recording-ui-20261220
+      - fix/zenora-recording-gesture-trim-preview-20261220
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -896,6 +897,14 @@ jobs:
           grep -Fq 'dragPosition: dragPosition' lib/features/chat/view/widget/composer_recording_controls.dart
           grep -Fq 'width: slideWidth' lib/features/chat/view/widget/composer_recording_controls.dart
           grep -Fq 'width: widget.width' lib/features/chat/view/widget/slide_to_cancel_widget.dart
+          grep -Fq 'details.offsetFromOrigin' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'offsetFromOrigin.dx < -threshold' lib/features/chat/view/widget/composer_recording_controls.dart
+          grep -Fq 'offsetFromOrigin.dy < -threshold' lib/features/chat/view/widget/composer_recording_controls.dart
+          grep -Fq 'persistent-composer-capture-toggle' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          ! grep -Fq 'stopRecording(waitForSending: true)' lib/features/chat/view/widget/magic_recording_button.dart
+          grep -Fq 'videoNoteOrientedPreviewAspectRatio' lib/features/chat/view/widget/video_note_camera_preview.dart
+          grep -Fq '_playbackCommandGeneration' lib/features/chat/view/widget/video_note_trim_editor.dart
+          grep -Fq 'handleWidth = 48.0' lib/features/chat/view/widget/video_note_trim_editor.dart
           grep -Fq 'updateVideoNoteUploadState' lib/features/chat/view_model/chatting_controller.dart
           grep -Fq 'cancelVideoNoteUpload' lib/features/chat/view_model/chatting_controller.dart
           grep -Fq 'retryVideoNoteUpload' lib/features/chat/view_model/chatting_controller.dart
@@ -1005,7 +1014,9 @@ jobs:
           - Voice Trim replaces the normal composer row while active, hiding Attach and the emoji picker; its waveform and send action use the active Zenora theme palette.
           - Video Notes use an explicit capture-mode snapshot, a circular live recording preview, a persistent local draft, Media3 MP4 trimming, real extracted filmstrip frames and a sender-selected poster.
           - Video Note now reuses the full Voice recording presentation, including its floating lock/send control, recording animations, timer, slide-to-cancel, lock, pause, cancel and finish actions; the circular camera preview and switch-camera control are the only mode-specific additions.
-          - Selecting Video Note prewarms the camera and displays the live circular preview before capture, so camera initialization does not consume the user's long-press recording gesture.
+          - Selecting Video Note can prewarm the camera in the background, but the circular live preview stays hidden until capture actually starts.
+          - Voice and Video Note keep one long-press recognizer mounted for the entire pointer sequence; only a left swipe cancels and only an upward swipe locks. Every voice finish path enters Voice Trim before sending.
+          - The camera viewfinder preserves the orientation-aware camera aspect ratio, and Video Note preview playback is bounded by the current trim selection with wider touch targets for both handles.
           - The Video Note viewfinder is a fully transparent, independent circular live preview with no card or backdrop; the front/rear camera control sits separately beside the circle.
           - Switching cameras during recording closes the current capture segment, resumes on the selected lens and joins all video/audio segments with AndroidX Media3 into one MP4 before Trim.
           - Video Note trimming now uses the compact Voice Trim capsule layout with a real video filmstrip, draggable start/end handles, inline preview duration and matching discard/send actions.

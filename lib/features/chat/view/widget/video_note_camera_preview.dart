@@ -1,6 +1,22 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+
+/// Returns the display aspect ratio used by CameraPreview after its
+/// orientation-aware quarter-turn. Portrait presentation inverts the sensor
+/// ratio before the circular viewport applies a BoxFit.cover crop.
+double videoNoteOrientedPreviewAspectRatio({
+  required double cameraAspectRatio,
+  required DeviceOrientation deviceOrientation,
+}) {
+  if (!cameraAspectRatio.isFinite || cameraAspectRatio <= 0) return 1.0;
+  final isLandscape =
+      deviceOrientation == DeviceOrientation.landscapeLeft ||
+      deviceOrientation == DeviceOrientation.landscapeRight;
+  return isLandscape ? cameraAspectRatio : 1 / cameraAspectRatio;
+}
+
 
 /// A true floating circular media viewport. No card, fill, backdrop or
 /// rectangular decoration is painted behind the circular image.
@@ -113,17 +129,29 @@ class VideoNoteCameraPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cameraReady = controller?.value.isInitialized == true;
-    final previewSize = controller?.value.previewSize;
-    final livePreview = cameraReady && previewSize != null
+    final cameraValue = cameraReady ? controller!.value : null;
+    final displayAspectRatio = cameraValue == null
+        ? 1.0
+        : videoNoteOrientedPreviewAspectRatio(
+            cameraAspectRatio: cameraValue.aspectRatio,
+            deviceOrientation: cameraValue.deviceOrientation,
+          );
+    final previewWidth = displayAspectRatio >= 1.0
+        ? displayAspectRatio * 1000
+        : 1000.0;
+    final previewHeight = displayAspectRatio >= 1.0
+        ? 1000.0
+        : 1000 / displayAspectRatio;
+    final livePreview = cameraReady
         ? FittedBox(
             fit: BoxFit.cover,
             child: SizedBox(
-              width: previewSize.width,
-              height: previewSize.height,
+              width: previewWidth,
+              height: previewHeight,
               child: CameraPreview(controller!),
             ),
           )
-        : (cameraReady ? CameraPreview(controller!) : null);
+        : null;
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 5),
       child: Center(

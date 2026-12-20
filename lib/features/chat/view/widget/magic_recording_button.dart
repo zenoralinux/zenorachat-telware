@@ -143,26 +143,7 @@ class MagicRecordingButton extends StatelessWidget {
                             isLocked ? Icons.send : Icons.mic,
                           ),
                           color: Colors.white,
-                          onPressed: () async {
-                            if (isVideoNote) {
-                              // Finish enters the existing video trim draft;
-                              // video is not uploaded before the user reviews it.
-                              overlayController.finishVideoNote();
-                              return;
-                            }
-                            if (audioRecorderService.isRecording) {
-                              final filePath = await audioRecorderService
-                                  .stopRecording(waitForSending: true);
-                              final durationSeconds =
-                                  audioRecorderService.getDuration();
-                              sendMessage(
-                                contentType: 'audio',
-                                filePath: filePath,
-                                durationSeconds: durationSeconds,
-                              );
-                              audioRecorderService.cancelRecording();
-                            }
-                          },
+                          onPressed: finishCapture,
                         ),
                       ),
                     )
