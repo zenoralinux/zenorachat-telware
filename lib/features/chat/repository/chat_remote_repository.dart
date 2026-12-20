@@ -1643,6 +1643,7 @@ class ChatRemoteRepository {
     required String clientMessageId,
     String? caption,
     String? replyToMessageId,
+    CancelToken? cancelToken,
     void Function(int sentBytes, int totalBytes)? onUploadProgress,
   }) async {
     try {
@@ -1656,6 +1657,7 @@ class ChatRemoteRepository {
         clientMessageId: clientMessageId,
         caption: caption ?? '',
         replyToId: int.tryParse(replyToMessageId ?? '') ?? 0,
+        cancelToken: cancelToken,
         onUploadProgress: onUploadProgress,
       );
       final message = _asMap(payload['message']);
@@ -1683,6 +1685,7 @@ class ChatRemoteRepository {
     String? caption,
     int durationSeconds = 0,
     String? replyToMessageId,
+    CancelToken? cancelToken,
     void Function(int sentBytes, int totalBytes)? onUploadProgress,
   }) async {
     try {
@@ -1697,6 +1700,7 @@ class ChatRemoteRepository {
         caption: caption ?? '',
         durationSeconds: durationSeconds,
         replyToId: int.tryParse(replyToMessageId ?? '') ?? 0,
+        cancelToken: cancelToken,
         onUploadProgress: onUploadProgress,
       );
       final message = _asMap(payload['message']);
@@ -1716,12 +1720,56 @@ class ChatRemoteRepository {
     }
   }
 
+  Future<({AppError? appError, Map<String, dynamic>? message})> sendDocumentMessage({
+    required String chatId,
+    required String filePath,
+    required String clientMessageId,
+    String? caption,
+    String? replyToMessageId,
+    CancelToken? cancelToken,
+    void Function(int sentBytes, int totalBytes)? onUploadProgress,
+  }) async {
+    try {
+      final roomId = int.tryParse(chatId);
+      if (roomId == null || roomId <= 0) {
+        throw const ZenoraApiException('Invalid Zenora conversation identifier.', 422);
+      }
+      final payload = await ZenoraApiClient.instance.sendDocumentMessage(
+        roomId: roomId,
+        filePath: filePath,
+        clientMessageId: clientMessageId,
+        caption: caption ?? '',
+        replyToId: int.tryParse(replyToMessageId ?? '') ?? 0,
+        cancelToken: cancelToken,
+        onUploadProgress: onUploadProgress,
+      );
+      final message = _asMap(payload['message']);
+      if (payload['ok'] != true || message.isEmpty) {
+        throw ZenoraApiException(
+          (payload['error'] ?? 'DOCUMENT_SEND_FAILED').toString(),
+          502,
+        );
+      }
+      return (appError: null, message: message);
+    } on ZenoraApiException catch (error) {
+      return (appError: AppError(error.message, code: error.statusCode ?? 500), message: null);
+    } on DioException catch (error) {
+      debugPrint('Zenora document send failed: ${error.message}');
+      return (appError: AppError('Failed to send the document.', code: error.response?.statusCode ?? 500), message: null);
+    } catch (error, stackTrace) {
+      debugPrint('Zenora document send failed: $error');
+      debugPrint(stackTrace.toString());
+      return (appError: AppError('Failed to send the document.', code: 500), message: null);
+    }
+  }
+
   Future<({AppError? appError, Map<String, dynamic>? message})> sendPhotoAlbum({
     required String chatId,
     required List<String> filePaths,
     String? caption,
     String? replyToMessageId,
     List<int> durationsSeconds = const <int>[],
+    CancelToken? cancelToken,
     void Function(int sentBytes, int totalBytes)? onUploadProgress,
   }) async {
     try {
@@ -1735,6 +1783,7 @@ class ChatRemoteRepository {
         caption: caption ?? '',
         replyToId: int.tryParse(replyToMessageId ?? '') ?? 0,
         durationsSeconds: durationsSeconds,
+        cancelToken: cancelToken,
         onUploadProgress: onUploadProgress,
       );
       if (payload['ok'] != true || (payload['id'] ?? 0).toString() == '0') {
