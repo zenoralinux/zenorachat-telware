@@ -439,6 +439,16 @@ class Routes {
                       ),
                     );
                   }
+                  final chatId = (extra['chat_id'] ?? '').toString().trim();
+                  if (chatId.isNotEmpty) {
+                    return _telegramPage(
+                      state,
+                      ChatScreen(
+                        chatId: chatId,
+                        initialMessageId: extra['message_id']?.toString(),
+                      ),
+                    );
+                  }
                 }
                 if (state.extra is List) {
                   final chat = (state.extra as List)[0] as ChatModel;
