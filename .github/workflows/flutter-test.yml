@@ -11,6 +11,7 @@ on:
       - main
       - fix/zenora-photo-video-send-contract-phase1-20261220
       - feat/zenora-central-upload-manager-phase2-20261220
+      - feat/zenora-visible-media-upload-progress-phase3-20261220
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217
       - fix/zenora-comments-english-avatar-bubble-layout-20261217
@@ -165,6 +166,11 @@ jobs:
           flutter test test/features/chat/bulk_actions/chat_selection_english_test.dart
           flutter test test/features/chat/widgets/saved_messages_avatar_test.dart
 
+      - name: Run ordinary media upload UI tests
+        run: |
+          flutter test test/features/chat/classes/image_content_upload_state_test.dart
+          flutter test test/features/chat/widgets/zenora_media_upload_status_bar_test.dart
+
       - name: Run persistent media upload manager tests
         run: flutter test test/core/services/zenora_upload_manager_test.dart
 
@@ -255,6 +261,14 @@ jobs:
           test/features/groups/zenora_reaction_settings_sheet_test.dart
           lib/core/services/zenora_api_client.dart
           lib/core/services/zenora_upload_manager.dart
+          lib/features/chat/classes/message_content.dart
+          lib/features/chat/view/widget/zenora_media_upload_status_bar.dart
+          lib/features/chat/view/widget/zenora_photo_message_widget.dart
+          lib/features/chat/view/widget/zenora_video_message_widget.dart
+          lib/features/chat/view/widget/message_tile_widget.dart
+          lib/features/chat/view_model/chatting_controller.dart
+          test/features/chat/classes/image_content_upload_state_test.dart
+          test/features/chat/widgets/zenora_media_upload_status_bar_test.dart
           lib/main.dart
           test/core/services/zenora_upload_manager_test.dart
           lib/core/theme/zenora_avatar_accent.dart
