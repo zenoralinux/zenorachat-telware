@@ -147,4 +147,73 @@ void main() {
     expect(sent, isFalse);
     expect(changedStart, isFalse);
   });
+
+  testWidgets(
+    'keeps draft actions and trim gesture enabled when frame extraction is pending',
+    (WidgetTester tester) async {
+      var discardCount = 0;
+      var sendCount = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: VideoNoteTrimEditor(
+              filePath: '/video-note-frame-extraction-pending.mp4',
+              durationMilliseconds: 8000,
+              framePaths: const <String>[],
+              startMilliseconds: 0,
+              endMilliseconds: 8000,
+              onRangeChanged: (_, __) {},
+              onDiscard: () => discardCount++,
+              onSend: () => sendCount++,
+              // Frame extraction is optional draft decoration, not an upload.
+              isSending: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final discard = find.byKey(
+        const ValueKey<String>('video-note-trim-discard'),
+      );
+      final send = find.byKey(
+        const ValueKey<String>('video-note-trim-send'),
+      );
+      final filmstrip = find.byKey(
+        const ValueKey<String>('video-note-trim-filmstrip'),
+      );
+
+      expect(discard, findsOneWidget);
+      expect(send, findsOneWidget);
+      expect(filmstrip, findsOneWidget);
+
+      final discardInkWell = tester.widget<InkWell>(
+        find.descendant(of: discard, matching: find.byType(InkWell)),
+      );
+      final sendInkWell = tester.widget<InkWell>(
+        find.descendant(of: send, matching: find.byType(InkWell)),
+      );
+      final filmstripGesture = tester.widget<GestureDetector>(
+        find.descendant(
+          of: filmstrip,
+          matching: find.byType(GestureDetector),
+        ),
+      );
+
+      expect(discardInkWell.onTap, isNotNull);
+      expect(sendInkWell.onTap, isNotNull);
+      expect(filmstripGesture.onHorizontalDragStart, isNotNull);
+      expect(filmstripGesture.onHorizontalDragUpdate, isNotNull);
+
+      await tester.tap(discard);
+      await tester.pump();
+      await tester.tap(send);
+      await tester.pump();
+
+      expect(discardCount, 1);
+      expect(sendCount, 1);
+    },
+  );
+
 }
