@@ -1019,6 +1019,9 @@ jobs:
           grep -Fq '_wrapWithSwipeDismiss' lib/features/chat/view/widget/attachment_media_viewer.dart
           grep -Fq 'shouldDismissAttachmentSwipe' lib/features/chat/view/widget/attachment_media_viewer.dart
           grep -Fq 'final bool embedded' lib/features/chat/view/widget/attachment_photo_editor.dart
+          grep -Fq '_buildEditorTopControls' lib/features/chat/view/widget/attachment_photo_editor.dart
+          grep -Fq 'onSwipeDismissStart: _onSwipeDismissStart' lib/features/chat/view/widget/attachment_media_viewer.dart
+          grep -Fq '_buildSwipeDismissSurface' lib/features/chat/view/widget/attachment_media_viewer.dart
           flutter test test/features/chat/attachment_gallery_selection_order_test.dart
           flutter test test/features/chat/attachment_media_swipe_test.dart
           echo "Shared gallery/viewer selection order, inline image editor entry and drag-to-reorder verified."
