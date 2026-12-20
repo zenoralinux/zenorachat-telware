@@ -8,10 +8,12 @@ void main() {
       () async {
     final queue = VideoNoteOperationQueue();
     final switchGate = Completer<void>();
+    final switchStarted = Completer<void>();
     final events = <String>[];
 
     final switching = queue.run(() async {
       events.add('switch:start');
+      switchStarted.complete();
       await switchGate.future;
       events.add('switch:end');
     });
@@ -19,6 +21,9 @@ void main() {
       events.add('cancel');
     });
 
+    // The operation queue intentionally starts work on a microtask so it can
+    // serialize all camera calls, rather than running them inline.
+    await switchStarted.future;
     expect(events, <String>['switch:start']);
     switchGate.complete();
     await Future.wait<void>(<Future<void>>[switching, cancelling]);
