@@ -415,6 +415,7 @@ class AttachmentPhotoEditor extends StatefulWidget {
     required this.onCancel,
     required this.onDone,
     this.selectionAccessory,
+    this.embedded = false,
   });
 
   final String filePath;
@@ -422,6 +423,9 @@ class AttachmentPhotoEditor extends StatefulWidget {
   final VoidCallback onCancel;
   final ValueChanged<AttachmentPhotoEditDraft> onDone;
   final Widget? selectionAccessory;
+  /// When true, the editor is rendered inside AttachmentMediaViewer.
+  /// The parent owns the route surface, Material and SafeArea.
+  final bool embedded;
 
   @override
   State<AttachmentPhotoEditor> createState() => _AttachmentPhotoEditorState();
@@ -979,29 +983,39 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildEditorDragHandle() {
+    return Center(
+      child: Container(
+        width: 36,
+        height: 4,
+        margin: const EdgeInsets.only(top: 7, bottom: 3),
+        decoration: BoxDecoration(
+          color: Colors.white38,
+          borderRadius: BorderRadius.circular(4),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEditorContent() {
     final image = _image;
     if (image == null) {
-      return Material(
-        color: const Color(0xFF101216),
-        child: SafeArea(
-          child: Column(
-            children: [
-              _buildHeader(),
-              Expanded(
-                child: Center(
-                  child: _imageFailed
-                      ? const Text(
-                          'Could not open this photo.',
-                          style: TextStyle(color: Colors.white70),
-                        )
-                      : const CircularProgressIndicator(color: Palette.accent),
-                ),
-              ),
-            ],
+      return Column(
+        children: [
+          _buildEditorDragHandle(),
+          _buildHeader(),
+          Expanded(
+            child: Center(
+              child: _imageFailed
+                  ? const Text(
+                      'Could not open this photo.',
+                      style: TextStyle(color: Colors.white70),
+                    )
+                  : const CircularProgressIndicator(color: Palette.accent),
+            ),
           ),
-        ),
+          if (widget.selectionAccessory != null) widget.selectionAccessory!,
+        ],
       );
     }
 
@@ -1012,83 +1026,95 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
     final canvasHeight = cropMode ? full.height : output.height;
     final imageAspect = canvasWidth / canvasHeight;
 
-    return Material(
-      color: const Color(0xFF101216),
-      child: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            Expanded(
-              child: Container(
-                width: double.infinity,
-                color: Colors.black,
-                alignment: Alignment.center,
-                padding: const EdgeInsets.all(14),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final maxWidth = constraints.maxWidth;
-                    final maxHeight = constraints.maxHeight;
-                    final displayWidth = math.min(maxWidth, maxHeight * imageAspect).toDouble();
-                    final displayHeight = displayWidth / imageAspect;
-                    return SizedBox(
-                      width: displayWidth,
-                      height: displayHeight,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onPanStart: (details) => _onCanvasPanStart(
-                          details.localPosition,
-                          Size(displayWidth, displayHeight),
-                        ),
-                        onPanUpdate: (details) => _onCanvasPanUpdate(
-                          details.localPosition,
-                          Size(displayWidth, displayHeight),
-                        ),
-                        onPanEnd: (_) => _onCanvasPanEnd(),
-                        onPanCancel: _onCanvasPanEnd,
-                        child: CustomPaint(
-                          size: Size(displayWidth, displayHeight),
-                          painter: _AttachmentPhotoDraftPainter(
-                            image: image,
-                            draft: _draft,
-                            showCropOverlay: cropMode,
-                          ),
-                        ),
+    return Column(
+      children: [
+        _buildEditorDragHandle(),
+        _buildHeader(),
+        Expanded(
+          child: Container(
+            width: double.infinity,
+            color: Colors.black,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.all(14),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final maxWidth = constraints.maxWidth;
+                final maxHeight = constraints.maxHeight;
+                final displayWidth =
+                    math.min(maxWidth, maxHeight * imageAspect).toDouble();
+                final displayHeight = displayWidth / imageAspect;
+                return SizedBox(
+                  width: displayWidth,
+                  height: displayHeight,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onPanStart: (details) => _onCanvasPanStart(
+                      details.localPosition,
+                      Size(displayWidth, displayHeight),
+                    ),
+                    onPanUpdate: (details) => _onCanvasPanUpdate(
+                      details.localPosition,
+                      Size(displayWidth, displayHeight),
+                    ),
+                    onPanEnd: (_) => _onCanvasPanEnd(),
+                    onPanCancel: _onCanvasPanEnd,
+                    child: CustomPaint(
+                      size: Size(displayWidth, displayHeight),
+                      painter: _AttachmentPhotoDraftPainter(
+                        image: image,
+                        draft: _draft,
+                        showCropOverlay: cropMode,
                       ),
-                    );
-                  },
-                ),
-              ),
-            ),
-            Container(
-              color: const Color(0xFF171B22),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _toolButton(_PhotoTool.crop, Icons.crop, 'Crop'),
-                        _toolButton(_PhotoTool.adjust, Icons.tune_rounded, 'Adjust'),
-                        _toolButton(_PhotoTool.draw, Icons.brush_rounded, 'Draw'),
-                        _toolButton(_PhotoTool.text, Icons.title_rounded, 'Text'),
-                        _toolButton(_PhotoTool.stickers, Icons.emoji_emotions_outlined, 'Stickers'),
-                      ],
                     ),
                   ),
-                  const Divider(height: 1, color: Colors.white12),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 3, 8, 9),
-                    child: _buildToolPanel(),
-                  ),
-                ],
-              ),
+                );
+              },
             ),
-            if (widget.selectionAccessory != null) widget.selectionAccessory!,
-          ],
+          ),
         ),
-      ),
+        Container(
+          color: const Color(0xFF171B22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _toolButton(_PhotoTool.crop, Icons.crop, 'Crop'),
+                    _toolButton(_PhotoTool.adjust, Icons.tune_rounded, 'Adjust'),
+                    _toolButton(_PhotoTool.draw, Icons.brush_rounded, 'Draw'),
+                    _toolButton(_PhotoTool.text, Icons.title_rounded, 'Text'),
+                    _toolButton(
+                      _PhotoTool.stickers,
+                      Icons.emoji_emotions_outlined,
+                      'Stickers',
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1, color: Colors.white12),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 3, 8, 9),
+                child: _buildToolPanel(),
+              ),
+            ],
+          ),
+        ),
+        if (widget.selectionAccessory != null) widget.selectionAccessory!,
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final content = _buildEditorContent();
+    if (widget.embedded) return content;
+
+    return Material(
+      color: const Color(0xFF101216),
+      child: SafeArea(child: content),
     );
   }
 

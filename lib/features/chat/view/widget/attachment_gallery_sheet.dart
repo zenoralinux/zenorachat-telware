@@ -399,7 +399,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
     await showDialog<void>(
       context: context,
       barrierDismissible: true,
-      barrierColor: Colors.black,
+      barrierColor: Colors.transparent,
       builder: (_) => AttachmentMediaViewer(
         assets: List<AssetEntity>.unmodifiable(_assets),
         initialIndex: initialIndex,

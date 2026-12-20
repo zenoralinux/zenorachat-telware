@@ -12,6 +12,7 @@ on:
       - feat/zenora-telegram-video-editor-redesign-20261220
       - feat/zenora-telegram-gallery-inline-video-photo-editor-20261220
       - feat/zenora-unified-gallery-selection-editing-20261220
+      - feat/zenora-unified-media-editor-swipe-dismiss-20261221
       - fix/zenora-voice-video-shared-recording-composer-20261220
       - main
       - fix/zenora-chat-message-sync-stability-20261217

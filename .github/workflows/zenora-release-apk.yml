@@ -45,6 +45,7 @@ on:
       - feat/zenora-telegram-video-editor-redesign-20261220
       - feat/zenora-telegram-gallery-inline-video-photo-editor-20261220
       - feat/zenora-unified-gallery-selection-editing-20261220
+      - feat/zenora-unified-media-editor-swipe-dismiss-20261221
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -1014,7 +1015,12 @@ jobs:
           grep -Fq 'unawaited(_editCurrentPhoto())' lib/features/chat/view/widget/attachment_media_viewer.dart
           ! grep -Fq "label: const Text('Edit photo')" lib/features/chat/view/widget/attachment_media_viewer.dart
           grep -Fq 'reorderGallerySelection' lib/features/chat/view/widget/attachment_gallery_selection.dart
+          grep -Fq 'embedded: true' lib/features/chat/view/widget/attachment_media_viewer.dart
+          grep -Fq '_wrapWithSwipeDismiss' lib/features/chat/view/widget/attachment_media_viewer.dart
+          grep -Fq 'shouldDismissAttachmentSwipe' lib/features/chat/view/widget/attachment_media_viewer.dart
+          grep -Fq 'final bool embedded' lib/features/chat/view/widget/attachment_photo_editor.dart
           flutter test test/features/chat/attachment_gallery_selection_order_test.dart
+          flutter test test/features/chat/attachment_media_swipe_test.dart
           echo "Shared gallery/viewer selection order, inline image editor entry and drag-to-reorder verified."
 
       - name: Build release APK
@@ -1132,6 +1138,8 @@ jobs:
           - Gallery video editing opens directly when a video is selected; the existing shared-player trim editor, filmstrip and Media3 export flow are preserved without a separate Edit video button.
           - The native image_cropper screen is removed. Photos now use an in-app Flutter editor with crop/rotate/mirror, brightness/contrast/saturation, drawing, text, emoji stickers and undo/redo; edit drafts are rendered to PNG only when Send is pressed.
           - Gallery image taps now open the photo editor directly; there is no separate Edit photo action. The gallery, viewer, photo editor and video trim share one selection order and selected-media strip, with live numbering and drag-to-reorder.
+          - Photo editing now renders as embedded content inside the shared full-screen media viewer; the viewer owns the route surface and selection strip, while photo-specific crop/draw/text/sticker tools remain intact.
+          - Photo and video media viewers support vertical swipe-up and swipe-down dismissal with a reversible drag animation and cancellation of uncommitted edits; photo canvas gestures remain owned by crop/draw tools.
           - Gallery video trim parameters remain exported only at Send time through the dedicated Media3 attachment-video channel; Video Note capture/trim remains isolated.
           NOTES
 
