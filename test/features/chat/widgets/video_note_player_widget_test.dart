@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_player_widget.dart';
 
 void main() {
+  setUp(() {
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+
   testWidgets('renders an independent circular Video Note surface',
       (WidgetTester tester) async {
     await tester.pumpWidget(
