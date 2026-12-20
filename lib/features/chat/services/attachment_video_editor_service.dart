@@ -108,7 +108,7 @@ class AttachmentVideoEditorService {
 
     try {
       final response = await _channel.invokeMapMethod<String, dynamic>(
-        'trimVideo',
+        'trimAttachmentVideo',
         <String, dynamic>{
           'inputPath': source.path,
           'outputPath': outputPath,
