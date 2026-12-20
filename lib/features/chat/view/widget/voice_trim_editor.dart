@@ -80,14 +80,19 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
     if (_activeTrimHandle == null &&
         (oldWidget.startMilliseconds != widget.startMilliseconds ||
             oldWidget.endMilliseconds != widget.endMilliseconds)) {
+      final rangeAlreadyDrafted =
+          widget.startMilliseconds == _draftStartMilliseconds &&
+          widget.endMilliseconds == _draftEndMilliseconds;
       _draftStartMilliseconds = widget.startMilliseconds;
       _draftEndMilliseconds = widget.endMilliseconds;
-      if (_previewPlayer.playing) {
-        unawaited(_previewPlayer.pause());
-      }
-      _previewPositionMilliseconds = _start;
-      if (_sourceReady) {
-        unawaited(_previewPlayer.seek(Duration(milliseconds: _start)));
+      if (!rangeAlreadyDrafted) {
+        if (_previewPlayer.playing) {
+          unawaited(_previewPlayer.pause());
+        }
+        _previewPositionMilliseconds = _start;
+        if (_sourceReady) {
+          unawaited(_previewPlayer.seek(Duration(milliseconds: _start)));
+        }
       }
     }
   }
