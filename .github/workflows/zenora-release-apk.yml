@@ -41,6 +41,7 @@ on:
       - fix/zenora-video-note-miniplayer-trim-20261220
       - fix/zenora-video-note-recording-gestures-20261220
       - feat/zenora-telegram-attachment-gallery-stage1-20261220
+      - fix/zenora-gallery-video-sort-editor-20261220
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -946,6 +947,22 @@ jobs:
           grep -Fq 'READ_MEDIA_VIDEO' android/app/src/main/AndroidManifest.xml
           echo "Internal Gallery sheet, scoped media permissions, ordered selection and caption-to-album wiring verified."
 
+      - name: Verify Telegram-style attachment gallery editing and mixed media
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'RequestType.common' lib/features/chat/view/widget/attachment_gallery_sheet.dart
+          grep -Fq 'OrderOptionType.createDate, asc: false' lib/features/chat/view/widget/attachment_gallery_sheet.dart
+          grep -Fq 'AttachmentMediaViewer' lib/features/chat/view/widget/attachment_gallery_sheet.dart
+          grep -Fq 'ImageCropper().cropImage' lib/features/chat/view/widget/attachment_media_viewer.dart
+          grep -Fq 'VideoNoteTrimService.trim' lib/features/chat/view/widget/attachment_media_viewer.dart
+          grep -Fq 'editedFilePaths' lib/features/chat/view/widget/attachment_gallery_sheet.dart
+          grep -Fq 'result.editedFilePaths' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'result.editedDurationsSeconds' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'onTap: () => unawaited(_openViewer(asset))' lib/features/chat/view/widget/attachment_gallery_sheet.dart
+          ! grep -Fq 'Select media' lib/features/chat/view/widget/attachment_gallery_sheet.dart
+          echo "Mixed image/video ordering, independent selection, media preview, local photo/video edits and edited-file upload verified."
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
@@ -1054,6 +1071,9 @@ jobs:
           - The client remains compatible with existing deployed API revisions; the companion API branch adds voice-permission validation at chunk initialization and idempotent voice-send acknowledgements.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
+          - Attachment Gallery queries images and videos together, orders newest first and opens a Telegram-style preview when a media thumbnail is tapped; checkbox taps remain selection-only.
+          - Photo crop/rotation and video trim exports are retained per selected media item and the edited files, not originals, are used by single sends and mixed media albums.
+          - Limited Android media-library access is surfaced with a direct settings action; photo and video permission declarations remain enabled.
           NOTES
 
           gh release create "$RELEASE_TAG" \
