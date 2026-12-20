@@ -1114,8 +1114,9 @@ class ZenoraApiClient {
     });
   }
 
-  /// Sends a still photo through Zenora's authenticated chunk upload and
-  /// idempotent message endpoint.
+  /// Sends a still photo through Zenora's authenticated chunk-upload API.
+  /// The current PHP media-send contract does not persist client_message_id as
+  /// an idempotency key; clientMessageId is validated for local correlation only.
   Future<Map<String, dynamic>> sendPhotoMessage({
     required int roomId,
     required String filePath,
@@ -1188,10 +1189,10 @@ class ZenoraApiClient {
         );
       }
 
-      // cancel is also safe after an ACK replay: the server removes the upload
-      // only if no message or album attachment currently references it.
+      // The message now owns the upload. Consume the temporary chunk session
+      // without asking the server to run orphan cleanup against an attached row.
       try {
-        await _closeZenoraChunkSession(token, csrf, 'cancel');
+        await _closeZenoraChunkSession(token, csrf, 'consume');
       } catch (_) {
         // A committed message must not be reported as failed on cleanup errors.
       }
@@ -1206,7 +1207,8 @@ class ZenoraApiClient {
 
 
   /// Sends an ordinary video through the authenticated chunk-upload API.
-  /// The message id is idempotent so retries after a lost ACK cannot duplicate it.
+  /// clientMessageId is validated for local correlation only: the current PHP
+  /// media-send endpoint does not persist it as an idempotency key.
   Future<Map<String, dynamic>> sendVideoMessage({
     required int roomId,
     required String filePath,
