@@ -204,6 +204,68 @@ void main() {
     expect(maximumActive, 1);
   });
 
+  test('claims automatic recovery once for restart-interrupted uploads', () async {
+    final now = DateTime.now().toUtc();
+    await box.put(
+      'restart-recovery-01',
+      ZenoraUploadTransferRecord(
+        operationId: 'restart-recovery-01',
+        clientMessageId: 'client-restart-recovery-01',
+        roomId: 42,
+        mediaKind: 'photo',
+        filePath: '/tmp/restart-recovery.jpg',
+        fileName: 'restart-recovery.jpg',
+        totalBytes: 100,
+        uploadedBytes: 40,
+        state: ZenoraUploadState.interrupted,
+        attempts: 1,
+        createdAt: now,
+        updatedAt: now,
+        error: 'APP_RESTARTED',
+      ).toMap(),
+    );
+
+    final manager = createManager();
+    await manager.initialize();
+
+    expect(manager.claimAutomaticRecovery('restart-recovery-01'), isTrue);
+    expect(manager.claimAutomaticRecovery('restart-recovery-01'), isFalse);
+    expect(manager.claimAutomaticRecovery('missing-transfer'), isFalse);
+  });
+
+  test('does not automatically recover failed or user-cancelled uploads', () async {
+    final now = DateTime.now().toUtc();
+    for (final entry in <(String, ZenoraUploadState, String)>[
+      ('failed-manual-01', ZenoraUploadState.failed, 'HTTP_500'),
+      ('cancelled-manual-01', ZenoraUploadState.cancelled, 'CANCELLED'),
+    ]) {
+      await box.put(
+        entry.$1,
+        ZenoraUploadTransferRecord(
+          operationId: entry.$1,
+          clientMessageId: 'client-${entry.$1}',
+          roomId: 42,
+          mediaKind: 'video',
+          filePath: '/tmp/${entry.$1}.mp4',
+          fileName: '${entry.$1}.mp4',
+          totalBytes: 100,
+          uploadedBytes: 40,
+          state: entry.$2,
+          attempts: 1,
+          createdAt: now,
+          updatedAt: now,
+          error: entry.$3,
+        ).toMap(),
+      );
+    }
+
+    final manager = createManager();
+    await manager.initialize();
+
+    expect(manager.claimAutomaticRecovery('failed-manual-01'), isFalse);
+    expect(manager.claimAutomaticRecovery('cancelled-manual-01'), isFalse);
+  });
+
   test('same in-flight operation ID is not executed twice', () async {
     final manager = createManager();
     final gate = Completer<void>();
