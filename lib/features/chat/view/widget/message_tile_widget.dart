@@ -1264,9 +1264,12 @@ class MessageTileWidget extends ConsumerWidget {
             onDownloadTap: onDownloadTap,
           );
         }
+        final voiceMessageId = (messageModel.id ?? '').trim().isNotEmpty
+            ? messageModel.id!.trim()
+            : messageModel.localId.trim();
         return ZenoraVoiceMessageWidget(
           roomId: chatId,
-          messageId: messageModel.id ?? messageModel.localId ?? 'unknown',
+          messageId: voiceMessageId,
           duration: audioContent is AudioContent ? audioContent.duration : null,
           filePath: audioContent?.toJson()["filePath"],
           fileName: audioContent?.toJson()["fileName"],
