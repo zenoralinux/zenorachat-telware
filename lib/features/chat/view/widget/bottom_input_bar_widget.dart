@@ -251,7 +251,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     _videoNoteTimer = null;
     try {
       final result = await _videoNoteRecorder.stopRecording();
-      _syncVideoNoteOverlayState();
+      widget.recordingOverlayController.clearVideoNote();
       if (result == null || result.filePath.isEmpty) throw StateError('The recorded video note is empty.');
       if (result.durationMilliseconds < VideoNoteTrimService.minimumTrimMilliseconds) {
         final file = File(result.filePath);
