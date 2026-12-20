@@ -5,10 +5,10 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:image_cropper/image_cropper.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/attachment_video_editor_service.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/attachment_photo_editor.dart';
 import 'package:video_player/video_player.dart';
 
 class AttachmentMediaViewer extends StatefulWidget {
@@ -19,10 +19,12 @@ class AttachmentMediaViewer extends StatefulWidget {
     required this.editedFilePaths,
     required this.editedDurationsSeconds,
     required this.videoEditDrafts,
+    required this.photoEditDrafts,
     required this.selectionOrder,
     required this.onToggleSelection,
     required this.onEdited,
     required this.onVideoEditDraftChanged,
+    required this.onPhotoEditDraftChanged,
   });
 
   final List<AssetEntity> assets;
@@ -30,12 +32,15 @@ class AttachmentMediaViewer extends StatefulWidget {
   final Map<String, String> editedFilePaths;
   final Map<String, int> editedDurationsSeconds;
   final Map<String, AttachmentVideoEditDraft> videoEditDrafts;
+  final Map<String, AttachmentPhotoEditDraft> photoEditDrafts;
   final int? Function(AssetEntity asset) selectionOrder;
   final ValueChanged<AssetEntity> onToggleSelection;
   final void Function(AssetEntity asset, String filePath, int durationSeconds)
       onEdited;
   final void Function(AssetEntity asset, AttachmentVideoEditDraft draft)
       onVideoEditDraftChanged;
+  final void Function(AssetEntity asset, AttachmentPhotoEditDraft draft)
+      onPhotoEditDraftChanged;
 
   @override
   State<AttachmentMediaViewer> createState() => _AttachmentMediaViewerState();
@@ -46,6 +51,7 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
   late final Map<String, String> _editedPaths;
   late final Map<String, int> _editedDurations;
   late final Map<String, AttachmentVideoEditDraft> _videoEditDrafts;
+  late final Map<String, AttachmentPhotoEditDraft> _photoEditDrafts;
   final Map<String, Future<File?>> _fileCache = <String, Future<File?>>{};
 
   int _index = 0;
@@ -53,6 +59,7 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
   VideoPlayerController? _videoPlayer;
   bool _videoPreparing = false;
   bool _videoEditMode = false;
+  bool _photoEditMode = false;
   bool _filmstripPreparing = false;
   bool _rangeEndPending = false;
   bool _isExporting = false;
@@ -76,6 +83,8 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
     _editedDurations = Map<String, int>.of(widget.editedDurationsSeconds);
     _videoEditDrafts =
         Map<String, AttachmentVideoEditDraft>.of(widget.videoEditDrafts);
+    _photoEditDrafts =
+        Map<String, AttachmentPhotoEditDraft>.of(widget.photoEditDrafts);
     unawaited(_prepareCurrentVideo());
   }
 
@@ -144,15 +153,16 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
         await player.dispose();
         return;
       }
-      await player.setLooping(true);
+      await player.setLooping(false);
       await player.setVolume(1);
       player.addListener(_onVideoPlayerChanged);
-      await player.play();
       if (!mounted || generation != _videoGeneration) return;
       setState(() {
         _videoPreparing = false;
-        _lastIsPlaying = player.value.isPlaying;
+        _lastIsPlaying = false;
       });
+      // Opening a video from the gallery enters its trim workspace directly.
+      unawaited(_openVideoEditor());
     } catch (error) {
       debugPrint('Attachment video preview failed: $error');
       if (mounted && generation == _videoGeneration) {
@@ -412,9 +422,6 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
 
   Future<void> _editCurrentPhoto() async {
     final asset = _asset;
-    final source = await _fileFor(asset);
-    if (!mounted || source == null || !await source.exists()) return;
-
     if ((asset.mimeType ?? '').toLowerCase() == 'image/gif') {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -423,37 +430,18 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
       );
       return;
     }
+    final source = await _fileFor(asset);
+    if (!mounted || source == null || !await source.exists()) return;
+    setState(() => _photoEditMode = true);
+  }
 
-    try {
-      final cropped = await ImageCropper().cropImage(
-        sourcePath: source.path,
-        compressFormat: ImageCompressFormat.jpg,
-        compressQuality: 94,
-        uiSettings: [
-          AndroidUiSettings(
-            toolbarTitle: 'Edit photo',
-            toolbarColor: Palette.secondary,
-            toolbarWidgetColor: Palette.primaryText,
-            lockAspectRatio: false,
-            hideBottomControls: false,
-          ),
-          IOSUiSettings(title: 'Edit photo'),
-        ],
-      );
-      if (!mounted || cropped == null || cropped.path.isEmpty) return;
-      _fileCache.remove(asset.id);
-      _editedPaths[asset.id] = cropped.path;
-      _editedDurations.remove(asset.id);
-      widget.onEdited(asset, cropped.path, 0);
-      setState(() {});
-    } catch (error) {
-      debugPrint('Attachment photo editor failed: $error');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not edit this photo.')),
-        );
-      }
+  void _finishPhotoEditor(AttachmentPhotoEditDraft? draft) {
+    final asset = _asset;
+    if (draft != null) {
+      _photoEditDrafts[asset.id] = draft;
+      widget.onPhotoEditDraftChanged(asset, draft);
     }
+    if (mounted) setState(() => _photoEditMode = false);
   }
 
   Widget _buildThumbnailFallback(AssetEntity asset) {
@@ -527,11 +515,18 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
   Widget _buildCurrentMedia() {
     if (_asset.type == AssetType.video) return _buildVideoSurface();
 
+    final photoDraft = _photoEditDrafts[_asset.id];
     return FutureBuilder<File?>(
       future: _fileFor(_asset),
       builder: (context, snapshot) {
         final file = snapshot.data;
         if (file == null) return _buildThumbnailFallback(_asset);
+        if (photoDraft != null && photoDraft.hasEdits) {
+          return AttachmentPhotoDraftPreview(
+            filePath: file.path,
+            draft: photoDraft,
+          );
+        }
         return Image.file(
           file,
           fit: BoxFit.contain,
@@ -570,7 +565,8 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
           ),
           const Spacer(),
           if (_editedPaths.containsKey(_asset.id) ||
-              _videoEditDrafts.containsKey(_asset.id))
+              _videoEditDrafts.containsKey(_asset.id) ||
+              _photoEditDrafts.containsKey(_asset.id))
             const Padding(
               padding: EdgeInsets.only(right: 6),
               child: Icon(Icons.edit_rounded, color: Palette.accent, size: 17),
@@ -841,6 +837,7 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
                   _editedPaths.remove(asset.id);
                   _editedDurations.remove(asset.id);
                   _videoEditDrafts.remove(asset.id);
+                  _photoEditDrafts.remove(asset.id);
                   _fileCache.remove(asset.id);
                 }
                 setState(() {});
@@ -859,21 +856,19 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
               label: Text(selected ? 'Selected ' + order.toString() : 'Select'),
             ),
           ),
-          const SizedBox(width: 10),
-          FilledButton.icon(
-            onPressed: isVideo
-                ? () => unawaited(_openVideoEditor())
-                : asset.type == AssetType.image
-                    ? _editCurrentPhoto
-                    : null,
-            style: FilledButton.styleFrom(
-              backgroundColor: Palette.accent,
-              foregroundColor: Palette.background,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          if (!isVideo) ...[
+            const SizedBox(width: 10),
+            FilledButton.icon(
+              onPressed: asset.type == AssetType.image ? _editCurrentPhoto : null,
+              style: FilledButton.styleFrom(
+                backgroundColor: Palette.accent,
+                foregroundColor: Palette.background,
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              ),
+              icon: const Icon(Icons.tune_rounded),
+              label: const Text('Edit photo'),
             ),
-            icon: Icon(isVideo ? Icons.content_cut_rounded : Icons.tune_rounded),
-            label: Text(isVideo ? 'Edit video' : 'Edit photo'),
-          ),
+          ],
         ],
       ),
     );
@@ -882,6 +877,29 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
   @override
   Widget build(BuildContext context) {
     final asset = _asset;
+    if (_photoEditMode) {
+      final source = _fileFor(asset);
+      return FutureBuilder<File?>(
+        future: source,
+        builder: (context, snapshot) {
+          final file = snapshot.data;
+          if (file == null) {
+            return const Material(
+              color: Color(0xFF101216),
+              child: Center(
+                child: CircularProgressIndicator(color: Palette.accent),
+              ),
+            );
+          }
+          return AttachmentPhotoEditor(
+            filePath: file.path,
+            initialDraft: _photoEditDrafts[asset.id] ?? AttachmentPhotoEditDraft.empty,
+            onCancel: () => _finishPhotoEditor(null),
+            onDone: _finishPhotoEditor,
+          );
+        },
+      );
+    }
     final order = widget.selectionOrder(asset);
 
     return WillPopScope(
