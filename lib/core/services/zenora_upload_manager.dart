@@ -176,7 +176,7 @@ class ZenoraMediaUploadManager {
     Box<Map> box, {
     int maxConcurrentUploads = 2,
   })  : _boxProvider = () => box,
-        maxConcurrentUploads = maxConcurrentUploads;
+        maxConcurrentUploads = maxConcurrentUploads.clamp(1, 4).toInt();
 
   static final ZenoraMediaUploadManager instance = ZenoraMediaUploadManager._();
 
@@ -308,7 +308,7 @@ class ZenoraMediaUploadManager {
               isRetryable: isRetryable,
               errorMessage: errorMessage,
               cleanupStaleSession: cleanupStaleSession,
-              maxAttempts: maxAttempts.clamp(1, 5),
+              maxAttempts: maxAttempts.clamp(1, 5).toInt(),
             );
             if (!completer.isCompleted) completer.complete(result);
           } catch (error, stackTrace) {
@@ -487,7 +487,7 @@ class ZenoraMediaUploadManager {
   ) {
     final previous = _records[current.operationId] ?? current;
     final safeTotal = totalBytes > 0 ? totalBytes : previous.totalBytes;
-    final safeSent = sentBytes.clamp(0, safeTotal);
+    final safeSent = sentBytes.clamp(0, safeTotal).toInt();
     final next = previous.copyWith(
       state: previous.state == ZenoraUploadState.finalizing
           ? ZenoraUploadState.finalizing
@@ -583,7 +583,7 @@ class ZenoraMediaUploadManager {
     try {
       await item.run();
     } finally {
-      _activeCount = (_activeCount - 1).clamp(0, maxConcurrentUploads);
+      _activeCount = (_activeCount - 1).clamp(0, maxConcurrentUploads).toInt();
       _pump();
     }
   }
