@@ -28,7 +28,7 @@ void main() {
     );
   });
 
-  testWidgets('uses the compact Voice Trim capsule with video filmstrip handles',
+  testWidgets('keeps trim actions enabled while filmstrip frames are extracting',
       (WidgetTester tester) async {
     var previewed = false;
     var discarded = false;
@@ -51,6 +51,7 @@ void main() {
               isPreparingPreview: false,
               previewAvailable: true,
               isSending: false,
+              isPreparingFrames: true,
               onStartChanged: (value) => changedStart = value,
               onEndChanged: (value) => changedEnd = value,
               onPreview: () => previewed = true,
@@ -65,6 +66,7 @@ void main() {
     final editor = find.byKey(const ValueKey<String>('video-note-trim-editor'));
     expect(editor, findsOneWidget);
     expect(find.byKey(const ValueKey<String>('video-note-trim-filmstrip')), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('video-note-trim-start-handle')), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('video-note-trim-end-handle')), findsOneWidget);
     expect(
