@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -29,13 +30,19 @@ class _ZenoraVideoNotePipOverlayState
   bool _dragging = false;
 
   Offset _defaultPosition(Size size) => Offset(
-        math.max(_edgeInset, size.width - _diameter - _edgeInset),
-        (size.height * .38).clamp(_edgeInset, size.height - _diameter - _edgeInset),
+        math.max(_edgeInset, size.width - _diameter - _edgeInset).toDouble(),
+        (size.height * .38)
+            .clamp(_edgeInset, math.max(_edgeInset, size.height - _diameter - _edgeInset))
+            .toDouble(),
       );
 
   Offset _clampPosition(Offset value, Size size) => Offset(
-        value.dx.clamp(_edgeInset, math.max(_edgeInset, size.width - _diameter - _edgeInset)),
-        value.dy.clamp(_edgeInset, math.max(_edgeInset, size.height - _diameter - _edgeInset)),
+        value.dx
+            .clamp(_edgeInset, math.max(_edgeInset, size.width - _diameter - _edgeInset))
+            .toDouble(),
+        value.dy
+            .clamp(_edgeInset, math.max(_edgeInset, size.height - _diameter - _edgeInset))
+            .toDouble(),
       );
 
   Offset _globalToTopLeft(Offset global, Size size) {
