@@ -34,6 +34,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/chat_header_wid
 import 'package:telware_cross_platform/features/chat/view/widget/chat_messages_list.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/date_label_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/magic_recording_button.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/composer_recording_overlay_controller.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/new_chat_screen_sticker.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
@@ -68,6 +69,8 @@ class ThreadScreen extends ConsumerStatefulWidget {
 class _ThreadScreen extends ConsumerState<ThreadScreen>
     with WidgetsBindingObserver {
   late AudioRecorderService _audioRecorderService;
+  final ComposerRecordingOverlayController _recordingOverlayController =
+      ComposerRecordingOverlayController();
   List<dynamic> chatContent = [];
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
@@ -137,6 +140,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     _messageController.dispose();
     _scrollController.dispose();
     _audioRecorderService.dispose();
+    _recordingOverlayController.dispose();
     _draftTimer.cancel();
     SystemChannels.textInput.invokeMethod('TextInput.hide');
     WidgetsBinding.instance.removeObserver(this); // Remove the observer
@@ -1361,6 +1365,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                             isEditing: editMessage != null,
                             controller: _messageController,
                             audioRecorderService: _audioRecorderService,
+                            recordingOverlayController: _recordingOverlayController,
                             chatID: chatID,
                             sendMessage: _sendMessage,
                             onSendSticker: _sendStickerMessage,
@@ -1488,6 +1493,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                     ],
                     MagicRecordingButton(
                         audioRecorderService: _audioRecorderService,
+                        overlayController: _recordingOverlayController,
                         sendMessage: ({
                           required String contentType,
                           String? filePath,
