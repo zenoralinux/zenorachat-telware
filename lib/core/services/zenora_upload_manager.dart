@@ -187,6 +187,7 @@ class ZenoraMediaUploadManager {
   final Queue<_ZenoraQueuedTransfer> _queue = Queue<_ZenoraQueuedTransfer>();
   final Map<String, ZenoraUploadTransferRecord> _records =
       <String, ZenoraUploadTransferRecord>{};
+  final Set<String> _automaticRecoveryClaims = <String>{};
   final Map<String, Future<dynamic>> _inFlight = <String, Future<dynamic>>{};
   final Map<String, CancelToken> _cancelTokens = <String, CancelToken>{};
   final StreamController<ZenoraUploadTransferRecord> _events =
@@ -207,6 +208,20 @@ class ZenoraMediaUploadManager {
 
   ZenoraUploadTransferRecord? recordFor(String operationId) =>
       _records[operationId];
+
+  /// Claims one automatic retry for a transfer interrupted by process restart.
+  /// User-cancelled and ordinary failed transfers remain manual-retry only.
+  bool claimAutomaticRecovery(String operationId) {
+    final id = operationId.trim();
+    if (id.isEmpty) return false;
+    final record = _records[id];
+    if (record == null ||
+        record.state != ZenoraUploadState.interrupted ||
+        record.error != 'APP_RESTARTED') {
+      return false;
+    }
+    return _automaticRecoveryClaims.add(id);
+  }
 
   Future<void> initialize() async {
     if (_initialized) return;
