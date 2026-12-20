@@ -18,6 +18,7 @@ import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/services/socket_service.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_upload_manager.dart';
+import 'package:telware_cross_platform/core/services/zenora_upload_manager.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_repository.dart';
 
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
@@ -85,6 +86,7 @@ class ChattingController {
   final Map<String, CancelToken> _voiceUploadCancelTokens = <String, CancelToken>{};
   final Map<String, int> _voiceUploadLastProgress = <String, int>{};
   final Set<String> _photoSendInProgress = <String>{};
+  StreamSubscription<ZenoraUploadTransferRecord>? _mediaUploadSubscription;
   final Set<String> _stickerSendInProgress = <String>{};
   final Set<String> _gifSendInProgress = <String>{};
   final Set<String> _albumSendInProgress = <String>{};
@@ -113,6 +115,94 @@ class ChattingController {
         userId: _ref.read(userProvider)!.id!,
         sessionId: _ref.read(tokenProvider)!);
     _eventHandler = EventHandler.instance;
+
+    final uploadManager = ZenoraMediaUploadManager.instance;
+    _mediaUploadSubscription = uploadManager.events.listen(_applyMediaUploadTransfer);
+    for (final record in uploadManager.records) {
+      _applyMediaUploadTransfer(record);
+    }
+    _ref.onDispose(() {
+      unawaited(_mediaUploadSubscription?.cancel() ?? Future<void>.value());
+    });
+  }
+
+  void _applyMediaUploadTransfer(ZenoraUploadTransferRecord record) {
+    final separator = record.operationId.indexOf(':');
+    if (separator <= 0 || separator >= record.operationId.length - 1) return;
+    final chatId = record.operationId.substring(0, separator);
+    final localMessageId = record.operationId.substring(separator + 1);
+    final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+    if (chat == null) return;
+
+    MessageModel? pending;
+    for (final message in chat.messages) {
+      if (message.localId == localMessageId) {
+        pending = message;
+        break;
+      }
+    }
+    if (pending == null || pending.id != null) return;
+
+    final isActive = const {
+      ZenoraUploadState.queued,
+      ZenoraUploadState.preparing,
+      ZenoraUploadState.uploading,
+      ZenoraUploadState.finalizing,
+    }.contains(record.state);
+    final isCompleted = record.state == ZenoraUploadState.completed;
+    final isFailed = const {
+      ZenoraUploadState.failed,
+      ZenoraUploadState.interrupted,
+      ZenoraUploadState.cancelled,
+    }.contains(record.state);
+    final progress = isCompleted ? 1.0 : record.progress;
+    final error = record.state == ZenoraUploadState.cancelled
+        ? 'CANCELLED'
+        : record.state == ZenoraUploadState.interrupted
+            ? 'APP_RESTARTED'
+            : record.error;
+
+    MessageContent? nextContent;
+    if (pending.content is ImageContent &&
+        pending.messageContentType == MessageContentType.image) {
+      final current = pending.content as ImageContent;
+      if (current.isUploading == isActive &&
+          current.uploadFailed == isFailed &&
+          (current.uploadProgress * 100).round() == (progress * 100).round() &&
+          (current.uploadError ?? '') == (isFailed ? (error ?? '') : '')) {
+        return;
+      }
+      nextContent = current.copyWith(
+        uploadProgress: progress,
+        isUploading: isActive,
+        uploadFailed: isFailed,
+        uploadError: isFailed ? error : null,
+        clearUploadError: !isFailed,
+      );
+    } else if (pending.content is VideoContent &&
+        pending.messageContentType == MessageContentType.video &&
+        !(pending.content as VideoContent).isVideoNote) {
+      final current = pending.content as VideoContent;
+      if (current.isUploading == isActive &&
+          current.uploadFailed == isFailed &&
+          (current.uploadProgress * 100).round() == (progress * 100).round() &&
+          (current.uploadError ?? '') == (isFailed ? (error ?? '') : '')) {
+        return;
+      }
+      nextContent = current.copyWith(
+        uploadProgress: progress,
+        isUploading: isActive,
+        uploadFailed: isFailed,
+        uploadError: isFailed ? error : null,
+        clearUploadError: !isFailed,
+      );
+    }
+
+    if (nextContent == null) return;
+    _ref.read(chatsViewModelProvider.notifier).replaceMessage(
+      chatId: chatId,
+      message: pending.copyWith(content: nextContent),
+    );
   }
 
   DateTime _chatSortTimestamp(ChatModel chat) {
@@ -2779,6 +2869,36 @@ class ChattingController {
       localMessageId: operationLocalId,
     );
   }
+
+  Future<void> cancelPhotoMessageUpload({
+    required String chatId,
+    required String localMessageId,
+  }) =>
+      ZenoraMediaUploadManager.instance.cancel('$chatId:$localMessageId');
+
+  Future<bool> retryPhotoMessageUpload({
+    required String chatId,
+    required String localMessageId,
+  }) =>
+      _sendPendingZenoraPhotoMessage(
+        chatId: chatId,
+        localMessageId: localMessageId,
+      );
+
+  Future<void> cancelVideoMessageUpload({
+    required String chatId,
+    required String localMessageId,
+  }) =>
+      ZenoraMediaUploadManager.instance.cancel('$chatId:$localMessageId');
+
+  Future<bool> retryVideoMessageUpload({
+    required String chatId,
+    required String localMessageId,
+  }) =>
+      _sendPendingZenoraVideoMessage(
+        chatId: chatId,
+        localMessageId: localMessageId,
+      );
 
   Future<bool> _sendPendingZenoraVideoMessage({
     required String chatId,
