@@ -416,6 +416,9 @@ class AttachmentPhotoEditor extends StatefulWidget {
     required this.onDone,
     this.selectionAccessory,
     this.embedded = false,
+    this.onSwipeDismissStart,
+    this.onSwipeDismissUpdate,
+    this.onSwipeDismissEnd,
   });
 
   final String filePath;
@@ -426,6 +429,9 @@ class AttachmentPhotoEditor extends StatefulWidget {
   /// When true, the editor is rendered inside AttachmentMediaViewer.
   /// The parent owns the route surface, Material and SafeArea.
   final bool embedded;
+  final GestureDragStartCallback? onSwipeDismissStart;
+  final GestureDragUpdateCallback? onSwipeDismissUpdate;
+  final GestureDragEndCallback? onSwipeDismissEnd;
 
   @override
   State<AttachmentPhotoEditor> createState() => _AttachmentPhotoEditorState();
@@ -997,13 +1003,29 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
     );
   }
 
+  /// Swipe dismissal is deliberately attached to the top controls only.
+  /// The photo canvas keeps exclusive ownership of Crop and Draw pan gestures.
+  Widget _buildEditorTopControls() {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onVerticalDragStart: widget.onSwipeDismissStart,
+      onVerticalDragUpdate: widget.onSwipeDismissUpdate,
+      onVerticalDragEnd: widget.onSwipeDismissEnd,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildEditorTopControls(),
+        ],
+      ),
+    );
+  }
+
   Widget _buildEditorContent() {
     final image = _image;
     if (image == null) {
       return Column(
         children: [
-          _buildEditorDragHandle(),
-          _buildHeader(),
+          _buildEditorTopControls(),
           Expanded(
             child: Center(
               child: _imageFailed
