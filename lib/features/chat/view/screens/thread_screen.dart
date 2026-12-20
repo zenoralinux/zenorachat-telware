@@ -898,6 +898,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     required List<String> filePaths,
     required List<int> durationsSeconds,
     required WidgetRef ref,
+    String? caption,
   }) async {
     if (_discussionRoomId > 0) {
       if (!_canComment || _discussionRootMessageId <= 0) {
@@ -918,7 +919,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           await client.sendPhotoAlbum(
             roomId: _discussionRoomId,
             filePaths: filePaths,
-            caption: _messageController.text.trim(),
+            caption: caption ?? _messageController.text.trim(),
             replyToId: _discussionRootMessageId,
             durationsSeconds: durationsSeconds,
           );
@@ -933,7 +934,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     final sent = await ref.read(chattingControllerProvider).sendPhotoAlbum(
       chatId: chatModel.id ?? widget.chatId,
       filePaths: filePaths,
-      caption: _messageController.text,
+      caption: caption ?? _messageController.text,
       replyToMessageId: widget.announcement.id,
       durationsSeconds: durationsSeconds,
     );
