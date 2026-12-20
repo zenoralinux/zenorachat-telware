@@ -6,6 +6,7 @@ on:
       - develop
       - feat/zenora-video-note-standalone-preview-camera-switch-20261220
       - fix/zenora-video-note-floating-composer-parity-20261220
+      - fix/zenora-video-note-recording-gestures-20261220
       - fix/zenora-voice-video-shared-recording-composer-20261220
       - main
       - fix/zenora-chat-message-sync-stability-20261217
