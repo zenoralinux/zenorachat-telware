@@ -1,9 +1,29 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:telware_cross_platform/features/chat/services/video_note_trim_service.dart';
+
+/// Serializes all native camera operations. CameraController does not support
+/// overlapping start/stop/pause/dispose calls; every Video Note transition
+/// passes through this queue so a slide-cancel cannot race a camera switch.
+class VideoNoteOperationQueue {
+  Future<void> _tail = Future<void>.value();
+
+  Future<T> run<T>(Future<T> Function() operation) {
+    final completer = Completer<T>();
+    _tail = _tail.then((_) async {
+      try {
+        completer.complete(await operation());
+      } catch (error, stackTrace) {
+        completer.completeError(error, stackTrace);
+      }
+    });
+    return completer.future;
+  }
+}
 
 class VideoNoteRecordingResult {
   const VideoNoteRecordingResult({
@@ -26,15 +46,32 @@ class VideoNoteRecordingService {
   Stopwatch? _stopwatch;
   List<CameraDescription> _availableCameras = <CameraDescription>[];
   final List<String> _recordedSegments = <String>[];
+  final VideoNoteOperationQueue _operations = VideoNoteOperationQueue();
   bool isRecording = false;
   bool isPaused = false;
+  bool isLocked = false;
+  bool isSwitchingCamera = false;
+  bool _switchRequestPending = false;
   CameraLensDirection _lensDirection = CameraLensDirection.front;
 
   CameraController? get controller => _controller;
   Duration get elapsed => _stopwatch?.elapsed ?? Duration.zero;
-  bool get canSwitchCamera => _availableCameras.length > 1 && _controller != null;
+  bool get canSwitchCamera {
+    final current = _controller;
+    return current != null &&
+        current.value.isInitialized &&
+        !isSwitchingCamera &&
+        !_switchRequestPending &&
+        _availableCameras.any((camera) => camera.name != current.description.name);
+  }
 
-  Future<void> initialize() async {
+  void lockRecording() {
+    if (isRecording) isLocked = true;
+  }
+
+  Future<void> initialize() => _operations.run(_initializeUnlocked);
+
+  Future<void> _initializeUnlocked() async {
     if (_controller?.value.isInitialized == true) return;
     final cameraPermission = await Permission.camera.request();
     if (!cameraPermission.isGranted) {
@@ -73,119 +110,144 @@ class VideoNoteRecordingService {
     }
   }
 
-  Future<void> switchCamera() async {
+  Future<void> switchCamera() {
+    // Drop duplicate taps instead of queueing a second switch back to the
+    // original lens after the first switch has completed.
+    if (_switchRequestPending) return Future<void>.value();
+    _switchRequestPending = true;
+    return _operations.run(() async {
+      try {
+        await _switchCameraUnlocked();
+      } finally {
+        _switchRequestPending = false;
+      }
+    });
+  }
+
+  Future<void> _switchCameraUnlocked() async {
     final current = _controller;
     if (current == null || !current.value.isInitialized) return;
     if (_availableCameras.length < 2) {
       _availableCameras = await availableCameras();
     }
-    if (_availableCameras.length < 2) return;
+    final alternatives = _availableCameras
+        .where((camera) => camera.name != current.description.name)
+        .toList(growable: false);
+    if (alternatives.isEmpty) return;
 
     final previousDescription = current.description;
     final nextDirection = _lensDirection == CameraLensDirection.front
         ? CameraLensDirection.back
         : CameraLensDirection.front;
-    final selected = _availableCameras.firstWhere(
+    final selected = alternatives.firstWhere(
       (camera) => camera.lensDirection == nextDirection,
-      orElse: () => _availableCameras.firstWhere(
-        (camera) => camera.name != previousDescription.name,
-        orElse: () => _availableCameras.first,
-      ),
+      orElse: () => alternatives.first,
     );
 
     final wasRecording = isRecording;
     final wasPaused = isPaused;
-    if (wasRecording) {
-      _stopwatch?.stop();
-      late final XFile recorded;
-      try {
-        recorded = await current.stopVideoRecording();
-        await _rememberSegment(recorded.path);
-      } catch (_) {
-        if (!wasPaused) _stopwatch?.start();
-        rethrow;
-      }
-      isRecording = false;
-      isPaused = false;
-    }
-
-    _controller = null;
+    isSwitchingCamera = true;
     try {
-      await current.dispose();
-      await _initializeCamera(selected);
       if (wasRecording) {
-        final nextController = _controller!;
-        await nextController.startVideoRecording();
-        isRecording = true;
-        if (wasPaused) {
-          await nextController.pauseVideoRecording();
-          isPaused = true;
-        } else {
-          _stopwatch?.start();
+        _stopwatch?.stop();
+        try {
+          final recorded = await current.stopVideoRecording();
+          await _rememberSegment(recorded.path);
+        } catch (_) {
+          // A failed segment close must not leave the UI in a false idle
+          // state. Attempt to resume the old camera before surfacing failure.
+          try {
+            await current.startVideoRecording();
+            if (wasPaused) await current.pauseVideoRecording();
+            if (!wasPaused) _stopwatch?.start();
+          } catch (_) {
+            isRecording = false;
+            isPaused = false;
+            isLocked = false;
+            _stopwatch?.stop();
+          }
+          rethrow;
         }
       }
-    } catch (error) {
-      // Recover the old lens if the requested camera fails to initialize.
+
+      _controller = null;
       try {
-        final failedController = _controller;
-        _controller = null;
-        await failedController?.dispose();
-        await _initializeCamera(previousDescription);
+        await current.dispose();
+        await _initializeCamera(selected);
         if (wasRecording) {
-          final restored = _controller!;
-          await restored.startVideoRecording();
-          isRecording = true;
+          final nextController = _controller!;
+          await nextController.startVideoRecording();
           if (wasPaused) {
-            await restored.pauseVideoRecording();
-            isPaused = true;
+            await nextController.pauseVideoRecording();
           } else {
             _stopwatch?.start();
           }
         }
-      } catch (_) {
-        isRecording = false;
-        isPaused = false;
-        _stopwatch?.stop();
+      } catch (error) {
+        // Recover the old lens if the requested camera fails to initialize.
+        try {
+          final failedController = _controller;
+          _controller = null;
+          await failedController?.dispose();
+          await _initializeCamera(previousDescription);
+          if (wasRecording) {
+            final restored = _controller!;
+            await restored.startVideoRecording();
+            if (wasPaused) {
+              await restored.pauseVideoRecording();
+            } else {
+              _stopwatch?.start();
+            }
+          }
+        } catch (_) {
+          isRecording = false;
+          isPaused = false;
+          isLocked = false;
+          _stopwatch?.stop();
+        }
+        rethrow;
       }
-      rethrow;
+    } finally {
+      isSwitchingCamera = false;
     }
   }
 
-  Future<void> setFlashMode(FlashMode mode) async {
-    final camera = _controller;
-    if (camera == null || !camera.value.isInitialized) return;
-    await camera.setFlashMode(mode);
-  }
+  Future<void> setFlashMode(FlashMode mode) => _operations.run(() async {
+        final camera = _controller;
+        if (camera == null || !camera.value.isInitialized) return;
+        await camera.setFlashMode(mode);
+      });
 
-  Future<void> startRecording() async {
-    await initialize();
-    final camera = _controller;
-    if (camera == null || !camera.value.isInitialized) {
-      throw StateError('Camera initialization did not complete.');
-    }
-    if (isRecording) return;
-    _recordedSegments.clear();
-    await camera.startVideoRecording();
-    _stopwatch = Stopwatch()..start();
-    isRecording = true;
-    isPaused = false;
-  }
+  Future<void> startRecording() => _operations.run(() async {
+        await _initializeUnlocked();
+        final camera = _controller;
+        if (camera == null || !camera.value.isInitialized) {
+          throw StateError('Camera initialization did not complete.');
+        }
+        if (isRecording) return;
+        _recordedSegments.clear();
+        await camera.startVideoRecording();
+        _stopwatch = Stopwatch()..start();
+        isRecording = true;
+        isPaused = false;
+        isLocked = false;
+      });
 
-  Future<void> pauseRecording() async {
-    final camera = _controller;
-    if (!isRecording || isPaused || camera == null) return;
-    await camera.pauseVideoRecording();
-    _stopwatch?.stop();
-    isPaused = true;
-  }
+  Future<void> pauseRecording() => _operations.run(() async {
+        final camera = _controller;
+        if (!isRecording || isPaused || camera == null) return;
+        await camera.pauseVideoRecording();
+        _stopwatch?.stop();
+        isPaused = true;
+      });
 
-  Future<void> resumeRecording() async {
-    final camera = _controller;
-    if (!isRecording || !isPaused || camera == null) return;
-    await camera.resumeVideoRecording();
-    _stopwatch?.start();
-    isPaused = false;
-  }
+  Future<void> resumeRecording() => _operations.run(() async {
+        final camera = _controller;
+        if (!isRecording || !isPaused || camera == null) return;
+        await camera.resumeVideoRecording();
+        _stopwatch?.start();
+        isPaused = false;
+      });
 
   Future<void> _rememberSegment(String path) async {
     final file = File(path);
@@ -195,13 +257,17 @@ class VideoNoteRecordingService {
     _recordedSegments.add(path);
   }
 
-  Future<VideoNoteRecordingResult?> stopRecording() async {
+  Future<VideoNoteRecordingResult?> stopRecording() =>
+      _operations.run(_stopRecordingUnlocked);
+
+  Future<VideoNoteRecordingResult?> _stopRecordingUnlocked() async {
     final camera = _controller;
     if (!isRecording || camera == null) return null;
     final stopwatch = _stopwatch;
     final recorded = await camera.stopVideoRecording();
     isRecording = false;
     isPaused = false;
+    isLocked = false;
     stopwatch?.stop();
     await _rememberSegment(recorded.path);
 
@@ -250,33 +316,47 @@ class VideoNoteRecordingService {
     }
   }
 
-  Future<void> cancelRecording() async {
+  Future<void> cancelRecording() =>
+      _operations.run(_cancelRecordingUnlocked);
+
+  Future<void> _cancelRecordingUnlocked() async {
     final camera = _controller;
-    if (isRecording && camera != null) {
-      try {
-        final recorded = await camera.stopVideoRecording();
-        await _rememberSegment(recorded.path);
-      } catch (_) {}
-    }
-    _stopwatch?.stop();
-    _stopwatch = null;
-    isRecording = false;
-    isPaused = false;
-    for (final path in _recordedSegments) {
-      final file = File(path);
-      if (await file.exists()) {
+    final shouldStop = isRecording;
+    try {
+      if (shouldStop && camera != null) {
         try {
-          await file.delete();
-        } catch (_) {}
+          final recorded = await camera.stopVideoRecording();
+          await _rememberSegment(recorded.path);
+        } catch (_) {
+          // Cancellation is best-effort: cleanup and release the capture
+          // state even if the native camera has already stopped or failed.
+        }
+      }
+    } finally {
+      _stopwatch?.stop();
+      _stopwatch = null;
+      isRecording = false;
+      isPaused = false;
+      isLocked = false;
+
+      final segments = List<String>.from(_recordedSegments);
+      _recordedSegments.clear();
+      for (final path in segments) {
+        final file = File(path);
+        if (await file.exists()) {
+          try {
+            await file.delete();
+          } catch (_) {}
+        }
       }
     }
-    _recordedSegments.clear();
   }
 
-  Future<void> dispose() async {
-    await cancelRecording();
-    final camera = _controller;
-    _controller = null;
-    await camera?.dispose();
-  }
+  Future<void> dispose() => _operations.run(() async {
+        await _cancelRecordingUnlocked();
+        final camera = _controller;
+        _controller = null;
+        _availableCameras = <CameraDescription>[];
+        await camera?.dispose();
+      });
 }
