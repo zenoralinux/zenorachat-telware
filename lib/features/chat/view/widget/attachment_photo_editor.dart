@@ -10,6 +10,8 @@ import 'attachment_photo_editor_canvas.dart';
 import 'attachment_photo_editor_controller.dart';
 import 'attachment_photo_editor_engine.dart';
 
+typedef AttachmentPhotoImageDecoder = Future<ui.Image> Function(String filePath);
+
 export 'attachment_photo_edit_models.dart';
 export 'attachment_photo_editor_controller.dart';
 export 'attachment_photo_editor_engine.dart';
@@ -27,6 +29,7 @@ class AttachmentPhotoEditor extends StatefulWidget {
     this.onSwipeDismissStart,
     this.onSwipeDismissUpdate,
     this.onSwipeDismissEnd,
+    this.imageDecoder,
   });
 
   final String filePath;
@@ -38,6 +41,7 @@ class AttachmentPhotoEditor extends StatefulWidget {
   final GestureDragStartCallback? onSwipeDismissStart;
   final GestureDragUpdateCallback? onSwipeDismissUpdate;
   final GestureDragEndCallback? onSwipeDismissEnd;
+  final AttachmentPhotoImageDecoder? imageDecoder;
 
   @override
   State<AttachmentPhotoEditor> createState() => _AttachmentPhotoEditorState();
@@ -96,7 +100,8 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
   @override
   void didUpdateWidget(covariant AttachmentPhotoEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.filePath != widget.filePath) {
+    if (oldWidget.filePath != widget.filePath ||
+        oldWidget.imageDecoder != widget.imageDecoder) {
       _controller.reset();
       unawaited(_loadImage());
     }
@@ -108,7 +113,8 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
     _imageFailed = false;
     oldImage?.dispose();
     try {
-      final image = await AttachmentPhotoEditorService.decodeImage(widget.filePath);
+      final decode = widget.imageDecoder ?? AttachmentPhotoEditorService.decodeImage;
+      final image = await decode(widget.filePath);
       if (!mounted) {
         image.dispose();
         return;
