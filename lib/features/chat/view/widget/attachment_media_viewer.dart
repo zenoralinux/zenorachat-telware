@@ -132,7 +132,7 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
     if (mounted) Navigator.of(context).pop();
   }
 
-  Widget _wrapWithSwipeDismiss(Widget child) {
+  Widget _buildSwipeDismissSurface(Widget child) {
     final height = MediaQuery.of(context).size.height;
     final fraction = height <= 0
         ? 0.0
@@ -148,24 +148,31 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
           duration: duration,
           color: Colors.black.withOpacity(1 - fraction * .68),
         ),
-        GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onVerticalDragStart: _onSwipeDismissStart,
-          onVerticalDragUpdate: _onSwipeDismissUpdate,
-          onVerticalDragEnd: (details) => unawaited(_onSwipeDismissEnd(details)),
-          child: AnimatedSlide(
-            offset: Offset(0, height <= 0 ? 0 : _swipeDismissOffset / height),
+        AnimatedSlide(
+          offset: Offset(0, height <= 0 ? 0 : _swipeDismissOffset / height),
+          duration: duration,
+          curve: Curves.easeOutCubic,
+          child: AnimatedScale(
+            scale: 1 - fraction * .06,
             duration: duration,
             curve: Curves.easeOutCubic,
-            child: AnimatedScale(
-              scale: 1 - fraction * .06,
-              duration: duration,
-              curve: Curves.easeOutCubic,
-              child: child,
-            ),
+            child: child,
           ),
         ),
       ],
+    );
+  }
+
+  /// Video surfaces can own vertical dismissal directly. Photo editing passes
+  /// the same callbacks only to its non-canvas header/handle region so vertical
+  /// Crop and Draw gestures stay with the photo canvas.
+  Widget _wrapWithSwipeDismiss(Widget child) {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onVerticalDragStart: _onSwipeDismissStart,
+      onVerticalDragUpdate: _onSwipeDismissUpdate,
+      onVerticalDragEnd: (details) => unawaited(_onSwipeDismissEnd(details)),
+      child: _buildSwipeDismissSurface(child),
     );
   }
 
@@ -1228,7 +1235,7 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
     final asset = _asset;
     if (_photoEditMode) {
       final source = _fileFor(asset);
-      return _wrapWithSwipeDismiss(
+      return _buildSwipeDismissSurface(
         WillPopScope(
           onWillPop: () async {
             _finishPhotoEditor(null);
@@ -1262,6 +1269,10 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
                     selectionAccessory: _buildEditorSelectionAccessory(asset),
                     onCancel: () => _finishPhotoEditor(null),
                     onDone: _finishPhotoEditor,
+                    onSwipeDismissStart: _onSwipeDismissStart,
+                    onSwipeDismissUpdate: _onSwipeDismissUpdate,
+                    onSwipeDismissEnd: (details) =>
+                        unawaited(_onSwipeDismissEnd(details)),
                   );
                 },
               ),
