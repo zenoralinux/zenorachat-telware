@@ -1524,6 +1524,31 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       return;
     }
 
+    // Documents use the same authenticated Zenora chunk-transfer pipeline
+    // as photos and videos; do not fall through to the legacy Telware endpoint.
+    if (contentType.trim().toLowerCase() == 'file' ||
+        contentType.trim().toLowerCase() == 'document') {
+      if (filePath == null || filePath.trim().isEmpty) {
+        showToastMessage("Document file is missing");
+        return;
+      }
+      final sent = await ref.read(chattingControllerProvider).sendDocumentMessage(
+        chatId: chatModel.id ?? '',
+        filePath: filePath,
+        fileName: fileName,
+        caption: caption ?? '',
+        replyToMessageId: replyMessage?.id,
+      );
+      if (!sent) {
+        showToastMessage("Failed to send file. The pending send can be retried after reconnecting.");
+        return;
+      }
+      _messageController.clear();
+      _updateDraft(true);
+      _unreferenceMessages();
+      return;
+    }
+
     // Route voice recordings through the authenticated Zenora chunk API.
     // The existing recorder, composer, and audio message bubble remain unchanged.
     if (contentType.trim().toLowerCase() == 'audio' && !isMusic) {
