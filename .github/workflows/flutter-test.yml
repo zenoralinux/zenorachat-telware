@@ -9,6 +9,7 @@ on:
       - fix/zenora-video-note-recording-gestures-20261220
       - fix/zenora-voice-video-shared-recording-composer-20261220
       - main
+      - fix/zenora-photo-video-send-contract-phase1-20261220
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217
       - fix/zenora-comments-english-avatar-bubble-layout-20261217
