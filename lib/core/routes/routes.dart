@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'telegram_swipe_page.dart';
+import 'zenora_route_observer.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
@@ -133,6 +134,7 @@ class Routes {
 
   static GoRouter appRouter(WidgetRef ref) => GoRouter(
         initialLocation: Routes.splash,
+        observers: <NavigatorObserver>[zenoraRouteObserver],
         redirect: (context, state) {
           final isAuthorized =
               ref.read(authViewModelProvider.notifier).isAuthorized();
