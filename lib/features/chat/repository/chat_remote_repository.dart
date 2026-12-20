@@ -1015,6 +1015,10 @@ class ChatRemoteRepository {
             content = DocumentContent(
               mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
               fileName: rawFileName.isEmpty ? 'Document' : rawFileName,
+              downloadUrl: client.mediaDownloadUrl(row['stored_name']),
+              mime: (row['mime'] ?? 'application/octet-stream').toString(),
+              sizeBytes: _asInt(row['size_bytes']),
+              uploadId: _asInt(row['upload_id']),
             );
             break;
           case 'gif':
@@ -1342,6 +1346,10 @@ class ChatRemoteRepository {
         content = DocumentContent(
           mediaUrl: fileUrl.isEmpty ? null : fileUrl,
           fileName: rawName.isEmpty ? 'Document' : rawName,
+          downloadUrl: downloadUrl.isEmpty ? null : downloadUrl,
+          mime: (row['mime'] ?? 'application/octet-stream').toString(),
+          sizeBytes: _asInt(row['size_bytes']),
+          uploadId: _asInt(row['upload_id']),
         );
         break;
       case 'gif':
