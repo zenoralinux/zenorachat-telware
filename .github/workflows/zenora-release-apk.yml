@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feat/zenora-visible-media-upload-progress-phase3-20261220
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217
       - fix/zenora-comments-english-avatar-bubble-layout-20261217
@@ -931,6 +932,22 @@ jobs:
           grep -Fq 'ZenoraMediaMiniPlayer' lib/features/chat/view/screens/chat_screen.dart
           echo "Video Note capture/draft/trim, global PiP, shared chat media queue and mini-player verified."
 
+      - name: Verify ordinary photo/video upload status and retry UI
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'ZenoraMediaUploadStatusBar' lib/features/chat/view/widget/zenora_photo_message_widget.dart
+          grep -Fq 'ZenoraMediaUploadStatusBar' lib/features/chat/view/widget/zenora_video_message_widget.dart
+          grep -Fq '_applyMediaUploadTransfer' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'cancelPhotoMessageUpload' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'retryPhotoMessageUpload' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'cancelVideoMessageUpload' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'retryVideoMessageUpload' lib/features/chat/view_model/chatting_controller.dart
+          flutter test test/features/chat/classes/image_content_upload_state_test.dart
+          flutter test test/features/chat/widgets/zenora_media_upload_status_bar_test.dart
+          flutter test test/core/services/zenora_upload_manager_test.dart
+          echo "Ordinary photo/video upload progress, cancel and retry UI verified."
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
@@ -1037,6 +1054,7 @@ jobs:
           - Voice and Video Note trim controls use one gesture owner per timeline, expanded 48dp touch zones, nearest-handle selection, preserved finger offset, local drag state and a single preview reset after the drag.
           - Voice messages and Video Notes in each conversation share one chronological playback queue. Completion advances to the next eligible media item, including across voice/video types, while music retains its existing dedicated track queue.
           - The client remains compatible with existing deployed API revisions; the companion API branch adds voice-permission validation at chunk initialization and idempotent voice-send acknowledgements.
+          - Ordinary photo and video messages now display live byte-based upload progress inside the bubble, with Cancel during transfer and Retry after failure; the existing voice and Video Note flows remain separate.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
           NOTES
