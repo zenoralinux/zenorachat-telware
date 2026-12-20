@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:video_player/video_player.dart';
+import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 
 import 'zenora_media_playback_focus.dart';
+import 'zenora_media_playback_queue_service.dart';
 
 @immutable
 class ZenoraVideoNoteSession {
@@ -46,7 +50,12 @@ class ZenoraVideoNoteSession {
 /// The chat bubble and the global PiP surface borrow the same controller. A
 /// message-row dispose therefore detaches its view but does not stop playback.
 class ZenoraVideoNotePlaybackService {
-  ZenoraVideoNotePlaybackService._();
+  ZenoraVideoNotePlaybackService._() {
+    ZenoraMediaPlaybackQueueService.instance.registerHandler(
+      ZenoraMediaQueueKind.videoNote,
+      _playQueuedVideoNote,
+    );
+  }
 
   static final ZenoraVideoNotePlaybackService instance =
       ZenoraVideoNotePlaybackService._();
@@ -57,6 +66,7 @@ class ZenoraVideoNotePlaybackService {
 
   VideoPlayerController? _controller;
   bool _ownerAttached = false;
+  bool _advancingQueue = false;
 
   VideoPlayerController? get controller => _controller;
   String? get activeFilePath => sessionNotifier.value?.filePath;
@@ -107,6 +117,8 @@ class ZenoraVideoNotePlaybackService {
     String? thumbnailUrl,
     String? caption,
     int? durationSeconds,
+    bool inlineVisible = true,
+    bool ownerAttached = true,
   }) async {
     final previous = _controller;
     if (previous != null && !identical(previous, controller)) {
@@ -126,7 +138,7 @@ class ZenoraVideoNotePlaybackService {
     }
 
     _controller = controller;
-    _ownerAttached = true;
+    _ownerAttached = ownerAttached;
     sessionNotifier.value = ZenoraVideoNoteSession(
       messageKey: messageKey,
       roomId: roomId,
@@ -135,7 +147,12 @@ class ZenoraVideoNotePlaybackService {
       thumbnailUrl: (thumbnailUrl ?? '').trim(),
       caption: (caption ?? '').trim(),
       durationSeconds: durationSeconds ?? 0,
-      inlineVisible: true,
+      inlineVisible: inlineVisible,
+    );
+    ZenoraMediaPlaybackQueueService.instance.setActiveByMessageKey(
+      messageKey,
+      ZenoraMediaQueueKind.videoNote,
+      filePath: filePath,
     );
     controller.removeListener(_handleControllerChanged);
     controller.addListener(_handleControllerChanged);
@@ -197,7 +214,76 @@ class ZenoraVideoNotePlaybackService {
     unawaited(controller.dispose());
   }
 
-  void _handleControllerChanged() => _notify();
+  void _handleControllerChanged() {
+    _notify();
+    final active = _controller;
+    if (active == null ||
+        !active.value.isInitialized ||
+        !active.value.isCompleted ||
+        _advancingQueue) {
+      return;
+    }
+    _advancingQueue = true;
+    unawaited(
+      ZenoraMediaPlaybackQueueService.instance
+          .playNextAfterCompletion()
+          .then((advanced) async {
+        if (!advanced &&
+            identical(_controller, active) &&
+            active.value.isCompleted) {
+          try {
+            await active.seekTo(Duration.zero);
+          } catch (_) {
+            // The final message remains paused if its decoder is being torn down.
+          }
+        }
+      }).whenComplete(() => _advancingQueue = false),
+    );
+  }
+
+  Future<void> _playQueuedVideoNote(ZenoraMediaQueueItem item) async {
+    var path = item.filePath.trim();
+    if (path.isEmpty || !await File(path).exists()) {
+      final url = item.downloadUrl.trim();
+      if (url.isEmpty) {
+        throw StateError('The next Video Note has no download URL.');
+      }
+      path = (await downloadAndCacheVideoNote(
+            url: url,
+            originalFileName: item.fileName,
+            cancelToken: CancelToken(),
+            onReceiveProgress: (_, __) {},
+          )) ??
+          '';
+    }
+    final file = File(path);
+    if (!await file.exists() || await file.length() <= 0) {
+      throw StateError('The next Video Note is not available locally.');
+    }
+
+    final nextController = VideoPlayerController.file(file);
+    try {
+      await nextController.initialize();
+      await nextController.setLooping(false);
+      await nextController.setVolume(1);
+      await activate(
+        controller: nextController,
+        messageKey: item.messageKey,
+        roomId: item.roomId,
+        messageId: item.messageId,
+        filePath: path,
+        thumbnailUrl: item.thumbnailUrl,
+        caption: item.caption,
+        durationSeconds: item.durationSeconds,
+        inlineVisible: false,
+        ownerAttached: false,
+      );
+      await nextController.play();
+    } catch (_) {
+      await nextController.dispose();
+      rethrow;
+    }
+  }
 
   void _notify() {
     revisionNotifier.value++;
