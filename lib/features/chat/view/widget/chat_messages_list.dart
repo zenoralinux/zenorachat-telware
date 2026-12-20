@@ -13,6 +13,8 @@ import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_media_playback_queue_service.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_voice_playback_service.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_video_note_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/message_sender_avatar_widget.dart';
 import 'package:telware_cross_platform/features/chat/providers/chat_provider.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/date_label_widget.dart';
@@ -99,6 +101,8 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
   }
 
   void _syncMediaQueue() {
+    ZenoraVoicePlaybackService.ensureInitialized();
+    ZenoraVideoNotePlaybackService.ensureInitialized();
     final roomId = (widget.chat?.id ?? widget.chatId ?? '').trim();
     if (roomId.isEmpty) return;
     final queue = <ZenoraMediaQueueItem>[];
