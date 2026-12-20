@@ -921,7 +921,13 @@ jobs:
           flutter test test/features/chat/widgets/zenora_recording_composer_test.dart
           flutter test test/features/chat/widgets/recording_overlay_parity_test.dart
           flutter test test/features/chat/services/video_note_trim_service_test.dart
-          echo "Video Note capture/draft/trim, upload status and circular playback verified."
+          flutter test test/features/chat/services/zenora_media_playback_queue_service_test.dart
+          flutter test test/features/chat/widgets/zenora_video_note_pip_overlay_test.dart
+          flutter test test/features/chat/widgets/zenora_media_mini_player_test.dart
+          grep -Fq 'ZenoraMediaPlaybackQueueService' lib/features/chat/view/widget/chat_messages_list.dart
+          grep -Fq 'ZenoraVideoNotePipOverlay' lib/main.dart
+          grep -Fq 'ZenoraMediaMiniPlayer' lib/features/chat/view/screens/chat_screen.dart
+          echo "Video Note capture/draft/trim, global PiP, shared chat media queue and mini-player verified."
 
       - name: Build release APK
         id: apk
@@ -1023,6 +1029,7 @@ jobs:
           - Video Note trimming now uses the compact Voice Trim capsule layout with a real video filmstrip, draggable start/end handles, inline preview duration and matching discard/send actions.
           - Video Note playback is owned by one app-wide VideoPlayerController. The active message automatically grows while playing; when it leaves the visible chat area, the same controller transfers into a draggable circular PiP bubble that stays above every app route. Tapping the PiP toggles playback, double-tapping returns to the source message, and holding/dragging docks it to either screen edge.
           - Voice and Music now share one compact Telegram-style mini-player strip above every chat. It displays the current source, elapsed time and progress, provides Play/Pause and Close, and opens the originating message when tapped. A shared media-focus coordinator pauses the other media type before playback starts.
+          - Voice messages and Video Notes in each conversation share one chronological playback queue. Completion advances to the next eligible media item, including across voice/video types, while music retains its existing dedicated track queue.
           - The client remains compatible with existing deployed API revisions; the companion API branch adds voice-permission validation at chunk initialization and idempotent voice-send acknowledgements.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
