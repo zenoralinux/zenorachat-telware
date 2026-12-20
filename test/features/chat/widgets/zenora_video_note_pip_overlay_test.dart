@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_media_playback_focus.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_video_note_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_video_note_pip_overlay.dart';
@@ -10,10 +11,20 @@ void main() {
     ZenoraMediaPlaybackFocus.activeKind.value = null;
     ZenoraVideoNotePlaybackService.instance.sessionNotifier.value = null;
 
+    final router = GoRouter(
+      routes: <RouteBase>[
+        GoRoute(
+          path: '/',
+          builder: (context, state) => const SizedBox.shrink(),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
         home: Scaffold(
-          body: ZenoraVideoNotePipOverlay(),
+          body: ZenoraVideoNotePipOverlay(router: router),
         ),
       ),
     );
