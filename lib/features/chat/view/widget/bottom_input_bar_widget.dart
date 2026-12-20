@@ -25,6 +25,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_recordin
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_camera_preview.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_mode_toggle.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/voice_trim_editor.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/composer_recording_overlay_controller.dart';
 import 'package:telware_cross_platform/features/chat/models/gif_models.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/emoji_picker_widget.dart';
 
@@ -56,6 +57,7 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
     required WidgetRef ref,
   }) sendAlbum;
   final AudioRecorderService audioRecorderService;
+  final ComposerRecordingOverlayController recordingOverlayController;
 
   const BottomInputBarWidget({
     super.key,
@@ -68,6 +70,7 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
     required this.unreferenceMessages,
     required this.editMessage,
     required this.audioRecorderService,
+    required this.recordingOverlayController,
     required this.isEditing,
     required this.notAllowedToSend,
   });
@@ -114,6 +117,26 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   bool get _isVideoNoteCaptureActive =>
       _isStartingVideoNote || _videoNoteRecorder.isRecording;
 
+  void _syncVideoNoteOverlayState() {
+    widget.recordingOverlayController.updateVideoNote(
+      isRecording: _videoNoteRecorder.isRecording,
+      isLocked: _isVideoNoteLocked,
+      dragPosition: _dragPosition,
+    );
+  }
+
+  void _attachVideoNoteOverlayCallback() {
+    widget.recordingOverlayController.onVideoNoteFinish = () {
+      if (!mounted) return;
+      if (_isStartingVideoNote && !_videoNoteRecorder.isRecording) {
+        unawaited(_cancelVideoNoteRecording());
+      } else {
+        unawaited(_stopVideoNoteToDraft());
+      }
+    };
+    _syncVideoNoteOverlayState();
+  }
+
   Future<void> _toggleVideoNoteMode() async {
     if (widget.notAllowedToSend || _videoNoteRecorder.isRecording ||
         _isStartingVideoNote || widget.audioRecorderService.isRecording ||
@@ -154,6 +177,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           _dragPosition = 0;
           _activeCaptureMode = null;
         });
+        widget.recordingOverlayController.clearVideoNote();
         await _videoNoteRecorder.dispose();
         return;
       }
@@ -162,6 +186,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         _videoNoteElapsedSeconds = 0;
         _dragPosition = 0;
       });
+      _syncVideoNoteOverlayState();
       _videoNoteTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted || !_videoNoteRecorder.isRecording) return;
         setState(() { _videoNoteElapsedSeconds = _videoNoteRecorder.elapsed.inSeconds; });
@@ -176,6 +201,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       }
     } catch (error) {
       if (mounted) {
+        widget.recordingOverlayController.clearVideoNote();
         setState(() {
           _isStartingVideoNote = false;
           _isVideoNoteMode = false;
@@ -195,10 +221,12 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     _videoNoteTimer = null;
     try {
       final result = await _videoNoteRecorder.stopRecording();
+      _syncVideoNoteOverlayState();
       if (result == null || result.filePath.isEmpty) throw StateError('The recorded video note is empty.');
       if (result.durationMilliseconds < VideoNoteTrimService.minimumTrimMilliseconds) {
         final file = File(result.filePath);
         if (await file.exists()) await file.delete();
+        widget.recordingOverlayController.clearVideoNote();
         if (mounted) {
           setState(() {
             _activeCaptureMode = null;
@@ -240,6 +268,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         }
       }
     } catch (error) {
+      widget.recordingOverlayController.clearVideoNote();
       if (mounted) showToastMessage('Failed to finish Video Note: $error');
       await _videoNoteRecorder.cancelRecording();
       if (mounted) setState(() {
@@ -338,12 +367,14 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     if (_isStartingVideoNote) {
       _videoNoteCancelledWhileStarting = true;
       _videoNoteFingerReleased = true;
+      widget.recordingOverlayController.clearVideoNote();
       if (mounted) setState(() { _activeCaptureMode = null; });
       return;
     }
     _videoNoteTimer?.cancel();
     _videoNoteTimer = null;
     await _videoNoteRecorder.cancelRecording();
+    widget.recordingOverlayController.clearVideoNote();
     if (!mounted) return;
     setState(() {
       _isVideoNoteLocked = false;
@@ -401,6 +432,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   @override
   void initState() {
     super.initState();
+    _attachVideoNoteOverlayCallback();
     startTimer();
     isTextEmpty = widget.controller.text.isEmpty;
   }
@@ -408,6 +440,11 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   @override
   void didUpdateWidget(BottomInputBarWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.recordingOverlayController != widget.recordingOverlayController) {
+      oldWidget.recordingOverlayController.onVideoNoteFinish = null;
+      oldWidget.recordingOverlayController.clearVideoNote();
+      _attachVideoNoteOverlayCallback();
+    }
     if (oldWidget.audioRecorderService.isRecording !=
             widget.audioRecorderService.isRecording ||
         oldWidget.audioRecorderService.isRecordingCompleted !=
@@ -426,6 +463,8 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   void dispose() {
     _timer?.cancel();
     _videoNoteTimer?.cancel();
+    widget.recordingOverlayController.onVideoNoteFinish = null;
+    widget.recordingOverlayController.clearVideoNote();
     unawaited(_videoNoteRecorder.dispose());
     super.dispose();
   }
@@ -830,6 +869,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           _isVideoNoteLocked = true;
           _dragPosition = 0;
         });
+        _syncVideoNoteOverlayState();
       } else {
         widget.audioRecorderService.lockRecording();
         setState(() => _dragPosition = 0);
@@ -839,6 +879,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
     if (!isLocked) {
       setState(() => _dragPosition = details.localPosition.dx);
+      if (isVideoNote) _syncVideoNoteOverlayState();
     }
   }
 
