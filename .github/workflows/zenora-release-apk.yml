@@ -42,6 +42,7 @@ on:
       - fix/zenora-video-note-recording-gestures-20261220
       - feat/zenora-telegram-attachment-gallery-stage1-20261220
       - fix/zenora-gallery-video-sort-editor-20261220
+      - feat/zenora-telegram-video-editor-redesign-20261220
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -955,13 +956,30 @@ jobs:
           grep -Fq 'OrderOptionType.createDate, asc: false' lib/features/chat/view/widget/attachment_gallery_sheet.dart
           grep -Fq 'AttachmentMediaViewer' lib/features/chat/view/widget/attachment_gallery_sheet.dart
           grep -Fq 'ImageCropper().cropImage' lib/features/chat/view/widget/attachment_media_viewer.dart
-          grep -Fq 'VideoNoteTrimService.trim' lib/features/chat/view/widget/attachment_media_viewer.dart
+          grep -Fq 'AttachmentVideoEditorService.extractFilmstripFrames' lib/features/chat/view/widget/attachment_media_viewer.dart
           grep -Fq 'editedFilePaths' lib/features/chat/view/widget/attachment_gallery_sheet.dart
           grep -Fq 'result.editedFilePaths' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'result.editedDurationsSeconds' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'onTap: () => unawaited(_openViewer(asset))' lib/features/chat/view/widget/attachment_gallery_sheet.dart
           ! grep -Fq 'Select media' lib/features/chat/view/widget/attachment_gallery_sheet.dart
           echo "Mixed image/video ordering, independent selection, media preview, local photo/video edits and edited-file upload verified."
+
+      - name: Verify rebuilt Telegram-style gallery video editor
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'class AttachmentVideoFilmstrip' lib/features/chat/view/widget/attachment_media_viewer.dart
+          grep -Fq '_videoEditMode' lib/features/chat/view/widget/attachment_media_viewer.dart
+          grep -Fq 'onVideoEditDraftChanged' lib/features/chat/view/widget/attachment_media_viewer.dart
+          grep -Fq 'AttachmentVideoEditorService.extractFilmstripFrames' lib/features/chat/view/widget/attachment_media_viewer.dart
+          grep -Fq 'videoEditDrafts' lib/features/chat/view/widget/attachment_gallery_sheet.dart
+          grep -Fq 'AttachmentVideoEditorService.exportTrim' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'trimAttachmentVideo' android/app/src/main/kotlin/com/example/telware_cross_platform/MainActivity.kt
+          grep -Fq 'trimAttachmentVideo' lib/features/chat/services/attachment_video_editor_service.dart
+          ! grep -Fq 'VideoAttachmentTrimSheet' lib/features/chat/view/widget/attachment_media_viewer.dart
+          ! grep -Fq 'showModalBottomSheet<AttachmentMediaEditResult>' lib/features/chat/view/widget/attachment_media_viewer.dart
+          flutter test test/features/chat/attachment_video_edit_draft_test.dart
+          echo "Single-player inline Video Editor, filmstrip trim handles, per-asset draft persistence and send-time Media3 export verified."
 
       - name: Build release APK
         id: apk
@@ -1074,6 +1092,8 @@ jobs:
           - Attachment Gallery queries images and videos together, orders newest first and opens a Telegram-style preview when a media thumbnail is tapped; checkbox taps remain selection-only.
           - Photo crop/rotation and video trim exports are retained per selected media item and the edited files, not originals, are used by single sends and mixed media albums.
           - Limited Android media-library access is surfaced with a direct settings action; photo and video permission declarations remain enabled.
+          - Gallery video editing is rebuilt inside the existing full-screen Media Viewer: a single shared player, real extracted-frame filmstrip, independent trim handles, selected-range preview and per-video edit drafts.
+          - Gallery trim parameters are exported only when Send is pressed by a dedicated Media3 attachment-video channel; the previous gallery Video Bottom Sheet editor is removed and Video Note capture/trim remains isolated.
           NOTES
 
           gh release create "$RELEASE_TAG" \
