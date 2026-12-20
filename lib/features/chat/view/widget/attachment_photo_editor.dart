@@ -10,12 +10,12 @@ import 'attachment_photo_editor_canvas.dart';
 import 'attachment_photo_editor_controller.dart';
 import 'attachment_photo_editor_engine.dart';
 
-typedef AttachmentPhotoImageDecoder = Future<ui.Image> Function(String filePath);
-
 export 'attachment_photo_edit_models.dart';
 export 'attachment_photo_editor_controller.dart';
 export 'attachment_photo_editor_engine.dart';
 export 'attachment_photo_editor_canvas.dart';
+
+typedef AttachmentPhotoImageDecoder = Future<ui.Image> Function(String filePath);
 
 class AttachmentPhotoEditor extends StatefulWidget {
   const AttachmentPhotoEditor({
