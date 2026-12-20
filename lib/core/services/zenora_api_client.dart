@@ -1169,7 +1169,8 @@ class ZenoraApiClient {
           'room_id': roomId,
           'body': caption,
           'reply_to_id': replyToId,
-          // message_send.php only accepts client_message_id for text messages.
+          // Reuse the optimistic message ID so media retries are idempotent.
+          'client_message_id': clientMessageId.trim(),
           'upload_id': uploaded['upload_id'],
           'media_kind': 'photo',
           if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
@@ -1257,6 +1258,7 @@ class ZenoraApiClient {
           'room_id': roomId,
           'body': caption,
           'reply_to_id': replyToId,
+          'client_message_id': clientMessageId.trim(),
           'upload_id': uploaded['upload_id'],
           'media_kind': 'video',
           'media_duration': durationSeconds.clamp(0, 86400),
@@ -1354,6 +1356,7 @@ class ZenoraApiClient {
   Future<Map<String, dynamic>> sendDocumentMessage({
     required int roomId,
     required String filePath,
+    required String clientMessageId,
     String caption = '',
     int replyToId = 0,
     int channelThreadChannelRoomId = 0,
@@ -1366,6 +1369,9 @@ class ZenoraApiClient {
     }
     if (roomId <= 0 || filePath.trim().isEmpty) {
       throw const ZenoraApiException('A conversation and document file are required.', 422);
+    }
+    if (!_isStableZenoraClientId(clientMessageId.trim())) {
+      throw const ZenoraApiException('A stable document operation ID is required.', 422);
     }
     final file = File(filePath);
     if (!await file.exists() || await file.length() <= 0) {
@@ -1392,6 +1398,7 @@ class ZenoraApiClient {
           'room_id': roomId,
           'body': caption,
           'reply_to_id': replyToId,
+          'client_message_id': clientMessageId.trim(),
           'upload_id': uploaded['upload_id'],
           'media_kind': 'document',
           if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
