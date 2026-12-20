@@ -599,7 +599,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
                       showBusyIndicator: true,
                     )
                   else if (!isReady)
-                    _CenterActionIcon(icon: centerIcon)
+                    _CenterActionIcon(icon: centerIcon),
                   if ((widget.uploadFailed && !widget.isUploading) || (_errorMessage != null && !_isDownloading))
                     Positioned(
                       top: 0,
