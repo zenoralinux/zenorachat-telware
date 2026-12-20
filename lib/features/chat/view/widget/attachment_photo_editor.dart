@@ -183,7 +183,7 @@ class AttachmentPhotoEditorService {
 
     final contrast = (1 + draft.contrast).clamp(.25, 2.25).toDouble();
     final saturation = (1 + draft.saturation).clamp(0, 2).toDouble();
-    final brightness = draft.brightness.clamp(-1, 1) * 255;
+    final brightness = draft.brightness.clamp(-1, 1).toDouble() * 255;
     const red = .2126;
     const green = .7152;
     const blue = .0722;
@@ -369,8 +369,8 @@ class AttachmentPhotoEditorService {
     final image = await decodeImage(inputPath);
     try {
       final size = outputSize(image, draft);
-      final width = math.max(1, size.width.ceil());
-      final height = math.max(1, size.height.ceil());
+      final width = math.max(1, size.width.ceil()).toInt();
+      final height = math.max(1, size.height.ceil()).toInt();
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()));
       paintDraft(canvas, Size(width.toDouble(), height.toDouble()), image, draft);
@@ -438,6 +438,7 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
   AttachmentPhotoEditDraft _draft = AttachmentPhotoEditDraft.empty;
   AttachmentPhotoEditDraft? _gestureBaseDraft;
   ui.Image? _image;
+  bool _imageFailed = false;
 
   _PhotoTool _tool = _PhotoTool.crop;
   int _drawColor = Colors.white.value;
@@ -466,6 +467,7 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
       setState(() => _image = image);
     } catch (error) {
       debugPrint('Photo editor image decode failed: $error');
+      if (mounted) setState(() => _imageFailed = true);
     }
   }
 
@@ -907,9 +909,14 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
           child: Column(
             children: [
               _buildHeader(),
-              const Expanded(
+              Expanded(
                 child: Center(
-                  child: CircularProgressIndicator(color: Palette.accent),
+                  child: _imageFailed
+                      ? const Text(
+                          'Could not open this photo.',
+                          style: TextStyle(color: Colors.white70),
+                        )
+                      : const CircularProgressIndicator(color: Palette.accent),
                 ),
               ),
             ],
