@@ -3057,8 +3057,12 @@ class ChattingController {
     if (USE_MOCK_DATA) return false;
     final operationKey = '$chatId:$localMessageId';
     if (!_photoSendInProgress.add(operationKey)) return false;
+    final cancelToken = CancelToken();
+    final notifier = _ref.read(chatsViewModelProvider.notifier);
+    _photoUploadCancelTokens[operationKey] = cancelToken;
+    _photoUploadLastProgress.remove(operationKey);
     try {
-      final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+      final chat = notifier.getChatById(chatId);
       if (chat == null) return false;
       MessageModel? pending;
       for (final candidate in chat.messages) {
@@ -3076,13 +3080,41 @@ class ChattingController {
       }
       final photo = pending.content as ImageContent;
       final filePath = (photo.filePath ?? '').trim();
-      if (filePath.isEmpty) return false;
+      if (filePath.isEmpty || !await File(filePath).exists()) {
+        throw const ZenoraApiException('The selected photo file is missing.', 404);
+      }
+
+      notifier.updatePhotoUploadState(
+        chatId: chatId,
+        localMessageId: localMessageId,
+        progress: 0,
+        isUploading: true,
+        uploadFailed: false,
+        clearUploadError: true,
+      );
+      await _persistCurrentZenoraChats();
+
       final result = await _remoteRepository.sendPhotoMessage(
         chatId: chatId,
         filePath: filePath,
         clientMessageId: pending.localId,
         caption: photo.caption ?? '',
         replyToMessageId: pending.parentMessage,
+        cancelToken: cancelToken,
+        onUploadProgress: (sentBytes, totalBytes) {
+          if (cancelToken.isCancelled || totalBytes <= 0) return;
+          final percent = ((sentBytes / totalBytes) * 100).floor().clamp(0, 100);
+          if (_photoUploadLastProgress[operationKey] == percent) return;
+          _photoUploadLastProgress[operationKey] = percent;
+          notifier.updatePhotoUploadState(
+            chatId: chatId,
+            localMessageId: localMessageId,
+            progress: percent / 100,
+            isUploading: true,
+            uploadFailed: false,
+            clearUploadError: true,
+          );
+        },
       );
       final response = result.message;
       final serverMessageId =
@@ -3091,10 +3123,29 @@ class ChattingController {
           response == null ||
           serverMessageId.isEmpty ||
           serverMessageId == '0') {
-        debugPrint('Zenora photo remains pending: ${result.appError ?? 'missing server id'}');
+        final failure = cancelToken.isCancelled
+            ? 'Upload cancelled. Retry to send this photo.'
+            : (result.appError?.error ?? 'Zenora did not return a photo message ID.');
+        notifier.updatePhotoUploadState(
+          chatId: chatId,
+          localMessageId: localMessageId,
+          progress: 0,
+          isUploading: false,
+          uploadFailed: true,
+          uploadError: failure,
+        );
         await _persistCurrentZenoraChats();
         return false;
       }
+
+      notifier.updatePhotoUploadState(
+        chatId: chatId,
+        localMessageId: localMessageId,
+        progress: 1,
+        isUploading: false,
+        uploadFailed: false,
+        clearUploadError: true,
+      );
       await updateMessageId(
         msgId: serverMessageId,
         msgLocalId: localMessageId,
@@ -3132,13 +3183,17 @@ class ChattingController {
             final hydratedContent = canonicalContent.copyWith(
               filePath: filePath,
               mediaItems: canonicalItems,
+              uploadProgress: 1,
+              isUploading: false,
+              uploadFailed: false,
+              clearUploadError: true,
             );
             final refreshedMessage = pending.copyWith(
               id: serverMessageId,
               content: hydratedContent,
               isAppropriate: true,
             );
-            _ref.read(chatsViewModelProvider.notifier).replaceMessage(
+            notifier.replaceMessage(
               chatId: chatId,
               message: refreshedMessage,
             );
@@ -3146,17 +3201,30 @@ class ChattingController {
           }
         }
       } catch (hydrateError) {
-        // The successful send stays reconciled even if metadata hydration is temporarily offline.
+        // A successful send remains reconciled if metadata hydration is offline.
         debugPrint('Zenora photo metadata hydration deferred: $hydrateError');
       }
       return true;
     } catch (error, stackTrace) {
+      final failure = cancelToken.isCancelled
+          ? 'Upload cancelled. Retry to send this photo.'
+          : error.toString();
+      notifier.updatePhotoUploadState(
+        chatId: chatId,
+        localMessageId: localMessageId,
+        progress: 0,
+        isUploading: false,
+        uploadFailed: true,
+        uploadError: failure,
+      );
       debugPrint('Zenora photo send failed: $error');
       debugPrint(stackTrace.toString());
       await _persistCurrentZenoraChats();
       return false;
     } finally {
       _photoSendInProgress.remove(operationKey);
+      _photoUploadCancelTokens.remove(operationKey);
+      _photoUploadLastProgress.remove(operationKey);
     }
   }
 
