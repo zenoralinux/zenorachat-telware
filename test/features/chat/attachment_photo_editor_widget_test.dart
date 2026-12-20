@@ -39,7 +39,13 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    // File IO and image decoding run outside FakeAsync. Wait for that bounded
+    // work explicitly instead of pumpAndSettle while the loading indicator
+    // may still be animating.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(seconds: 1)),
+    );
+    await tester.pump();
 
     for (final tool in <String>[
       'Crop',
@@ -54,14 +60,18 @@ void main() {
     }
 
     await tester.tap(find.text('Adjust'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 220));
+    await tester.pump();
     expect(find.text('Brightness'), findsOneWidget);
     expect(find.text('Exposure'), findsOneWidget);
     expect(find.text('Temperature'), findsOneWidget);
     expect(find.text('Vignette'), findsOneWidget);
 
     await tester.tap(find.text('Done'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 220));
+    await tester.pump();
     expect(savedDraft, isNotNull);
     expect(savedDraft!.isValid, isTrue);
 
