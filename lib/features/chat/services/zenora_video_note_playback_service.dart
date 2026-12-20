@@ -20,6 +20,7 @@ class ZenoraVideoNoteSession {
     required this.caption,
     required this.durationSeconds,
     required this.inlineVisible,
+    required this.routeCurrent,
   });
 
   final String messageKey;
@@ -30,8 +31,12 @@ class ZenoraVideoNoteSession {
   final String caption;
   final int durationSeconds;
   final bool inlineVisible;
+  final bool routeCurrent;
 
-  ZenoraVideoNoteSession copyWith({bool? inlineVisible}) {
+  ZenoraVideoNoteSession copyWith({
+    bool? inlineVisible,
+    bool? routeCurrent,
+  }) {
     return ZenoraVideoNoteSession(
       messageKey: messageKey,
       roomId: roomId,
@@ -41,6 +46,7 @@ class ZenoraVideoNoteSession {
       caption: caption,
       durationSeconds: durationSeconds,
       inlineVisible: inlineVisible ?? this.inlineVisible,
+      routeCurrent: routeCurrent ?? this.routeCurrent,
     );
   }
 }
@@ -107,6 +113,14 @@ class ZenoraVideoNotePlaybackService {
     _setInlineVisible(visible);
   }
 
+  void setRouteCurrent(String messageKey, bool current) {
+    if (!isActiveMessage(messageKey)) return;
+    final session = sessionNotifier.value;
+    if (session == null || session.routeCurrent == current) return;
+    sessionNotifier.value = session.copyWith(routeCurrent: current);
+    _notify();
+  }
+
   void _setInlineVisible(bool visible) {
     final current = sessionNotifier.value;
     if (current == null || current.inlineVisible == visible) return;
@@ -154,6 +168,7 @@ class ZenoraVideoNotePlaybackService {
       caption: (caption ?? '').trim(),
       durationSeconds: durationSeconds ?? 0,
       inlineVisible: inlineVisible,
+      routeCurrent: true,
     );
     ZenoraMediaPlaybackQueueService.instance.setActiveByMessageKey(
       messageKey,
