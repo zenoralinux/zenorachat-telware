@@ -1019,6 +1019,7 @@ class ChatRemoteRepository {
               mime: (row['mime'] ?? 'application/octet-stream').toString(),
               sizeBytes: _asInt(row['size_bytes']),
               uploadId: _asInt(row['upload_id']),
+              caption: rawBody.trim().isEmpty ? null : rawBody,
             );
             break;
           case 'gif':
@@ -1350,6 +1351,7 @@ class ChatRemoteRepository {
           mime: (row['mime'] ?? 'application/octet-stream').toString(),
           sizeBytes: _asInt(row['size_bytes']),
           uploadId: _asInt(row['upload_id']),
+          caption: body.trim().isEmpty ? null : body,
         );
         break;
       case 'gif':
