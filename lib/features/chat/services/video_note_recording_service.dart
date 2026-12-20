@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:path/path.dart' as p;
@@ -21,21 +22,40 @@ class VideoNoteRecordingResult {
 /// Camera recorder with segmented lens switching. Every switch closes the
 /// current camera segment and resumes on the new lens. The segments are
 /// composed into one MP4 before the draft is returned to the trim editor.
+///
+/// Camera operations are serialized. CameraController does not support
+/// overlapping start/stop/dispose calls, so callers may safely request a
+/// cancel while a lens switch is in progress without racing the controller.
 class VideoNoteRecordingService {
   CameraController? _controller;
   Stopwatch? _stopwatch;
   List<CameraDescription> _availableCameras = <CameraDescription>[];
   final List<String> _recordedSegments = <String>[];
+  Future<void> _operationQueue = Future<void>.value();
+
   bool isRecording = false;
   bool isPaused = false;
   CameraLensDirection _lensDirection = CameraLensDirection.front;
 
   CameraController? get controller => _controller;
   Duration get elapsed => _stopwatch?.elapsed ?? Duration.zero;
-  bool get canSwitchCamera => _availableCameras.length > 1 && _controller != null;
+  bool get canSwitchCamera =>
+      _availableCameras.length > 1 && _controller != null;
 
-  Future<void> initialize() async {
+  Future<T> _serialize<T>(Future<T> Function() operation) {
+    final pending = _operationQueue.then<T>((_) => operation());
+    _operationQueue = pending.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace __) {},
+    );
+    return pending;
+  }
+
+  Future<void> initialize() => _serialize(_initializeInternal);
+
+  Future<void> _initializeInternal() async {
     if (_controller?.value.isInitialized == true) return;
+
     final cameraPermission = await Permission.camera.request();
     if (!cameraPermission.isGranted) {
       throw StateError('Camera permission is required for Video Notes.');
@@ -73,7 +93,9 @@ class VideoNoteRecordingService {
     }
   }
 
-  Future<void> switchCamera() async {
+  Future<void> switchCamera() => _serialize(_switchCameraInternal);
+
+  Future<void> _switchCameraInternal() async {
     final current = _controller;
     if (current == null || !current.value.isInitialized) return;
     if (_availableCameras.length < 2) {
@@ -97,9 +119,8 @@ class VideoNoteRecordingService {
     final wasPaused = isPaused;
     if (wasRecording) {
       _stopwatch?.stop();
-      late final XFile recorded;
       try {
-        recorded = await current.stopVideoRecording();
+        final recorded = await current.stopVideoRecording();
         await _rememberSegment(recorded.path);
       } catch (_) {
         if (!wasPaused) _stopwatch?.start();
@@ -147,45 +168,45 @@ class VideoNoteRecordingService {
         isPaused = false;
         _stopwatch?.stop();
       }
-      rethrow;
+      Error.throwWithStackTrace(error, StackTrace.current);
     }
   }
 
-  Future<void> setFlashMode(FlashMode mode) async {
-    final camera = _controller;
-    if (camera == null || !camera.value.isInitialized) return;
-    await camera.setFlashMode(mode);
-  }
+  Future<void> setFlashMode(FlashMode mode) => _serialize(() async {
+        final camera = _controller;
+        if (camera == null || !camera.value.isInitialized) return;
+        await camera.setFlashMode(mode);
+      });
 
-  Future<void> startRecording() async {
-    await initialize();
-    final camera = _controller;
-    if (camera == null || !camera.value.isInitialized) {
-      throw StateError('Camera initialization did not complete.');
-    }
-    if (isRecording) return;
-    _recordedSegments.clear();
-    await camera.startVideoRecording();
-    _stopwatch = Stopwatch()..start();
-    isRecording = true;
-    isPaused = false;
-  }
+  Future<void> startRecording() => _serialize(() async {
+        await _initializeInternal();
+        final camera = _controller;
+        if (camera == null || !camera.value.isInitialized) {
+          throw StateError('Camera initialization did not complete.');
+        }
+        if (isRecording) return;
+        _recordedSegments.clear();
+        await camera.startVideoRecording();
+        _stopwatch = Stopwatch()..start();
+        isRecording = true;
+        isPaused = false;
+      });
 
-  Future<void> pauseRecording() async {
-    final camera = _controller;
-    if (!isRecording || isPaused || camera == null) return;
-    await camera.pauseVideoRecording();
-    _stopwatch?.stop();
-    isPaused = true;
-  }
+  Future<void> pauseRecording() => _serialize(() async {
+        final camera = _controller;
+        if (!isRecording || isPaused || camera == null) return;
+        await camera.pauseVideoRecording();
+        _stopwatch?.stop();
+        isPaused = true;
+      });
 
-  Future<void> resumeRecording() async {
-    final camera = _controller;
-    if (!isRecording || !isPaused || camera == null) return;
-    await camera.resumeVideoRecording();
-    _stopwatch?.start();
-    isPaused = false;
-  }
+  Future<void> resumeRecording() => _serialize(() async {
+        final camera = _controller;
+        if (!isRecording || !isPaused || camera == null) return;
+        await camera.resumeVideoRecording();
+        _stopwatch?.start();
+        isPaused = false;
+      });
 
   Future<void> _rememberSegment(String path) async {
     final file = File(path);
@@ -195,7 +216,10 @@ class VideoNoteRecordingService {
     _recordedSegments.add(path);
   }
 
-  Future<VideoNoteRecordingResult?> stopRecording() async {
+  Future<VideoNoteRecordingResult?> stopRecording() =>
+      _serialize(_stopRecordingInternal);
+
+  Future<VideoNoteRecordingResult?> _stopRecordingInternal() async {
     final camera = _controller;
     if (!isRecording || camera == null) return null;
     final stopwatch = _stopwatch;
@@ -209,7 +233,10 @@ class VideoNoteRecordingService {
     final directory = Directory(p.join(support.path, 'video_notes'));
     await directory.create(recursive: true);
     final destination = File(
-      p.join(directory.path, 'video-note-${DateTime.now().microsecondsSinceEpoch}.mp4'),
+      p.join(
+        directory.path,
+        'video-note-${DateTime.now().microsecondsSinceEpoch}.mp4',
+      ),
     );
 
     try {
@@ -250,7 +277,9 @@ class VideoNoteRecordingService {
     }
   }
 
-  Future<void> cancelRecording() async {
+  Future<void> cancelRecording() => _serialize(_cancelRecordingInternal);
+
+  Future<void> _cancelRecordingInternal() async {
     final camera = _controller;
     if (isRecording && camera != null) {
       try {
@@ -273,10 +302,10 @@ class VideoNoteRecordingService {
     _recordedSegments.clear();
   }
 
-  Future<void> dispose() async {
-    await cancelRecording();
-    final camera = _controller;
-    _controller = null;
-    await camera?.dispose();
-  }
+  Future<void> dispose() => _serialize(() async {
+        await _cancelRecordingInternal();
+        final camera = _controller;
+        _controller = null;
+        await camera?.dispose();
+      });
 }
