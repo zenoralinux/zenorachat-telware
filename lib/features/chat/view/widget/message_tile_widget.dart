@@ -1185,6 +1185,9 @@ class MessageTileWidget extends ConsumerWidget {
       case MessageContentType.video:
         final content = messageModel.content;
         if (content is VideoContent && content.isVideoNote) {
+          final videoNoteMessageId = (messageModel.id ?? '').trim().isNotEmpty
+              ? messageModel.id!.trim()
+              : messageModel.localId.trim();
           return VideoNotePlayerWidget(
             filePath: content.filePath,
             fileName: content.fileName,
@@ -1192,9 +1195,9 @@ class MessageTileWidget extends ConsumerWidget {
             thumbnailUrl: content.thumbnailUrl,
             duration: content.duration,
             caption: content.caption,
-            messageKey: '$chatId:${messageModel.id ?? messageModel.localId}',
+            messageKey: '$chatId:$videoNoteMessageId',
             roomId: chatId,
-            messageId: messageModel.id ?? messageModel.localId,
+            messageId: videoNoteMessageId,
             isUploading: content.isUploading,
             uploadProgress: content.uploadProgress,
             uploadFailed: content.uploadFailed,
