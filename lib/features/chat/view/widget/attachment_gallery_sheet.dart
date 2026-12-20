@@ -242,7 +242,8 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
   String _durationLabel(int seconds) {
     final minutes = seconds ~/ 60;
     final remainingSeconds = seconds % 60;
-    return '$minutes:${remainingSeconds.toString().padLeft(2, '0')}';
+    final paddedSeconds = remainingSeconds.toString().padLeft(2, '0');
+    return '$minutes:$paddedSeconds';
   }
 
   Widget _buildHeader() {
