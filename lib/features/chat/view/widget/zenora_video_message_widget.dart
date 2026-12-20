@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_upload_status_bar.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
 
 class ZenoraVideoMessageWidget extends StatefulWidget {
@@ -17,6 +18,8 @@ class ZenoraVideoMessageWidget extends StatefulWidget {
   final void Function(String?) onDownloadTap;
   final void Function(int uploadId, String filePath)? onMediaDownloaded;
   final VoidCallback? onForward;
+  final VoidCallback? onCancelUpload;
+  final VoidCallback? onRetryUpload;
 
   const ZenoraVideoMessageWidget({
     super.key,
@@ -29,6 +32,8 @@ class ZenoraVideoMessageWidget extends StatefulWidget {
     required this.onDownloadTap,
     this.onMediaDownloaded,
     this.onForward,
+    this.onCancelUpload,
+    this.onRetryUpload,
   });
 
   @override
@@ -316,6 +321,14 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
               ),
             ),
           ),
+        ),
+        ZenoraMediaUploadStatusBar(
+          isUploading: widget.content.isUploading,
+          progress: widget.content.uploadProgress,
+          uploadFailed: widget.content.uploadFailed,
+          uploadError: widget.content.uploadError,
+          onCancel: widget.onCancelUpload,
+          onRetry: widget.onRetryUpload,
         ),
         if ((widget.content.caption ?? '').trim().isNotEmpty)
           Padding(
