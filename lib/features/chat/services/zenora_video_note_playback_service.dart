@@ -87,7 +87,7 @@ class ZenoraVideoNotePlaybackService {
   void attachOwner(String messageKey) {
     if (!isActiveMessage(messageKey)) return;
     _ownerAttached = true;
-    _setInlineVisible(false);
+    _setInlineVisible(true);
   }
 
   void detachOwner(String messageKey) {
