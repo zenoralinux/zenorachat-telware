@@ -32,6 +32,12 @@ class ZenoraVoicePlaybackService {
   static final ZenoraVoicePlaybackService instance =
       ZenoraVoicePlaybackService._();
 
+  /// Ensures the queue handler is registered before any lazy message bubble
+  /// has been built.
+  static void ensureInitialized() {
+    instance;
+  }
+
   final AudioPlayer _player = AudioPlayer();
   final ValueNotifier<String?> activeMessageKey = ValueNotifier<String?>(null);
   String? _loadedPath;
