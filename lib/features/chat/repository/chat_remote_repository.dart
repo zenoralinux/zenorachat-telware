@@ -1706,7 +1706,10 @@ class ChatRemoteRepository {
         caption: caption ?? '',
         durationSeconds: durationSeconds,
         replyToId: int.tryParse(replyToMessageId ?? '') ?? 0,
+        cancelToken: cancelToken,
         onUploadProgress: onUploadProgress,
+        onUploadSessionCreated: onUploadSessionCreated,
+        onUploadFinalizing: onUploadFinalizing,
       );
       final message = _asMap(payload['message']);
       if (message.isEmpty) {
