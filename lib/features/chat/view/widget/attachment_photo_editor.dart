@@ -1170,55 +1170,71 @@ class AttachmentPhotoDraftPreview extends StatefulWidget {
 
 class _AttachmentPhotoDraftPreviewState
     extends State<AttachmentPhotoDraftPreview> {
-  Future<ui.Image>? _future;
+  ui.Image? _image;
+  bool _failed = false;
 
   @override
   void initState() {
     super.initState();
-    _future = AttachmentPhotoEditorService.decodeImage(widget.filePath);
+    unawaited(_loadImage());
   }
 
   @override
   void didUpdateWidget(covariant AttachmentPhotoDraftPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.filePath != widget.filePath) {
-      _future = AttachmentPhotoEditorService.decodeImage(widget.filePath);
+      unawaited(_loadImage());
+    }
+  }
+
+  Future<void> _loadImage() async {
+    try {
+      final path = widget.filePath;
+      final image = await AttachmentPhotoEditorService.decodeImage(path);
+      if (!mounted || path != widget.filePath) {
+        image.dispose();
+        return;
+      }
+      final previous = _image;
+      _image = image;
+      previous?.dispose();
+      setState(() => _failed = false);
+    } catch (error) {
+      debugPrint('Edited photo preview decode failed: $error');
+      if (mounted) setState(() => _failed = true);
     }
   }
 
   @override
   void dispose() {
-    _future?.then((image) => image.dispose()).catchError((_) {});
+    _image?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<ui.Image>(
-      future: _future,
-      builder: (context, snapshot) {
-        final image = snapshot.data;
-        if (image == null) {
-          return const Center(
-            child: CircularProgressIndicator(color: Palette.accent),
-          );
-        }
-        final size = AttachmentPhotoEditorService.outputSize(image, widget.draft);
-        return FittedBox(
-          fit: BoxFit.contain,
-          child: SizedBox(
-            width: size.width,
-            height: size.height,
-            child: CustomPaint(
-              painter: _AttachmentPhotoDraftPainter(
-                image: image,
-                draft: widget.draft,
-                showCropOverlay: false,
-              ),
-            ),
+    final image = _image;
+    if (image == null) {
+      return Center(
+        child: _failed
+            ? const Icon(Icons.broken_image_outlined, color: Palette.accentText)
+            : const CircularProgressIndicator(color: Palette.accent),
+      );
+    }
+    final size = AttachmentPhotoEditorService.outputSize(image, widget.draft);
+    return FittedBox(
+      fit: BoxFit.contain,
+      child: SizedBox(
+        width: size.width,
+        height: size.height,
+        child: CustomPaint(
+          painter: _AttachmentPhotoDraftPainter(
+            image: image,
+            draft: widget.draft,
+            showCropOverlay: false,
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
