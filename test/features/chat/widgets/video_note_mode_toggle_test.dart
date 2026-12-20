@@ -126,6 +126,49 @@ void main() {
     },
   );
 
+
+  testWidgets(
+    'reports upward swipe movement so Video Note lock can be triggered',
+    (WidgetTester tester) async {
+      Offset? lastOffsetFromOrigin;
+      var moveUpdateCount = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: VideoNoteModeToggle(
+                isVideoNoteMode: true,
+                isStarting: false,
+                onToggleMode: () {},
+                onLongPress: () {},
+                onLongPressUp: () {},
+                onLongPressMoveUpdate: (details) {
+                  moveUpdateCount++;
+                  lastOffsetFromOrigin = details.offsetFromOrigin;
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final hitTarget = find.byKey(
+        const ValueKey<String>('composer-capture-button-hit-target'),
+      );
+      final gesture = await tester.startGesture(tester.getCenter(hitTarget));
+      await tester.pump(const Duration(milliseconds: 600));
+      await gesture.moveBy(const Offset(0, -110));
+      await tester.pump();
+
+      expect(moveUpdateCount, greaterThan(0));
+      expect(lastOffsetFromOrigin!.dy, lessThan(-100));
+
+      await gesture.up();
+      await tester.pump();
+    },
+  );
+
   testWidgets('capture-start spinner keeps the original shared slot size',
       (WidgetTester tester) async {
     await tester.pumpWidget(
