@@ -1114,9 +1114,9 @@ class ZenoraApiClient {
     });
   }
 
-  /// Sends a still photo through Zenora's authenticated chunk-upload API.
-  /// The current PHP media-send contract does not persist client_message_id as
-  /// an idempotency key; clientMessageId is validated for local correlation only.
+  /// Sends a still photo through Zenora's authenticated chunk upload.
+  /// The server fingerprints the actual stored bytes, so retries with the same
+  /// clientMessageId replay the original message even when upload_id changes.
   Future<Map<String, dynamic>> sendPhotoMessage({
     required int roomId,
     required String filePath,
@@ -1170,7 +1170,7 @@ class ZenoraApiClient {
           'room_id': roomId,
           'body': caption,
           'reply_to_id': replyToId,
-          // message_send.php only accepts client_message_id for text messages.
+          'client_message_id': clientMessageId.trim(),
           'upload_id': uploaded['upload_id'],
           'media_kind': 'photo',
           if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
@@ -1189,10 +1189,11 @@ class ZenoraApiClient {
         );
       }
 
-      // The message now owns the upload. Consume the temporary chunk session
-      // without asking the server to run orphan cleanup against an attached row.
+      // cancel also performs orphan cleanup: an upload referenced by the
+      // committed message is retained, while a fresh upload used only for an
+      // idempotent replay is removed.
       try {
-        await _closeZenoraChunkSession(token, csrf, 'consume');
+        await _closeZenoraChunkSession(token, csrf, 'cancel');
       } catch (_) {
         // A committed message must not be reported as failed on cleanup errors.
       }
@@ -1207,8 +1208,8 @@ class ZenoraApiClient {
 
 
   /// Sends an ordinary video through the authenticated chunk-upload API.
-  /// clientMessageId is validated for local correlation only: the current PHP
-  /// media-send endpoint does not persist it as an idempotency key.
+  /// The server fingerprints the actual stored bytes, allowing safe replay
+  /// when a retry obtains a new upload_id.
   Future<Map<String, dynamic>> sendVideoMessage({
     required int roomId,
     required String filePath,
@@ -1259,6 +1260,7 @@ class ZenoraApiClient {
           'room_id': roomId,
           'body': caption,
           'reply_to_id': replyToId,
+          'client_message_id': clientMessageId.trim(),
           'upload_id': uploaded['upload_id'],
           'media_kind': 'video',
           'media_duration': durationSeconds.clamp(0, 86400),
@@ -1275,7 +1277,8 @@ class ZenoraApiClient {
           response.statusCode ?? 502,
         );
       }
-      try { await _closeZenoraChunkSession(token, csrf, 'consume'); } catch (_) {}
+      // Preserve the attached upload but remove an unreferenced retry upload.
+      try { await _closeZenoraChunkSession(token, csrf, 'cancel'); } catch (_) {}
       return payload;
     } catch (_) {
       try { await _closeZenoraChunkSession(token, csrf, 'cancel'); } catch (_) {}
