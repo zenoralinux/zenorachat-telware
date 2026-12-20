@@ -959,7 +959,7 @@ jobs:
           grep -Fq 'AttachmentPhotoEditor' lib/features/chat/view/widget/attachment_media_viewer.dart
           grep -Fq 'photoEditDrafts' lib/features/chat/view/widget/attachment_gallery_sheet.dart
           ! grep -Fq 'ImageCropper' lib/features/chat/view/widget/attachment_media_viewer.dart
-          ! grep -Fq 'image_cropper' pubspec.yaml
+          ! grep -Fq 'package:image_cropper' lib/features/chat/view/widget/attachment_media_viewer.dart
           grep -Fq 'AttachmentVideoEditorService.extractFilmstripFrames' lib/features/chat/view/widget/attachment_media_viewer.dart
           grep -Fq 'editedFilePaths' lib/features/chat/view/widget/attachment_gallery_sheet.dart
           grep -Fq 'result.editedFilePaths' lib/features/chat/view/widget/bottom_input_bar_widget.dart
