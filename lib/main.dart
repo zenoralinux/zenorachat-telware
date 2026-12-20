@@ -20,6 +20,7 @@ import 'package:telware_cross_platform/features/stories/models/contact_model.dar
 import 'package:telware_cross_platform/features/stories/models/story_model.dart';
 
 import 'features/chat/models/call_state.dart';
+import 'features/chat/view/widget/zenora_video_note_pip_overlay.dart';
 
 Future<void> main() async {
   await init();
@@ -114,6 +115,15 @@ class _ZenoraChatState extends ConsumerState<ZenoraChat> {
       title: 'Zenora chat',
       theme: appTheme,
       routerConfig: router,
+      builder: (context, child) => Stack(
+        fit: StackFit.expand,
+        children: [
+          if (child != null) child,
+          const Positioned.fill(
+            child: ZenoraVideoNotePipOverlay(),
+          ),
+        ],
+      ),
     );
   }
 }
