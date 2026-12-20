@@ -955,34 +955,36 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 3, 10, 3),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: 'Discard trim changes',
-            onPressed: () => unawaited(_finishVideoEditor(save: false)),
-            icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-          ),
-          const Expanded(
-            child: Text(
-              'Trim video',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Discard trim changes',
+                onPressed: () => unawaited(_finishVideoEditor(save: false)),
+                icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
               ),
-            ),
-          ),
-          TextButton(
-            onPressed: () => unawaited(_finishVideoEditor(save: true)),
-            child: const Text(
-              'Done',
-              style: TextStyle(
-                color: Palette.accent,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
+              const Expanded(
+                child: Text(
+                  'Trim video',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
-            ),
+              TextButton(
+                onPressed: () => unawaited(_finishVideoEditor(save: true)),
+                child: const Text(
+                  'Done',
+                  style: TextStyle(
+                    color: Palette.accent,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ],
