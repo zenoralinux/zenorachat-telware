@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// Bridges the video-note capture engine in BottomInputBarWidget to the
