@@ -17,6 +17,7 @@ import 'package:telware_cross_platform/core/providers/token_provider.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/services/socket_service.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_upload_manager.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_repository.dart';
 
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
@@ -2808,14 +2809,45 @@ class ChattingController {
       final video = pending.content as VideoContent;
       final filePath = (video.filePath ?? '').trim();
       if (filePath.isEmpty || !await File(filePath).exists()) return false;
-      final result = await _remoteRepository.sendVideoMessage(
-        chatId: chatId,
-        filePath: filePath,
+      final fileSize = await File(filePath).length();
+      final transfer = await ZenoraMediaUploadManager.instance.execute(
+        operationId: '$chatId:$localMessageId',
         clientMessageId: pending.localId,
-        caption: video.caption ?? '',
-        durationSeconds: video.duration ?? 0,
-        replyToMessageId: pending.parentMessage,
+        roomId: int.tryParse(chatId) ?? 0,
+        mediaKind: 'video',
+        filePath: filePath,
+        fileName: (video.fileName ?? '').trim().isEmpty
+            ? filePath.split('/').last
+            : video.fileName!.trim(),
+        totalBytes: fileSize,
+        cleanupStaleSession:
+            ZenoraApiClient.instance.cancelChunkUploadSession,
+        operation: (hooks) => _remoteRepository.sendVideoMessage(
+          chatId: chatId,
+          filePath: filePath,
+          clientMessageId: pending.localId,
+          caption: video.caption ?? '',
+          durationSeconds: video.duration ?? 0,
+          replyToMessageId: pending.parentMessage,
+          cancelToken: hooks.cancelToken,
+          onUploadProgress: hooks.onProgress,
+          onUploadSessionCreated: hooks.onSessionCreated,
+          onUploadFinalizing: hooks.onFinalizing,
+        ),
+        isSuccess: (result) =>
+            result.appError == null && result.message != null,
+        isRetryable: (result) {
+          final code = result.appError?.code ?? 0;
+          return code == 0 ||
+              code == 408 ||
+              code == 425 ||
+              code == 429 ||
+              (code >= 500 && code <= 599);
+        },
+        errorMessage: (result) => result.appError?.error,
+        maxAttempts: 3,
       );
+      final result = transfer;
       final response = result.message;
       final serverMessageId = (response?['message_id'] ?? response?['id'] ?? '').toString();
       if (result.appError != null || response == null ||
@@ -2977,13 +3009,44 @@ class ChattingController {
       final photo = pending.content as ImageContent;
       final filePath = (photo.filePath ?? '').trim();
       if (filePath.isEmpty) return false;
-      final result = await _remoteRepository.sendPhotoMessage(
-        chatId: chatId,
-        filePath: filePath,
+      final fileSize = await File(filePath).length();
+      final transfer = await ZenoraMediaUploadManager.instance.execute(
+        operationId: '$chatId:$localMessageId',
         clientMessageId: pending.localId,
-        caption: photo.caption ?? '',
-        replyToMessageId: pending.parentMessage,
+        roomId: int.tryParse(chatId) ?? 0,
+        mediaKind: 'photo',
+        filePath: filePath,
+        fileName: (photo.fileName ?? '').trim().isEmpty
+            ? filePath.split('/').last
+            : photo.fileName!.trim(),
+        totalBytes: fileSize,
+        cleanupStaleSession:
+            ZenoraApiClient.instance.cancelChunkUploadSession,
+        operation: (hooks) => _remoteRepository.sendPhotoMessage(
+          chatId: chatId,
+          filePath: filePath,
+          clientMessageId: pending.localId,
+          caption: photo.caption ?? '',
+          replyToMessageId: pending.parentMessage,
+          cancelToken: hooks.cancelToken,
+          onUploadProgress: hooks.onProgress,
+          onUploadSessionCreated: hooks.onSessionCreated,
+          onUploadFinalizing: hooks.onFinalizing,
+        ),
+        isSuccess: (result) =>
+            result.appError == null && result.message != null,
+        isRetryable: (result) {
+          final code = result.appError?.code ?? 0;
+          return code == 0 ||
+              code == 408 ||
+              code == 425 ||
+              code == 429 ||
+              (code >= 500 && code <= 599);
+        },
+        errorMessage: (result) => result.appError?.error,
+        maxAttempts: 3,
       );
+      final result = transfer;
       final response = result.message;
       final serverMessageId =
           (response?['message_id'] ?? response?['id'] ?? '').toString();
