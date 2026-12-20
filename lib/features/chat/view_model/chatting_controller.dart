@@ -3228,9 +3228,337 @@ class ChattingController {
     }
   }
 
-  /// Sends a selected group of still photos as one ordered web-compatible album.
-  /// Albums are not automatically retried after an ambiguous finalization ACK:
-  /// the current PHP batch contract has no client-supplied idempotency key.
+  /// Sends a document through the authenticated Zenora chunk-upload API.
+  /// The optimistic local ID is also the server idempotency key.
+  Future<bool> sendDocumentMessage({
+    required String chatId,
+    required String filePath,
+    String? fileName,
+    String caption = '',
+    String? replyToMessageId,
+    String? localMessageId,
+  }) async {
+    final normalizedChatId = chatId.trim();
+    final normalizedPath = filePath.trim();
+    if (normalizedChatId.isEmpty || normalizedPath.isEmpty) return false;
+    final file = File(normalizedPath);
+    if (!await file.exists() || await file.length() <= 0) return false;
+    final resolvedName = (fileName ?? '').trim().isNotEmpty
+        ? fileName!.trim()
+        : normalizedPath.split('/').last;
+    final content = DocumentContent(
+      fileName: resolvedName,
+      filePath: normalizedPath,
+      mime: lookupMimeType(normalizedPath) ?? 'application/octet-stream',
+      sizeBytes: await file.length(),
+    );
+
+    if (USE_MOCK_DATA) {
+      final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(normalizedChatId);
+      if (chat == null) return false;
+      await sendMsg(
+        content: content,
+        msgType: MessageType.normal,
+        contentType: MessageContentType.file,
+        chatType: chat.type,
+        chatModel: chat,
+        parentMessgeId: replyToMessageId,
+        encryptionKey: chat.encryptionKey,
+        initializationVector: chat.initializationVector,
+      );
+      return true;
+    }
+
+    final currentUserId = _ref.read(userProvider)?.id;
+    final notifier = _ref.read(chatsViewModelProvider.notifier);
+    final chat = notifier.getChatById(normalizedChatId);
+    if (currentUserId == null || chat == null) return false;
+
+    late final String operationLocalId;
+    if (localMessageId == null || localMessageId.trim().isEmpty) {
+      final identifier = notifier.addSentMessage(
+        content: content,
+        chatId: normalizedChatId,
+        msgType: MessageType.normal,
+        msgContentType: MessageContentType.file,
+        parentMessageId: replyToMessageId,
+        isForward: false,
+      );
+      operationLocalId = identifier.msgLocalId;
+    } else {
+      final pending = chat.messages.any((candidate) =>
+          candidate.localId == localMessageId &&
+          candidate.id == null &&
+          candidate.messageContentType == MessageContentType.file &&
+          candidate.content is DocumentContent);
+      if (!pending) return false;
+      operationLocalId = localMessageId;
+    }
+
+    await _persistCurrentZenoraChats();
+    return _sendPendingZenoraDocumentMessage(
+      chatId: normalizedChatId,
+      localMessageId: operationLocalId,
+      caption: caption,
+    );
+  }
+
+  Future<bool> _sendPendingZenoraDocumentMessage({
+    required String chatId,
+    required String localMessageId,
+    String caption = '',
+  }) async {
+    if (USE_MOCK_DATA) return false;
+    final operationKey = '$chatId:$localMessageId';
+    if (!_documentSendInProgress.add(operationKey)) return false;
+    final cancelToken = CancelToken();
+    final notifier = _ref.read(chatsViewModelProvider.notifier);
+    _documentUploadCancelTokens[operationKey] = cancelToken;
+    _documentUploadLastProgress.remove(operationKey);
+    try {
+      final chat = notifier.getChatById(chatId);
+      if (chat == null) return false;
+      MessageModel? pending;
+      for (final candidate in chat.messages) {
+        if (candidate.localId == localMessageId) {
+          pending = candidate;
+          break;
+        }
+      }
+      if (pending == null ||
+          pending.id != null ||
+          pending.senderId != _ref.read(userProvider)?.id ||
+          pending.messageContentType != MessageContentType.file ||
+          pending.content is! DocumentContent) {
+        return false;
+      }
+      final document = pending.content as DocumentContent;
+      final filePath = (document.filePath ?? '').trim();
+      if (filePath.isEmpty || !await File(filePath).exists()) {
+        throw const ZenoraApiException('The selected document file is missing.', 404);
+      }
+
+      notifier.updateDocumentUploadState(
+        chatId: chatId,
+        localMessageId: localMessageId,
+        progress: 0,
+        isUploading: true,
+        uploadFailed: false,
+        clearUploadError: true,
+      );
+      await _persistCurrentZenoraChats();
+
+      final result = await _remoteRepository.sendDocumentMessage(
+        chatId: chatId,
+        filePath: filePath,
+        clientMessageId: pending.localId,
+        caption: caption,
+        replyToMessageId: pending.parentMessage,
+        cancelToken: cancelToken,
+        onUploadProgress: (sentBytes, totalBytes) {
+          if (cancelToken.isCancelled || totalBytes <= 0) return;
+          final percent = ((sentBytes / totalBytes) * 100).floor().clamp(0, 100);
+          if (_documentUploadLastProgress[operationKey] == percent) return;
+          _documentUploadLastProgress[operationKey] = percent;
+          notifier.updateDocumentUploadState(
+            chatId: chatId,
+            localMessageId: localMessageId,
+            progress: percent / 100,
+            isUploading: true,
+            uploadFailed: false,
+            clearUploadError: true,
+          );
+        },
+      );
+      final response = result.message;
+      final serverMessageId =
+          (response?['message_id'] ?? response?['id'] ?? '').toString();
+      if (result.appError != null ||
+          response == null ||
+          serverMessageId.isEmpty ||
+          serverMessageId == '0') {
+        final failure = cancelToken.isCancelled
+            ? 'Upload cancelled. Retry to send this file.'
+            : (result.appError?.error ?? 'Zenora did not return a document message ID.');
+        notifier.updateDocumentUploadState(
+          chatId: chatId,
+          localMessageId: localMessageId,
+          progress: 0,
+          isUploading: false,
+          uploadFailed: true,
+          uploadError: failure,
+        );
+        await _persistCurrentZenoraChats();
+        return false;
+      }
+
+      notifier.updateDocumentUploadState(
+        chatId: chatId,
+        localMessageId: localMessageId,
+        progress: 1,
+        isUploading: false,
+        uploadFailed: false,
+        clearUploadError: true,
+      );
+      await updateMessageId(
+        msgId: serverMessageId,
+        msgLocalId: localMessageId,
+        chatId: chatId,
+        isAppropriate: true,
+      );
+
+      try {
+        final parsedId = int.tryParse(serverMessageId);
+        if (parsedId != null && parsedId > 0) {
+          final canonicalPage = await _remoteRepository.loadOldMsgs(
+            sessionId: _ref.read(tokenProvider) ?? '',
+            chatId: chatId,
+            count: 8,
+            pageMsgId: '',
+            afterMessageId: parsedId > 1 ? parsedId - 1 : 0,
+            encryptionKey: chat.encryptionKey ?? '',
+            initializationVector: chat.initializationVector ?? '',
+            chatType: chat.type,
+            isFiltered: chat.isFiltered,
+          );
+          final canonical = canonicalPage.messages.where((message) => message.id == serverMessageId);
+          if (canonical.isNotEmpty && canonical.first.content is DocumentContent) {
+            final hydrated = (canonical.first.content as DocumentContent).copyWith(
+              filePath: filePath,
+              uploadProgress: 1,
+              isUploading: false,
+              uploadFailed: false,
+              clearUploadError: true,
+            );
+            final refreshed = pending.copyWith(
+              id: serverMessageId,
+              content: hydrated,
+              isAppropriate: true,
+            );
+            notifier.replaceMessage(chatId: chatId, message: refreshed);
+          }
+        }
+      } catch (error) {
+        debugPrint('Zenora document metadata hydration deferred: $error');
+      }
+      await _persistCurrentZenoraChats();
+      return true;
+    } catch (error, stackTrace) {
+      final failure = cancelToken.isCancelled
+          ? 'Upload cancelled. Retry to send this file.'
+          : error.toString();
+      notifier.updateDocumentUploadState(
+        chatId: chatId,
+        localMessageId: localMessageId,
+        progress: 0,
+        isUploading: false,
+        uploadFailed: true,
+        uploadError: failure,
+      );
+      debugPrint('Zenora document send failed: $error');
+      debugPrint(stackTrace.toString());
+      await _persistCurrentZenoraChats();
+      return false;
+    } finally {
+      _documentSendInProgress.remove(operationKey);
+      _documentUploadCancelTokens.remove(operationKey);
+      _documentUploadLastProgress.remove(operationKey);
+    }
+  }
+
+  /// Cancels an active media transfer without removing its optimistic message.
+  void cancelMediaUpload({
+    required String chatId,
+    required String localMessageId,
+  }) {
+    final key = '$chatId:$localMessageId';
+    for (final token in <CancelToken?>[
+      _photoUploadCancelTokens[key],
+      _videoUploadCancelTokens[key],
+      _documentUploadCancelTokens[key],
+      _albumUploadCancelTokens[key],
+      _videoNoteUploadCancelTokens[key],
+      _voiceUploadCancelTokens[key],
+    ]) {
+      if (token != null && !token.isCancelled) {
+        token.cancel('Media upload cancelled by user.');
+      }
+    }
+  }
+
+  /// Retries one pending photo, video, document or video note with its original
+  /// local operation ID. Albums are intentionally excluded: their PHP batch
+  /// contract does not provide an idempotency key for ambiguous finalization.
+  Future<bool> retryMediaUpload({
+    required String chatId,
+    required String localMessageId,
+  }) async {
+    final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+    if (chat == null) return false;
+    MessageModel? pending;
+    for (final message in chat.messages) {
+      if (message.localId == localMessageId && message.id == null) {
+        pending = message;
+        break;
+      }
+    }
+    if (pending == null) return false;
+
+    final content = pending.content;
+    if (content is ImageContent) {
+      if ((content.mediaItems?.length ?? 0) > 1) return false;
+      final path = (content.filePath ?? '').trim();
+      if (path.isEmpty) return false;
+      return sendPhotoMessage(
+        chatId: chatId,
+        filePath: path,
+        fileName: content.fileName,
+        caption: content.caption ?? '',
+        replyToMessageId: pending.parentMessage,
+        localMessageId: localMessageId,
+      );
+    }
+    if (content is VideoContent) {
+      final path = (content.filePath ?? '').trim();
+      if (path.isEmpty) return false;
+      if (content.isVideoNote) {
+        return sendVideoNote(
+          chatId: chatId,
+          filePath: path,
+          fileName: content.fileName,
+          caption: content.caption ?? '',
+          durationSeconds: content.duration ?? 0,
+          replyToMessageId: pending.parentMessage,
+          localMessageId: localMessageId,
+        );
+      }
+      return sendVideoMessage(
+        chatId: chatId,
+        filePath: path,
+        fileName: content.fileName,
+        caption: content.caption ?? '',
+        durationSeconds: content.duration ?? 0,
+        replyToMessageId: pending.parentMessage,
+        localMessageId: localMessageId,
+      );
+    }
+    if (content is DocumentContent) {
+      final path = (content.filePath ?? '').trim();
+      if (path.isEmpty) return false;
+      return sendDocumentMessage(
+        chatId: chatId,
+        filePath: path,
+        fileName: content.fileName,
+        replyToMessageId: pending.parentMessage,
+        localMessageId: localMessageId,
+      );
+    }
+    return false;
+  }
+
+  /// Sends a selected group of photos/videos as one ordered web-compatible album.
+  /// Because the batch API has no client idempotency key, a failed/ambiguous
+  /// finalization is retained locally and is never replayed automatically.
   Future<bool> sendPhotoAlbum({
     required String chatId,
     required List<String> filePaths,
@@ -3248,21 +3576,22 @@ class ChattingController {
     if (chat == null || currentUserId == null) return false;
 
     final localItems = <Map<String, dynamic>>[];
-    for (final path in filePaths) {
+    for (var index = 0; index < filePaths.length; index++) {
+      final path = filePaths[index];
       final file = File(path);
       if (!await file.exists()) return false;
       final mime = (lookupMimeType(path) ?? 'application/octet-stream').toLowerCase();
       if (!(mime.startsWith('image/') || mime.startsWith('video/')) || mime == 'image/gif') {
         return false;
       }
-      final itemIndex = filePaths.indexOf(path);
+      final size = await file.length();
       localItems.add(<String, dynamic>{
         'uploadId': 0,
         'fileName': path.split('/').last,
         'mime': mime,
         'mediaKind': mime.startsWith('video/') ? 'video' : 'photo',
-        'duration': itemIndex < durationsSeconds.length ? durationsSeconds[itemIndex] : 0,
-        'sizeBytes': await file.length(),
+        'duration': index < durationsSeconds.length ? durationsSeconds[index] : 0,
+        'sizeBytes': size,
         'width': 0,
         'height': 0,
         'fileUrl': '',
@@ -3272,7 +3601,7 @@ class ChattingController {
       });
     }
     final content = ImageContent(
-      fileName: '${filePaths.length} photos',
+      fileName: '${filePaths.length} media items',
       caption: caption,
       mediaItems: localItems,
     );
@@ -3285,85 +3614,143 @@ class ChattingController {
       isForward: false,
     );
     final albumOperationKey = '$normalizedChatId:${identifier.msgLocalId}';
+    final cancelToken = CancelToken();
+    final notifier = _ref.read(chatsViewModelProvider.notifier);
     _albumSendInProgress.add(albumOperationKey);
-    await _persistCurrentZenoraChats();
+    _albumUploadCancelTokens[albumOperationKey] = cancelToken;
+    _albumUploadLastProgress.remove(albumOperationKey);
 
-    final result = await _remoteRepository.sendPhotoAlbum(
-      chatId: normalizedChatId,
-      filePaths: filePaths,
-      caption: caption,
-      replyToMessageId: replyToMessageId,
-      durationsSeconds: durationsSeconds,
-    );
-    final response = result.message;
-    final serverMessageId = (response?['id'] ?? response?['message_id'] ?? '').toString();
-    if (result.appError != null || response == null ||
-        serverMessageId.isEmpty || serverMessageId == '0') {
-      _ref.read(chatsViewModelProvider.notifier).removeLocalMessage(
-        normalizedChatId,
-        identifier.msgLocalId,
-      );
+    try {
       await _persistCurrentZenoraChats();
-      _albumSendInProgress.remove(albumOperationKey);
-      debugPrint('Zenora album was not finalized: ${result.appError ?? 'missing message id'}');
-      return false;
-    }
-
-    final serverItemsRaw = response['media_items'];
-    final serverItems = serverItemsRaw is List ? serverItemsRaw : const <dynamic>[];
-    final hydratedItems = <Map<String, dynamic>>[];
-    for (var index = 0; index < localItems.length; index++) {
-      final serverItem = index < serverItems.length && serverItems[index] is Map
-          ? Map<String, dynamic>.from(serverItems[index] as Map)
-          : <String, dynamic>{};
-      final serverMime = (serverItem['mime'] ?? localItems[index]['mime']).toString();
-      final itemKind = (serverItem['media_kind'] ??
-          (serverMime.startsWith('video/') ? 'video' : 'photo')).toString();
-      hydratedItems.add(<String, dynamic>{
-        'uploadId': int.tryParse((serverItem['upload_id'] ?? '').toString()) ?? 0,
-        'fileName': (serverItem['original_name'] ?? localItems[index]['fileName']).toString(),
-        'mime': serverMime,
-        'mediaKind': itemKind,
-        'duration': int.tryParse((serverItem['media_duration'] ?? localItems[index]['duration'] ?? 0).toString()) ?? 0,
-        'storedName': (serverItem['stored_name'] ?? '').toString(),
-        'sizeBytes': int.tryParse((serverItem['size_bytes'] ?? localItems[index]['sizeBytes']).toString()) ?? 0,
-        'width': int.tryParse((serverItem['image_width'] ?? serverItem['media_width'] ?? '0').toString()) ?? 0,
-        'height': int.tryParse((serverItem['image_height'] ?? serverItem['media_height'] ?? '0').toString()) ?? 0,
-        'fileUrl': (serverItem['file_url'] ?? '').toString(),
-        'thumbnailUrl': (serverItem['thumbnail_url'] ?? serverItem['message_thumbnail_url'] ?? '').toString(),
-        'downloadUrl': ZenoraApiClient.instance.mediaDownloadUrl(serverItem['stored_name']),
-        'filePath': localItems[index]['filePath'],
-      });
-    }
-
-    final latestChat = _ref.read(chatsViewModelProvider.notifier).getChatById(normalizedChatId);
-    final latestMessage = latestChat?.messages.firstWhere(
-      (candidate) => candidate.localId == identifier.msgLocalId,
-      orElse: () => MessageModel(
-        senderId: currentUserId,
-        messageType: MessageType.normal,
-        messageContentType: MessageContentType.image,
-        content: content,
-        timestamp: DateTime.now(),
-        userStates: {},
-        localId: identifier.msgLocalId,
-        parentMessage: replyToMessageId,
-      ),
-    );
-    if (latestMessage != null) {
-      final updated = latestMessage.copyWith(
-        id: serverMessageId,
-        content: content.copyWith(mediaItems: hydratedItems),
-        isAppropriate: true,
-      );
-      _ref.read(chatsViewModelProvider.notifier).replaceMessage(
+      notifier.updatePhotoUploadState(
         chatId: normalizedChatId,
-        message: updated,
+        localMessageId: identifier.msgLocalId,
+        progress: 0,
+        isUploading: true,
+        uploadFailed: false,
+        clearUploadError: true,
       );
+      final result = await _remoteRepository.sendPhotoAlbum(
+        chatId: normalizedChatId,
+        filePaths: filePaths,
+        caption: caption,
+        replyToMessageId: replyToMessageId,
+        durationsSeconds: durationsSeconds,
+        cancelToken: cancelToken,
+        onUploadProgress: (sentBytes, totalBytesReported) {
+          if (cancelToken.isCancelled || totalBytesReported <= 0) return;
+          final percent = ((sentBytes / totalBytesReported) * 100).floor().clamp(0, 100);
+          if (_albumUploadLastProgress[albumOperationKey] == percent) return;
+          _albumUploadLastProgress[albumOperationKey] = percent;
+          notifier.updatePhotoUploadState(
+            chatId: normalizedChatId,
+            localMessageId: identifier.msgLocalId,
+            progress: percent / 100,
+            isUploading: true,
+            uploadFailed: false,
+            clearUploadError: true,
+          );
+        },
+      );
+      final response = result.message;
+      final serverMessageId = (response?['id'] ?? response?['message_id'] ?? '').toString();
+      if (result.appError != null ||
+          response == null ||
+          serverMessageId.isEmpty ||
+          serverMessageId == '0') {
+        final failure = cancelToken.isCancelled
+            ? 'Album upload cancelled. Select the media again to resend.'
+            : (result.appError?.error ?? 'Album finalization was not confirmed. The pending item was kept; do not retry automatically.');
+        notifier.updatePhotoUploadState(
+          chatId: normalizedChatId,
+          localMessageId: identifier.msgLocalId,
+          progress: 0,
+          isUploading: false,
+          uploadFailed: true,
+          uploadError: failure,
+        );
+        await _persistCurrentZenoraChats();
+        return false;
+      }
+
+      final serverItemsRaw = response['media_items'];
+      final serverItems = serverItemsRaw is List ? serverItemsRaw : const <dynamic>[];
+      final hydratedItems = <Map<String, dynamic>>[];
+      for (var index = 0; index < localItems.length; index++) {
+        final serverItem = index < serverItems.length && serverItems[index] is Map
+            ? Map<String, dynamic>.from(serverItems[index] as Map)
+            : <String, dynamic>{};
+        final serverMime = (serverItem['mime'] ?? localItems[index]['mime']).toString();
+        final itemKind = (serverItem['media_kind'] ??
+            (serverMime.startsWith('video/') ? 'video' : 'photo')).toString();
+        hydratedItems.add(<String, dynamic>{
+          'uploadId': int.tryParse((serverItem['upload_id'] ?? '').toString()) ?? 0,
+          'fileName': (serverItem['original_name'] ?? localItems[index]['fileName']).toString(),
+          'mime': serverMime,
+          'mediaKind': itemKind,
+          'duration': int.tryParse((serverItem['media_duration'] ?? localItems[index]['duration'] ?? 0).toString()) ?? 0,
+          'storedName': (serverItem['stored_name'] ?? '').toString(),
+          'sizeBytes': int.tryParse((serverItem['size_bytes'] ?? localItems[index]['sizeBytes']).toString()) ?? 0,
+          'width': int.tryParse((serverItem['image_width'] ?? serverItem['media_width'] ?? '0').toString()) ?? 0,
+          'height': int.tryParse((serverItem['image_height'] ?? serverItem['media_height'] ?? '0').toString()) ?? 0,
+          'fileUrl': (serverItem['file_url'] ?? '').toString(),
+          'thumbnailUrl': (serverItem['thumbnail_url'] ?? serverItem['message_thumbnail_url'] ?? '').toString(),
+          'downloadUrl': ZenoraApiClient.instance.mediaDownloadUrl(serverItem['stored_name']),
+          'filePath': localItems[index]['filePath'],
+        });
+      }
+
+      final latestChat = notifier.getChatById(normalizedChatId);
+      final latestMessage = latestChat?.messages.firstWhere(
+        (candidate) => candidate.localId == identifier.msgLocalId,
+        orElse: () => MessageModel(
+          senderId: currentUserId,
+          messageType: MessageType.normal,
+          messageContentType: MessageContentType.image,
+          content: content,
+          timestamp: DateTime.now(),
+          userStates: {},
+          localId: identifier.msgLocalId,
+          parentMessage: replyToMessageId,
+        ),
+      );
+      if (latestMessage != null) {
+        final updated = latestMessage.copyWith(
+          id: serverMessageId,
+          content: content.copyWith(
+            mediaItems: hydratedItems,
+            uploadProgress: 1,
+            isUploading: false,
+            uploadFailed: false,
+            clearUploadError: true,
+          ),
+          isAppropriate: true,
+        );
+        notifier.replaceMessage(chatId: normalizedChatId, message: updated);
+      }
+      await _persistCurrentZenoraChats();
+      return true;
+    } catch (error, stackTrace) {
+      final failure = cancelToken.isCancelled
+          ? 'Album upload cancelled. Select the media again to resend.'
+          : error.toString();
+      notifier.updatePhotoUploadState(
+        chatId: normalizedChatId,
+        localMessageId: identifier.msgLocalId,
+        progress: 0,
+        isUploading: false,
+        uploadFailed: true,
+        uploadError: failure,
+      );
+      debugPrint('Zenora album upload failed: $error');
+      debugPrint(stackTrace.toString());
+      await _persistCurrentZenoraChats();
+      return false;
+    } finally {
+      _albumSendInProgress.remove(albumOperationKey);
+      _albumUploadCancelTokens.remove(albumOperationKey);
+      _albumUploadLastProgress.remove(albumOperationKey);
     }
-    await _persistCurrentZenoraChats();
-    _albumSendInProgress.remove(albumOperationKey);
-    return true;
   }
 
   /// Persists an album attachment's downloaded local path independently of
