@@ -926,7 +926,7 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
 
 /// Telegram-style filmstrip with independent start/end handles. It does not
 /// instantiate a player or export a file; it only changes the local edit draft.
-class AttachmentVideoFilmstrip extends StatelessWidget {
+class AttachmentVideoFilmstrip extends StatefulWidget {
   const AttachmentVideoFilmstrip({
     super.key,
     required this.framePaths,
@@ -948,19 +948,34 @@ class AttachmentVideoFilmstrip extends StatelessWidget {
   final VoidCallback onDragEnd;
 
   @override
+  State<AttachmentVideoFilmstrip> createState() =>
+      _AttachmentVideoFilmstripState();
+}
+
+enum _FilmstripHandle { start, end }
+
+class _AttachmentVideoFilmstripState
+    extends State<AttachmentVideoFilmstrip> {
+  _FilmstripHandle? _activeHandle;
+
+  @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final duration = math.max(1, durationMilliseconds).toDouble();
-        final startX =
-            (startMilliseconds / duration * width).clamp(0.0, width).toDouble();
-        final endX =
-            (endMilliseconds / duration * width).clamp(0.0, width).toDouble();
-        final playheadX =
-            (playheadMilliseconds / duration * width).clamp(0.0, width).toDouble();
-        final handleWidth = 28.0;
-        final minimumGap = math.min(1000, durationMilliseconds);
+        final duration =
+            math.max(1, widget.durationMilliseconds).toDouble();
+        final startX = (widget.startMilliseconds / duration * width)
+            .clamp(0.0, width)
+            .toDouble();
+        final endX = (widget.endMilliseconds / duration * width)
+            .clamp(0.0, width)
+            .toDouble();
+        final playheadX = (widget.playheadMilliseconds / duration * width)
+            .clamp(0.0, width)
+            .toDouble();
+        const handleWidth = 28.0;
+        final minimumGap = math.min(1000, widget.durationMilliseconds);
 
         return SizedBox(
           height: 68,
@@ -970,38 +985,48 @@ class AttachmentVideoFilmstrip extends StatelessWidget {
               final touchX = details.localPosition.dx;
               final leftDistance = (touchX - startX).abs();
               final rightDistance = (touchX - endX).abs();
-              _AttachmentFilmstripDragState.current = leftDistance <= rightDistance
-                  ? _FilmstripHandle.start
-                  : _FilmstripHandle.end;
+              setState(() {
+                _activeHandle = leftDistance <= rightDistance
+                    ? _FilmstripHandle.start
+                    : _FilmstripHandle.end;
+              });
             },
             onHorizontalDragUpdate: (details) {
-              final handle = _AttachmentFilmstripDragState.current;
+              final handle = _activeHandle;
               final ratio = details.localPosition.dx / math.max(1.0, width);
               final nextMilliseconds =
                   (ratio.clamp(0.0, 1.0) * duration).round();
               if (handle == _FilmstripHandle.start) {
                 final nextStart = nextMilliseconds
-                    .clamp(0, math.max(0, endMilliseconds - minimumGap))
+                    .clamp(
+                      0,
+                      math.max(
+                        0,
+                        widget.endMilliseconds - minimumGap,
+                      ),
+                    )
                     .toInt();
-                onRangeChanged(nextStart, endMilliseconds);
+                widget.onRangeChanged(nextStart, widget.endMilliseconds);
               } else if (handle == _FilmstripHandle.end) {
                 final nextEnd = nextMilliseconds
                     .clamp(
-                      math.min(durationMilliseconds,
-                          startMilliseconds + minimumGap),
-                      durationMilliseconds,
+                      math.min(
+                        widget.durationMilliseconds,
+                        widget.startMilliseconds + minimumGap,
+                      ),
+                      widget.durationMilliseconds,
                     )
                     .toInt();
-                onRangeChanged(startMilliseconds, nextEnd);
+                widget.onRangeChanged(widget.startMilliseconds, nextEnd);
               }
             },
             onHorizontalDragEnd: (_) {
-              _AttachmentFilmstripDragState.current = null;
-              onDragEnd();
+              setState(() => _activeHandle = null);
+              widget.onDragEnd();
             },
             onHorizontalDragCancel: () {
-              _AttachmentFilmstripDragState.current = null;
-              onDragEnd();
+              setState(() => _activeHandle = null);
+              widget.onDragEnd();
             },
             child: ClipRRect(
               borderRadius: BorderRadius.circular(7),
@@ -1010,7 +1035,7 @@ class AttachmentVideoFilmstrip extends StatelessWidget {
                   Positioned.fill(
                     child: Row(
                       children: [
-                        for (final framePath in framePaths)
+                        for (final framePath in widget.framePaths)
                           Expanded(
                             child: Image.file(
                               File(framePath),
@@ -1048,7 +1073,7 @@ class AttachmentVideoFilmstrip extends StatelessWidget {
                   Positioned(
                     left: startX,
                     top: 0,
-                    width: math.max(0.0, endX - startX),
+                    width: math.max(0.0, endX - startX).toDouble(),
                     height: 68,
                     child: IgnorePointer(
                       child: DecoratedBox(
@@ -1061,10 +1086,12 @@ class AttachmentVideoFilmstrip extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (playheadMilliseconds >= startMilliseconds &&
-                      playheadMilliseconds <= endMilliseconds)
+                  if (widget.playheadMilliseconds >= widget.startMilliseconds &&
+                      widget.playheadMilliseconds <= widget.endMilliseconds)
                     Positioned(
-                      left: (playheadX - 1).clamp(0.0, width - 2).toDouble(),
+                      left: (playheadX - 1)
+                          .clamp(0.0, width - 2)
+                          .toDouble(),
                       top: 2,
                       bottom: 2,
                       child: IgnorePointer(
@@ -1093,7 +1120,8 @@ class AttachmentVideoFilmstrip extends StatelessWidget {
                   ),
                   Positioned(
                     left: (endX - handleWidth / 2)
-                        .clamp(0.0, width - handleWidth),
+                        .clamp(0.0, width - handleWidth)
+                        .toDouble(),
                     top: 0,
                     bottom: 0,
                     width: handleWidth,
@@ -1129,10 +1157,4 @@ class AttachmentVideoFilmstrip extends StatelessWidget {
       ),
     );
   }
-}
-
-enum _FilmstripHandle { start, end }
-
-class _AttachmentFilmstripDragState {
-  static _FilmstripHandle? current;
 }
