@@ -168,19 +168,21 @@ typedef ZenoraUploadResultCheck<T> = bool Function(T result);
 typedef ZenoraUploadResultError<T> = String? Function(T result);
 
 class ZenoraMediaUploadManager {
-  ZenoraMediaUploadManager._()
-      : _boxProvider = () => Hive.box<Map>('zenora-upload-transfers'),
-        maxConcurrentUploads = 2;
+  ZenoraMediaUploadManager._(
+    this._box, {
+    this.maxConcurrentUploads = 2,
+  });
 
   ZenoraMediaUploadManager.withBox(
-    Box<Map> box, {
+    this._box, {
     int maxConcurrentUploads = 2,
-  })  : _boxProvider = () => box,
-        maxConcurrentUploads = maxConcurrentUploads.clamp(1, 4).toInt();
+  }) : maxConcurrentUploads = maxConcurrentUploads.clamp(1, 4).toInt();
 
-  static final ZenoraMediaUploadManager instance = ZenoraMediaUploadManager._();
+  // Lazy initialization ensures main() opens the Hive box before first access.
+  static final ZenoraMediaUploadManager instance =
+      ZenoraMediaUploadManager._(Hive.box<Map>('zenora-upload-transfers'));
 
-  final Box<Map> Function() _boxProvider;
+  final Box<Map> _box;
   final int maxConcurrentUploads;
   final Queue<_ZenoraQueuedTransfer> _queue = Queue<_ZenoraQueuedTransfer>();
   final Map<String, ZenoraUploadTransferRecord> _records =
@@ -210,9 +212,8 @@ class ZenoraMediaUploadManager {
     if (_initialized) return;
     if (_disposed) throw StateError('Zenora upload manager has been disposed.');
 
-    final box = _boxProvider();
-    for (final key in box.keys) {
-      final raw = box.get(key);
+    for (final key in _box.keys) {
+      final raw = _box.get(key);
       if (raw is! Map) continue;
       try {
         var record = ZenoraUploadTransferRecord.fromMap(raw);
@@ -559,15 +560,13 @@ class ZenoraMediaUploadManager {
     _persistTail = _persistTail
         .catchError((_) {})
         .then((_) async {
-          await _boxProvider().put(record.operationId, record.toMap());
+          await _box.put(record.operationId, record.toMap());
         });
   }
 
   void _emit(ZenoraUploadTransferRecord record) {
     if (!_disposed && !_events.isClosed) _events.add(record);
   }
-
-  Box<Map> get _box => _boxProvider();
 
   void _pump() {
     while (!_disposed &&
