@@ -40,6 +40,7 @@ on:
       - feat/zenora-global-video-note-pip-media-miniplayer-20261220
       - fix/zenora-video-note-miniplayer-trim-20261220
       - fix/zenora-video-note-recording-gestures-20261220
+      - fix/zenora-media-transfer-pipeline-20261220
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -931,6 +932,23 @@ jobs:
           grep -Fq 'ZenoraMediaMiniPlayer' lib/features/chat/view/screens/chat_screen.dart
           echo "Video Note capture/draft/trim, global PiP, shared chat media queue and mini-player verified."
 
+      - name: Verify Zenora photo, video and document transfer pipeline
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq "'client_message_id': clientMessageId.trim()" lib/core/services/zenora_api_client.dart
+          grep -Fq 'required String clientMessageId' lib/core/services/zenora_api_client.dart
+          grep -Fq 'CancelToken? cancelToken' lib/features/chat/repository/chat_remote_repository.dart
+          grep -Fq 'Future<bool> sendDocumentMessage' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'void cancelMediaUpload' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'Future<bool> retryMediaUpload' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'updatePhotoUploadState' lib/features/chat/view_model/chats_view_model.dart
+          grep -Fq 'updateDocumentUploadState' lib/features/chat/view_model/chats_view_model.dart
+          grep -Fq 'album_upload_batch_cancel.php' lib/core/services/zenora_api_client.dart
+          grep -Fq 'Album finalization was not confirmed' lib/features/chat/view_model/chatting_controller.dart
+          flutter test test/features/chat/models/media_content_upload_state_test.dart
+          echo "Zenora photo/video/document chunk transfer, idempotency, cancellation and pending recovery verified."
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
@@ -1037,6 +1055,8 @@ jobs:
           - Voice and Video Note trim controls use one gesture owner per timeline, expanded 48dp touch zones, nearest-handle selection, preserved finger offset, local drag state and a single preview reset after the drag.
           - Voice messages and Video Notes in each conversation share one chronological playback queue. Completion advances to the next eligible media item, including across voice/video types, while music retains its existing dedicated track queue.
           - The client remains compatible with existing deployed API revisions; the companion API branch adds voice-permission validation at chunk initialization and idempotent voice-send acknowledgements.
+          - Photos, ordinary videos and documents use the existing Zenora chunk-upload API with stable client_message_id values, transfer progress state, cancellation and retry using the original local operation ID.
+          - Document sends no longer use the legacy Telware media endpoint; file metadata is hydrated from Zenora message history. Mixed photo/video album transfers expose aggregate progress and cancellation; interrupted or ambiguous album finalization is retained locally and is not replayed automatically.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
           NOTES
