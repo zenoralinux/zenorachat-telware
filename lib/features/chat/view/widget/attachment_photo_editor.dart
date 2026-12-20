@@ -1,411 +1,19 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 
-@immutable
-class AttachmentPhotoPoint {
-  const AttachmentPhotoPoint(this.x, this.y);
+import 'attachment_photo_edit_models.dart';
+import 'attachment_photo_editor_canvas.dart';
+import 'attachment_photo_editor_controller.dart';
+import 'attachment_photo_editor_engine.dart';
 
-  final double x;
-  final double y;
-}
-
-@immutable
-class AttachmentPhotoStroke {
-  const AttachmentPhotoStroke({
-    required this.points,
-    required this.colorValue,
-    required this.width,
-  });
-
-  final List<AttachmentPhotoPoint> points;
-  final int colorValue;
-  final double width;
-
-  AttachmentPhotoStroke copyWith({List<AttachmentPhotoPoint>? points}) {
-    return AttachmentPhotoStroke(
-      points: points ?? this.points,
-      colorValue: colorValue,
-      width: width,
-    );
-  }
-}
-
-@immutable
-class AttachmentPhotoTextOverlay {
-  const AttachmentPhotoTextOverlay({
-    required this.text,
-    required this.x,
-    required this.y,
-    required this.colorValue,
-    required this.fontSize,
-  });
-
-  final String text;
-  final double x;
-  final double y;
-  final int colorValue;
-  final double fontSize;
-}
-
-@immutable
-class AttachmentPhotoStickerOverlay {
-  const AttachmentPhotoStickerOverlay({
-    required this.emoji,
-    required this.x,
-    required this.y,
-    required this.size,
-  });
-
-  final String emoji;
-  final double x;
-  final double y;
-  final double size;
-}
-
-@immutable
-class AttachmentPhotoEditDraft {
-  const AttachmentPhotoEditDraft({
-    this.cropLeft = 0,
-    this.cropTop = 0,
-    this.cropRight = 1,
-    this.cropBottom = 1,
-    this.rotationQuarterTurns = 0,
-    this.mirrored = false,
-    this.brightness = 0,
-    this.contrast = 0,
-    this.saturation = 0,
-    this.strokes = const <AttachmentPhotoStroke>[],
-    this.textOverlays = const <AttachmentPhotoTextOverlay>[],
-    this.stickerOverlays = const <AttachmentPhotoStickerOverlay>[],
-  });
-
-  final double cropLeft;
-  final double cropTop;
-  final double cropRight;
-  final double cropBottom;
-  final int rotationQuarterTurns;
-  final bool mirrored;
-  final double brightness;
-  final double contrast;
-  final double saturation;
-  final List<AttachmentPhotoStroke> strokes;
-  final List<AttachmentPhotoTextOverlay> textOverlays;
-  final List<AttachmentPhotoStickerOverlay> stickerOverlays;
-
-  bool get isValid =>
-      cropLeft >= 0 &&
-      cropTop >= 0 &&
-      cropRight <= 1 &&
-      cropBottom <= 1 &&
-      cropRight - cropLeft >= .05 &&
-      cropBottom - cropTop >= .05;
-
-  bool get hasEdits =>
-      cropLeft > .001 ||
-      cropTop > .001 ||
-      cropRight < .999 ||
-      cropBottom < .999 ||
-      rotationQuarterTurns % 4 != 0 ||
-      mirrored ||
-      brightness.abs() > .001 ||
-      contrast.abs() > .001 ||
-      saturation.abs() > .001 ||
-      strokes.isNotEmpty ||
-      textOverlays.isNotEmpty ||
-      stickerOverlays.isNotEmpty;
-
-  AttachmentPhotoEditDraft copyWith({
-    double? cropLeft,
-    double? cropTop,
-    double? cropRight,
-    double? cropBottom,
-    int? rotationQuarterTurns,
-    bool? mirrored,
-    double? brightness,
-    double? contrast,
-    double? saturation,
-    List<AttachmentPhotoStroke>? strokes,
-    List<AttachmentPhotoTextOverlay>? textOverlays,
-    List<AttachmentPhotoStickerOverlay>? stickerOverlays,
-  }) {
-    return AttachmentPhotoEditDraft(
-      cropLeft: cropLeft ?? this.cropLeft,
-      cropTop: cropTop ?? this.cropTop,
-      cropRight: cropRight ?? this.cropRight,
-      cropBottom: cropBottom ?? this.cropBottom,
-      rotationQuarterTurns: rotationQuarterTurns ?? this.rotationQuarterTurns,
-      mirrored: mirrored ?? this.mirrored,
-      brightness: brightness ?? this.brightness,
-      contrast: contrast ?? this.contrast,
-      saturation: saturation ?? this.saturation,
-      strokes: strokes ?? this.strokes,
-      textOverlays: textOverlays ?? this.textOverlays,
-      stickerOverlays: stickerOverlays ?? this.stickerOverlays,
-    );
-  }
-
-  static const AttachmentPhotoEditDraft empty = AttachmentPhotoEditDraft();
-}
-
-class AttachmentPhotoEditorService {
-  AttachmentPhotoEditorService._();
-
-  static Future<ui.Image> decodeImage(String path) async {
-    final file = File(path);
-    if (!await file.exists() || await file.length() <= 0) {
-      throw StateError('The selected photo is missing or empty.');
-    }
-    final bytes = await file.readAsBytes();
-    final codec = await ui.instantiateImageCodec(bytes);
-    try {
-      final frame = await codec.getNextFrame();
-      return frame.image;
-    } finally {
-      codec.dispose();
-    }
-  }
-
-  static Size outputSize(ui.Image image, AttachmentPhotoEditDraft draft) {
-    final oddTurn = draft.rotationQuarterTurns.abs().isOdd;
-    final rotatedWidth = (oddTurn ? image.height : image.width).toDouble();
-    final rotatedHeight = (oddTurn ? image.width : image.height).toDouble();
-    return Size(
-      rotatedWidth * (draft.cropRight - draft.cropLeft),
-      rotatedHeight * (draft.cropBottom - draft.cropTop),
-    );
-  }
-
-  static ColorFilter? colorFilter(AttachmentPhotoEditDraft draft) {
-    if (draft.brightness.abs() < .001 &&
-        draft.contrast.abs() < .001 &&
-        draft.saturation.abs() < .001) {
-      return null;
-    }
-
-    final contrast = (1 + draft.contrast).clamp(.25, 2.25).toDouble();
-    final saturation = (1 + draft.saturation).clamp(0, 2).toDouble();
-    final brightness = draft.brightness.clamp(-1, 1).toDouble() * 255;
-    const red = .2126;
-    const green = .7152;
-    const blue = .0722;
-    final inverseSaturation = 1 - saturation;
-
-    final r = inverseSaturation * red;
-    final g = inverseSaturation * green;
-    final b = inverseSaturation * blue;
-    final offset = 128 * (1 - contrast) + brightness;
-
-    return ColorFilter.matrix(<double>[
-      (r + saturation) * contrast, g * contrast, b * contrast, 0, offset,
-      r * contrast, (g + saturation) * contrast, b * contrast, 0, offset,
-      r * contrast, g * contrast, (b + saturation) * contrast, 0, offset,
-      0, 0, 0, 1, 0,
-    ]);
-  }
-
-  static void paintDraft(
-    Canvas canvas,
-    Size size,
-    ui.Image image,
-    AttachmentPhotoEditDraft draft, {
-    bool showCropOverlay = false,
-  }) {
-    final oddTurn = draft.rotationQuarterTurns.abs().isOdd;
-    final rotatedWidth = (oddTurn ? image.height : image.width).toDouble();
-    final rotatedHeight = (oddTurn ? image.width : image.height).toDouble();
-    final cropCenter = Offset(
-      (draft.cropLeft + draft.cropRight) * .5 * rotatedWidth -
-          rotatedWidth * .5,
-      (draft.cropTop + draft.cropBottom) * .5 * rotatedHeight -
-          rotatedHeight * .5,
-    );
-    final scaleX = size.width /
-        (showCropOverlay ? rotatedWidth : rotatedWidth * (draft.cropRight - draft.cropLeft));
-    final scaleY = size.height /
-        (showCropOverlay ? rotatedHeight : rotatedHeight * (draft.cropBottom - draft.cropTop));
-
-    canvas.save();
-    canvas.translate(size.width / 2, size.height / 2);
-    if (!showCropOverlay) {
-      canvas.translate(-cropCenter.dx, -cropCenter.dy);
-    }
-    canvas.rotate((draft.rotationQuarterTurns % 4) * math.pi / 2);
-    if (draft.mirrored) canvas.scale(-1, 1);
-    canvas.scale(scaleX, scaleY);
-    canvas.drawImage(
-      image,
-      Offset(-image.width / 2, -image.height / 2),
-      Paint()
-        ..filterQuality = FilterQuality.high
-        ..colorFilter = colorFilter(draft),
-    );
-    canvas.restore();
-
-    if (showCropOverlay) {
-      final cropRect = Rect.fromLTRB(
-        draft.cropLeft * size.width,
-        draft.cropTop * size.height,
-        draft.cropRight * size.width,
-        draft.cropBottom * size.height,
-      );
-      final shade = Paint()..color = Colors.black.withOpacity(.58);
-      canvas.drawRect(Rect.fromLTRB(0, 0, size.width, cropRect.top), shade);
-      canvas.drawRect(Rect.fromLTRB(0, cropRect.bottom, size.width, size.height), shade);
-      canvas.drawRect(Rect.fromLTRB(0, cropRect.top, cropRect.left, cropRect.bottom), shade);
-      canvas.drawRect(Rect.fromLTRB(cropRect.right, cropRect.top, size.width, cropRect.bottom), shade);
-      final border = Paint()
-        ..color = Colors.white
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2;
-      canvas.drawRect(cropRect, border);
-      final guide = Paint()
-        ..color = Colors.white.withOpacity(.48)
-        ..strokeWidth = 1;
-      for (var index = 1; index < 3; index++) {
-        final x = cropRect.left + cropRect.width * index / 3;
-        final y = cropRect.top + cropRect.height * index / 3;
-        canvas.drawLine(Offset(x, cropRect.top), Offset(x, cropRect.bottom), guide);
-        canvas.drawLine(Offset(cropRect.left, y), Offset(cropRect.right, y), guide);
-      }
-      final handles = Paint()..color = Colors.white;
-      for (final point in <Offset>[
-        cropRect.topLeft,
-        cropRect.topRight,
-        cropRect.bottomLeft,
-        cropRect.bottomRight,
-      ]) {
-        canvas.drawCircle(point, 6, handles);
-      }
-      return;
-    }
-
-    _paintOverlays(canvas, size, draft);
-  }
-
-  static void _paintOverlays(
-    Canvas canvas,
-    Size size,
-    AttachmentPhotoEditDraft draft,
-  ) {
-    for (final stroke in draft.strokes) {
-      if (stroke.points.isEmpty) continue;
-      final path = Path()
-        ..moveTo(
-          stroke.points.first.x * size.width,
-          stroke.points.first.y * size.height,
-        );
-      for (final point in stroke.points.skip(1)) {
-        path.lineTo(point.x * size.width, point.y * size.height);
-      }
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = Color(stroke.colorValue)
-          ..strokeWidth = stroke.width * size.shortestSide
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
-          ..style = PaintingStyle.stroke,
-      );
-      if (stroke.points.length == 1) {
-        canvas.drawCircle(
-          Offset(stroke.points.first.x * size.width, stroke.points.first.y * size.height),
-          stroke.width * size.shortestSide / 2,
-          Paint()..color = Color(stroke.colorValue),
-        );
-      }
-    }
-
-    for (final overlay in draft.textOverlays) {
-      final painter = TextPainter(
-        text: TextSpan(
-          text: overlay.text,
-          style: TextStyle(
-            color: Color(overlay.colorValue),
-            fontSize: overlay.fontSize * size.shortestSide,
-            fontWeight: FontWeight.w700,
-            shadows: const <Shadow>[
-              Shadow(color: Colors.black54, blurRadius: 3, offset: Offset(1, 1)),
-            ],
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-        textAlign: TextAlign.center,
-      )..layout(maxWidth: size.width * .9);
-      painter.paint(
-        canvas,
-        Offset(
-          overlay.x * size.width - painter.width / 2,
-          overlay.y * size.height - painter.height / 2,
-        ),
-      );
-    }
-
-    for (final overlay in draft.stickerOverlays) {
-      final painter = TextPainter(
-        text: TextSpan(
-          text: overlay.emoji,
-          style: TextStyle(fontSize: overlay.size * size.shortestSide),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      painter.paint(
-        canvas,
-        Offset(
-          overlay.x * size.width - painter.width / 2,
-          overlay.y * size.height - painter.height / 2,
-        ),
-      );
-    }
-  }
-
-  static Future<File> export({
-    required String inputPath,
-    required AttachmentPhotoEditDraft draft,
-  }) async {
-    if (!draft.isValid) {
-      throw ArgumentError('The photo crop area is invalid.');
-    }
-    if (!draft.hasEdits) return File(inputPath);
-
-    final image = await decodeImage(inputPath);
-    try {
-      final size = outputSize(image, draft);
-      final width = math.max(1, size.width.ceil()).toInt();
-      final height = math.max(1, size.height.ceil()).toInt();
-      final recorder = ui.PictureRecorder();
-      final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()));
-      paintDraft(canvas, Size(width.toDouble(), height.toDouble()), image, draft);
-      final picture = recorder.endRecording();
-      final rendered = await picture.toImage(width, height);
-      picture.dispose();
-      try {
-        final data = await rendered.toByteData(format: ui.ImageByteFormat.png);
-        if (data == null) throw StateError('Could not encode the edited photo.');
-        final directory = await getTemporaryDirectory();
-        final outputDirectory = Directory('${directory.path}/zenora-photo-editor');
-        await outputDirectory.create(recursive: true);
-        final output = File(
-          '${outputDirectory.path}/photo-${DateTime.now().microsecondsSinceEpoch}.png',
-        );
-        await output.writeAsBytes(data.buffer.asUint8List(), flush: true);
-        if (await output.length() <= 0) {
-          throw StateError('The edited photo export is empty.');
-        }
-        return output;
-      } finally {
-        rendered.dispose();
-      }
-    } finally {
-      image.dispose();
-    }
-  }
-}
+export 'attachment_photo_edit_models.dart';
+export 'attachment_photo_editor_controller.dart';
+export 'attachment_photo_editor_engine.dart';
+export 'attachment_photo_editor_canvas.dart';
 
 class AttachmentPhotoEditor extends StatefulWidget {
   const AttachmentPhotoEditor({
@@ -415,6 +23,10 @@ class AttachmentPhotoEditor extends StatefulWidget {
     required this.onCancel,
     required this.onDone,
     this.selectionAccessory,
+    this.embedded = false,
+    this.onSwipeDismissStart,
+    this.onSwipeDismissUpdate,
+    this.onSwipeDismissEnd,
   });
 
   final String filePath;
@@ -422,53 +34,79 @@ class AttachmentPhotoEditor extends StatefulWidget {
   final VoidCallback onCancel;
   final ValueChanged<AttachmentPhotoEditDraft> onDone;
   final Widget? selectionAccessory;
+  final bool embedded;
+  final GestureDragStartCallback? onSwipeDismissStart;
+  final GestureDragUpdateCallback? onSwipeDismissUpdate;
+  final GestureDragEndCallback? onSwipeDismissEnd;
 
   @override
   State<AttachmentPhotoEditor> createState() => _AttachmentPhotoEditorState();
 }
 
-enum _PhotoTool { crop, adjust, draw, text, stickers }
-enum _CropDragMode { move, topLeft, topRight, bottomLeft, bottomRight }
-
 class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
-  static const List<Color> _colors = <Color>[
+  static const List<Color> _palette = <Color>[
     Colors.white,
-    Color(0xFFFF5252),
-    Color(0xFFFFD740),
-    Color(0xFF69F0AE),
-    Color(0xFF40C4FF),
-    Color(0xFFB388FF),
+    Color(0xFFFF453A),
+    Color(0xFFFF9F0A),
+    Color(0xFFFFD60A),
+    Color(0xFF30D158),
+    Color(0xFF64D2FF),
+    Color(0xFF0A84FF),
+    Color(0xFFBF5AF2),
     Colors.black,
   ];
   static const List<String> _stickers = <String>[
-    '❤️', '🔥', '😂', '😍', '👍', '✨', '🌟', '🎉', '😎', '🥰', '💯', '☀️',
+    '❤️', '🔥', '😂', '😍', '👍', '✨', '🌟', '🎉', '😎', '🥰',
+    '💯', '☀️', '💙', '👏', '🤍', '🚀', '🥳', '👀', '💬', '⭐',
   ];
 
-  AttachmentPhotoEditDraft _draft = AttachmentPhotoEditDraft.empty;
-  AttachmentPhotoEditDraft? _gestureBaseDraft;
+  late final AttachmentPhotoEditorController _controller;
   ui.Image? _image;
   bool _imageFailed = false;
-
-  _PhotoTool _tool = _PhotoTool.crop;
+  AttachmentPhotoEditorTool _tool = AttachmentPhotoEditorTool.crop;
+  AttachmentPhotoBrushType _brush = AttachmentPhotoBrushType.pen;
+  AttachmentPhotoShapeType _shape = AttachmentPhotoShapeType.arrow;
+  AttachmentPhotoBlurType _blurType = AttachmentPhotoBlurType.radial;
   int _drawColor = Colors.white.value;
   double _brushWidth = .012;
-  AttachmentPhotoStroke? _activeStroke;
-  _CropDragMode? _cropDragMode;
-  AttachmentPhotoPoint? _cropDragOrigin;
-  List<AttachmentPhotoPoint>? _strokePoints;
-  int? _activeTextOverlay;
-  int? _activeStickerOverlay;
-  final List<AttachmentPhotoEditDraft> _undo = <AttachmentPhotoEditDraft>[];
-  final List<AttachmentPhotoEditDraft> _redo = <AttachmentPhotoEditDraft>[];
+  double _brushSmoothing = .55;
+  double _shapeWidth = .008;
+  double _blurStrength = 12;
+  double _textSize = .075;
+  AttachmentPhotoTextBackground _textBackground =
+      AttachmentPhotoTextBackground.none;
+  bool _textBold = true;
+  bool _textItalic = false;
+
+  AttachmentPhotoPoint? _gestureOrigin;
+  AttachmentPhotoEditDraft? _gestureBaseDraft;
+  int? _activeTextIndex;
+  int? _activeStickerIndex;
+  int? _activeShapeIndex;
+  int? _activeBlurIndex;
+  _CropHandle? _cropHandle;
 
   @override
   void initState() {
     super.initState();
-    _draft = widget.initialDraft;
+    _controller = AttachmentPhotoEditorController(initialDraft: widget.initialDraft);
     unawaited(_loadImage());
   }
 
+  @override
+  void didUpdateWidget(covariant AttachmentPhotoEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.filePath != widget.filePath) {
+      _controller.reset();
+      unawaited(_loadImage());
+    }
+  }
+
   Future<void> _loadImage() async {
+    final oldImage = _image;
+    _image = null;
+    _imageFailed = false;
+    oldImage?.dispose();
     try {
       final image = await AttachmentPhotoEditorService.decodeImage(widget.filePath);
       if (!mounted) {
@@ -476,8 +114,8 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
         return;
       }
       setState(() => _image = image);
-    } catch (error) {
-      debugPrint('Photo editor image decode failed: $error');
+    } catch (error, stackTrace) {
+      debugPrint('Photo editor could not decode source image: $error\n$stackTrace');
       if (mounted) setState(() => _imageFailed = true);
     }
   }
@@ -485,765 +123,1143 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
   @override
   void dispose() {
     _image?.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
-  Size _rotatedImageSize(ui.Image image) {
-    final odd = _draft.rotationQuarterTurns.abs().isOdd;
-    return Size(
-      (odd ? image.height : image.width).toDouble(),
-      (odd ? image.width : image.height).toDouble(),
-    );
-  }
-
-  void _pushUndo() {
-    _undo.add(_draft);
-    if (_undo.length > 30) _undo.removeAt(0);
-    _redo.clear();
-  }
-
-  void _undoEdit() {
-    if (_undo.isEmpty) return;
-    setState(() {
-      _redo.add(_draft);
-      _draft = _undo.removeLast();
-    });
-  }
-
-  void _redoEdit() {
-    if (_redo.isEmpty) return;
-    setState(() {
-      _undo.add(_draft);
-      _draft = _redo.removeLast();
-    });
-  }
-
-  void _setTool(_PhotoTool tool) {
-    setState(() => _tool = tool);
-  }
-
   void _rotate() {
-    _pushUndo();
-    setState(() => _draft = _draft.copyWith(
-      rotationQuarterTurns: (_draft.rotationQuarterTurns + 1) % 4,
-    ));
+    _controller.update((draft) => draft.copyWith(
+          rotationQuarterTurns: (draft.rotationQuarterTurns + 1) % 4,
+        ));
   }
 
   void _mirror() {
-    _pushUndo();
-    setState(() => _draft = _draft.copyWith(mirrored: !_draft.mirrored));
-  }
-
-  void _resetAll() {
-    _pushUndo();
-    setState(() => _draft = AttachmentPhotoEditDraft.empty);
+    _controller.update((draft) => draft.copyWith(mirrored: !draft.mirrored));
   }
 
   void _setAspectRatio(double? ratio) {
-    final image = _image;
-    if (image == null || ratio == null) return;
-    final size = _rotatedImageSize(image);
-    var width = (_draft.cropRight - _draft.cropLeft) * size.width;
-    var height = (_draft.cropBottom - _draft.cropTop) * size.height;
-    if (width / height > ratio) {
-      width = height * ratio;
-    } else {
-      height = width / ratio;
+    if (ratio == null) {
+      _controller.resetCrop();
+      return;
     }
-    width = width.clamp(1, size.width).toDouble();
-    height = height.clamp(1, size.height).toDouble();
-    final centerX = (_draft.cropLeft + _draft.cropRight) / 2 * size.width;
-    final centerY = (_draft.cropTop + _draft.cropBottom) / 2 * size.height;
-    final left = ((centerX - width / 2) / size.width).clamp(0, 1).toDouble();
-    final top = ((centerY - height / 2) / size.height).clamp(0, 1).toDouble();
-    final right = (left + width / size.width).clamp(0, 1).toDouble();
-    final bottom = (top + height / size.height).clamp(0, 1).toDouble();
-    _pushUndo();
-    setState(() => _draft = _draft.copyWith(
-      cropLeft: left,
-      cropTop: top,
-      cropRight: right,
-      cropBottom: bottom,
-    ));
+    final image = _image;
+    if (image == null) return;
+    final bounds = AttachmentPhotoEditorService.transformedBounds(
+      image,
+      _controller.draft,
+    );
+    final targetNormalizedRatio = ratio * bounds.height / bounds.width;
+    final current = _controller.draft;
+    final centerX = (current.cropLeft + current.cropRight) / 2;
+    final centerY = (current.cropTop + current.cropBottom) / 2;
+    var width = current.cropRight - current.cropLeft;
+    var height = current.cropBottom - current.cropTop;
+    if (width / height > targetNormalizedRatio) {
+      width = height * targetNormalizedRatio;
+    } else {
+      height = width / targetNormalizedRatio;
+    }
+    width = width.clamp(.05, 1).toDouble();
+    height = height.clamp(.05, 1).toDouble();
+    final left = (centerX - width / 2).clamp(0, 1 - width).toDouble();
+    final top = (centerY - height / 2).clamp(0, 1 - height).toDouble();
+    _controller.update((draft) => draft.copyWith(
+          cropLeft: left,
+          cropTop: top,
+          cropRight: left + width,
+          cropBottom: top + height,
+        ));
   }
 
-  AttachmentPhotoPoint _normalisedPoint(Offset offset, Size size) {
-    return AttachmentPhotoPoint(
-      (offset.dx / size.width).clamp(0, 1).toDouble(),
-      (offset.dy / size.height).clamp(0, 1).toDouble(),
+  void _beginAdjustment() => _controller.beginTransaction();
+
+  void _setAdjustment(String field, double value) {
+    final draft = _controller.draft;
+    final next = switch (field) {
+      'Brightness' => draft.copyWith(brightness: value),
+      'Exposure' => draft.copyWith(exposure: value),
+      'Contrast' => draft.copyWith(contrast: value),
+      'Saturation' => draft.copyWith(saturation: value),
+      'Temperature' => draft.copyWith(temperature: value),
+      'Tint' => draft.copyWith(tint: value),
+      'Highlights' => draft.copyWith(highlights: value),
+      'Shadows' => draft.copyWith(shadows: value),
+      'Fade' => draft.copyWith(fade: value),
+      'Vignette' => draft.copyWith(vignette: value),
+      _ => draft,
+    };
+    _controller.setDraftDuringTransaction(next);
+  }
+
+  void _endAdjustment(double value) => _controller.endTransaction();
+
+  Future<void> _pickColor() async {
+    var hue = HSVColor.fromColor(Color(_drawColor)).hue;
+    var saturation = HSVColor.fromColor(Color(_drawColor)).saturation;
+    var brightness = HSVColor.fromColor(Color(_drawColor)).value;
+    final selected = await showDialog<Color>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final color = HSVColor.fromAHSV(1, hue, saturation, brightness).toColor();
+          return AlertDialog(
+            backgroundColor: const Color(0xFF20252D),
+            title: const Text('Choose color', style: TextStyle(color: Colors.white)),
+            content: SizedBox(
+              width: 300,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _colorSlider(
+                    'Hue',
+                    hue,
+                    0,
+                    360,
+                    (value) => setDialogState(() => hue = value),
+                  ),
+                  _colorSlider(
+                    'Saturation',
+                    saturation,
+                    0,
+                    1,
+                    (value) => setDialogState(() => saturation = value),
+                  ),
+                  _colorSlider(
+                    'Brightness',
+                    brightness,
+                    0,
+                    1,
+                    (value) => setDialogState(() => brightness = value),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, color),
+                child: const Text('Use color'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (!mounted || selected == null) return;
+    setState(() => _drawColor = selected.value);
+  }
+
+  Widget _colorSlider(
+    String label,
+    double value,
+    double min,
+    double max,
+    ValueChanged<double> onChanged,
+  ) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 78,
+          child: Text(label, style: const TextStyle(color: Colors.white70)),
+        ),
+        Expanded(
+          child: Slider(
+            value: value.clamp(min, max).toDouble(),
+            min: min,
+            max: max,
+            onChanged: onChanged,
+          ),
+        ),
+      ],
     );
   }
 
-  _CropDragMode _pickCropDragMode(AttachmentPhotoPoint point) {
-    const radius = .09;
-    final corners = <_CropDragMode, AttachmentPhotoPoint>{
-      _CropDragMode.topLeft: AttachmentPhotoPoint(_draft.cropLeft, _draft.cropTop),
-      _CropDragMode.topRight: AttachmentPhotoPoint(_draft.cropRight, _draft.cropTop),
-      _CropDragMode.bottomLeft: AttachmentPhotoPoint(_draft.cropLeft, _draft.cropBottom),
-      _CropDragMode.bottomRight: AttachmentPhotoPoint(_draft.cropRight, _draft.cropBottom),
+  void _onCanvasStart(AttachmentPhotoPoint point) {
+    _gestureOrigin = point;
+    _gestureBaseDraft = _controller.draft;
+    switch (_tool) {
+      case AttachmentPhotoEditorTool.crop:
+        _controller.beginTransaction();
+        _cropHandle = _nearestCropHandle(point, _controller.draft);
+        break;
+      case AttachmentPhotoEditorTool.draw:
+        _controller.beginTransaction();
+        final stroke = AttachmentPhotoStroke(
+          points: <AttachmentPhotoPoint>[point],
+          colorValue: _drawColor,
+          width: _brushWidth,
+          type: _brush,
+          smoothing: _brushSmoothing,
+        );
+        _controller.setDraftDuringTransaction(
+          _controller.draft.copyWith(strokes: <AttachmentPhotoStroke>[
+            ..._controller.draft.strokes,
+            stroke,
+          ]),
+        );
+        break;
+      case AttachmentPhotoEditorTool.shapes:
+        _controller.beginTransaction();
+        final shape = AttachmentPhotoShapeOverlay(
+          type: _shape,
+          start: point,
+          end: point,
+          colorValue: _drawColor,
+          strokeWidth: _shapeWidth,
+        );
+        _activeShapeIndex = _controller.draft.shapeOverlays.length;
+        _controller.setDraftDuringTransaction(
+          _controller.draft.copyWith(shapeOverlays: <AttachmentPhotoShapeOverlay>[
+            ..._controller.draft.shapeOverlays,
+            shape,
+          ]),
+        );
+        break;
+      case AttachmentPhotoEditorTool.blur:
+        _controller.beginTransaction();
+        _activeBlurIndex = _controller.draft.blurMasks.length;
+        _controller.setDraftDuringTransaction(
+          _controller.draft.copyWith(blurMasks: <AttachmentPhotoBlurMask>[
+            ..._controller.draft.blurMasks,
+            AttachmentPhotoBlurMask(
+              type: _blurType,
+              center: point,
+              width: .05,
+              height: .05,
+              strength: _blurStrength,
+              points: <AttachmentPhotoPoint>[point],
+            ),
+          ]),
+        );
+        break;
+      case AttachmentPhotoEditorTool.text:
+        _activeTextIndex = _nearestText(point, _controller.draft);
+        if (_activeTextIndex != null) _controller.beginTransaction();
+        break;
+      case AttachmentPhotoEditorTool.sticker:
+        _activeStickerIndex = _nearestSticker(point, _controller.draft);
+        if (_activeStickerIndex != null) _controller.beginTransaction();
+        break;
+      case AttachmentPhotoEditorTool.adjust:
+        break;
+    }
+  }
+
+  _CropHandle _nearestCropHandle(
+    AttachmentPhotoPoint point,
+    AttachmentPhotoEditDraft draft,
+  ) {
+    const threshold = .06;
+    final candidates = <_CropHandle, AttachmentPhotoPoint>{
+      _CropHandle.topLeft: AttachmentPhotoPoint(draft.cropLeft, draft.cropTop),
+      _CropHandle.topRight: AttachmentPhotoPoint(draft.cropRight, draft.cropTop),
+      _CropHandle.bottomLeft: AttachmentPhotoPoint(draft.cropLeft, draft.cropBottom),
+      _CropHandle.bottomRight: AttachmentPhotoPoint(draft.cropRight, draft.cropBottom),
     };
-    for (final entry in corners.entries) {
+    for (final entry in candidates.entries) {
       final dx = entry.value.x - point.x;
       final dy = entry.value.y - point.y;
-      if (math.sqrt(dx * dx + dy * dy) <= radius) return entry.key;
+      if (math.sqrt(dx * dx + dy * dy) <= threshold) return entry.key;
     }
-    return _CropDragMode.move;
+    return _CropHandle.move;
   }
 
-  void _onCanvasPanStart(Offset offset, Size size) {
-    final point = _normalisedPoint(offset, size);
-    if (_tool == _PhotoTool.crop) {
-      _pushUndo();
-      _gestureBaseDraft = _draft;
-      _cropDragMode = _pickCropDragMode(point);
-      _cropDragOrigin = point;
-    } else if (_tool == _PhotoTool.draw) {
-      _pushUndo();
-      final strokePoint = _normalisedPoint(offset, size);
-      _strokePoints = <AttachmentPhotoPoint>[strokePoint];
-      _activeStroke = AttachmentPhotoStroke(
-        points: _strokePoints!,
-        colorValue: _drawColor,
-        width: _brushWidth,
-      );
-      setState(() => _draft = _draft.copyWith(
-        strokes: <AttachmentPhotoStroke>[..._draft.strokes, _activeStroke!],
-      ));
-    } else if (_tool == _PhotoTool.text && _draft.textOverlays.isNotEmpty) {
-      final index = _nearestTextOverlay(point);
-      if (index != null) {
-        _pushUndo();
-        _activeTextOverlay = index;
-      }
-    } else if (_tool == _PhotoTool.stickers && _draft.stickerOverlays.isNotEmpty) {
-      final index = _nearestStickerOverlay(point);
-      if (index != null) {
-        _pushUndo();
-        _activeStickerOverlay = index;
-      }
+  void _onCanvasUpdate(AttachmentPhotoPoint point) {
+    final origin = _gestureOrigin;
+    final base = _gestureBaseDraft;
+    if (origin == null || base == null) return;
+    final dx = point.x - origin.x;
+    final dy = point.y - origin.y;
+
+    switch (_tool) {
+      case AttachmentPhotoEditorTool.crop:
+        final width = base.cropRight - base.cropLeft;
+        final height = base.cropBottom - base.cropTop;
+        var left = base.cropLeft;
+        var top = base.cropTop;
+        var right = base.cropRight;
+        var bottom = base.cropBottom;
+        switch (_cropHandle ?? _CropHandle.move) {
+          case _CropHandle.move:
+            left = (left + dx).clamp(0, 1 - width).toDouble();
+            top = (top + dy).clamp(0, 1 - height).toDouble();
+            right = left + width;
+            bottom = top + height;
+            break;
+          case _CropHandle.topLeft:
+            left = (left + dx).clamp(0, right - .05).toDouble();
+            top = (top + dy).clamp(0, bottom - .05).toDouble();
+            break;
+          case _CropHandle.topRight:
+            right = (right + dx).clamp(left + .05, 1).toDouble();
+            top = (top + dy).clamp(0, bottom - .05).toDouble();
+            break;
+          case _CropHandle.bottomLeft:
+            left = (left + dx).clamp(0, right - .05).toDouble();
+            bottom = (bottom + dy).clamp(top + .05, 1).toDouble();
+            break;
+          case _CropHandle.bottomRight:
+            right = (right + dx).clamp(left + .05, 1).toDouble();
+            bottom = (bottom + dy).clamp(top + .05, 1).toDouble();
+            break;
+        }
+        _controller.setDraftDuringTransaction(base.copyWith(
+          cropLeft: left,
+          cropTop: top,
+          cropRight: right,
+          cropBottom: bottom,
+        ));
+        break;
+      case AttachmentPhotoEditorTool.draw:
+        final strokes = List<AttachmentPhotoStroke>.of(_controller.draft.strokes);
+        if (strokes.isEmpty) return;
+        final active = strokes.last;
+        strokes[strokes.length - 1] = active.copyWith(
+          points: <AttachmentPhotoPoint>[...active.points, point],
+        );
+        _controller.setDraftDuringTransaction(
+          _controller.draft.copyWith(strokes: strokes),
+        );
+        break;
+      case AttachmentPhotoEditorTool.shapes:
+        final shapeIndex = _activeShapeIndex;
+        if (shapeIndex == null) return;
+        final shapes = List<AttachmentPhotoShapeOverlay>.of(
+          _controller.draft.shapeOverlays,
+        );
+        shapes[shapeIndex] = shapes[shapeIndex].copyWith(end: point);
+        _controller.setDraftDuringTransaction(
+          _controller.draft.copyWith(shapeOverlays: shapes),
+        );
+        break;
+      case AttachmentPhotoEditorTool.blur:
+        final blurIndex = _activeBlurIndex;
+        if (blurIndex == null) return;
+        final masks = List<AttachmentPhotoBlurMask>.of(
+          _controller.draft.blurMasks,
+        );
+        masks[blurIndex] = masks[blurIndex].copyWith(
+          center: AttachmentPhotoPoint(
+            (origin.x + point.x) / 2,
+            (origin.y + point.y) / 2,
+          ),
+          width: math.max(.05, dx.abs()).toDouble(),
+          height: math.max(.05, dy.abs()).toDouble(),
+          points: <AttachmentPhotoPoint>[...masks[index].points, point],
+        );
+        _controller.setDraftDuringTransaction(
+          _controller.draft.copyWith(blurMasks: masks),
+        );
+        break;
+      case AttachmentPhotoEditorTool.text:
+        final textIndex = _activeTextIndex;
+        if (textIndex == null) return;
+        final textOverlays = List<AttachmentPhotoTextOverlay>.of(
+          _controller.draft.textOverlays,
+        );
+        textOverlays[textIndex] = textOverlays[textIndex].copyWith(x: point.x, y: point.y);
+        _controller.setDraftDuringTransaction(
+          _controller.draft.copyWith(textOverlays: textOverlays),
+        );
+        break;
+      case AttachmentPhotoEditorTool.sticker:
+        final stickerIndex = _activeStickerIndex;
+        if (stickerIndex == null) return;
+        final stickerOverlays = List<AttachmentPhotoStickerOverlay>.of(
+          _controller.draft.stickerOverlays,
+        );
+        stickerOverlays[stickerIndex] =
+            stickerOverlays[stickerIndex].copyWith(x: point.x, y: point.y);
+        _controller.setDraftDuringTransaction(
+          _controller.draft.copyWith(stickerOverlays: stickerOverlays),
+        );
+        break;
+      case AttachmentPhotoEditorTool.adjust:
+        break;
     }
   }
 
-  void _onCanvasPanUpdate(Offset offset, Size size) {
-    final point = _normalisedPoint(offset, size);
-    if (_tool == _PhotoTool.crop && _gestureBaseDraft != null && _cropDragMode != null) {
-      final base = _gestureBaseDraft!;
-      final origin = _cropDragOrigin!;
-      final dx = point.x - origin.x;
-      final dy = point.y - origin.y;
-      var left = base.cropLeft;
-      var top = base.cropTop;
-      var right = base.cropRight;
-      var bottom = base.cropBottom;
-      if (_cropDragMode == _CropDragMode.move) {
-        final width = right - left;
-        final height = bottom - top;
-        left = (left + dx).clamp(0, 1 - width).toDouble();
-        right = left + width;
-        top = (top + dy).clamp(0, 1 - height).toDouble();
-        bottom = top + height;
-      } else if (_cropDragMode == _CropDragMode.topLeft) {
-        left = (left + dx).clamp(0, right - .08).toDouble();
-        top = (top + dy).clamp(0, bottom - .08).toDouble();
-      } else if (_cropDragMode == _CropDragMode.topRight) {
-        right = (right + dx).clamp(left + .08, 1).toDouble();
-        top = (top + dy).clamp(0, bottom - .08).toDouble();
-      } else if (_cropDragMode == _CropDragMode.bottomLeft) {
-        left = (left + dx).clamp(0, right - .08).toDouble();
-        bottom = (bottom + dy).clamp(top + .08, 1).toDouble();
-      } else if (_cropDragMode == _CropDragMode.bottomRight) {
-        right = (right + dx).clamp(left + .08, 1).toDouble();
-        bottom = (bottom + dy).clamp(top + .08, 1).toDouble();
-      }
-      setState(() => _draft = _draft.copyWith(
-        cropLeft: left,
-        cropTop: top,
-        cropRight: right,
-        cropBottom: bottom,
-      ));
-    } else if (_tool == _PhotoTool.draw && _activeStroke != null) {
-      _strokePoints!.add(point);
-      final replacement = _activeStroke!.copyWith(
-        points: List<AttachmentPhotoPoint>.unmodifiable(_strokePoints!),
-      );
-      setState(() {
-        _activeStroke = replacement;
-        final strokes = List<AttachmentPhotoStroke>.of(_draft.strokes);
-        strokes[strokes.length - 1] = replacement;
-        _draft = _draft.copyWith(strokes: strokes);
-      });
-    } else if (_tool == _PhotoTool.text && _activeTextOverlay != null) {
-      final index = _activeTextOverlay!;
-      final overlays = List<AttachmentPhotoTextOverlay>.of(_draft.textOverlays);
-      final previous = overlays[index];
-      overlays[index] = AttachmentPhotoTextOverlay(
-        text: previous.text,
-        x: point.x,
-        y: point.y,
-        colorValue: previous.colorValue,
-        fontSize: previous.fontSize,
-      );
-      setState(() => _draft = _draft.copyWith(textOverlays: overlays));
-    } else if (_tool == _PhotoTool.stickers && _activeStickerOverlay != null) {
-      final index = _activeStickerOverlay!;
-      final overlays = List<AttachmentPhotoStickerOverlay>.of(_draft.stickerOverlays);
-      final previous = overlays[index];
-      overlays[index] = AttachmentPhotoStickerOverlay(
-        emoji: previous.emoji,
-        x: point.x,
-        y: point.y,
-        size: previous.size,
-      );
-      setState(() => _draft = _draft.copyWith(stickerOverlays: overlays));
-    }
-  }
-
-  int? _nearestTextOverlay(AttachmentPhotoPoint point) {
-    var bestIndex = -1;
-    var bestDistance = .18;
-    for (var index = 0; index < _draft.textOverlays.length; index++) {
-      final overlay = _draft.textOverlays[index];
-      final dx = overlay.x - point.x;
-      final dy = overlay.y - point.y;
-      final distance = math.sqrt(dx * dx + dy * dy);
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        bestIndex = index;
-      }
-    }
-    return bestIndex < 0 ? null : bestIndex;
-  }
-
-  int? _nearestStickerOverlay(AttachmentPhotoPoint point) {
-    var bestIndex = -1;
-    var bestDistance = .18;
-    for (var index = 0; index < _draft.stickerOverlays.length; index++) {
-      final overlay = _draft.stickerOverlays[index];
-      final dx = overlay.x - point.x;
-      final dy = overlay.y - point.y;
-      final distance = math.sqrt(dx * dx + dy * dy);
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        bestIndex = index;
-      }
-    }
-    return bestIndex < 0 ? null : bestIndex;
-  }
-
-  void _onCanvasPanEnd() {
+  void _onCanvasEnd() {
+    _controller.endTransaction();
+    _gestureOrigin = null;
     _gestureBaseDraft = null;
-    _cropDragMode = null;
-    _cropDragOrigin = null;
-    _strokePoints = null;
-    _activeStroke = null;
-    _activeTextOverlay = null;
-    _activeStickerOverlay = null;
+    _activeShapeIndex = null;
+    _activeBlurIndex = null;
+    _activeTextIndex = null;
+    _activeStickerIndex = null;
+    _cropHandle = null;
+  }
+
+  int? _nearestText(AttachmentPhotoPoint point, AttachmentPhotoEditDraft draft) {
+    var bestIndex = -1;
+    var bestDistance = .12;
+    for (var index = 0; index < draft.textOverlays.length; index++) {
+      final overlay = draft.textOverlays[index];
+      final distance = math.sqrt(
+        math.pow(overlay.x - point.x, 2) + math.pow(overlay.y - point.y, 2),
+      );
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestIndex = index;
+      }
+    }
+    return bestIndex < 0 ? null : bestIndex;
+  }
+
+  int? _nearestSticker(AttachmentPhotoPoint point, AttachmentPhotoEditDraft draft) {
+    var bestIndex = -1;
+    var bestDistance = .15;
+    for (var index = 0; index < draft.stickerOverlays.length; index++) {
+      final overlay = draft.stickerOverlays[index];
+      final distance = math.sqrt(
+        math.pow(overlay.x - point.x, 2) + math.pow(overlay.y - point.y, 2),
+      );
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestIndex = index;
+      }
+    }
+    return bestIndex < 0 ? null : bestIndex;
   }
 
   Future<void> _addText() async {
     final controller = TextEditingController();
     final text = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Add text'),
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF20252D),
+        title: const Text('Add text', style: TextStyle(color: Colors.white)),
         content: TextField(
           controller: controller,
           autofocus: true,
-          maxLines: 3,
-          decoration: const InputDecoration(hintText: 'Type your text'),
+          maxLines: 4,
+          style: const TextStyle(color: Colors.white, fontSize: 18),
+          textDirection: Directionality.of(context),
+          decoration: const InputDecoration(
+            hintText: 'Type your text',
+            hintStyle: TextStyle(color: Colors.white54),
+          ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('Add'),
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Add text'),
           ),
         ],
       ),
     );
     controller.dispose();
     if (!mounted || text == null || text.isEmpty) return;
-    _pushUndo();
-    setState(() => _draft = _draft.copyWith(
-      textOverlays: <AttachmentPhotoTextOverlay>[
-        ..._draft.textOverlays,
-        AttachmentPhotoTextOverlay(
-          text: text,
-          x: .5,
-          y: .5,
-          colorValue: _drawColor,
-          fontSize: .065,
-        ),
-      ],
-    ));
+    _controller.update((draft) => draft.copyWith(
+          textOverlays: <AttachmentPhotoTextOverlay>[
+            ...draft.textOverlays,
+            AttachmentPhotoTextOverlay(
+              text: text,
+              x: .5,
+              y: .5,
+              colorValue: _drawColor,
+              fontSize: _textSize,
+              background: _textBackground,
+              bold: _textBold,
+              italic: _textItalic,
+            ),
+          ],
+        ));
+    setState(() => _tool = AttachmentPhotoEditorTool.text);
   }
 
-  void _addSticker(String emoji) {
-    _pushUndo();
-    setState(() => _draft = _draft.copyWith(
-      stickerOverlays: <AttachmentPhotoStickerOverlay>[
-        ..._draft.stickerOverlays,
-        AttachmentPhotoStickerOverlay(emoji: emoji, x: .5, y: .5, size: .13),
-      ],
-    ));
-    _setTool(_PhotoTool.stickers);
-  }
-
-  Widget _toolButton(_PhotoTool tool, IconData icon, String title) {
-    final selected = _tool == tool;
-    return InkWell(
-      onTap: () => _setTool(tool),
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 22, color: selected ? Palette.accent : Colors.white),
-            const SizedBox(height: 4),
-            Text(
-              title,
-              style: TextStyle(
-                color: selected ? Palette.accent : Colors.white70,
-                fontSize: 10,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+  Future<void> _chooseSticker() async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF20252D),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: GridView.count(
+            shrinkWrap: true,
+            crossAxisCount: 5,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            children: _stickers.map((emoji) => InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => Navigator.pop(context, emoji),
+              child: Center(
+                child: Text(emoji, style: const TextStyle(fontSize: 34)),
               ),
+            )).toList(),
+          ),
+        ),
+      ),
+    );
+    if (!mounted || selected == null) return;
+    _controller.update((draft) => draft.copyWith(
+          stickerOverlays: <AttachmentPhotoStickerOverlay>[
+            ...draft.stickerOverlays,
+            AttachmentPhotoStickerOverlay(
+              emoji: selected,
+              x: .5,
+              y: .5,
+              size: .15,
+            ),
+          ],
+        ));
+    setState(() => _tool = AttachmentPhotoEditorTool.sticker);
+  }
+
+  void _resetTool() {
+    final draft = _controller.draft;
+    switch (_tool) {
+      case AttachmentPhotoEditorTool.crop:
+        _controller.resetCrop();
+        break;
+      case AttachmentPhotoEditorTool.adjust:
+        _controller.update((value) => value.copyWith(
+              brightness: 0,
+              exposure: 0,
+              contrast: 0,
+              saturation: 0,
+              temperature: 0,
+              tint: 0,
+              highlights: 0,
+              shadows: 0,
+              fade: 0,
+              vignette: 0,
+            ));
+        break;
+      case AttachmentPhotoEditorTool.draw:
+        _controller.update((value) => value.copyWith(strokes: const []));
+        break;
+      case AttachmentPhotoEditorTool.text:
+        _controller.update((value) => value.copyWith(textOverlays: const []));
+        break;
+      case AttachmentPhotoEditorTool.sticker:
+        _controller.update((value) => value.copyWith(stickerOverlays: const []));
+        break;
+      case AttachmentPhotoEditorTool.blur:
+        _controller.update((value) => value.copyWith(blurMasks: const []));
+        break;
+      case AttachmentPhotoEditorTool.shapes:
+        _controller.update((value) => value.copyWith(shapeOverlays: const []));
+        break;
+    }
+    if (!draft.hasEdits) return;
+  }
+
+  Widget _buildHeader() {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onVerticalDragStart: widget.onSwipeDismissStart,
+      onVerticalDragUpdate: widget.onSwipeDismissUpdate,
+      onVerticalDragEnd: widget.onSwipeDismissEnd,
+      child: SizedBox(
+        height: 54,
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: 'Discard photo edits',
+              onPressed: widget.onCancel,
+              icon: const Icon(Icons.close_rounded, color: Colors.white),
+            ),
+            const Expanded(
+              child: Text(
+                'Edit photo',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) => IconButton(
+                tooltip: 'Undo',
+                onPressed: _controller.canUndo ? _controller.undo : null,
+                icon: const Icon(Icons.undo_rounded),
+                color: Colors.white,
+                disabledColor: Colors.white24,
+              ),
+            ),
+            AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) => IconButton(
+                tooltip: 'Redo',
+                onPressed: _controller.canRedo ? _controller.redo : null,
+                icon: const Icon(Icons.redo_rounded),
+                color: Colors.white,
+                disabledColor: Colors.white24,
+              ),
+            ),
+            TextButton(
+              onPressed: _controller.draft.isValid
+                  ? () => widget.onDone(_controller.draft)
+                  : null,
+              child: const Text(
+                'Done',
+                style: TextStyle(
+                  color: Palette.accent,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert, color: Colors.white),
+              color: const Color(0xFF252A33),
+              onSelected: (value) {
+                if (value == 'reset') _controller.reset();
+                if (value == 'tool_reset') _resetTool();
+              },
+              itemBuilder: (context) => const [
+                PopupMenuItem(
+                  value: 'tool_reset',
+                  child: Text('Reset current tool'),
+                ),
+                PopupMenuItem(
+                  value: 'reset',
+                  child: Text('Reset all edits'),
+                ),
+              ],
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildToolBar() {
+    const tools = <(AttachmentPhotoEditorTool, IconData, String)>[
+      (AttachmentPhotoEditorTool.crop, Icons.crop, 'Crop'),
+      (AttachmentPhotoEditorTool.adjust, Icons.tune_rounded, 'Adjust'),
+      (AttachmentPhotoEditorTool.draw, Icons.brush_rounded, 'Draw'),
+      (AttachmentPhotoEditorTool.text, Icons.title_rounded, 'Text'),
+      (AttachmentPhotoEditorTool.sticker, Icons.emoji_emotions_outlined, 'Sticker'),
+      (AttachmentPhotoEditorTool.blur, Icons.blur_on_rounded, 'Blur'),
+      (AttachmentPhotoEditorTool.shapes, Icons.category_outlined, 'Shapes'),
+    ];
+    return SizedBox(
+      height: 74,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        scrollDirection: Axis.horizontal,
+        itemCount: tools.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final (tool, icon, label) = tools[index];
+          final selected = _tool == tool;
+          return InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () {
+              setState(() => _tool = tool);
+              if (tool == AttachmentPhotoEditorTool.sticker) {
+                unawaited(_chooseSticker());
+              }
+              if (tool == AttachmentPhotoEditorTool.text &&
+                  _controller.draft.textOverlays.isEmpty) {
+                unawaited(_addText());
+              }
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: 68,
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              decoration: BoxDecoration(
+                color: selected ? const Color(0xFF263B4B) : Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, color: selected ? Palette.accent : Colors.white, size: 23),
+                  const SizedBox(height: 4),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: selected ? Palette.accent : Colors.white70,
+                      fontSize: 11,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
 
   Widget _buildToolPanel() {
-    switch (_tool) {
-      case _PhotoTool.crop:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _actionButton(Icons.rotate_right_rounded, 'Rotate', _rotate),
-                _actionButton(Icons.flip_rounded, 'Mirror', _mirror),
-                _actionButton(Icons.refresh_rounded, 'Reset', _resetAll),
-                _ratioButton('Free', null),
-                _ratioButton('1:1', 1),
-                _ratioButton('4:3', 4 / 3),
-                _ratioButton('16:9', 16 / 9),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Drag the corners to crop',
-              style: TextStyle(color: Colors.white.withOpacity(.62), fontSize: 11),
-            ),
-          ],
-        );
-      case _PhotoTool.adjust:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _adjustSlider('Brightness', _draft.brightness,
-                (value) => _draft.copyWith(brightness: value)),
-            _adjustSlider('Contrast', _draft.contrast,
-                (value) => _draft.copyWith(contrast: value)),
-            _adjustSlider('Saturation', _draft.saturation,
-                (value) => _draft.copyWith(saturation: value)),
-          ],
-        );
-      case _PhotoTool.draw:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: _colors.map((color) {
-                final selected = color.value == _drawColor;
-                return GestureDetector(
-                  onTap: () => setState(() => _drawColor = color.value),
-                  child: Container(
-                    width: 26,
-                    height: 26,
-                    margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: selected ? Palette.accent : Colors.white38,
-                        width: selected ? 3 : 1,
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-            Row(
-              children: [
-                const Text('Brush', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                Expanded(
-                  child: Slider(
-                    value: _brushWidth,
-                    min: .004,
-                    max: .04,
-                    onChanged: (value) => setState(() => _brushWidth = value),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Clear drawing',
-                  onPressed: _draft.strokes.isEmpty
-                      ? null
-                      : () {
-                          _pushUndo();
-                          setState(() => _draft = _draft.copyWith(strokes: const []));
-                        },
-                  icon: const Icon(Icons.delete_outline, color: Colors.white70),
-                ),
-              ],
-            ),
-          ],
-        );
-      case _PhotoTool.text:
-        return SizedBox(
-          height: 54,
-          child: Center(
-            child: FilledButton.icon(
-              onPressed: _addText,
-              icon: const Icon(Icons.add),
-              label: const Text('Add text'),
-            ),
-          ),
-        );
-      case _PhotoTool.stickers:
-        return Wrap(
-          alignment: WrapAlignment.center,
-          children: _stickers.map((emoji) => IconButton(
-            onPressed: () => _addSticker(emoji),
-            icon: Text(emoji, style: const TextStyle(fontSize: 23)),
-          )).toList(),
-        );
-    }
-  }
-
-  Widget _actionButton(IconData icon, String label, VoidCallback onTap) {
-    return TextButton.icon(
-      onPressed: onTap,
-      icon: Icon(icon, size: 17),
-      label: Text(label, style: const TextStyle(fontSize: 11)),
-      style: TextButton.styleFrom(foregroundColor: Colors.white),
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 220),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+          child: switch (_tool) {
+            AttachmentPhotoEditorTool.crop => _buildCropPanel(),
+            AttachmentPhotoEditorTool.adjust => _buildAdjustPanel(),
+            AttachmentPhotoEditorTool.draw => _buildDrawPanel(),
+            AttachmentPhotoEditorTool.text => _buildTextPanel(),
+            AttachmentPhotoEditorTool.sticker => _buildStickerPanel(),
+            AttachmentPhotoEditorTool.blur => _buildBlurPanel(),
+            AttachmentPhotoEditorTool.shapes => _buildShapesPanel(),
+          },
+        ),
+      ),
     );
   }
 
-  Widget _ratioButton(String label, double? ratio) {
-    return TextButton(
+  Widget _buildCropPanel() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            _smallAction(Icons.rotate_right_rounded, 'Rotate', _rotate),
+            _smallAction(Icons.flip_rounded, 'Mirror', _mirror),
+            _smallAction(Icons.refresh_rounded, 'Reset', _controller.resetCrop),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 7,
+          children: <(String, double?)>[
+            ('Free', null),
+            ('1:1', 1),
+            ('4:3', 4 / 3),
+            ('3:4', 3 / 4),
+            ('16:9', 16 / 9),
+            ('9:16', 9 / 16),
+          ].map((entry) => _ratioChip(entry.$1, entry.$2)).toList(),
+        ),
+        const SizedBox(height: 6),
+        _valueSlider(
+          'Straighten',
+          _controller.draft.straighten,
+          -math.pi / 12,
+          math.pi / 12,
+          (value) => _controller.update((draft) => draft.copyWith(straighten: value)),
+          onStart: _beginAdjustment,
+          onEnd: _endAdjustment,
+        ),
+        const Text(
+          'Drag the crop frame. Double-tap the canvas to reset zoom.',
+          style: TextStyle(color: Colors.white54, fontSize: 11),
+        ),
+      ],
+    );
+  }
+
+  Widget _ratioChip(String label, double? ratio) {
+    return OutlinedButton(
       onPressed: () => _setAspectRatio(ratio),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: Colors.white,
+        side: const BorderSide(color: Colors.white24),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
       child: Text(label, style: const TextStyle(fontSize: 11)),
     );
   }
 
-  Widget _adjustSlider(
-    String label,
-    double value,
-    AttachmentPhotoEditDraft Function(double value) update,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 78,
-            child: Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11)),
-          ),
-          Expanded(
-            child: Slider(
-              value: value,
-              min: -1,
-              max: 1,
-              onChangeStart: (_) => _pushUndo(),
-              onChanged: (next) => setState(() => _draft = update(next)),
-            ),
-          ),
-          SizedBox(
-            width: 32,
-            child: Text(
-              (value * 100).round().toString(),
-              textAlign: TextAlign.end,
-              style: const TextStyle(color: Colors.white54, fontSize: 10),
-            ),
-          ),
-        ],
-      ),
+  Widget _buildAdjustPanel() {
+    final draft = _controller.draft;
+    final items = <(String, double)>[
+      ('Brightness', draft.brightness),
+      ('Exposure', draft.exposure),
+      ('Contrast', draft.contrast),
+      ('Saturation', draft.saturation),
+      ('Temperature', draft.temperature),
+      ('Tint', draft.tint),
+      ('Highlights', draft.highlights),
+      ('Shadows', draft.shadows),
+      ('Fade', draft.fade),
+      ('Vignette', draft.vignette),
+    ];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: items.map((item) => _valueSlider(
+        item.$1,
+        item.$2,
+        -1,
+        1,
+        (value) => _setAdjustment(item.$1, value),
+        onStart: _beginAdjustment,
+        onEnd: _endAdjustment,
+      )).toList(),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final image = _image;
-    if (image == null) {
-      return Material(
-        color: const Color(0xFF101216),
-        child: SafeArea(
-          child: Column(
-            children: [
-              _buildHeader(),
-              Expanded(
-                child: Center(
-                  child: _imageFailed
-                      ? const Text(
-                          'Could not open this photo.',
-                          style: TextStyle(color: Colors.white70),
-                        )
-                      : const CircularProgressIndicator(color: Palette.accent),
+  Widget _buildDrawPanel() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 5,
+          children: AttachmentPhotoBrushType.values.map((type) {
+            final label = switch (type) {
+              AttachmentPhotoBrushType.pen => 'Pen',
+              AttachmentPhotoBrushType.marker => 'Marker',
+              AttachmentPhotoBrushType.neon => 'Neon',
+              AttachmentPhotoBrushType.eraser => 'Eraser',
+            };
+            return ChoiceChip(
+              label: Text(label),
+              selected: _brush == type,
+              onSelected: (_) => setState(() => _brush = type),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 6),
+        _buildColorPalette(),
+        _valueSlider(
+          'Brush size',
+          _brushWidth,
+          .003,
+          .06,
+          (value) => setState(() => _brushWidth = value),
+        ),
+        _valueSlider(
+          'Smoothing',
+          _brushSmoothing,
+          0,
+          1,
+          (value) => setState(() => _brushSmoothing = value),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildColorPalette() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        ..._palette.map((color) {
+          final selected = color.value == _drawColor;
+          return GestureDetector(
+            onTap: () => setState(() => _drawColor = color.value),
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
+              width: 25,
+              height: 25,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: selected ? Palette.accent : Colors.white38,
+                  width: selected ? 3 : 1,
                 ),
               ),
+            ),
+          );
+        }),
+        IconButton(
+          tooltip: 'Custom color',
+          onPressed: _pickColor,
+          icon: const Icon(Icons.colorize, color: Colors.white),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTextPanel() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            _smallAction(Icons.add, 'Add text', _addText),
+            _smallAction(Icons.format_bold, 'Bold', () {
+              setState(() => _textBold = !_textBold);
+            }),
+            _smallAction(Icons.format_italic, 'Italic', () {
+              setState(() => _textItalic = !_textItalic);
+            }),
+            _smallAction(Icons.delete_outline, 'Clear', () {
+              _controller.update((draft) => draft.copyWith(textOverlays: const []));
+            }),
+          ],
+        ),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 6,
+          children: AttachmentPhotoTextBackground.values.map((background) {
+            final label = switch (background) {
+              AttachmentPhotoTextBackground.none => 'Plain',
+              AttachmentPhotoTextBackground.solid => 'Solid',
+              AttachmentPhotoTextBackground.rounded => 'Rounded',
+              AttachmentPhotoTextBackground.outline => 'Outline',
+            };
+            return ChoiceChip(
+              label: Text(label),
+              selected: _textBackground == background,
+              onSelected: (_) => setState(() => _textBackground = background),
+            );
+          }).toList(),
+        ),
+        _valueSlider(
+          'Text size',
+          _textSize,
+          .025,
+          .16,
+          (value) => setState(() => _textSize = value),
+        ),
+        const Text(
+          'Drag text on the canvas to reposition it.',
+          style: TextStyle(color: Colors.white54, fontSize: 11),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStickerPanel() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _smallAction(Icons.add_reaction_outlined, 'Add sticker', _chooseSticker),
+        const Text(
+          'Drag a sticker to move it. Sticker packs can be connected here later.',
+          style: TextStyle(color: Colors.white54, fontSize: 11),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 5),
+        _smallAction(Icons.delete_outline, 'Clear stickers', () {
+          _controller.update((draft) => draft.copyWith(stickerOverlays: const []));
+        }),
+      ],
+    );
+  }
+
+  Widget _buildBlurPanel() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 7,
+          children: AttachmentPhotoBlurType.values.map((type) {
+            final label = switch (type) {
+              AttachmentPhotoBlurType.radial => 'Radial',
+              AttachmentPhotoBlurType.linear => 'Linear',
+              AttachmentPhotoBlurType.brush => 'Brush',
+            };
+            return ChoiceChip(
+              label: Text(label),
+              selected: _blurType == type,
+              onSelected: (_) => setState(() => _blurType = type),
+            );
+          }).toList(),
+        ),
+        _valueSlider(
+          'Blur strength',
+          _blurStrength,
+          1,
+          28,
+          (value) => setState(() => _blurStrength = value),
+        ),
+        const Text(
+          'Drag across the photo to place a blur region.',
+          style: TextStyle(color: Colors.white54, fontSize: 11),
+        ),
+        _smallAction(Icons.delete_outline, 'Clear blur', () {
+          _controller.update((draft) => draft.copyWith(blurMasks: const []));
+        }),
+      ],
+    );
+  }
+
+  Widget _buildShapesPanel() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 6,
+          children: AttachmentPhotoShapeType.values.map((type) {
+            final label = switch (type) {
+              AttachmentPhotoShapeType.line => 'Line',
+              AttachmentPhotoShapeType.arrow => 'Arrow',
+              AttachmentPhotoShapeType.rectangle => 'Rectangle',
+              AttachmentPhotoShapeType.ellipse => 'Circle',
+              AttachmentPhotoShapeType.star => 'Star',
+              AttachmentPhotoShapeType.speechBubble => 'Bubble',
+            };
+            return ChoiceChip(
+              label: Text(label),
+              selected: _shape == type,
+              onSelected: (_) => setState(() => _shape = type),
+            );
+          }).toList(),
+        ),
+        _buildColorPalette(),
+        _valueSlider(
+          'Line width',
+          _shapeWidth,
+          .002,
+          .04,
+          (value) => setState(() => _shapeWidth = value),
+        ),
+        const Text(
+          'Drag on the photo to place a shape.',
+          style: TextStyle(color: Colors.white54, fontSize: 11),
+        ),
+      ],
+    );
+  }
+
+  Widget _smallAction(IconData icon, String label, VoidCallback onPressed) {
+    return TextButton.icon(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        foregroundColor: Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      ),
+      icon: Icon(icon, size: 17),
+      label: Text(label, style: const TextStyle(fontSize: 11)),
+    );
+  }
+
+  Widget _valueSlider(
+    String label,
+    double value,
+    double min,
+    double max,
+    ValueChanged<double> onChanged, {
+    VoidCallback? onStart,
+    ValueChanged<double>? onEnd,
+  }) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 92,
+          child: Text(
+            label,
+            style: const TextStyle(color: Colors.white70, fontSize: 11),
+          ),
+        ),
+        Expanded(
+          child: Slider(
+            value: value.clamp(min, max).toDouble(),
+            min: min,
+            max: max,
+            onChangeStart: (_) => onStart?.call(),
+            onChanged: onChanged,
+            onChangeEnd: onEnd,
+          ),
+        ),
+        SizedBox(
+          width: 34,
+          child: Text(
+            value.toStringAsFixed(1),
+            textAlign: TextAlign.end,
+            style: const TextStyle(color: Colors.white54, fontSize: 10),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEditorBody(ui.Image image) {
+    return Column(
+      children: [
+        _buildHeader(),
+        Expanded(
+          child: ColoredBox(
+            color: const Color(0xFF090B0E),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (context, _) => AttachmentPhotoEditorCanvas(
+                  image: image,
+                  draft: _controller.draft,
+                  tool: _tool,
+                  showCropOverlay: _tool == AttachmentPhotoEditorTool.crop,
+                  showLayerSelection:
+                      _tool == AttachmentPhotoEditorTool.text ||
+                      _tool == AttachmentPhotoEditorTool.sticker,
+                  onPointerStart: _onCanvasStart,
+                  onPointerUpdate: _onCanvasUpdate,
+                  onPointerEnd: _onCanvasEnd,
+                ),
+              ),
+            ),
+          ),
+        ),
+        ColoredBox(
+          color: const Color(0xFF171B22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildToolBar(),
+              const Divider(height: 1, color: Colors.white12),
+              _buildToolPanel(),
             ],
           ),
         ),
+        if (widget.selectionAccessory != null) widget.selectionAccessory!,
+      ],
+    );
+  }
+
+  Widget _buildEditorContent() {
+    final image = _image;
+    if (image == null) {
+      return Column(
+        children: [
+          _buildHeader(),
+          Expanded(
+            child: Center(
+              child: _imageFailed
+                  ? const Text(
+                      'Could not open this photo.',
+                      style: TextStyle(color: Colors.white70),
+                    )
+                  : const CircularProgressIndicator(color: Palette.accent),
+            ),
+          ),
+          if (widget.selectionAccessory != null) widget.selectionAccessory!,
+        ],
       );
     }
-
-    final cropMode = _tool == _PhotoTool.crop;
-    final output = AttachmentPhotoEditorService.outputSize(image, _draft);
-    final full = _rotatedImageSize(image);
-    final canvasWidth = cropMode ? full.width : output.width;
-    final canvasHeight = cropMode ? full.height : output.height;
-    final imageAspect = canvasWidth / canvasHeight;
-
-    return Material(
-      color: const Color(0xFF101216),
-      child: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            Expanded(
-              child: Container(
-                width: double.infinity,
-                color: Colors.black,
-                alignment: Alignment.center,
-                padding: const EdgeInsets.all(14),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final maxWidth = constraints.maxWidth;
-                    final maxHeight = constraints.maxHeight;
-                    final displayWidth = math.min(maxWidth, maxHeight * imageAspect).toDouble();
-                    final displayHeight = displayWidth / imageAspect;
-                    return SizedBox(
-                      width: displayWidth,
-                      height: displayHeight,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onPanStart: (details) => _onCanvasPanStart(
-                          details.localPosition,
-                          Size(displayWidth, displayHeight),
-                        ),
-                        onPanUpdate: (details) => _onCanvasPanUpdate(
-                          details.localPosition,
-                          Size(displayWidth, displayHeight),
-                        ),
-                        onPanEnd: (_) => _onCanvasPanEnd(),
-                        onPanCancel: _onCanvasPanEnd,
-                        child: CustomPaint(
-                          size: Size(displayWidth, displayHeight),
-                          painter: _AttachmentPhotoDraftPainter(
-                            image: image,
-                            draft: _draft,
-                            showCropOverlay: cropMode,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-            Container(
-              color: const Color(0xFF171B22),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _toolButton(_PhotoTool.crop, Icons.crop, 'Crop'),
-                        _toolButton(_PhotoTool.adjust, Icons.tune_rounded, 'Adjust'),
-                        _toolButton(_PhotoTool.draw, Icons.brush_rounded, 'Draw'),
-                        _toolButton(_PhotoTool.text, Icons.title_rounded, 'Text'),
-                        _toolButton(_PhotoTool.stickers, Icons.emoji_emotions_outlined, 'Stickers'),
-                      ],
-                    ),
-                  ),
-                  const Divider(height: 1, color: Colors.white12),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 3, 8, 9),
-                    child: _buildToolPanel(),
-                  ),
-                ],
-              ),
-            ),
-            if (widget.selectionAccessory != null) widget.selectionAccessory!,
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(5, 3, 8, 3),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: 'Cancel photo editing',
-            onPressed: widget.onCancel,
-            icon: const Icon(Icons.close_rounded, color: Colors.white),
-          ),
-          const Expanded(
-            child: Text(
-              'Edit photo',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Undo',
-            onPressed: _undo.isEmpty ? null : _undoEdit,
-            icon: const Icon(Icons.undo_rounded, color: Colors.white),
-          ),
-          IconButton(
-            tooltip: 'Redo',
-            onPressed: _redo.isEmpty ? null : _redoEdit,
-            icon: const Icon(Icons.redo_rounded, color: Colors.white),
-          ),
-          TextButton(
-            onPressed: _draft.isValid ? () => widget.onDone(_draft) : null,
-            child: const Text(
-              'Done',
-              style: TextStyle(color: Palette.accent, fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AttachmentPhotoDraftPainter extends CustomPainter {
-  const _AttachmentPhotoDraftPainter({
-    required this.image,
-    required this.draft,
-    required this.showCropOverlay,
-  });
-
-  final ui.Image image;
-  final AttachmentPhotoEditDraft draft;
-  final bool showCropOverlay;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    AttachmentPhotoEditorService.paintDraft(
-      canvas,
-      size,
-      image,
-      draft,
-      showCropOverlay: showCropOverlay,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _AttachmentPhotoDraftPainter oldDelegate) {
-    return oldDelegate.image != image ||
-        oldDelegate.draft != draft ||
-        oldDelegate.showCropOverlay != showCropOverlay;
-  }
-}
-
-class AttachmentPhotoDraftPreview extends StatefulWidget {
-  const AttachmentPhotoDraftPreview({
-    super.key,
-    required this.filePath,
-    required this.draft,
-  });
-
-  final String filePath;
-  final AttachmentPhotoEditDraft draft;
-
-  @override
-  State<AttachmentPhotoDraftPreview> createState() =>
-      _AttachmentPhotoDraftPreviewState();
-}
-
-class _AttachmentPhotoDraftPreviewState
-    extends State<AttachmentPhotoDraftPreview> {
-  ui.Image? _image;
-  bool _failed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_loadImage());
-  }
-
-  @override
-  void didUpdateWidget(covariant AttachmentPhotoDraftPreview oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.filePath != widget.filePath) {
-      unawaited(_loadImage());
-    }
-  }
-
-  Future<void> _loadImage() async {
-    try {
-      final path = widget.filePath;
-      final image = await AttachmentPhotoEditorService.decodeImage(path);
-      if (!mounted || path != widget.filePath) {
-        image.dispose();
-        return;
-      }
-      final previous = _image;
-      _image = image;
-      previous?.dispose();
-      setState(() => _failed = false);
-    } catch (error) {
-      debugPrint('Edited photo preview decode failed: $error');
-      if (mounted) setState(() => _failed = true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _image?.dispose();
-    super.dispose();
+    return _buildEditorBody(image);
   }
 
   @override
   Widget build(BuildContext context) {
-    final image = _image;
-    if (image == null) {
-      return Center(
-        child: _failed
-            ? const Icon(Icons.broken_image_outlined, color: Palette.accentText)
-            : const CircularProgressIndicator(color: Palette.accent),
-      );
-    }
-    final size = AttachmentPhotoEditorService.outputSize(image, widget.draft);
-    return FittedBox(
-      fit: BoxFit.contain,
-      child: SizedBox(
-        width: size.width,
-        height: size.height,
-        child: CustomPaint(
-          painter: _AttachmentPhotoDraftPainter(
-            image: image,
-            draft: widget.draft,
-            showCropOverlay: false,
-          ),
-        ),
-      ),
+    final content = AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) => _buildEditorContent(),
+    );
+    if (widget.embedded) return content;
+    return Material(
+      color: const Color(0xFF101216),
+      child: SafeArea(child: content),
     );
   }
 }
+
+enum _CropHandle { move, topLeft, topRight, bottomLeft, bottomRight }

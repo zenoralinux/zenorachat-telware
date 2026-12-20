@@ -9,6 +9,7 @@ import 'package:photo_manager/photo_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/attachment_video_editor_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/attachment_photo_editor.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/attachment_media_swipe.dart';
 import 'package:video_player/video_player.dart';
 
 class AttachmentMediaViewer extends StatefulWidget {
@@ -77,6 +78,103 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
   int _trimStartMilliseconds = 0;
   int _trimEndMilliseconds = 0;
   AttachmentVideoEditDraft? _draftAtEditorOpen;
+  bool _swipeDismissDragging = false;
+  double _swipeDismissOffset = 0;
+
+  void _onSwipeDismissStart(DragStartDetails details) {
+    if (_isExporting) return;
+    setState(() {
+      _swipeDismissDragging = true;
+      _swipeDismissOffset = 0;
+    });
+  }
+
+  void _onSwipeDismissUpdate(DragUpdateDetails details) {
+    if (!_swipeDismissDragging || _isExporting) return;
+    final height = MediaQuery.of(context).size.height;
+    setState(() {
+      _swipeDismissOffset = (_swipeDismissOffset + details.delta.dy)
+          .clamp(-height, height)
+          .toDouble();
+    });
+  }
+
+  Future<void> _onSwipeDismissEnd(DragEndDetails details) async {
+    if (!_swipeDismissDragging) return;
+
+    final dragDistance = _swipeDismissOffset;
+    final velocity = details.velocity.pixelsPerSecond.dy;
+    if (!shouldDismissAttachmentSwipe(
+      dragDistance: dragDistance,
+      velocity: velocity,
+    )) {
+      setState(() {
+        _swipeDismissDragging = false;
+        _swipeDismissOffset = 0;
+      });
+      return;
+    }
+
+    final height = MediaQuery.of(context).size.height;
+    final direction = dragDistance == 0 ? velocity.sign : dragDistance.sign;
+    setState(() {
+      _swipeDismissDragging = false;
+      _swipeDismissOffset = direction * height;
+    });
+
+    await Future<void>.delayed(const Duration(milliseconds: 220));
+    if (!mounted) return;
+
+    // Dismissal is cancellation, never an implicit save. Only Done commits
+    // the current editor draft back to the gallery selection.
+    if (_photoEditMode) _finishPhotoEditor(null);
+    if (_videoEditMode) await _finishVideoEditor(save: false);
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Widget _buildSwipeDismissSurface(Widget child) {
+    final height = MediaQuery.of(context).size.height;
+    final fraction = height <= 0
+        ? 0.0
+        : (_swipeDismissOffset.abs() / height).clamp(0.0, 1.0).toDouble();
+    final duration = _swipeDismissDragging
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        AnimatedContainer(
+          duration: duration,
+          color: Colors.black.withOpacity(1 - fraction * .68),
+        ),
+        AnimatedSlide(
+          offset: Offset(0, height <= 0 ? 0 : _swipeDismissOffset / height),
+          duration: duration,
+          curve: Curves.easeOutCubic,
+          child: AnimatedScale(
+            scale: 1 - fraction * .06,
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            child: child,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Video surfaces can own vertical dismissal directly. Photo editing passes
+  /// the same callbacks only to its non-canvas header/handle region so vertical
+  /// Crop and Draw gestures stay with the photo canvas.
+  Widget _wrapWithSwipeDismiss(Widget child) {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onVerticalDragStart: _onSwipeDismissStart,
+      onVerticalDragUpdate: _onSwipeDismissUpdate,
+      onVerticalDragEnd: (details) => unawaited(_onSwipeDismissEnd(details)),
+      child: _buildSwipeDismissSurface(child),
+    );
+  }
 
   AssetEntity get _asset => widget.assets[_index];
 
@@ -848,39 +946,55 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
   }
 
   Widget _buildEditorHeader() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 3, 10, 3),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: 'Discard trim changes',
-            onPressed: () => unawaited(_finishVideoEditor(save: false)),
-            icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-          ),
-          const Expanded(
-            child: Text(
-              'Trim video',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Center(
+          child: Container(
+            width: 36,
+            height: 4,
+            margin: const EdgeInsets.only(top: 7, bottom: 3),
+            decoration: BoxDecoration(
+              color: Colors.white38,
+              borderRadius: BorderRadius.circular(4),
             ),
           ),
-          TextButton(
-            onPressed: () => unawaited(_finishVideoEditor(save: true)),
-            child: const Text(
-              'Done',
-              style: TextStyle(
-                color: Palette.accent,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 3, 10, 3),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Discard trim changes',
+                onPressed: () => unawaited(_finishVideoEditor(save: false)),
+                icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
               ),
-            ),
+              const Expanded(
+                child: Text(
+                  'Trim video',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => unawaited(_finishVideoEditor(save: true)),
+                child: const Text(
+                  'Done',
+                  style: TextStyle(
+                    color: Palette.accent,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -1121,71 +1235,90 @@ class _AttachmentMediaViewerState extends State<AttachmentMediaViewer> {
     final asset = _asset;
     if (_photoEditMode) {
       final source = _fileFor(asset);
-      return WillPopScope(
-        onWillPop: () async {
-          _finishPhotoEditor(null);
-          return false;
-        },
-        child: FutureBuilder<File?>(
-          future: source,
-          builder: (context, snapshot) {
-            final file = snapshot.data;
-            if (file == null) {
-              return const Material(
-                color: Color(0xFF101216),
-                child: Center(
-                  child: CircularProgressIndicator(color: Palette.accent),
-                ),
-              );
-            }
-            return AttachmentPhotoEditor(
-              filePath: file.path,
-              initialDraft:
-                  _photoEditDrafts[asset.id] ?? AttachmentPhotoEditDraft.empty,
-              selectionAccessory: _buildEditorSelectionAccessory(asset),
-              onCancel: () => _finishPhotoEditor(null),
-              onDone: _finishPhotoEditor,
-            );
+      return _buildSwipeDismissSurface(
+        WillPopScope(
+          onWillPop: () async {
+            _finishPhotoEditor(null);
+            return false;
           },
+          child: Material(
+            color: const Color(0xFF101216),
+            child: SafeArea(
+              child: FutureBuilder<File?>(
+                future: source,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const Center(
+                      child: CircularProgressIndicator(color: Palette.accent),
+                    );
+                  }
+                  final file = snapshot.data;
+                  if (file == null) {
+                    return const Center(
+                      child: Text(
+                        'Could not open this photo.',
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                    );
+                  }
+                  return AttachmentPhotoEditor(
+                    embedded: true,
+                    filePath: file.path,
+                    initialDraft:
+                        _photoEditDrafts[asset.id] ?? AttachmentPhotoEditDraft.empty,
+                    selectionAccessory: _buildEditorSelectionAccessory(asset),
+                    onCancel: () => _finishPhotoEditor(null),
+                    onDone: _finishPhotoEditor,
+                    onSwipeDismissStart: _onSwipeDismissStart,
+                    onSwipeDismissUpdate: _onSwipeDismissUpdate,
+                    onSwipeDismissEnd: (details) =>
+                        unawaited(_onSwipeDismissEnd(details)),
+                  );
+                },
+              ),
+            ),
+          ),
         ),
       );
     }
     final order = widget.selectionOrder(asset);
 
-    return WillPopScope(
-      onWillPop: () async {
-        if (_videoEditMode) {
-          await _finishVideoEditor(save: false);
-          return false;
-        }
-        return true;
-      },
-      child: Material(
-        color: Colors.black,
-        child: SafeArea(
-          child: Column(
-            children: [
-              if (_videoEditMode) _buildEditorHeader() else _buildViewerHeader(),
-              Expanded(
-                child: PageView.builder(
-                  controller: _pageController,
-                  physics: const PageScrollPhysics(),
-                  itemCount: widget.assets.length,
-                  onPageChanged: _handlePageChanged,
-                  itemBuilder: (context, index) {
-                    if (index != _index) {
-                      return _buildThumbnailFallback(widget.assets[index]);
-                    }
-                    return _buildCurrentMedia();
-                  },
+    return _wrapWithSwipeDismiss(
+      WillPopScope(
+        onWillPop: () async {
+          if (_videoEditMode) {
+            await _finishVideoEditor(save: false);
+            return false;
+          }
+          return true;
+        },
+        child: Material(
+          color: Colors.black,
+          child: SafeArea(
+            child: Column(
+              children: [
+                if (_videoEditMode) _buildEditorHeader() else _buildViewerHeader(),
+                Expanded(
+                  child: PageView.builder(
+                    controller: _pageController,
+                    physics: const PageScrollPhysics(),
+                    itemCount: widget.assets.length,
+                    onPageChanged: _handlePageChanged,
+                    itemBuilder: (context, index) {
+                      if (index != _index) {
+                        return _buildThumbnailFallback(widget.assets[index]);
+                      }
+                      return _buildCurrentMedia();
+                    },
+                  ),
                 ),
-              ),
-              if (_videoEditMode)
-                _buildVideoEditorPanel()
-              else
-                _buildViewerFooter(asset, order),
-              _buildSelectedMediaStrip(allowRemove: !_videoEditMode),
-            ],
+                if (_videoEditMode)
+                  _buildVideoEditorPanel()
+                else
+                  _buildViewerFooter(asset, order),
+                _buildSelectedMediaStrip(allowRemove: !_videoEditMode),
+              ],
+            ),
           ),
         ),
       ),

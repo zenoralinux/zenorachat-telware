@@ -45,6 +45,8 @@ on:
       - feat/zenora-telegram-video-editor-redesign-20261220
       - feat/zenora-telegram-gallery-inline-video-photo-editor-20261220
       - feat/zenora-unified-gallery-selection-editing-20261220
+      - feat/zenora-unified-media-editor-swipe-dismiss-20261221
+      - feat/zenora-photo-editor-rebuild-telegram-20261221
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -986,22 +988,29 @@ jobs:
           flutter test test/features/chat/attachment_video_edit_draft_test.dart
           echo "Single-player inline Video Editor, filmstrip trim handles, per-asset draft persistence and send-time Media3 export verified."
 
-      - name: Verify native Telegram-style photo editor and direct video editing entry
+      - name: Verify rebuilt Telegram-style modular photo editor and direct video editing entry
         shell: bash
         run: |
           set -euo pipefail
           grep -Fq 'unawaited(_openVideoEditor())' lib/features/chat/view/widget/attachment_media_viewer.dart
           ! grep -Fq "Edit video" lib/features/chat/view/widget/attachment_media_viewer.dart
           grep -Fq 'AttachmentPhotoEditor' lib/features/chat/view/widget/attachment_media_viewer.dart
-          grep -Fq 'class AttachmentPhotoEditorService' lib/features/chat/view/widget/attachment_photo_editor.dart
-          grep -Fq 'ColorFilter.matrix' lib/features/chat/view/widget/attachment_photo_editor.dart
-          grep -Fq '_PhotoTool.draw' lib/features/chat/view/widget/attachment_photo_editor.dart
-          grep -Fq '_PhotoTool.text' lib/features/chat/view/widget/attachment_photo_editor.dart
-          grep -Fq '_PhotoTool.stickers' lib/features/chat/view/widget/attachment_photo_editor.dart
+          grep -Fq 'class AttachmentPhotoEditorController' lib/features/chat/view/widget/attachment_photo_editor_controller.dart
+          grep -Fq 'class AttachmentPhotoEditorService' lib/features/chat/view/widget/attachment_photo_editor_engine.dart
+          grep -Fq 'class AttachmentPhotoEditorCanvas' lib/features/chat/view/widget/attachment_photo_editor_canvas.dart
+          grep -Fq 'AttachmentPhotoEditorTool.blur' lib/features/chat/view/widget/attachment_photo_editor.dart
+          grep -Fq 'AttachmentPhotoTextBackground' lib/features/chat/view/widget/attachment_photo_edit_models.dart
+          grep -Fq 'AttachmentPhotoShapeType' lib/features/chat/view/widget/attachment_photo_edit_models.dart
+          grep -Fq 'AttachmentPhotoBlurMask' lib/features/chat/view/widget/attachment_photo_edit_models.dart
+          grep -Fq 'AttachmentPhotoEditorService.paintDraft' lib/features/chat/view/widget/attachment_photo_editor_canvas.dart
           grep -Fq 'AttachmentPhotoEditorService.export' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'maxExportPixels' lib/features/chat/view/widget/attachment_photo_editor_engine.dart
+          ! grep -Fq 'class _PhotoTool' lib/features/chat/view/widget/attachment_photo_editor.dart
+          ! grep -Fq '_AttachmentPhotoDraftPainter' lib/features/chat/view/widget/attachment_photo_editor.dart
           ! grep -Fq 'package:image_cropper' lib/features/chat/view/widget/attachment_media_viewer.dart
           flutter test test/features/chat/attachment_photo_edit_draft_test.dart
-          echo "Inline video editor entry and native Flutter crop/adjust/draw/text/sticker photo editor verified."
+          flutter test test/features/chat/attachment_photo_editor_widget_test.dart
+          echo "Modular non-destructive photo editor, canvas tools, layer model, history and source-quality export verified."
 
       - name: Verify unified Telegram-style attachment selection
         shell: bash
@@ -1014,7 +1023,15 @@ jobs:
           grep -Fq 'unawaited(_editCurrentPhoto())' lib/features/chat/view/widget/attachment_media_viewer.dart
           ! grep -Fq "label: const Text('Edit photo')" lib/features/chat/view/widget/attachment_media_viewer.dart
           grep -Fq 'reorderGallerySelection' lib/features/chat/view/widget/attachment_gallery_selection.dart
+          grep -Fq 'embedded: true' lib/features/chat/view/widget/attachment_media_viewer.dart
+          grep -Fq '_wrapWithSwipeDismiss' lib/features/chat/view/widget/attachment_media_viewer.dart
+          grep -Fq 'shouldDismissAttachmentSwipe' lib/features/chat/view/widget/attachment_media_viewer.dart
+          grep -Fq 'final bool embedded' lib/features/chat/view/widget/attachment_photo_editor.dart
+          grep -Fq '_buildEditorTopControls' lib/features/chat/view/widget/attachment_photo_editor.dart
+          grep -Fq 'onSwipeDismissStart: _onSwipeDismissStart' lib/features/chat/view/widget/attachment_media_viewer.dart
+          grep -Fq '_buildSwipeDismissSurface' lib/features/chat/view/widget/attachment_media_viewer.dart
           flutter test test/features/chat/attachment_gallery_selection_order_test.dart
+          flutter test test/features/chat/attachment_media_swipe_test.dart
           echo "Shared gallery/viewer selection order, inline image editor entry and drag-to-reorder verified."
 
       - name: Build release APK
@@ -1130,8 +1147,11 @@ jobs:
           - Limited Android media-library access is surfaced with a direct settings action; photo and video permission declarations remain enabled.
           - Gallery video editing is rebuilt inside the existing full-screen Media Viewer: a single shared player, real extracted-frame filmstrip, independent trim handles, selected-range preview and per-video edit drafts.
           - Gallery video editing opens directly when a video is selected; the existing shared-player trim editor, filmstrip and Media3 export flow are preserved without a separate Edit video button.
-          - The native image_cropper screen is removed. Photos now use an in-app Flutter editor with crop/rotate/mirror, brightness/contrast/saturation, drawing, text, emoji stickers and undo/redo; edit drafts are rendered to PNG only when Send is pressed.
+          - The previous monolithic photo editor has been replaced with a modular Telegram-style editor: full-screen canvas, crop/rotate/mirror/straighten, ten adjustment controls, pen/marker/neon/eraser drawing, movable text and emoji layers, shapes, radial/linear/brush blur masks, bounded undo/redo and non-destructive per-photo drafts.
+          - Preview and export share the same rendering engine. Export renders from the original source at up to 24 megapixels, preserves PNG when appropriate and uses high-quality JPEG for JPEG sources; gallery, selection, captions and the existing video editor contract remain intact.
           - Gallery image taps now open the photo editor directly; there is no separate Edit photo action. The gallery, viewer, photo editor and video trim share one selection order and selected-media strip, with live numbering and drag-to-reorder.
+          - Photo editing now renders as embedded content inside the shared full-screen media viewer; the viewer owns the route surface and selection strip, while photo-specific crop/draw/text/sticker tools remain intact.
+          - Photo and video media viewers support vertical swipe-up and swipe-down dismissal with a reversible drag animation and cancellation of uncommitted edits; photo canvas gestures remain owned by crop/draw tools.
           - Gallery video trim parameters remain exported only at Send time through the dedicated Media3 attachment-video channel; Video Note capture/trim remains isolated.
           NOTES
 
