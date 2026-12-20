@@ -2812,8 +2812,12 @@ class ChattingController {
     if (USE_MOCK_DATA) return false;
     final operationKey = '$chatId:$localMessageId';
     if (!_videoSendInProgress.add(operationKey)) return false;
+    final cancelToken = CancelToken();
+    final notifier = _ref.read(chatsViewModelProvider.notifier);
+    _videoUploadCancelTokens[operationKey] = cancelToken;
+    _videoUploadLastProgress.remove(operationKey);
     try {
-      final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+      final chat = notifier.getChatById(chatId);
       if (chat == null) return false;
       MessageModel? pending;
       for (final candidate in chat.messages) {
@@ -2833,7 +2837,20 @@ class ChattingController {
 
       final video = pending.content as VideoContent;
       final filePath = (video.filePath ?? '').trim();
-      if (filePath.isEmpty || !await File(filePath).exists()) return false;
+      if (filePath.isEmpty || !await File(filePath).exists()) {
+        throw const ZenoraApiException('The selected video file is missing.', 404);
+      }
+
+      notifier.updateVideoNoteUploadState(
+        chatId: chatId,
+        localMessageId: localMessageId,
+        progress: 0,
+        isUploading: true,
+        uploadFailed: false,
+        clearUploadError: true,
+      );
+      await _persistCurrentZenoraChats();
+
       final result = await _remoteRepository.sendVideoMessage(
         chatId: chatId,
         filePath: filePath,
@@ -2841,16 +2858,52 @@ class ChattingController {
         caption: video.caption ?? '',
         durationSeconds: video.duration ?? 0,
         replyToMessageId: pending.parentMessage,
+        cancelToken: cancelToken,
+        onUploadProgress: (sentBytes, totalBytes) {
+          if (cancelToken.isCancelled || totalBytes <= 0) return;
+          final percent = ((sentBytes / totalBytes) * 100).floor().clamp(0, 100);
+          if (_videoUploadLastProgress[operationKey] == percent) return;
+          _videoUploadLastProgress[operationKey] = percent;
+          notifier.updateVideoNoteUploadState(
+            chatId: chatId,
+            localMessageId: localMessageId,
+            progress: percent / 100,
+            isUploading: true,
+            uploadFailed: false,
+            clearUploadError: true,
+          );
+        },
       );
       final response = result.message;
-      final serverMessageId = (response?['message_id'] ?? response?['id'] ?? '').toString();
-      if (result.appError != null || response == null ||
-          serverMessageId.isEmpty || serverMessageId == '0') {
-        debugPrint('Zenora video remains pending: ${result.appError ?? 'missing server id'}');
+      final serverMessageId =
+          (response?['message_id'] ?? response?['id'] ?? '').toString();
+      if (result.appError != null ||
+          response == null ||
+          serverMessageId.isEmpty ||
+          serverMessageId == '0') {
+        final failure = cancelToken.isCancelled
+            ? 'Upload cancelled. Retry to send this video.'
+            : (result.appError?.error ?? 'Zenora did not return a video message ID.');
+        notifier.updateVideoNoteUploadState(
+          chatId: chatId,
+          localMessageId: localMessageId,
+          progress: 0,
+          isUploading: false,
+          uploadFailed: true,
+          uploadError: failure,
+        );
         await _persistCurrentZenoraChats();
         return false;
       }
 
+      notifier.updateVideoNoteUploadState(
+        chatId: chatId,
+        localMessageId: localMessageId,
+        progress: 1,
+        isUploading: false,
+        uploadFailed: false,
+        clearUploadError: true,
+      );
       await updateMessageId(
         msgId: serverMessageId,
         msgLocalId: localMessageId,
@@ -2859,13 +2912,16 @@ class ChattingController {
       );
       final localUpdated = pending.copyWith(
         id: serverMessageId,
-        content: video.copyWith(filePath: filePath),
+        content: video.copyWith(
+          filePath: filePath,
+          uploadProgress: 1,
+          isUploading: false,
+          uploadFailed: false,
+          clearUploadError: true,
+        ),
         isAppropriate: true,
       );
-      _ref.read(chatsViewModelProvider.notifier).replaceMessage(
-        chatId: chatId,
-        message: localUpdated,
-      );
+      notifier.replaceMessage(chatId: chatId, message: localUpdated);
 
       try {
         final parsedId = int.tryParse(serverMessageId);
@@ -2883,8 +2939,14 @@ class ChattingController {
           );
           final canonical = canonicalPage.messages.where((message) => message.id == serverMessageId);
           if (canonical.isNotEmpty && canonical.first.content is VideoContent) {
-            final hydrated = (canonical.first.content as VideoContent).copyWith(filePath: filePath);
-            _ref.read(chatsViewModelProvider.notifier).replaceMessage(
+            final hydrated = (canonical.first.content as VideoContent).copyWith(
+              filePath: filePath,
+              uploadProgress: 1,
+              isUploading: false,
+              uploadFailed: false,
+              clearUploadError: true,
+            );
+            notifier.replaceMessage(
               chatId: chatId,
               message: localUpdated.copyWith(content: hydrated),
             );
@@ -2896,12 +2958,25 @@ class ChattingController {
       await _persistCurrentZenoraChats();
       return true;
     } catch (error, stackTrace) {
+      final failure = cancelToken.isCancelled
+          ? 'Upload cancelled. Retry to send this video.'
+          : error.toString();
+      notifier.updateVideoNoteUploadState(
+        chatId: chatId,
+        localMessageId: localMessageId,
+        progress: 0,
+        isUploading: false,
+        uploadFailed: true,
+        uploadError: failure,
+      );
       debugPrint('Zenora video send failed: $error');
       debugPrint(stackTrace.toString());
       await _persistCurrentZenoraChats();
       return false;
     } finally {
       _videoSendInProgress.remove(operationKey);
+      _videoUploadCancelTokens.remove(operationKey);
+      _videoUploadLastProgress.remove(operationKey);
     }
   }
 
