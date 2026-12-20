@@ -60,6 +60,12 @@ class ZenoraVideoNotePlaybackService {
   static final ZenoraVideoNotePlaybackService instance =
       ZenoraVideoNotePlaybackService._();
 
+  /// Ensures the Video Note queue handler exists even when its bubble is
+  /// outside the current ListView cache extent.
+  static void ensureInitialized() {
+    instance;
+  }
+
   final ValueNotifier<ZenoraVideoNoteSession?> sessionNotifier =
       ValueNotifier<ZenoraVideoNoteSession?>(null);
   final ValueNotifier<int> revisionNotifier = ValueNotifier<int>(0);
