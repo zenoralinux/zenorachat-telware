@@ -1275,7 +1275,9 @@ class ZenoraApiClient {
           response.statusCode ?? 502,
         );
       }
-      try { await _closeZenoraChunkSession(token, csrf, 'consume'); } catch (_) {}
+      // Cancel is also safe after an ACK replay: the server removes this
+      // upload only when no message or album attachment references it.
+      try { await _closeZenoraChunkSession(token, csrf, 'cancel'); } catch (_) {}
       return payload;
     } catch (_) {
       try { await _closeZenoraChunkSession(token, csrf, 'cancel'); } catch (_) {}
@@ -1414,7 +1416,9 @@ class ZenoraApiClient {
           response.statusCode ?? 502,
         );
       }
-      try { await _closeZenoraChunkSession(token, csrf, 'consume'); } catch (_) {}
+      // Keep cleanup idempotent if the server accepted the message but its
+      // acknowledgement was replayed after a client-side timeout.
+      try { await _closeZenoraChunkSession(token, csrf, 'cancel'); } catch (_) {}
       return payload;
     } catch (_) {
       try { await _closeZenoraChunkSession(token, csrf, 'cancel'); } catch (_) {}
