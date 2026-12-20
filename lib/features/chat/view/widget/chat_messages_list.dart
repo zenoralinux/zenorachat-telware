@@ -11,6 +11,8 @@ import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
+import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_media_playback_queue_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/message_sender_avatar_widget.dart';
 import 'package:telware_cross_platform/features/chat/providers/chat_provider.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/date_label_widget.dart';
@@ -84,6 +86,70 @@ class ChatMessagesList extends ConsumerStatefulWidget {
 }
 
 class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
+  @override
+  void initState() {
+    super.initState();
+    _syncMediaQueue();
+  }
+
+  @override
+  void didUpdateWidget(covariant ChatMessagesList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.chatId != widget.chatId ||
+        !identical(oldWidget.messages, widget.messages) ||
+        oldWidget.messages.length != widget.messages.length) {
+      _syncMediaQueue();
+    }
+  }
+
+  void _syncMediaQueue() {
+    final roomId = (widget.chat?.id ?? widget.chatId ?? '').trim();
+    if (roomId.isEmpty) return;
+    final queue = <ZenoraMediaQueueItem>[];
+    for (final message in widget.messages) {
+      final rawId = (message.id ?? '').trim();
+      final messageId = rawId.isNotEmpty
+          ? rawId
+          : message.localId.trim();
+      if (messageId.isEmpty) continue;
+      final messageKey = '$roomId:$messageId';
+      final content = message.content;
+      if (message.messageContentType == MessageContentType.audio &&
+          content is AudioContent &&
+          content.isMusic != true) {
+        queue.add(
+          ZenoraMediaQueueItem(
+            kind: ZenoraMediaQueueKind.voice,
+            messageKey: messageKey,
+            roomId: roomId,
+            messageId: messageId,
+            filePath: (content.filePath ?? '').trim(),
+            fileName: (content.fileName ?? 'voice.m4a').trim(),
+            downloadUrl: (content.downloadUrl ?? content.mediaUrl ?? '').trim(),
+            durationSeconds: content.duration ?? 0,
+          ),
+        );
+      } else if (message.messageContentType == MessageContentType.video &&
+          content is VideoContent &&
+          content.isVideoNote) {
+        queue.add(
+          ZenoraMediaQueueItem(
+            kind: ZenoraMediaQueueKind.videoNote,
+            messageKey: messageKey,
+            roomId: roomId,
+            messageId: messageId,
+            filePath: (content.filePath ?? '').trim(),
+            fileName: (content.fileName ?? 'video-note.mp4').trim(),
+            downloadUrl: (content.downloadUrl ?? content.mediaUrl ?? '').trim(),
+            thumbnailUrl: (content.thumbnailUrl ?? '').trim(),
+            caption: (content.caption ?? '').trim(),
+            durationSeconds: content.duration ?? 0,
+          ),
+        );
+      }
+    }
+    ZenoraMediaPlaybackQueueService.instance.updateRoomQueue(roomId, queue);
+  }
 
   bool _isSelected(MessageModel message) => widget.selectedMessageKeys
       .contains(messageSelectionKey(widget.selectionRoomId, message));
