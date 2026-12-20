@@ -199,11 +199,16 @@ class AudioContent extends MessageContent {
 // For Document Messages (PDFs, Docs)
 @HiveType(typeId: 17)
 class DocumentContent extends MessageContent {
-  final String? downloadUrl;
-  final String? mime;
-  final int? sizeBytes;
-  final int? uploadId;
+  @HiveField(3)
   final String? caption;
+  @HiveField(4)
+  final String? downloadUrl;
+  @HiveField(5)
+  final String? mime;
+  @HiveField(6)
+  final int? sizeBytes;
+  @HiveField(7)
+  final int? uploadId;
 
   // Transfer state stays in memory; no existing Hive field IDs are changed.
   final double uploadProgress;
