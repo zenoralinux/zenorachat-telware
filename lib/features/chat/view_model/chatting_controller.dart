@@ -2700,8 +2700,7 @@ class ChattingController {
 
 
   /// Adds an optimistic native video message and uploads it through Zenora.
-  /// The local ID is retained for local reconciliation; the current PHP media
-  /// endpoint does not enforce it as an idempotency key.
+  /// The stable local ID is sent as the server-enforced media idempotency key.
   Future<bool> sendVideoMessage({
     required String chatId,
     required String filePath,
@@ -2881,8 +2880,8 @@ class ChattingController {
   }
 
   /// Adds an optimistic native photo bubble and sends it through Zenora's
-  /// cookie + CSRF API. The local ID is for local reconciliation only; the
-  /// current PHP media endpoint does not enforce media idempotency.
+  /// cookie + CSRF API. The stable local ID is also the server-enforced
+  /// media idempotency key for retries after an ambiguous response.
   Future<bool> sendPhotoMessage({
     required String chatId,
     required String filePath,
