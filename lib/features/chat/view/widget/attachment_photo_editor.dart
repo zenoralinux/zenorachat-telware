@@ -610,31 +610,25 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
       var top = base.cropTop;
       var right = base.cropRight;
       var bottom = base.cropBottom;
-      switch (_cropDragMode!) {
-        case _CropDragMode.move:
-          final width = right - left;
-          break;
-          final height = bottom - top;
-          left = (left + dx).clamp(0, 1 - width).toDouble();
-          right = left + width;
-          top = (top + dy).clamp(0, 1 - height).toDouble();
-          bottom = top + height;
-        case _CropDragMode.topLeft:
-          left = (left + dx).clamp(0, right - .08).toDouble();
-          break;
-          top = (top + dy).clamp(0, bottom - .08).toDouble();
-        case _CropDragMode.topRight:
-          right = (right + dx).clamp(left + .08, 1).toDouble();
-          break;
-          top = (top + dy).clamp(0, bottom - .08).toDouble();
-        case _CropDragMode.bottomLeft:
-          left = (left + dx).clamp(0, right - .08).toDouble();
-          break;
-          bottom = (bottom + dy).clamp(top + .08, 1).toDouble();
-        case _CropDragMode.bottomRight:
-          right = (right + dx).clamp(left + .08, 1).toDouble();
-          break;
-          bottom = (bottom + dy).clamp(top + .08, 1).toDouble();
+      if (_cropDragMode == _CropDragMode.move) {
+        final width = right - left;
+        final height = bottom - top;
+        left = (left + dx).clamp(0, 1 - width).toDouble();
+        right = left + width;
+        top = (top + dy).clamp(0, 1 - height).toDouble();
+        bottom = top + height;
+      } else if (_cropDragMode == _CropDragMode.topLeft) {
+        left = (left + dx).clamp(0, right - .08).toDouble();
+        top = (top + dy).clamp(0, bottom - .08).toDouble();
+      } else if (_cropDragMode == _CropDragMode.topRight) {
+        right = (right + dx).clamp(left + .08, 1).toDouble();
+        top = (top + dy).clamp(0, bottom - .08).toDouble();
+      } else if (_cropDragMode == _CropDragMode.bottomLeft) {
+        left = (left + dx).clamp(0, right - .08).toDouble();
+        bottom = (bottom + dy).clamp(top + .08, 1).toDouble();
+      } else if (_cropDragMode == _CropDragMode.bottomRight) {
+        right = (right + dx).clamp(left + .08, 1).toDouble();
+        bottom = (bottom + dy).clamp(top + .08, 1).toDouble();
       }
       setState(() => _draft = _draft.copyWith(
         cropLeft: left,
@@ -753,6 +747,7 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
               children: [
                 _actionButton(Icons.rotate_right_rounded, 'Rotate', _rotate),
                 _actionButton(Icons.flip_rounded, 'Mirror', _mirror),
+                _actionButton(Icons.refresh_rounded, 'Reset', _resetAll),
                 _ratioButton('Free', null),
                 _ratioButton('1:1', 1),
                 _ratioButton('4:3', 4 / 3),
