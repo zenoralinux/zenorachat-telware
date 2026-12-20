@@ -131,7 +131,9 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
   void _onPosition(Duration position) {
     if (!mounted) return;
     final milliseconds = position.inMilliseconds.clamp(0, _duration).toInt();
-    if (_previewPlayer.playing && milliseconds >= _end) {
+    if (_activeTrimHandle == null &&
+        _previewPlayer.playing &&
+        milliseconds >= _end) {
       unawaited(_previewPlayer.pause());
       unawaited(_previewPlayer.seek(Duration(milliseconds: _start)));
       setState(() => _previewPositionMilliseconds = _start);

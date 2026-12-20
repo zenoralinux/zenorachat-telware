@@ -155,7 +155,8 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
     if (!mounted ||
         player == null ||
         !player.value.isInitialized ||
-        _isRangeOperationPending) {
+        _isRangeOperationPending ||
+        _isTrimDragging) {
       return;
     }
 
