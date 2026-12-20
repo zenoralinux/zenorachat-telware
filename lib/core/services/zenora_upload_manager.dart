@@ -169,7 +169,8 @@ typedef ZenoraUploadResultError<T> = String? Function(T result);
 
 class ZenoraMediaUploadManager {
   ZenoraMediaUploadManager._()
-      : _boxProvider = () => Hive.box<Map>('zenora-upload-transfers');
+      : _boxProvider = () => Hive.box<Map>('zenora-upload-transfers'),
+        maxConcurrentUploads = 2;
 
   ZenoraMediaUploadManager.withBox(
     Box<Map> box, {
@@ -343,6 +344,10 @@ class ZenoraMediaUploadManager {
     required int maxAttempts,
   }) async {
     var record = _records[initialRecord.operationId] ?? initialRecord;
+    if (cancelToken.isCancelled) {
+      await _markCancelled(record);
+      throw ZenoraUploadCancelledException(record.operationId);
+    }
 
     final staleToken = (record.uploadToken ?? '').trim();
     if (staleToken.isNotEmpty && cleanupStaleSession != null) {
@@ -576,11 +581,6 @@ class ZenoraMediaUploadManager {
 
   Future<void> _runQueueItem(_ZenoraQueuedTransfer item) async {
     try {
-      if (item.cancelToken.isCancelled) {
-        final record = _records[item.operationId];
-        if (record != null) await _markCancelled(record);
-        return;
-      }
       await item.run();
     } finally {
       _activeCount = (_activeCount - 1).clamp(0, maxConcurrentUploads);
