@@ -49,6 +49,17 @@ class MainActivity : FlutterActivity() {
                         trimVideoNote(input, output, start, end, result)
                     }
                 }
+                "trimAttachmentVideo" -> {
+                    val input = arguments?.get("inputPath") as? String
+                    val output = arguments?.get("outputPath") as? String
+                    val start = (arguments?.get("startMilliseconds") as? Number)?.toLong()
+                    val end = (arguments?.get("endMilliseconds") as? Number)?.toLong()
+                    if (input.isNullOrBlank() || output.isNullOrBlank() || start == null || end == null) {
+                        result.error("ATTACHMENT_VIDEO_TRIM_ARGUMENTS_INVALID", "Input, output and trim range are required.", null)
+                    } else {
+                        trimAttachmentVideo(input, output, start, end, result)
+                    }
+                }
                 "mergeVideos" -> {
                     val inputPaths = (arguments?.get("inputPaths") as? List<*>)
                         ?.mapNotNull { it as? String }
@@ -422,6 +433,63 @@ class MainActivity : FlutterActivity() {
         } catch (error: Exception) {
             if (output.exists()) output.delete()
             result.error("VIDEO_NOTE_TRIM_FAILED", error.message ?: "Unable to trim the video note.", null)
+        }
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun trimAttachmentVideo(
+        inputPath: String,
+        outputPath: String,
+        startMs: Long,
+        endMs: Long,
+        result: MethodChannel.Result
+    ) {
+        val input = File(inputPath)
+        if (!input.isFile || input.length() <= 0L || startMs < 0L || endMs - startMs < 1000L) {
+            result.error("ATTACHMENT_VIDEO_TRIM_ARGUMENTS_INVALID", "Invalid input file or trim range.", null)
+            return
+        }
+        val output = File(outputPath)
+        output.parentFile?.mkdirs()
+        if (output.exists()) output.delete()
+        try {
+            val clipping = MediaItem.ClippingConfiguration.Builder()
+                .setStartPositionMs(startMs)
+                .setEndPositionMs(endMs)
+                .build()
+            val item = MediaItem.Builder()
+                .setUri(Uri.fromFile(input))
+                .setClippingConfiguration(clipping)
+                .build()
+            val edited = EditedMediaItem.Builder(item).build()
+            val transformer = Transformer.Builder(this)
+                .addListener(object : Transformer.Listener {
+                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                        val bytes = if (output.exists()) output.length() else 0L
+                        if (bytes <= 0L) {
+                            result.error("ATTACHMENT_VIDEO_TRIM_EMPTY", "The trimmed attachment video is empty.", null)
+                        } else {
+                            result.success(mapOf(
+                                "path" to output.absolutePath,
+                                "durationMilliseconds" to (endMs - startMs)
+                            ))
+                        }
+                    }
+
+                    override fun onError(
+                        composition: Composition,
+                        exportResult: ExportResult,
+                        exportException: ExportException
+                    ) {
+                        if (output.exists()) output.delete()
+                        result.error("ATTACHMENT_VIDEO_TRIM_FAILED", exportException.message ?: "Media3 attachment export failed.", null)
+                    }
+                })
+                .build()
+            transformer.start(edited, output.absolutePath)
+        } catch (error: Exception) {
+            if (output.exists()) output.delete()
+            result.error("ATTACHMENT_VIDEO_TRIM_FAILED", error.message ?: "Unable to export the trimmed attachment video.", null)
         }
     }
 
