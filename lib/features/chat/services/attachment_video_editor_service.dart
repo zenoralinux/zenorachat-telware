@@ -16,7 +16,9 @@ class AttachmentVideoEditDraft {
   final int sourceDurationMilliseconds;
 
   int get selectedDurationMilliseconds =>
-      (endMilliseconds - startMilliseconds).clamp(0, sourceDurationMilliseconds);
+      (endMilliseconds - startMilliseconds)
+          .clamp(0, sourceDurationMilliseconds)
+          .toInt();
 
   int get durationSeconds =>
       (selectedDurationMilliseconds / 1000).round().clamp(1, 3600).toInt();
