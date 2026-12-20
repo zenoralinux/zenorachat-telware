@@ -783,7 +783,7 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
               width: 68,
-              padding: const EdgeInsets.symmetric(vertical: 5),
+              padding: const EdgeInsets.symmetric(vertical: 1),
               decoration: BoxDecoration(
                 color: selected ? const Color(0xFF263B4B) : Colors.transparent,
                 borderRadius: BorderRadius.circular(12),
@@ -791,13 +791,13 @@ class _AttachmentPhotoEditorState extends State<AttachmentPhotoEditor> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(icon, color: selected ? Palette.accent : Colors.white, size: 23),
-                  const SizedBox(height: 4),
+                  Icon(icon, color: selected ? Palette.accent : Colors.white, size: 20),
+                  const SizedBox(height: 2),
                   Text(
                     label,
                     style: TextStyle(
                       color: selected ? Palette.accent : Colors.white70,
-                      fontSize: 11,
+                      fontSize: 10,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                     ),
                   ),
