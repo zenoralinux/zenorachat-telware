@@ -627,31 +627,50 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     final selected = <Map<String, dynamic>>[];
 
     for (final asset in result.assets.take(maxFiles)) {
+      final editedPath = result.editedFilePaths[asset.id];
+      String? copiedPath;
       try {
-        final sourceFile = await asset.loadFile(isOrigin: true);
+        final File? sourceFile;
+        if (editedPath != null) {
+          final editedFile = File(editedPath);
+          sourceFile =
+              await editedFile.exists() ? editedFile : null;
+        } else {
+          sourceFile = await asset.loadFile(isOrigin: true);
+        }
         if (sourceFile == null || !await sourceFile.exists()) continue;
 
         final size = await sourceFile.length();
         if (size <= 0) continue;
         if (size > maxSizeInBytes) {
           showToastMessage(
-            'File size exceeds the limit of ${(maxSizeInBytes / 1024 / 1024).toStringAsFixed(0)} MB',
+            'File size exceeds the limit of ' +
+                (maxSizeInBytes / 1024 / 1024).toStringAsFixed(0) +
+                ' MB',
           );
           continue;
         }
 
         final rawName = (asset.title ?? '').trim();
-        final fileName = rawName.isNotEmpty
-            ? rawName
-            : sourceFile.path.split('/').last;
+        final fileName = editedPath != null
+            ? sourceFile.path.split('/').last
+            : rawName.isNotEmpty
+                ? rawName
+                : sourceFile.path.split('/').last;
         final safeName = fileName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-        final uniqueName =
-            '${DateTime.now().microsecondsSinceEpoch}_${selected.length}_$safeName';
-        final localPath = '${appDir.path}/$uniqueName';
+        final uniqueName = DateTime.now().microsecondsSinceEpoch.toString() +
+            '_' +
+            selected.length.toString() +
+            '_' +
+            safeName;
+        final localPath = appDir.path + '/' + uniqueName;
         await sourceFile.copy(localPath);
+        copiedPath = localPath;
 
-        final mimeType =
-            (asset.mimeType ?? lookupMimeType(localPath) ?? '').toLowerCase();
+        final mimeType = (lookupMimeType(localPath) ??
+                (editedPath == null ? asset.mimeType : null) ??
+                '')
+            .toLowerCase();
         final String contentType;
         if (asset.type == AssetType.video) {
           contentType = 'video';
@@ -661,17 +680,37 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           contentType = 'image';
         } else {
           await File(localPath).delete();
+          copiedPath = null;
           continue;
         }
 
+        final durationSeconds =
+            result.editedDurationsSeconds[asset.id] ?? asset.duration;
         selected.add(<String, dynamic>{
           'path': localPath,
           'fileName': fileName,
           'contentType': contentType,
-          'durationSeconds': asset.type == AssetType.video ? asset.duration : 0,
+          'durationSeconds':
+              asset.type == AssetType.video ? durationSeconds : 0,
         });
+        copiedPath = null;
       } catch (error) {
         debugPrint('Could not prepare selected gallery item: $error');
+      } finally {
+        if (copiedPath != null) {
+          try {
+            final partial = File(copiedPath);
+            if (await partial.exists()) await partial.delete();
+          } catch (_) {}
+        }
+        if (editedPath != null) {
+          try {
+            final editedFile = File(editedPath);
+            if (await editedFile.exists()) await editedFile.delete();
+          } catch (error) {
+            debugPrint('Could not clean gallery edit output: $error');
+          }
+        }
       }
     }
 
@@ -702,19 +741,6 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     for (var index = 0; index < selected.length; index++) {
       final item = selected[index];
       widget.sendMessage(
-        ref: ref,
-        contentType: item['contentType'] as String,
-        fileName: item['fileName'] as String,
-        filePath: item['path'] as String,
-        caption: index == 0 ? result.caption : null,
-        durationSeconds: item['durationSeconds'] as int? ?? 0,
-        isMusic: true,
-      );
-      mediaFiles.add(item['path'] as String);
-    }
-
-    if (mounted) setState(() {});
-  }
 
   void sendGifsStickers(String mediaPath, String mediaType) async {
     if (widget.notAllowedToSend) return;
