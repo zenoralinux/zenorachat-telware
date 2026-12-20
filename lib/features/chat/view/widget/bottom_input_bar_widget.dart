@@ -221,6 +221,13 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         widget.recordingOverlayController.clearVideoNote();
         return;
       }
+      // An overlay finish can arrive after the platform starts recording but
+      // before this async start method resumes. In that case Stop is already
+      // queued; do not install a fresh timer or overwrite its transition.
+      if (_isStoppingVideoNote) {
+        if (mounted) setState(() => _isStartingVideoNote = false);
+        return;
+      }
       setState(() {
         _isStartingVideoNote = false;
         _videoNoteElapsedSeconds = 0;
