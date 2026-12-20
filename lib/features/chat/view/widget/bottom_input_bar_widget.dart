@@ -17,6 +17,7 @@ import 'package:telware_cross_platform/features/chat/services/voice_trim_service
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_waveform_service.dart';
 import 'package:telware_cross_platform/features/chat/services/video_note_recording_service.dart';
 import 'package:telware_cross_platform/features/chat/services/video_note_trim_service.dart';
+import 'package:telware_cross_platform/features/chat/services/attachment_video_editor_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_trim_editor.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/composer_recording_controls.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_camera_preview.dart';
@@ -628,9 +629,11 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
     for (final asset in result.assets.take(maxFiles)) {
       final editedPath = result.editedFilePaths[asset.id];
+      final videoDraft = result.videoEditDrafts[asset.id];
       String? copiedPath;
+      File? generatedVideoExport;
       try {
-        final File? sourceFile;
+        File? sourceFile;
         if (editedPath != null) {
           final editedFile = File(editedPath);
           sourceFile =
@@ -639,6 +642,21 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           sourceFile = await asset.loadFile(isOrigin: true);
         }
         if (sourceFile == null || !await sourceFile.exists()) continue;
+
+        if (asset.type == AssetType.video && videoDraft != null) {
+          if (!videoDraft.isValid) {
+            showToastMessage('The selected video trim range is invalid');
+            continue;
+          }
+          if (videoDraft.requiresExport) {
+            generatedVideoExport =
+                await AttachmentVideoEditorService.exportTrim(
+              inputPath: sourceFile.path,
+              draft: videoDraft,
+            );
+            sourceFile = generatedVideoExport;
+          }
+        }
 
         final size = await sourceFile.length();
         if (size <= 0) continue;
@@ -684,8 +702,9 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           continue;
         }
 
-        final durationSeconds =
-            result.editedDurationsSeconds[asset.id] ?? asset.duration;
+        final durationSeconds = videoDraft?.durationSeconds ??
+            result.editedDurationsSeconds[asset.id] ??
+            asset.duration;
         selected.add(<String, dynamic>{
           'path': localPath,
           'fileName': fileName,
@@ -696,12 +715,24 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         copiedPath = null;
       } catch (error) {
         debugPrint('Could not prepare selected gallery item: $error');
+        if (videoDraft != null) {
+          showToastMessage('Could not export a selected video');
+        }
       } finally {
         if (copiedPath != null) {
           try {
             final partial = File(copiedPath);
             if (await partial.exists()) await partial.delete();
           } catch (_) {}
+        }
+        if (generatedVideoExport != null) {
+          try {
+            if (await generatedVideoExport.exists()) {
+              await generatedVideoExport.delete();
+            }
+          } catch (error) {
+            debugPrint('Could not clean exported gallery video: $error');
+          }
         }
         if (editedPath != null) {
           try {
