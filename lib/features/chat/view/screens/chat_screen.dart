@@ -1705,12 +1705,13 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     required List<String> filePaths,
     required List<int> durationsSeconds,
     required WidgetRef ref,
+    String? caption,
   }) async {
     if (_isRoomPreview) return;
     final sent = await ref.read(chattingControllerProvider).sendPhotoAlbum(
       chatId: chatModel.id ?? '',
       filePaths: filePaths,
-      caption: _messageController.text,
+      caption: caption ?? _messageController.text,
       replyToMessageId: replyMessage?.id,
       durationsSeconds: durationsSeconds,
     );

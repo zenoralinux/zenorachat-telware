@@ -1,16 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:mime/mime.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:telware_cross_platform/core/constants/constant.dart';
-import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'dart:async';
 import 'dart:io';
-import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
@@ -27,6 +24,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/voice_trim_edit
 import 'package:telware_cross_platform/features/chat/view/widget/composer_recording_overlay_controller.dart';
 import 'package:telware_cross_platform/features/chat/models/gif_models.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/emoji_picker_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/attachment_gallery_sheet.dart';
 
 enum _ComposerCaptureMode { voice, videoNote }
 
@@ -54,6 +52,7 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
     required List<String> filePaths,
     required List<int> durationsSeconds,
     required WidgetRef ref,
+    String? caption,
   }) sendAlbum;
   final AudioRecorderService audioRecorderService;
   final ComposerRecordingOverlayController recordingOverlayController;
@@ -611,145 +610,109 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   List<String> mediaFiles = [];
 
   Future<void> _loadMediaFiles() async {
-    if (widget.notAllowedToSend) return;
-    mediaFiles.clear();
-    const int maxFiles = MAX_SELECTED_FILES;
-    const int maxSizeInBytes = MAX_FILE_SIZE;
-
-    final List<XFile> media =
-        await ImagePicker().pickMultipleMedia(limit: maxFiles);
-    if (media.isEmpty) return;
-    if (media.length > maxFiles) {
-      showToastMessage('You can only select up to $maxFiles files');
+    if (widget.notAllowedToSend ||
+        _isVideoNoteCaptureActive ||
+        widget.audioRecorderService.isRecording) {
       return;
     }
 
+    _textFieldFocusNode.unfocus();
+    final result = await showZenoraAttachmentGallery(context);
+    if (!mounted || result == null || result.assets.isEmpty) return;
+
+    const int maxFiles = MAX_SELECTED_FILES;
+    const int maxSizeInBytes = MAX_FILE_SIZE;
     final Directory appDir = await getTemporaryDirectory();
     final selected = <Map<String, dynamic>>[];
-    for (final mediaFile in media) {
-      final file = File(mediaFile.path);
-      final size = await file.length();
-      if (size <= 0) continue;
-      if (size > maxSizeInBytes) {
-        showToastMessage(
-          'File size exceeds the limit of ${(maxSizeInBytes / 1024 / 1024).toStringAsFixed(0)} MB',
-        );
-        continue;
-      }
 
-      final fileName = mediaFile.name.isNotEmpty
-          ? mediaFile.name
-          : mediaFile.path.split('/').last;
-      final uniqueName =
-          '${DateTime.now().microsecondsSinceEpoch}_${selected.length}_$fileName';
-      final localPath = '${appDir.path}/$uniqueName';
-      await file.copy(localPath);
-      final mimeType = (lookupMimeType(file.path) ?? '').toLowerCase();
+    for (final asset in result.assets.take(maxFiles)) {
+      try {
+        final sourceFile = await asset.loadFile(isOrigin: true);
+        if (sourceFile == null || !await sourceFile.exists()) continue;
 
-      String contentType = 'unknown';
-      if (mimeType == 'image/gif') {
-        // Animated GIF remains on its own legacy media path. Never treat it as a photo.
-        contentType = 'GIF';
-      } else if (mimeType.startsWith('image/')) {
-        contentType = 'image';
-      } else if (mimeType.startsWith('video/')) {
-        contentType = 'video';
-      } else if (mimeType.startsWith('audio/')) {
-        contentType = 'audio';
-      } else if (mimeType.startsWith('application/')) {
-        contentType = 'file';
-      }
-
-      var durationSeconds = 0;
-      if (contentType == 'video') {
-        VideoPlayerController? metadataController;
-        try {
-          metadataController = VideoPlayerController.file(File(localPath));
-          await metadataController.initialize();
-          durationSeconds = metadataController.value.duration.inSeconds;
-        } catch (error) {
-          debugPrint('Could not read selected video duration: $error');
-        } finally {
-          await metadataController?.dispose();
+        final size = await sourceFile.length();
+        if (size <= 0) continue;
+        if (size > maxSizeInBytes) {
+          showToastMessage(
+            'File size exceeds the limit of ${(maxSizeInBytes / 1024 / 1024).toStringAsFixed(0)} MB',
+          );
+          continue;
         }
+
+        final rawName = (asset.title ?? '').trim();
+        final fileName = rawName.isNotEmpty
+            ? rawName
+            : sourceFile.path.split('/').last;
+        final safeName = fileName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+        final uniqueName =
+            '${DateTime.now().microsecondsSinceEpoch}_${selected.length}_$safeName';
+        final localPath = '${appDir.path}/$uniqueName';
+        await sourceFile.copy(localPath);
+
+        final mimeType =
+            (asset.mimeType ?? lookupMimeType(localPath) ?? '').toLowerCase();
+        final String contentType;
+        if (asset.type == AssetType.video) {
+          contentType = 'video';
+        } else if (mimeType == 'image/gif') {
+          contentType = 'GIF';
+        } else if (asset.type == AssetType.image) {
+          contentType = 'image';
+        } else {
+          await File(localPath).delete();
+          continue;
+        }
+
+        selected.add(<String, dynamic>{
+          'path': localPath,
+          'fileName': fileName,
+          'contentType': contentType,
+          'durationSeconds': asset.type == AssetType.video ? asset.duration : 0,
+        });
+      } catch (error) {
+        debugPrint('Could not prepare selected gallery item: $error');
       }
-      selected.add(<String, dynamic>{
-        'path': localPath,
-        'fileName': fileName,
-        'contentType': contentType,
-        'durationSeconds': durationSeconds,
-      });
     }
 
     if (selected.isEmpty) {
-      showToastMessage('No supported media was selected');
+      showToastMessage('No supported media could be prepared');
       return;
     }
 
-    final onlyStillPhotos =
-        selected.every((item) => item['contentType'] == 'image');
     final albumCapable = selected.every((item) =>
         item['contentType'] == 'image' || item['contentType'] == 'video');
 
-    // Keep the existing caption composer for a single still photo.
-    if (selected.length == 1 &&
-        (onlyStillPhotos || selected.first['contentType'] == 'GIF')) {
-      final localPath = selected.first['path'] as String;
-      if (mounted) {
-        context.push(
-          Routes.captionScreen,
-          extra: {
-            'filePath': localPath,
-            'sendCaptionMedia': _sendCaptionMedia,
-          },
-        );
-      }
-      return;
-    }
-
-    // Ordered photos and videos publish as a single mixed-media album.
-    // GIF, audio and document selections keep their existing independent routes.
     if (selected.length >= 2 && albumCapable) {
       final paths = selected.map((item) => item['path'] as String).toList();
-      final durations = selected.map((item) => (item['durationSeconds'] as int?) ?? 0).toList();
-      await widget.sendAlbum(filePaths: paths, durationsSeconds: durations, ref: ref);
+      final durations = selected
+          .map((item) => (item['durationSeconds'] as int?) ?? 0)
+          .toList();
+      await widget.sendAlbum(
+        filePaths: paths,
+        durationsSeconds: durations,
+        ref: ref,
+        caption: result.caption,
+      );
       mediaFiles.addAll(paths);
       if (mounted) setState(() {});
       return;
     }
 
-    for (final item in selected) {
-      final localPath = item['path'] as String;
+    for (var index = 0; index < selected.length; index++) {
+      final item = selected[index];
       widget.sendMessage(
         ref: ref,
         contentType: item['contentType'] as String,
         fileName: item['fileName'] as String,
-        filePath: localPath,
+        filePath: item['path'] as String,
+        caption: index == 0 ? result.caption : null,
         durationSeconds: item['durationSeconds'] as int? ?? 0,
         isMusic: true,
       );
-      mediaFiles.add(localPath);
+      mediaFiles.add(item['path'] as String);
     }
 
     if (mounted) setState(() {});
-  }
-
-  // sends an image or video with a caption
-  void _sendCaptionMedia({
-    required String caption,
-    required String filePath,
-  }) {
-    final mimeType = (lookupMimeType(filePath) ?? '').toLowerCase();
-    final contentType = mimeType == 'image/gif' ? 'GIF' : 'image';
-    widget.sendMessage(
-      ref: ref,
-      contentType: contentType,
-      fileName: filePath.split('/').last,
-      caption: caption,
-      filePath: filePath,
-      isMusic: true,
-    );
-    setState(() {});
   }
 
   void sendGifsStickers(String mediaPath, String mediaType) async {

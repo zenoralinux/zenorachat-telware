@@ -40,6 +40,7 @@ on:
       - feat/zenora-global-video-note-pip-media-miniplayer-20261220
       - fix/zenora-video-note-miniplayer-trim-20261220
       - fix/zenora-video-note-recording-gestures-20261220
+      - feat/zenora-telegram-attachment-gallery-stage1-20261220
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -930,6 +931,20 @@ jobs:
           grep -Fq 'ZenoraVideoNotePipOverlay' lib/main.dart
           grep -Fq 'ZenoraMediaMiniPlayer' lib/features/chat/view/screens/chat_screen.dart
           echo "Video Note capture/draft/trim, global PiP, shared chat media queue and mini-player verified."
+
+      - name: Verify Telegram-style attachment gallery stage one
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'showZenoraAttachmentGallery(context)' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'AttachmentGallerySheet' lib/features/chat/view/widget/attachment_gallery_sheet.dart
+          grep -Fq 'getAssetListPaged' lib/features/chat/view/widget/attachment_gallery_sheet.dart
+          grep -Fq 'thumbnailDataWithSize' lib/features/chat/view/widget/attachment_gallery_sheet.dart
+          grep -Fq "caption: result.caption" lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'caption: caption ?? _messageController.text' lib/features/chat/view/screens/chat_screen.dart
+          grep -Fq 'READ_MEDIA_IMAGES' android/app/src/main/AndroidManifest.xml
+          grep -Fq 'READ_MEDIA_VIDEO' android/app/src/main/AndroidManifest.xml
+          echo "Internal Gallery sheet, scoped media permissions, ordered selection and caption-to-album wiring verified."
 
       - name: Build release APK
         id: apk
