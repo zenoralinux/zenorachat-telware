@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/attachment_video_editor_service.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/attachment_photo_editor.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/attachment_media_viewer.dart';
 
 class AttachmentGalleryResult {
@@ -15,6 +16,7 @@ class AttachmentGalleryResult {
     required this.editedFilePaths,
     required this.editedDurationsSeconds,
     required this.videoEditDrafts,
+    required this.photoEditDrafts,
   });
 
   final List<AssetEntity> assets;
@@ -22,6 +24,7 @@ class AttachmentGalleryResult {
   final Map<String, String> editedFilePaths;
   final Map<String, int> editedDurationsSeconds;
   final Map<String, AttachmentVideoEditDraft> videoEditDrafts;
+  final Map<String, AttachmentPhotoEditDraft> photoEditDrafts;
 }
 
 Future<AttachmentGalleryResult?> showZenoraAttachmentGallery(
@@ -62,6 +65,8 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
   final Map<String, int> _editedDurationsSeconds = <String, int>{};
   final Map<String, AttachmentVideoEditDraft> _videoEditDrafts =
       <String, AttachmentVideoEditDraft>{};
+  final Map<String, AttachmentPhotoEditDraft> _photoEditDrafts =
+      <String, AttachmentPhotoEditDraft>{};
 
   bool _isLoading = true;
   bool _isLoadingMore = false;
@@ -281,6 +286,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
       final editedPath = _editedFilePaths.remove(asset.id);
       _editedDurationsSeconds.remove(asset.id);
       _videoEditDrafts.remove(asset.id);
+      _photoEditDrafts.remove(asset.id);
       _thumbnailCache.remove(asset.id);
       if (editedPath != null) unawaited(_deleteTemporaryFile(editedPath));
       return;
@@ -303,6 +309,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
     final editedPath = _editedFilePaths.remove(asset.id);
     _editedDurationsSeconds.remove(asset.id);
     _videoEditDrafts.remove(asset.id);
+    _photoEditDrafts.remove(asset.id);
     _thumbnailCache.remove(asset.id);
     if (editedPath != null) unawaited(_deleteTemporaryFile(editedPath));
   }
@@ -359,6 +366,25 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
     });
   }
 
+  void _applyPhotoEditDraft(
+    AssetEntity asset,
+    AttachmentPhotoEditDraft draft,
+  ) {
+    final selected = _selectedAssets.any((item) => item.id == asset.id);
+    if (!selected && _selectedAssets.length >= _maxSelection) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Remove an item before adding this photo.'),
+        ),
+      );
+      return;
+    }
+    setState(() {
+      if (!selected) _selectedAssets.add(asset);
+      _photoEditDrafts[asset.id] = draft;
+    });
+  }
+
   Future<void> _openViewer(AssetEntity asset) async {
     final initialIndex = _assets.indexWhere((item) => item.id == asset.id);
     if (initialIndex < 0) return;
@@ -374,10 +400,13 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
         editedDurationsSeconds: Map<String, int>.of(_editedDurationsSeconds),
         videoEditDrafts:
             Map<String, AttachmentVideoEditDraft>.of(_videoEditDrafts),
+        photoEditDrafts:
+            Map<String, AttachmentPhotoEditDraft>.of(_photoEditDrafts),
         selectionOrder: _selectionOrderFor,
         onToggleSelection: _toggleSelection,
         onEdited: _applyEdit,
         onVideoEditDraftChanged: _applyVideoEditDraft,
+        onPhotoEditDraftChanged: _applyPhotoEditDraft,
       ),
     );
   }
@@ -394,6 +423,8 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
             Map<String, int>.unmodifiable(_editedDurationsSeconds),
         videoEditDrafts:
             Map<String, AttachmentVideoEditDraft>.unmodifiable(_videoEditDrafts),
+        photoEditDrafts:
+            Map<String, AttachmentPhotoEditDraft>.unmodifiable(_photoEditDrafts),
       ),
     );
   }
@@ -619,7 +650,8 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
     final selectedOrder = _selectionOrderFor(asset);
     final isSelected = selectedOrder != null;
     final isEdited = _editedFilePaths.containsKey(asset.id) ||
-        _videoEditDrafts.containsKey(asset.id);
+        _videoEditDrafts.containsKey(asset.id) ||
+        _photoEditDrafts.containsKey(asset.id);
     final durationSeconds =
         _editedDurationsSeconds[asset.id] ?? asset.duration;
 
@@ -810,7 +842,8 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
                   ),
                 ),
                 if (_editedFilePaths.containsKey(asset.id) ||
-                    _videoEditDrafts.containsKey(asset.id))
+                    _videoEditDrafts.containsKey(asset.id) ||
+                    _photoEditDrafts.containsKey(asset.id))
                   const Positioned(
                     right: 3,
                     bottom: 3,
