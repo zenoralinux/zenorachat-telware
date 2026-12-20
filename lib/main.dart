@@ -120,7 +120,7 @@ class _ZenoraChatState extends ConsumerState<ZenoraChat> {
         children: [
           if (child != null) child,
           const Positioned.fill(
-            child: ZenoraVideoNotePipOverlay(),
+            child: ZenoraVideoNotePipOverlay(router: router),
           ),
         ],
       ),
