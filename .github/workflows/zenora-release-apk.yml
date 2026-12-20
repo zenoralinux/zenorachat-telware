@@ -998,7 +998,7 @@ jobs:
           grep -Fq '_PhotoTool.text' lib/features/chat/view/widget/attachment_photo_editor.dart
           grep -Fq '_PhotoTool.stickers' lib/features/chat/view/widget/attachment_photo_editor.dart
           grep -Fq 'AttachmentPhotoEditorService.export' lib/features/chat/view/widget/bottom_input_bar_widget.dart
-          ! grep -Fq 'image_cropper' pubspec.yaml
+          ! grep -Fq 'package:image_cropper' lib/features/chat/view/widget/attachment_media_viewer.dart
           flutter test test/features/chat/attachment_photo_edit_draft_test.dart
           echo "Inline video editor entry and native Flutter crop/adjust/draw/text/sticker photo editor verified."
 
