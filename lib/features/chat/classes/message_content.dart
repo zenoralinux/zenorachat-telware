@@ -210,10 +210,12 @@ class DocumentContent extends MessageContent {
   @HiveField(7)
   final int? uploadId;
 
-  // Transfer state stays in memory; no existing Hive field IDs are changed.
+  // Only terminal failure state persists; active progress resets on process restart.
   final double uploadProgress;
   final bool isUploading;
+  @HiveField(8)
   final bool uploadFailed;
+  @HiveField(9)
   final String? uploadError;
 
   DocumentContent({
@@ -315,10 +317,12 @@ class ImageContent extends MessageContent {
   @HiveField(11)
   final List<Map<String, dynamic>>? mediaItems;
 
-  // Upload state is ephemeral and does not alter the Hive adapter contract.
+  // Only terminal failure state persists; active progress resets on process restart.
   final double uploadProgress;
   final bool isUploading;
+  @HiveField(12)
   final bool uploadFailed;
+  @HiveField(13)
   final String? uploadError;
 
   ImageContent({
@@ -439,10 +443,12 @@ class VideoContent extends MessageContent {
   @HiveField(13)
   final String? storedName;
 
-  // Transfer state is intentionally ephemeral, like AudioContent's fields.
+  // Only terminal failure state persists; active progress resets on process restart.
   final double uploadProgress;
   final bool isUploading;
+  @HiveField(14)
   final bool uploadFailed;
+  @HiveField(15)
   final String? uploadError;
 
   VideoContent({
