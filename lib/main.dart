@@ -10,6 +10,7 @@ import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/app_theme.dart';
+import 'package:telware_cross_platform/core/services/zenora_upload_manager.dart';
 import 'package:telware_cross_platform/features/auth/view_model/auth_view_model.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
@@ -68,6 +69,8 @@ Future<void> init() async {
   await Hive.openBox<bool>('zenora-archive-preferences'); // Per-account local archive-folder visibility
   await Hive.openBox<List>('chatting-events-box'); // List<MessageEvent>
   await Hive.openBox<Map>('other-users-box'); // Map<String, UserModel>
+  await Hive.openBox<Map>('zenora-upload-transfers');
+  await ZenoraMediaUploadManager.instance.initialize();
   await dotenv.load(fileName: "lib/.env");
 }
 
