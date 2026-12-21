@@ -1001,6 +1001,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Assert Telware's local queue policy separately from API emergency limits.
           grep -Fq 'active_upload_sessions' lib/core/services/zenora_api_client.dart
           grep -Fq '_registerUploadSession' lib/core/services/zenora_api_client.dart
           grep -Fq '_recoverPersistedUploadSessions' lib/core/services/zenora_api_client.dart
