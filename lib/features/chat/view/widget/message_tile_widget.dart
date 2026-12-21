@@ -1309,11 +1309,32 @@ class MessageTileWidget extends ConsumerWidget {
           onDownloadTap: onDownloadTap,
         );
       case MessageContentType.file:
+        final document = messageModel.content is DocumentContent
+            ? messageModel.content as DocumentContent
+            : DocumentContent(
+                filePath: messageModel.content?.toJson()['filePath']?.toString(),
+                fileName: messageModel.content?.toJson()['fileName']?.toString(),
+                mediaUrl: messageModel.content?.toJson()['fileUrl']?.toString(),
+              );
         return DocumentMessageWidget(
+          messageKey: '$chatId:${messageModel.id ?? messageModel.localId}',
           onDownloadTap: onDownloadTap,
-          filePath: messageModel.content?.toJson()["filePath"],
-          url: messageModel.content?.toJson()["fileUrl"],
-          fileName: messageModel.content?.toJson()["fileName"],
+          filePath: document.filePath,
+          url: document.downloadUrl ?? document.mediaUrl,
+          fileName: document.fileName,
+          sizeBytes: document.sizeBytes,
+          isUploading: document.isUploading,
+          uploadProgress: document.uploadProgress,
+          uploadFailed: document.uploadFailed,
+          uploadError: document.uploadError,
+          onCancelUpload: () => ref.read(chattingControllerProvider).cancelDocumentMessageUpload(
+            chatId: chatId,
+            localMessageId: messageModel.localId,
+          ),
+          onRetryUpload: () => ref.read(chattingControllerProvider).retryDocumentMessageUpload(
+            chatId: chatId,
+            localMessageId: messageModel.localId,
+          ),
           openOptions: () {},
         );
       case MessageContentType.sticker:
