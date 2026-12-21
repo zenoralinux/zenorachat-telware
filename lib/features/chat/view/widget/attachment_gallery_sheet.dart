@@ -1,14 +1,21 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:mime/mime.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 
 enum _AttachmentGallerySendAction { asFile, withoutGrouping }
+enum _AttachmentTab { gallery, music, files }
 
 class GalleryCapturedMedia {
   const GalleryCapturedMedia({
@@ -24,17 +31,41 @@ class GalleryCapturedMedia {
   final int durationSeconds;
 }
 
+class AttachmentLocalFile {
+  const AttachmentLocalFile({
+    required this.path,
+    required this.fileName,
+    required this.mime,
+    required this.sizeBytes,
+    this.durationSeconds = 0,
+    this.isMusic = false,
+    this.title = '',
+    this.artist = '',
+  });
+
+  final String path;
+  final String fileName;
+  final String mime;
+  final int sizeBytes;
+  final int durationSeconds;
+  final bool isMusic;
+  final String title;
+  final String artist;
+}
+
 class AttachmentGalleryResult {
   const AttachmentGalleryResult({
     required this.assets,
     required this.caption,
     this.capturedMedia = const <GalleryCapturedMedia>[],
+    this.localFiles = const <AttachmentLocalFile>[],
     this.sendAsFile = false,
     this.sendWithoutGrouping = false,
   });
 
   final List<AssetEntity> assets;
   final List<GalleryCapturedMedia> capturedMedia;
+  final List<AttachmentLocalFile> localFiles;
   final String caption;
   final bool sendAsFile;
   final bool sendWithoutGrouping;
@@ -74,7 +105,16 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
     ],
   );
 
+  static const MethodChannel _localMediaChannel =
+      MethodChannel('zenora/local_media');
+  static const int _musicPageSize = 60;
+  static const int _recentFilesLimit = 20;
+  static const String _previewRoomId = '__attachment_preview__';
+
   final TextEditingController _captionController = TextEditingController();
+  final TextEditingController _musicSearchController = TextEditingController();
+  final ZenoraMusicPlaybackService _musicPlayback =
+      ZenoraMusicPlaybackService.instance;
   final Map<String, Future<Uint8List?>> _thumbnailCache =
       <String, Future<Uint8List?>>{};
 
@@ -84,13 +124,36 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
   final List<AssetEntity> _selectedAssets = <AssetEntity>[];
   final List<GalleryCapturedMedia> _capturedMedia =
       <GalleryCapturedMedia>[];
+  final List<AssetEntity> _musicAssets = <AssetEntity>[];
+  final List<AssetEntity> _selectedMusicAssets = <AssetEntity>[];
+  final List<AttachmentLocalFile> _selectedFiles = <AttachmentLocalFile>[];
+  final List<AttachmentLocalFile> _recentFiles = <AttachmentLocalFile>[];
+  final Map<String, Future<File?>> _musicFileCache = <String, Future<File?>>{};
+  final Map<String, Future<Map<String, dynamic>>> _musicMetadataFutures =
+      <String, Future<Map<String, dynamic>>>{};
+  final Map<String, Map<String, dynamic>> _musicMetadata =
+      <String, Map<String, dynamic>>{};
+  Directory? _recentFilesDirectory;
+  AssetPathEntity? _allMusicAlbum;
+  _AttachmentTab _activeTab = _AttachmentTab.gallery;
+  String _musicQuery = '';
+  int _musicPage = 0;
+  bool _musicLoading = false;
+  bool _musicLoadingMore = false;
+  bool _musicHasMore = false;
+  bool _musicPermissionDenied = false;
+  String? _musicError;
+  bool _isPickingFiles = false;
   List<CameraDescription> _availableCameras = <CameraDescription>[];
   CameraController? _cameraPreviewController;
   bool _cameraInitializing = false;
   bool _cameraAvailable = false;
   bool _handedOffCapturedMedia = false;
 
-  int get _selectedCount => _selectedAssets.length + _capturedMedia.length;
+  int get _gallerySelectionCount =>
+      _selectedAssets.length + _capturedMedia.length;
+  int get _selectedCount => _gallerySelectionCount +
+      _selectedMusicAssets.length + _selectedFiles.length;
   bool get _showCameraTile =>
       _cameraAvailable && (_selectedAlbum == null || _selectedAlbum!.isAll);
 
@@ -106,6 +169,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(_loadGallery());
+    unawaited(_loadRecentFiles());
     unawaited(_loadCameraPreview());
   }
 
@@ -121,6 +185,8 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
       }
     }
     _captionController.dispose();
+    _musicSearchController.dispose();
+    unawaited(_musicPlayback.stopLocalPreview());
     super.dispose();
   }
 
