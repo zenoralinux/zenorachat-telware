@@ -76,6 +76,7 @@ class ZenoraApiClient {
   bool _pendingCookieWrite = false;
 
   static const String _uploadRegistryBoxKey = 'active_upload_sessions';
+  static const String _uploadAccountBoxKey = 'zenora_upload_account_id';
   static final String _uploadProcessId =
       '${DateTime.now().microsecondsSinceEpoch}-${math.Random.secure().nextInt(0x7fffffff)}';
   final ZenoraUploadScheduler _uploadScheduler =
@@ -410,6 +411,8 @@ class ZenoraApiClient {
         502,
       );
     }
+    final me = _asStringMap(payload['me']);
+    await _saveUploadAccountId(me['id'] ?? me['user_id']);
     await _ensureUploadRecovery();
     return payload;
   }
@@ -1036,6 +1039,18 @@ class ZenoraApiClient {
     await _sessionBox.put(_uploadRegistryBoxKey, jsonEncode(registry));
   }
 
+  String get _uploadAccountId {
+    if (!Hive.isBoxOpen('zenora-session')) return '';
+    return (_sessionBox.get(_uploadAccountBoxKey) ?? '').toString();
+  }
+
+  Future<void> _saveUploadAccountId(dynamic rawId) async {
+    if (!Hive.isBoxOpen('zenora-session')) return;
+    final id = (rawId ?? '').toString().trim();
+    if (id.isEmpty) return;
+    await _sessionBox.put(_uploadAccountBoxKey, id);
+  }
+
   Future<void> _registerUploadSession({
     required String token,
     required int roomId,
@@ -1048,6 +1063,7 @@ class ZenoraApiClient {
       final now = DateTime.now().toUtc().toIso8601String();
       registry[token] = <String, dynamic>{
         'process_id': _uploadProcessId,
+        'account_id': _uploadAccountId,
         'room_id': roomId,
         'file_size': fileSize,
         'media_kind': mediaKind,
@@ -1106,27 +1122,76 @@ class ZenoraApiClient {
 
   Future<void> _recoverPersistedUploadSessions() async {
     if (!Hive.isBoxOpen('zenora-session')) return;
-    final staleTokens = await _withUploadRegistryLock(() async {
+    final currentAccountId = _uploadAccountId;
+    final staleEntries = await _withUploadRegistryLock(() async {
       final registry = _readUploadRegistry();
       return registry.entries
-          .where((entry) =>
-              (entry.value['process_id'] ?? '').toString() != _uploadProcessId ||
-              (entry.value['stage'] ?? '').toString() == 'cleanup_pending')
-          .map((entry) => entry.key)
+          .where((entry) {
+            final owner = (entry.value['account_id'] ?? '').toString();
+            final belongsToAnotherAccount = owner.isNotEmpty &&
+                currentAccountId.isNotEmpty &&
+                owner != currentAccountId;
+            return belongsToAnotherAccount ||
+                (entry.value['process_id'] ?? '').toString() != _uploadProcessId ||
+                (entry.value['stage'] ?? '').toString() == 'cleanup_pending';
+          })
+          .map((entry) => MapEntry(
+                entry.key,
+                (entry.value['account_id'] ?? '').toString(),
+              ))
           .toList(growable: false);
     });
-    if (staleTokens.isEmpty) return;
 
     final csrf = await _getSavedCsrf();
-    if (csrf.isEmpty) return;
-    for (final token in staleTokens) {
+    if (csrf.isNotEmpty) {
+      for (final entry in staleEntries) {
+        final owner = entry.value;
+        // A token is only meaningful inside the account-specific server path.
+        // Never send an old account's token while authenticated as another user.
+        if (owner.isNotEmpty &&
+            currentAccountId.isNotEmpty &&
+            owner != currentAccountId) {
+          await _forgetUploadSession(entry.key);
+          continue;
+        }
+        try {
+          await _closeZenoraChunkSession(entry.key, csrf, 'cancel');
+        } catch (error) {
+          debugPrint('Zenora abandoned upload cleanup will be retried: $error');
+        }
+      }
+
+      // This also discovers expired server sessions created by older builds or
+      // by another device, which never had a local Hive token.
       try {
-        await _closeZenoraChunkSession(token, csrf, 'cancel');
+        await _reconcileServerUploadSessions(csrf);
       } catch (error) {
-        // Keep failed cleanups in Hive; the next upload/login retries them.
-        debugPrint('Zenora abandoned upload cleanup will be retried: $error');
+        // Keep startup resilient; the next login or quota retry will reconcile again.
+        debugPrint('Zenora server upload reconciliation will be retried: $error');
       }
     }
+  }
+
+  Future<void> _reconcileServerUploadSessions(String csrf) async {
+    final response = await dio.post(
+      'upload_chunk.php',
+      data: FormData.fromMap(<String, dynamic>{'op': 'reconcile'}),
+      options: _zenoraCsrfFormOptions(csrf),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'UPLOAD_SESSION_RECONCILIATION_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    debugPrint(
+      'Zenora upload sessions reconciled: '
+      'active=${payload['active_sessions'] ?? 0}, '
+      'reservedBytes=${payload['reserved_bytes'] ?? 0}, '
+      'removed=${(int.tryParse((payload['removed_active_sessions'] ?? 0).toString()) ?? 0) + (int.tryParse((payload['removed_finished_sessions'] ?? 0).toString()) ?? 0)}, '
+      'cleanupFailures=${payload['cleanup_failures'] ?? 0}',
+    );
   }
 
   Future<Response<dynamic>> _retryZenoraUploadOperation(
@@ -1148,6 +1213,42 @@ class ZenoraApiClient {
         );
         await Future<void>.delayed(delay);
       }
+    }
+  }
+
+  Future<void> _heartbeatZenoraChunkSession(
+    String token,
+    String csrf,
+  ) async {
+    Future<Response<dynamic>> send(String effectiveCsrf) {
+      return dio.post(
+        'upload_chunk.php',
+        data: FormData.fromMap(<String, dynamic>{
+          'op': 'heartbeat',
+          'token': token,
+        }),
+        options: _zenoraCsrfFormOptions(effectiveCsrf),
+      );
+    }
+
+    late Response<dynamic> response;
+    try {
+      response = await _retryZenoraUploadOperation(() => send(csrf));
+    } on DioException catch (error) {
+      if (error.response?.statusCode != 419) rethrow;
+      final refreshedCsrf = await getCsrfToken(forceRefresh: true);
+      response = await _retryZenoraUploadOperation(
+        () => send(refreshedCsrf),
+      );
+    }
+
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true &&
+        (payload['error'] ?? '').toString() != 'UPLOAD_SESSION_NOT_FOUND') {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'UPLOAD_SESSION_HEARTBEAT_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
     }
   }
 
@@ -1340,6 +1441,8 @@ class ZenoraApiClient {
     final fileName = rawName.isEmpty ? 'photo.jpg' : rawName;
     final fileType = lookupMimeType(file.path) ?? 'application/octet-stream';
     var uploadSessionCreated = false;
+    Timer? leaseHeartbeat;
+    var heartbeatInFlight = false;
     final options = _zenoraCsrfFormOptions(csrf);
 
     try {
@@ -1367,6 +1470,19 @@ class ZenoraApiClient {
         );
       }
       uploadSessionCreated = true;
+      leaseHeartbeat = Timer.periodic(const Duration(minutes: 1), (_) async {
+        if (heartbeatInFlight) return;
+        heartbeatInFlight = true;
+        try {
+          await _heartbeatZenoraChunkSession(token, csrf);
+        } catch (error) {
+          // A successful chunk also renews the lease. A transient heartbeat
+          // failure must not abort the transfer or hide its actual error.
+          debugPrint('Zenora upload lease heartbeat failed: $error');
+        } finally {
+          heartbeatInFlight = false;
+        }
+      });
       final chunkSize = int.tryParse((init['chunk_size'] ?? '').toString()) ?? 0;
       final chunkCount = int.tryParse((init['chunk_count'] ?? '').toString()) ?? 0;
       if (chunkSize <= 0 || chunkCount <= 0 || chunkCount > 4096) {
@@ -1444,7 +1560,13 @@ class ZenoraApiClient {
           finishResponse.statusCode ?? 502,
         );
       }
-      await _updateUploadSession(token, stage: 'finished', uploadId: uploadId);
+      await _updateUploadSession(
+        token,
+        stage: 'finished_pending_attach',
+        uploadId: uploadId,
+      );
+      leaseHeartbeat?.cancel();
+      leaseHeartbeat = null;
       return <String, dynamic>{
         'upload_id': uploadId,
         'token': token,
@@ -1453,6 +1575,8 @@ class ZenoraApiClient {
         'original_name': (finish['original_name'] ?? fileName).toString(),
       };
     } catch (_) {
+      leaseHeartbeat?.cancel();
+      leaseHeartbeat = null;
       if (uploadSessionCreated) {
         try {
           await _closeZenoraChunkSession(token, csrf, 'cancel');
@@ -3809,7 +3933,40 @@ class ZenoraApiClient {
     }
   }
 
+  Future<void> _cancelRegisteredUploadsBeforeLogout() async {
+    if (!Hive.isBoxOpen('zenora-session') || !hasAuthenticatedCookie) return;
+    final csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) return;
+    final accountId = _uploadAccountId;
+    final tokens = await _withUploadRegistryLock(() async {
+      final registry = _readUploadRegistry();
+      return registry.entries
+          .where((entry) {
+            final owner = (entry.value['account_id'] ?? '').toString();
+            return owner.isEmpty || accountId.isEmpty || owner == accountId;
+          })
+          .map((entry) => entry.key)
+          .toList(growable: false);
+    });
+
+    for (final token in tokens) {
+      try {
+        await _closeZenoraChunkSession(token, csrf, 'cancel');
+      } catch (error) {
+        // The registry entry remains cleanup_pending and can be retried after
+        // the same account signs in again.
+        debugPrint('Zenora upload cleanup deferred during logout: $error');
+      }
+    }
+  }
+
   Future<void> clearSession() async {
+    // Cleanup must run while the old account's PHP cookie is still available.
+    try {
+      await _cancelRegisteredUploadsBeforeLogout();
+    } catch (error) {
+      debugPrint('Zenora logout upload cleanup was deferred: $error');
+    }
     _cookies = <String, String>{};
     _avatarBytesCache.clear();
     _reactionAvatarBytesCache.clear();
@@ -3817,6 +3974,7 @@ class ZenoraApiClient {
     if (Hive.isBoxOpen('zenora-session')) {
       await _sessionBox.delete('cookies');
       await _sessionBox.delete('csrf');
+      await _sessionBox.delete(_uploadAccountBoxKey);
       _clearSessionPending = false;
       _cookiesLoaded = true;
     } else {
