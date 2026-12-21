@@ -1093,7 +1093,11 @@ class ZenoraApiClient {
     try {
       await recovery;
     } catch (_) {
-      _uploadRecoveryFuture = null;
+      // A later upload must be able to retry recovery after transient failure.
+    } finally {
+      if (identical(_uploadRecoveryFuture, recovery)) {
+        _uploadRecoveryFuture = null;
+      }
     }
   }
 
@@ -1103,7 +1107,8 @@ class ZenoraApiClient {
       final registry = _readUploadRegistry();
       return registry.entries
           .where((entry) =>
-              (entry.value['process_id'] ?? '').toString() != _uploadProcessId)
+              (entry.value['process_id'] ?? '').toString() != _uploadProcessId ||
+              (entry.value['stage'] ?? '').toString() == 'cleanup_pending')
           .map((entry) => entry.key)
           .toList(growable: false);
     });
@@ -1170,8 +1175,11 @@ class ZenoraApiClient {
             await Future<void>.delayed(delay);
             continue;
           }
-          // The PHP quota check runs before it creates this session.
-          await _forgetUploadSession(token);
+          // For the PHP quota response this token does not exist. Still send
+          // cancel once because an upstream proxy may have generated the 429.
+          try {
+            await _closeZenoraChunkSession(token, csrf, 'cancel');
+          } catch (_) {}
           rethrow;
         }
 
@@ -1233,9 +1241,11 @@ class ZenoraApiClient {
             await _forgetUploadSession(token);
             return;
           }
+          await _updateUploadSession(token, stage: 'cleanup_pending');
           rethrow;
         }
       } else {
+        await _updateUploadSession(token, stage: 'cleanup_pending');
         rethrow;
       }
     }
@@ -1246,6 +1256,7 @@ class ZenoraApiClient {
         await _forgetUploadSession(token);
         return;
       }
+      await _updateUploadSession(token, stage: 'cleanup_pending');
       throw ZenoraApiException(
         (payload['error'] ?? 'UPLOAD_SESSION_CLEANUP_FAILED').toString(),
         response.statusCode ?? 502,
