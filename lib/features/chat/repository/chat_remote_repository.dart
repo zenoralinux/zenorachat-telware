@@ -1012,9 +1012,18 @@ class ChatRemoteRepository {
           case 'document':
           case 'file':
             contentType = MessageContentType.file;
+            final storedName = (row['stored_name'] ?? '').toString().trim();
+            final protectedUrl = client.mediaDownloadUrl(storedName);
+            final documentDownloadUrl = protectedUrl.isNotEmpty
+                ? protectedUrl
+                : client.mediaDownloadUrlFromPublicUrl(row['file_url']);
             content = DocumentContent(
               mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
               fileName: rawFileName.isEmpty ? 'Document' : rawFileName,
+              downloadUrl: documentDownloadUrl.isEmpty ? null : documentDownloadUrl,
+              storedName: storedName.isEmpty ? null : storedName,
+              mime: (row['mime'] ?? 'application/octet-stream').toString(),
+              sizeBytes: _asInt(row['size_bytes']),
             );
             break;
           case 'gif':
@@ -1339,9 +1348,18 @@ class ChatRemoteRepository {
       case 'document':
       case 'file':
         contentType = MessageContentType.file;
+        final storedName = (row['stored_name'] ?? '').toString().trim();
+        final protectedUrl = client.mediaDownloadUrl(storedName);
+        final documentDownloadUrl = protectedUrl.isNotEmpty
+            ? protectedUrl
+            : client.mediaDownloadUrlFromPublicUrl(row['file_url']);
         content = DocumentContent(
           mediaUrl: fileUrl.isEmpty ? null : fileUrl,
           fileName: rawName.isEmpty ? 'Document' : rawName,
+          downloadUrl: documentDownloadUrl.isEmpty ? null : documentDownloadUrl,
+          storedName: storedName.isEmpty ? null : storedName,
+          mime: (row['mime'] ?? 'application/octet-stream').toString(),
+          sizeBytes: _asInt(row['size_bytes']),
         );
         break;
       case 'gif':
@@ -1642,6 +1660,8 @@ class ChatRemoteRepository {
     required String filePath,
     String? caption,
     String? replyToMessageId,
+    CancelToken? cancelToken,
+    void Function(int sentBytes, int totalBytes)? onUploadProgress,
   }) async {
     try {
       final roomId = int.tryParse(chatId);
@@ -1653,6 +1673,8 @@ class ChatRemoteRepository {
         filePath: filePath,
         caption: caption ?? '',
         replyToId: int.tryParse(replyToMessageId ?? '') ?? 0,
+        cancelToken: cancelToken,
+        onUploadProgress: onUploadProgress,
       );
       final rawMessage = payload['message'];
       final message = rawMessage is Map
