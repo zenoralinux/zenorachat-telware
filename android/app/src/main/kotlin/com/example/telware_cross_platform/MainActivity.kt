@@ -34,6 +34,53 @@ class MainActivity : FlutterActivity() {
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
+            "zenora/local_media"
+        ).setMethodCallHandler { call, result ->
+            if (call.method != "extractAudioMetadata") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+
+            val arguments = call.arguments as? Map<*, *>
+            val filePath = arguments?.get("path") as? String
+            if (filePath.isNullOrBlank()) {
+                result.error("LOCAL_AUDIO_PATH_REQUIRED", "A local audio file path is required.", null)
+                return@setMethodCallHandler
+            }
+
+            trimExecutor.execute {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(filePath)
+                    val metadata = mapOf(
+                        "title" to retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE),
+                        "artist" to retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST),
+                        "album" to retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM),
+                        "durationMilliseconds" to (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L),
+                        "artwork" to retriever.embeddedPicture
+                    )
+                    runOnUiThread { result.success(metadata) }
+                } catch (_: Exception) {
+                    // Unsupported or missing tags should not hide a playable audio file.
+                    runOnUiThread {
+                        result.success(
+                            mapOf(
+                                "title" to null,
+                                "artist" to null,
+                                "album" to null,
+                                "durationMilliseconds" to 0L,
+                                "artwork" to null
+                            )
+                        )
+                    }
+                } finally {
+                    try { retriever.release() } catch (_: Exception) {}
+                }
+            }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
             "zenora_video/trim"
         ).setMethodCallHandler { call, result ->
             val arguments = call.arguments as? Map<*, *>
