@@ -3082,7 +3082,8 @@ class ChattingController {
       parentMessageId: replyToMessageId,
       isForward: false,
     );
-    await _persistCurrentZenoraChats();
+    // Start the pending transfer immediately so its cancel token is registered
+    // before the first asynchronous persistence or network operation.
     return _sendPendingZenoraDocumentMessage(
       chatId: normalizedChatId,
       localMessageId: identifier.msgLocalId,
@@ -3112,7 +3113,7 @@ class ChattingController {
     if (pending == null) return false;
     final document = pending.content as DocumentContent;
     final sourcePath = (document.filePath ?? '').trim();
-    if (sourcePath.isEmpty || !await File(sourcePath).exists()) {
+    if (sourcePath.isEmpty || !File(sourcePath).existsSync()) {
       notifier.updateDocumentUploadState(
         chatId: normalizedChatId,
         localMessageId: localMessageId,
