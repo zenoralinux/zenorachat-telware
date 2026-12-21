@@ -1548,7 +1548,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
     // Route voice recordings through the authenticated Zenora chunk API.
     // The existing recorder, composer, and audio message bubble remain unchanged.
-    if (contentType.trim().toLowerCase() == 'audio' && !isMusic) {
+    if (contentType.trim().toLowerCase() == 'audio') {
       if (filePath == null || filePath.trim().isEmpty) {
         showToastMessage("Media file is missing");
         return;
@@ -1562,7 +1562,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         duration: durationSeconds != null && durationSeconds > 0
             ? durationSeconds
             : null,
-        isMusic: false,
+        isMusic: isMusic,
       );
       await ref.read(chattingControllerProvider).sendMsg(
             content: voiceContent,
