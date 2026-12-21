@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -9,6 +10,7 @@ import 'package:hive/hive.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:mime/mime.dart';
+import 'package:telware_cross_platform/core/services/zenora_upload_policy.dart';
 
 /// Session-aware HTTP client for the ZenoraChat PHP API.
 ///
@@ -72,6 +74,14 @@ class ZenoraApiClient {
   bool _cookiesLoaded = false;
   bool _clearSessionPending = false;
   bool _pendingCookieWrite = false;
+
+  static const String _uploadRegistryBoxKey = 'active_upload_sessions';
+  static final String _uploadProcessId =
+      '${DateTime.now().microsecondsSinceEpoch}-${math.Random.secure().nextInt(0x7fffffff)}';
+  final ZenoraUploadScheduler _uploadScheduler =
+      ZenoraUploadScheduler(maxConcurrentUploads: 3);
+  Future<void>? _uploadRecoveryFuture;
+  Future<void> _uploadRegistryTail = Future<void>.value();
 
   Box<String> get _sessionBox => Hive.box<String>('zenora-session');
 
@@ -400,6 +410,7 @@ class ZenoraApiClient {
         502,
       );
     }
+    await _ensureUploadRecovery();
     return payload;
   }
 
@@ -972,19 +983,301 @@ class ZenoraApiClient {
         contentType: Headers.multipartFormDataContentType,
       );
 
-  Future<void> _closeZenoraChunkSession(String token, String csrf, String operation) async {
-    if (token.isEmpty) return;
-    await dio.post(
-      'upload_chunk.php',
-      data: FormData.fromMap(<String, dynamic>{'op': operation, 'token': token}),
-      options: _zenoraCsrfFormOptions(csrf),
+  Future<T> _withUploadPermit<T>(Future<T> Function() task) async {
+    await _ensureUploadRecovery();
+    return _uploadScheduler.run(task);
+  }
+
+  Future<T> _withUploadRegistryLock<T>(Future<T> Function() action) {
+    final completer = Completer<T>();
+    _uploadRegistryTail = _uploadRegistryTail.then((_) async {
+      try {
+        completer.complete(await action());
+      } catch (error, stackTrace) {
+        completer.completeError(error, stackTrace);
+      }
+    });
+    return completer.future;
+  }
+
+  Map<String, Map<String, dynamic>> _readUploadRegistry() {
+    if (!Hive.isBoxOpen('zenora-session')) {
+      return <String, Map<String, dynamic>>{};
+    }
+    final raw = _sessionBox.get(_uploadRegistryBoxKey);
+    if (raw == null || raw.isEmpty) return <String, Map<String, dynamic>>{};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return decoded.map((key, value) => MapEntry(
+              key.toString(),
+              value is Map
+                  ? value.map((k, v) => MapEntry(k.toString(), v))
+                  : <String, dynamic>{},
+            ));
+      }
+    } catch (error) {
+      debugPrint('Zenora upload registry could not be decoded: $error');
+    }
+    return <String, Map<String, dynamic>>{};
+  }
+
+  Future<void> _writeUploadRegistry(
+    Map<String, Map<String, dynamic>> registry,
+  ) async {
+    if (!Hive.isBoxOpen('zenora-session')) return;
+    if (registry.isEmpty) {
+      await _sessionBox.delete(_uploadRegistryBoxKey);
+      return;
+    }
+    await _sessionBox.put(_uploadRegistryBoxKey, jsonEncode(registry));
+  }
+
+  Future<void> _registerUploadSession({
+    required String token,
+    required int roomId,
+    required int fileSize,
+    required String mediaKind,
+  }) async {
+    if (!Hive.isBoxOpen('zenora-session') || token.isEmpty) return;
+    await _withUploadRegistryLock(() async {
+      final registry = _readUploadRegistry();
+      final now = DateTime.now().toUtc().toIso8601String();
+      registry[token] = <String, dynamic>{
+        'process_id': _uploadProcessId,
+        'room_id': roomId,
+        'file_size': fileSize,
+        'media_kind': mediaKind,
+        'stage': 'initializing',
+        'created_at': now,
+        'updated_at': now,
+      };
+      await _writeUploadRegistry(registry);
+    });
+  }
+
+  Future<void> _updateUploadSession(
+    String token, {
+    required String stage,
+    int? uploadId,
+  }) async {
+    if (!Hive.isBoxOpen('zenora-session') || token.isEmpty) return;
+    await _withUploadRegistryLock(() async {
+      final registry = _readUploadRegistry();
+      final current = registry[token];
+      if (current == null) return;
+      current['stage'] = stage;
+      current['updated_at'] = DateTime.now().toUtc().toIso8601String();
+      if (uploadId != null && uploadId > 0) current['upload_id'] = uploadId;
+      registry[token] = current;
+      await _writeUploadRegistry(registry);
+    });
+  }
+
+  Future<void> _forgetUploadSession(String token) async {
+    if (!Hive.isBoxOpen('zenora-session') || token.isEmpty) return;
+    await _withUploadRegistryLock(() async {
+      final registry = _readUploadRegistry();
+      if (registry.remove(token) != null) {
+        await _writeUploadRegistry(registry);
+      }
+    });
+  }
+
+  Future<void> _ensureUploadRecovery() async {
+    if (!Hive.isBoxOpen('zenora-session')) return;
+    final pending = _uploadRecoveryFuture;
+    if (pending != null) return pending;
+    final recovery = _recoverPersistedUploadSessions();
+    _uploadRecoveryFuture = recovery;
+    try {
+      await recovery;
+    } catch (_) {
+      _uploadRecoveryFuture = null;
+    }
+  }
+
+  Future<void> _recoverPersistedUploadSessions() async {
+    if (!Hive.isBoxOpen('zenora-session')) return;
+    final staleTokens = await _withUploadRegistryLock(() async {
+      final registry = _readUploadRegistry();
+      return registry.entries
+          .where((entry) =>
+              (entry.value['process_id'] ?? '').toString() != _uploadProcessId)
+          .map((entry) => entry.key)
+          .toList(growable: false);
+    });
+    if (staleTokens.isEmpty) return;
+
+    final csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) return;
+    for (final token in staleTokens) {
+      try {
+        await _closeZenoraChunkSession(token, csrf, 'cancel');
+      } catch (error) {
+        // Keep failed cleanups in Hive; the next upload/login retries them.
+        debugPrint('Zenora abandoned upload cleanup will be retried: $error');
+      }
+    }
+  }
+
+  Future<Response<dynamic>> _initializeZenoraChunkSession({
+    required String token,
+    required String csrf,
+    required Map<String, dynamic> fields,
+    required int roomId,
+    required int fileSize,
+    required String mediaKind,
+    CancelToken? cancelToken,
+  }) async {
+    // Persist before init: the PHP server may create the session even when
+    // the client loses the response or the process is killed immediately.
+    await _registerUploadSession(
+      token: token,
+      roomId: roomId,
+      fileSize: fileSize,
+      mediaKind: mediaKind,
     );
+
+    for (var attempt = 0; ; attempt++) {
+      try {
+        final response = await dio.post(
+          'upload_chunk.php',
+          data: FormData.fromMap(<String, dynamic>{'op': 'init', ...fields}),
+          options: _zenoraCsrfFormOptions(csrf),
+          cancelToken: cancelToken,
+        );
+        final payload = _asStringMap(response.data);
+        if (payload['ok'] == true) {
+          await _updateUploadSession(token, stage: 'uploading');
+        } else {
+          await _forgetUploadSession(token);
+        }
+        return response;
+      } on DioException catch (error) {
+        final status = error.response?.statusCode;
+        final payload = _asStringMap(error.response?.data);
+        final serverCode = (payload['error'] ?? '').toString();
+        if (status == 429) {
+          if (serverCode == 'UPLOAD_SESSIONS_LIMIT') {
+            await _recoverPersistedUploadSessions();
+          }
+          if (attempt < 3) {
+            final delay = ZenoraUploadRetryPolicy.retryDelay(
+              attempt,
+              retryAfter: error.response?.headers.value('retry-after'),
+            );
+            await Future<void>.delayed(delay);
+            continue;
+          }
+          // The PHP quota check runs before it creates this session.
+          await _forgetUploadSession(token);
+          rethrow;
+        }
+
+        if (status != null && status < 500) {
+          await _forgetUploadSession(token);
+        } else {
+          // A timeout/5xx may mean the server created the session but its
+          // response never reached the client. Attempt cancellation now and
+          // retain the token if the network is still unavailable.
+          try {
+            await _closeZenoraChunkSession(token, csrf, 'cancel');
+          } catch (_) {}
+        }
+        rethrow;
+      }
+    }
+  }
+
+  bool _isMissingUploadSession(Object error) {
+    if (error is DioException) {
+      if (error.response?.statusCode == 404) return true;
+      final payload = _asStringMap(error.response?.data);
+      return (payload['error'] ?? '').toString() == 'UPLOAD_SESSION_NOT_FOUND';
+    }
+    return false;
+  }
+
+  Future<void> _closeZenoraChunkSession(
+    String token,
+    String csrf,
+    String operation,
+  ) async {
+    if (token.isEmpty) return;
+    Future<Response<dynamic>> send(String effectiveCsrf) {
+      return dio.post(
+        'upload_chunk.php',
+        data: FormData.fromMap(<String, dynamic>{
+          'op': operation,
+          'token': token,
+        }),
+        options: _zenoraCsrfFormOptions(effectiveCsrf),
+      );
+    }
+
+    late Response<dynamic> response;
+    try {
+      response = await send(csrf);
+    } on DioException catch (error) {
+      if (_isMissingUploadSession(error)) {
+        await _forgetUploadSession(token);
+        return;
+      }
+      if (error.response?.statusCode == 419) {
+        final refreshedCsrf = await getCsrfToken(forceRefresh: true);
+        try {
+          response = await send(refreshedCsrf);
+        } catch (retryError) {
+          if (_isMissingUploadSession(retryError)) {
+            await _forgetUploadSession(token);
+            return;
+          }
+          rethrow;
+        }
+      } else {
+        rethrow;
+      }
+    }
+
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      if ((payload['error'] ?? '').toString() == 'UPLOAD_SESSION_NOT_FOUND') {
+        await _forgetUploadSession(token);
+        return;
+      }
+      throw ZenoraApiException(
+        (payload['error'] ?? 'UPLOAD_SESSION_CLEANUP_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    await _forgetUploadSession(token);
   }
 
   /// Uploads one media file using the same authenticated chunk protocol as the web client.
   /// The returned upload row is still unlinked until message_send.php or the album staging API
   /// attaches it to a message.
   Future<Map<String, dynamic>> _uploadZenoraChunkedMedia({
+    required int roomId,
+    required File file,
+    required String token,
+    required String csrf,
+    CancelToken? cancelToken,
+    void Function(int sentBytes, int totalBytes)? onProgress,
+    String mediaKind = '',
+  }) {
+    return _withUploadPermit(() => _uploadZenoraChunkedMediaUnderPermit(
+          roomId: roomId,
+          file: file,
+          token: token,
+          csrf: csrf,
+          cancelToken: cancelToken,
+          onProgress: onProgress,
+          mediaKind: mediaKind,
+        ));
+  }
+
+  Future<Map<String, dynamic>> _uploadZenoraChunkedMediaUnderPermit({
     required int roomId,
     required File file,
     required String token,
@@ -1004,35 +1297,22 @@ class ZenoraApiClient {
     final options = _zenoraCsrfFormOptions(csrf);
 
     try {
-      late Response<dynamic> initResponse;
-      for (var attempt = 0; ; attempt++) {
-        try {
-          initResponse = await dio.post(
-            'upload_chunk.php',
-            data: FormData.fromMap(<String, dynamic>{
-              'op': 'init',
-              'token': token,
-              'room_id': roomId,
-              'file_name': fileName,
-              'file_type': fileType,
-              'file_size': fileSize,
-              if (mediaKind.trim().isNotEmpty) 'media_kind': mediaKind.trim(),
-            }),
-            options: options,
-            cancelToken: cancelToken,
-          );
-          break;
-        } on DioException catch (error) {
-          // A full per-user session quota is temporary. Respect Retry-After
-          // when supplied, otherwise use bounded exponential backoff.
-          if (error.response?.statusCode != 429 || attempt >= 3) rethrow;
-          final retryAfter = int.tryParse(
-            error.response?.headers.value('retry-after') ?? '',
-          );
-          final delaySeconds = (retryAfter ?? (1 << attempt)).clamp(1, 8);
-          await Future<void>.delayed(Duration(seconds: delaySeconds));
-        }
-      }
+      final initResponse = await _initializeZenoraChunkSession(
+        token: token,
+        csrf: csrf,
+        roomId: roomId,
+        fileSize: fileSize,
+        mediaKind: mediaKind,
+        cancelToken: cancelToken,
+        fields: <String, dynamic>{
+          'token': token,
+          'room_id': roomId,
+          'file_name': fileName,
+          'file_type': fileType,
+          'file_size': fileSize,
+          if (mediaKind.trim().isNotEmpty) 'media_kind': mediaKind.trim(),
+        },
+      );
       final init = _asStringMap(initResponse.data);
       if (init['ok'] != true) {
         throw ZenoraApiException(
@@ -1046,6 +1326,7 @@ class ZenoraApiClient {
       if (chunkSize <= 0 || chunkCount <= 0 || chunkCount > 4096) {
         throw const ZenoraApiException('Zenora returned invalid upload chunk limits.', 502);
       }
+      await _updateUploadSession(token, stage: 'uploading');
 
       var uploadedBytes = 0;
       for (var index = 0; index < chunkCount; index++) {
@@ -1107,6 +1388,7 @@ class ZenoraApiClient {
           finishResponse.statusCode ?? 502,
         );
       }
+      await _updateUploadSession(token, stage: 'finished', uploadId: uploadId);
       return <String, dynamic>{
         'upload_id': uploadId,
         'token': token,
@@ -1642,6 +1924,9 @@ class ZenoraApiClient {
       (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
     ).join();
     var uploadSessionCreated = false;
+    await _ensureUploadRecovery();
+    await _uploadScheduler.acquire();
+    var uploadPermitHeld = true;
 
     Options csrfFormOptions() => Options(
           headers: {'X-CSRF-Token': csrf},
@@ -1660,19 +1945,21 @@ class ZenoraApiClient {
               ? 'video/quicktime'
               : 'video/mp4';
 
-      final initResponse = await dio.post(
-        'upload_chunk.php',
-        data: FormData.fromMap(<String, dynamic>{
-          'op': 'init',
+      final initResponse = await _initializeZenoraChunkSession(
+        token: uploadToken,
+        csrf: csrf,
+        roomId: roomId,
+        fileSize: fileSize,
+        mediaKind: 'video_note',
+        cancelToken: cancelToken,
+        fields: <String, dynamic>{
           'token': uploadToken,
           'room_id': roomId,
           'file_name': normalizedName,
           'file_type': fileType,
           'file_size': fileSize,
           'media_kind': 'video_note',
-        }),
-        options: csrfFormOptions(),
-        cancelToken: cancelToken,
+        },
       );
       final initPayload = _asStringMap(initResponse.data);
       if (initPayload['ok'] != true) {
@@ -1758,6 +2045,7 @@ class ZenoraApiClient {
           finishResponse.statusCode ?? 502,
         );
       }
+      await _updateUploadSession(uploadToken, stage: 'finished', uploadId: uploadId);
 
       final sendFields = <String, dynamic>{
         'room_id': roomId,
@@ -1793,14 +2081,7 @@ class ZenoraApiClient {
         );
       }
       try {
-        await dio.post(
-          'upload_chunk.php',
-          data: FormData.fromMap(<String, dynamic>{
-            'op': 'consume',
-            'token': uploadToken,
-          }),
-          options: csrfFormOptions(),
-        );
+        await _closeZenoraChunkSession(uploadToken, csrf, 'consume');
       } catch (_) {
         // A successful message must not be reported as failed because staging
         // metadata cleanup could not be completed.
@@ -1811,19 +2092,14 @@ class ZenoraApiClient {
       // reference, so this is safe even if the send response was lost in flight.
       if (uploadSessionCreated) {
         try {
-          await dio.post(
-            'upload_chunk.php',
-            data: FormData.fromMap(<String, dynamic>{
-              'op': 'cancel',
-              'token': uploadToken,
-            }),
-            options: csrfFormOptions(),
-          );
+          await _closeZenoraChunkSession(uploadToken, csrf, 'cancel');
         } catch (_) {
           // Preserve the original upload/send exception.
         }
       }
       rethrow;
+    } finally {
+      if (uploadPermitHeld) _uploadScheduler.release();
     }
   }
 
@@ -1877,6 +2153,9 @@ class ZenoraApiClient {
     ).join();
     var uploadSessionCreated = false;
     var uploadStage = 'validation';
+    await _ensureUploadRecovery();
+    await _uploadScheduler.acquire();
+    var uploadPermitHeld = true;
 
     Options csrfFormOptions() => Options(
           headers: {'X-CSRF-Token': csrf},
@@ -1908,19 +2187,21 @@ class ZenoraApiClient {
           : (lookupMimeType(normalizedName) ?? 'audio/mp4');
 
       Future<Response<dynamic>> initializeVoiceUpload(String mime) {
-        return dio.post(
-          'upload_chunk.php',
-          data: FormData.fromMap(<String, dynamic>{
-            'op': 'init',
+        return _initializeZenoraChunkSession(
+          token: uploadToken,
+          csrf: csrf,
+          roomId: roomId,
+          fileSize: fileSize,
+          mediaKind: isMusic ? 'music' : 'voice',
+          cancelToken: cancelToken,
+          fields: <String, dynamic>{
             'token': uploadToken,
             'room_id': roomId,
             'file_name': normalizedName,
             'file_type': mime,
             'file_size': fileSize,
             'media_kind': isMusic ? 'music' : 'voice',
-          }),
-          options: csrfFormOptions(),
-          cancelToken: cancelToken,
+          },
         );
       }
 
@@ -2034,6 +2315,7 @@ class ZenoraApiClient {
           finishResponse.statusCode ?? 502,
         );
       }
+      await _updateUploadSession(uploadToken, stage: 'finished', uploadId: uploadId);
 
       final sendFields = <String, dynamic>{
         'room_id': roomId,
@@ -2101,14 +2383,7 @@ class ZenoraApiClient {
       try {
         // On idempotent replay, cancel deletes the newly uploaded orphan but
         // preserves any upload already linked to the persisted message.
-        await dio.post(
-          'upload_chunk.php',
-          data: FormData.fromMap(<String, dynamic>{
-            'op': 'cancel',
-            'token': uploadToken,
-          }),
-          options: csrfFormOptions(),
-        );
+        await _closeZenoraChunkSession(uploadToken, csrf, 'cancel');
       } catch (_) {
         // A successful send must not be reported as failed because cleanup
         // could not be completed.
@@ -2119,14 +2394,7 @@ class ZenoraApiClient {
       // reference, so this is safe even if the send response was lost in flight.
       if (uploadSessionCreated) {
         try {
-          await dio.post(
-            'upload_chunk.php',
-            data: FormData.fromMap(<String, dynamic>{
-              'op': 'cancel',
-              'token': uploadToken,
-            }),
-            options: csrfFormOptions(),
-          );
+          await _closeZenoraChunkSession(uploadToken, csrf, 'cancel');
         } catch (_) {
           // Preserve the original upload/send exception.
         }
@@ -2152,6 +2420,8 @@ class ZenoraApiClient {
         );
       }
       rethrow;
+    } finally {
+      if (uploadPermitHeld) _uploadScheduler.release();
     }
   }
 
