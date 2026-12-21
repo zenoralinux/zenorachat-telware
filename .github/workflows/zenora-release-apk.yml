@@ -1007,6 +1007,7 @@ jobs:
           grep -Fq '_retryZenoraUploadOperation' lib/core/services/zenora_api_client.dart
           grep -Fq 'UPLOAD_SESSIONS_LIMIT' lib/core/services/zenora_api_client.dart
           grep -Fq 'maxConcurrentUploads: 3' lib/core/services/zenora_api_client.dart
+          grep -Fq 'maxReservedBytes' lib/core/services/zenora_upload_policy.dart
           flutter test test/core/services/zenora_upload_policy_test.dart
           echo "Persistent upload-session recovery, bounded concurrency and 429 backoff policy verified."
 
@@ -1125,7 +1126,7 @@ jobs:
           - Voice messages and Video Notes in each conversation share one chronological playback queue. Completion advances to the next eligible media item, including across voice/video types, while music retains its existing dedicated track queue.
           - The client remains compatible with existing deployed API revisions; the companion API branch adds voice-permission validation at chunk initialization and idempotent voice-send acknowledgements.
           - Upload session tokens are persisted before initialization. Abandoned sessions from previous app runs are automatically cancelled after authentication is restored; failed cleanups remain queued for recovery.
-          - Photo, video, GIF, documents, albums, voice, music and video notes use bounded concurrency and shared Retry-After-aware HTTP 429 handling.
+          - Photo, video, GIF, documents, albums, voice, music and video notes use bounded concurrency, byte-aware reservations and shared Retry-After-aware HTTP 429 handling.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
           NOTES
