@@ -48,6 +48,7 @@ on:
       - fix/zenora-gallery-camera-upload-throttle-20261221
       - fix/zenora-upload-429-orphan-session-recovery-20261221
       - fix/zenora-upload-reconcile-heartbeat-logout-20261222
+      - fix/zenora-upload-local-policy-scheduler-20261222
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -1013,7 +1014,9 @@ jobs:
           grep -Fq '_uploadAccountBoxKey' lib/core/services/zenora_api_client.dart
           grep -Fq 'finished_pending_attach' lib/core/services/zenora_api_client.dart
           grep -Fq 'maxConcurrentUploads: 3' lib/core/services/zenora_api_client.dart
-          grep -Fq 'maxReservedBytes' lib/core/services/zenora_upload_policy.dart
+          grep -Fq 'defaultMaxConcurrentUploads = 3' lib/core/services/zenora_upload_policy.dart
+          grep -Fq 'defaultMaxReservedBytes = 768 * 1024 * 1024' lib/core/services/zenora_upload_policy.dart
+          grep -Fq 'maxReservedBytes: ZenoraUploadScheduler.defaultMaxReservedBytes' lib/core/services/zenora_api_client.dart
           flutter test test/core/services/zenora_upload_policy_test.dart
           echo "Persistent upload-session recovery, bounded concurrency and 429 backoff policy verified."
 
@@ -1132,7 +1135,8 @@ jobs:
           - Voice messages and Video Notes in each conversation share one chronological playback queue. Completion advances to the next eligible media item, including across voice/video types, while music retains its existing dedicated track queue.
           - The client remains compatible with existing deployed API revisions; the companion API branch adds voice-permission validation at chunk initialization and idempotent voice-send acknowledgements.
           - Upload session tokens are persisted before initialization. Abandoned sessions from previous app runs are automatically cancelled after authentication is restored; failed cleanups remain queued for recovery.
-          - Photo, video, GIF, documents, albums, voice, music and video notes use bounded concurrency, byte-aware reservations and shared Retry-After-aware HTTP 429 handling.
+          - Photo, video, GIF, documents, albums, voice, music and video notes use Telware-local bounded concurrency (3 active transfers) and a 768 MiB soft reservation budget; a single larger file can run alone. Retry-After-aware HTTP 429 handling remains shared across upload types.
+          - The API retains the shared init/chunk/finish/consume/cancel contract used by Web and Telware, plus configurable emergency staging ceilings (12 active sessions / 4 GiB reserved bytes per account by default) and a 512 MiB temporary-disk free-space reserve. These are server safety backstops, not the normal Telware queue policy.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
           NOTES

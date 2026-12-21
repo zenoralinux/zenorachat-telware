@@ -50,7 +50,21 @@ void main() {
   });
 
 
-  test('scheduler respects the per-user reserved byte budget', () async {
+  test('default limits are owned by the local Telware scheduler', () {
+    final scheduler = ZenoraUploadScheduler();
+    expect(
+      scheduler.maxConcurrentUploads,
+      ZenoraUploadScheduler.defaultMaxConcurrentUploads,
+    );
+    expect(
+      scheduler.maxReservedBytes,
+      ZenoraUploadScheduler.defaultMaxReservedBytes,
+    );
+    expect(scheduler.maxConcurrentUploads, 3);
+    expect(scheduler.maxReservedBytes, 768 * 1024 * 1024);
+  });
+
+  test('scheduler respects its local reserved byte budget', () async {
     final scheduler = ZenoraUploadScheduler(
       maxConcurrentUploads: 3,
       maxReservedBytes: 800,

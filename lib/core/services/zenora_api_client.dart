@@ -79,8 +79,12 @@ class ZenoraApiClient {
   static const String _uploadAccountBoxKey = 'zenora_upload_account_id';
   static final String _uploadProcessId =
       '${DateTime.now().microsecondsSinceEpoch}-${math.Random.secure().nextInt(0x7fffffff)}';
-  final ZenoraUploadScheduler _uploadScheduler =
-      ZenoraUploadScheduler(maxConcurrentUploads: 3);
+  // Queue/concurrency budgeting is owned by this Telware process. The API
+  // keeps only independent emergency resource guardrails for shared hosting.
+  final ZenoraUploadScheduler _uploadScheduler = ZenoraUploadScheduler(
+    maxConcurrentUploads: ZenoraUploadScheduler.defaultMaxConcurrentUploads,
+    maxReservedBytes: ZenoraUploadScheduler.defaultMaxReservedBytes,
+  );
   Future<void>? _uploadRecoveryFuture;
   Future<void> _uploadRegistryTail = Future<void>.value();
   bool _uploadLeaseEndpointSupported = true;

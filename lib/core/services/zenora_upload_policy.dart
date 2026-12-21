@@ -9,12 +9,15 @@ class _ZenoraUploadWaiter {
   final Completer<void> completer = Completer<void>();
 }
 
-/// Shared client-side policy for the server's four active upload-session slots
-/// and 1 GiB per-user reservation ceiling.
+/// App-local queue policy. Server-side limits are independent emergency
+/// guardrails for shared staging storage and are not mirrored here.
 class ZenoraUploadScheduler {
+  static const int defaultMaxConcurrentUploads = 3;
+  static const int defaultMaxReservedBytes = 768 * 1024 * 1024;
+
   ZenoraUploadScheduler({
-    this.maxConcurrentUploads = 3,
-    this.maxReservedBytes = 768 * 1024 * 1024,
+    this.maxConcurrentUploads = defaultMaxConcurrentUploads,
+    this.maxReservedBytes = defaultMaxReservedBytes,
   })  : assert(maxConcurrentUploads > 0),
         assert(maxReservedBytes > 0);
 
