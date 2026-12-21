@@ -45,6 +45,7 @@ on:
       - feat/zenora-telegram-gallery-send-options-20261221
       - feat/zenora-document-transfer-multi-upload-20261221
       - feat/zenora-gallery-camera-document-kind-20261221
+      - fix/zenora-gallery-camera-upload-throttle-20261221
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
