@@ -2,49 +2,86 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
 
-/// Shared client-side policy for the server's four active upload-session slots.
-///
-/// Keeping one slot free gives recovery room for a session created by a
-/// previous app process or another client using the same account.
+class _ZenoraUploadWaiter {
+  _ZenoraUploadWaiter(this.reservedBytes);
+
+  final int reservedBytes;
+  final Completer<void> completer = Completer<void>();
+}
+
+/// Shared client-side policy for the server's four active upload-session slots
+/// and 1 GiB per-user reservation ceiling.
 class ZenoraUploadScheduler {
-  ZenoraUploadScheduler({this.maxConcurrentUploads = 3})
-      : assert(maxConcurrentUploads > 0);
+  ZenoraUploadScheduler({
+    this.maxConcurrentUploads = 3,
+    this.maxReservedBytes = 768 * 1024 * 1024,
+  })  : assert(maxConcurrentUploads > 0),
+        assert(maxReservedBytes > 0);
 
   final int maxConcurrentUploads;
-  final Queue<Completer<void>> _waiters = Queue<Completer<void>>();
+  final int maxReservedBytes;
+  final Queue<_ZenoraUploadWaiter> _waiters =
+      Queue<_ZenoraUploadWaiter>();
   int _activeUploads = 0;
+  int _reservedBytes = 0;
 
   int get activeUploads => _activeUploads;
   int get waitingUploads => _waiters.length;
+  int get reservedBytes => _reservedBytes;
 
-  Future<T> run<T>(Future<T> Function() task) async {
-    await acquire();
+  bool _canAcquire(int requestedBytes) {
+    if (_activeUploads >= maxConcurrentUploads) return false;
+    // A single large file may exceed the local budget, but it runs alone.
+    if (_activeUploads == 0) return true;
+    return _reservedBytes + requestedBytes <= maxReservedBytes;
+  }
+
+  void _grant(int reservedBytes) {
+    _activeUploads++;
+    _reservedBytes += reservedBytes;
+  }
+
+  Future<T> run<T>(
+    Future<T> Function() task, {
+    int reservedBytes = 0,
+  }) async {
+    await acquire(reservedBytes: reservedBytes);
     try {
       return await task();
     } finally {
-      release();
+      release(reservedBytes: reservedBytes);
     }
   }
 
-  Future<void> acquire() async {
-    if (_activeUploads < maxConcurrentUploads) {
-      _activeUploads++;
+  Future<void> acquire({int reservedBytes = 0}) async {
+    final weight = reservedBytes < 0 ? 0 : reservedBytes;
+    if (_waiters.isEmpty && _canAcquire(weight)) {
+      _grant(weight);
       return;
     }
-    final waiter = Completer<void>();
+    final waiter = _ZenoraUploadWaiter(weight);
     _waiters.addLast(waiter);
-    await waiter.future;
+    await waiter.completer.future;
   }
 
-  void release() {
+  void release({int reservedBytes = 0}) {
     if (_activeUploads <= 0) {
       throw StateError('No Zenora upload slot is currently held.');
     }
-    if (_waiters.isNotEmpty) {
-      _waiters.removeFirst().complete();
-      return;
+    final weight = reservedBytes < 0 ? 0 : reservedBytes;
+    if (weight > _reservedBytes) {
+      throw StateError('Zenora upload reservation accounting became invalid.');
     }
     _activeUploads--;
+    _reservedBytes -= weight;
+
+    while (_waiters.isNotEmpty) {
+      final next = _waiters.first;
+      if (!_canAcquire(next.reservedBytes)) break;
+      _waiters.removeFirst();
+      _grant(next.reservedBytes);
+      next.completer.complete();
+    }
   }
 }
 
