@@ -614,13 +614,35 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   Future<void> _loadMediaFiles() async {
     if (widget.notAllowedToSend ||
         _isVideoNoteCaptureActive ||
+        _isPreparingVideoNoteCamera ||
         widget.audioRecorderService.isRecording) {
       return;
     }
 
     _textFieldFocusNode.unfocus();
-    final result = await showZenoraAttachmentGallery(context);
-    if (!mounted || result == null || result.assets.isEmpty) return;
+    final restoreVideoNoteCamera = _isVideoNoteMode &&
+        (_videoNoteRecorder.controller?.value.isInitialized ?? false);
+    if (restoreVideoNoteCamera) {
+      await _videoNoteRecorder.dispose();
+    }
+
+    AttachmentGalleryResult? result;
+    try {
+      result = await showZenoraAttachmentGallery(context);
+    } finally {
+      if (restoreVideoNoteCamera && mounted && _isVideoNoteMode) {
+        try {
+          await _videoNoteRecorder.initialize();
+        } catch (error) {
+          debugPrint('Could not restore Video Note camera after Gallery: $error');
+        }
+      }
+    }
+    if (!mounted ||
+        result == null ||
+        (result.assets.isEmpty && result.capturedMedia.isEmpty)) {
+      return;
+    }
 
     const int maxFiles = MAX_SELECTED_FILES;
     const int maxSizeInBytes = MAX_FILE_SIZE;
@@ -673,6 +695,46 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         });
       } catch (error) {
         debugPrint('Could not prepare selected gallery item: $error');
+      }
+    }
+
+    final remainingSlots = (maxFiles - selected.length).clamp(0, maxFiles).toInt();
+    for (final capture in result.capturedMedia.take(remainingSlots)) {
+      try {
+        final sourceFile = File(capture.path);
+        if (!await sourceFile.exists()) continue;
+        final size = await sourceFile.length();
+        if (size <= 0) continue;
+        if (size > maxSizeInBytes) {
+          showToastMessage(
+            'File size exceeds the limit of ${(maxSizeInBytes / 1024 / 1024).toStringAsFixed(0)} MB',
+          );
+          try {
+            await sourceFile.delete();
+          } catch (_) {}
+          continue;
+        }
+
+        final safeName = capture.fileName.replaceAll(
+          RegExp(r'[^A-Za-z0-9._-]'),
+          '_',
+        );
+        final uniqueName =
+            '${DateTime.now().microsecondsSinceEpoch}_${selected.length}_$safeName';
+        final localPath = '${appDir.path}/$uniqueName';
+        await sourceFile.copy(localPath);
+        try {
+          await sourceFile.delete();
+        } catch (_) {}
+
+        selected.add(<String, dynamic>{
+          'path': localPath,
+          'fileName': capture.fileName,
+          'contentType': capture.contentType,
+          'durationSeconds': capture.durationSeconds,
+        });
+      } catch (error) {
+        debugPrint('Could not prepare captured gallery media: $error');
       }
     }
 
