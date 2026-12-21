@@ -16,21 +16,15 @@ String normalizeZenoraMediaKind(Map<String, dynamic> row) {
       (row['upload_media_kind'] ?? '').toString().trim().toLowerCase();
   final attachments = row['media_items'];
 
-  // Album identity comes from the ordered attachment contract, not MIME.
   if (explicit == 'album' || (attachments is List && attachments.length > 1)) {
     return 'album';
   }
-
-  // Explicit semantic audio kinds always win over generic labels.
   if (explicit == 'voice' || explicit == 'music') return explicit;
-  if (uploadKind == 'voice' || uploadKind == 'music') return uploadKind;
 
-  // Preserve other explicit semantic kinds before using MIME inference.
   const semanticKinds = <String>{
     'photo', 'image', 'video', 'video_note', 'gif', 'sticker', 'text',
   };
   if (semanticKinds.contains(explicit)) return explicit;
-  if (semanticKinds.contains(uploadKind)) return uploadKind;
 
   final body = (row['body'] ?? '').toString().trimLeft();
   if (body.startsWith(':sticker:')) return 'sticker';
@@ -48,8 +42,6 @@ String normalizeZenoraMediaKind(Map<String, dynamic> row) {
     return 'video_note';
   }
 
-  // Older voice messages can have generic document/audio labels. Recognize
-  // their naming convention before promoting audio MIME/extensions to music.
   final voiceName = originalName.startsWith('voice') ||
       RegExp(r'(^|/)voice([/_ .-]|$)').hasMatch(storedName);
   if (voiceName) return 'voice';
@@ -57,8 +49,6 @@ String normalizeZenoraMediaKind(Map<String, dynamic> row) {
   final mime =
       (row['mime'] ?? '').toString().split(';').first.trim().toLowerCase();
   if (mime == 'image/gif') return 'gif';
-  if (mime.startsWith('image/')) return 'photo';
-  if (mime.startsWith('video/')) return 'video';
 
   final audioExtension = RegExp(
     r'\.(mp3|mp2|mp1|mpga|flac|m4a|m4b|mp4a|aac|wav|wave|ogg|oga|opus|aiff|aif|wma|ape|amr|3ga)$',
@@ -69,12 +59,18 @@ String normalizeZenoraMediaKind(Map<String, dynamic> row) {
       mime == 'application/ogg' ||
       mime == 'application/x-ogg';
 
-  if (hasAudioMime || hasAudioExtension || explicit == 'audio' || uploadKind == 'audio') {
+  // Preserve legacy voice/music detection before accepting generic documents.
+  if (uploadKind == 'voice' || uploadKind == 'music') return uploadKind;
+  if (hasAudioMime ||
+      hasAudioExtension ||
+      explicit == 'audio' ||
+      uploadKind == 'audio') {
     return 'music';
   }
 
-  // A generic document/file label is only trusted after audio inference.
-  if (knownKinds.contains(explicit) && (explicit == 'document' || explicit == 'file')) {
+  // Explicit document semantics override stale image/video MIME metadata.
+  if (knownKinds.contains(explicit) &&
+      (explicit == 'document' || explicit == 'file')) {
     return 'document';
   }
   if (knownKinds.contains(uploadKind) &&
@@ -82,11 +78,14 @@ String normalizeZenoraMediaKind(Map<String, dynamic> row) {
     return 'document';
   }
 
+  if (semanticKinds.contains(uploadKind)) return uploadKind;
+  if (mime.startsWith('image/')) return 'photo';
+  if (mime.startsWith('video/')) return 'video';
+
   final uploadId = int.tryParse((row['upload_id'] ?? '0').toString()) ?? 0;
   if (uploadId > 0 || storedName.isNotEmpty) return 'document';
   return 'text';
 }
-
 /// Normalize a single attachment in a mixed album. An attachment's kind must
 /// never be inferred from its siblings or from the album's logical message kind.
 String normalizeZenoraMediaItemKind(Map<String, dynamic> item) {
