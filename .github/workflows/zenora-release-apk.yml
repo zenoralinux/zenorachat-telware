@@ -1013,7 +1013,7 @@ jobs:
           grep -Fq '_cancelRegisteredUploadsBeforeLogout' lib/core/services/zenora_api_client.dart
           grep -Fq '_uploadAccountBoxKey' lib/core/services/zenora_api_client.dart
           grep -Fq 'finished_pending_attach' lib/core/services/zenora_api_client.dart
-          grep -Fq 'maxConcurrentUploads: 3' lib/core/services/zenora_api_client.dart
+          grep -Fq 'maxConcurrentUploads: ZenoraUploadScheduler.defaultMaxConcurrentUploads' lib/core/services/zenora_api_client.dart
           grep -Fq 'defaultMaxConcurrentUploads = 3' lib/core/services/zenora_upload_policy.dart
           grep -Fq 'defaultMaxReservedBytes = 768 * 1024 * 1024' lib/core/services/zenora_upload_policy.dart
           grep -Fq 'maxReservedBytes: ZenoraUploadScheduler.defaultMaxReservedBytes' lib/core/services/zenora_api_client.dart
