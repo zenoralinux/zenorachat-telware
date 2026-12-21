@@ -1031,7 +1031,6 @@ class ZenoraApiClient {
           );
           final delaySeconds = (retryAfter ?? (1 << attempt)).clamp(1, 8);
           await Future<void>.delayed(Duration(seconds: delaySeconds));
-          cancelToken?.throwIfCancellationRequested();
         }
       }
       final init = _asStringMap(initResponse.data);
