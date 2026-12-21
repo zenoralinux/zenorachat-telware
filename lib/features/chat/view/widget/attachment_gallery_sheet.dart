@@ -1457,14 +1457,14 @@ class _AttachmentGalleryCameraPageState
                     child: ClipRect(
                       child: LayoutBuilder(
                         builder: (context, constraints) {
-                          final previewRatio = camera.value.aspectRatio;
+                          final previewRatio = camera!.value.aspectRatio;
                           final width = constraints.maxWidth;
                           return FittedBox(
                             fit: BoxFit.cover,
                             child: SizedBox(
                               width: width,
                               height: width / previewRatio,
-                              child: CameraPreview(camera),
+                              child: CameraPreview(camera!),
                             ),
                           );
                         },
@@ -1479,7 +1479,7 @@ class _AttachmentGalleryCameraPageState
                     ),
                   ),
                 if (_showGrid && ready)
-                  const Positioned.fill(
+                  Positioned.fill(
                     child: IgnorePointer(
                       child: CustomPaint(painter: _GalleryCameraGridPainter()),
                     ),
