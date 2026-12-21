@@ -486,23 +486,6 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
     unawaited(_deleteCapturedFile(item.path));
   }
 
-  void _submitSelection({
-    bool sendAsFile = false,
-    bool sendWithoutGrouping = false,
-  }) {
-    if (_selectedCount == 0) return;
-    _handedOffCapturedMedia = true;
-    Navigator.of(context).pop(
-      AttachmentGalleryResult(
-        assets: List<AssetEntity>.unmodifiable(_selectedAssets),
-        capturedMedia: List<GalleryCapturedMedia>.unmodifiable(_capturedMedia),
-        caption: _captionController.text.trim(),
-        sendAsFile: sendAsFile,
-        sendWithoutGrouping: sendWithoutGrouping,
-      ),
-    );
-  }
-
   String _durationLabel(int seconds) {
     final minutes = seconds ~/ 60;
     final remainingSeconds = seconds % 60;
@@ -1080,14 +1063,14 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
   }
 
   Widget _buildSelectionStrip() {
-    if (_selectedCount == 0) return const SizedBox.shrink();
+    if (_gallerySelectionCount == 0) return const SizedBox.shrink();
 
     return SizedBox(
       height: 72,
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
         scrollDirection: Axis.horizontal,
-        itemCount: _selectedCount,
+        itemCount: _gallerySelectionCount,
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final isAsset = index < _selectedAssets.length;
@@ -2100,7 +2083,8 @@ class _GalleryCameraGridPainter extends CustomPainter {
         _musicLoading = false;
         _musicLoadingMore = false;
       });
-      unawaited(_warmMusicMetadata(assets));
+      // Metadata is loaded lazily for visible rows to avoid reading the entire
+      // music library into memory when the sheet first opens.
     } catch (error, stackTrace) {
       debugPrint('Local music library load failed: $error\n$stackTrace');
       if (mounted) {
