@@ -1004,20 +1004,36 @@ class ZenoraApiClient {
     final options = _zenoraCsrfFormOptions(csrf);
 
     try {
-      final initResponse = await dio.post(
-        'upload_chunk.php',
-        data: FormData.fromMap(<String, dynamic>{
-          'op': 'init',
-          'token': token,
-          'room_id': roomId,
-          'file_name': fileName,
-          'file_type': fileType,
-          'file_size': fileSize,
-          if (mediaKind.trim().isNotEmpty) 'media_kind': mediaKind.trim(),
-        }),
-        options: options,
-        cancelToken: cancelToken,
-      );
+      late Response<dynamic> initResponse;
+      for (var attempt = 0; ; attempt++) {
+        try {
+          initResponse = await dio.post(
+            'upload_chunk.php',
+            data: FormData.fromMap(<String, dynamic>{
+              'op': 'init',
+              'token': token,
+              'room_id': roomId,
+              'file_name': fileName,
+              'file_type': fileType,
+              'file_size': fileSize,
+              if (mediaKind.trim().isNotEmpty) 'media_kind': mediaKind.trim(),
+            }),
+            options: options,
+            cancelToken: cancelToken,
+          );
+          break;
+        } on DioException catch (error) {
+          // A full per-user session quota is temporary. Respect Retry-After
+          // when supplied, otherwise use bounded exponential backoff.
+          if (error.response?.statusCode != 429 || attempt >= 3) rethrow;
+          final retryAfter = int.tryParse(
+            error.response?.headers.value('retry-after') ?? '',
+          );
+          final delaySeconds = (retryAfter ?? (1 << attempt)).clamp(1, 8);
+          await Future<void>.delayed(Duration(seconds: delaySeconds));
+          cancelToken?.throwIfCancellationRequested();
+        }
+      }
       final init = _asStringMap(initResponse.data);
       if (init['ok'] != true) {
         throw ZenoraApiException(
