@@ -1629,9 +1629,14 @@ class _AttachmentGalleryCameraPageState
                               ),
                               SizedBox(
                                 width: 54,
-                                child: IconButton(
-                                  onPressed: _busy || _recording ? null : _switchCamera,
-                                  icon: const Icon(Icons.cameraswitch_rounded, color: Colors.white),
+                                child: Text(
+                                  '${_zoomLevel.toStringAsFixed(1)}x',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ],
