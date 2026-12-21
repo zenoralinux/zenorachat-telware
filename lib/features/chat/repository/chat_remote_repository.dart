@@ -1872,6 +1872,7 @@ class ChatRemoteRepository {
     required String clientMessageId,
     int durationSeconds = 0,
     String? replyToMessageId,
+    bool isMusic = false,
     CancelToken? cancelToken,
     void Function(int sentBytes, int totalBytes)? onUploadProgress,
   }) async {
@@ -1886,6 +1887,7 @@ class ChatRemoteRepository {
         clientMessageId: clientMessageId,
         durationSeconds: durationSeconds,
         replyToId: int.tryParse(replyToMessageId ?? '') ?? 0,
+        isMusic: isMusic,
         cancelToken: cancelToken,
         onUploadProgress: onUploadProgress,
       );
