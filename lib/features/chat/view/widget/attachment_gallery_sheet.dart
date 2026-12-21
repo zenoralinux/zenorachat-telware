@@ -1371,7 +1371,8 @@ class _AttachmentGalleryCameraPageState
     // One-finger downward movement dismisses the view; two-finger movement
     // controls zoom. Using one scale recognizer avoids the pan/scale gesture
     // arena conflict that can make swipe-to-dismiss unreliable.
-    if (!_recording && details.pointerCount == 1 && details.focalPointDelta.dy > 0) {
+    if (!_recording && details.pointerCount == 1 &&
+        (details.focalPointDelta.dy > 0 || _dragOffset > 0)) {
       setState(() {
         _dragOffset = (_dragOffset + details.focalPointDelta.dy)
             .clamp(0.0, 320.0);
