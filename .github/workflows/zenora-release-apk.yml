@@ -44,6 +44,7 @@ on:
       - feat/zenora-telegram-gallery-media-upload-20261221
       - feat/zenora-telegram-gallery-send-options-20261221
       - feat/zenora-document-transfer-multi-upload-20261221
+      - feat/zenora-gallery-camera-document-kind-20261221
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -1075,6 +1076,9 @@ jobs:
           Zenora chat Android arm64-v8a release.
 
           - Attachment Gallery displays photos and videos together, orders newest first and provides a dedicated folder selector.
+          - Gallery includes a live in-grid Camera tile for photos and videos, with flash, front/rear switching and mixed selection.
+          - Camera preview does not request microphone access; microphone permission is requested only when starting a video recording.
+          - Send as file preserves explicit document identity across chat history, reply previews and pinned-message views.
           - Photo, video and mixed-media album sends use optimistic pending bubbles with circular upload progress, a centered cancel control, failure feedback and retry on the same local message.
           - Mixed-media album uploads expose per-item progress while retaining one overall transfer progress state.
           - Gallery overflow menu provides Telegram-style Send as file and Send without grouping actions; document sends use Zenora's chunked document endpoint.
