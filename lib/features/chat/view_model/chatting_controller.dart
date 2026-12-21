@@ -88,6 +88,9 @@ class ChattingController {
   final Set<String> _photoSendInProgress = <String>{};
   final Map<String, CancelToken> _photoUploadCancelTokens = <String, CancelToken>{};
   final Map<String, int> _photoUploadLastProgress = <String, int>{};
+  static const int _maxConcurrentDocumentUploads = 2;
+  int _activeDocumentUploads = 0;
+  final Queue<Completer<void>> _documentUploadWaiters = Queue<Completer<void>>();
   final Set<String> _documentSendInProgress = <String>{};
   final Map<String, CancelToken> _documentUploadCancelTokens = <String, CancelToken>{};
   final Map<String, int> _documentUploadLastProgress = <String, int>{};
@@ -3091,6 +3094,44 @@ class ChattingController {
     );
   }
 
+  Future<bool> _acquireDocumentUploadSlot(CancelToken cancelToken) async {
+    if (cancelToken.isCancelled) return false;
+    if (_activeDocumentUploads < _maxConcurrentDocumentUploads) {
+      _activeDocumentUploads++;
+      return true;
+    }
+
+    final waiter = Completer<void>();
+    _documentUploadWaiters.addLast(waiter);
+    final granted = await Future.any<bool>([
+      waiter.future.then((_) => true),
+      cancelToken.whenCancel.then((_) => false),
+    ]);
+    if (!granted) {
+      final wasQueued = _documentUploadWaiters.remove(waiter);
+      // A release may already have handed this slot to the waiter while the
+      // cancellation signal was being delivered. Return that slot onward.
+      if (!wasQueued) _releaseDocumentUploadSlot();
+      return false;
+    }
+    if (cancelToken.isCancelled) {
+      _releaseDocumentUploadSlot();
+      return false;
+    }
+    return true;
+  }
+
+  void _releaseDocumentUploadSlot() {
+    while (_documentUploadWaiters.isNotEmpty) {
+      final next = _documentUploadWaiters.removeFirst();
+      if (!next.isCompleted) {
+        next.complete();
+        return;
+      }
+    }
+    if (_activeDocumentUploads > 0) _activeDocumentUploads--;
+  }
+
   Future<bool> _sendPendingZenoraDocumentMessage({
     required String chatId,
     required String localMessageId,
@@ -3132,7 +3173,15 @@ class ChattingController {
     _documentUploadCancelTokens[operationKey] = cancelToken;
     _documentUploadLastProgress.remove(operationKey);
 
+    var acquiredSlot = false;
     try {
+      acquiredSlot = await _acquireDocumentUploadSlot(cancelToken);
+      if (!acquiredSlot || cancelToken.isCancelled) {
+        notifier.removeLocalMessage(normalizedChatId, localMessageId);
+        await _persistCurrentZenoraChats();
+        return true;
+      }
+
       notifier.updateDocumentUploadState(
         chatId: normalizedChatId,
         localMessageId: localMessageId,
@@ -3274,6 +3323,7 @@ class ChattingController {
       await _persistCurrentZenoraChats();
       return cancelToken.isCancelled;
     } finally {
+      if (acquiredSlot) _releaseDocumentUploadSlot();
       _documentUploadCancelTokens.remove(operationKey);
       _documentUploadLastProgress.remove(operationKey);
       _documentSendInProgress.remove(operationKey);
