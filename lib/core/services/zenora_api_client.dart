@@ -983,9 +983,12 @@ class ZenoraApiClient {
         contentType: Headers.multipartFormDataContentType,
       );
 
-  Future<T> _withUploadPermit<T>(Future<T> Function() task) async {
+  Future<T> _withUploadPermit<T>({
+    required int reservedBytes,
+    required Future<T> Function() task,
+  }) async {
     await _ensureUploadRecovery();
-    return _uploadScheduler.run(task);
+    return _uploadScheduler.run(task, reservedBytes: reservedBytes);
   }
 
   Future<T> _withUploadRegistryLock<T>(Future<T> Function() action) {
@@ -1304,16 +1307,20 @@ class ZenoraApiClient {
     CancelToken? cancelToken,
     void Function(int sentBytes, int totalBytes)? onProgress,
     String mediaKind = '',
-  }) {
-    return _withUploadPermit(() => _uploadZenoraChunkedMediaUnderPermit(
-          roomId: roomId,
-          file: file,
-          token: token,
-          csrf: csrf,
-          cancelToken: cancelToken,
-          onProgress: onProgress,
-          mediaKind: mediaKind,
-        ));
+  }) async {
+    final fileSize = await file.length();
+    return _withUploadPermit(
+      reservedBytes: fileSize,
+      task: () => _uploadZenoraChunkedMediaUnderPermit(
+        roomId: roomId,
+        file: file,
+        token: token,
+        csrf: csrf,
+        cancelToken: cancelToken,
+        onProgress: onProgress,
+        mediaKind: mediaKind,
+      ),
+    );
   }
 
   Future<Map<String, dynamic>> _uploadZenoraChunkedMediaUnderPermit({
@@ -1974,7 +1981,7 @@ class ZenoraApiClient {
     ).join();
     var uploadSessionCreated = false;
     await _ensureUploadRecovery();
-    await _uploadScheduler.acquire();
+    await _uploadScheduler.acquire(reservedBytes: fileSize);
     var uploadPermitHeld = true;
 
     Options csrfFormOptions() => Options(
@@ -2160,7 +2167,7 @@ class ZenoraApiClient {
       }
       rethrow;
     } finally {
-      if (uploadPermitHeld) _uploadScheduler.release();
+      if (uploadPermitHeld) _uploadScheduler.release(reservedBytes: fileSize);
     }
   }
 
@@ -2215,7 +2222,7 @@ class ZenoraApiClient {
     var uploadSessionCreated = false;
     var uploadStage = 'validation';
     await _ensureUploadRecovery();
-    await _uploadScheduler.acquire();
+    await _uploadScheduler.acquire(reservedBytes: fileSize);
     var uploadPermitHeld = true;
 
     Options csrfFormOptions() => Options(
@@ -2494,7 +2501,7 @@ class ZenoraApiClient {
       }
       rethrow;
     } finally {
-      if (uploadPermitHeld) _uploadScheduler.release();
+      if (uploadPermitHeld) _uploadScheduler.release(reservedBytes: fileSize);
     }
   }
 
