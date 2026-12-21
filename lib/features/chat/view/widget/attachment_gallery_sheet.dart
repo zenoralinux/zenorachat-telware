@@ -1368,6 +1368,16 @@ class _AttachmentGalleryCameraPageState
   }
 
   void _onScaleUpdate(ScaleUpdateDetails details) {
+    // One-finger downward movement dismisses the view; two-finger movement
+    // controls zoom. Using one scale recognizer avoids the pan/scale gesture
+    // arena conflict that can make swipe-to-dismiss unreliable.
+    if (!_recording && details.pointerCount == 1 && details.focalPointDelta.dy > 0) {
+      setState(() {
+        _dragOffset = (_dragOffset + details.focalPointDelta.dy)
+            .clamp(0.0, 320.0);
+      });
+      return;
+    }
     final camera = _controller;
     if (camera == null || !camera.value.isInitialized || _zoomUpdatePending) return;
     final nextZoom = (_scaleStartZoom * details.scale)
@@ -1381,14 +1391,7 @@ class _AttachmentGalleryCameraPageState
     }).whenComplete(() => _zoomUpdatePending = false);
   }
 
-  void _onDismissDragUpdate(DragUpdateDetails details) {
-    if (_recording) return;
-    setState(() {
-      _dragOffset = (_dragOffset + details.delta.dy).clamp(0.0, 320.0);
-    });
-  }
-
-  void _onDismissDragEnd(DragEndDetails details) {
+  void _onScaleEnd(ScaleEndDetails details) {
     if (_recording) return;
     if (_dragOffset > 130 || details.velocity.pixelsPerSecond.dy > 900) {
       unawaited(_closeCamera());
@@ -1438,10 +1441,9 @@ class _AttachmentGalleryCameraPageState
         backgroundColor: Colors.black,
         body: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onVerticalDragUpdate: _onDismissDragUpdate,
-          onVerticalDragEnd: _onDismissDragEnd,
           onScaleStart: _onScaleStart,
           onScaleUpdate: _onScaleUpdate,
+          onScaleEnd: _onScaleEnd,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
