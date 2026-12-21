@@ -328,7 +328,7 @@ class ZenoraMusicPlaybackService {
     _loadedPath = null;
     _activeRoomId = '';
     currentTrackNotifier.value = null;
-    ZenoraMediaPlaybackFocus.release(ZenoraActiveMediaKind.music);
+    ZenoraMediaPlaybackFocus.clear(ZenoraActiveMediaKind.music);
   }
 
   void _startPlayer() {
