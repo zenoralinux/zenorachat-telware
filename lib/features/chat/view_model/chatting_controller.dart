@@ -404,8 +404,7 @@ class ChattingController {
             message.localId.isNotEmpty &&
             message.messageType == MessageType.normal &&
             message.messageContentType == MessageContentType.audio &&
-            message.content is AudioContent &&
-            (message.content as AudioContent).isMusic != true) {
+            message.content is AudioContent) {
           final voice = message.content as AudioContent;
           if ((voice.filePath ?? '').trim().isNotEmpty) {
             await _sendPendingZenoraVoiceMessage(
@@ -1589,7 +1588,6 @@ class ChattingController {
         msgType == MessageType.normal &&
         content is AudioContent &&
         contentType == MessageContentType.audio &&
-        content.isMusic != true &&
         (content.filePath ?? '').trim().isNotEmpty) {
       await _sendPendingZenoraVoiceMessage(
         chatId: chatID!,
@@ -2595,8 +2593,7 @@ class ChattingController {
           pendingMessage.senderId != _ref.read(userProvider)?.id ||
           pendingMessage.messageType != MessageType.normal ||
           pendingMessage.messageContentType != MessageContentType.audio ||
-          pendingMessage.content is! AudioContent ||
-          (pendingMessage.content as AudioContent).isMusic == true) {
+          pendingMessage.content is! AudioContent) {
         return;
       }
 
@@ -2622,6 +2619,7 @@ class ChattingController {
         clientMessageId: pendingMessage.localId,
         durationSeconds: voice.duration ?? 0,
         replyToMessageId: pendingMessage.parentMessage,
+        isMusic: voice.isMusic == true,
         cancelToken: cancelToken,
         onUploadProgress: (sentBytes, totalBytes) {
           if (cancelToken.isCancelled || totalBytes <= 0) return;
