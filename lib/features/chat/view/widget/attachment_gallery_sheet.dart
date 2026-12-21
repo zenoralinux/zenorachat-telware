@@ -2305,8 +2305,6 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
   }
 
 }
-class _AttachmentGalleryCameraPage
-}
 class _AttachmentGalleryCameraPage extends StatefulWidget {
   const _AttachmentGalleryCameraPage({required this.cameras});
 
