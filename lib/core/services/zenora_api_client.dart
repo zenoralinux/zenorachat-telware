@@ -1126,6 +1126,28 @@ class ZenoraApiClient {
     }
   }
 
+  Future<Response<dynamic>> _retryZenoraUploadOperation(
+    Future<Response<dynamic>> Function() request, {
+    CancelToken? cancelToken,
+  }) async {
+    for (var attempt = 0; ; attempt++) {
+      try {
+        return await request();
+      } on DioException catch (error) {
+        if (error.response?.statusCode != 429 ||
+            attempt >= 3 ||
+            cancelToken?.isCancelled == true) {
+          rethrow;
+        }
+        final delay = ZenoraUploadRetryPolicy.retryDelay(
+          attempt,
+          retryAfter: error.response?.headers.value('retry-after'),
+        );
+        await Future<void>.delayed(delay);
+      }
+    }
+  }
+
   Future<Response<dynamic>> _initializeZenoraChunkSession({
     required String token,
     required String csrf,
@@ -1346,32 +1368,39 @@ class ZenoraApiClient {
         if (chunkLength <= 0) {
           throw const ZenoraApiException('Invalid media chunk length.', 422);
         }
-        final multipartChunk = MultipartFile.fromStream(
-          () => file.openRead(start, start + chunkLength),
-          chunkLength,
-          filename: '$fileName.part-$index',
-        );
-        final chunkResponse = await dio.post(
-          'upload_chunk.php',
-          data: FormData.fromMap(<String, dynamic>{
-            'op': 'chunk',
-            'token': token,
-            'chunk_index': index,
-            'chunk': multipartChunk,
-          }),
-          options: options,
+        var maxCurrentChunkBytes = 0;
+        final chunkResponse = await _retryZenoraUploadOperation(
+          () => dio.post(
+            'upload_chunk.php',
+            data: FormData.fromMap(<String, dynamic>{
+              'op': 'chunk',
+              'token': token,
+              'chunk_index': index,
+              // Recreate the stream and multipart body for every safe retry.
+              'chunk': MultipartFile.fromStream(
+                () => file.openRead(start, start + chunkLength),
+                chunkLength,
+                filename: '$fileName.part-$index',
+              ),
+            }),
+            options: options,
+            cancelToken: cancelToken,
+            onSendProgress: (sent, total) {
+              final requestLength = total > 0 ? total : chunkLength;
+              final current = (sent * chunkLength / requestLength)
+                  .round()
+                  .clamp(0, chunkLength)
+                  .toInt();
+              if (current > maxCurrentChunkBytes) {
+                maxCurrentChunkBytes = current;
+              }
+              onProgress?.call(
+                (uploadedBytes + maxCurrentChunkBytes).clamp(0, fileSize).toInt(),
+                fileSize,
+              );
+            },
+          ),
           cancelToken: cancelToken,
-          onSendProgress: (sent, total) {
-            final requestLength = total > 0 ? total : chunkLength;
-            final current = (sent * chunkLength / requestLength)
-                .round()
-                .clamp(0, chunkLength)
-                .toInt();
-            onProgress?.call(
-              (uploadedBytes + current).clamp(0, fileSize).toInt(),
-              fileSize,
-            );
-          },
         );
         final chunk = _asStringMap(chunkResponse.data);
         if (chunk['ok'] != true ||
@@ -1999,32 +2028,41 @@ class ZenoraApiClient {
         if (chunkLength <= 0) {
           throw const ZenoraApiException('The server returned an invalid upload chunk.', 502);
         }
-        final multipartChunk = await MultipartFile.fromStream(
-          () => file.openRead(start, start + chunkLength),
-          chunkLength,
-          filename: 'video-note-$index.part',
-        );
-        final chunkResponse = await dio.post(
-          'upload_chunk.php',
-          data: FormData.fromMap(<String, dynamic>{
-            'op': 'chunk',
-            'token': uploadToken,
-            'chunk_index': index,
-            'chunk': multipartChunk,
-          }),
-          options: csrfFormOptions(),
-          cancelToken: cancelToken,
-          onSendProgress: (sent, total) {
-            final requestLength = total > 0 ? total : chunkLength;
-            final currentChunkBytes = (sent * chunkLength / requestLength)
-                .round()
-                .clamp(0, chunkLength)
-                .toInt();
-            onUploadProgress?.call(
-              (uploadedBytes + currentChunkBytes).clamp(0, fileSize).toInt(),
-              fileSize,
+        var maxCurrentChunkBytes = 0;
+        final chunkResponse = await _retryZenoraUploadOperation(
+          () async {
+            final multipartChunk = await MultipartFile.fromStream(
+              () => file.openRead(start, start + chunkLength),
+              chunkLength,
+              filename: 'video-note-$index.part',
+            );
+            return dio.post(
+              'upload_chunk.php',
+              data: FormData.fromMap(<String, dynamic>{
+                'op': 'chunk',
+                'token': uploadToken,
+                'chunk_index': index,
+                'chunk': multipartChunk,
+              }),
+              options: csrfFormOptions(),
+              cancelToken: cancelToken,
+              onSendProgress: (sent, total) {
+                final requestLength = total > 0 ? total : chunkLength;
+                final currentChunkBytes = (sent * chunkLength / requestLength)
+                    .round()
+                    .clamp(0, chunkLength)
+                    .toInt();
+                if (currentChunkBytes > maxCurrentChunkBytes) {
+                  maxCurrentChunkBytes = currentChunkBytes;
+                }
+                onUploadProgress?.call(
+                  (uploadedBytes + maxCurrentChunkBytes).clamp(0, fileSize).toInt(),
+                  fileSize,
+                );
+              },
             );
           },
+          cancelToken: cancelToken,
         );
         final chunkPayload = _asStringMap(chunkResponse.data);
         if (chunkPayload['ok'] != true ||
@@ -2038,13 +2076,16 @@ class ZenoraApiClient {
         onUploadProgress?.call(uploadedBytes, fileSize);
       }
 
-      final finishResponse = await dio.post(
-        'upload_chunk.php',
-        data: FormData.fromMap(<String, dynamic>{
-          'op': 'finish',
-          'token': uploadToken,
-        }),
-        options: csrfFormOptions(),
+      final finishResponse = await _retryZenoraUploadOperation(
+        () => dio.post(
+          'upload_chunk.php',
+          data: FormData.fromMap(<String, dynamic>{
+            'op': 'finish',
+            'token': uploadToken,
+          }),
+          options: csrfFormOptions(),
+          cancelToken: cancelToken,
+        ),
         cancelToken: cancelToken,
       );
       final finishPayload = _asStringMap(finishResponse.data);
@@ -2268,32 +2309,41 @@ class ZenoraApiClient {
         if (chunkLength <= 0) {
           throw const ZenoraApiException('The server returned an invalid upload chunk.', 502);
         }
-        final multipartChunk = await MultipartFile.fromStream(
-          () => file.openRead(start, start + chunkLength),
-          chunkLength,
-          filename: 'voice-message-$index.part',
-        );
-        final chunkResponse = await dio.post(
-          'upload_chunk.php',
-          data: FormData.fromMap(<String, dynamic>{
-            'op': 'chunk',
-            'token': uploadToken,
-            'chunk_index': index,
-            'chunk': multipartChunk,
-          }),
-          options: csrfFormOptions(),
-          cancelToken: cancelToken,
-          onSendProgress: (sent, total) {
-            final requestLength = total > 0 ? total : chunkLength;
-            final currentChunkBytes = (sent * chunkLength / requestLength)
-                .round()
-                .clamp(0, chunkLength)
-                .toInt();
-            onUploadProgress?.call(
-              (uploadedBytes + currentChunkBytes).clamp(0, fileSize).toInt(),
-              fileSize,
+        var maxCurrentChunkBytes = 0;
+        final chunkResponse = await _retryZenoraUploadOperation(
+          () async {
+            final multipartChunk = await MultipartFile.fromStream(
+              () => file.openRead(start, start + chunkLength),
+              chunkLength,
+              filename: 'voice-message-$index.part',
+            );
+            return dio.post(
+              'upload_chunk.php',
+              data: FormData.fromMap(<String, dynamic>{
+                'op': 'chunk',
+                'token': uploadToken,
+                'chunk_index': index,
+                'chunk': multipartChunk,
+              }),
+              options: csrfFormOptions(),
+              cancelToken: cancelToken,
+              onSendProgress: (sent, total) {
+                final requestLength = total > 0 ? total : chunkLength;
+                final currentChunkBytes = (sent * chunkLength / requestLength)
+                    .round()
+                    .clamp(0, chunkLength)
+                    .toInt();
+                if (currentChunkBytes > maxCurrentChunkBytes) {
+                  maxCurrentChunkBytes = currentChunkBytes;
+                }
+                onUploadProgress?.call(
+                  (uploadedBytes + maxCurrentChunkBytes).clamp(0, fileSize).toInt(),
+                  fileSize,
+                );
+              },
             );
           },
+          cancelToken: cancelToken,
         );
         final chunkPayload = _asStringMap(chunkResponse.data);
         if (chunkPayload['ok'] != true ||
@@ -2308,13 +2358,16 @@ class ZenoraApiClient {
       }
 
       uploadStage = 'finalization';
-      final finishResponse = await dio.post(
-        'upload_chunk.php',
-        data: FormData.fromMap(<String, dynamic>{
-          'op': 'finish',
-          'token': uploadToken,
-        }),
-        options: csrfFormOptions(),
+      final finishResponse = await _retryZenoraUploadOperation(
+        () => dio.post(
+          'upload_chunk.php',
+          data: FormData.fromMap(<String, dynamic>{
+            'op': 'finish',
+            'token': uploadToken,
+          }),
+          options: csrfFormOptions(),
+          cancelToken: cancelToken,
+        ),
         cancelToken: cancelToken,
       );
       final finishPayload = _asStringMap(finishResponse.data);
