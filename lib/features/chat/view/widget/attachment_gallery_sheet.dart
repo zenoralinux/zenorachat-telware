@@ -1664,8 +1664,9 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
     );
   }
 
-  Widget _buildFilesBody() {
+  Widget _buildFilesBody(ScrollController scrollController) {
     return ListView(
+      controller: scrollController,
       padding: const EdgeInsets.only(top: 6, bottom: 8),
       children: [
         Container(
@@ -1823,7 +1824,9 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                       filled: true,
                       fillColor: Palette.background,
                       contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(22),
                         borderSide: BorderSide.none,
@@ -1837,15 +1840,18 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                   borderRadius: BorderRadius.circular(22),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(22),
-                    onTap: _submitSelection,
+                    onTap: () => unawaited(_submitSelection()),
                     child: SizedBox(
                       width: 58,
                       height: 42,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.send_rounded,
-                              color: Palette.background, size: 18),
+                          const Icon(
+                            Icons.send_rounded,
+                            color: Palette.background,
+                            size: 18,
+                          ),
                           const SizedBox(width: 3),
                           Text(
                             '${_selectedCount}',
@@ -1897,30 +1903,39 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
     );
   }
 
-  Widget _buildTab(IconData icon, String label, {bool active = false, required VoidCallback onTap}) {
+  Widget _buildTab(
+    IconData icon,
+    String label, {
+    bool active = false,
+    required VoidCallback onTap,
+  }) {
     return Expanded(
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: Opacity(
-        opacity: active ? 1 : 0.55,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 19,
-                color: active ? Palette.accent : Palette.accentText),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: TextStyle(
-                color: active ? Palette.accent : Palette.accentText,
-                fontSize: 11,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              ),
+          opacity: active ? 1 : 0.55,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 19,
+                  color: active ? Palette.accent : Palette.accentText,
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: active ? Palette.accent : Palette.accentText,
+                    fontSize: 11,
+                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ],
             ),
-          ],
           ),
         ),
       ),
@@ -2030,7 +2045,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                   child: switch (_activeTab) {
                     _AttachmentTab.gallery => _buildGalleryBody(scrollController),
                     _AttachmentTab.music => _buildMusicBody(scrollController),
-                    _AttachmentTab.files => _buildFilesBody(),
+                    _AttachmentTab.files => _buildFilesBody(scrollController),
                   },
                 ),
                 _buildFooter(),
