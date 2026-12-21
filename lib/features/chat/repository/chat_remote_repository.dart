@@ -1643,6 +1643,7 @@ class ChatRemoteRepository {
     required String clientMessageId,
     String? caption,
     String? replyToMessageId,
+    CancelToken? cancelToken,
     void Function(int sentBytes, int totalBytes)? onUploadProgress,
   }) async {
     try {
@@ -1656,6 +1657,7 @@ class ChatRemoteRepository {
         clientMessageId: clientMessageId,
         caption: caption ?? '',
         replyToId: int.tryParse(replyToMessageId ?? '') ?? 0,
+        cancelToken: cancelToken,
         onUploadProgress: onUploadProgress,
       );
       final message = _asMap(payload['message']);
@@ -1683,6 +1685,7 @@ class ChatRemoteRepository {
     String? caption,
     int durationSeconds = 0,
     String? replyToMessageId,
+    CancelToken? cancelToken,
     void Function(int sentBytes, int totalBytes)? onUploadProgress,
   }) async {
     try {
@@ -1697,6 +1700,7 @@ class ChatRemoteRepository {
         caption: caption ?? '',
         durationSeconds: durationSeconds,
         replyToId: int.tryParse(replyToMessageId ?? '') ?? 0,
+        cancelToken: cancelToken,
         onUploadProgress: onUploadProgress,
       );
       final message = _asMap(payload['message']);
@@ -1722,6 +1726,7 @@ class ChatRemoteRepository {
     String? caption,
     String? replyToMessageId,
     List<int> durationsSeconds = const <int>[],
+    CancelToken? cancelToken,
     void Function(int sentBytes, int totalBytes)? onUploadProgress,
   }) async {
     try {
@@ -1735,6 +1740,7 @@ class ChatRemoteRepository {
         caption: caption ?? '',
         replyToId: int.tryParse(replyToMessageId ?? '') ?? 0,
         durationsSeconds: durationsSeconds,
+        cancelToken: cancelToken,
         onUploadProgress: onUploadProgress,
       );
       if (payload['ok'] != true || (payload['id'] ?? 0).toString() == '0') {

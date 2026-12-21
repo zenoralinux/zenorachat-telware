@@ -17,6 +17,8 @@ class ZenoraVideoMessageWidget extends StatefulWidget {
   final void Function(String?) onDownloadTap;
   final void Function(int uploadId, String filePath)? onMediaDownloaded;
   final VoidCallback? onForward;
+  final VoidCallback? onCancelUpload;
+  final VoidCallback? onRetryUpload;
 
   const ZenoraVideoMessageWidget({
     super.key,
@@ -29,6 +31,8 @@ class ZenoraVideoMessageWidget extends StatefulWidget {
     required this.onDownloadTap,
     this.onMediaDownloaded,
     this.onForward,
+    this.onCancelUpload,
+    this.onRetryUpload,
   });
 
   @override
@@ -172,6 +176,7 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
   }
 
   void _openViewer() {
+    if (widget.content.isUploading || widget.content.uploadFailed) return;
     final item = <String, dynamic>{
       'upload_id': _uploadId,
       'uploadId': _uploadId,
@@ -273,32 +278,57 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
                       ),
                       Center(
                         child: Material(
-                          color: Colors.black.withOpacity(.48),
+                          color: Colors.black.withOpacity(.52),
                           shape: const CircleBorder(),
                           child: InkWell(
                             customBorder: const CircleBorder(),
-                            onTap: _downloading ? _downloadOrCancel : (local ? _openViewer : _downloadOrCancel),
+                            onTap: widget.content.isUploading
+                                ? widget.onCancelUpload
+                                : widget.content.uploadFailed
+                                    ? widget.onRetryUpload
+                                    : (_downloading
+                                        ? _downloadOrCancel
+                                        : (local ? _openViewer : _downloadOrCancel)),
                             child: SizedBox(
                               width: 58,
                               height: 58,
                               child: Center(
-                                child: _downloading
-                                    ? SizedBox(
-                                        width: 35,
-                                        height: 35,
-                                        child: CircularProgressIndicator(
-                                          value: _progress,
-                                          strokeWidth: 2.8,
-                                          color: Colors.white,
-                                          backgroundColor: Colors.white24,
-                                        ),
+                                child: widget.content.isUploading
+                                    ? Stack(
+                                        alignment: Alignment.center,
+                                        children: [
+                                          SizedBox(
+                                            width: 35,
+                                            height: 35,
+                                            child: CircularProgressIndicator(
+                                              value: widget.content.uploadProgress,
+                                              strokeWidth: 2.8,
+                                              color: Colors.white,
+                                              backgroundColor: Colors.white24,
+                                            ),
+                                          ),
+                                          const Icon(Icons.close_rounded, color: Colors.white, size: 21),
+                                        ],
                                       )
-                                    : Icon(
-                                        _failed ? Icons.refresh_rounded
-                                            : (local ? Icons.play_arrow_rounded : Icons.download_rounded),
-                                        color: Colors.white,
-                                        size: 32,
-                                      ),
+                                    : widget.content.uploadFailed
+                                        ? const Icon(Icons.refresh_rounded, color: Colors.white, size: 32)
+                                        : _downloading
+                                            ? SizedBox(
+                                                width: 35,
+                                                height: 35,
+                                                child: CircularProgressIndicator(
+                                                  value: _progress,
+                                                  strokeWidth: 2.8,
+                                                  color: Colors.white,
+                                                  backgroundColor: Colors.white24,
+                                                ),
+                                              )
+                                            : Icon(
+                                                _failed ? Icons.refresh_rounded
+                                                    : (local ? Icons.play_arrow_rounded : Icons.download_rounded),
+                                                color: Colors.white,
+                                                size: 32,
+                                              ),
                               ),
                             ),
                           ),

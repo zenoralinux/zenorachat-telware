@@ -257,6 +257,13 @@ class ImageContent extends MessageContent {
   @HiveField(11)
   final List<Map<String, dynamic>>? mediaItems;
 
+  // Upload state is ephemeral and intentionally excluded from the Hive schema.
+  final double uploadProgress;
+  final bool isUploading;
+  final bool uploadFailed;
+  final String? uploadError;
+  final int uploadingMediaIndex;
+
   ImageContent({
     super.mediaUrl,
     super.filePath,
@@ -270,6 +277,11 @@ class ImageContent extends MessageContent {
     this.imageWidth,
     this.imageHeight,
     this.mediaItems,
+    this.uploadProgress = 0,
+    this.isUploading = false,
+    this.uploadFailed = false,
+    this.uploadError,
+    this.uploadingMediaIndex = 0,
   });
 
   @override
@@ -286,6 +298,11 @@ class ImageContent extends MessageContent {
         'imageWidth': imageWidth,
         'imageHeight': imageHeight,
         'mediaItems': mediaItems,
+        'uploadProgress': uploadProgress,
+        'isUploading': isUploading,
+        'uploadFailed': uploadFailed,
+        'uploadError': uploadError,
+        'uploadingMediaIndex': uploadingMediaIndex,
       };
 
   @override
@@ -303,6 +320,12 @@ class ImageContent extends MessageContent {
     int? imageWidth,
     int? imageHeight,
     List<Map<String, dynamic>>? mediaItems,
+    double? uploadProgress,
+    bool? isUploading,
+    bool? uploadFailed,
+    String? uploadError,
+    bool clearUploadError = false,
+    int? uploadingMediaIndex,
   }) {
     return ImageContent(
       mediaUrl: imageUrl ?? super.mediaUrl,
@@ -317,6 +340,11 @@ class ImageContent extends MessageContent {
       imageWidth: imageWidth ?? this.imageWidth,
       imageHeight: imageHeight ?? this.imageHeight,
       mediaItems: mediaItems ?? this.mediaItems,
+      uploadProgress: uploadProgress ?? this.uploadProgress,
+      isUploading: isUploading ?? this.isUploading,
+      uploadFailed: uploadFailed ?? this.uploadFailed,
+      uploadError: clearUploadError ? null : (uploadError ?? this.uploadError),
+      uploadingMediaIndex: uploadingMediaIndex ?? this.uploadingMediaIndex,
     );
   }
 

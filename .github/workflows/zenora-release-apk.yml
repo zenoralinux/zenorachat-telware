@@ -41,6 +41,7 @@ on:
       - fix/zenora-video-note-miniplayer-trim-20261220
       - fix/zenora-video-note-recording-gestures-20261220
       - feat/zenora-telegram-attachment-gallery-stage1-20261220
+      - feat/zenora-telegram-gallery-media-upload-20261221
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205

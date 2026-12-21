@@ -19,6 +19,12 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
   final void Function(String?) onDownloadTap;
   final ZenoraPhotoDownloaded? onMediaItemDownloaded;
   final VoidCallback? onForward;
+  final bool isUploading;
+  final double uploadProgress;
+  final bool uploadFailed;
+  final int uploadingMediaIndex;
+  final VoidCallback? onCancelUpload;
+  final VoidCallback? onRetryUpload;
 
   const ZenoraPhotoMessageWidget({
     super.key,
@@ -31,6 +37,12 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
     required this.onDownloadTap,
     this.onMediaItemDownloaded,
     this.onForward,
+    this.isUploading = false,
+    this.uploadProgress = 0,
+    this.uploadFailed = false,
+    this.uploadingMediaIndex = 0,
+    this.onCancelUpload,
+    this.onRetryUpload,
   });
 
   List<Map<String, dynamic>> _items() {
@@ -69,6 +81,7 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
   }
 
   void _openViewer(BuildContext context, List<Map<String, dynamic>> items, int index) {
+    if (isUploading || uploadFailed) return;
     final viewerItems = items.map((item) => <String, dynamic>{
       ...item,
       'message_id': messageId,
@@ -122,6 +135,11 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
                   forceSquare: false,
                   onOpen: () => _openViewer(context, items, 0),
                   onDownloaded: (uploadId, path) => onDownloadTap(path),
+                  isUploading: isUploading,
+                  uploadProgress: uploadProgress,
+                  uploadFailed: uploadFailed,
+                  onCancelUpload: onCancelUpload,
+                  onRetryUpload: onRetryUpload,
                 ),
               ),
             ),
@@ -144,6 +162,11 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
         item: items[index],
         messageKey: messageKey,
         forceSquare: true,
+        isUploading: isUploading && uploadingMediaIndex == index,
+        uploadProgress: uploadProgress,
+        uploadFailed: uploadFailed && uploadingMediaIndex == index,
+        onCancelUpload: onCancelUpload,
+        onRetryUpload: onRetryUpload,
         remainderCount: showRemainder ? items.length - 4 : 0,
         onOpen: () => _openViewer(context, items, index),
         onDownloaded: (uploadId, path) => onMediaItemDownloaded?.call(uploadId, path),
@@ -218,6 +241,11 @@ class _ZenoraPhotoTile extends StatefulWidget {
   final int remainderCount;
   final VoidCallback onOpen;
   final ZenoraPhotoDownloaded onDownloaded;
+  final bool isUploading;
+  final double uploadProgress;
+  final bool uploadFailed;
+  final VoidCallback? onCancelUpload;
+  final VoidCallback? onRetryUpload;
 
   const _ZenoraPhotoTile({
     required this.item,
@@ -226,6 +254,11 @@ class _ZenoraPhotoTile extends StatefulWidget {
     required this.onOpen,
     required this.onDownloaded,
     this.remainderCount = 0,
+    this.isUploading = false,
+    this.uploadProgress = 0,
+    this.uploadFailed = false,
+    this.onCancelUpload,
+    this.onRetryUpload,
   });
 
   @override
@@ -420,7 +453,45 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
                   ),
                 ),
               ),
-            if (!downloaded)
+            if (widget.isUploading || widget.uploadFailed)
+              Center(
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: widget.isUploading ? widget.onCancelUpload : widget.onRetryUpload,
+                    child: Container(
+                      width: widget.forceSquare ? 48 : 56,
+                      height: widget.forceSquare ? 48 : 56,
+                      decoration: const BoxDecoration(
+                        color: Color(0xCC080B12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: widget.isUploading
+                            ? Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  SizedBox(
+                                    width: 31,
+                                    height: 31,
+                                    child: CircularProgressIndicator(
+                                      value: widget.uploadProgress,
+                                      strokeWidth: 2.8,
+                                      color: Colors.white,
+                                      backgroundColor: Colors.white30,
+                                    ),
+                                  ),
+                                  const Icon(Icons.close_rounded, color: Colors.white, size: 18),
+                                ],
+                              )
+                            : const Icon(Icons.refresh_rounded, color: Colors.white, size: 27),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            else if (!downloaded)
               Center(
                 child: Material(
                   color: Colors.transparent,

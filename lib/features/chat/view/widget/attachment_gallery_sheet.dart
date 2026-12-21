@@ -40,6 +40,13 @@ class AttachmentGallerySheet extends StatefulWidget {
 class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
   static const int _pageSize = 60;
   static const int _maxSelection = 10;
+  static final FilterOptionGroup _galleryFilter = FilterOptionGroup(
+    imageOption: const FilterOption(),
+    videoOption: const FilterOption(),
+    orders: <OrderOption>[
+      OrderOption(type: OrderOptionType.createDate, asc: false),
+    ],
+  );
 
   final TextEditingController _captionController = TextEditingController();
   final Map<String, Future<Uint8List?>> _thumbnailCache =
@@ -93,6 +100,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
       final albums = await PhotoManager.getAssetPathList(
         type: RequestType.common,
         hasAll: true,
+        filterOption: _galleryFilter,
       );
       if (!mounted) return;
 
@@ -250,61 +258,78 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
   }
 
   Widget _buildHeader() {
-    final album = _selectedAlbum;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
       child: Row(
         children: [
-          Expanded(
-            child: _albums.isEmpty || album == null
-                ? const Text(
-                    'Gallery',
-                    style: TextStyle(
-                      color: Palette.primaryText,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  )
-                : DropdownButtonHideUnderline(
-                    child: DropdownButton<AssetPathEntity>(
-                      value: album,
-                      dropdownColor: Palette.trinary,
-                      icon: const Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        color: Palette.primaryText,
-                      ),
-                      style: const TextStyle(
-                        color: Palette.primaryText,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      items: _albums
-                          .map(
-                            (path) => DropdownMenuItem<AssetPathEntity>(
-                              value: path,
-                              child: Text(
-                                path.isAll ? 'Gallery' : path.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: _isLoading
-                          ? null
-                          : (path) {
-                              if (path != null) unawaited(_selectAlbum(path));
-                            },
+          const Expanded(
+            child: Text(
+              'Gallery',
+              style: TextStyle(
+                color: Palette.primaryText,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          PopupMenuButton<AssetPathEntity>(
+            enabled: !_isLoading && _albums.isNotEmpty,
+            color: Palette.trinary,
+            tooltip: 'Select folder',
+            onSelected: (album) => unawaited(_selectAlbum(album)),
+            itemBuilder: (context) => _albums
+                .map(
+                  (album) => PopupMenuItem<AssetPathEntity>(
+                    value: album,
+                    child: Row(
+                      children: [
+                        Icon(
+                          album.isAll ? Icons.photo_library_outlined : Icons.folder_outlined,
+                          size: 19,
+                          color: album.id == _selectedAlbum?.id
+                              ? Palette.accent
+                              : Palette.accentText,
+                        ),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            album.isAll ? 'Gallery' : album.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (album.id == _selectedAlbum?.id) ...[
+                          const SizedBox(width: 8),
+                          const Icon(Icons.check_rounded, size: 17, color: Palette.accent),
+                        ],
+                      ],
                     ),
                   ),
-          ),
-          Text(
-            _selectedAssets.isEmpty
-                ? 'Select media'
-                : '${_selectedAssets.length}/$_maxSelection selected',
-            style: const TextStyle(
-              color: Palette.accentText,
-              fontSize: 12,
+                )
+                .toList(),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              decoration: BoxDecoration(
+                color: Palette.background,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.folder_open_rounded, color: Palette.accent, size: 17),
+                  SizedBox(width: 6),
+                  Text(
+                    'Select folder',
+                    style: TextStyle(
+                      color: Palette.primaryText,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  SizedBox(width: 2),
+                  Icon(Icons.keyboard_arrow_down_rounded, color: Palette.accentText, size: 17),
+                ],
+              ),
             ),
           ),
           IconButton(

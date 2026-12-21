@@ -1165,6 +1165,18 @@ class MessageTileWidget extends ConsumerWidget {
             messageId: int.tryParse(messageModel.id ?? '') ?? 0,
             onDownloadTap: onDownloadTap,
             onMediaItemDownloaded: onMediaItemDownloaded,
+            isUploading: imageContent.isUploading,
+            uploadProgress: imageContent.uploadProgress,
+            uploadFailed: imageContent.uploadFailed,
+            uploadingMediaIndex: imageContent.uploadingMediaIndex,
+            onCancelUpload: () => ref.read(chattingControllerProvider).cancelPhotoMessageUpload(
+              chatId: chatId,
+              localMessageId: messageModel.localId,
+            ),
+            onRetryUpload: () => ref.read(chattingControllerProvider).retryPhotoMessageUpload(
+              chatId: chatId,
+              localMessageId: messageModel.localId,
+            ),
             onForward: () {
               unawaited(openForwardDestination(
                 context: context,
@@ -1223,6 +1235,14 @@ class MessageTileWidget extends ConsumerWidget {
             timestamp: messageModel.timestamp,
             onDownloadTap: onDownloadTap,
             onMediaDownloaded: onMediaItemDownloaded,
+            onCancelUpload: () => ref.read(chattingControllerProvider).cancelVideoMessageUpload(
+              chatId: chatId,
+              localMessageId: messageModel.localId,
+            ),
+            onRetryUpload: () => ref.read(chattingControllerProvider).retryVideoMessageUpload(
+              chatId: chatId,
+              localMessageId: messageModel.localId,
+            ),
             onForward: () {
               unawaited(openForwardDestination(
                 context: context,
