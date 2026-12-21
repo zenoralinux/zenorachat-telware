@@ -46,6 +46,7 @@ on:
       - feat/zenora-document-transfer-multi-upload-20261221
       - feat/zenora-gallery-camera-document-kind-20261221
       - fix/zenora-gallery-camera-upload-throttle-20261221
+      - fix/zenora-upload-429-orphan-session-recovery-20261221
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -994,6 +995,20 @@ jobs:
           grep -Fq 'microsecondsSinceEpoch' lib/features/chat/view_model/chats_view_model.dart
           echo "Document upload/download progress, cancellation, retry and independent gallery bubbles verified."
 
+      - name: Verify Zenora upload session recovery and retry policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'active_upload_sessions' lib/core/services/zenora_api_client.dart
+          grep -Fq '_registerUploadSession' lib/core/services/zenora_api_client.dart
+          grep -Fq '_recoverPersistedUploadSessions' lib/core/services/zenora_api_client.dart
+          grep -Fq 'cleanup_pending' lib/core/services/zenora_api_client.dart
+          grep -Fq '_initializeZenoraChunkSession' lib/core/services/zenora_api_client.dart
+          grep -Fq 'UPLOAD_SESSIONS_LIMIT' lib/core/services/zenora_api_client.dart
+          grep -Fq 'maxConcurrentUploads: 3' lib/core/services/zenora_api_client.dart
+          flutter test test/core/services/zenora_upload_policy_test.dart
+          echo "Persistent upload-session recovery, bounded concurrency and 429 backoff policy verified."
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
@@ -1108,6 +1123,8 @@ jobs:
           - Voice and Video Note trim controls use one gesture owner per timeline, expanded 48dp touch zones, nearest-handle selection, preserved finger offset, local drag state and a single preview reset after the drag.
           - Voice messages and Video Notes in each conversation share one chronological playback queue. Completion advances to the next eligible media item, including across voice/video types, while music retains its existing dedicated track queue.
           - The client remains compatible with existing deployed API revisions; the companion API branch adds voice-permission validation at chunk initialization and idempotent voice-send acknowledgements.
+          - Upload session tokens are persisted before initialization. Abandoned sessions from previous app runs are automatically cancelled after authentication is restored; failed cleanups remain queued for recovery.
+          - Photo, video, GIF, documents, albums, voice, music and video notes use bounded concurrency and shared Retry-After-aware HTTP 429 handling.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
           NOTES
