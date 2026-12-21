@@ -1054,9 +1054,16 @@ class ZenoraApiClient {
           }),
           options: options,
           cancelToken: cancelToken,
-          onSendProgress: (sent, _) {
-            final current = math.min(sent, chunkLength).toInt();
-            onProgress?.call((uploadedBytes + current).clamp(0, fileSize).toInt(), fileSize);
+          onSendProgress: (sent, total) {
+            final requestLength = total > 0 ? total : chunkLength;
+            final current = (sent * chunkLength / requestLength)
+                .round()
+                .clamp(0, chunkLength)
+                .toInt();
+            onProgress?.call(
+              (uploadedBytes + current).clamp(0, fileSize).toInt(),
+              fileSize,
+            );
           },
         );
         final chunk = _asStringMap(chunkResponse.data);
@@ -1694,8 +1701,12 @@ class ZenoraApiClient {
           }),
           options: csrfFormOptions(),
           cancelToken: cancelToken,
-          onSendProgress: (sent, _) {
-            final currentChunkBytes = math.min(sent, chunkLength).toInt();
+          onSendProgress: (sent, total) {
+            final requestLength = total > 0 ? total : chunkLength;
+            final currentChunkBytes = (sent * chunkLength / requestLength)
+                .round()
+                .clamp(0, chunkLength)
+                .toInt();
             onUploadProgress?.call(
               (uploadedBytes + currentChunkBytes).clamp(0, fileSize).toInt(),
               fileSize,
@@ -1965,8 +1976,12 @@ class ZenoraApiClient {
           }),
           options: csrfFormOptions(),
           cancelToken: cancelToken,
-          onSendProgress: (sent, _) {
-            final currentChunkBytes = math.min(sent, chunkLength).toInt();
+          onSendProgress: (sent, total) {
+            final requestLength = total > 0 ? total : chunkLength;
+            final currentChunkBytes = (sent * chunkLength / requestLength)
+                .round()
+                .clamp(0, chunkLength)
+                .toInt();
             onUploadProgress?.call(
               (uploadedBytes + currentChunkBytes).clamp(0, fileSize).toInt(),
               fileSize,
