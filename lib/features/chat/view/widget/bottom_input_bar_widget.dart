@@ -765,27 +765,34 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       return;
     }
 
-    // Start every independent transfer without awaiting the previous ACK.
-    // Each controller call inserts its own optimistic message and owns its
-    // independent cancel token and progress state.
-    final sendTasks = <Future<void>>[];
-    for (var index = 0; index < selected.length; index++) {
-      final item = selected[index];
-      sendTasks.add(widget.sendMessage(
-        ref: ref,
-        contentType: result.sendAsFile
-            ? 'file'
-            : item['contentType'] as String,
-        fileName: item['fileName'] as String,
-        filePath: item['path'] as String,
-        caption: index == 0 ? result.caption : null,
-        durationSeconds: item['durationSeconds'] as int? ?? 0,
-        isMusic: false,
-        clearReplyAfterSend: false,
-      ));
-      mediaFiles.add(item['path'] as String);
+    // The API limits each account to four active chunk-upload sessions.
+    // Keep a single bounded queue for gallery files so a large multi-select
+    // cannot open one session per item and trigger HTTP 429 responses.
+    // Two concurrent transfers leave room for other in-app uploads.
+    const maxConcurrentTransfers = 2;
+    for (var start = 0; start < selected.length; start += maxConcurrentTransfers) {
+      final end = (start + maxConcurrentTransfers).clamp(0, selected.length);
+      final sendTasks = <Future<void>>[];
+      for (var index = start; index < end; index++) {
+        final item = selected[index];
+        sendTasks.add(widget.sendMessage(
+          ref: ref,
+          contentType: result.sendAsFile
+              ? 'file'
+              : item['contentType'] as String,
+          fileName: item['fileName'] as String,
+          filePath: item['path'] as String,
+          caption: index == 0 ? result.caption : null,
+          durationSeconds: item['durationSeconds'] as int? ?? 0,
+          isMusic: false,
+          clearReplyAfterSend: false,
+        ));
+        mediaFiles.add(item['path'] as String);
+      }
+      // Wait for this batch to release its upload sessions before opening
+      // the next pair. Each message still owns its own progress/cancel state.
+      await Future.wait<void>(sendTasks);
     }
-    await Future.wait<void>(sendTasks);
 
     widget.unreferenceMessages();
     if (mounted) setState(() {});
