@@ -63,6 +63,41 @@ void main() {
       }), 'music');
     });
 
+    test('explicit document remains a document for image MIME', () {
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'document',
+        'upload_media_kind': 'document',
+        'mime': 'image/jpeg',
+        'original_name': 'photo.jpg',
+        'upload_id': 15,
+      }), 'document');
+    });
+
+    test('explicit document remains a document for video MIME', () {
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'document',
+        'upload_media_kind': 'document',
+        'mime': 'video/mp4',
+        'original_name': 'clip.mp4',
+        'upload_id': 16,
+      }), 'document');
+    });
+
+    test('explicit document wins over stale photo/video upload metadata', () {
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'document',
+        'upload_media_kind': 'photo',
+        'mime': 'image/jpeg',
+        'upload_id': 17,
+      }), 'document');
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'document',
+        'upload_media_kind': 'video',
+        'mime': 'video/mp4',
+        'upload_id': 18,
+      }), 'document');
+    });
+
     test('ordinary PDF documents remain documents', () {
       expect(normalizeZenoraMediaKind(<String, dynamic>{
         'media_kind': 'document',
