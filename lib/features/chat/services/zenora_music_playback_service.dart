@@ -294,6 +294,43 @@ class ZenoraMusicPlaybackService {
     _startPlayer();
   }
 
+  /// Plays a local attachment preview without inserting it into a sent
+  /// conversation queue or exposing it as that room's mini-player.
+  Future<void> playLocalPreview(
+    ZenoraMusicTrack track,
+    String filePath,
+  ) async {
+    final file = File(filePath);
+    if (!await file.exists() || await file.length() <= 0) {
+      throw StateError('The selected music file is no longer available.');
+    }
+    if (isCurrent(track.cacheKey) && _loadedPath == filePath) {
+      await togglePlayback();
+      return;
+    }
+
+    await ZenoraVoicePlaybackService.instance.pauseForMusic();
+    await ZenoraVideoNotePlaybackService.instance.pauseForAudio();
+    ZenoraMediaPlaybackFocus.activate(ZenoraActiveMediaKind.music);
+    await _player.stop();
+    await _player.setFilePath(filePath);
+    _loadedPath = filePath;
+    _activeRoomId = track.roomId;
+    currentTrackNotifier.value = track.copyWith(filePath: filePath);
+    _startPlayer();
+  }
+
+  /// Stops only an attachment-sheet preview. A real conversation track is
+  /// never stopped by dismissing the picker.
+  Future<void> stopLocalPreview() async {
+    if (currentTrackNotifier.value?.roomId != '__attachment_preview__') return;
+    await _player.stop();
+    _loadedPath = null;
+    _activeRoomId = '';
+    currentTrackNotifier.value = null;
+    ZenoraMediaPlaybackFocus.release(ZenoraActiveMediaKind.music);
+  }
+
   void _startPlayer() {
     unawaited(_player.play().catchError((Object error) {
       debugPrint('Zenora music playback failed: $error');
