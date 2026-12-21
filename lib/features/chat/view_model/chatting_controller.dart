@@ -384,7 +384,10 @@ class ChattingController {
           // Album upload batches do not expose an idempotency key. A pending
           // optimistic album left by a process death cannot be retried safely.
           final albumOperationKey = '$chatId:${message.localId}';
-          if (!_albumSendInProgress.contains(albumOperationKey)) {
+          final album = message.content as ImageContent;
+          if (!_albumSendInProgress.contains(albumOperationKey) &&
+              !album.uploadFailed &&
+              !album.isUploading) {
             _ref.read(chatsViewModelProvider.notifier).removeLocalMessage(
               chatId,
               message.localId,
