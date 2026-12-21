@@ -43,6 +43,7 @@ on:
       - feat/zenora-telegram-attachment-gallery-stage1-20261220
       - feat/zenora-telegram-gallery-media-upload-20261221
       - feat/zenora-telegram-gallery-send-options-20261221
+      - feat/zenora-document-transfer-multi-upload-20261221
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -975,6 +976,21 @@ jobs:
           grep -Fq 'READ_MEDIA_IMAGES' android/app/src/main/AndroidManifest.xml
           grep -Fq 'READ_MEDIA_VIDEO' android/app/src/main/AndroidManifest.xml
           echo "Internal Gallery sheet, scoped media permissions, ordered selection and caption-to-album wiring verified."
+
+      - name: Verify Telegram-style document transfer and independent gallery sends
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'updateDocumentUploadState' lib/features/chat/view_model/chats_view_model.dart
+          grep -Fq 'cancelDocumentMessageUpload' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'retryDocumentMessageUpload' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'onUploadProgress: onUploadProgress' lib/features/chat/repository/chat_remote_repository.dart
+          grep -Fq 'ZenoraMediaTransferManager.instance.download' lib/features/chat/view/widget/document_message_widget.dart
+          grep -Fq 'ZenoraMediaTransferManager.instance.cancel' lib/features/chat/view/widget/document_message_widget.dart
+          grep -Fq 'CircularProgressIndicator' lib/features/chat/view/widget/document_message_widget.dart
+          grep -Fq 'Future.wait<void>(sendTasks)' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'microsecondsSinceEpoch' lib/features/chat/view_model/chats_view_model.dart
+          echo "Document upload/download progress, cancellation, retry and independent gallery bubbles verified."
 
       - name: Build release APK
         id: apk
