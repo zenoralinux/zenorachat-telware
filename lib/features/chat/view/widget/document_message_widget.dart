@@ -1,27 +1,44 @@
+import 'dart:async';
 import 'dart:io';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:open_file/open_file.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/core/utils.dart';
-import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/download_widget.dart';
-
-import '../../utils/chat_utils.dart';
 
 class DocumentMessageWidget extends StatefulWidget {
+  final String messageKey;
   final String? filePath;
   final String? fileName;
+  final int? sizeBytes;
   final void Function(String?) onDownloadTap;
   final String? url;
   final void Function() openOptions;
+  final bool isUploading;
+  final double uploadProgress;
+  final bool uploadFailed;
+  final String? uploadError;
+  final VoidCallback? onCancelUpload;
+  final VoidCallback? onRetryUpload;
 
   const DocumentMessageWidget({
     super.key,
+    required this.messageKey,
     this.filePath,
     this.fileName,
+    this.sizeBytes,
     required this.openOptions,
     required this.onDownloadTap,
     this.url,
+    this.isUploading = false,
+    this.uploadProgress = 0,
+    this.uploadFailed = false,
+    this.uploadError,
+    this.onCancelUpload,
+    this.onRetryUpload,
   });
 
   @override
@@ -29,116 +46,290 @@ class DocumentMessageWidget extends StatefulWidget {
 }
 
 class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
-  late String fileName;
-  late String fileSize;
+  String? _localPath;
+  bool _isDownloading = false;
+  bool _downloadFailed = false;
+  double? _downloadProgress;
+
+  String get _cacheKey => 'document_${widget.messageKey}';
+  String get _fileName {
+    final name = (widget.fileName ?? '').trim();
+    return name.isEmpty ? 'Document' : name;
+  }
+
+  bool get _hasLocalFile {
+    final path = (_localPath ?? widget.filePath ?? '').trim();
+    return path.isNotEmpty && File(path).existsSync();
+  }
+
+  String? get _availableLocalPath {
+    final path = (_localPath ?? widget.filePath ?? '').trim();
+    return path.isNotEmpty && File(path).existsSync() ? path : null;
+  }
+
+  int get _knownSizeBytes {
+    final localPath = _availableLocalPath;
+    if (localPath != null) {
+      try {
+        return File(localPath).lengthSync();
+      } catch (_) {}
+    }
+    return widget.sizeBytes ?? 0;
+  }
 
   @override
   void initState() {
     super.initState();
-    _initializeFileDetails();
+    final initialPath = (widget.filePath ?? '').trim();
+    if (initialPath.isNotEmpty && File(initialPath).existsSync()) {
+      _localPath = initialPath;
+    } else {
+      unawaited(_restoreCachedFile());
+    }
   }
 
   @override
-  void didUpdateWidget(DocumentMessageWidget oldWidget) {
+  void didUpdateWidget(covariant DocumentMessageWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.filePath != widget.filePath ||
-        oldWidget.fileName != widget.fileName) {
-      _initializeFileDetails();
+    if (oldWidget.filePath != widget.filePath) {
+      final path = (widget.filePath ?? '').trim();
+      _localPath = path.isNotEmpty && File(path).existsSync() ? path : null;
+      if (_localPath == null) unawaited(_restoreCachedFile());
     }
   }
 
-  void _initializeFileDetails() {
-    if (widget.filePath == null || !doesFileExistSync(widget.filePath!)) {
-      fileName = widget.fileName ?? 'Document';
-      fileSize = '0 MB';
+  Future<void> _restoreCachedFile() async {
+    final url = (widget.url ?? '').trim();
+    if (url.isEmpty) return;
+    try {
+      final path = await ZenoraApiClient.instance.cachedProtectedMediaPath(
+        url: url,
+        cacheKey: _cacheKey,
+        fileName: _fileName,
+      );
+      if (!mounted || path == null) return;
+      setState(() => _localPath = path);
+    } catch (error) {
+      debugPrint('Zenora document cache lookup failed: $error');
+    }
+  }
+
+  Future<void> _openFile(String path) async {
+    final result = await OpenFile.open(path);
+    if (result.type != ResultType.done && mounted) {
+      showToastMessage(result.message.isEmpty
+          ? 'Could not open this file.'
+          : result.message);
+    }
+  }
+
+  void _handlePrimaryTap() {
+    if (widget.isUploading) {
+      widget.onCancelUpload?.call();
       return;
     }
-    final file = File(widget.filePath!);
-    fileName = widget.fileName ?? file.uri.pathSegments.last;
-    fileSize = '${(file.lengthSync() / 1024 / 1024).toStringAsFixed(2)} MB';
-  }
-
-  Future<void> openFile(String filePath) async {
-    final result = await OpenFile.open(filePath);
-    if (result.type != ResultType.done) {
-      debugPrint('Error opening file: ${result.message}');
-    }
-  }
-
-  // Simulate document opening logic
-  Future<void> _handleDocumentTap() async {
-    if (widget.filePath == null) {
-      showToastMessage('Please Download the file first');
+    if (widget.uploadFailed) {
+      widget.onRetryUpload?.call();
       return;
     }
-    debugPrint("Opening document: $fileName");
-    await openFile(widget.filePath!);
+    if (_isDownloading) {
+      ZenoraMediaTransferManager.instance.cancel(_cacheKey);
+      return;
+    }
+    unawaited(_downloadOrOpen());
+  }
+
+  Future<void> _downloadOrOpen() async {
+    final localPath = _availableLocalPath;
+    if (localPath != null) {
+      await _openFile(localPath);
+      return;
+    }
+
+    final url = (widget.url ?? '').trim();
+    if (url.isEmpty) {
+      showToastMessage('File download link is unavailable.');
+      return;
+    }
+    if (_isDownloading) {
+      ZenoraMediaTransferManager.instance.cancel(_cacheKey);
+      return;
+    }
+
+    setState(() {
+      _isDownloading = true;
+      _downloadFailed = false;
+      _downloadProgress = null;
+    });
+    try {
+      final path = await ZenoraMediaTransferManager.instance.download(
+        url: url,
+        fileName: _fileName,
+        cacheKey: _cacheKey,
+        onProgress: (received, total) {
+          if (!mounted) return;
+          setState(() {
+            _downloadProgress = total > 0
+                ? (received / total).clamp(0.0, 1.0).toDouble()
+                : null;
+          });
+        },
+      );
+      if (!mounted) return;
+      final file = File(path);
+      if (!await file.exists() || await file.length() <= 0) {
+        throw StateError('The downloaded file is empty.');
+      }
+      setState(() {
+        _localPath = path;
+        _isDownloading = false;
+        _downloadFailed = false;
+        _downloadProgress = null;
+      });
+      widget.onDownloadTap(path);
+    } catch (error) {
+      if (!mounted) return;
+      final cancelled =
+          error is DioException && error.type == DioExceptionType.cancel;
+      setState(() {
+        _isDownloading = false;
+        _downloadFailed = !cancelled;
+        _downloadProgress = null;
+      });
+      if (!cancelled) {
+        debugPrint('Zenora document download failed: $error');
+        showToastMessage('Download failed. Tap to retry.');
+      }
+    }
+  }
+
+  String _formatSize(int bytes) {
+    if (bytes <= 0) return '';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
+    if (bytes < 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  }
+
+  Widget _transferControl() {
+    final uploading = widget.isUploading;
+    final downloading = _isDownloading;
+    final failed = widget.uploadFailed || _downloadFailed;
+    final local = _hasLocalFile;
+    final progress = uploading ? widget.uploadProgress : _downloadProgress;
+    final active = uploading || downloading;
+
+    return Material(
+      color: const Color(0xAA111923),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: _handlePrimaryTap,
+        child: SizedBox(
+          width: 52,
+          height: 52,
+          child: Center(
+            child: active
+                ? Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      SizedBox(
+                        width: 34,
+                        height: 34,
+                        child: CircularProgressIndicator(
+                          value: progress,
+                          strokeWidth: 2.8,
+                          color: Colors.white,
+                          backgroundColor: Colors.white24,
+                        ),
+                      ),
+                      const Icon(Icons.close_rounded,
+                          color: Colors.white, size: 20),
+                    ],
+                  )
+                : Icon(
+                    failed
+                        ? Icons.refresh_rounded
+                        : local
+                            ? Icons.insert_drive_file_rounded
+                            : Icons.download_rounded,
+                    color: Colors.white,
+                    size: 25,
+                  ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final size = _formatSize(_knownSizeBytes);
+    final status = widget.isUploading
+        ? 'Uploading...'
+        : _isDownloading
+            ? 'Downloading...'
+            : widget.uploadFailed
+                ? 'Upload failed · Tap to retry'
+                : _downloadFailed
+                    ? 'Download failed · Tap to retry'
+                    : size.isEmpty
+                        ? 'File'
+                        : size;
+
     return GestureDetector(
       key: GlobalKeyCategoryManager.addKey('openDocumentMessageButton'),
-      onTap: _handleDocumentTap,
+      onTap: _handlePrimaryTap,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          widget.filePath == null || !doesFileExistSync(widget.filePath!)
-              ? SizedBox(
-                  width: 50,
-                  height: 50,
-                  child: Center(
-                    child: DownloadWidget(
-                      onTap: widget.onDownloadTap,
-                      url: widget.url,
-                      fileName: fileName,
-                      color: Colors.white,
-                    ),
-                  ),
-                )
-              : LottieViewer(
-                  path: 'assets/json/attach_file.json',
-                  width: 50,
-                  height: 50,
-                  onTap: _handleDocumentTap,
-                ),
-          const SizedBox(width: 12.0),
+          _transferControl(),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        fileName,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16.0,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: widget.openOptions,
-                      icon: const Icon(
-                        Icons.more_vert,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
                 Text(
-                  fileSize,
+                  _fileName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 12.0,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
+                const SizedBox(height: 4),
+                Text(
+                  status,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: (widget.uploadFailed || _downloadFailed)
+                        ? Colors.redAccent.shade100
+                        : Colors.white70,
+                    fontSize: 12,
+                  ),
+                ),
+                if ((widget.uploadError ?? '').trim().isNotEmpty &&
+                    widget.uploadFailed)
+                  Text(
+                    widget.uploadError!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white54,
+                      fontSize: 10,
+                    ),
+                  ),
               ],
             ),
+          ),
+          IconButton(
+            tooltip: 'File options',
+            onPressed: widget.openOptions,
+            icon: const Icon(Icons.more_vert, color: Colors.white),
           ),
         ],
       ),
