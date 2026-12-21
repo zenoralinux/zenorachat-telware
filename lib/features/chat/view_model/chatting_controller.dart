@@ -88,6 +88,9 @@ class ChattingController {
   final Set<String> _photoSendInProgress = <String>{};
   final Map<String, CancelToken> _photoUploadCancelTokens = <String, CancelToken>{};
   final Map<String, int> _photoUploadLastProgress = <String, int>{};
+  final Set<String> _documentSendInProgress = <String>{};
+  final Map<String, CancelToken> _documentUploadCancelTokens = <String, CancelToken>{};
+  final Map<String, int> _documentUploadLastProgress = <String, int>{};
   final Map<String, CancelToken> _albumUploadCancelTokens = <String, CancelToken>{};
   final Map<String, int> _albumUploadLastProgress = <String, int>{};
   final Set<String> _stickerSendInProgress = <String>{};
@@ -3024,7 +3027,8 @@ class ChattingController {
     ));
   }
 
-  /// Sends one gallery item as a Telegram-style document instead of inline media.
+  /// Adds an optimistic document bubble, then uploads it through Zenora's
+  /// cancellable chunk transport. A failed transfer remains available for retry.
   Future<bool> sendDocumentMessage({
     required String chatId,
     required String filePath,
@@ -3035,20 +3039,26 @@ class ChattingController {
     final normalizedChatId = chatId.trim();
     final normalizedPath = filePath.trim();
     if (normalizedChatId.isEmpty || normalizedPath.isEmpty) return false;
+
     final file = File(normalizedPath);
-    if (!await file.exists() || await file.length() <= 0) return false;
+    if (!await file.exists()) return false;
+    final fileSize = await file.length();
+    if (fileSize <= 0) return false;
 
     final resolvedName = (fileName ?? '').trim().isNotEmpty
         ? fileName!.trim()
         : file.uri.pathSegments.last;
+    final mime = (lookupMimeType(normalizedPath) ?? 'application/octet-stream').toLowerCase();
     final content = DocumentContent(
       fileName: resolvedName,
       filePath: normalizedPath,
+      mime: mime,
+      sizeBytes: fileSize,
+      isUploading: true,
     );
     final notifier = _ref.read(chatsViewModelProvider.notifier);
     final chat = notifier.getChatById(normalizedChatId);
-    final currentUserId = _ref.read(userProvider)?.id;
-    if (chat == null || currentUserId == null) return false;
+    if (chat == null) return false;
 
     if (USE_MOCK_DATA) {
       await sendMsg(
@@ -3073,14 +3083,92 @@ class ChattingController {
       isForward: false,
     );
     await _persistCurrentZenoraChats();
+    return _sendPendingZenoraDocumentMessage(
+      chatId: normalizedChatId,
+      localMessageId: identifier.msgLocalId,
+      caption: caption,
+    );
+  }
+
+  Future<bool> _sendPendingZenoraDocumentMessage({
+    required String chatId,
+    required String localMessageId,
+    String caption = '',
+  }) async {
+    final normalizedChatId = chatId.trim();
+    final notifier = _ref.read(chatsViewModelProvider.notifier);
+    final chat = notifier.getChatById(normalizedChatId);
+    if (chat == null) return false;
+
+    MessageModel? pending;
+    for (final message in chat.messages) {
+      if (message.localId == localMessageId &&
+          message.id == null &&
+          message.content is DocumentContent) {
+        pending = message;
+        break;
+      }
+    }
+    if (pending == null) return false;
+    final document = pending.content as DocumentContent;
+    final sourcePath = (document.filePath ?? '').trim();
+    if (sourcePath.isEmpty || !await File(sourcePath).exists()) {
+      notifier.updateDocumentUploadState(
+        chatId: normalizedChatId,
+        localMessageId: localMessageId,
+        progress: 0,
+        isUploading: false,
+        uploadFailed: true,
+        uploadError: 'The original file is no longer available.',
+      );
+      await _persistCurrentZenoraChats();
+      return false;
+    }
+
+    final operationKey = '$normalizedChatId:$localMessageId';
+    if (!_documentSendInProgress.add(operationKey)) return false;
+    final cancelToken = CancelToken();
+    _documentUploadCancelTokens[operationKey] = cancelToken;
+    _documentUploadLastProgress.remove(operationKey);
 
     try {
+      notifier.updateDocumentUploadState(
+        chatId: normalizedChatId,
+        localMessageId: localMessageId,
+        progress: 0,
+        isUploading: true,
+        uploadFailed: false,
+        clearUploadError: true,
+      );
+      await _persistCurrentZenoraChats();
+
       final result = await _remoteRepository.sendDocumentMessage(
         chatId: normalizedChatId,
-        filePath: normalizedPath,
+        filePath: sourcePath,
         caption: caption,
-        replyToMessageId: replyToMessageId,
+        replyToMessageId: pending.parentMessage,
+        cancelToken: cancelToken,
+        onUploadProgress: (sentBytes, totalBytes) {
+          if (cancelToken.isCancelled || totalBytes <= 0) return;
+          final percent = (sentBytes * 100 ~/ totalBytes).clamp(0, 99).toInt();
+          if (_documentUploadLastProgress[operationKey] == percent) return;
+          _documentUploadLastProgress[operationKey] = percent;
+          notifier.updateDocumentUploadState(
+            chatId: normalizedChatId,
+            localMessageId: localMessageId,
+            progress: percent / 100,
+            isUploading: true,
+            uploadFailed: false,
+          );
+        },
       );
+
+      if (cancelToken.isCancelled) {
+        notifier.removeLocalMessage(normalizedChatId, localMessageId);
+        await _persistCurrentZenoraChats();
+        return true;
+      }
+
       final response = result.message;
       final serverMessageId =
           (response?['message_id'] ?? response?['id'] ?? '').toString();
@@ -3088,45 +3176,137 @@ class ChattingController {
           response == null ||
           serverMessageId.isEmpty ||
           serverMessageId == '0') {
-        notifier.removeLocalMessage(normalizedChatId, identifier.msgLocalId);
+        notifier.updateDocumentUploadState(
+          chatId: normalizedChatId,
+          localMessageId: localMessageId,
+          progress: 0,
+          isUploading: false,
+          uploadFailed: true,
+          uploadError: result.appError?.error ?? 'File upload failed. Tap to retry.',
+        );
         await _persistCurrentZenoraChats();
-        debugPrint('Zenora document send failed: ${result.appError?.error ?? 'missing server id'}');
         return false;
       }
 
+      final client = ZenoraApiClient.instance;
+      final fileUrl = (response['file_url'] ??
+              response['fileUrl'] ??
+              response['media_url'] ??
+              '')
+          .toString()
+          .trim();
+      final storedName = (response['stored_name'] ??
+              response['storedName'] ??
+              '')
+          .toString()
+          .trim();
+      final serverDownloadUrl = (response['download_url'] ??
+              response['downloadUrl'] ??
+              '')
+          .toString()
+          .trim();
+      final protectedUrl = client.mediaDownloadUrl(storedName);
+      final fallbackUrl = protectedUrl.isNotEmpty
+          ? protectedUrl
+          : client.mediaDownloadUrlFromPublicUrl(fileUrl);
+      final downloadUrl = serverDownloadUrl.isNotEmpty
+          ? client.resolvePublicUrl(serverDownloadUrl)
+          : fallbackUrl;
+      final serverSize = int.tryParse(
+            (response['size_bytes'] ?? response['sizeBytes'] ?? '').toString(),
+          ) ??
+          document.sizeBytes ??
+          0;
+      final serverMime = (response['mime'] ?? document.mime ?? 'application/octet-stream').toString();
+      final finalName = (response['original_name'] ??
+              response['file_name'] ??
+              document.fileName ??
+              'Document')
+          .toString();
+      final completedContent = document.copyWith(
+        fileName: finalName,
+        fileUrl: fileUrl.isEmpty ? document.mediaUrl : fileUrl,
+        filePath: sourcePath,
+        downloadUrl: downloadUrl.isEmpty ? null : downloadUrl,
+        storedName: storedName.isEmpty ? null : storedName,
+        mime: serverMime,
+        sizeBytes: serverSize > 0 ? serverSize : document.sizeBytes,
+        uploadProgress: 1,
+        isUploading: false,
+        uploadFailed: false,
+        clearUploadError: true,
+      );
+
       await updateMessageId(
         msgId: serverMessageId,
-        msgLocalId: identifier.msgLocalId,
+        msgLocalId: localMessageId,
         chatId: normalizedChatId,
         isAppropriate: true,
       );
-      final fileUrl = (response['file_url'] ?? response['fileUrl'] ?? response['media_url'] ?? '').toString();
-      final updated = MessageModel(
-        senderId: currentUserId,
-        id: serverMessageId,
-        localId: identifier.msgLocalId,
-        messageType: MessageType.normal,
-        messageContentType: MessageContentType.file,
-        content: DocumentContent(
-          fileName: resolvedName,
-          filePath: normalizedPath,
-          mediaUrl: fileUrl.isEmpty ? null : fileUrl,
+      notifier.replaceMessage(
+        chatId: normalizedChatId,
+        message: pending.copyWith(
+          id: serverMessageId,
+          content: completedContent,
+          isAppropriate: true,
         ),
-        timestamp: DateTime.now(),
-        userStates: <String, MessageState>{},
-        parentMessage: replyToMessageId,
-        isAppropriate: true,
       );
-      notifier.replaceMessage(chatId: normalizedChatId, message: updated);
       await _persistCurrentZenoraChats();
       return true;
     } catch (error, stackTrace) {
-      notifier.removeLocalMessage(normalizedChatId, identifier.msgLocalId);
+      if (cancelToken.isCancelled) {
+        notifier.removeLocalMessage(normalizedChatId, localMessageId);
+      } else {
+        notifier.updateDocumentUploadState(
+          chatId: normalizedChatId,
+          localMessageId: localMessageId,
+          progress: 0,
+          isUploading: false,
+          uploadFailed: true,
+          uploadError: error is ZenoraApiException
+              ? error.message
+              : 'File upload failed. Check your connection and tap to retry.',
+        );
+        debugPrint('Zenora document upload failed: $error');
+        debugPrint(stackTrace.toString());
+      }
       await _persistCurrentZenoraChats();
-      debugPrint('Zenora document send failed: $error');
-      debugPrint(stackTrace.toString());
-      return false;
+      return cancelToken.isCancelled;
+    } finally {
+      _documentUploadCancelTokens.remove(operationKey);
+      _documentUploadLastProgress.remove(operationKey);
+      _documentSendInProgress.remove(operationKey);
     }
+  }
+
+  void cancelDocumentMessageUpload({
+    required String chatId,
+    required String localMessageId,
+  }) {
+    final token = _documentUploadCancelTokens['$chatId:$localMessageId'];
+    if (token != null && !token.isCancelled) {
+      token.cancel('Document upload cancelled by user.');
+    }
+  }
+
+  void retryDocumentMessageUpload({
+    required String chatId,
+    required String localMessageId,
+  }) {
+    final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+    if (chat == null) return;
+    final pending = chat.messages.where((message) =>
+        message.localId == localMessageId &&
+        message.id == null &&
+        message.content is DocumentContent);
+    if (pending.isEmpty) return;
+    final document = pending.first.content as DocumentContent;
+    final path = (document.filePath ?? '').trim();
+    if (path.isEmpty) return;
+    unawaited(_sendPendingZenoraDocumentMessage(
+      chatId: chatId,
+      localMessageId: localMessageId,
+    ));
   }
 
   /// Adds an optimistic native photo bubble and sends it through Zenora's
