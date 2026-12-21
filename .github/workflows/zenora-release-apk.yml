@@ -933,6 +933,21 @@ jobs:
           grep -Fq 'ZenoraMediaMiniPlayer' lib/features/chat/view/screens/chat_screen.dart
           echo "Video Note capture/draft/trim, global PiP, shared chat media queue and mini-player verified."
 
+      - name: Verify Telegram-style media upload lifecycle
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'OrderOptionType.createDate, asc: false' lib/features/chat/view/widget/attachment_gallery_sheet.dart
+          grep -Fq "Select folder" lib/features/chat/view/widget/attachment_gallery_sheet.dart
+          grep -Fq 'updateImageUploadState' lib/features/chat/view_model/chats_view_model.dart
+          grep -Fq 'updateVideoUploadState' lib/features/chat/view_model/chats_view_model.dart
+          grep -Fq 'cancelPhotoMessageUpload' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'cancelVideoMessageUpload' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'cancelToken: cancelToken' lib/features/chat/repository/chat_remote_repository.dart
+          grep -Fq 'CircularProgressIndicator' lib/features/chat/view/widget/zenora_photo_message_widget.dart
+          grep -Fq 'CircularProgressIndicator' lib/features/chat/view/widget/zenora_video_message_widget.dart
+          echo "Gallery ordering, upload progress, cancel and retry wiring verified."
+
       - name: Verify Telegram-style attachment gallery stage one
         shell: bash
         run: |
@@ -1028,6 +1043,10 @@ jobs:
           NOTES_FILE="$RUNNER_TEMP/zenora-release-notes.md"
           cat > "$NOTES_FILE" <<'NOTES'
           Zenora chat Android arm64-v8a release.
+
+          - Attachment Gallery displays photos and videos together, orders newest first and provides a dedicated folder selector.
+          - Photo, video and mixed-media album sends use optimistic pending bubbles with circular upload progress, a centered cancel control, failure feedback and retry on the same local message.
+          - Mixed-media album uploads expose per-item progress while retaining one overall transfer progress state.
 
           - GIF Picker uses a true three-column Masonry layout with original media ratios, skeleton placeholders, automatic preview downloads and silent looping playback.
           - GIF bubbles retain the standard media-message styling and use centered download/cancel/retry controls with inline silent looping playback after download.

@@ -157,14 +157,17 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
     }
 
     final visibleCount = items.length > 4 ? 4 : items.length;
+    final activeTileIndex = items.length > 4 && uploadingMediaIndex > 3
+        ? 3
+        : uploadingMediaIndex;
     Widget tile(int index, {bool showRemainder = false}) {
       return _ZenoraPhotoTile(
         item: items[index],
         messageKey: messageKey,
         forceSquare: true,
-        isUploading: isUploading && uploadingMediaIndex == index,
+        isUploading: isUploading && activeTileIndex == index,
         uploadProgress: uploadProgress,
-        uploadFailed: uploadFailed && uploadingMediaIndex == index,
+        uploadFailed: uploadFailed && activeTileIndex == index,
         onCancelUpload: onCancelUpload,
         onRetryUpload: onRetryUpload,
         remainderCount: showRemainder ? items.length - 4 : 0,

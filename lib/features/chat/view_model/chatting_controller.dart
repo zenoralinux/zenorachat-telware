@@ -3349,8 +3349,6 @@ class ChattingController {
     ));
   }
 
-  /// Sends a selected group of still photos and videos as one ordered web-compatible album.
-
   /// Sends a selected group of photos and videos as one ordered web-compatible album.
   /// The current PHP batch endpoint has no client-supplied idempotency key, so an
   /// ambiguous post-finalize acknowledgement is intentionally not auto-replayed.
@@ -3479,8 +3477,9 @@ class ChattingController {
             running += fileSizes[index];
           }
           final percent = (sentBytes * 100 ~/ totalBytes).clamp(0, 99).toInt();
-          if (_albumUploadLastProgress[albumOperationKey] == percent) return;
-          _albumUploadLastProgress[albumOperationKey] = percent;
+          final progressKey = percent * fileSizes.length + activeIndex;
+          if (_albumUploadLastProgress[albumOperationKey] == progressKey) return;
+          _albumUploadLastProgress[albumOperationKey] = progressKey;
           notifier.updateImageUploadState(
             chatId: normalizedChatId,
             localMessageId: operationLocalId,
