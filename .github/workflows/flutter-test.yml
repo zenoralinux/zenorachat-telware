@@ -10,6 +10,7 @@ on:
       - feat/zenora-telegram-attachment-gallery-stage1-20261220
       - fix/zenora-voice-video-shared-recording-composer-20261220
       - main
+      - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217
       - fix/zenora-comments-english-avatar-bubble-layout-20261217
@@ -243,6 +244,7 @@ jobs:
           lib/features/chat/view/widget/sticker_media_preview.dart
           lib/features/chat/view/widget/sticker_pack_sheet.dart
           lib/features/chat/view/widget/emoji_picker_widget.dart
+          lib/features/chat/view/widget/attachment_gallery_sheet.dart
           lib/features/chat/view/widget/bottom_input_bar_widget.dart
           lib/features/chat/classes/message_content.dart
           test/features/chat/utils/sticker_models_test.dart
