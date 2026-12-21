@@ -49,6 +49,83 @@ void main() {
     });
   });
 
+
+  test('scheduler respects the per-user reserved byte budget', () async {
+    final scheduler = ZenoraUploadScheduler(
+      maxConcurrentUploads: 3,
+      maxReservedBytes: 800,
+    );
+    final releaseFirst = Completer<void>();
+    final firstStarted = Completer<void>();
+    final releaseSecond = Completer<void>();
+    final secondStarted = Completer<void>();
+
+    final first = scheduler.run(() async {
+      firstStarted.complete();
+      await releaseFirst.future;
+    }, reservedBytes: 600);
+    await firstStarted.future;
+
+    final second = scheduler.run(() async {
+      secondStarted.complete();
+      await releaseSecond.future;
+    }, reservedBytes: 600);
+
+    await Future<void>.delayed(Duration.zero);
+    expect(scheduler.activeUploads, 1);
+    expect(scheduler.waitingUploads, 1);
+    expect(scheduler.reservedBytes, 600);
+    expect(secondStarted.isCompleted, isFalse);
+
+    releaseFirst.complete();
+    await first;
+    await secondStarted.future;
+    expect(scheduler.activeUploads, 1);
+    expect(scheduler.reservedBytes, 600);
+
+    releaseSecond.complete();
+    await second;
+    expect(scheduler.activeUploads, 0);
+    expect(scheduler.waitingUploads, 0);
+    expect(scheduler.reservedBytes, 0);
+  });
+
+  test('a single oversized reservation is allowed only when it runs alone', () async {
+    final scheduler = ZenoraUploadScheduler(
+      maxConcurrentUploads: 2,
+      maxReservedBytes: 800,
+    );
+    final releaseLarge = Completer<void>();
+    final largeStarted = Completer<void>();
+    final releaseSmall = Completer<void>();
+    final smallStarted = Completer<void>();
+
+    final large = scheduler.run(() async {
+      largeStarted.complete();
+      await releaseLarge.future;
+    }, reservedBytes: 900);
+    await largeStarted.future;
+
+    final small = scheduler.run(() async {
+      smallStarted.complete();
+      await releaseSmall.future;
+    }, reservedBytes: 100);
+
+    await Future<void>.delayed(Duration.zero);
+    expect(scheduler.activeUploads, 1);
+    expect(scheduler.reservedBytes, 900);
+    expect(smallStarted.isCompleted, isFalse);
+
+    releaseLarge.complete();
+    await large;
+    await smallStarted.future;
+    expect(scheduler.reservedBytes, 100);
+
+    releaseSmall.complete();
+    await small;
+    expect(scheduler.reservedBytes, 0);
+  });
+
   test('scheduler never exceeds its concurrent upload limit', () async {
     final scheduler = ZenoraUploadScheduler(maxConcurrentUploads: 2);
     final release = Completer<void>();
