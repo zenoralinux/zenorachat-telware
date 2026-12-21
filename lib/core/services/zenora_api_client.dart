@@ -83,6 +83,7 @@ class ZenoraApiClient {
       ZenoraUploadScheduler(maxConcurrentUploads: 3);
   Future<void>? _uploadRecoveryFuture;
   Future<void> _uploadRegistryTail = Future<void>.value();
+  bool _uploadLeaseEndpointSupported = true;
 
   Box<String> get _sessionBox => Hive.box<String>('zenora-session');
 
@@ -123,6 +124,7 @@ class ZenoraApiClient {
       if (_clearSessionPending) {
         await _sessionBox.delete('cookies');
         await _sessionBox.delete('csrf');
+        await _sessionBox.delete(_uploadAccountBoxKey);
         _clearSessionPending = false;
       }
       if (_pendingCookieWrite) {
@@ -1173,11 +1175,29 @@ class ZenoraApiClient {
   }
 
   Future<void> _reconcileServerUploadSessions(String csrf) async {
-    final response = await dio.post(
-      'upload_chunk.php',
-      data: FormData.fromMap(<String, dynamic>{'op': 'reconcile'}),
-      options: _zenoraCsrfFormOptions(csrf),
-    );
+    if (!_uploadLeaseEndpointSupported) return;
+    late Response<dynamic> response;
+    try {
+      response = await dio.post(
+        'upload_chunk.php',
+        data: FormData.fromMap(<String, dynamic>{'op': 'reconcile'}),
+        options: _zenoraCsrfFormOptions(csrf),
+      );
+    } on DioException catch (error) {
+      final status = error.response?.statusCode;
+      final serverCode = (_asStringMap(error.response?.data)['error'] ?? '').toString();
+      if (status == 404 ||
+          status == 405 ||
+          serverCode == 'UPLOAD_OPERATION_INVALID' ||
+          serverCode == 'UPLOAD_SESSION_INVALID') {
+        // Keep compatibility with hosts that have not deployed the companion
+        // API branch yet; token-based cleanup continues to work there.
+        _uploadLeaseEndpointSupported = false;
+        debugPrint('Zenora upload lease API is not deployed on this host yet.');
+        return;
+      }
+      rethrow;
+    }
     final payload = _asStringMap(response.data);
     if (payload['ok'] != true) {
       throw ZenoraApiException(
@@ -1220,6 +1240,7 @@ class ZenoraApiClient {
     String token,
     String csrf,
   ) async {
+    if (!_uploadLeaseEndpointSupported) return;
     Future<Response<dynamic>> send(String effectiveCsrf) {
       return dio.post(
         'upload_chunk.php',
@@ -1235,7 +1256,16 @@ class ZenoraApiClient {
     try {
       response = await _retryZenoraUploadOperation(() => send(csrf));
     } on DioException catch (error) {
-      if (error.response?.statusCode != 419) rethrow;
+      final status = error.response?.statusCode;
+      final serverCode = (_asStringMap(error.response?.data)['error'] ?? '').toString();
+      if (status == 404 ||
+          status == 405 ||
+          serverCode == 'UPLOAD_OPERATION_INVALID') {
+        _uploadLeaseEndpointSupported = false;
+        debugPrint('Zenora upload heartbeat is unavailable until the API is updated.');
+        return;
+      }
+      if (status != 419) rethrow;
       final refreshedCsrf = await getCsrfToken(forceRefresh: true);
       response = await _retryZenoraUploadOperation(
         () => send(refreshedCsrf),
@@ -1471,7 +1501,7 @@ class ZenoraApiClient {
       }
       uploadSessionCreated = true;
       leaseHeartbeat = Timer.periodic(const Duration(minutes: 1), (_) async {
-        if (heartbeatInFlight) return;
+        if (!_uploadLeaseEndpointSupported || heartbeatInFlight) return;
         heartbeatInFlight = true;
         try {
           await _heartbeatZenoraChunkSession(token, csrf);
