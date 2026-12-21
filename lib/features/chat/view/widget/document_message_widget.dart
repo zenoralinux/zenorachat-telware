@@ -238,7 +238,9 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
                         width: 34,
                         height: 34,
                         child: CircularProgressIndicator(
-                          value: progress,
+                          value: progress != null && progress > 0
+                              ? progress
+                              : null,
                           strokeWidth: 2.8,
                           color: Colors.white,
                           backgroundColor: Colors.white24,
