@@ -1166,6 +1166,637 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
     );
   }
 
+
+  Widget _buildMusicHeader() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+      child: Container(
+        height: 58,
+        decoration: BoxDecoration(
+          color: Palette.background,
+          borderRadius: BorderRadius.circular(32),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        child: Row(
+          children: [
+            const Icon(Icons.search_rounded,
+                color: Palette.accentText, size: 23),
+            const SizedBox(width: 14),
+            Expanded(
+              child: TextField(
+                controller: _musicSearchController,
+                onChanged: (value) => setState(() => _musicQuery = value),
+                style: const TextStyle(
+                  color: Palette.primaryText,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                ),
+                cursorColor: Palette.accent,
+                decoration: const InputDecoration(
+                  hintText: 'Search music',
+                  hintStyle: TextStyle(
+                    color: Palette.accentText,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w400,
+                  ),
+                  border: InputBorder.none,
+                  isDense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+            ),
+            if (_musicQuery.isNotEmpty)
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.close_rounded,
+                    color: Palette.accentText, size: 19),
+                onPressed: () {
+                  _musicSearchController.clear();
+                  setState(() => _musicQuery = '');
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMusicEmptyState({
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    VoidCallback? onRetry,
+  }) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 34, vertical: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 42, color: Palette.accentText),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Palette.primaryText,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (subtitle != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Palette.accentText,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+            if (onRetry != null) ...[
+              const SizedBox(height: 14),
+              TextButton(
+                onPressed: onRetry,
+                child: const Text(
+                  'Try Again',
+                  style: TextStyle(color: Palette.accent),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMusicRow(AssetEntity asset) {
+    final metadataFuture = _musicMetadataFor(asset);
+    return FutureBuilder<Map<String, dynamic>>(
+      future: metadataFuture,
+      builder: (context, snapshot) {
+        final metadata = snapshot.data ?? _musicMetadata[asset.id] ?? const <String, dynamic>{};
+        final title = (metadata['title'] ?? asset.title ?? 'Music').toString();
+        final artist = (metadata['artist'] ?? '').toString();
+        final duration = (metadata['durationSeconds'] as int?) ?? asset.duration;
+        final path = (metadata['path'] ?? '').toString();
+        final fileName = (metadata['fileName'] ?? asset.title ?? 'music.audio').toString();
+        final mime = (metadata['mime'] ?? asset.mimeType ?? 'audio/mpeg').toString();
+        final artwork = metadata['artwork'];
+        final isSelected = _selectedMusicAssets.any((item) => item.id == asset.id);
+        final selectionIndex = _selectedMusicAssets.indexWhere((item) => item.id == asset.id);
+        final track = ZenoraMusicTrack(
+          id: 'local-${asset.id}',
+          roomId: _previewRoomId,
+          messageId: 'local-${asset.id}',
+          title: title,
+          artist: artist,
+          fileName: fileName,
+          downloadUrl: '',
+          artworkUrl: '',
+          mime: mime,
+          sizeBytes: (metadata['sizeBytes'] as int?) ?? 0,
+          durationSeconds: duration,
+          filePath: path.isEmpty ? null : path,
+        );
+
+        return ValueListenableBuilder<ZenoraMusicTrack?>(
+          valueListenable: _musicPlayback.currentTrackNotifier,
+          builder: (context, currentTrack, _) {
+            return StreamBuilder(
+              stream: _musicPlayback.playerStateStream,
+              builder: (context, playerSnapshot) {
+                final isCurrent = currentTrack?.id == track.id;
+                final isPlaying = isCurrent && _musicPlayback.isPlaying;
+                return InkWell(
+                  onTap: () => _toggleMusicSelection(asset),
+                  child: Container(
+                    color: isSelected
+                        ? Palette.accent.withValues(alpha: 0.08)
+                        : Colors.transparent,
+                    padding: const EdgeInsets.fromLTRB(18, 9, 18, 9),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 58,
+                          height: 58,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              ClipOval(
+                                child: artwork is Uint8List
+                                    ? Image.memory(
+                                        artwork,
+                                        width: 58,
+                                        height: 58,
+                                        fit: BoxFit.cover,
+                                        gaplessPlayback: true,
+                                      )
+                                    : Container(
+                                        width: 58,
+                                        height: 58,
+                                        color: Palette.quaternary,
+                                        alignment: Alignment.center,
+                                        child: const Icon(
+                                          Icons.music_note_rounded,
+                                          color: Palette.accentText,
+                                          size: 29,
+                                        ),
+                                      ),
+                              ),
+                              Material(
+                                color: Palette.accent,
+                                shape: const CircleBorder(),
+                                child: InkWell(
+                                  customBorder: const CircleBorder(),
+                                  onTap: () async {
+                                    try {
+                                      final musicFile = await _musicFileFor(asset);
+                                      if (musicFile == null) {
+                                        throw StateError('Music file unavailable');
+                                      }
+                                      final actualPath = musicFile.path;
+                                      final actualTrack = track.copyWith(filePath: actualPath);
+                                      if (_musicPlayback.currentTrackNotifier.value?.id == track.id &&
+                                          _musicPlayback.isPlaying) {
+                                        await _musicPlayback.togglePlayback();
+                                      } else {
+                                        await _musicPlayback.playLocalPreview(
+                                          actualTrack,
+                                          actualPath,
+                                        );
+                                      }
+                                    } catch (error) {
+                                      debugPrint('Local music preview failed: $error');
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Could not play this music file.'),
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  },
+                                  child: SizedBox(
+                                    width: 34,
+                                    height: 34,
+                                    child: Icon(
+                                      isPlaying
+                                          ? Icons.pause_rounded
+                                          : Icons.play_arrow_rounded,
+                                      color: Palette.background,
+                                      size: 23,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Palette.primaryText,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '${artist.isEmpty ? 'Unknown artist' : artist} • ${_durationLabel(duration)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Palette.accentText,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w400,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (isSelected)
+                          Container(
+                            width: 25,
+                            height: 25,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(
+                              color: Palette.accent,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Text(
+                              '${selectionIndex + 1}',
+                              style: const TextStyle(
+                                color: Palette.background,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          )
+                        else
+                          const SizedBox(width: 25, height: 25),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildMusicBody(ScrollController scrollController) {
+    if (_musicPermissionDenied) {
+      return _buildMusicEmptyState(
+        icon: Icons.music_off_rounded,
+        title: 'Music access is required',
+        subtitle: 'Allow audio access to browse music stored on this device.',
+        onRetry: () => unawaited(_loadMusic()),
+      );
+    }
+    if (_musicError != null && _musicAssets.isEmpty) {
+      return _buildMusicEmptyState(
+        icon: Icons.error_outline_rounded,
+        title: _musicError!,
+        onRetry: () => unawaited(_loadMusic()),
+      );
+    }
+    if (_musicLoading && _musicAssets.isEmpty) {
+      return const Center(
+        child: CircularProgressIndicator(
+          color: Palette.accent,
+          strokeWidth: 2,
+        ),
+      );
+    }
+    final assets = _filteredMusicAssets;
+    if (assets.isEmpty) {
+      return _buildMusicEmptyState(
+        icon: Icons.music_note_rounded,
+        title: _musicQuery.isEmpty ? 'No music found' : 'No matching music',
+        subtitle: _musicQuery.isEmpty
+            ? 'Audio files stored on this device will appear here.'
+            : 'Try a different title or artist.',
+      );
+    }
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification.metrics.extentAfter < 520 &&
+            _musicHasMore &&
+            !_musicLoadingMore &&
+            _musicQuery.isEmpty) {
+          unawaited(_loadMusic(loadMore: true));
+        }
+        return false;
+      },
+      child: ListView.builder(
+        controller: scrollController,
+        padding: const EdgeInsets.only(bottom: 6),
+        itemCount: assets.length + (_musicLoadingMore ? 1 : 0),
+        itemBuilder: (context, index) {
+          if (index >= assets.length) {
+            return const Padding(
+              padding: EdgeInsets.all(14),
+              child: Center(
+                child: CircularProgressIndicator(
+                  color: Palette.accent,
+                  strokeWidth: 2,
+                ),
+              ),
+            );
+          }
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildMusicRow(assets[index]),
+              const Divider(
+                height: 1,
+                indent: 90,
+                endIndent: 16,
+                color: Palette.background,
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  String _formatFileSize(int bytes) {
+    if (bytes < 1024) return '${bytes} B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    if (bytes < 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
+  }
+
+  IconData _fileIcon(AttachmentLocalFile file) {
+    final mime = file.mime.toLowerCase();
+    final extension = file.fileName.toLowerCase().split('.').last;
+    if (mime == 'application/pdf' || extension == 'pdf') return Icons.picture_as_pdf_rounded;
+    if (mime.startsWith('image/')) return Icons.image_rounded;
+    if (mime.startsWith('audio/')) return Icons.audio_file_rounded;
+    if (mime.startsWith('video/')) return Icons.video_file_rounded;
+    if (extension == 'zip' || extension == 'rar' || extension == '7z') return Icons.folder_zip_rounded;
+    if (mime.contains('word') || extension == 'doc' || extension == 'docx') return Icons.description_rounded;
+    if (mime.contains('sheet') || extension == 'xls' || extension == 'xlsx') return Icons.table_chart_rounded;
+    return Icons.insert_drive_file_rounded;
+  }
+
+  Widget _buildFilesOption({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+        child: Row(
+          children: [
+            Container(
+              width: 54,
+              height: 54,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              alignment: Alignment.center,
+              child: Icon(icon, color: Colors.white, size: 27),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(
+                    color: Palette.primaryText, fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  )),
+                  const SizedBox(height: 4),
+                  Text(subtitle, style: const TextStyle(
+                    color: Palette.accentText, fontSize: 13,
+                  )),
+                ],
+              ),
+            ),
+            if (title == 'Internal Storage' && _isPickingFiles)
+              const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  color: Palette.accent,
+                  strokeWidth: 2,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRecentFileRow(AttachmentLocalFile file) {
+    final selected = _selectedFiles.any((item) => item.path == file.path);
+    final color = file.mime.startsWith('audio/')
+        ? Palette.accent
+        : file.mime.startsWith('image/')
+            ? const Color(0xFFE1B746)
+            : const Color(0xFF61BD72);
+    return InkWell(
+      onTap: () => _toggleLocalFileSelection(file),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        child: Row(
+          children: [
+            Container(
+              width: 54,
+              height: 54,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Icon(_fileIcon(file), color: Colors.white, size: 28),
+            ),
+            const SizedBox(width: 15),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    file.fileName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Palette.primaryText,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _formatFileSize(file.sizeBytes),
+                    style: const TextStyle(
+                      color: Palette.accentText,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (selected)
+              const Icon(Icons.check_circle_rounded, color: Palette.accent)
+            else
+              const Icon(Icons.add_circle_outline_rounded, color: Palette.accentText),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilesBody() {
+    return ListView(
+      padding: const EdgeInsets.only(top: 6, bottom: 8),
+      children: [
+        Container(
+          margin: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: Palette.background,
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Column(
+            children: [
+              _buildFilesOption(
+                icon: Icons.storage_rounded,
+                color: const Color(0xFF61BD72),
+                title: 'Internal Storage',
+                subtitle: 'Browse your file system',
+                onTap: () => unawaited(_pickInternalStorageFiles()),
+              ),
+              const Divider(height: 1, indent: 82, color: Palette.background),
+              _buildFilesOption(
+                icon: Icons.photo_library_rounded,
+                color: const Color(0xFFE27DB2),
+                title: 'Gallery',
+                subtitle: 'To send images without compression',
+                onTap: () => setState(() => _activeTab = _AttachmentTab.gallery),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        Container(
+          margin: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.only(top: 17),
+          decoration: BoxDecoration(
+            color: Palette.background,
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 18),
+                child: Text(
+                  'Recent files',
+                  style: TextStyle(
+                    color: Palette.accent,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              if (_recentFiles.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(18, 16, 18, 22),
+                  child: Text(
+                    'Files you select from Internal Storage will appear here.',
+                    style: TextStyle(color: Palette.accentText, fontSize: 13),
+                  ),
+                )
+              else
+                ..._recentFiles.map((file) => Column(
+                  children: [
+                    _buildRecentFileRow(file),
+                    const Divider(height: 1, indent: 88, color: Palette.background),
+                  ],
+                )),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLocalSelectionStrip() {
+    if (_selectedMusicAssets.isEmpty && _selectedFiles.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final count = _selectedMusicAssets.length + _selectedFiles.length;
+    return SizedBox(
+      height: 64,
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+        scrollDirection: Axis.horizontal,
+        itemCount: count,
+        separatorBuilder: (_, __) => const SizedBox(width: 7),
+        itemBuilder: (context, index) {
+          final isMusic = index < _selectedMusicAssets.length;
+          final file = isMusic ? null : _selectedFiles[index - _selectedMusicAssets.length];
+          final asset = isMusic ? _selectedMusicAssets[index] : null;
+          final label = isMusic
+              ? (_musicMetadata[asset!.id]?['title'] ?? asset.title ?? 'Music').toString()
+              : file!.fileName;
+          return Container(
+            constraints: const BoxConstraints(maxWidth: 140),
+            padding: const EdgeInsets.fromLTRB(9, 5, 6, 5),
+            decoration: BoxDecoration(
+              color: Palette.background,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isMusic ? Icons.music_note_rounded : _fileIcon(file!),
+                  color: Palette.accent,
+                  size: 19,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Palette.primaryText, fontSize: 11)),
+                ),
+                const SizedBox(width: 3),
+                InkWell(
+                  onTap: () => setState(() {
+                    if (asset != null) {
+                      _selectedMusicAssets.removeWhere((item) => item.id == asset.id);
+                    } else {
+                      _selectedFiles.removeWhere((item) => item.path == file!.path);
+                    }
+                  }),
+                  child: const Icon(Icons.close_rounded, size: 15, color: Palette.accentText),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildFooter() {
     return Column(
       mainAxisSize: MainAxisSize.min,
