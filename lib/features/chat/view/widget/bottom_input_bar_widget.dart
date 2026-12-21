@@ -38,7 +38,7 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
   final Future<bool> Function(GifItem gif) onSendGif;
   final void Function() unreferenceMessages;
   final void Function() editMessage;
-  final void Function({
+  final Future<void> Function({
     required String contentType,
     required WidgetRef ref,
     String? fileName,
@@ -46,6 +46,7 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
     String? filePath,
     bool? getRecordingPath,
     bool isMusic,
+    bool? clearReplyAfterSend,
     int? durationSeconds,
     String? thumbnailPath,
   }) sendMessage;
@@ -404,14 +405,14 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           (_videoNoteDraftFrames.length - 1)).round().clamp(0, _videoNoteDraftFrames.length - 1);
         thumbnailPath = _videoNoteDraftFrames[index];
       }
-      widget.sendMessage(
+      unawaited(widget.sendMessage(
         ref: ref,
         contentType: 'video_note',
         filePath: sendPath,
         fileName: sendPath.split('/').last,
         durationSeconds: (durationMs / 1000).round().clamp(1, 60).toInt(),
         thumbnailPath: thumbnailPath,
-      );
+      ));
       widget.unreferenceMessages();
       if (!mounted) return;
       _videoNoteFramesGeneration++;
@@ -683,7 +684,10 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     final albumCapable = selected.every((item) =>
         item['contentType'] == 'image' || item['contentType'] == 'video');
 
-    if (selected.length >= 2 && albumCapable) {
+    if (!result.sendAsFile &&
+        !result.sendWithoutGrouping &&
+        selected.length >= 2 &&
+        albumCapable) {
       final paths = selected.map((item) => item['path'] as String).toList();
       final durations = selected
           .map((item) => (item['durationSeconds'] as int?) ?? 0)
@@ -699,20 +703,26 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       return;
     }
 
+    // Send each selected item in order. Send as file switches every asset to
+    // the document route; Send without grouping keeps each original media type.
     for (var index = 0; index < selected.length; index++) {
       final item = selected[index];
-      widget.sendMessage(
+      await widget.sendMessage(
         ref: ref,
-        contentType: item['contentType'] as String,
+        contentType: result.sendAsFile
+            ? 'file'
+            : item['contentType'] as String,
         fileName: item['fileName'] as String,
         filePath: item['path'] as String,
         caption: index == 0 ? result.caption : null,
         durationSeconds: item['durationSeconds'] as int? ?? 0,
-        isMusic: true,
+        isMusic: false,
+        clearReplyAfterSend: false,
       );
       mediaFiles.add(item['path'] as String);
     }
 
+    widget.unreferenceMessages();
     if (mounted) setState(() {});
   }
 
@@ -733,7 +743,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       ));
 
       // Call the sendMessage function with the new file path
-      widget.sendMessage(
+      await widget.sendMessage(
         filePath: newFilePath,
         fileName: fileName,
         contentType: mediaType,
@@ -874,12 +884,12 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           (sendDurationMilliseconds / 1000).round().clamp(1, 86400).toInt();
 
       widget.audioRecorderService.resetRecording();
-      widget.sendMessage(
+      unawaited(widget.sendMessage(
         ref: ref,
         contentType: 'audio',
         filePath: sendPath,
         durationSeconds: durationSeconds,
-      );
+      ));
       widget.unreferenceMessages();
 
       if (wasTrimmed) {
@@ -996,7 +1006,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
     widget.isEditing
         ? widget.editMessage()
-        : widget.sendMessage(ref: ref, contentType: 'text');
+        : unawaited(widget.sendMessage(ref: ref, contentType: 'text'));
     widget.unreferenceMessages();
   }
 

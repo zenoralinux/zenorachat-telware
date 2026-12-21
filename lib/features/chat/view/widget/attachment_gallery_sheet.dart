@@ -5,14 +5,20 @@ import 'package:flutter/material.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 
+enum _AttachmentGallerySendAction { asFile, withoutGrouping }
+
 class AttachmentGalleryResult {
   const AttachmentGalleryResult({
     required this.assets,
     required this.caption,
+    this.sendAsFile = false,
+    this.sendWithoutGrouping = false,
   });
 
   final List<AssetEntity> assets;
   final String caption;
+  final bool sendAsFile;
+  final bool sendWithoutGrouping;
 }
 
 Future<AttachmentGalleryResult?> showZenoraAttachmentGallery(
@@ -240,12 +246,17 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
     });
   }
 
-  void _submitSelection() {
+  void _submitSelection({
+    bool sendAsFile = false,
+    bool sendWithoutGrouping = false,
+  }) {
     if (_selectedAssets.isEmpty) return;
     Navigator.of(context).pop(
       AttachmentGalleryResult(
         assets: List<AssetEntity>.unmodifiable(_selectedAssets),
         caption: _captionController.text.trim(),
+        sendAsFile: sendAsFile,
+        sendWithoutGrouping: sendWithoutGrouping,
       ),
     );
   }
@@ -332,10 +343,64 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
               ),
             ),
           ),
-          IconButton(
-            tooltip: 'Close',
-            icon: const Icon(Icons.close_rounded, color: Palette.accentText),
-            onPressed: () => Navigator.of(context).pop(),
+          PopupMenuButton<_AttachmentGallerySendAction>(
+            tooltip: 'More send options',
+            enabled: !_isLoading && _selectedAssets.isNotEmpty,
+            position: PopupMenuPosition.under,
+            offset: const Offset(0, 7),
+            elevation: 12,
+            color: Palette.trinary,
+            constraints: const BoxConstraints(minWidth: 224),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: const BorderSide(color: Palette.quaternary, width: 0.8),
+            ),
+            onSelected: (action) {
+              switch (action) {
+                case _AttachmentGallerySendAction.asFile:
+                  _submitSelection(sendAsFile: true);
+                  break;
+                case _AttachmentGallerySendAction.withoutGrouping:
+                  _submitSelection(sendWithoutGrouping: true);
+                  break;
+              }
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem<_AttachmentGallerySendAction>(
+                value: _AttachmentGallerySendAction.asFile,
+                height: 50,
+                child: const Row(
+                  children: [
+                    Icon(Icons.insert_drive_file_outlined, size: 20, color: Palette.accentText),
+                    SizedBox(width: 12),
+                    Text(
+                      'Send as file',
+                      style: TextStyle(color: Palette.primaryText, fontSize: 14),
+                    ),
+                  ],
+                ),
+              ),
+              PopupMenuItem<_AttachmentGallerySendAction>(
+                value: _AttachmentGallerySendAction.withoutGrouping,
+                enabled: _selectedAssets.length > 1,
+                height: 50,
+                child: const Row(
+                  children: [
+                    Icon(Icons.layers_clear_outlined, size: 20, color: Palette.accentText),
+                    SizedBox(width: 12),
+                    Text(
+                      'Send without grouping',
+                      style: TextStyle(color: Palette.primaryText, fontSize: 14),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            child: const SizedBox(
+              width: 40,
+              height: 40,
+              child: Icon(Icons.more_vert_rounded, color: Palette.accentText, size: 23),
+            ),
           ),
         ],
       ),

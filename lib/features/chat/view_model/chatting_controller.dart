@@ -3024,6 +3024,111 @@ class ChattingController {
     ));
   }
 
+  /// Sends one gallery item as a Telegram-style document instead of inline media.
+  Future<bool> sendDocumentMessage({
+    required String chatId,
+    required String filePath,
+    String? fileName,
+    String caption = '',
+    String? replyToMessageId,
+  }) async {
+    final normalizedChatId = chatId.trim();
+    final normalizedPath = filePath.trim();
+    if (normalizedChatId.isEmpty || normalizedPath.isEmpty) return false;
+    final file = File(normalizedPath);
+    if (!await file.exists() || await file.length() <= 0) return false;
+
+    final resolvedName = (fileName ?? '').trim().isNotEmpty
+        ? fileName!.trim()
+        : file.uri.pathSegments.last;
+    final content = DocumentContent(
+      fileName: resolvedName,
+      filePath: normalizedPath,
+    );
+    final notifier = _ref.read(chatsViewModelProvider.notifier);
+    final chat = notifier.getChatById(normalizedChatId);
+    final currentUserId = _ref.read(userProvider)?.id;
+    if (chat == null || currentUserId == null) return false;
+
+    if (USE_MOCK_DATA) {
+      await sendMsg(
+        content: content,
+        msgType: MessageType.normal,
+        contentType: MessageContentType.file,
+        chatType: chat.type,
+        chatModel: chat,
+        parentMessgeId: replyToMessageId,
+        encryptionKey: chat.encryptionKey,
+        initializationVector: chat.initializationVector,
+      );
+      return true;
+    }
+
+    final identifier = notifier.addSentMessage(
+      content: content,
+      chatId: normalizedChatId,
+      msgType: MessageType.normal,
+      msgContentType: MessageContentType.file,
+      parentMessageId: replyToMessageId,
+      isForward: false,
+    );
+    await _persistCurrentZenoraChats();
+
+    try {
+      final result = await _remoteRepository.sendDocumentMessage(
+        chatId: normalizedChatId,
+        filePath: normalizedPath,
+        caption: caption,
+        replyToMessageId: replyToMessageId,
+      );
+      final response = result.message;
+      final serverMessageId =
+          (response?['message_id'] ?? response?['id'] ?? '').toString();
+      if (result.appError != null ||
+          response == null ||
+          serverMessageId.isEmpty ||
+          serverMessageId == '0') {
+        notifier.removeLocalMessage(normalizedChatId, identifier.msgLocalId);
+        await _persistCurrentZenoraChats();
+        debugPrint('Zenora document send failed: ${result.appError?.error ?? 'missing server id'}');
+        return false;
+      }
+
+      await updateMessageId(
+        msgId: serverMessageId,
+        msgLocalId: identifier.msgLocalId,
+        chatId: normalizedChatId,
+        isAppropriate: true,
+      );
+      final fileUrl = (response['file_url'] ?? response['fileUrl'] ?? response['media_url'] ?? '').toString();
+      final updated = MessageModel(
+        senderId: currentUserId,
+        id: serverMessageId,
+        localId: identifier.msgLocalId,
+        messageType: MessageType.normal,
+        messageContentType: MessageContentType.file,
+        content: DocumentContent(
+          fileName: resolvedName,
+          filePath: normalizedPath,
+          mediaUrl: fileUrl.isEmpty ? null : fileUrl,
+        ),
+        timestamp: DateTime.now(),
+        userStates: <String, MessageState>{},
+        parentMessage: replyToMessageId,
+        isAppropriate: true,
+      );
+      notifier.replaceMessage(chatId: normalizedChatId, message: updated);
+      await _persistCurrentZenoraChats();
+      return true;
+    } catch (error, stackTrace) {
+      notifier.removeLocalMessage(normalizedChatId, identifier.msgLocalId);
+      await _persistCurrentZenoraChats();
+      debugPrint('Zenora document send failed: $error');
+      debugPrint(stackTrace.toString());
+      return false;
+    }
+  }
+
   /// Adds an optimistic native photo bubble and sends it through Zenora's
   /// cookie + CSRF API. The local ID is reused as the retry operation ID.
   Future<bool> sendPhotoMessage({

@@ -1637,6 +1637,43 @@ class ChatRemoteRepository {
   }
 
 
+  Future<({AppError? appError, Map<String, dynamic>? message})> sendDocumentMessage({
+    required String chatId,
+    required String filePath,
+    String? caption,
+    String? replyToMessageId,
+  }) async {
+    try {
+      final roomId = int.tryParse(chatId);
+      if (roomId == null || roomId <= 0) {
+        throw const ZenoraApiException('Invalid Zenora conversation identifier.', 422);
+      }
+      final payload = await ZenoraApiClient.instance.sendDocumentMessage(
+        roomId: roomId,
+        filePath: filePath,
+        caption: caption ?? '',
+        replyToId: int.tryParse(replyToMessageId ?? '') ?? 0,
+      );
+      final rawMessage = payload['message'];
+      final message = rawMessage is Map
+          ? rawMessage.map((key, value) => MapEntry(key.toString(), value))
+          : <String, dynamic>{};
+      if (message.isEmpty) {
+        throw const ZenoraApiException('ZenoraChat did not return the sent file.', 502);
+      }
+      return (appError: null, message: message);
+    } on ZenoraApiException catch (error) {
+      return (appError: AppError(error.message, code: error.statusCode ?? 500), message: null);
+    } on DioException catch (error) {
+      debugPrint('Zenora document send failed: ${error.message}');
+      return (appError: AppError('Failed to send the file.', code: error.response?.statusCode ?? 500), message: null);
+    } catch (error, stackTrace) {
+      debugPrint('Zenora document send failed: $error');
+      debugPrint(stackTrace.toString());
+      return (appError: AppError('Failed to send the file.', code: 500), message: null);
+    }
+  }
+
   Future<({AppError? appError, Map<String, dynamic>? message})> sendPhotoMessage({
     required String chatId,
     required String filePath,

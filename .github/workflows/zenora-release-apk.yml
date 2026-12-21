@@ -42,6 +42,7 @@ on:
       - fix/zenora-video-note-recording-gestures-20261220
       - feat/zenora-telegram-attachment-gallery-stage1-20261220
       - feat/zenora-telegram-gallery-media-upload-20261221
+      - feat/zenora-telegram-gallery-send-options-20261221
       - import/telware-cross-platform-20261204
       - feat/zenora-auth-chatlist-phase1-20261205
       - feat/zenora-phase2-chat-history-send-sync-20261205
@@ -948,6 +949,19 @@ jobs:
           grep -Fq 'CircularProgressIndicator' lib/features/chat/view/widget/zenora_video_message_widget.dart
           echo "Gallery ordering, upload progress, cancel and retry wiring verified."
 
+      - name: Verify Telegram-style attachment gallery send options
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'Send as file' lib/features/chat/view/widget/attachment_gallery_sheet.dart
+          grep -Fq 'Send without grouping' lib/features/chat/view/widget/attachment_gallery_sheet.dart
+          grep -Fq 'sendAsFile' lib/features/chat/view/widget/attachment_gallery_sheet.dart
+          grep -Fq 'sendWithoutGrouping' lib/features/chat/view/widget/attachment_gallery_sheet.dart
+          grep -Fq "contentType: result.sendAsFile" lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'sendDocumentMessage' lib/features/chat/view/screens/chat_screen.dart
+          grep -Fq 'ZenoraApiClient.instance.sendDocumentMessage' lib/features/chat/repository/chat_remote_repository.dart
+          echo "Telegram-style send-as-file and send-without-grouping actions verified."
+
       - name: Verify Telegram-style attachment gallery stage one
         shell: bash
         run: |
@@ -1047,6 +1061,7 @@ jobs:
           - Attachment Gallery displays photos and videos together, orders newest first and provides a dedicated folder selector.
           - Photo, video and mixed-media album sends use optimistic pending bubbles with circular upload progress, a centered cancel control, failure feedback and retry on the same local message.
           - Mixed-media album uploads expose per-item progress while retaining one overall transfer progress state.
+          - Gallery overflow menu provides Telegram-style Send as file and Send without grouping actions; document sends use Zenora's chunked document endpoint.
 
           - GIF Picker uses a true three-column Masonry layout with original media ratios, skeleton placeholders, automatic preview downloads and silent looping playback.
           - GIF bubbles retain the standard media-message styling and use centered download/cancel/retry controls with inline silent looping playback after download.

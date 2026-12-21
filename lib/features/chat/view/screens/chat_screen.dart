@@ -1464,7 +1464,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   //TODO: Implement the sendMsg method with another types of messages
-  void _sendMessage({
+  Future<void> _sendMessage({
     required WidgetRef ref,
     required String contentType,
     String? fileName,
@@ -1474,8 +1474,30 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     bool isMusic = false,
     int? durationSeconds,
     String? thumbnailPath,
+    bool? clearReplyAfterSend,
   }) async {
     if (_isRoomPreview) return;
+    if (contentType.trim().toLowerCase() == 'file') {
+      if (filePath == null || filePath.trim().isEmpty) {
+        showToastMessage('Media file is missing');
+        return;
+      }
+      final sent = await ref.read(chattingControllerProvider).sendDocumentMessage(
+        chatId: chatModel.id ?? '',
+        filePath: filePath,
+        fileName: fileName,
+        caption: caption ?? _messageController.text,
+        replyToMessageId: replyMessage?.id,
+      );
+      if (!sent) {
+        showToastMessage('Failed to send file');
+        return;
+      }
+      _messageController.clear();
+      _updateDraft(true);
+      if (clearReplyAfterSend != false) _unreferenceMessages();
+      return;
+    }
     // Still photos use Zenora's authenticated chunk API and idempotent photo message path.
     // Animated GIFs are classified separately by the existing media picker and do not enter here.
     if (contentType.trim().toLowerCase() == 'image') {
@@ -1496,7 +1518,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       }
       _messageController.clear();
       _updateDraft(true);
-      _unreferenceMessages();
+      if (clearReplyAfterSend != false) _unreferenceMessages();
       return;
     }
 
@@ -1520,7 +1542,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       }
       _messageController.clear();
       _updateDraft(true);
-      _unreferenceMessages();
+      if (clearReplyAfterSend != false) _unreferenceMessages();
       return;
     }
 
