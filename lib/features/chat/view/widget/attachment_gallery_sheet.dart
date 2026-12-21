@@ -1,21 +1,40 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 
 enum _AttachmentGallerySendAction { asFile, withoutGrouping }
 
+class GalleryCapturedMedia {
+  const GalleryCapturedMedia({
+    required this.path,
+    required this.fileName,
+    required this.contentType,
+    this.durationSeconds = 0,
+  });
+
+  final String path;
+  final String fileName;
+  final String contentType;
+  final int durationSeconds;
+}
+
 class AttachmentGalleryResult {
   const AttachmentGalleryResult({
     required this.assets,
     required this.caption,
+    this.capturedMedia = const <GalleryCapturedMedia>[],
     this.sendAsFile = false,
     this.sendWithoutGrouping = false,
   });
 
   final List<AssetEntity> assets;
+  final List<GalleryCapturedMedia> capturedMedia;
   final String caption;
   final bool sendAsFile;
   final bool sendWithoutGrouping;
@@ -43,7 +62,8 @@ class AttachmentGallerySheet extends StatefulWidget {
   State<AttachmentGallerySheet> createState() => _AttachmentGallerySheetState();
 }
 
-class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
+class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
+    with WidgetsBindingObserver {
   static const int _pageSize = 60;
   static const int _maxSelection = 10;
   static final FilterOptionGroup _galleryFilter = FilterOptionGroup(
@@ -62,6 +82,17 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
   AssetPathEntity? _selectedAlbum;
   List<AssetEntity> _assets = <AssetEntity>[];
   final List<AssetEntity> _selectedAssets = <AssetEntity>[];
+  final List<GalleryCapturedMedia> _capturedMedia =
+      <GalleryCapturedMedia>[];
+  List<CameraDescription> _availableCameras = <CameraDescription>[];
+  CameraController? _cameraPreviewController;
+  bool _cameraInitializing = false;
+  bool _cameraAvailable = false;
+  bool _handedOffCapturedMedia = false;
+
+  int get _selectedCount => _selectedAssets.length + _capturedMedia.length;
+  bool get _showCameraTile =>
+      _cameraAvailable && (_selectedAlbum == null || _selectedAlbum!.isAll);
 
   bool _isLoading = true;
   bool _isLoadingMore = false;
@@ -73,13 +104,151 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_loadGallery());
+    unawaited(_loadCameraPreview());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    final camera = _cameraPreviewController;
+    _cameraPreviewController = null;
+    if (camera != null) unawaited(camera.dispose());
+    if (!_handedOffCapturedMedia) {
+      for (final item in _capturedMedia) {
+        unawaited(_deleteCapturedFile(item.path));
+      }
+    }
     _captionController.dispose();
     super.dispose();
+  }
+
+  Future<void> _deleteCapturedFile(String path) async {
+    try {
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+    } catch (error) {
+      debugPrint('Gallery capture cleanup failed: $error');
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      unawaited(_disposeCameraPreview());
+    } else if (state == AppLifecycleState.resumed) {
+      unawaited(_loadCameraPreview());
+    }
+  }
+
+  Future<void> _loadCameraPreview() async {
+    if (_cameraInitializing ||
+        _cameraPreviewController?.value.isInitialized == true) {
+      return;
+    }
+    _cameraInitializing = true;
+    CameraController? next;
+    try {
+      var permission = await Permission.camera.status;
+      if (!permission.isGranted) permission = await Permission.camera.request();
+      if (!permission.isGranted) {
+        if (mounted) setState(() => _cameraAvailable = false);
+        return;
+      }
+
+      _availableCameras = await availableCameras();
+      if (_availableCameras.isEmpty) {
+        if (mounted) setState(() => _cameraAvailable = false);
+        return;
+      }
+      final rear = _availableCameras.where(
+        (camera) => camera.lensDirection == CameraLensDirection.back,
+      );
+      final selected = rear.isNotEmpty ? rear.first : _availableCameras.first;
+      next = CameraController(
+        selected,
+        ResolutionPreset.low,
+        enableAudio: false,
+        imageFormatGroup: ImageFormatGroup.jpeg,
+      );
+      await next.initialize();
+      if (!mounted) {
+        await next.dispose();
+        return;
+      }
+      setState(() {
+        _cameraPreviewController = next;
+        _cameraAvailable = true;
+      });
+    } catch (error) {
+      debugPrint('Gallery camera preview unavailable: $error');
+      if (mounted) setState(() => _cameraAvailable = false);
+      if (next != null && !identical(next, _cameraPreviewController)) {
+        await next.dispose();
+      }
+    } finally {
+      _cameraInitializing = false;
+    }
+  }
+
+  Future<void> _disposeCameraPreview() async {
+    final camera = _cameraPreviewController;
+    _cameraPreviewController = null;
+    if (mounted) setState(() => _cameraAvailable = false);
+    if (camera != null) {
+      try {
+        await camera.dispose();
+      } catch (error) {
+        debugPrint('Gallery camera preview dispose failed: $error');
+      }
+    }
+  }
+
+  Future<void> _openCameraCapture() async {
+    if (_cameraInitializing) return;
+    try {
+      final cameras = _availableCameras.isNotEmpty
+          ? _availableCameras
+          : await availableCameras();
+      if (cameras.isEmpty || !mounted) return;
+
+      await _disposeCameraPreview();
+      if (!mounted) return;
+
+      final captured =
+          await Navigator.of(context).push<GalleryCapturedMedia>(
+        MaterialPageRoute<GalleryCapturedMedia>(
+          fullscreenDialog: true,
+          builder: (_) => _AttachmentGalleryCameraPage(cameras: cameras),
+        ),
+      );
+      if (!mounted) {
+        if (captured != null) await _deleteCapturedFile(captured.path);
+        return;
+      }
+      if (captured != null) {
+        if (_selectedCount >= _maxSelection) {
+          await _deleteCapturedFile(captured.path);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('You can select up to 10 items.')),
+          );
+        } else {
+          setState(() => _capturedMedia.add(captured));
+        }
+      }
+    } catch (error) {
+      debugPrint('Could not open gallery camera: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Camera could not be opened.')),
+        );
+      }
+    } finally {
+      if (mounted) unawaited(_loadCameraPreview());
+    }
   }
 
   Future<void> _loadGallery() async {
@@ -246,14 +415,21 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
     });
   }
 
+  void _removeCapturedSelection(GalleryCapturedMedia item) {
+    setState(() => _capturedMedia.remove(item));
+    unawaited(_deleteCapturedFile(item.path));
+  }
+
   void _submitSelection({
     bool sendAsFile = false,
     bool sendWithoutGrouping = false,
   }) {
-    if (_selectedAssets.isEmpty) return;
+    if (_selectedCount == 0) return;
+    _handedOffCapturedMedia = true;
     Navigator.of(context).pop(
       AttachmentGalleryResult(
         assets: List<AssetEntity>.unmodifiable(_selectedAssets),
+        capturedMedia: List<GalleryCapturedMedia>.unmodifiable(_capturedMedia),
         caption: _captionController.text.trim(),
         sendAsFile: sendAsFile,
         sendWithoutGrouping: sendWithoutGrouping,
@@ -345,7 +521,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
           ),
           PopupMenuButton<_AttachmentGallerySendAction>(
             tooltip: 'More send options',
-            enabled: !_isLoading && _selectedAssets.isNotEmpty,
+            enabled: !_isLoading && _selectedCount > 0,
             position: PopupMenuPosition.under,
             offset: const Offset(0, 7),
             elevation: 12,
@@ -382,7 +558,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
               ),
               PopupMenuItem<_AttachmentGallerySendAction>(
                 value: _AttachmentGallerySendAction.withoutGrouping,
-                enabled: _selectedAssets.length > 1,
+                enabled: _selectedCount > 1,
                 height: 50,
                 child: const Row(
                   children: [
@@ -491,6 +667,56 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
     );
   }
 
+  Widget _buildCameraCell() {
+    final camera = _cameraPreviewController;
+    return GestureDetector(
+      onTap: _openCameraCapture,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(2),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Container(color: Palette.background),
+            if (camera?.value.isInitialized == true)
+              CameraPreview(camera!)
+            else
+              const Center(
+                child: Icon(Icons.camera_alt_rounded,
+                    color: Palette.accentText, size: 34),
+              ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Colors.black54],
+                ),
+              ),
+            ),
+            const Positioned(
+              left: 9,
+              bottom: 9,
+              child: Row(
+                children: [
+                  Icon(Icons.camera_alt_rounded, color: Colors.white, size: 16),
+                  SizedBox(width: 5),
+                  Text(
+                    'Camera',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildMediaCell(AssetEntity asset) {
     final selectedIndex =
         _selectedAssets.indexWhere((item) => item.id == asset.id);
@@ -590,17 +816,20 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
   }
 
   Widget _buildSelectionStrip() {
-    if (_selectedAssets.isEmpty) return const SizedBox.shrink();
+    if (_selectedCount == 0) return const SizedBox.shrink();
 
     return SizedBox(
       height: 72,
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
         scrollDirection: Axis.horizontal,
-        itemCount: _selectedAssets.length,
+        itemCount: _selectedCount,
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
-          final asset = _selectedAssets[index];
+          final isAsset = index < _selectedAssets.length;
+          final childIndex = isAsset ? index : index - _selectedAssets.length;
+          final asset = isAsset ? _selectedAssets[index] : null;
+          final capture = isAsset ? null : _capturedMedia[childIndex];
           return SizedBox(
             width: 58,
             child: Stack(
@@ -609,15 +838,33 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
                   child: SizedBox.expand(
-                    child: FutureBuilder<Uint8List?>(
-                      future: _thumbnailFor(asset),
-                      builder: (context, snapshot) {
-                        final bytes = snapshot.data;
-                        return bytes == null
-                            ? Container(color: Palette.quaternary)
-                            : Image.memory(bytes, fit: BoxFit.cover);
-                      },
-                    ),
+                    child: asset != null
+                        ? FutureBuilder<Uint8List?>(
+                            future: _thumbnailFor(asset),
+                            builder: (context, snapshot) {
+                              final bytes = snapshot.data;
+                              return bytes == null
+                                  ? Container(color: Palette.quaternary)
+                                  : Image.memory(bytes, fit: BoxFit.cover);
+                            },
+                          )
+                        : capture!.contentType == 'video'
+                            ? Container(
+                                color: Palette.background,
+                                child: const Center(
+                                  child: Icon(Icons.videocam_rounded,
+                                      color: Palette.primaryText, size: 27),
+                                ),
+                              )
+                            : Image.file(
+                                File(capture!.path),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Container(
+                                  color: Palette.quaternary,
+                                  child: const Icon(Icons.image_outlined,
+                                      color: Palette.accentText),
+                                ),
+                              ),
                   ),
                 ),
                 Positioned(
@@ -645,7 +892,13 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
                   right: -5,
                   top: -5,
                   child: GestureDetector(
-                    onTap: () => _removeSelection(asset),
+                    onTap: () {
+                      if (asset != null) {
+                        _removeSelection(asset);
+                      } else {
+                        _removeCapturedSelection(capture!);
+                      }
+                    },
                     child: Container(
                       width: 21,
                       height: 21,
@@ -670,7 +923,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (_selectedAssets.isNotEmpty) ...[
+        if (_selectedCount > 0) ...[
           _buildSelectionStrip(),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
@@ -716,7 +969,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
                               color: Palette.background, size: 18),
                           const SizedBox(width: 3),
                           Text(
-                            '${_selectedAssets.length}',
+                            '${_selectedCount}',
                             style: const TextStyle(
                               color: Palette.background,
                               fontSize: 13,
@@ -808,7 +1061,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
                                 strokeWidth: 2,
                               ),
                             )
-                          : _assets.isEmpty
+                          : (_assets.isEmpty && !_showCameraTile)
                               ? _buildEmptyState()
                               : NotificationListener<ScrollNotification>(
                                   onNotification: (notification) {
@@ -817,32 +1070,42 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
                                     }
                                     return false;
                                   },
-                                  child: GridView.builder(
-                                    controller: scrollController,
-                                    padding: const EdgeInsets.fromLTRB(2, 0, 2, 4),
-                                    gridDelegate:
-                                        const SliverGridDelegateWithFixedCrossAxisCount(
-                                      crossAxisCount: 3,
-                                      crossAxisSpacing: 2,
-                                      mainAxisSpacing: 2,
-                                      childAspectRatio: 1,
-                                    ),
-                                    itemCount:
-                                        _assets.length + (_hasMore ? 3 : 0),
-                                    itemBuilder: (context, index) {
-                                      if (index >= _assets.length) {
-                                        return const Center(
-                                          child: SizedBox(
-                                            width: 20,
-                                            height: 20,
-                                            child: CircularProgressIndicator(
-                                              color: Palette.accent,
-                                              strokeWidth: 2,
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                      return _buildMediaCell(_assets[index]);
+                                  child: Builder(
+                                    builder: (context) {
+                                      final cameraOffset = _showCameraTile ? 1 : 0;
+                                      return GridView.builder(
+                                        controller: scrollController,
+                                        padding: const EdgeInsets.fromLTRB(2, 0, 2, 4),
+                                        gridDelegate:
+                                            const SliverGridDelegateWithFixedCrossAxisCount(
+                                          crossAxisCount: 3,
+                                          crossAxisSpacing: 2,
+                                          mainAxisSpacing: 2,
+                                          childAspectRatio: 1,
+                                        ),
+                                        itemCount: cameraOffset +
+                                            _assets.length +
+                                            (_hasMore ? 3 : 0),
+                                        itemBuilder: (context, index) {
+                                          if (_showCameraTile && index == 0) {
+                                            return _buildCameraCell();
+                                          }
+                                          final assetIndex = index - cameraOffset;
+                                          if (assetIndex >= _assets.length) {
+                                            return const Center(
+                                              child: SizedBox(
+                                                width: 20,
+                                                height: 20,
+                                                child: CircularProgressIndicator(
+                                                  color: Palette.accent,
+                                                  strokeWidth: 2,
+                                                ),
+                                              ),
+                                            );
+                                          }
+                                          return _buildMediaCell(_assets[assetIndex]);
+                                        },
+                                      );
                                     },
                                   ),
                                 ),
@@ -853,6 +1116,376 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet> {
           ),
         );
       },
+    );
+  }
+}
+class _AttachmentGalleryCameraPage extends StatefulWidget {
+  const _AttachmentGalleryCameraPage({required this.cameras});
+
+  final List<CameraDescription> cameras;
+
+  @override
+  State<_AttachmentGalleryCameraPage> createState() =>
+      _AttachmentGalleryCameraPageState();
+}
+
+class _AttachmentGalleryCameraPageState
+    extends State<_AttachmentGalleryCameraPage> {
+  CameraController? _controller;
+  CameraDescription? _selectedCamera;
+  bool _videoMode = false;
+  bool _recording = false;
+  bool _busy = false;
+  bool _flashEnabled = false;
+  int _elapsedSeconds = 0;
+  DateTime? _recordingStartedAt;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    final rear = widget.cameras.where(
+      (camera) => camera.lensDirection == CameraLensDirection.back,
+    );
+    _selectedCamera = rear.isNotEmpty ? rear.first : widget.cameras.first;
+    unawaited(_initializeCamera(enableAudio: false));
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    final camera = _controller;
+    _controller = null;
+    if (camera != null) unawaited(camera.dispose());
+    super.dispose();
+  }
+
+  Future<void> _initializeCamera({required bool enableAudio}) async {
+    final selected = _selectedCamera;
+    if (selected == null) return;
+    CameraController? next;
+    try {
+      next = CameraController(
+        selected,
+        ResolutionPreset.high,
+        enableAudio: enableAudio,
+        imageFormatGroup: ImageFormatGroup.jpeg,
+      );
+      await next.initialize();
+      if (!mounted) {
+        await next.dispose();
+        return;
+      }
+      setState(() => _controller = next);
+      if (_flashEnabled) await next.setFlashMode(FlashMode.torch);
+    } catch (error) {
+      debugPrint('Gallery camera initialization failed: $error');
+      if (next != null && !identical(next, _controller)) {
+        await next.dispose();
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Camera could not be started.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _replaceCamera({required bool enableAudio}) async {
+    final previous = _controller;
+    setState(() {
+      _controller = null;
+      _busy = true;
+    });
+    try {
+      await previous?.dispose();
+      await _initializeCamera(enableAudio: enableAudio);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _switchCamera() async {
+    if (_busy || _recording || widget.cameras.length < 2) return;
+    final currentDirection = _selectedCamera?.lensDirection;
+    _selectedCamera = widget.cameras.firstWhere(
+      (camera) => camera.lensDirection != currentDirection,
+      orElse: () => widget.cameras.first,
+    );
+    await _replaceCamera(enableAudio: false);
+  }
+
+  Future<void> _toggleFlash() async {
+    final camera = _controller;
+    if (camera == null || !camera.value.isInitialized || _busy) return;
+    final enabled = !_flashEnabled;
+    try {
+      await camera.setFlashMode(enabled ? FlashMode.torch : FlashMode.off);
+      if (mounted) setState(() => _flashEnabled = enabled);
+    } catch (error) {
+      debugPrint('Gallery flash toggle failed: $error');
+    }
+  }
+
+  Future<void> _takePhoto() async {
+    final camera = _controller;
+    if (camera == null || !camera.value.isInitialized || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final file = await camera.takePicture();
+      if (!mounted) return;
+      Navigator.of(context).pop(
+        GalleryCapturedMedia(
+          path: file.path,
+          fileName: 'zenora_camera_${DateTime.now().millisecondsSinceEpoch}.jpg',
+          contentType: 'image',
+        ),
+      );
+    } catch (error) {
+      debugPrint('Gallery photo capture failed: $error');
+      if (mounted) {
+        setState(() => _busy = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Photo could not be captured.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _startVideoRecording() async {
+    if (_busy || _recording) return;
+    var permission = await Permission.microphone.status;
+    if (!permission.isGranted) permission = await Permission.microphone.request();
+    if (!permission.isGranted) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Microphone access is needed to record video with sound.'),
+          ),
+        );
+      }
+      return;
+    }
+
+    setState(() => _busy = true);
+    await _replaceCamera(enableAudio: true);
+    final camera = _controller;
+    if (camera == null || !camera.value.isInitialized || !mounted) {
+      if (mounted) setState(() => _busy = false);
+      return;
+    }
+    try {
+      await camera.startVideoRecording();
+      _recordingStartedAt = DateTime.now();
+      _timer?.cancel();
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        final started = _recordingStartedAt;
+        if (mounted && started != null) {
+          setState(() =>
+              _elapsedSeconds = DateTime.now().difference(started).inSeconds);
+        }
+      });
+      if (mounted) {
+        setState(() {
+          _recording = true;
+          _busy = false;
+        });
+      }
+    } catch (error) {
+      debugPrint('Gallery video recording failed to start: $error');
+      if (mounted) {
+        setState(() => _busy = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Video recording could not be started.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _stopVideoRecording() async {
+    final camera = _controller;
+    if (camera == null || !_recording || _busy) return;
+    setState(() => _busy = true);
+    _timer?.cancel();
+    try {
+      final file = await camera.stopVideoRecording();
+      final duration = _recordingStartedAt == null
+          ? _elapsedSeconds
+          : DateTime.now().difference(_recordingStartedAt!).inSeconds;
+      if (!mounted) return;
+      Navigator.of(context).pop(
+        GalleryCapturedMedia(
+          path: file.path,
+          fileName: 'zenora_camera_${DateTime.now().millisecondsSinceEpoch}.mp4',
+          contentType: 'video',
+          durationSeconds: duration.clamp(1, 86400).toInt(),
+        ),
+      );
+    } catch (error) {
+      debugPrint('Gallery video recording failed to stop: $error');
+      if (mounted) {
+        setState(() {
+          _recording = false;
+          _busy = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _closeCamera() async {
+    final camera = _controller;
+    if (_recording && camera != null) {
+      _timer?.cancel();
+      try {
+        final file = await camera.stopVideoRecording();
+        try {
+          await File(file.path).delete();
+        } catch (_) {}
+      } catch (_) {}
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<bool> _handleBack() async {
+    await _closeCamera();
+    return false;
+  }
+
+  String get _elapsedLabel {
+    final minutes = (_elapsedSeconds ~/ 60).toString();
+    final seconds = (_elapsedSeconds % 60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final camera = _controller;
+    final ready = camera?.value.isInitialized == true;
+    return WillPopScope(
+      onWillPop: _handleBack,
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(
+          child: Column(
+            children: [
+              SizedBox(
+                height: 56,
+                child: Row(
+                  children: [
+                    IconButton(
+                      onPressed: _closeCamera,
+                      icon: const Icon(Icons.close_rounded,
+                          color: Colors.white, size: 25),
+                    ),
+                    const Spacer(),
+                    if (_recording)
+                      Text(
+                        _elapsedLabel,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    const Spacer(),
+                    IconButton(
+                      onPressed: _toggleFlash,
+                      icon: Icon(
+                        _flashEnabled
+                            ? Icons.flash_on_rounded
+                            : Icons.flash_off_rounded,
+                        color: Colors.white,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: _switchCamera,
+                      icon: const Icon(Icons.flip_camera_android_rounded,
+                          color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Center(
+                  child: ready
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: CameraPreview(camera!),
+                        )
+                      : const CircularProgressIndicator(
+                          color: Colors.white,
+                        ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                child: Column(
+                  children: [
+                    if (!_recording)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('Photo'),
+                            selected: !_videoMode,
+                            onSelected: _busy
+                                ? null
+                                : (_) => setState(() => _videoMode = false),
+                          ),
+                          const SizedBox(width: 10),
+                          ChoiceChip(
+                            label: const Text('Video'),
+                            selected: _videoMode,
+                            onSelected: _busy
+                                ? null
+                                : (_) => setState(() => _videoMode = true),
+                          ),
+                        ],
+                      ),
+                    const SizedBox(height: 18),
+                    GestureDetector(
+                      onTap: !ready || _busy
+                          ? null
+                          : (_videoMode
+                              ? (_recording
+                                  ? _stopVideoRecording
+                                  : _startVideoRecording)
+                              : _takePhoto),
+                      child: Container(
+                        width: 76,
+                        height: 76,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 4),
+                        ),
+                        padding: const EdgeInsets.all(7),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: _recording ? Colors.red : Colors.white,
+                            shape: _recording
+                                ? BoxShape.rectangle
+                                : BoxShape.circle,
+                            borderRadius: _recording
+                                ? BorderRadius.circular(8)
+                                : null,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _recording
+                          ? 'Tap to stop'
+                          : (_videoMode ? 'Record video' : 'Take photo'),
+                      style: const TextStyle(
+                          color: Colors.white70, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
