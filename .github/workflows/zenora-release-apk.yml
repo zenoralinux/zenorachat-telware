@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217
       - fix/zenora-comments-english-avatar-bubble-layout-20261217
@@ -1110,6 +1111,9 @@ jobs:
           - Photo, video and mixed-media album sends use optimistic pending bubbles with circular upload progress, a centered cancel control, failure feedback and retry on the same local message.
           - Mixed-media album uploads expose per-item progress while retaining one overall transfer progress state.
           - Gallery overflow menu provides Telegram-style Send as file and Send without grouping actions; document sends use Zenora's chunked document endpoint.
+          - Music attachment tab scans Android's local audio library, searches local track metadata, shows circular album-art play controls and uses a local preview player without adding preview tracks to a conversation queue.
+          - Music selections are sent as Zenora music messages through the authenticated chunk-upload API; local audio discovery and search do not call the Web/API backend.
+          - Files attachment tab opens Android's native file picker, retains up to 20 locally selected Recent files, and reuses the existing gallery for uncompressed photos. The unused Telegram storage shortcut is omitted.
 
           - GIF Picker uses a true three-column Masonry layout with original media ratios, skeleton placeholders, automatic preview downloads and silent looping playback.
           - GIF bubbles retain the standard media-message styling and use centered download/cancel/retry controls with inline silent looping playback after download.
