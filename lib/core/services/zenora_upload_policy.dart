@@ -70,8 +70,8 @@ class ZenoraUploadRetryPolicy {
       }
     }
 
-    final fallbackSeconds = 1 << retryIndex.clamp(0, 4);
-    final seconds = (requestedSeconds ?? fallbackSeconds).clamp(1, 30);
+    final fallbackSeconds = 1 << retryIndex.clamp(0, 4).toInt();
+    final seconds = (requestedSeconds ?? fallbackSeconds).clamp(1, 30).toInt();
     return Duration(seconds: seconds);
   }
 }
