@@ -91,9 +91,17 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
   @override
   void didUpdateWidget(covariant DocumentMessageWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.filePath != widget.filePath) {
+    final identityChanged = oldWidget.messageKey != widget.messageKey ||
+        oldWidget.url != widget.url;
+    if (identityChanged && _isDownloading) {
+      ZenoraMediaTransferManager.instance.cancel('document_${oldWidget.messageKey}');
+    }
+    if (identityChanged || oldWidget.filePath != widget.filePath) {
       final path = (widget.filePath ?? '').trim();
       _localPath = path.isNotEmpty && File(path).existsSync() ? path : null;
+      _isDownloading = false;
+      _downloadFailed = false;
+      _downloadProgress = null;
       if (_localPath == null) unawaited(_restoreCachedFile());
     }
   }
