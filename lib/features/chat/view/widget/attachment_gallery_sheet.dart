@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
+import 'package:telware_cross_platform/core/constants/constant.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -562,6 +563,9 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
   }
 
   Future<File?> _copyPlatformFile(PlatformFile picked) async {
+    if (picked.size > MAX_FILE_SIZE) {
+      throw StateError('File size exceeds the current attachment limit.');
+    }
     final directory = await _ensureRecentFilesDirectory();
     final safeName = _safeLocalFileName(picked.name);
     final target = File(
@@ -708,6 +712,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
         'sizeBytes': file == null ? 0 : await file.length(),
       };
       _musicMetadata[asset.id] = metadata;
+      if (mounted) setState(() {});
       return metadata;
     });
   }
@@ -866,6 +871,14 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
   Future<AttachmentLocalFile?> _copyMusicForSending(AssetEntity asset) async {
     final source = await _musicFileFor(asset);
     if (source == null || !await source.exists() || await source.length() <= 0) {
+      return null;
+    }
+    if (await source.length() > MAX_FILE_SIZE) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('File size exceeds the current attachment limit.')),
+        );
+      }
       return null;
     }
     final metadata = await _musicMetadataFor(asset);
@@ -1288,14 +1301,14 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
   }
 
   Widget _buildSelectionStrip() {
-    if (_selectedCount == 0) return const SizedBox.shrink();
+    if (_gallerySelectionCount == 0) return const SizedBox.shrink();
 
     return SizedBox(
       height: 72,
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
         scrollDirection: Axis.horizontal,
-        itemCount: _selectedCount,
+        itemCount: _gallerySelectionCount,
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final isAsset = index < _selectedAssets.length;
