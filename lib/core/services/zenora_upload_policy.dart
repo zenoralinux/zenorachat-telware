@@ -104,6 +104,8 @@ class ZenoraUploadRetryPolicy {
             .inSeconds;
       } on FormatException {
         // Fall back to exponential backoff for malformed headers.
+      } on HttpException {
+        // HttpDate.parse reports malformed HTTP dates as HttpException.
       }
     }
 
