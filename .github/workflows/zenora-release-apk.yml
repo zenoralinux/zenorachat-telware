@@ -1004,6 +1004,7 @@ jobs:
           grep -Fq '_recoverPersistedUploadSessions' lib/core/services/zenora_api_client.dart
           grep -Fq 'cleanup_pending' lib/core/services/zenora_api_client.dart
           grep -Fq '_initializeZenoraChunkSession' lib/core/services/zenora_api_client.dart
+          grep -Fq '_retryZenoraUploadOperation' lib/core/services/zenora_api_client.dart
           grep -Fq 'UPLOAD_SESSIONS_LIMIT' lib/core/services/zenora_api_client.dart
           grep -Fq 'maxConcurrentUploads: 3' lib/core/services/zenora_api_client.dart
           flutter test test/core/services/zenora_upload_policy_test.dart
