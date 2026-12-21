@@ -640,7 +640,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     }
     if (!mounted ||
         result == null ||
-        (result.assets.isEmpty && result.capturedMedia.isEmpty)) {
+        (result.assets.isEmpty && result.capturedMedia.isEmpty && result.localFiles.isEmpty)) {
       return;
     }
 
@@ -738,6 +738,32 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       }
     }
 
+    final remainingLocalSlots =
+        (maxFiles - selected.length).clamp(0, maxFiles).toInt();
+    for (final local in result.localFiles.take(remainingLocalSlots)) {
+      try {
+        final file = File(local.path);
+        if (!await file.exists()) continue;
+        final size = await file.length();
+        if (size <= 0) continue;
+        if (size > maxSizeInBytes) {
+          showToastMessage(
+            'File size exceeds the limit of ${(maxSizeInBytes / 1024 / 1024).toStringAsFixed(0)} MB',
+          );
+          continue;
+        }
+        selected.add(<String, dynamic>{
+          'path': local.path,
+          'fileName': local.fileName,
+          'contentType': local.isMusic ? 'audio' : 'file',
+          'durationSeconds': local.durationSeconds,
+          'isMusic': local.isMusic,
+        });
+      } catch (error) {
+        debugPrint('Could not prepare selected local attachment: $error');
+      }
+    }
+
     if (selected.isEmpty) {
       showToastMessage('No supported media could be prepared');
       return;
@@ -784,7 +810,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           filePath: item['path'] as String,
           caption: index == 0 ? result.caption : null,
           durationSeconds: item['durationSeconds'] as int? ?? 0,
-          isMusic: false,
+          isMusic: result.sendAsFile ? false : ((item['isMusic'] as bool?) ?? false),
           clearReplyAfterSend: false,
         ));
         mediaFiles.add(item['path'] as String);
