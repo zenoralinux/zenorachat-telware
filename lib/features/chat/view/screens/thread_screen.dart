@@ -704,7 +704,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     return true;
   }
 
-  void _sendMessage({
+  Future<void> _sendMessage({
     required WidgetRef ref,
     required String contentType,
     String? fileName,
@@ -714,6 +714,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     bool isMusic = false,
     int? durationSeconds,
     String? thumbnailPath,
+    bool? clearReplyAfterSend,
   }) async {
     if (_discussionRoomId > 0) {
       await _sendChannelDiscussionMessage(
@@ -725,6 +726,26 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         durationSeconds: durationSeconds,
         thumbnailPath: thumbnailPath,
       );
+      return;
+    }
+
+    if (contentType.trim().toLowerCase() == 'file') {
+      if (filePath == null || filePath.trim().isEmpty) {
+        showToastMessage('Media file is missing');
+        return;
+      }
+      final sent = await ref.read(chattingControllerProvider).sendDocumentMessage(
+        chatId: chatModel.id ?? widget.chatId,
+        filePath: filePath,
+        fileName: fileName,
+        caption: caption ?? _messageController.text,
+        replyToMessageId: widget.announcement.id,
+      );
+      if (!sent) {
+        showToastMessage('Failed to send file in this thread');
+        return;
+      }
+      _messageController.clear();
       return;
     }
 
