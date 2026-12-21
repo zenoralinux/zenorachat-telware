@@ -1255,7 +1255,13 @@ class ZenoraApiClient {
         return;
       }
       if (error.response?.statusCode == 419) {
-        final refreshedCsrf = await getCsrfToken(forceRefresh: true);
+        late String refreshedCsrf;
+        try {
+          refreshedCsrf = await getCsrfToken(forceRefresh: true);
+        } catch (_) {
+          await _updateUploadSession(token, stage: 'cleanup_pending');
+          rethrow;
+        }
         try {
           response = await send(refreshedCsrf);
         } catch (retryError) {
@@ -1414,10 +1420,13 @@ class ZenoraApiClient {
         onProgress?.call(uploadedBytes, fileSize);
       }
 
-      final finishResponse = await dio.post(
-        'upload_chunk.php',
-        data: FormData.fromMap(<String, dynamic>{'op': 'finish', 'token': token}),
-        options: options,
+      final finishResponse = await _retryZenoraUploadOperation(
+        () => dio.post(
+          'upload_chunk.php',
+          data: FormData.fromMap(<String, dynamic>{'op': 'finish', 'token': token}),
+          options: options,
+          cancelToken: cancelToken,
+        ),
         cancelToken: cancelToken,
       );
       final finish = _asStringMap(finishResponse.data);
