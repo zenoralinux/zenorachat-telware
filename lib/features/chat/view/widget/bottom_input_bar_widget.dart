@@ -703,11 +703,13 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       return;
     }
 
-    // Send each selected item in order. Send as file switches every asset to
-    // the document route; Send without grouping keeps each original media type.
+    // Start every independent transfer without awaiting the previous ACK.
+    // Each controller call inserts its own optimistic message and owns its
+    // independent cancel token and progress state.
+    final sendTasks = <Future<void>>[];
     for (var index = 0; index < selected.length; index++) {
       final item = selected[index];
-      await widget.sendMessage(
+      sendTasks.add(widget.sendMessage(
         ref: ref,
         contentType: result.sendAsFile
             ? 'file'
@@ -718,9 +720,10 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         durationSeconds: item['durationSeconds'] as int? ?? 0,
         isMusic: false,
         clearReplyAfterSend: false,
-      );
+      ));
       mediaFiles.add(item['path'] as String);
     }
+    await Future.wait<void>(sendTasks);
 
     widget.unreferenceMessages();
     if (mounted) setState(() {});
