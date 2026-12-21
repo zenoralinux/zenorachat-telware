@@ -718,17 +718,6 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
   }
 
   Future<void> _warmMusicMetadata(List<AssetEntity> assets) async {
-    for (var start = 0; start < assets.length; start += 5) {
-      final end = (start + 5).clamp(0, assets.length);
-      await Future.wait(
-        assets.sublist(start, end).map(_musicMetadataFor),
-      );
-      if (!mounted) return;
-      setState(() {});
-    }
-  }
-
-  Future<void> _warmMusicMetadata(List<AssetEntity> assets) async {
     // Metadata extraction is local and batched so search by artist/album works
     // even before a track row scrolls into view.
     for (var start = 0; start < assets.length; start += 5) {
