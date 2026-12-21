@@ -1140,6 +1140,13 @@ class _AttachmentGalleryCameraPageState
   int _elapsedSeconds = 0;
   DateTime? _recordingStartedAt;
   Timer? _timer;
+  double _dragOffset = 0;
+  double _zoomLevel = 1;
+  double _scaleStartZoom = 1;
+  double _minZoom = 1;
+  double _maxZoom = 4;
+  bool _zoomUpdatePending = false;
+  bool _showGrid = false;
 
   @override
   void initState() {
@@ -1175,6 +1182,15 @@ class _AttachmentGalleryCameraPageState
       if (!mounted) {
         await next.dispose();
         return;
+      }
+      try {
+        _minZoom = await next.getMinZoomLevel();
+        _maxZoom = await next.getMaxZoomLevel();
+        _zoomLevel = _minZoom;
+      } catch (_) {
+        _minZoom = 1;
+        _maxZoom = 1;
+        _zoomLevel = 1;
       }
       setState(() => _controller = next);
       if (_flashEnabled) await next.setFlashMode(FlashMode.torch);
@@ -1332,6 +1348,60 @@ class _AttachmentGalleryCameraPageState
     }
   }
 
+  Future<void> _focusAt(Offset localPosition, Size size) async {
+    final camera = _controller;
+    if (camera == null || !camera.value.isInitialized || size.isEmpty) return;
+    final point = Offset(
+      (localPosition.dx / size.width).clamp(0.0, 1.0),
+      (localPosition.dy / size.height).clamp(0.0, 1.0),
+    );
+    try {
+      await camera.setFocusPoint(point);
+      await camera.setExposurePoint(point);
+    } catch (error) {
+      debugPrint('Camera tap-to-focus unavailable: $error');
+    }
+  }
+
+  void _onScaleStart(ScaleStartDetails details) {
+    _scaleStartZoom = _zoomLevel;
+  }
+
+  void _onScaleUpdate(ScaleUpdateDetails details) {
+    final camera = _controller;
+    if (camera == null || !camera.value.isInitialized || _zoomUpdatePending) return;
+    final nextZoom = (_scaleStartZoom * details.scale)
+        .clamp(_minZoom, _maxZoom)
+        .toDouble();
+    if ((nextZoom - _zoomLevel).abs() < 0.04) return;
+    _zoomLevel = nextZoom;
+    _zoomUpdatePending = true;
+    camera.setZoomLevel(nextZoom).catchError((Object error) {
+      debugPrint('Camera zoom update failed: $error');
+    }).whenComplete(() => _zoomUpdatePending = false);
+  }
+
+  void _onDismissDragUpdate(DragUpdateDetails details) {
+    if (_recording) return;
+    setState(() {
+      _dragOffset = (_dragOffset + details.delta.dy).clamp(0.0, 320.0);
+    });
+  }
+
+  void _onDismissDragEnd(DragEndDetails details) {
+    if (_recording) return;
+    if (_dragOffset > 130 || details.velocity.pixelsPerSecond.dy > 900) {
+      unawaited(_closeCamera());
+    } else {
+      setState(() => _dragOffset = 0);
+    }
+  }
+
+  Future<void> _toggleGrid() async {
+    if (!mounted) return;
+    setState(() => _showGrid = !_showGrid);
+  }
+
   Future<void> _closeCamera() async {
     final camera = _controller;
     if (_recording && camera != null) {
@@ -1361,131 +1431,295 @@ class _AttachmentGalleryCameraPageState
   Widget build(BuildContext context) {
     final camera = _controller;
     final ready = camera?.value.isInitialized == true;
+    final screenSize = MediaQuery.sizeOf(context);
     return WillPopScope(
       onWillPop: _handleBack,
       child: Scaffold(
         backgroundColor: Colors.black,
-        body: SafeArea(
-          child: Column(
-            children: [
-              SizedBox(
-                height: 56,
-                child: Row(
-                  children: [
-                    IconButton(
-                      onPressed: _closeCamera,
-                      icon: const Icon(Icons.close_rounded,
-                          color: Colors.white, size: 25),
-                    ),
-                    const Spacer(),
-                    if (_recording)
-                      Text(
-                        _elapsedLabel,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                        ),
+        body: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onVerticalDragUpdate: _onDismissDragUpdate,
+          onVerticalDragEnd: _onDismissDragEnd,
+          onScaleStart: _onScaleStart,
+          onScaleUpdate: _onScaleUpdate,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            transform: Matrix4.translationValues(0, _dragOffset, 0),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (ready)
+                  Positioned.fill(
+                    child: ClipRect(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final previewRatio = camera.value.aspectRatio;
+                          final width = constraints.maxWidth;
+                          return FittedBox(
+                            fit: BoxFit.cover,
+                            child: SizedBox(
+                              width: width,
+                              height: width / previewRatio,
+                              child: CameraPreview(camera),
+                            ),
+                          );
+                        },
                       ),
-                    const Spacer(),
-                    IconButton(
-                      onPressed: _toggleFlash,
-                      icon: Icon(
-                        _flashEnabled
-                            ? Icons.flash_on_rounded
-                            : Icons.flash_off_rounded,
-                        color: Colors.white,
+                    ),
+                  )
+                else
+                  const ColoredBox(
+                    color: Colors.black,
+                    child: Center(
+                      child: CircularProgressIndicator(color: Palette.accent),
+                    ),
+                  ),
+                if (_showGrid && ready)
+                  const Positioned.fill(
+                    child: IgnorePointer(
+                      child: CustomPaint(painter: _GalleryCameraGridPainter()),
+                    ),
+                  ),
+                if (ready)
+                  Positioned.fill(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onTapDown: (details) => unawaited(
+                          _focusAt(details.localPosition, constraints.biggest),
+                        ),
+                        child: const SizedBox.expand(),
                       ),
                     ),
-                    IconButton(
-                      onPressed: _switchCamera,
-                      icon: const Icon(Icons.flip_camera_android_rounded,
-                          color: Colors.white),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Center(
-                  child: ready
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: CameraPreview(camera!),
-                        )
-                      : const CircularProgressIndicator(
-                          color: Colors.white,
-                        ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-                child: Column(
-                  children: [
-                    if (!_recording)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
+                  ),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      child: Row(
                         children: [
-                          ChoiceChip(
-                            label: const Text('Photo'),
-                            selected: !_videoMode,
-                            onSelected: _busy
-                                ? null
-                                : (_) => setState(() => _videoMode = false),
+                          _cameraControl(
+                            icon: Icons.close_rounded,
+                            onTap: _closeCamera,
                           ),
-                          const SizedBox(width: 10),
-                          ChoiceChip(
-                            label: const Text('Video'),
-                            selected: _videoMode,
-                            onSelected: _busy
-                                ? null
-                                : (_) => setState(() => _videoMode = true),
+                          const Spacer(),
+                          if (_recording)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                              decoration: BoxDecoration(
+                                color: Colors.black54,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: const BoxDecoration(
+                                      color: Colors.red,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 7),
+                                  Text(
+                                    _elapsedLabel,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          const Spacer(),
+                          _cameraControl(
+                            icon: _showGrid ? Icons.grid_on_rounded : Icons.grid_off_rounded,
+                            onTap: _toggleGrid,
+                          ),
+                          const SizedBox(width: 8),
+                          _cameraControl(
+                            icon: _flashEnabled
+                                ? Icons.flash_on_rounded
+                                : Icons.flash_off_rounded,
+                            onTap: _toggleFlash,
+                          ),
+                          const SizedBox(width: 8),
+                          _cameraControl(
+                            icon: Icons.flip_camera_android_rounded,
+                            onTap: _switchCamera,
                           ),
                         ],
                       ),
-                    const SizedBox(height: 18),
-                    GestureDetector(
-                      onTap: !ready || _busy
-                          ? null
-                          : (_videoMode
-                              ? (_recording
-                                  ? _stopVideoRecording
-                                  : _startVideoRecording)
-                              : _takePhoto),
-                      child: Container(
-                        width: 76,
-                        height: 76,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 4),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: SafeArea(
+                    top: false,
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.transparent, Color(0xB8000000)],
                         ),
-                        padding: const EdgeInsets.all(7),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: _recording ? Colors.red : Colors.white,
-                            shape: _recording
-                                ? BoxShape.rectangle
-                                : BoxShape.circle,
-                            borderRadius: _recording
-                                ? BorderRadius.circular(8)
-                                : null,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (!_recording)
+                            Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.48),
+                                borderRadius: BorderRadius.circular(28),
+                                border: Border.all(color: Colors.white24),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _cameraModeButton('Photo', selected: !_videoMode,
+                                    onTap: _busy ? null : () => setState(() => _videoMode = false)),
+                                  _cameraModeButton('Video', selected: _videoMode,
+                                    onTap: _busy ? null : () => setState(() => _videoMode = true)),
+                                ],
+                              ),
+                            ),
+                          const SizedBox(height: 22),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const SizedBox(width: 54),
+                              GestureDetector(
+                                onTap: !ready || _busy
+                                    ? null
+                                    : (_videoMode
+                                        ? (_recording ? _stopVideoRecording : _startVideoRecording)
+                                        : _takePhoto),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 160),
+                                  width: 78,
+                                  height: 78,
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: Colors.white, width: 4),
+                                  ),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 160),
+                                    decoration: BoxDecoration(
+                                      color: _recording ? Colors.red : Palette.accent,
+                                      shape: _recording ? BoxShape.rectangle : BoxShape.circle,
+                                      borderRadius: _recording ? BorderRadius.circular(9) : null,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                width: 54,
+                                child: IconButton(
+                                  onPressed: _busy || _recording ? null : _switchCamera,
+                                  icon: const Icon(Icons.cameraswitch_rounded, color: Colors.white),
+                                ),
+                              ),
+                            ],
                           ),
+                          const SizedBox(height: 8),
+                          Text(
+                            _recording
+                                ? 'Tap to stop'
+                                : (_videoMode ? 'Record video' : 'Take photo'),
+                            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (_dragOffset > 0)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ColoredBox(
+                        color: Colors.black.withValues(
+                          alpha: (_dragOffset / screenSize.height).clamp(0.0, 0.45),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _recording
-                          ? 'Tap to stop'
-                          : (_videoMode ? 'Record video' : 'Take photo'),
-                      style: const TextStyle(
-                          color: Colors.white70, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+                  ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  Widget _cameraControl({required IconData icon, required VoidCallback onTap}) {
+    return Material(
+      color: Colors.black.withValues(alpha: 0.48),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: _busy ? null : onTap,
+        child: SizedBox(
+          width: 42,
+          height: 42,
+          child: Icon(icon, color: Colors.white, size: 21),
+        ),
+      ),
+    );
+  }
+
+  Widget _cameraModeButton(
+    String label, {
+    required bool selected,
+    required VoidCallback? onTap,
+  }) {
+    return Material(
+      color: selected ? Palette.accent : Colors.transparent,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 9),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? Palette.background : Colors.white,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+class _GalleryCameraGridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.42)
+      ..strokeWidth = 0.7
+      ..style = PaintingStyle.stroke;
+    for (var i = 1; i < 3; i++) {
+      final dx = size.width * i / 3;
+      final dy = size.height * i / 3;
+      canvas.drawLine(Offset(dx, 0), Offset(dx, size.height), paint);
+      canvas.drawLine(Offset(0, dy), Offset(size.width, dy), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
