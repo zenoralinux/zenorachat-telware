@@ -1802,7 +1802,8 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
       mainAxisSize: MainAxisSize.min,
       children: [
         if (_selectedCount > 0) ...[
-          _buildSelectionStrip(),
+          if (_gallerySelectionCount > 0) _buildSelectionStrip(),
+          _buildLocalSelectionStrip(),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
             child: Row(
@@ -1868,9 +1869,27 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
           padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
           child: Row(
             children: [
-              _buildTab(Icons.photo_library_rounded, 'Gallery', active: true),
-              _buildTab(Icons.music_note_rounded, 'Music'),
-              _buildTab(Icons.folder_rounded, 'Files'),
+              _buildTab(
+                Icons.photo_library_rounded,
+                'Gallery',
+                active: _activeTab == _AttachmentTab.gallery,
+                onTap: () => setState(() => _activeTab = _AttachmentTab.gallery),
+              ),
+              _buildTab(
+                Icons.music_note_rounded,
+                'Music',
+                active: _activeTab == _AttachmentTab.music,
+                onTap: () {
+                  setState(() => _activeTab = _AttachmentTab.music);
+                  unawaited(_loadMusic());
+                },
+              ),
+              _buildTab(
+                Icons.folder_rounded,
+                'Files',
+                active: _activeTab == _AttachmentTab.files,
+                onTap: () => setState(() => _activeTab = _AttachmentTab.files),
+              ),
             ],
           ),
         ),
@@ -1878,11 +1897,16 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
     );
   }
 
-  Widget _buildTab(IconData icon, String label, {bool active = false}) {
+  Widget _buildTab(IconData icon, String label, {bool active = false, required VoidCallback onTap}) {
     return Expanded(
-      child: Opacity(
-        opacity: active ? 1 : 0.38,
-        child: Column(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Opacity(
+        opacity: active ? 1 : 0.55,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: 19,
@@ -1897,7 +1921,62 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
               ),
             ),
           ],
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildGalleryBody(ScrollController scrollController) {
+    if (_permissionDenied) return _buildPermissionState();
+    if (_isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(
+          color: Palette.accent,
+          strokeWidth: 2,
+        ),
+      );
+    }
+    if (_assets.isEmpty && !_showCameraTile) return _buildEmptyState();
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification.metrics.extentAfter < 520) {
+          unawaited(_loadMore());
+        }
+        return false;
+      },
+      child: Builder(
+        builder: (context) {
+          final cameraOffset = _showCameraTile ? 1 : 0;
+          return GridView.builder(
+            controller: scrollController,
+            padding: const EdgeInsets.fromLTRB(2, 0, 2, 4),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              crossAxisSpacing: 2,
+              mainAxisSpacing: 2,
+              childAspectRatio: 1,
+            ),
+            itemCount: cameraOffset + _assets.length + (_hasMore ? 3 : 0),
+            itemBuilder: (context, index) {
+              if (_showCameraTile && index == 0) return _buildCameraCell();
+              final assetIndex = index - cameraOffset;
+              if (assetIndex >= _assets.length) {
+                return const Center(
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      color: Palette.accent,
+                      strokeWidth: 2,
+                    ),
+                  ),
+                );
+              }
+              return _buildMediaCell(_assets[assetIndex]);
+            },
+          );
+        },
       ),
     );
   }
@@ -1928,65 +2007,31 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),
-                _buildHeader(),
+                if (_activeTab == _AttachmentTab.gallery)
+                  _buildHeader()
+                else if (_activeTab == _AttachmentTab.music)
+                  _buildMusicHeader()
+                else
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Files',
+                        style: TextStyle(
+                          color: Palette.primaryText,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
                 Expanded(
-                  child: _permissionDenied
-                      ? _buildPermissionState()
-                      : _isLoading
-                          ? const Center(
-                              child: CircularProgressIndicator(
-                                color: Palette.accent,
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : (_assets.isEmpty && !_showCameraTile)
-                              ? _buildEmptyState()
-                              : NotificationListener<ScrollNotification>(
-                                  onNotification: (notification) {
-                                    if (notification.metrics.extentAfter < 520) {
-                                      unawaited(_loadMore());
-                                    }
-                                    return false;
-                                  },
-                                  child: Builder(
-                                    builder: (context) {
-                                      final cameraOffset = _showCameraTile ? 1 : 0;
-                                      return GridView.builder(
-                                        controller: scrollController,
-                                        padding: const EdgeInsets.fromLTRB(2, 0, 2, 4),
-                                        gridDelegate:
-                                            const SliverGridDelegateWithFixedCrossAxisCount(
-                                          crossAxisCount: 3,
-                                          crossAxisSpacing: 2,
-                                          mainAxisSpacing: 2,
-                                          childAspectRatio: 1,
-                                        ),
-                                        itemCount: cameraOffset +
-                                            _assets.length +
-                                            (_hasMore ? 3 : 0),
-                                        itemBuilder: (context, index) {
-                                          if (_showCameraTile && index == 0) {
-                                            return _buildCameraCell();
-                                          }
-                                          final assetIndex = index - cameraOffset;
-                                          if (assetIndex >= _assets.length) {
-                                            return const Center(
-                                              child: SizedBox(
-                                                width: 20,
-                                                height: 20,
-                                                child: CircularProgressIndicator(
-                                                  color: Palette.accent,
-                                                  strokeWidth: 2,
-                                                ),
-                                              ),
-                                            );
-                                          }
-                                          return _buildMediaCell(_assets[assetIndex]);
-                                        },
-                                      );
-                                    },
-                                  ),
-                                ),
+                  child: switch (_activeTab) {
+                    _AttachmentTab.gallery => _buildGalleryBody(scrollController),
+                    _AttachmentTab.music => _buildMusicBody(scrollController),
+                    _AttachmentTab.files => _buildFilesBody(),
+                  },
                 ),
                 _buildFooter(),
               ],
@@ -1996,6 +2041,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
       },
     );
   }
+
 }
 class _AttachmentGalleryCameraPage extends StatefulWidget {
   const _AttachmentGalleryCameraPage({required this.cameras});
