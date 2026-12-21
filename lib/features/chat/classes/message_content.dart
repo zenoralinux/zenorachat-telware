@@ -196,16 +196,50 @@ class AudioContent extends MessageContent {
   }
 }
 
-// For Document Messages (PDFs, Docs)
+// For Document Messages (PDFs, Docs and other attachments).
 @HiveType(typeId: 17)
 class DocumentContent extends MessageContent {
-  DocumentContent({super.fileName, super.mediaUrl, super.filePath});
+  // Server metadata is reconstructed from the message API and is deliberately
+  // kept outside the persisted Hive fields for adapter compatibility.
+  final String? downloadUrl;
+  final String? storedName;
+  final String? mime;
+  final int? sizeBytes;
+
+  // Transfer state is ephemeral; it must never survive an app restart as an
+  // active upload.
+  final double uploadProgress;
+  final bool isUploading;
+  final bool uploadFailed;
+  final String? uploadError;
+
+  DocumentContent({
+    super.fileName,
+    super.mediaUrl,
+    super.filePath,
+    this.downloadUrl,
+    this.storedName,
+    this.mime,
+    this.sizeBytes,
+    this.uploadProgress = 0,
+    this.isUploading = false,
+    this.uploadFailed = false,
+    this.uploadError,
+  });
 
   @override
   Map<String, dynamic> toJson() => {
         'fileName': super.fileName,
         'fileUrl': super.mediaUrl,
         'filePath': super.filePath,
+        'downloadUrl': downloadUrl,
+        'storedName': storedName,
+        'mime': mime,
+        'sizeBytes': sizeBytes,
+        'uploadProgress': uploadProgress,
+        'isUploading': isUploading,
+        'uploadFailed': uploadFailed,
+        'uploadError': uploadError,
       };
 
   @override
@@ -213,23 +247,36 @@ class DocumentContent extends MessageContent {
     String? fileName,
     String? fileUrl,
     String? filePath,
+    String? downloadUrl,
+    String? storedName,
+    String? mime,
+    int? sizeBytes,
+    double? uploadProgress,
+    bool? isUploading,
+    bool? uploadFailed,
+    String? uploadError,
+    bool clearUploadError = false,
   }) {
     return DocumentContent(
       fileName: fileName ?? super.fileName,
       mediaUrl: fileUrl ?? super.mediaUrl,
       filePath: filePath ?? super.filePath,
+      downloadUrl: downloadUrl ?? this.downloadUrl,
+      storedName: storedName ?? this.storedName,
+      mime: mime ?? this.mime,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+      uploadProgress: uploadProgress ?? this.uploadProgress,
+      isUploading: isUploading ?? this.isUploading,
+      uploadFailed: uploadFailed ?? this.uploadFailed,
+      uploadError: clearUploadError ? null : (uploadError ?? this.uploadError),
     );
   }
 
   @override
-  String getContent() {
-    return fileName ?? '';
-  }
+  String getContent() => fileName ?? '';
 
   @override
-  String? getMediaURL() {
-    return mediaUrl;
-  }
+  String? getMediaURL() => mediaUrl;
 }
 
 // For Image Messages
