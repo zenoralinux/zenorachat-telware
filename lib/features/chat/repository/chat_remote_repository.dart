@@ -13,6 +13,7 @@ import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/services/encryption_service.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_dm_block_policy.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_kind.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_chat_list_preview_mapper.dart';
 
@@ -228,13 +229,20 @@ class ChatRemoteRepository {
         final isRoomAdmin = _asBool(myPermissions['is_room_admin']);
         final canPostChannelMessages =
             _asBool(myPermissions['can_post_messages']);
-        // Match message_send.php: channels require super/owner or explicit
-        // can_post_messages; groups may bypass allow_messages as room admins.
+        final blockedByMe = _asBool(row['blocked_by_me']);
+        final blockedMe = _asBool(row['blocked_me']);
+        // Match the server's DM_BLOCKED rule in message_send.php. Group and
+        // channel permissions stay independent from personal block relations.
         final canSendMessages = chatType == ChatType.channel
             ? (isRoomSuper || canPostChannelMessages)
             : chatType == ChatType.group
                 ? (allowMessages || isRoomSuper || isRoomAdmin)
-                : true;
+                : chatType == ChatType.private && !isSaved
+                    ? canSendZenoraDirectMessage(
+                        blockedByMe: blockedByMe,
+                        blockedMe: blockedMe,
+                      )
+                    : true;
         final muteUntilSeconds = _asInt(row['mute_until']);
 
         final chat = ChatModel(
@@ -294,8 +302,8 @@ class ChatRemoteRepository {
           lastMessageId: _asInt(row['last_message_id']),
           memberCount: _asInt(row['member_count']),
           isVerified: _asBool(row['is_verified']),
-          blockedByMe: _asBool(row['blocked_by_me']),
-          blockedMe: _asBool(row['blocked_me']),
+          blockedByMe: blockedByMe,
+          blockedMe: blockedMe,
         );
 
         rooms.add(chat);
