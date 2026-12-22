@@ -1028,7 +1028,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fq 'artworkPath: local.artworkPath' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq "'artworkPath': local.artworkPath" lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'artworkPath: voice.artworkPath' lib/features/chat/view_model/chatting_controller.dart
           grep -Fq "'audio_artwork'" lib/core/services/zenora_api_client.dart
           grep -Fq "'audio_title'" lib/core/services/zenora_api_client.dart
