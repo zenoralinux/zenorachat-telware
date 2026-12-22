@@ -2620,6 +2620,10 @@ class ChattingController {
         durationSeconds: voice.duration ?? 0,
         replyToMessageId: pendingMessage.parentMessage,
         isMusic: voice.isMusic == true,
+        audioTitle: voice.title,
+        audioArtist: voice.artist,
+        audioAlbum: voice.album,
+        artworkPath: voice.artworkPath,
         cancelToken: cancelToken,
         onUploadProgress: (sentBytes, totalBytes) {
           if (cancelToken.isCancelled || totalBytes <= 0) return;
