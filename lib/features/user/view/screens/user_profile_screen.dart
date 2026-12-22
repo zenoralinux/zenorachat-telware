@@ -946,11 +946,11 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                       if (result == 'delete') {
                         _deleteCurrentPhoto();
                       } else if (result == 'addContact' || result == 'editContact') {
-                        _addOrEditContact();
+                        unawaited(_addOrEditContact());
                       } else if (result == 'removeContact') {
-                        _removeContact();
+                        unawaited(_removeContact());
                       } else if (result == 'refreshContact') {
-                        _refreshContactMembership(forceRefresh: true);
+                        unawaited(_refreshContactMembership(forceRefresh: true));
                       }
                     },
                     itemBuilder: (BuildContext context) => [

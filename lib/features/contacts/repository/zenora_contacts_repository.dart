@@ -186,16 +186,20 @@ class ZenoraContactsRepository {
     final batches = splitContactDeleteBatches(userIds);
     if (batches.isEmpty) return 0;
     var removedCount = 0;
-    for (final batch in batches) {
-      final result = await _postForm(
-        'contacts_delete.php',
-        <String, dynamic>{'user_ids': batch.join(',')},
-        fallbackError: 'CONTACT_DELETE_FAILED',
-      );
-      removedCount += int.tryParse(_string(result['removed_count'])) ?? 0;
+    try {
+      for (final batch in batches) {
+        final result = await _postForm(
+          'contacts_delete.php',
+          <String, dynamic>{'user_ids': batch.join(',')},
+          fallbackError: 'CONTACT_DELETE_FAILED',
+        );
+        removedCount += int.tryParse(_string(result['removed_count'])) ?? 0;
+      }
+      return removedCount;
+    } finally {
+      // A server-side partial success must never leave the cached directory stale.
+      invalidateCache();
     }
-    invalidateCache();
-    return removedCount;
   }
 
   Future<({int importedCount, bool alreadyImported})>

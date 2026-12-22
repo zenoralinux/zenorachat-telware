@@ -221,10 +221,9 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
           otherUser,
           ChatType.private,
         );
-    if (!mounted) return;
-    context.go(Routes.home);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.push(Routes.chatScreen, extra: chat);
+      context.go(Routes.home);
+      context.push(Routes.chatScreen, extra: chat);
     });
   }
 
