@@ -12,6 +12,7 @@ on:
       - feat/zenora-telegram-contacts-20261223
       - fix/zenora-contacts-telegram-ui-presence-20261223
       - feat/zenora-telegram-user-block-ui-20261223
+      - feat/zenora-channel-mute-read-state-20261223
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217
       - fix/zenora-comments-english-avatar-bubble-layout-20261217
@@ -1095,6 +1096,21 @@ jobs:
           flutter test test/features/chat/utils/zenora_dm_block_policy_test.dart
           echo "Profile block/unblock actions, two-direction composer states and direct-message policy verified."
 
+      - name: Verify Telegram-style channel Mute/Unmute and read-state
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'zenoraChannelComposerMode' lib/features/chat/view/screens/chat_screen.dart
+          grep -Fq '_buildChannelMuteBar(showUnmute: false)' lib/features/chat/view/screens/chat_screen.dart
+          grep -Fq '_buildChannelMuteBar(showUnmute: true)' lib/features/chat/view/screens/chat_screen.dart
+          grep -Fq 'performBulkChatAction' lib/features/chat/view/screens/chat_screen.dart
+          grep -Fq 'isRoomSuper || isRoomAdmin || canPostChannelMessages' lib/features/chat/repository/chat_remote_repository.dart
+          grep -Fq 'supportsZenoraVisibleReadState' lib/features/chat/view/screens/chat_screen.dart
+          grep -Fq 'supportsZenoraVisibleReadState' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'visibleFromId: isGroup ? visibleFromId : null' lib/features/chat/view_model/chatting_controller.dart
+          flutter test test/features/chat/utils/zenora_channel_composer_policy_test.dart
+          echo "Read-only channel members receive a per-user Mute/Unmute footer; channel post reads advance the server cursor; managers retain the post composer."
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
@@ -1183,6 +1199,9 @@ jobs:
           - Contacts now uses the New Group visual system, stable account-colored fallback avatars, privacy-aware online/last-seen labels, a full-screen Add Contact page and shared Zenora-styled dialogs.
           - Contacts continues to support people search, custom contact names, opening private chats, profile add/edit/remove actions, previous-chat import and batch deletion.
           - User profiles provide server-backed Block/Unblock actions. Direct-message composers show an Unblock action for users you blocked, a non-actionable notice when they blocked you, and remain locked when both sides blocked each other. Shared groups and existing chat history are preserved.
+          - Read-only channel members now see a Telegram-style Mute/Unmute footer instead of a disabled message composer. Mute preferences remain per-account and use the authoritative chat-bulk API; channel owners/managers and users with post permission keep the composer.
+          - Channel posts now advance the per-user read cursor when visible, clearing unread counts on the next rooms snapshot. New channel members start at the latest post available at the moment they join, including invite approvals and admin-added memberships.
+          - Companion Web/API branch: fix/zenora-channel-join-read-cursor-20261223.
           - Block relations are enforced by the Zenora API: direct-message sends are rejected instead of silently accepted, and the existing privacy/media access checks hide profile photos and last-seen information from blocked peers.
           - Send as file preserves the upload row's explicit document identity even when MIME metadata identifies a photo, video or audio file; chat history, reply previews and pinned-message views keep the document presentation.
           - Original attachment filenames, including Unicode names, survive gallery staging and chunked upload.
