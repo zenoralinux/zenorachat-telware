@@ -61,13 +61,21 @@ void main() {
     });
 
     test('parses last-seen timestamp and passes it into chat user model', () {
-      final expected = DateTime.utc(2026, 12, 23, 8, 30);
+      final expectedUnix = DateTime.now()
+              .toUtc()
+              .subtract(const Duration(hours: 2))
+              .millisecondsSinceEpoch ~/
+          1000;
+      final expected = DateTime.fromMillisecondsSinceEpoch(
+        expectedUnix * 1000,
+        isUtc: true,
+      );
       final contact = ZenoraContact.fromMap(<String, dynamic>{
         'user_id': 34,
         'display_name': 'Morgan',
         'is_online': 0,
         'presence_visible': 1,
-        'last_seen_unix': expected.millisecondsSinceEpoch ~/ 1000,
+        'last_seen_unix': expectedUnix,
       });
 
       expect(contact.lastSeenAt, expected);
