@@ -11,6 +11,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:mime/mime.dart';
 import 'package:telware_cross_platform/core/services/zenora_upload_policy.dart';
+import 'package:telware_cross_platform/core/services/zenora_upload_file_name.dart';
 
 /// Session-aware HTTP client for the ZenoraChat PHP API.
 ///
@@ -1454,6 +1455,7 @@ class ZenoraApiClient {
     CancelToken? cancelToken,
     void Function(int sentBytes, int totalBytes)? onProgress,
     String mediaKind = '',
+    String? originalFileName,
   }) async {
     final fileSize = await file.length();
     return _withUploadPermit(
@@ -1466,6 +1468,7 @@ class ZenoraApiClient {
         cancelToken: cancelToken,
         onProgress: onProgress,
         mediaKind: mediaKind,
+        originalFileName: originalFileName,
       ),
     );
   }
@@ -1478,13 +1481,17 @@ class ZenoraApiClient {
     CancelToken? cancelToken,
     void Function(int sentBytes, int totalBytes)? onProgress,
     String mediaKind = '',
+    String? originalFileName,
   }) async {
     final fileSize = await file.length();
     if (roomId <= 0 || fileSize <= 0) {
       throw const ZenoraApiException('A conversation and non-empty media file are required.', 422);
     }
     final rawName = file.uri.pathSegments.isNotEmpty ? file.uri.pathSegments.last : '';
-    final fileName = rawName.isEmpty ? 'photo.jpg' : rawName;
+    final fileName = normalizeZenoraUploadFileName(
+      originalFileName,
+      rawName.isEmpty ? 'photo.jpg' : rawName,
+    );
     final fileType = lookupMimeType(file.path) ?? 'application/octet-stream';
     var uploadSessionCreated = false;
     Timer? leaseHeartbeat;
@@ -1885,6 +1892,7 @@ class ZenoraApiClient {
   Future<Map<String, dynamic>> sendDocumentMessage({
     required int roomId,
     required String filePath,
+    String? fileName,
     String caption = '',
     int replyToId = 0,
     int channelThreadChannelRoomId = 0,
@@ -1915,6 +1923,7 @@ class ZenoraApiClient {
       cancelToken: cancelToken,
       onProgress: onUploadProgress,
       mediaKind: 'document',
+      originalFileName: fileName,
     );
     try {
       final response = await dio.post(
