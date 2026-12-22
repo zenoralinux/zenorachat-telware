@@ -45,6 +45,7 @@ class AttachmentLocalFile {
     this.title = '',
     this.artist = '',
     this.album = '',
+    this.artworkPath,
   });
 
   final String path;
@@ -56,6 +57,7 @@ class AttachmentLocalFile {
   final String title;
   final String artist;
   final String album;
+  final String? artworkPath;
 }
 
 class AttachmentGalleryResult {
@@ -892,6 +894,21 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
       '${directory.path}/zenora_music_${DateTime.now().microsecondsSinceEpoch}_$safeName',
     );
     await source.copy(target.path);
+    String? artworkPath;
+    final artworkBytes = metadata['artwork'];
+    if (artworkBytes is Uint8List &&
+        artworkBytes.isNotEmpty &&
+        artworkBytes.length <= 8 * 1024 * 1024) {
+      try {
+        final artworkFile = File(
+          '${directory.path}/zenora_music_artwork_${DateTime.now().microsecondsSinceEpoch}.jpg',
+        );
+        await artworkFile.writeAsBytes(artworkBytes, flush: true);
+        artworkPath = artworkFile.path;
+      } catch (error) {
+        debugPrint('Could not preserve local music artwork: $error');
+      }
+    }
     final mime = (metadata['mime'] ?? lookupMimeType(target.path) ?? 'audio/mpeg')
         .toString();
     return AttachmentLocalFile(
@@ -904,6 +921,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
       title: (metadata['title'] ?? '').toString(),
       artist: (metadata['artist'] ?? '').toString(),
       album: (metadata['album'] ?? '').toString(),
+      artworkPath: artworkPath,
     );
   }
 
