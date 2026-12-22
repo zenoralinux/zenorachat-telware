@@ -60,6 +60,37 @@ void main() {
       expect(user.phone, isEmpty);
     });
 
+    test('parses last-seen timestamp and passes it into chat user model', () {
+      final expected = DateTime.utc(2026, 12, 23, 8, 30);
+      final contact = ZenoraContact.fromMap(<String, dynamic>{
+        'user_id': 34,
+        'display_name': 'Morgan',
+        'is_online': 0,
+        'presence_visible': 1,
+        'last_seen_unix': expected.millisecondsSinceEpoch ~/ 1000,
+      });
+
+      expect(contact.lastSeenAt, expected);
+      expect(contact.presenceVisible, isTrue);
+      expect(contact.presenceLabel, contains('last seen'));
+      expect(contact.toUserModel().lastSeenAt, expected);
+    });
+
+    test('does not expose exact last-seen data when presence is private', () {
+      final contact = ZenoraContact.fromMap(<String, dynamic>{
+        'user_id': 35,
+        'display_name': 'Private presence',
+        'is_online': 0,
+        'presence_visible': 0,
+        'last_seen_at': '2026-12-23 08:30:00',
+        'last_seen_unix': 1798014600,
+      });
+
+      expect(contact.presenceVisible, isFalse);
+      expect(contact.isOnline, isFalse);
+      expect(contact.presenceLabel, 'last seen recently');
+    });
+
     test('ignores malformed ids by exposing zero for caller filtering', () {
       final contact = ZenoraContact.fromMap(<String, dynamic>{
         'user_id': 'not-an-id',
