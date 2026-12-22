@@ -2339,6 +2339,10 @@ class ZenoraApiClient {
     int durationSeconds = 0,
     int replyToId = 0,
     bool isMusic = false,
+    String? audioTitle,
+    String? audioArtist,
+    String? audioAlbum,
+    String? artworkPath,
     int channelThreadChannelRoomId = 0,
     int channelThreadChannelMessageId = 0,
     CancelToken? cancelToken,
@@ -2555,6 +2559,12 @@ class ZenoraApiClient {
       }
       await _updateUploadSession(uploadToken, stage: 'finished', uploadId: uploadId);
 
+      String boundedAudioTag(String? value) =>
+          String.fromCharCodes((value ?? '').trim().runes.take(255));
+
+      final normalizedAudioTitle = boundedAudioTag(audioTitle);
+      final normalizedAudioArtist = boundedAudioTag(audioArtist);
+      final normalizedAudioAlbum = boundedAudioTag(audioAlbum);
       final sendFields = <String, dynamic>{
         'room_id': roomId,
         'body': caption,
@@ -2562,6 +2572,9 @@ class ZenoraApiClient {
         'media_kind': isMusic ? 'music' : 'voice',
         if (isMusic) 'music_message': '1',
         if (!isMusic) 'voice_message': '1',
+        if (isMusic && normalizedAudioTitle.isNotEmpty) 'audio_title': normalizedAudioTitle,
+        if (isMusic && normalizedAudioArtist.isNotEmpty) 'audio_artist': normalizedAudioArtist,
+        if (isMusic && normalizedAudioAlbum.isNotEmpty) 'audio_album': normalizedAudioAlbum,
         'media_duration': durationSeconds.clamp(0, 86400),
         'reply_to_id': replyToId,
         'client_message_id': clientMessageId,
@@ -2569,13 +2582,31 @@ class ZenoraApiClient {
         if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
       };
 
+      Future<FormData> buildSendFormData() async {
+        final fields = Map<String, dynamic>.from(sendFields);
+        final localArtworkPath = (artworkPath ?? '').trim();
+        if (isMusic && localArtworkPath.isNotEmpty) {
+          final artworkFile = File(localArtworkPath);
+          if (await artworkFile.exists()) {
+            final artworkLength = await artworkFile.length();
+            if (artworkLength > 0 && artworkLength <= 8 * 1024 * 1024) {
+              fields['audio_artwork'] = await MultipartFile.fromFile(
+                localArtworkPath,
+                filename: 'audio-artwork.jpg',
+              );
+            }
+          }
+        }
+        return FormData.fromMap(fields);
+      }
+
       uploadStage = 'message send';
       Response<dynamic> sendResponse;
       Map<String, dynamic> sendPayload;
       try {
         sendResponse = await dio.post(
           'message_send.php',
-          data: FormData.fromMap(sendFields),
+          data: await buildSendFormData(),
           options: csrfFormOptions(),
           cancelToken: cancelToken,
         );
@@ -2592,7 +2623,7 @@ class ZenoraApiClient {
         sendFields.remove('client_message_id');
         sendResponse = await dio.post(
           'message_send.php',
-          data: FormData.fromMap(sendFields),
+          data: await buildSendFormData(),
           options: csrfFormOptions(),
           cancelToken: cancelToken,
         );
@@ -2605,7 +2636,7 @@ class ZenoraApiClient {
         sendFields.remove('client_message_id');
         sendResponse = await dio.post(
           'message_send.php',
-          data: FormData.fromMap(sendFields),
+          data: await buildSendFormData(),
           options: csrfFormOptions(),
           cancelToken: cancelToken,
         );
