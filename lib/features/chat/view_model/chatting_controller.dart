@@ -3197,6 +3197,7 @@ class ChattingController {
       final result = await _remoteRepository.sendDocumentMessage(
         chatId: normalizedChatId,
         filePath: sourcePath,
+        fileName: document.fileName,
         caption: caption,
         replyToMessageId: pending.parentMessage,
         cancelToken: cancelToken,
