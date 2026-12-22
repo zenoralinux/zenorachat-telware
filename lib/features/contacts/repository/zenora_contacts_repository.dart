@@ -129,20 +129,37 @@ class ZenoraContactsRepository {
     Map<String, dynamic> fields, {
     required String fallbackError,
   }) async {
-    final csrf = await _api.getCsrfToken();
-    final response = await _api.dio.post(
-      endpoint,
-      data: FormData.fromMap(<String, dynamic>{
-        ...fields,
-        'csrf': csrf,
-      }),
-      options: Options(
-        headers: <String, String>{'X-CSRF-Token': csrf},
-        contentType: Headers.multipartFormDataContentType,
-      ),
-    );
-    final payload = _map(response.data);
-    if (payload['ok'] != true) {
+    Future<Response<dynamic>> send(String token) {
+      return _api.dio.post(
+        endpoint,
+        data: <String, dynamic>{
+          ...fields,
+          'csrf': token,
+        },
+        options: Options(
+          headers: <String, String>{
+            'X-CSRF-Token': token,
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+          contentType: Headers.formUrlEncodedContentType,
+          validateStatus: (status) => status != null && status < 500,
+        ),
+      );
+    }
+
+    var csrf = await _api.getCsrfToken();
+    var response = await send(csrf);
+    var payload = _map(response.data);
+    final csrfRejected = response.statusCode == 419 ||
+        _string(payload['error']).toUpperCase() == 'CSRF_INVALID';
+    if (csrfRejected) {
+      csrf = await _api.getCsrfToken(forceRefresh: true);
+      response = await send(csrf);
+      payload = _map(response.data);
+    }
+    if ((response.statusCode ?? 500) < 200 ||
+        (response.statusCode ?? 500) >= 300 ||
+        payload['ok'] != true) {
       throw _apiError(payload, response.statusCode, fallbackError);
     }
     return payload;
