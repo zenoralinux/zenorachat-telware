@@ -49,6 +49,8 @@ import 'package:telware_cross_platform/features/chat/utils/message_selection_sta
 import 'package:telware_cross_platform/features/chat/utils/forward_message_navigation.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_message_delete_dialog.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
+import 'package:telware_cross_platform/features/contacts/view/widget/zenora_contact_dialogs.dart';
+import 'package:telware_cross_platform/features/user/repository/zenora_security_repository.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart'
     as utils;
 
@@ -150,6 +152,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   bool isTextEmpty = true;
   bool _isRoomPreview = false;
   bool _joiningPreviewRoom = false;
+  bool _blockActionBusy = false;
   bool _previewJoinRequestSent = false;
   bool showMuteOptions = false;
   // ignore: prefer_final_fields
@@ -605,6 +608,108 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       if (!mounted) return;
       unawaited(_syncCurrentGroupReadStates(roomId));
     });
+  }
+
+  Future<void> _unblockCurrentPeer() async {
+    if (_blockActionBusy) return;
+    final currentUserId = ref.read(userProvider)?.id ?? '';
+    final peerId = chatModel.userIds.firstWhere(
+      (userId) => userId.isNotEmpty && userId != currentUserId,
+      orElse: () => '',
+    );
+    final targetUserId = int.tryParse(peerId) ?? 0;
+    if (targetUserId <= 0) {
+      showToastMessage('Could not identify this user. Refresh the chat and try again.');
+      return;
+    }
+
+    final confirmed = await showZenoraContactConfirmationDialog(
+      context: context,
+      title: 'Unblock user?',
+      message: 'Allow ${chatModel.title} to message you again and view the profile information permitted by your privacy settings?',
+      confirmLabel: 'UNBLOCK',
+      destructive: false,
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() => _blockActionBusy = true);
+    try {
+      await ZenoraSecurityRepository().setUserBlocked(
+        userId: targetUserId,
+        blocked: false,
+      );
+      // Refresh rooms immediately. If the other person has also blocked you,
+      // blockedMe remains true and the non-actionable notice stays in place.
+      await ref.read(chattingControllerProvider).getUserChats(forceRefresh: true);
+      if (mounted) showToastMessage('User unblocked');
+    } catch (error) {
+      if (mounted) {
+        showToastMessage(
+          'Could not unblock user: ${error.toString().replaceAll('_', ' ')}',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _blockActionBusy = false);
+    }
+  }
+
+  Widget _buildPrivateBlockBar({required bool showUnblock}) {
+    return Container(
+      width: double.infinity,
+      color: Palette.trinary,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      child: SafeArea(
+        top: false,
+        child: showUnblock
+            ? SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: FilledButton.icon(
+                  onPressed: _blockActionBusy ? null : _unblockCurrentPeer,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Palette.primary,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: Palette.quaternary,
+                    disabledForegroundColor: Palette.accentText,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: _blockActionBusy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.lock_open_rounded, size: 19),
+                  label: Text(_blockActionBusy ? 'Please wait…' : 'Unblock user'),
+                ),
+              )
+            : const Padding(
+                padding: EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.lock_outline_rounded,
+                        size: 18, color: Palette.accentText),
+                    SizedBox(width: 9),
+                    Flexible(
+                      child: Text(
+                        "You can't send messages to this user.",
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Palette.accentText,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+      ),
+    );
   }
 
   String _privatePresenceLabel(ChatModel chat) {
@@ -2270,6 +2375,18 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             !_messageSelection.isActive &&
                             !isSearching)
                           _buildPublicJoinBar()
+                        else if (!_messageSelection.isActive &&
+                            !isSearching &&
+                            chatModel.type == ChatType.private &&
+                            !chatModel.isSavedMessages &&
+                            chatModel.blockedByMe)
+                          _buildPrivateBlockBar(showUnblock: true)
+                        else if (!_messageSelection.isActive &&
+                            !isSearching &&
+                            chatModel.type == ChatType.private &&
+                            !chatModel.isSavedMessages &&
+                            chatModel.blockedMe)
+                          _buildPrivateBlockBar(showUnblock: false)
                         else if (!_messageSelection.isActive && !isSearching)
                           BottomInputBarWidget(
                             isEditing: editMessage != null,
