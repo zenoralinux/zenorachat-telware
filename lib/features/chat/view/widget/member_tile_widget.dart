@@ -10,10 +10,14 @@ class MemberTileWidget extends StatelessWidget {
   final String subtext;
   final String? moreInfo;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final bool showDivider;
   final bool showSelected;
   final bool isOnline;
+  final bool isVerified;
   final String? avatarIdentity;
+  final Color? subtextColor;
+  final Widget? trailing;
 
   const MemberTileWidget({
     super.key,
@@ -22,16 +26,21 @@ class MemberTileWidget extends StatelessWidget {
     required this.subtext,
     this.moreInfo,
     this.onTap,
+    this.onLongPress,
     this.showDivider = true,
     this.showSelected = false,
     this.isOnline = false,
+    this.isVerified = false,
     this.avatarIdentity,
+    this.subtextColor,
+    this.trailing,
   });
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: Dimensions.optionsHorizontalPad,
@@ -91,7 +100,16 @@ class MemberTileWidget extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (moreInfo != null)
+                      if (isVerified) ...[
+                        const SizedBox(width: 4),
+                        const Icon(
+                          Icons.verified_rounded,
+                          size: 16,
+                          color: Palette.accent,
+                        ),
+                      ],
+                      if (moreInfo != null) ...[
+                        const SizedBox(width: 6),
                         Text(
                           moreInfo!,
                           style: const TextStyle(
@@ -99,13 +117,16 @@ class MemberTileWidget extends StatelessWidget {
                             color: Palette.accent,
                           ),
                         ),
+                      ],
                     ],
                   ),
                   Text(
                     subtext,
-                    style: const TextStyle(
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
                       fontSize: 13,
-                      color: Palette.accentText,
+                      color: subtextColor ?? Palette.accentText,
                     ),
                     textAlign: TextAlign.left,
                   ),
@@ -113,6 +134,10 @@ class MemberTileWidget extends StatelessWidget {
                 ],
               ),
             ),
+            if (trailing != null) ...[
+              const SizedBox(width: 8),
+              trailing!,
+            ],
           ],
         ),
       ),
