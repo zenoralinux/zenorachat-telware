@@ -1137,7 +1137,7 @@ jobs:
 
           - GIF Picker uses a true three-column Masonry layout with original media ratios, skeleton placeholders, automatic preview downloads and silent looping playback.
           - GIF bubbles retain the standard media-message styling and use centered download/cancel/retry controls with inline silent looping playback after download.
-          - Existing Zenora Web/API contract is unchanged. Sticker packs and Save GIF from chat messages are retained.
+          - Existing media upload and message behavior remains backward compatible. Sender-extracted music tags and artwork persistence require the companion API branch feat/zenora-music-client-metadata-artwork-20261222 to be deployed; without it, music messages still upload but the new sender-supplied tags and cover are not stored for receivers. Sticker packs and Save GIF from chat messages are retained.
           - Voice Trim keeps the existing composer gesture with inline trim preview and native Android AAC trimming; the original draft is preserved if trim preparation fails.
           - Voice recordings now use the matching AAC-in-MPEG-4 (.m4a) container. The client sends its actual audio MIME and retains a compatibility fallback for older API revisions that incorrectly gate voice uploads on music permission.
           - Voice upload failures retain the failing API stage, HTTP status, and server error code in the bubble. Retry clears the diagnostic and reuses the original local recording and message operation ID with a fresh upload session.
@@ -1158,7 +1158,7 @@ jobs:
           - The floating Video Note PiP uses a larger 120dp circular video surface without a central Play/Pause overlay; downloaded in-chat Video Notes also keep a clean paused frame.
           - Voice and Video Note trim controls use one gesture owner per timeline, expanded 48dp touch zones, nearest-handle selection, preserved finger offset, local drag state and a single preview reset after the drag.
           - Voice messages and Video Notes in each conversation share one chronological playback queue. Completion advances to the next eligible media item, including across voice/video types, while music retains its existing dedicated track queue.
-          - The client remains compatible with existing deployed API revisions; the companion API branch adds voice-permission validation at chunk initialization and idempotent voice-send acknowledgements.
+          - The client remains compatible with existing deployed API revisions. The companion API branch feat/zenora-music-client-metadata-artwork-20261222 adds sender-supplied music metadata and bounded artwork persistence, alongside the existing voice-permission and idempotent voice-send contract.
           - Upload session tokens are persisted before initialization. Abandoned sessions from previous app runs are automatically cancelled after authentication is restored; failed cleanups remain queued for recovery.
           - Photo, video, GIF, documents, albums, voice, music and video notes use Telware-local bounded concurrency (3 active transfers) and a 768 MiB soft reservation budget; a single larger file can run alone. Retry-After-aware HTTP 429 handling remains shared across upload types.
           - The API retains the shared init/chunk/finish/consume/cancel contract used by Web and Telware, plus configurable emergency staging ceilings (12 active sessions / 4 GiB reserved bytes per account by default) and a 512 MiB temporary-disk free-space reserve. These are server safety backstops, not the normal Telware queue policy.
