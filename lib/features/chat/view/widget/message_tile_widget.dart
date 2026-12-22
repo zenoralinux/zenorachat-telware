@@ -1281,6 +1281,18 @@ class MessageTileWidget extends ConsumerWidget {
                         audioContent.mediaUrl)),
             mime: audioContent.mime ?? 'audio/mpeg',
             sizeBytes: audioContent.sizeBytes ?? 0,
+            isUploading: audioContent.isUploading,
+            uploadProgress: audioContent.uploadProgress,
+            uploadFailed: audioContent.uploadFailed,
+            uploadError: audioContent.uploadError,
+            onCancelUpload: () => ref.read(chattingControllerProvider).cancelVoiceMessageUpload(
+              chatId: chatId,
+              localMessageId: messageModel.localId,
+            ),
+            onRetryUpload: () => ref.read(chattingControllerProvider).retryVoiceMessageUpload(
+              chatId: chatId,
+              localMessageId: messageModel.localId,
+            ),
             onDownloadTap: onDownloadTap,
           );
         }
