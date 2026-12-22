@@ -1479,6 +1479,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     String? album,
     String? mime,
     int? sizeBytes,
+    String? artworkPath,
     bool? clearReplyAfterSend,
   }) async {
     if (_isRoomPreview) return;
@@ -1571,6 +1572,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         title: title,
         artist: artist,
         album: album,
+        artworkPath: artworkPath,
         mime: mime,
         sizeBytes: sizeBytes,
       );
