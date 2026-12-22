@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feat/zenora-attachment-files-music-picker-20261222
+      - fix/zenora-attachment-files-music-upload-polish-20261222
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217
       - fix/zenora-comments-english-avatar-bubble-layout-20261217
