@@ -31,6 +31,7 @@ import 'package:telware_cross_platform/features/chat/services/audio_recording_se
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_mini_player.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:telware_cross_platform/features/chat/utils/mention_reply_visibility.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_channel_composer_policy.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/bottom_input_bar_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/call_overlay_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_header_widget.dart';
@@ -153,6 +154,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   bool _isRoomPreview = false;
   bool _joiningPreviewRoom = false;
   bool _blockActionBusy = false;
+  bool _channelMuteActionBusy = false;
   bool _previewJoinRequestSent = false;
   bool showMuteOptions = false;
   // ignore: prefer_final_fields
@@ -608,6 +610,95 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       if (!mounted) return;
       unawaited(_syncCurrentGroupReadStates(roomId));
     });
+  }
+
+  Future<void> _toggleChannelMute() async {
+    if (_channelMuteActionBusy || !mounted) return;
+    final roomId = int.tryParse((chatModel.id ?? widget.chatId).trim()) ?? 0;
+    if (roomId <= 0) {
+      showToastMessage('Could not identify this channel. Refresh and try again.');
+      return;
+    }
+
+    final shouldMute = !chatModel.isMuted;
+    setState(() => _channelMuteActionBusy = true);
+    try {
+      final result = await ref.read(chattingControllerProvider).performBulkChatAction(
+        action: shouldMute ? 'mute' : 'unmute',
+        roomIds: <String>[roomId.toString()],
+      );
+      final confirmedMuted =
+          int.tryParse((result['is_muted'] ?? '').toString()) ?? -1;
+      if (confirmedMuted != (shouldMute ? 1 : 0)) {
+        throw StateError('The server did not confirm the requested channel notification state.');
+      }
+      final refreshed = ref
+          .read(chatsViewModelProvider.notifier)
+          .getChatById(roomId.toString());
+      if (refreshed == null || refreshed.isMuted != shouldMute) {
+        throw StateError('The channel notification state could not be refreshed.');
+      }
+      if (mounted) {
+        showToastMessage(shouldMute ? 'Channel muted' : 'Channel unmuted');
+      }
+    } catch (error, stackTrace) {
+      debugPrint('[Zenora channel mute] update failed: $error');
+      debugPrint(stackTrace.toString());
+      if (mounted) {
+        showToastMessage(
+          'Could not ${shouldMute ? 'mute' : 'unmute'} channel. Please try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _channelMuteActionBusy = false);
+    }
+  }
+
+  Widget _buildChannelMuteBar({required bool showUnmute}) {
+    return Container(
+      width: double.infinity,
+      color: Palette.trinary,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: FilledButton.icon(
+            onPressed: _channelMuteActionBusy ? null : _toggleChannelMute,
+            style: FilledButton.styleFrom(
+              backgroundColor: Palette.quaternary,
+              foregroundColor: Palette.primaryText,
+              disabledBackgroundColor: Palette.quaternary,
+              disabledForegroundColor: Palette.accentText,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            icon: _channelMuteActionBusy
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(
+                    showUnmute
+                        ? Icons.notifications_active_outlined
+                        : Icons.notifications_off_outlined,
+                    size: 19,
+                  ),
+            label: Text(
+              _channelMuteActionBusy
+                  ? 'Please wait…'
+                  : showUnmute
+                      ? 'Unmute'
+                      : 'Mute',
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _unblockCurrentPeer() async {
@@ -1114,7 +1205,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     final chat = _currentChatModel();
     if (!mounted ||
         chat == null ||
-        (chat.type != ChatType.group && chat.type != ChatType.private) ||
+        !supportsZenoraVisibleReadState(
+          isGroup: chat.type == ChatType.group,
+          isPrivate: chat.type == ChatType.private,
+          isChannel: chat.type == ChatType.channel,
+        ) ||
         !_scrollController.hasClients) {
       return;
     }
@@ -2105,6 +2200,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         ? null
         : _typingStatusLabel(chatModel);
     final String subtitle = typingSubtitle ?? normalSubtitle;
+    final channelComposerMode = zenoraChannelComposerMode(
+      isChannel: chatModel.type == ChatType.channel,
+      canSendMessages: chatModel.canSendMessages,
+      isMuted: chatModel.isMuted,
+    );
 
     _isMuted = chatModel.isMuted;
     if (chatModel.draft != null && chatModel.draft!.isNotEmpty) {
@@ -2381,6 +2481,14 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             !_messageSelection.isActive &&
                             !isSearching)
                           _buildPublicJoinBar()
+                        else if (!_messageSelection.isActive &&
+                            !isSearching &&
+                            channelComposerMode == ZenoraChannelComposerMode.mute)
+                          _buildChannelMuteBar(showUnmute: false)
+                        else if (!_messageSelection.isActive &&
+                            !isSearching &&
+                            channelComposerMode == ZenoraChannelComposerMode.unmute)
+                          _buildChannelMuteBar(showUnmute: true)
                         else if (!_messageSelection.isActive &&
                             !isSearching &&
                             chatModel.type == ChatType.private &&
