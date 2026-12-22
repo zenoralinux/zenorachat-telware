@@ -25,6 +25,7 @@ import 'package:telware_cross_platform/features/chat/view/screens/chat_screen.da
 import 'package:telware_cross_platform/features/chat/view/screens/create_chat_screen.dart';
 import 'package:telware_cross_platform/features/chat/view/screens/thread_screen.dart';
 import 'package:telware_cross_platform/features/contacts/view/screens/contacts_screen.dart';
+import 'package:telware_cross_platform/features/contacts/view/screens/add_contact_screen.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/channel_setting_screen.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/members_screen.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/add_members_screen.dart';
@@ -81,6 +82,7 @@ class Routes {
   static const String devicesScreen = DevicesScreen.route;
   static const String settings = SettingsScreen.route;
   static const String contactsScreen = ContactsScreen.route;
+  static const String addContactScreen = AddContactScreen.route;
   static const String changeNumber = ChangeNumberScreen.route;
   static const String changeNumberForm = ChangeNumberFormScreen.route;
   static const String changeUsername = ChangeUsernameScreen.route;
@@ -337,6 +339,23 @@ class Routes {
               state,
               const ContactsScreen(),
             ),
+          ),
+          GoRoute(
+            path: Routes.addContactScreen,
+            pageBuilder: (context, state) {
+              final extra = state.extra;
+              final existingIds = extra is Set<int>
+                  ? extra
+                  : extra is Iterable
+                      ? extra.map((value) => int.tryParse(value.toString()))
+                          .whereType<int>()
+                          .toSet()
+                      : <int>{};
+              return _telegramPage(
+                state,
+                AddContactScreen(existingUserIds: existingIds),
+              );
+            },
           ),
           GoRoute(
             path: Routes.changeNumber,
