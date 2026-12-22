@@ -5,6 +5,55 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/core/services/zenora_upload_policy.dart';
 
 void main() {
+  group('ZenoraUploadLimitPolicy', () {
+    test('uses the API absolute maximum only as a local safety ceiling', () {
+      expect(
+        ZenoraUploadLimitPolicy.maxSingleFileBytes,
+        1024 * 1024 * 1024,
+      );
+      expect(
+        ZenoraUploadLimitPolicy.maxAlbumBytes,
+        1024 * 1024 * 1024,
+      );
+    });
+
+    test('shows the administrator file limit returned by the API', () {
+      expect(
+        ZenoraUploadLimitPolicy.messageForApiError({
+          'error': 'TOO_LARGE',
+          'max_bytes': 20 * 1024 * 1024,
+        }),
+        'This file exceeds the administrator-set upload limit of 20 MB.',
+      );
+    });
+
+    test('shows the administrator album limit returned by the API', () {
+      expect(
+        ZenoraUploadLimitPolicy.messageForApiError({
+          'error': 'ALBUM_TOO_LARGE',
+          'max_bytes': 75 * 1024 * 1024,
+        }),
+        'The selected album exceeds the administrator-set album limit of 75 MB.',
+      );
+    });
+
+    test('handles limit errors without a max_bytes field', () {
+      expect(
+        ZenoraUploadLimitPolicy.messageForApiError({'error': 'TOO_LARGE'}),
+        'This file exceeds the upload limit set by the administrator.',
+      );
+    });
+
+    test('does not classify unrelated upload errors as size limits', () {
+      expect(
+        ZenoraUploadLimitPolicy.messageForApiError({
+          'error': 'UPLOAD_SESSIONS_LIMIT',
+        }),
+        isNull,
+      );
+    });
+  });
+
   group('ZenoraUploadRetryPolicy', () {
     test('uses numeric Retry-After values', () {
       expect(

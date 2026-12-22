@@ -30,6 +30,14 @@ The API branch provides configurable per-account emergency staging ceilings, sep
 - 4 GiB reserved bytes.
 - 512 MiB minimum free space on the temporary filesystem before a new reservation.
 
-The defaults are in `config/config.php` in the Web/API repository and can be adjusted to match the hosting plan. File-size limits, PHP request-size adaptation, MIME allowlists, and authorization checks remain enforced by the API.
+The defaults are in `config/config.php` in the Web/API repository and can be adjusted to match the hosting plan. These emergency limits are separate from the administrator-configured per-file and per-album size limits.
 
-Deploying the API branch to the live Web/API host is required for these server-side emergency settings to take effect. The Telware APK continues to use the shared upload protocol and remains compatible with existing API deployments.
+## Administrator-configured upload sizes
+
+Telware does not mirror or cache an independently configured administrator limit. The current shared API already enforces the active per-file limit during `upload_chunk.php` `init`, before it accepts the first file chunk. A rejected request returns `TOO_LARGE` with `max_bytes`.
+
+Photo/video album totals are preflighted by `album_upload_batch_create.php` before any album item begins transferring. A rejected album returns `ALBUM_TOO_LARGE` with `max_bytes`. Telware translates both responses into user-facing messages containing the actual limit returned by the API.
+
+The 1 GiB value used by the local picker is only the API's absolute application ceiling, not the current administrator setting. It replaces the stale 5 MiB client-only cap. The server remains authoritative, so no additional Web/API endpoint or settings cache is required.
+
+PHP request-size adaptation, MIME allowlists, and authorization checks remain enforced by the API. Deploying the existing Web/API branch that contains the upload-limit enforcement is required; no new Web/API release is needed for this Telware-side change.

@@ -7,6 +7,7 @@ on:
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
+      - fix/zenora-admin-upload-limit-sync-20261222
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217
       - fix/zenora-comments-english-avatar-bubble-layout-20261217
@@ -1021,6 +1022,9 @@ jobs:
           grep -Fq 'defaultMaxConcurrentUploads = 3' lib/core/services/zenora_upload_policy.dart
           grep -Fq 'defaultMaxReservedBytes = 768 * 1024 * 1024' lib/core/services/zenora_upload_policy.dart
           grep -Fq 'maxReservedBytes: ZenoraUploadScheduler.defaultMaxReservedBytes' lib/core/services/zenora_api_client.dart
+          grep -Fq 'maxSingleFileBytes = 1024 * 1024 * 1024' lib/core/services/zenora_upload_policy.dart
+          grep -Fq 'messageForApiError' lib/core/services/zenora_api_client.dart
+          grep -Fq '_uploadLimitExceptionFromPayload' lib/core/services/zenora_api_client.dart
           flutter test test/core/services/zenora_upload_policy_test.dart
           echo "Persistent upload-session recovery, bounded concurrency and 429 backoff policy verified."
 
@@ -1162,6 +1166,8 @@ jobs:
           - Upload session tokens are persisted before initialization. Abandoned sessions from previous app runs are automatically cancelled after authentication is restored; failed cleanups remain queued for recovery.
           - Photo, video, GIF, documents, albums, voice, music and video notes use Telware-local bounded concurrency (3 active transfers) and a 768 MiB soft reservation budget; a single larger file can run alone. Retry-After-aware HTTP 429 handling remains shared across upload types.
           - The API retains the shared init/chunk/finish/consume/cancel contract used by Web and Telware, plus configurable emergency staging ceilings (12 active sessions / 4 GiB reserved bytes per account by default) and a 512 MiB temporary-disk free-space reserve. These are server safety backstops, not the normal Telware queue policy.
+          - Telware no longer applies a stale fixed 5 MiB picker cap. Its 1 GiB local value is only the protocol safety ceiling; each file is checked by the existing authenticated upload init before its first chunk, and album totals are checked by the existing batch-create endpoint before item transfer. TOO_LARGE and ALBUM_TOO_LARGE responses display the exact max_bytes returned by the API.
+          - No additional Web/API endpoint or settings cache is required; the administrator's existing API limits remain authoritative.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
           NOTES

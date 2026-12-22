@@ -992,6 +992,15 @@ class ZenoraApiClient {
         contentType: Headers.multipartFormDataContentType,
       );
 
+  ZenoraApiException? _uploadLimitExceptionFromPayload(
+    Map<String, dynamic> payload,
+    int? statusCode,
+  ) {
+    final message = ZenoraUploadLimitPolicy.messageForApiError(payload);
+    if (message == null) return null;
+    return ZenoraApiException(message, statusCode ?? 413);
+  }
+
   Future<T> _withUploadPermit<T>({
     required int reservedBytes,
     required Future<T> Function() task,
@@ -1345,6 +1354,9 @@ class ZenoraApiClient {
 
         if (status != null && status < 500) {
           await _forgetUploadSession(token);
+          final uploadLimitError =
+              _uploadLimitExceptionFromPayload(payload, status);
+          if (uploadLimitError != null) throw uploadLimitError;
         } else {
           // A timeout/5xx may mean the server created the session but its
           // response never reached the client. Attempt cancellation now and
@@ -1498,10 +1510,11 @@ class ZenoraApiClient {
       );
       final init = _asStringMap(initResponse.data);
       if (init['ok'] != true) {
-        throw ZenoraApiException(
-          (init['error'] ?? 'MEDIA_UPLOAD_INIT_FAILED').toString(),
-          initResponse.statusCode ?? 502,
-        );
+        throw _uploadLimitExceptionFromPayload(init, initResponse.statusCode) ??
+            ZenoraApiException(
+              (init['error'] ?? 'MEDIA_UPLOAD_INIT_FAILED').toString(),
+              initResponse.statusCode ?? 502,
+            );
       }
       uploadSessionCreated = true;
       leaseHeartbeat = Timer.periodic(const Duration(minutes: 1), (_) async {
@@ -1982,24 +1995,38 @@ class ZenoraApiClient {
       });
     }
 
-    final batchResponse = await dio.post(
-      'album_upload_batch_create.php',
-      data: FormData.fromMap(<String, dynamic>{
-        'room_id': roomId,
-        'body': caption,
-        'reply_to_id': replyToId,
-        'items': jsonEncode(items),
-      }),
-      options: options,
-      cancelToken: cancelToken,
-    );
+    late Response<dynamic> batchResponse;
+    try {
+      batchResponse = await dio.post(
+        'album_upload_batch_create.php',
+        data: FormData.fromMap(<String, dynamic>{
+          'room_id': roomId,
+          'body': caption,
+          'reply_to_id': replyToId,
+          'items': jsonEncode(items),
+        }),
+        options: options,
+        cancelToken: cancelToken,
+      );
+    } on DioException catch (error) {
+      final uploadLimitError = _uploadLimitExceptionFromPayload(
+        _asStringMap(error.response?.data),
+        error.response?.statusCode,
+      );
+      if (uploadLimitError != null) throw uploadLimitError;
+      rethrow;
+    }
     final batchPayload = _asStringMap(batchResponse.data);
     final batchId = (batchPayload['batch_id'] ?? '').toString();
     if (batchPayload['ok'] != true || batchId.isEmpty) {
-      throw ZenoraApiException(
-        (batchPayload['error'] ?? 'ALBUM_BATCH_CREATE_FAILED').toString(),
-        batchResponse.statusCode ?? 502,
-      );
+      throw _uploadLimitExceptionFromPayload(
+            batchPayload,
+            batchResponse.statusCode,
+          ) ??
+          ZenoraApiException(
+            (batchPayload['error'] ?? 'ALBUM_BATCH_CREATE_FAILED').toString(),
+            batchResponse.statusCode ?? 502,
+          );
     }
 
     final activeTokens = <String>[];
@@ -2074,7 +2101,7 @@ class ZenoraApiClient {
         );
       }
       return finalized;
-    } catch (_) {
+    } catch (error) {
       for (final uploadToken in activeTokens) {
         try {
           await _closeZenoraChunkSession(uploadToken, csrf, 'cancel');
@@ -2087,6 +2114,13 @@ class ZenoraApiClient {
           options: options,
         );
       } catch (_) {}
+      if (error is DioException) {
+        final uploadLimitError = _uploadLimitExceptionFromPayload(
+          _asStringMap(error.response?.data),
+          error.response?.statusCode,
+        );
+        if (uploadLimitError != null) throw uploadLimitError;
+      }
       rethrow;
     }
   }
@@ -2460,10 +2494,14 @@ class ZenoraApiClient {
         initPayload = _asStringMap(initResponse.data);
       }
       if (initPayload['ok'] != true) {
-        throw ZenoraApiException(
-          (initPayload['error'] ?? 'VOICE_UPLOAD_INIT_FAILED').toString(),
-          initResponse.statusCode ?? 502,
-        );
+        throw _uploadLimitExceptionFromPayload(
+              initPayload,
+              initResponse.statusCode,
+            ) ??
+            ZenoraApiException(
+              (initPayload['error'] ?? 'VOICE_UPLOAD_INIT_FAILED').toString(),
+              initResponse.statusCode ?? 502,
+            );
       }
       uploadSessionCreated = true;
 

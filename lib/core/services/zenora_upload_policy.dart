@@ -117,3 +117,52 @@ class ZenoraUploadRetryPolicy {
     return Duration(seconds: seconds);
   }
 }
+
+
+/// Local safety ceilings match the API's absolute 1 GiB application maximum.
+/// They are not the administrator's active limits: the authenticated API
+/// validates each file/album before it accepts the first upload chunk.
+class ZenoraUploadLimitPolicy {
+  const ZenoraUploadLimitPolicy._();
+
+  static const int maxSingleFileBytes = 1024 * 1024 * 1024;
+  static const int maxAlbumBytes = 1024 * 1024 * 1024;
+
+  /// Turns the API's authoritative 413 payload into an actionable UI message.
+  /// A null result means the response is unrelated to upload-size policy.
+  static String? messageForApiError(Map<String, dynamic> payload) {
+    final code = (payload['error'] ?? payload['code'] ?? '')
+        .toString()
+        .trim()
+        .toUpperCase();
+    final rawBytes = payload['max_bytes'];
+    final maxBytes = rawBytes is int
+        ? rawBytes
+        : int.tryParse((rawBytes ?? '').toString());
+    final limit = maxBytes != null && maxBytes > 0
+        ? formatLimitBytes(maxBytes)
+        : null;
+
+    switch (code) {
+      case 'TOO_LARGE':
+        return limit == null
+            ? 'This file exceeds the upload limit set by the administrator.'
+            : 'This file exceeds the administrator-set upload limit of $limit.';
+      case 'ALBUM_TOO_LARGE':
+        return limit == null
+            ? 'The selected album exceeds the upload limit set by the administrator.'
+            : 'The selected album exceeds the administrator-set album limit of $limit.';
+      case 'REQUEST_TOO_LARGE':
+        return 'The upload request exceeds the server request-size limit. Please reduce the selected media or contact the administrator.';
+      default:
+        return null;
+    }
+  }
+
+  static String formatLimitBytes(int bytes) {
+    final mib = bytes / (1024 * 1024);
+    return mib % 1 == 0
+        ? '${mib.toStringAsFixed(0)} MB'
+        : '${mib.toStringAsFixed(1)} MB';
+  }
+}
