@@ -54,6 +54,7 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
     String? album,
     String? mime,
     int? sizeBytes,
+    String? artworkPath,
   }) sendMessage;
   final Future<void> Function({
     required List<String> filePaths,
@@ -768,6 +769,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           'album': local.album,
           'mime': local.mime,
           'sizeBytes': local.sizeBytes,
+          'artworkPath': local.artworkPath,
         });
       } catch (error) {
         debugPrint('Could not prepare selected local attachment: $error');
@@ -826,6 +828,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           album: item['album'] as String?,
           mime: item['mime'] as String?,
           sizeBytes: item['sizeBytes'] as int?,
+          artworkPath: item['artworkPath'] as String?,
           clearReplyAfterSend: false,
         ));
         mediaFiles.add(item['path'] as String);
