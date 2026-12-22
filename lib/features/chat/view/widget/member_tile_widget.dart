@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/view/widget/profile_avatar_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/selection_check_indicator.dart';
 
 class MemberTileWidget extends StatelessWidget {
   final String? imagePath;
@@ -65,26 +66,10 @@ class MemberTileWidget extends StatelessWidget {
                     ),
                   ),
                 if (showSelected)
-                  Positioned(
+                  const Positioned(
                     bottom: 0,
                     right: 0,
-                    child: Container(
-                      width: 20,
-                      height: 20,
-                      decoration: BoxDecoration(
-                        color: Palette.valid,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Palette.secondary,
-                          width: 2,
-                        ),
-                      ),
-                      child: const Icon(
-                        Icons.check,
-                        color: Palette.primaryText,
-                        size: 13,
-                      ),
-                    ),
+                    child: SelectionCheckIndicator(),
                   ),
               ],
             ),
