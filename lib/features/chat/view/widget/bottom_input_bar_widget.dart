@@ -49,6 +49,11 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
     bool? clearReplyAfterSend,
     int? durationSeconds,
     String? thumbnailPath,
+    String? title,
+    String? artist,
+    String? album,
+    String? mime,
+    int? sizeBytes,
   }) sendMessage;
   final Future<void> Function({
     required List<String> filePaths,
@@ -758,6 +763,11 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           'contentType': local.isMusic ? 'audio' : 'file',
           'durationSeconds': local.durationSeconds,
           'isMusic': local.isMusic,
+          'title': local.title,
+          'artist': local.artist,
+          'album': local.album,
+          'mime': local.mime,
+          'sizeBytes': local.sizeBytes,
         });
       } catch (error) {
         debugPrint('Could not prepare selected local attachment: $error');
@@ -811,6 +821,11 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           caption: index == 0 ? result.caption : null,
           durationSeconds: item['durationSeconds'] as int? ?? 0,
           isMusic: result.sendAsFile ? false : ((item['isMusic'] as bool?) ?? false),
+          title: item['title'] as String?,
+          artist: item['artist'] as String?,
+          album: item['album'] as String?,
+          mime: item['mime'] as String?,
+          sizeBytes: item['sizeBytes'] as int?,
           clearReplyAfterSend: false,
         ));
         mediaFiles.add(item['path'] as String);
