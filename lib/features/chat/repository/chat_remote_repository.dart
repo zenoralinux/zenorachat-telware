@@ -234,7 +234,7 @@ class ChatRemoteRepository {
         // Match the server's DM_BLOCKED rule in message_send.php. Group and
         // channel permissions stay independent from personal block relations.
         final canSendMessages = chatType == ChatType.channel
-            ? (isRoomSuper || canPostChannelMessages)
+            ? (isRoomSuper || isRoomAdmin || canPostChannelMessages)
             : chatType == ChatType.group
                 ? (allowMessages || isRoomSuper || isRoomAdmin)
                 : chatType == ChatType.private && !isSaved
