@@ -224,6 +224,8 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
           subtext: presenceStatusLabel(isOnline: isOnline, lastSeenAt: user.lastSeenAt),
           imagePath: user.photo,
           isOnline: isOnline,
+          subtextColor: isOnline ? Palette.valid : Palette.accentText,
+          avatarIdentity: user.id,
           onTap: () => _toggleSelectUser(user),
           showSelected: _selectedUsers.any((selected) => selected.id == user.id),
         );
