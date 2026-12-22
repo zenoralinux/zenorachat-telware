@@ -714,6 +714,11 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     bool isMusic = false,
     int? durationSeconds,
     String? thumbnailPath,
+    String? title,
+    String? artist,
+    String? album,
+    String? mime,
+    int? sizeBytes,
     bool? clearReplyAfterSend,
   }) async {
     if (_discussionRoomId > 0) {
@@ -793,7 +798,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
 
     // Send voice replies through the authenticated Zenora voice endpoint.
     // Keep the existing thread composer and message presentation unchanged.
-    if (contentType.trim().toLowerCase() == 'audio' && !isMusic) {
+    if (contentType.trim().toLowerCase() == 'audio') {
       if (filePath == null || filePath.trim().isEmpty) {
         showToastMessage("Media file is missing");
         return;
@@ -805,7 +810,12 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
             ? fileName!.trim()
             : path.split('/').last,
         duration: durationSeconds ?? 0,
-        isMusic: false,
+        isMusic: isMusic,
+        title: title,
+        artist: artist,
+        album: album,
+        mime: mime,
+        sizeBytes: sizeBytes,
       );
       await ref.read(chattingControllerProvider).sendMsg(
             content: voiceContent,
