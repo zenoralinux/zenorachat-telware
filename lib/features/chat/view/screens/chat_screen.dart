@@ -640,7 +640,13 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       );
       // Refresh rooms immediately. If the other person has also blocked you,
       // blockedMe remains true and the non-actionable notice stays in place.
-      await ref.read(chattingControllerProvider).getUserChats(forceRefresh: true);
+      try {
+        await ref.read(chattingControllerProvider).getUserChats(forceRefresh: true);
+      } catch (refreshError) {
+        // The block mutation is already committed. The regular rooms poll will
+        // reconcile UI state even if this optional immediate refresh fails.
+        debugPrint('[Zenora chat] post-unblock room refresh failed: $refreshError');
+      }
       if (mounted) showToastMessage('User unblocked');
     } catch (error) {
       if (mounted) {
