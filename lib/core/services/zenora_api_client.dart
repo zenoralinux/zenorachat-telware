@@ -2586,15 +2586,21 @@ class ZenoraApiClient {
         final fields = Map<String, dynamic>.from(sendFields);
         final localArtworkPath = (artworkPath ?? '').trim();
         if (isMusic && localArtworkPath.isNotEmpty) {
-          final artworkFile = File(localArtworkPath);
-          if (await artworkFile.exists()) {
-            final artworkLength = await artworkFile.length();
-            if (artworkLength > 0 && artworkLength <= 8 * 1024 * 1024) {
-              fields['audio_artwork'] = await MultipartFile.fromFile(
-                localArtworkPath,
-                filename: 'audio-artwork.jpg',
-              );
+          try {
+            final artworkFile = File(localArtworkPath);
+            if (await artworkFile.exists()) {
+              final artworkLength = await artworkFile.length();
+              if (artworkLength > 0 && artworkLength <= 8 * 1024 * 1024) {
+                fields['audio_artwork'] = await MultipartFile.fromFile(
+                  localArtworkPath,
+                  filename: 'audio-artwork.jpg',
+                );
+              }
             }
+          } catch (error) {
+            // Album art is optional; a stale temporary cover must not block
+            // an otherwise valid music upload or its text metadata.
+            debugPrint('Local music artwork could not be attached: $error');
           }
         }
         return FormData.fromMap(fields);
