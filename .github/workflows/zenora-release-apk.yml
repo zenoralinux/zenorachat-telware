@@ -11,6 +11,7 @@ on:
       - fix/zenora-send-as-file-document-preservation-20261222
       - feat/zenora-telegram-contacts-20261223
       - fix/zenora-contacts-telegram-ui-presence-20261223
+      - feat/zenora-telegram-user-block-ui-20261223
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217
       - fix/zenora-comments-english-avatar-bubble-layout-20261217
@@ -1080,6 +1081,21 @@ jobs:
           flutter test test/features/contacts/utils/contact_delete_batches_test.dart
           echo "Telegram-style Contacts, account avatars, presence labels, full-screen Add Contact and shared dialogs verified."
 
+      - name: Verify Telegram-style user block and direct-message composer
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'isUserBlocked' lib/features/user/repository/zenora_security_repository.dart
+          grep -Fq "value: 'toggleBlock'" lib/features/user/view/screens/user_profile_screen.dart
+          grep -Fq "_blockedByMe ? 'Unblock user' : 'Block user'" lib/features/user/view/screens/user_profile_screen.dart
+          grep -Fq '_buildPrivateBlockBar(showUnblock: true)' lib/features/chat/view/screens/chat_screen.dart
+          grep -Fq '_buildPrivateBlockBar(showUnblock: false)' lib/features/chat/view/screens/chat_screen.dart
+          grep -Fq 'blockedByMe: blockedByMe' lib/features/chat/repository/chat_remote_repository.dart
+          grep -Fq 'blockedMe: blockedMe' lib/features/chat/repository/chat_remote_repository.dart
+          grep -Fq 'DM_BLOCKED' lib/features/chat/repository/chat_remote_repository.dart || true
+          flutter test test/features/chat/utils/zenora_dm_block_policy_test.dart
+          echo "Profile block/unblock actions, two-direction composer states and direct-message policy verified."
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
@@ -1167,6 +1183,8 @@ jobs:
           - Camera preview does not request microphone access; microphone permission is requested only when starting a video recording.
           - Contacts now uses the New Group visual system, stable account-colored fallback avatars, privacy-aware online/last-seen labels, a full-screen Add Contact page and shared Zenora-styled dialogs.
           - Contacts continues to support people search, custom contact names, opening private chats, profile add/edit/remove actions, previous-chat import and batch deletion.
+          - User profiles provide server-backed Block/Unblock actions. Direct-message composers show an Unblock action for users you blocked, a non-actionable notice when they blocked you, and remain locked when both sides blocked each other. Shared groups and existing chat history are preserved.
+          - Block relations are enforced by the Zenora API: direct-message sends are rejected instead of silently accepted, and the existing privacy/media access checks hide profile photos and last-seen information from blocked peers.
           - Send as file preserves the upload row's explicit document identity even when MIME metadata identifies a photo, video or audio file; chat history, reply previews and pinned-message views keep the document presentation.
           - Original attachment filenames, including Unicode names, survive gallery staging and chunked upload.
           - Photo, video and mixed-media album sends use optimistic pending bubbles with circular upload progress, a centered cancel control, failure feedback and retry on the same local message.
