@@ -409,6 +409,12 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     bool isMusic = false,
     int? durationSeconds,
     String? thumbnailPath,
+    String? title,
+    String? artist,
+    String? album,
+    String? mime,
+    int? sizeBytes,
+    String? artworkPath,
   }) async {
     if (!_canComment || _discussionRoomId <= 0 || _discussionRootMessageId <= 0) {
       showToastMessage('You can’t comment in this discussion.');
@@ -514,6 +520,10 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
             durationSeconds: durationSeconds ?? 0,
             replyToId: _discussionRootMessageId,
             isMusic: isMusic,
+            audioTitle: title,
+            audioArtist: artist,
+            audioAlbum: album,
+            artworkPath: artworkPath,
             channelThreadChannelRoomId: channelRoomId,
             channelThreadChannelMessageId: channelMessageId,
           );
@@ -730,6 +740,12 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         isMusic: isMusic,
         durationSeconds: durationSeconds,
         thumbnailPath: thumbnailPath,
+        title: title,
+        artist: artist,
+        album: album,
+        mime: mime,
+        sizeBytes: sizeBytes,
+        artworkPath: artworkPath,
       );
       return;
     }
@@ -814,6 +830,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         title: title,
         artist: artist,
         album: album,
+        artworkPath: artworkPath,
         mime: mime,
         sizeBytes: sizeBytes,
       );
