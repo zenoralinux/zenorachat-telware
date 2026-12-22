@@ -97,7 +97,7 @@ class ZenoraContact {
 
   UserModel toUserModel() {
     final resolvedName = title;
-    final names = resolvedName.split(RegExp(r'\\s+'));
+    final names = resolvedName.split(RegExp(r'\s+'));
     return UserModel(
       id: userId.toString(),
       username: username.isNotEmpty ? username : resolvedName,
