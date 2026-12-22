@@ -10,6 +10,7 @@ on:
       - fix/zenora-admin-upload-limit-sync-20261222
       - fix/zenora-send-as-file-document-preservation-20261222
       - feat/zenora-telegram-contacts-20261223
+      - fix/zenora-contacts-telegram-ui-presence-20261223
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217
       - fix/zenora-comments-english-avatar-bubble-layout-20261217
@@ -1064,9 +1065,20 @@ jobs:
           grep -Fq "'contacts_delete.php'" lib/features/contacts/repository/zenora_contacts_repository.dart
           grep -Fq 'splitContactDeleteBatches' lib/features/contacts/repository/zenora_contacts_repository.dart
           grep -Fq 'removeContact' lib/features/user/view/screens/user_profile_screen.dart
+          grep -Fq 'Routes.addContactScreen' lib/features/contacts/view/screens/contacts_screen.dart
+          grep -Fq 'AddContactScreen(existingUserIds: existingIds)' lib/core/routes/routes.dart
+          grep -Fq 'contact.presenceLabel' lib/features/contacts/view/screens/contacts_screen.dart
+          grep -Fq 'avatarIdentity: contact.userId.toString()' lib/features/contacts/view/screens/contacts_screen.dart
+          grep -Fq 'showZenoraContactNameDialog' lib/features/contacts/view/screens/add_contact_screen.dart
+          grep -Fq 'showZenoraContactConfirmationDialog' lib/features/contacts/view/screens/add_contact_screen.dart
+          grep -Fq 'showZenoraContactNameDialog' lib/features/user/view/screens/user_profile_screen.dart
+          grep -Fq 'showZenoraContactConfirmationDialog' lib/features/user/view/screens/user_profile_screen.dart
+          grep -Fq 'last_seen_unix' lib/features/contacts/models/zenora_contact_model.dart
+          test -s lib/features/contacts/view/screens/add_contact_screen.dart
+          test -s lib/features/contacts/view/widget/zenora_contact_dialogs.dart
           flutter test test/features/contacts/models/zenora_contact_model_test.dart
           flutter test test/features/contacts/utils/contact_delete_batches_test.dart
-          echo "Contacts API, profile actions and group deletion verified."
+          echo "Telegram-style Contacts, account avatars, presence labels, full-screen Add Contact and shared dialogs verified."
 
       - name: Build release APK
         id: apk
@@ -1153,7 +1165,8 @@ jobs:
           - Attachment Gallery displays photos and videos together, orders newest first and provides a dedicated folder selector.
           - Gallery includes a live in-grid Camera tile for photos and videos, with flash, front/rear switching and mixed selection.
           - Camera preview does not request microphone access; microphone permission is requested only when starting a video recording.
-          - Contacts uses Zenora's account-synced contact directory, supports people search, custom contact names, opening private chats, profile add/edit/remove actions, previous-chat import and batch deletion.
+          - Contacts now uses the New Group visual system, stable account-colored fallback avatars, privacy-aware online/last-seen labels, a full-screen Add Contact page and shared Zenora-styled dialogs.
+          - Contacts continues to support people search, custom contact names, opening private chats, profile add/edit/remove actions, previous-chat import and batch deletion.
           - Send as file preserves the upload row's explicit document identity even when MIME metadata identifies a photo, video or audio file; chat history, reply previews and pinned-message views keep the document presentation.
           - Original attachment filenames, including Unicode names, survive gallery staging and chunked upload.
           - Photo, video and mixed-media album sends use optimistic pending bubbles with circular upload progress, a centered cancel control, failure feedback and retry on the same local message.
