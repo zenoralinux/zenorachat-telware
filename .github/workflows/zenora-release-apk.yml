@@ -8,6 +8,7 @@ on:
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
       - fix/zenora-admin-upload-limit-sync-20261222
+      - fix/zenora-send-as-file-document-preservation-20261222
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217
       - fix/zenora-comments-english-avatar-bubble-layout-20261217
@@ -970,7 +971,13 @@ jobs:
           grep -Fq "contentType: result.sendAsFile" lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'sendDocumentMessage' lib/features/chat/view/screens/chat_screen.dart
           grep -Fq 'ZenoraApiClient.instance.sendDocumentMessage' lib/features/chat/repository/chat_remote_repository.dart
-          echo "Telegram-style send-as-file and send-without-grouping actions verified."
+          grep -Fq 'upload_media_kind' lib/features/chat/utils/zenora_media_kind.dart
+          grep -Fq "uploadKind == 'document'" lib/features/chat/utils/zenora_media_kind.dart
+          grep -Fq 'fileName: document.fileName' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'originalFileName: fileName' lib/core/services/zenora_api_client.dart
+          flutter test test/features/chat/utils/zenora_media_kind_test.dart
+          flutter test test/core/services/zenora_upload_file_name_test.dart
+          echo "Telegram-style send-as-file identity, original filenames and independent gallery sends verified."
 
       - name: Verify Telegram-style attachment gallery stage one
         shell: bash
@@ -1129,7 +1136,8 @@ jobs:
           - Attachment Gallery displays photos and videos together, orders newest first and provides a dedicated folder selector.
           - Gallery includes a live in-grid Camera tile for photos and videos, with flash, front/rear switching and mixed selection.
           - Camera preview does not request microphone access; microphone permission is requested only when starting a video recording.
-          - Send as file preserves explicit document identity across chat history, reply previews and pinned-message views.
+          - Send as file preserves the upload row's explicit document identity even when MIME metadata identifies a photo, video or audio file; chat history, reply previews and pinned-message views keep the document presentation.
+          - Original attachment filenames, including Unicode names, survive gallery staging and chunked upload.
           - Photo, video and mixed-media album sends use optimistic pending bubbles with circular upload progress, a centered cancel control, failure feedback and retry on the same local message.
           - Mixed-media album uploads expose per-item progress while retaining one overall transfer progress state.
           - Gallery overflow menu provides Telegram-style Send as file and Send without grouping actions; document sends use Zenora's chunked document endpoint.
