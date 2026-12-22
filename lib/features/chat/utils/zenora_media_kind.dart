@@ -67,8 +67,7 @@ String normalizeZenoraMediaKind(Map<String, dynamic> row) {
       mime == 'application/ogg' ||
       mime == 'application/x-ogg';
 
-  // Preserve legacy voice/music detection before accepting generic documents.
-  if (uploadKind == 'voice' || uploadKind == 'music') return uploadKind;
+  // Preserve legacy audio detection for rows without a persisted upload kind.
   if (hasAudioMime ||
       hasAudioExtension ||
       explicit == 'audio' ||
