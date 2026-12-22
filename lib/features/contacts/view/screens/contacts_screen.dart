@@ -1,16 +1,18 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
+import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/member_tile_widget.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/contacts/models/zenora_contact_model.dart';
 import 'package:telware_cross_platform/features/contacts/repository/zenora_contacts_repository.dart';
+import 'package:telware_cross_platform/features/contacts/view/widget/zenora_contact_dialogs.dart';
 import 'package:telware_cross_platform/features/user/repository/user_local_repository.dart';
 
 class ContactsScreen extends ConsumerStatefulWidget {
@@ -30,10 +32,8 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
   List<ZenoraContact> _contacts = <ZenoraContact>[];
   bool _loading = true;
   bool _busy = false;
-  bool _searchVisible = false;
+  bool _selectionMode = false;
   String? _loadError;
-
-  bool get _selectionMode => _selectedIds.isNotEmpty;
 
   List<ZenoraContact> get _visibleContacts {
     final query = _normalize(_searchController.text);
@@ -74,12 +74,14 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
       _loadError = null;
     });
     try {
-      final contacts = await _repository.fetchContacts(forceRefresh: forceRefresh);
+      final contacts =
+          await _repository.fetchContacts(forceRefresh: forceRefresh);
       if (!mounted) return;
       final allowedIds = contacts.map((contact) => contact.userId).toSet();
       setState(() {
         _contacts = contacts;
         _selectedIds.removeWhere((id) => !allowedIds.contains(id));
+        if (_selectedIds.isEmpty) _selectionMode = false;
         _loading = false;
       });
     } catch (error) {
@@ -111,9 +113,12 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(message),
+          content: Text(
+            message,
+            style: const TextStyle(color: Palette.primaryText),
+          ),
           behavior: SnackBarBehavior.floating,
-          backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
+          backgroundColor: isError ? Palette.error : Palette.secondary,
         ),
       );
   }
@@ -122,56 +127,57 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     if (userId <= 0 || _busy) return;
     HapticFeedback.selectionClick();
     setState(() {
+      _selectionMode = true;
       if (_selectedIds.contains(userId)) {
         _selectedIds.remove(userId);
       } else {
         _selectedIds.add(userId);
       }
+      if (_selectedIds.isEmpty) _selectionMode = false;
     });
   }
 
   void _toggleSelectAll() {
-    final visibleIds = _visibleContacts.map((contact) => contact.userId).toList();
+    final visibleIds =
+        _visibleContacts.map((contact) => contact.userId).toList();
     if (visibleIds.isEmpty) return;
     final allSelected = visibleIds.every(_selectedIds.contains);
     setState(() {
       if (allSelected) {
         _selectedIds.removeAll(visibleIds);
+        if (_selectedIds.isEmpty) _selectionMode = false;
       } else {
+        _selectionMode = true;
         _selectedIds.addAll(visibleIds);
       }
     });
     HapticFeedback.selectionClick();
   }
 
+  void _enterSelectionMode() {
+    if (_contacts.isEmpty) return;
+    setState(() => _selectionMode = true);
+  }
+
+  void _cancelSelection() {
+    setState(() {
+      _selectionMode = false;
+      _selectedIds.clear();
+    });
+  }
+
   Future<void> _deleteSelected() async {
     final ids = _selectedIds.toList(growable: false);
     if (ids.isEmpty || _busy) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showZenoraContactConfirmationDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Remove contacts?'),
-        content: Text(
-          ids.length == 1
-              ? 'This person will be removed from your contacts.'
-              : 'These ${ids.length} people will be removed from your contacts.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('CANCEL'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(dialogContext).colorScheme.error,
-            ),
-            child: const Text('REMOVE'),
-          ),
-        ],
-      ),
+      title: ids.length == 1 ? 'Remove contact?' : 'Remove contacts?',
+      message: ids.length == 1
+          ? 'This person will be removed from your contacts. The conversation and messages will remain.'
+          : 'These ${ids.length} people will be removed from your contacts. Their conversations and messages will remain.',
+      confirmLabel: 'REMOVE',
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     setState(() => _busy = true);
     try {
@@ -180,6 +186,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
       if (!mounted) return;
       setState(() {
         _selectedIds.clear();
+        _selectionMode = false;
         _contacts.removeWhere((contact) => ids.contains(contact.userId));
         _busy = false;
       });
@@ -200,17 +207,9 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
 
   Future<void> _openAddContact() async {
     if (_busy) return;
-    final added = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (sheetContext) => _AddContactSheet(
-        existingUserIds: _contacts.map((contact) => contact.userId).toSet(),
-      ),
+    final added = await context.push<bool>(
+      Routes.addContactScreen,
+      extra: _contacts.map((contact) => contact.userId).toSet(),
     );
     if (added == true && mounted) {
       await _refreshChatListAfterContactChange();
@@ -219,10 +218,13 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     }
   }
 
-  Future<void> _openContactChat(ZenoraContact contact) async {
+  void _openContactChat(ZenoraContact contact) {
     final currentUser = ref.read(userLocalRepositoryProvider).getUser();
     if (currentUser == null) {
-      _showNotice('Your account is not ready yet. Please try again.', isError: true);
+      _showNotice(
+        'Your account is not ready yet. Please try again.',
+        isError: true,
+      );
       return;
     }
 
@@ -233,9 +235,70 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
           ChatType.private,
         );
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       context.go(Routes.home);
       context.push(Routes.chatScreen, extra: chat);
     });
+  }
+
+  Widget _buildBody(List<ZenoraContact> visible) {
+    if (_loading) {
+      return const Center(
+        child: CircularProgressIndicator(color: Palette.accent),
+      );
+    }
+    if (_loadError != null) {
+      return _ContactsErrorView(
+        message: _loadError!,
+        onRetry: () => _loadContacts(forceRefresh: true),
+      );
+    }
+    if (_contacts.isEmpty) {
+      return _ContactsEmptyView(onAddContact: _openAddContact);
+    }
+    if (visible.isEmpty) {
+      return const Center(
+        child: Text(
+          'No contacts match your search.',
+          style: TextStyle(color: Palette.accentText),
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      color: Palette.accent,
+      backgroundColor: Palette.secondary,
+      onRefresh: () => _loadContacts(forceRefresh: true),
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(top: 4, bottom: 24),
+        itemCount: visible.length,
+        itemBuilder: (context, index) {
+          final contact = visible[index];
+          final selected = _selectedIds.contains(contact.userId);
+          return MemberTileWidget(
+            text: contact.title,
+            subtext: contact.presenceLabel,
+            imagePath: contact.avatarUrl,
+            avatarIdentity: contact.userId.toString(),
+            isOnline: contact.isOnline,
+            isVerified: contact.isVerified,
+            subtextColor:
+                contact.isOnline ? Palette.valid : Palette.accentText,
+            showSelected: _selectionMode && selected,
+            showDivider: index < visible.length - 1,
+            onTap: () {
+              if (_selectionMode) {
+                _toggleSelection(contact.userId);
+              } else {
+                _openContactChat(contact);
+              }
+            },
+            onLongPress: () => _toggleSelection(contact.userId),
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -243,20 +306,42 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     final visible = _visibleContacts;
     final allVisibleSelected = visible.isNotEmpty &&
         visible.every((contact) => _selectedIds.contains(contact.userId));
-    final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
+      backgroundColor: Palette.background,
       appBar: AppBar(
+        backgroundColor: Palette.secondary,
+        iconTheme: const IconThemeData(color: Palette.primaryText),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _selectionMode ? '${_selectedIds.length} selected' : 'Contacts',
+              style: const TextStyle(
+                color: Palette.primaryText,
+                fontSize: Sizes.primaryText,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            Text(
+              _selectionMode
+                  ? 'Select people to remove'
+                  : '${_contacts.length} contacts',
+              style: const TextStyle(
+                color: Palette.accentText,
+                fontSize: Sizes.secondaryText,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
         leading: _selectionMode
             ? IconButton(
                 tooltip: 'Cancel selection',
-                onPressed: () => setState(_selectedIds.clear),
+                onPressed: _cancelSelection,
                 icon: const Icon(Icons.close),
               )
             : null,
-        title: Text(
-          _selectionMode ? '${_selectedIds.length} selected' : 'Contacts',
-        ),
         actions: _selectionMode
             ? [
                 IconButton(
@@ -270,32 +355,24 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                 ),
                 IconButton(
                   tooltip: 'Remove selected contacts',
-                  onPressed: _busy ? null : _deleteSelected,
-                  icon: const Icon(Icons.delete_outline),
+                  onPressed: _busy || _selectedIds.isEmpty
+                      ? null
+                      : _deleteSelected,
+                  icon: const Icon(Icons.delete_outline_rounded),
                 ),
               ]
             : [
                 IconButton(
-                  tooltip: 'Search contacts',
-                  onPressed: () {
-                    setState(() {
-                      _searchVisible = !_searchVisible;
-                      if (!_searchVisible) _searchController.clear();
-                    });
-                  },
-                  icon: const Icon(Icons.search),
-                ),
-                IconButton(
                   tooltip: 'Add contact',
                   onPressed: _openAddContact,
-                  icon: const Icon(Icons.person_add_alt_1),
+                  icon: const Icon(Icons.person_add_alt_1_rounded),
                 ),
                 PopupMenuButton<String>(
+                  color: Palette.secondary,
+                  iconColor: Palette.primaryText,
                   onSelected: (value) {
                     if (value == 'select') {
-                      if (_contacts.isNotEmpty) {
-                        _toggleSelection(_contacts.first.userId);
-                      }
+                      _enterSelectionMode();
                     } else if (value == 'refresh') {
                       _loadContacts(forceRefresh: true);
                     }
@@ -303,18 +380,16 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                   itemBuilder: (context) => const [
                     PopupMenuItem(
                       value: 'select',
-                      child: ListTile(
-                        leading: Icon(Icons.checklist),
-                        title: Text('Select contacts'),
-                        contentPadding: EdgeInsets.zero,
+                      child: Text(
+                        'Select contacts',
+                        style: TextStyle(color: Palette.primaryText),
                       ),
                     ),
                     PopupMenuItem(
                       value: 'refresh',
-                      child: ListTile(
-                        leading: Icon(Icons.refresh),
-                        title: Text('Refresh'),
-                        contentPadding: EdgeInsets.zero,
+                      child: Text(
+                        'Refresh',
+                        style: TextStyle(color: Palette.primaryText),
                       ),
                     ),
                   ],
@@ -323,248 +398,29 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
       ),
       body: Column(
         children: [
-          if (_searchVisible && !_selectionMode)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: TextField(
-                controller: _searchController,
-                autofocus: true,
-                onChanged: (_) => setState(() {}),
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Search contacts',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: IconButton(
-                    tooltip: 'Clear search',
-                    onPressed: () {
-                      _searchController.clear();
-                      setState(() {});
-                    },
-                    icon: const Icon(Icons.close),
-                  ),
-                  filled: true,
-                  fillColor: colorScheme.surfaceContainerHighest.withOpacity(0.55),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide.none,
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (_) => setState(() {}),
+              style: const TextStyle(color: Palette.primaryText),
+              cursorColor: Palette.accent,
+              textInputAction: TextInputAction.search,
+              decoration: const InputDecoration(
+                hintText: 'Search contacts',
+                hintStyle: TextStyle(color: Palette.accentText),
+                prefixIcon: Icon(Icons.search, color: Palette.accentText),
+                border: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                enabledBorder: InputBorder.none,
               ),
             ),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _loadError != null
-                    ? _ContactsErrorView(
-                        message: _loadError!,
-                        onRetry: () => _loadContacts(forceRefresh: true),
-                      )
-                    : _contacts.isEmpty
-                        ? _ContactsEmptyView(onAddContact: _openAddContact)
-                        : visible.isEmpty
-                            ? const Center(
-                                child: Text('No contacts match your search.'),
-                              )
-                            : RefreshIndicator(
-                                onRefresh: () => _loadContacts(forceRefresh: true),
-                                child: ListView.separated(
-                                  physics: const AlwaysScrollableScrollPhysics(),
-                                  padding: const EdgeInsets.only(top: 4, bottom: 24),
-                                  itemCount: visible.length,
-                                  separatorBuilder: (_, __) => const Divider(
-                                    height: 1,
-                                    indent: 76,
-                                    endIndent: 16,
-                                  ),
-                                  itemBuilder: (context, index) {
-                                    final contact = visible[index];
-                                    final selected =
-                                        _selectedIds.contains(contact.userId);
-                                    return _ContactListTile(
-                                      contact: contact,
-                                      selected: selected,
-                                      selectionMode: _selectionMode,
-                                      onTap: () {
-                                        if (_selectionMode) {
-                                          _toggleSelection(contact.userId);
-                                        } else {
-                                          _openContactChat(contact);
-                                        }
-                                      },
-                                      onLongPress: () =>
-                                          _toggleSelection(contact.userId),
-                                    );
-                                  },
-                                ),
-                              ),
           ),
+          Expanded(child: _buildBody(visible)),
         ],
       ),
     );
   }
-}
-
-class _ContactListTile extends StatelessWidget {
-  const _ContactListTile({
-    required this.contact,
-    required this.selected,
-    required this.selectionMode,
-    required this.onTap,
-    required this.onLongPress,
-  });
-
-  final ZenoraContact contact;
-  final bool selected;
-  final bool selectionMode;
-  final VoidCallback onTap;
-  final VoidCallback onLongPress;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return ListTile(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      minVerticalPadding: 8,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
-      leading: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          CircleAvatar(
-            radius: 25,
-            backgroundColor: colors.primaryContainer,
-            child: ClipOval(
-              child: contact.avatarUrl.isEmpty
-                  ? _InitialAvatar(name: contact.title)
-                  : Image.network(
-                      contact.avatarUrl,
-                      width: 50,
-                      height: 50,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) =>
-                          _InitialAvatar(name: contact.title),
-                    ),
-            ),
-          ),
-          if (contact.isOnline && !selectionMode)
-            Positioned(
-              right: 0,
-              bottom: 0,
-              child: Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: Colors.green,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Theme.of(context).scaffoldBackgroundColor,
-                    width: 2,
-                  ),
-                ),
-              ),
-            ),
-          if (selectionMode)
-            Positioned(
-              right: -3,
-              bottom: -3,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 140),
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  color: selected ? colors.primary : colors.surface,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: selected ? colors.primary : colors.outline,
-                    width: 1.5,
-                  ),
-                ),
-                child: selected
-                    ? Icon(Icons.check, size: 15, color: colors.onPrimary)
-                    : null,
-              ),
-            ),
-        ],
-      ),
-      title: Row(
-        children: [
-          Flexible(
-            child: Text(
-              contact.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-          ),
-          if (contact.isVerified) ...[
-            const SizedBox(width: 4),
-            Icon(Icons.verified, size: 16, color: colors.primary),
-          ],
-          if (contact.isBot) ...[
-            const SizedBox(width: 6),
-            const _SmallTag(label: 'BOT'),
-          ],
-        ],
-      ),
-      subtitle: Text(
-        contact.isOnline
-            ? 'online'
-            : (contact.handle.isNotEmpty ? contact.handle : 'offline'),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        textDirection: TextDirection.ltr,
-        style: TextStyle(
-          color: contact.isOnline ? Colors.green : colors.onSurfaceVariant,
-          fontSize: 13,
-        ),
-      ),
-      trailing: selectionMode
-          ? null
-          : Icon(Icons.chevron_right, color: colors.onSurfaceVariant, size: 20),
-    );
-  }
-}
-
-class _InitialAvatar extends StatelessWidget {
-  const _InitialAvatar({required this.name});
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final initial = name.trim().isEmpty ? '?' : name.trim().characters.first;
-    return Center(
-      child: Text(
-        initial.toUpperCase(),
-        style: TextStyle(
-          color: colors.onPrimaryContainer,
-          fontSize: 19,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
-
-class _SmallTag extends StatelessWidget {
-  const _SmallTag({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(5),
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700),
-        ),
-      );
 }
 
 class _ContactsEmptyView extends StatelessWidget {
@@ -574,28 +430,39 @@ class _ContactsEmptyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.contacts_outlined, size: 58, color: colors.primary),
-            const SizedBox(height: 18),
+            const Icon(
+              Icons.contacts_outlined,
+              size: 58,
+              color: Palette.accentText,
+            ),
+            const SizedBox(height: 14),
             const Text(
               'No contacts yet',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                color: Palette.primaryText,
+                fontSize: 19,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             const SizedBox(height: 8),
-            Text(
+            const Text(
               'Add people to your Zenora contacts to find them here and start a chat.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: colors.onSurfaceVariant),
+              style: TextStyle(color: Palette.accentText, height: 1.4),
             ),
             const SizedBox(height: 22),
             FilledButton.icon(
               onPressed: onAddContact,
+              style: FilledButton.styleFrom(
+                backgroundColor: Palette.primary,
+                foregroundColor: Palette.primaryText,
+              ),
               icon: const Icon(Icons.person_add_alt_1),
               label: const Text('Add contact'),
             ),
@@ -622,17 +489,30 @@ class _ContactsErrorView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off_outlined, size: 48),
+              const Icon(Icons.cloud_off_outlined,
+                  size: 48, color: Palette.accentText),
               const SizedBox(height: 12),
               const Text(
                 'Contacts could not be loaded',
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
+                style: TextStyle(
+                  color: Palette.primaryText,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 17,
+                ),
               ),
               const SizedBox(height: 8),
-              Text(message, textAlign: TextAlign.center),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Palette.accentText),
+              ),
               const SizedBox(height: 18),
               FilledButton.icon(
                 onPressed: onRetry,
+                style: FilledButton.styleFrom(
+                  backgroundColor: Palette.primary,
+                  foregroundColor: Palette.primaryText,
+                ),
                 icon: const Icon(Icons.refresh),
                 label: const Text('Try again'),
               ),
@@ -640,332 +520,4 @@ class _ContactsErrorView extends StatelessWidget {
           ),
         ),
       );
-}
-
-class _AddContactSheet extends StatefulWidget {
-  const _AddContactSheet({required this.existingUserIds});
-
-  final Set<int> existingUserIds;
-
-  @override
-  State<_AddContactSheet> createState() => _AddContactSheetState();
-}
-
-class _AddContactSheetState extends State<_AddContactSheet> {
-  final ZenoraContactsRepository _repository = ZenoraContactsRepository.instance;
-  final TextEditingController _searchController = TextEditingController();
-  Timer? _debounce;
-  List<ZenoraContact> _results = <ZenoraContact>[];
-  bool _searching = false;
-  bool _saving = false;
-  String _query = '';
-  String? _error;
-  int _requestGeneration = 0;
-
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  void _scheduleSearch(String value) {
-    _debounce?.cancel();
-    _requestGeneration++;
-    _query = value.trim();
-    _error = null;
-    if (_query.replaceFirst(RegExp(r'^@'), '').length < 2) {
-      setState(() {
-        _results = <ZenoraContact>[];
-        _searching = false;
-      });
-      return;
-    }
-    setState(() => _searching = true);
-    _debounce = Timer(const Duration(milliseconds: 300), _performSearch);
-  }
-
-  Future<void> _performSearch() async {
-    final query = _query;
-    final generation = ++_requestGeneration;
-    try {
-      final results = await _repository.searchPeople(query);
-      if (!mounted || generation != _requestGeneration) return;
-      setState(() {
-        _results = results
-            .where((contact) => !widget.existingUserIds.contains(contact.userId))
-            .toList(growable: false);
-        _searching = false;
-        _error = null;
-      });
-    } catch (error) {
-      if (!mounted || generation != _requestGeneration) return;
-      setState(() {
-        _results = <ZenoraContact>[];
-        _searching = false;
-        _error = error.toString().replaceAll('_', ' ');
-      });
-    }
-  }
-
-  Future<String?> _askContactName(ZenoraContact contact) async {
-    final controller = TextEditingController(text: contact.title);
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Contact name'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 64,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            labelText: 'Name shown in your contacts',
-            hintText: 'Enter a name',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('CANCEL'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
-            child: const Text('ADD'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    return result;
-  }
-
-  Future<void> _addUser(ZenoraContact contact) async {
-    if (_saving) return;
-    final name = await _askContactName(contact);
-    if (name == null || !mounted) return;
-    setState(() => _saving = true);
-    try {
-      await _repository.addContact(contact.userId, name);
-      if (!mounted) return;
-      Navigator.of(context).pop(true);
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not add contact: ${error.toString().replaceAll('_', ' ')}'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
-  Future<void> _importPreviousContacts() async {
-    if (_saving) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Import previous contacts?'),
-        content: const Text(
-          'People you have previously chatted with will be added to your contacts. This import can only be done once.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('CANCEL'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('IMPORT'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    setState(() => _saving = true);
-    try {
-      final result = await _repository.importPreviousContacts();
-      if (!mounted) return;
-      final message = result.alreadyImported
-          ? 'Previous contacts were already imported.'
-          : '${result.importedCount} previous contacts imported.';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-      );
-      Navigator.of(context).pop(true);
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Import failed: ${error.toString().replaceAll('_', ' ')}'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: EdgeInsets.only(bottom: bottomInset),
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.82,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 12, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
-                        Text(
-                          'Add Contact',
-                          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
-                        ),
-                        SizedBox(height: 3),
-                        Text('Search for a Zenora user'),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Close',
-                    onPressed: _saving ? null : () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: TextField(
-                controller: _searchController,
-                autofocus: true,
-                onChanged: _scheduleSearch,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Name, username or public ID',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: IconButton(
-                    tooltip: 'Clear',
-                    onPressed: () {
-                      _searchController.clear();
-                      _scheduleSearch('');
-                    },
-                    icon: const Icon(Icons.close),
-                  ),
-                  filled: true,
-                  fillColor: colors.surfaceContainerHighest.withOpacity(0.55),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-              child: ListTile(
-                onTap: _saving ? null : _importPreviousContacts,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                tileColor: colors.surfaceContainerHighest.withOpacity(0.42),
-                leading: const Icon(Icons.history),
-                title: const Text('Import previous contacts'),
-                subtitle: const Text('People you have chatted with before'),
-                trailing: const Icon(Icons.chevron_right),
-              ),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: _searching
-                  ? const Center(child: CircularProgressIndicator())
-                  : _error != null
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(_error!, textAlign: TextAlign.center),
-                          ),
-                        )
-                      : _query.trim().replaceFirst(RegExp(r'^@'), '').length < 2
-                          ? Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(28),
-                                child: Text(
-                                  'Enter at least 2 characters to search for people.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(color: colors.onSurfaceVariant),
-                                ),
-                              ),
-                            )
-                          : _results.isEmpty
-                              ? Center(
-                                  child: Text(
-                                    'No new users found.',
-                                    style: TextStyle(color: colors.onSurfaceVariant),
-                                  ),
-                                )
-                              : ListView.separated(
-                                  itemCount: _results.length,
-                                  separatorBuilder: (_, __) => const Divider(
-                                    height: 1,
-                                    indent: 72,
-                                  ),
-                                  itemBuilder: (context, index) {
-                                    final contact = _results[index];
-                                    return ListTile(
-                                      enabled: !_saving,
-                                      onTap: () => _addUser(contact),
-                                      leading: CircleAvatar(
-                                        backgroundColor: colors.primaryContainer,
-                                        child: ClipOval(
-                                          child: contact.avatarUrl.isEmpty
-                                              ? _InitialAvatar(name: contact.title)
-                                              : Image.network(
-                                                  contact.avatarUrl,
-                                                  width: 44,
-                                                  height: 44,
-                                                  fit: BoxFit.cover,
-                                                  errorBuilder: (_, __, ___) =>
-                                                      _InitialAvatar(name: contact.title),
-                                                ),
-                                        ),
-                                      ),
-                                      title: Row(
-                                        children: [
-                                          Flexible(
-                                            child: Text(
-                                              contact.title,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                          if (contact.isVerified) ...[
-                                            const SizedBox(width: 4),
-                                            Icon(Icons.verified, size: 16, color: colors.primary),
-                                          ],
-                                        ],
-                                      ),
-                                      subtitle: Text(
-                                        contact.handle.isEmpty ? 'Zenora user' : contact.handle,
-                                        textDirection: TextDirection.ltr,
-                                      ),
-                                      trailing: const Icon(Icons.person_add_alt_1),
-                                    );
-                                  },
-                                ),
-            ),
-            if (_saving)
-              const LinearProgressIndicator(minHeight: 2),
-          ],
-        ),
-      ),
-    );
-  }
 }
