@@ -38,6 +38,7 @@ class ZenoraMusicTrack {
     this.sizeBytes = 0,
     this.durationSeconds = 0,
     this.filePath,
+    this.artworkPath,
   });
 
   final String id;
@@ -53,6 +54,7 @@ class ZenoraMusicTrack {
   final int sizeBytes;
   final int durationSeconds;
   final String? filePath;
+  final String? artworkPath;
 
   String get cacheKey =>
       'music-${_safeKeyPart(roomId)}-${_safeKeyPart(messageId)}';
@@ -63,7 +65,7 @@ class ZenoraMusicTrack {
     return cleaned.isEmpty ? 'unknown' : cleaned;
   }
 
-  ZenoraMusicTrack copyWith({String? filePath}) {
+  ZenoraMusicTrack copyWith({String? filePath, String? artworkPath}) {
     return ZenoraMusicTrack(
       id: id,
       roomId: roomId,
@@ -78,6 +80,7 @@ class ZenoraMusicTrack {
       sizeBytes: sizeBytes,
       durationSeconds: durationSeconds,
       filePath: filePath ?? this.filePath,
+      artworkPath: artworkPath ?? this.artworkPath,
     );
   }
 
@@ -107,6 +110,7 @@ class ZenoraMusicTrack {
       fileName: fileName.isNotEmpty ? fileName : 'music.audio',
       downloadUrl: downloadUrl,
       artworkUrl: client.resolvePublicUrl(content.artworkUrl),
+      artworkPath: content.artworkPath,
       mime: (content.mime ?? 'audio/mpeg').trim().isEmpty
           ? 'audio/mpeg'
           : content.mime!.trim(),
