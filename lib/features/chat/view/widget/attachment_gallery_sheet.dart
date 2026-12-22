@@ -14,6 +14,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/selection_check_indicator.dart';
 
 enum _AttachmentGallerySendAction { asFile, withoutGrouping }
 enum _AttachmentTab { gallery, music, files }
@@ -43,6 +44,7 @@ class AttachmentLocalFile {
     this.isMusic = false,
     this.title = '',
     this.artist = '',
+    this.album = '',
   });
 
   final String path;
@@ -53,6 +55,7 @@ class AttachmentLocalFile {
   final bool isMusic;
   final String title;
   final String artist;
+  final String album;
 }
 
 class AttachmentGalleryResult {
@@ -900,6 +903,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
       isMusic: true,
       title: (metadata['title'] ?? '').toString(),
       artist: (metadata['artist'] ?? '').toString(),
+      album: (metadata['album'] ?? '').toString(),
     );
   }
 
@@ -1405,26 +1409,26 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
 
   Widget _buildMusicHeader() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
       child: Container(
-        height: 58,
+        height: 50,
         decoration: BoxDecoration(
           color: Palette.background,
           borderRadius: BorderRadius.circular(32),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 18),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         child: Row(
           children: [
             const Icon(Icons.search_rounded,
-                color: Palette.accentText, size: 23),
-            const SizedBox(width: 14),
+                color: Palette.accentText, size: 20),
+            const SizedBox(width: 10),
             Expanded(
               child: TextField(
                 controller: _musicSearchController,
                 onChanged: (value) => setState(() => _musicQuery = value),
                 style: const TextStyle(
                   color: Palette.primaryText,
-                  fontSize: 16,
+                  fontSize: 14,
                   fontWeight: FontWeight.w500,
                 ),
                 cursorColor: Palette.accent,
@@ -1432,7 +1436,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                   hintText: 'Search music',
                   hintStyle: TextStyle(
                     color: Palette.accentText,
-                    fontSize: 16,
+                    fontSize: 14,
                     fontWeight: FontWeight.w400,
                   ),
                   border: InputBorder.none,
@@ -1521,7 +1525,6 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
         final mime = (metadata['mime'] ?? asset.mimeType ?? 'audio/mpeg').toString();
         final artwork = metadata['artwork'];
         final isSelected = _selectedMusicAssets.any((item) => item.id == asset.id);
-        final selectionIndex = _selectedMusicAssets.indexWhere((item) => item.id == asset.id);
         final track = ZenoraMusicTrack(
           id: 'local-${asset.id}',
           roomId: _previewRoomId,
@@ -1551,38 +1554,32 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                     color: isSelected
                         ? Palette.accent.withValues(alpha: 0.08)
                         : Colors.transparent,
-                    padding: const EdgeInsets.fromLTRB(18, 9, 18, 9),
+                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
                     child: Row(
                       children: [
                         SizedBox(
-                          width: 58,
-                          height: 58,
+                          width: 48,
+                          height: 48,
                           child: Stack(
                             alignment: Alignment.center,
                             children: [
                               ClipOval(
-                                child: artwork is Uint8List
+                                child: artwork is Uint8List && artwork.isNotEmpty
                                     ? Image.memory(
                                         artwork,
-                                        width: 58,
-                                        height: 58,
+                                        width: 48,
+                                        height: 48,
                                         fit: BoxFit.cover,
                                         gaplessPlayback: true,
                                       )
                                     : Container(
-                                        width: 58,
-                                        height: 58,
-                                        color: Palette.quaternary,
-                                        alignment: Alignment.center,
-                                        child: const Icon(
-                                          Icons.music_note_rounded,
-                                          color: Palette.accentText,
-                                          size: 29,
-                                        ),
+                                        width: 48,
+                                        height: 48,
+                                        color: Palette.accent,
                                       ),
                               ),
                               Material(
-                                color: Palette.accent,
+                                color: Colors.transparent,
                                 shape: const CircleBorder(),
                                 child: InkWell(
                                   customBorder: const CircleBorder(),
@@ -1615,14 +1612,14 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                                     }
                                   },
                                   child: SizedBox(
-                                    width: 34,
-                                    height: 34,
+                                    width: 48,
+                                    height: 48,
                                     child: Icon(
                                       isPlaying
                                           ? Icons.pause_rounded
                                           : Icons.play_arrow_rounded,
-                                      color: Palette.background,
-                                      size: 23,
+                                      color: Colors.white,
+                                      size: 25,
                                     ),
                                   ),
                                 ),
@@ -1630,7 +1627,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                             ],
                           ),
                         ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1642,8 +1639,8 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: Palette.primaryText,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                               const SizedBox(height: 3),
@@ -1653,7 +1650,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: Palette.accentText,
-                                  fontSize: 13,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w400,
                                 ),
                               ),
@@ -1661,25 +1658,9 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                           ),
                         ),
                         if (isSelected)
-                          Container(
-                            width: 25,
-                            height: 25,
-                            alignment: Alignment.center,
-                            decoration: const BoxDecoration(
-                              color: Palette.accent,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Text(
-                              '${selectionIndex + 1}',
-                              style: const TextStyle(
-                                color: Palette.background,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          )
+                          const SelectionCheckIndicator(size: 22, checkSize: 14)
                         else
-                          const SizedBox(width: 25, height: 25),
+                          const SizedBox(width: 22, height: 22),
                       ],
                     ),
                   ),
@@ -1801,28 +1782,28 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         child: Row(
           children: [
             Container(
-              width: 54,
-              height: 54,
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(color: color, shape: BoxShape.circle),
               alignment: Alignment.center,
-              child: Icon(icon, color: Colors.white, size: 27),
+              child: Icon(icon, color: Colors.white, size: 22),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 13),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title, style: const TextStyle(
-                    color: Palette.primaryText, fontSize: 17,
-                    fontWeight: FontWeight.w700,
+                    color: Palette.primaryText, fontSize: 15,
+                    fontWeight: FontWeight.w600,
                   )),
                   const SizedBox(height: 4),
                   Text(subtitle, style: const TextStyle(
-                    color: Palette.accentText, fontSize: 13,
+                    color: Palette.accentText, fontSize: 12,
                   )),
                 ],
               ),
@@ -1852,19 +1833,19 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
     return InkWell(
       onTap: () => _toggleLocalFileSelection(file),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         child: Row(
           children: [
             Container(
-              width: 54,
-              height: 54,
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(
                 color: color,
                 borderRadius: BorderRadius.circular(9),
               ),
-              child: Icon(_fileIcon(file), color: Colors.white, size: 28),
+              child: Icon(_fileIcon(file), color: Colors.white, size: 22),
             ),
-            const SizedBox(width: 15),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1875,8 +1856,8 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Palette.primaryText,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -1884,7 +1865,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                     _formatFileSize(file.sizeBytes),
                     style: const TextStyle(
                       color: Palette.accentText,
-                      fontSize: 13,
+                      fontSize: 12,
                     ),
                   ),
                 ],
