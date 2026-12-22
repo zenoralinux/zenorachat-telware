@@ -21,6 +21,7 @@ class ZenoraMusicMessageWidget extends StatefulWidget {
     this.artist = '',
     this.album = '',
     this.artworkUrl = '',
+    this.artworkPath,
     this.mime = 'audio/mpeg',
     this.sizeBytes = 0,
     this.duration = 0,
@@ -42,6 +43,7 @@ class ZenoraMusicMessageWidget extends StatefulWidget {
   final String fileName;
   final String downloadUrl;
   final String artworkUrl;
+  final String? artworkPath;
   final String mime;
   final int sizeBytes;
   final int duration;
@@ -86,6 +88,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
             : widget.fileName,
         downloadUrl: widget.downloadUrl,
         artworkUrl: widget.artworkUrl,
+        artworkPath: widget.artworkPath,
         mime: widget.mime,
         sizeBytes: widget.sizeBytes,
         durationSeconds: widget.duration,
@@ -303,6 +306,30 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
     return '$minutes:${remainder.toString().padLeft(2, '0')}';
   }
 
+  Widget _buildArtworkLayer() {
+    final localPath = (widget.artworkPath ?? '').trim();
+    if (localPath.isNotEmpty && File(localPath).existsSync()) {
+      return Positioned.fill(
+        child: Image.file(
+          File(localPath),
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const SizedBox.expand(),
+        ),
+      );
+    }
+    final artworkUrl = widget.artworkUrl.trim();
+    if (artworkUrl.isNotEmpty) {
+      return Positioned.fill(
+        child: Image.network(
+          artworkUrl,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const SizedBox.expand(),
+        ),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+
   @override
   void dispose() {
     _restoreGeneration++;
@@ -378,6 +405,15 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
+                            if (!isTransferring) _buildArtworkLayer(),
+                            if (!isTransferring &&
+                                ((widget.artworkPath ?? '').trim().isNotEmpty ||
+                                    widget.artworkUrl.trim().isNotEmpty))
+                              Positioned.fill(
+                                child: ColoredBox(
+                                  color: Colors.black.withOpacity(0.28),
+                                ),
+                              ),
                             if (isTransferring)
                               SizedBox(
                                 width: 36,
@@ -599,14 +635,22 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
                           child: SizedBox(
                             width: 36,
                             height: 36,
-                            child: activeTrack.artworkUrl.isNotEmpty
-                                ? Image.network(
-                                    activeTrack.artworkUrl,
+                            child: (activeTrack.artworkPath ?? '').trim().isNotEmpty &&
+                                    File(activeTrack.artworkPath!).existsSync()
+                                ? Image.file(
+                                    File(activeTrack.artworkPath!),
                                     fit: BoxFit.cover,
                                     errorBuilder: (_, __, ___) =>
                                         _miniArtworkFallback(),
                                   )
-                                : _miniArtworkFallback(),
+                                : (activeTrack.artworkUrl.isNotEmpty
+                                    ? Image.network(
+                                        activeTrack.artworkUrl,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) =>
+                                            _miniArtworkFallback(),
+                                      )
+                                    : _miniArtworkFallback()),
                           ),
                         ),
                         const SizedBox(width: 9),
@@ -1212,13 +1256,20 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                 child: SizedBox(
                   width: 50,
                   height: 50,
-                  child: track.artworkUrl.isNotEmpty
-                      ? Image.network(
-                          track.artworkUrl,
+                  child: (track.artworkPath ?? '').trim().isNotEmpty &&
+                          File(track.artworkPath!).existsSync()
+                      ? Image.file(
+                          File(track.artworkPath!),
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => _dockArtworkFallback(),
                         )
-                      : _dockArtworkFallback(),
+                      : (track.artworkUrl.isNotEmpty
+                          ? Image.network(
+                              track.artworkUrl,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => _dockArtworkFallback(),
+                            )
+                          : _dockArtworkFallback()),
                 ),
               ),
               const SizedBox(width: 11),
