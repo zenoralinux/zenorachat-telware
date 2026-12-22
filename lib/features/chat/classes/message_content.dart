@@ -91,6 +91,10 @@ class AudioContent extends MessageContent {
   @HiveField(13)
   final String? storedName;
 
+  // Local artwork is ephemeral while an optimistic upload is in flight.
+  // The receiver uses artworkUrl returned by the server.
+  final String? artworkPath;
+
   // Transfer state is ephemeral and deliberately excluded from the Hive schema.
   final double uploadProgress;
   final bool isUploading;
@@ -112,6 +116,7 @@ class AudioContent extends MessageContent {
     this.sizeBytes,
     this.uploadId,
     this.storedName,
+    this.artworkPath,
     this.uploadProgress = 0,
     this.isUploading = false,
     this.uploadFailed = false,
@@ -130,6 +135,7 @@ class AudioContent extends MessageContent {
         'artist': artist,
         'album': album,
         'artworkUrl': artworkUrl,
+        'artworkPath': artworkPath,
         'mime': mime,
         'sizeBytes': sizeBytes,
         'uploadId': uploadId,
@@ -156,6 +162,7 @@ class AudioContent extends MessageContent {
     int? sizeBytes,
     int? uploadId,
     String? storedName,
+    String? artworkPath,
     double? uploadProgress,
     bool? isUploading,
     bool? uploadFailed,
@@ -177,6 +184,7 @@ class AudioContent extends MessageContent {
       sizeBytes: sizeBytes ?? this.sizeBytes,
       uploadId: uploadId ?? this.uploadId,
       storedName: storedName ?? this.storedName,
+      artworkPath: artworkPath ?? this.artworkPath,
       uploadProgress: uploadProgress ?? this.uploadProgress,
       isUploading: isUploading ?? this.isUploading,
       uploadFailed: uploadFailed ?? this.uploadFailed,
