@@ -1,4 +1,5 @@
 import 'package:telware_cross_platform/core/models/user_model.dart';
+import 'package:telware_cross_platform/core/utils/presence_status_label.dart';
 
 class ZenoraContact {
   const ZenoraContact({
@@ -10,6 +11,8 @@ class ZenoraContact {
     required this.avatarUrl,
     required this.isOnline,
     required this.isVerified,
+    this.lastSeenAt,
+    this.presenceVisible = true,
     this.isBot = false,
     this.blockedByMe = false,
     this.blockedMe = false,
@@ -23,6 +26,8 @@ class ZenoraContact {
   final String avatarUrl;
   final bool isOnline;
   final bool isVerified;
+  final DateTime? lastSeenAt;
+  final bool presenceVisible;
   final bool isBot;
   final bool blockedByMe;
   final bool blockedMe;
@@ -42,15 +47,27 @@ class ZenoraContact {
     return privateHandle.isNotEmpty ? '@$privateHandle' : '';
   }
 
+  /// Uses only the timestamp when the API confirms that presence is visible.
+  /// A privacy-restricted status is intentionally reduced to a broad label.
+  String get presenceLabel {
+    if (isOnline) return 'online';
+    if (!presenceVisible) return 'last seen recently';
+    return presenceStatusLabel(
+      isOnline: false,
+      lastSeenAt: lastSeenAt,
+    );
+  }
+
   factory ZenoraContact.fromMap(
     Map<String, dynamic> map, {
     String Function(dynamic value)? resolveAvatar,
   }) {
     final rawId = map['user_id'] ?? map['id'];
     final userId = int.tryParse((rawId ?? '').toString()) ?? 0;
-    final rawAvatar = (map['avatar_url'] ?? map['avatar_path'] ?? map['photo'] ?? '')
-        .toString()
-        .trim();
+    final rawAvatar =
+        (map['avatar_url'] ?? map['avatar_path'] ?? map['photo'] ?? '')
+            .toString()
+            .trim();
     final avatar = rawAvatar.isEmpty
         ? ''
         : (resolveAvatar?.call(rawAvatar) ?? rawAvatar);
@@ -63,6 +80,15 @@ class ZenoraContact {
       avatarUrl: avatar,
       isOnline: _asBool(map['is_online']),
       isVerified: _asBool(map['is_verified']),
+      lastSeenAt: parseLastSeenAt(
+        map['last_seen_unix'],
+        value: map['last_seen_at'],
+      ),
+      // Older API deployments did not return this field. Preserve their
+      // previous offline behavior until the privacy-aware response is deployed.
+      presenceVisible: map['presence_visible'] == null
+          ? true
+          : _asBool(map['presence_visible']),
       isBot: _asBool(map['is_bot']),
       blockedByMe: _asBool(map['blocked_by_me']),
       blockedMe: _asBool(map['blocked_me']),
@@ -71,7 +97,7 @@ class ZenoraContact {
 
   UserModel toUserModel() {
     final resolvedName = title;
-    final names = resolvedName.split(RegExp(r'\s+'));
+    final names = resolvedName.split(RegExp(r'\\s+'));
     return UserModel(
       id: userId.toString(),
       username: username.isNotEmpty ? username : resolvedName,
@@ -81,6 +107,7 @@ class ZenoraContact {
       email: '',
       photo: avatarUrl.isEmpty ? null : avatarUrl,
       status: isOnline ? 'online' : 'offline',
+      lastSeenAt: lastSeenAt,
       bio: '',
       maxFileSize: 0,
       automaticDownloadEnable: false,
