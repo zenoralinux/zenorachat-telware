@@ -19,7 +19,7 @@ void main() {
 
     test('uses only the final path segment', () {
       expect(
-        normalizeZenoraUploadFileName(r'C:\\Pictures\\photo.jpg', 'fallback.jpg'),
+        normalizeZenoraUploadFileName(r'C:\Pictures\photo.jpg', 'fallback.jpg'),
         'photo.jpg',
       );
       expect(
