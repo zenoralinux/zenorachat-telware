@@ -26,6 +26,12 @@ class ZenoraMusicMessageWidget extends StatefulWidget {
     this.duration = 0,
     this.filePath,
     this.isSentByMe = false,
+    this.isUploading = false,
+    this.uploadProgress = 0,
+    this.uploadFailed = false,
+    this.uploadError,
+    this.onCancelUpload,
+    this.onRetryUpload,
   });
 
   final String roomId;
@@ -41,6 +47,12 @@ class ZenoraMusicMessageWidget extends StatefulWidget {
   final int duration;
   final String? filePath;
   final bool isSentByMe;
+  final bool isUploading;
+  final double uploadProgress;
+  final bool uploadFailed;
+  final String? uploadError;
+  final VoidCallback? onCancelUpload;
+  final VoidCallback? onRetryUpload;
   final void Function(String?) onDownloadTap;
 
   @override
@@ -172,6 +184,14 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
   }
 
   Future<void> _handleMainAction() async {
+    if (widget.isUploading) {
+      widget.onCancelUpload?.call();
+      return;
+    }
+    if (widget.uploadFailed) {
+      widget.onRetryUpload?.call();
+      return;
+    }
     if (_isDownloading) {
       ZenoraMediaTransferManager.instance.cancel(_cacheKey);
       return;
@@ -308,6 +328,10 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
             ) /
             1000;
     final hasLocalFile = (_localFilePath ?? '').trim().isNotEmpty;
+    final isTransferring = widget.isUploading || _isDownloading;
+    final transferProgress = widget.isUploading
+        ? widget.uploadProgress.clamp(0.0, 1.0).toDouble()
+        : _downloadProgress;
 
     return Directionality(
       textDirection: TextDirection.ltr,
@@ -332,11 +356,15 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
             Row(
               children: [
                 Tooltip(
-                  message: _isDownloading
-                      ? 'لغو دانلود'
-                      : (hasLocalFile
-                          ? (_isPlaying ? 'توقف' : 'پخش')
-                          : 'دانلود موسیقی'),
+                  message: widget.isUploading
+                      ? 'Cancel upload'
+                      : (_isDownloading
+                          ? 'Cancel download'
+                          : (widget.uploadFailed
+                              ? 'Retry upload'
+                              : (hasLocalFile
+                                  ? (_isPlaying ? 'Pause' : 'Play')
+                                  : 'Download music'))),
                   child: Material(
                     color: Palette.accent,
                     shape: const CircleBorder(),
@@ -350,14 +378,15 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
-                            if (_isDownloading)
+                            if (isTransferring)
                               SizedBox(
                                 width: 36,
                                 height: 36,
                                 child: CircularProgressIndicator(
-                                  value: _totalBytes > 0
-                                      ? _downloadProgress
-                                      : null,
+                                  value: (widget.isUploading && transferProgress <= 0) ||
+                                          (_isDownloading && _totalBytes <= 0)
+                                      ? null
+                                      : transferProgress,
                                   strokeWidth: 2,
                                   backgroundColor:
                                       Colors.white.withOpacity(0.20),
@@ -368,15 +397,17 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
                                 ),
                               ),
                             Icon(
-                              _isDownloading
+                              isTransferring
                                   ? Icons.close_rounded
-                                  : (hasLocalFile
-                                      ? (_isPlaying
-                                          ? Icons.pause_rounded
-                                          : Icons.play_arrow_rounded)
-                                      : (_errorMessage != null
-                                          ? Icons.refresh_rounded
-                                          : Icons.download_rounded)),
+                                  : (widget.uploadFailed
+                                      ? Icons.refresh_rounded
+                                      : (hasLocalFile
+                                          ? (_isPlaying
+                                              ? Icons.pause_rounded
+                                              : Icons.play_arrow_rounded)
+                                          : (_errorMessage != null
+                                              ? Icons.refresh_rounded
+                                              : Icons.download_rounded))),
                               color: Colors.white,
                               size: 21,
                             ),
@@ -425,7 +456,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
                 ),
               ],
             ),
-            if (_isDownloading) ...[
+            if (_isDownloading && !widget.isUploading) ...[
               const SizedBox(height: 7),
               ClipRRect(
                 borderRadius: BorderRadius.circular(99),
@@ -482,11 +513,13 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
                 ],
               ),
             ],
-            if (_errorMessage != null)
+            if (widget.uploadFailed || _errorMessage != null)
               Padding(
                 padding: const EdgeInsets.only(top: 5),
                 child: Text(
-                  _errorMessage!,
+                  widget.uploadFailed
+                      ? (widget.uploadError ?? 'Music upload failed. Tap to retry.')
+                      : _errorMessage!,
                   textAlign: TextAlign.left,
                   style: const TextStyle(
                     color: Colors.redAccent,
