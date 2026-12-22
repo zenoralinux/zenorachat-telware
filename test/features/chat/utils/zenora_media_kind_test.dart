@@ -98,6 +98,55 @@ void main() {
       }), 'document');
     });
 
+    test('upload row document kind wins over API image inference', () {
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'photo',
+        'upload_media_kind': 'document',
+        'mime': 'image/jpeg',
+        'original_name': 'photo.jpg',
+        'upload_id': 19,
+      }), 'document');
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'photo',
+        'upload_media_kind': 'document',
+        'mime': 'image/png',
+        'original_name': 'image.png',
+        'upload_id': 20,
+      }), 'document');
+    });
+
+    test('upload row document kind wins over inferred video and audio kinds', () {
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'video',
+        'upload_media_kind': 'document',
+        'mime': 'video/mp4',
+        'original_name': 'clip.mp4',
+        'upload_id': 21,
+      }), 'document');
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'music',
+        'upload_media_kind': 'document',
+        'mime': 'audio/mpeg',
+        'original_name': 'track.mp3',
+        'upload_id': 22,
+      }), 'document');
+    });
+
+    test('stored music and voice kinds remain semantic media', () {
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'music',
+        'upload_media_kind': 'music',
+        'mime': 'audio/mpeg',
+        'original_name': 'track.mp3',
+      }), 'music');
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'voice',
+        'upload_media_kind': 'voice',
+        'mime': 'audio/mp4',
+        'original_name': 'recording.m4a',
+      }), 'voice');
+    });
+
     test('ordinary PDF documents remain documents', () {
       expect(normalizeZenoraMediaKind(<String, dynamic>{
         'media_kind': 'document',
