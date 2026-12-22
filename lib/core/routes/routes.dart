@@ -24,6 +24,7 @@ import 'package:telware_cross_platform/features/chat/view/screens/chat_info_scre
 import 'package:telware_cross_platform/features/chat/view/screens/chat_screen.dart';
 import 'package:telware_cross_platform/features/chat/view/screens/create_chat_screen.dart';
 import 'package:telware_cross_platform/features/chat/view/screens/thread_screen.dart';
+import 'package:telware_cross_platform/features/contacts/view/screens/contacts_screen.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/channel_setting_screen.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/members_screen.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/add_members_screen.dart';
@@ -79,6 +80,7 @@ class Routes {
   static const String storyScreen = StoryScreen.route;
   static const String devicesScreen = DevicesScreen.route;
   static const String settings = SettingsScreen.route;
+  static const String contactsScreen = ContactsScreen.route;
   static const String changeNumber = ChangeNumberScreen.route;
   static const String changeNumberForm = ChangeNumberFormScreen.route;
   static const String changeUsername = ChangeUsernameScreen.route;
@@ -328,6 +330,13 @@ class Routes {
           GoRoute(
             path: Routes.settings,
             pageBuilder: (context, state) => _telegramPage(state, const SettingsScreen()),
+          ),
+          GoRoute(
+            path: Routes.contactsScreen,
+            pageBuilder: (context, state) => _telegramPage(
+              state,
+              const ContactsScreen(),
+            ),
           ),
           GoRoute(
             path: Routes.changeNumber,

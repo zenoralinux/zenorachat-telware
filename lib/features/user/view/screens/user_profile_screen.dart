@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -23,6 +24,7 @@ import 'package:telware_cross_platform/features/chat/view/screens/chat_screen.da
 import 'package:telware_cross_platform/features/chat/view/widget/call_overlay_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
+import 'package:telware_cross_platform/features/contacts/repository/zenora_contacts_repository.dart';
 import 'package:telware_cross_platform/features/user/repository/user_local_repository.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
 import 'package:telware_cross_platform/features/user/view/widget/profile_header_widget.dart';
@@ -72,6 +74,11 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
   bool _personalChannelLoadFailed = false;
   int _personalChannelRequestGeneration = 0;
   int _activeProfileTabIndex = 0;
+  bool _isContact = false;
+  bool _contactStatusLoading = false;
+  bool _contactStatusError = false;
+  bool _contactActionBusy = false;
+  String _contactCustomName = '';
 
   @override
   void initState() {
@@ -101,6 +108,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadProfileData();
+      if (!_isCurrentUser) unawaited(_refreshContactMembership());
     });
   }
 
@@ -306,6 +314,152 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
       context.go(Routes.home);
       context.push(ChatScreen.route, extra: chat);
     });
+  }
+
+
+
+  Future<void> _refreshContactMembership({bool forceRefresh = false}) async {
+    final userId = _profileUserId();
+    if (_isCurrentUser || userId <= 0) return;
+    if (mounted) {
+      setState(() {
+        _contactStatusLoading = true;
+        _contactStatusError = false;
+      });
+    }
+    try {
+      final contact = await ZenoraContactsRepository.instance.findContact(
+        userId,
+        forceRefresh: forceRefresh,
+      );
+      if (!mounted || userId != _profileUserId()) return;
+      setState(() {
+        _isContact = contact != null;
+        _contactCustomName = contact?.customName ?? '';
+        _contactStatusLoading = false;
+        _contactStatusError = false;
+      });
+    } catch (error) {
+      if (!mounted || userId != _profileUserId()) return;
+      setState(() {
+        _contactStatusLoading = false;
+        _contactStatusError = true;
+      });
+      debugPrint('[Zenora profile] contact status lookup failed: $error');
+    }
+  }
+
+  Future<void> _addOrEditContact() async {
+    final user = _user;
+    final userId = _profileUserId();
+    if (user == null || userId <= 0 || _contactActionBusy) return;
+
+    final initialName = _isContact && _contactCustomName.trim().isNotEmpty
+        ? _contactCustomName
+        : _displayName();
+    final controller = TextEditingController(text: initialName);
+    final customName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_isContact ? 'Edit contact name' : 'Add to contacts'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 64,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Name shown in your contacts',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('CANCEL'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              dialogContext,
+              controller.text.trim(),
+            ),
+            child: Text(_isContact ? 'SAVE' : 'ADD'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (customName == null || !mounted) return;
+
+    setState(() => _contactActionBusy = true);
+    try {
+      if (_isContact) {
+        await ZenoraContactsRepository.instance.updateContact(
+          userId,
+          customName,
+        );
+      } else {
+        await ZenoraContactsRepository.instance.addContact(
+          userId,
+          customName,
+        );
+      }
+      await _refreshContactMembership(forceRefresh: true);
+      if (mounted) {
+        showToastMessage(
+          _isContact ? 'Contact updated' : 'Contact added',
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        showToastMessage(
+          'Contact update failed: \${error.toString().replaceAll('_', ' ')}',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _contactActionBusy = false);
+    }
+  }
+
+  Future<void> _removeContact() async {
+    final userId = _profileUserId();
+    if (userId <= 0 || !_isContact || _contactActionBusy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Remove contact?'),
+        content: Text(
+          '\${_displayName()} will be removed from your contacts. The conversation and messages will remain.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('CANCEL'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
+            child: const Text('REMOVE'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _contactActionBusy = true);
+    try {
+      await ZenoraContactsRepository.instance.deleteContacts(<int>[userId]);
+      await _refreshContactMembership(forceRefresh: true);
+      if (mounted) showToastMessage('Contact removed');
+    } catch (error) {
+      if (mounted) {
+        showToastMessage(
+          'Contact removal failed: \${error.toString().replaceAll('_', ' ')}',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _contactActionBusy = false);
+    }
   }
 
   Future<void> _openProfilePhotoGallery() async {
@@ -789,13 +943,59 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                     color: Palette.secondary,
                     icon: const Icon(Icons.more_vert),
                     onSelected: (String result) {
-                      if (result == 'delete') _deleteCurrentPhoto();
+                      if (result == 'delete') {
+                        _deleteCurrentPhoto();
+                      } else if (result == 'addContact' || result == 'editContact') {
+                        _addOrEditContact();
+                      } else if (result == 'removeContact') {
+                        _removeContact();
+                      } else if (result == 'refreshContact') {
+                        _refreshContactMembership(forceRefresh: true);
+                      }
                     },
                     itemBuilder: (BuildContext context) => [
                       if (_isCurrentUser && _profilePhotos.isNotEmpty)
                         const PopupMenuItem<String>(
                           value: 'delete',
-                          child: Text('Delete'),
+                          child: Text('Delete profile photo'),
+                        ),
+                      if (!_isCurrentUser && _contactStatusLoading)
+                        const PopupMenuItem<String>(
+                          enabled: false,
+                          value: 'contactLoading',
+                          child: Text('Checking contacts…'),
+                        ),
+                      if (!_isCurrentUser && _contactStatusError)
+                        const PopupMenuItem<String>(
+                          value: 'refreshContact',
+                          child: Text('Retry contact status'),
+                        ),
+                      if (!_isCurrentUser && !_contactStatusLoading && !_contactStatusError && !_isContact)
+                        const PopupMenuItem<String>(
+                          value: 'addContact',
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.person_add_alt_1),
+                            title: Text('Add to Contacts'),
+                          ),
+                        ),
+                      if (!_isCurrentUser && !_contactStatusLoading && !_contactStatusError && _isContact)
+                        const PopupMenuItem<String>(
+                          value: 'editContact',
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.edit_outlined),
+                            title: Text('Edit Contact Name'),
+                          ),
+                        ),
+                      if (!_isCurrentUser && !_contactStatusLoading && !_contactStatusError && _isContact)
+                        const PopupMenuItem<String>(
+                          value: 'removeContact',
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.person_remove_outlined),
+                            title: Text('Remove from Contacts'),
+                          ),
                         ),
                     ],
                   )
