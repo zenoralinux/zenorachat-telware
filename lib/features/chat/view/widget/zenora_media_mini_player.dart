@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +11,7 @@ import 'package:telware_cross_platform/features/chat/services/zenora_media_playb
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_video_note_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_playback_service.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_music_message_widget.dart';
 
 typedef ZenoraMediaMessageOpener = Future<void> Function(
   String roomId,
@@ -35,7 +37,7 @@ class ZenoraMediaMiniPlayer extends StatelessWidget {
           case ZenoraActiveMediaKind.voice:
             return _VoiceMiniPlayer(onOpenMessage: onOpenMessage);
           case ZenoraActiveMediaKind.music:
-            return _MusicMiniPlayer(onOpenMessage: onOpenMessage);
+            return const _MusicMiniPlayer();
           case ZenoraActiveMediaKind.videoNote:
             return _VideoNoteMiniPlayer(onOpenMessage: onOpenMessage);
           case null:
@@ -113,9 +115,7 @@ class _VoiceMiniPlayer extends StatelessWidget {
 }
 
 class _MusicMiniPlayer extends StatelessWidget {
-  const _MusicMiniPlayer({this.onOpenMessage});
-
-  final ZenoraMediaMessageOpener? onOpenMessage;
+  const _MusicMiniPlayer();
 
   @override
   Widget build(BuildContext context) {
@@ -146,18 +146,14 @@ class _MusicMiniPlayer extends StatelessWidget {
                     final subtitle = track.artist.trim().isNotEmpty
                         ? track.artist
                         : _formatTime(position) + ' / ' + _formatTime(duration);
-                    return _MiniPlayerBar(
+                    return _MusicMiniPlayerBar(
                       title: track.title.trim().isEmpty ? 'Music' : track.title,
                       subtitle: subtitle,
+                      artworkUrl: track.artworkUrl,
+                      artworkPath: track.artworkPath,
                       progress: _progress(position, duration),
                       isPlaying: isPlaying,
-                      icon: Icons.music_note_rounded,
-                      onTap: () => _openMessage(
-                        context,
-                        track.roomId,
-                        track.messageId,
-                        onOpenMessage: onOpenMessage,
-                      ),
+                      onOpenPlayer: () => _openMusicPlayer(context, track.roomId),
                       onToggle: () => unawaited(service.togglePlayback()),
                       onClose: () => unawaited(service.stopPlayback()),
                     );
@@ -170,6 +166,174 @@ class _MusicMiniPlayer extends StatelessWidget {
       },
     );
   }
+}
+
+class _MusicMiniPlayerBar extends StatelessWidget {
+  const _MusicMiniPlayerBar({
+    required this.title,
+    required this.subtitle,
+    required this.artworkUrl,
+    required this.artworkPath,
+    required this.progress,
+    required this.isPlaying,
+    required this.onOpenPlayer,
+    required this.onToggle,
+    required this.onClose,
+  });
+
+  final String title;
+  final String subtitle;
+  final String artworkUrl;
+  final String? artworkPath;
+  final double progress;
+  final bool isPlaying;
+  final VoidCallback onOpenPlayer;
+  final VoidCallback onToggle;
+  final VoidCallback onClose;
+
+  Widget _artwork() {
+    final path = (artworkPath ?? '').trim();
+    if (path.isNotEmpty && File(path).existsSync()) {
+      return Image.file(
+        File(path),
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _artworkFallback(),
+      );
+    }
+    if (artworkUrl.trim().isNotEmpty) {
+      return Image.network(
+        artworkUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _artworkFallback(),
+      );
+    }
+    return _artworkFallback();
+  }
+
+  Widget _artworkFallback() => Container(
+        color: Palette.secondary,
+        alignment: Alignment.center,
+        child: const Icon(
+          Icons.music_note_rounded,
+          color: Palette.accent,
+          size: 22,
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Palette.trinary,
+      child: Container(
+        height: 56,
+        decoration: BoxDecoration(
+          color: Palette.trinary,
+          border: Border(
+            bottom: BorderSide(color: Palette.primaryText.withOpacity(0.06)),
+          ),
+        ),
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: onOpenPlayer,
+                      borderRadius: BorderRadius.circular(9),
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: SizedBox(width: 40, height: 40, child: _artwork()),
+                          ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Palette.primaryText,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Palette.accentText,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints.tightFor(width: 38, height: 42),
+                    tooltip: isPlaying ? 'Pause' : 'Play',
+                    onPressed: onToggle,
+                    icon: Icon(
+                      isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                      color: Palette.primaryText,
+                      size: 23,
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints.tightFor(width: 34, height: 42),
+                    tooltip: 'Close player',
+                    onPressed: onClose,
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: Palette.accentText,
+                      size: 18,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 2,
+                backgroundColor: Palette.primaryText.withOpacity(.07),
+                valueColor: const AlwaysStoppedAnimation<Color>(Palette.accent),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> _openMusicPlayer(BuildContext context, String roomId) async {
+  if (roomId.trim().isEmpty) return;
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: false,
+    backgroundColor: Colors.transparent,
+    barrierColor: Colors.black54,
+    builder: (_) => ZenoraMusicPlayerSheet(roomId: roomId),
+  );
 }
 
 class _VideoNoteMiniPlayer extends StatelessWidget {
