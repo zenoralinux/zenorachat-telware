@@ -26,6 +26,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_vi
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/contacts/repository/zenora_contacts_repository.dart';
+import 'package:telware_cross_platform/features/contacts/view/widget/zenora_contact_dialogs.dart';
 import 'package:telware_cross_platform/features/user/repository/user_local_repository.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
 import 'package:telware_cross_platform/features/user/view/widget/profile_header_widget.dart';
@@ -366,36 +367,12 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     final initialName = _isContact && _contactCustomName.trim().isNotEmpty
         ? _contactCustomName
         : _displayName();
-    final controller = TextEditingController(text: initialName);
-    final customName = await showDialog<String>(
+    final customName = await showZenoraContactNameDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(_isContact ? 'Edit contact name' : 'Add to contacts'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 64,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            labelText: 'Name shown in your contacts',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('CANCEL'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(
-              dialogContext,
-              controller.text.trim(),
-            ),
-            child: Text(_isContact ? 'SAVE' : 'ADD'),
-          ),
-        ],
-      ),
+      title: _isContact ? 'Edit contact name' : 'Add to contacts',
+      initialName: initialName,
+      confirmLabel: _isContact ? 'SAVE' : 'ADD',
     );
-    controller.dispose();
     if (customName == null || !mounted) return;
 
     setState(() => _contactActionBusy = true);
@@ -432,29 +409,14 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
   Future<void> _removeContact() async {
     final userId = _profileUserId();
     if (userId <= 0 || !_isContact || _contactActionBusy) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showZenoraContactConfirmationDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Remove contact?'),
-        content: Text(
+      title: 'Remove contact?',
+      message:
           '${_displayName()} will be removed from your contacts. The conversation and messages will remain.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('CANCEL'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(dialogContext).colorScheme.error,
-            ),
-            child: const Text('REMOVE'),
-          ),
-        ],
-      ),
+      confirmLabel: 'REMOVE',
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     setState(() => _contactActionBusy = true);
     try {
