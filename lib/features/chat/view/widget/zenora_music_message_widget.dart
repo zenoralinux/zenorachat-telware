@@ -1413,20 +1413,49 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                   Container(
                     width: 48,
                     height: 48,
+                    clipBehavior: Clip.antiAlias,
                     decoration: const BoxDecoration(
                       color: Palette.accent,
                       shape: BoxShape.circle,
                     ),
-                    child: IconButton(
-                      tooltip: playing ? 'توقف' : 'پخش',
-                      onPressed: () => unawaited(_service.togglePlayback()),
-                      icon: Icon(
-                        playing
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
-                        color: Colors.white,
-                        size: 28,
-                      ),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        if ((track.artworkPath ?? '').trim().isNotEmpty &&
+                            File(track.artworkPath!).existsSync())
+                          Positioned.fill(
+                            child: Image.file(
+                              File(track.artworkPath!),
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => _dockArtworkFallback(),
+                            ),
+                          )
+                        else if (track.artworkUrl.isNotEmpty)
+                          Positioned.fill(
+                            child: Image.network(
+                              track.artworkUrl,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => _dockArtworkFallback(),
+                            ),
+                          ),
+                        if (((track.artworkPath ?? '').trim().isNotEmpty &&
+                                File(track.artworkPath!).existsSync()) ||
+                            track.artworkUrl.isNotEmpty)
+                          const Positioned.fill(
+                            child: ColoredBox(color: Color(0x66000000)),
+                          ),
+                        IconButton(
+                          tooltip: playing ? 'توقف' : 'پخش',
+                          onPressed: () => unawaited(_service.togglePlayback()),
+                          icon: Icon(
+                            playing
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            color: Colors.white,
+                            size: 28,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   IconButton(
