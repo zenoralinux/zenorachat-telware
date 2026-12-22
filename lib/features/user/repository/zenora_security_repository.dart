@@ -227,6 +227,23 @@ class ZenoraSecurityRepository {
     return users;
   }
 
+  /// Checks only the caller's own block list without loading or downloading
+  /// every blocked user's profile photo.
+  Future<bool> isUserBlocked(int userId) async {
+    if (userId <= 0) {
+      throw const ZenoraApiException('TARGET_REQUIRED', 422);
+    }
+    final payload = await _getJson('blocked_users_list.php');
+    final values = payload['users'];
+    if (values is! List) {
+      throw const ZenoraApiException('BLOCKED_USERS_RESPONSE_INVALID', 502);
+    }
+    return values.any((value) {
+      final row = _map(value);
+      return int.tryParse(_string(row['id'])) == userId;
+    });
+  }
+
   /// Uses Zenora's saved contacts, not the phone's local address book.
   /// Every returned contact includes a real Zenora user identifier.
   Future<List<UserModel>> fetchContacts() async {
