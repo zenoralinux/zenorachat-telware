@@ -289,15 +289,44 @@ class _MusicMiniPlayerBar extends StatelessWidget {
                       ),
                     ),
                   ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    constraints: const BoxConstraints.tightFor(width: 38, height: 42),
-                    tooltip: isPlaying ? 'Pause' : 'Play',
-                    onPressed: onToggle,
-                    icon: Icon(
-                      isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                      color: Palette.primaryText,
-                      size: 23,
+                  Tooltip(
+                    message: isPlaying ? 'Pause' : 'Play',
+                    child: Material(
+                      color: Palette.secondary,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: onToggle,
+                        child: SizedBox(
+                          width: 36,
+                          height: 36,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              if ((artworkPath ?? '').trim().isNotEmpty &&
+                                  File(artworkPath!).existsSync() ||
+                                  artworkUrl.trim().isNotEmpty)
+                                Positioned.fill(
+                                  child: ClipOval(child: _artwork()),
+                                ),
+                              if ((artworkPath ?? '').trim().isNotEmpty &&
+                                      File(artworkPath!).existsSync() ||
+                                  artworkUrl.trim().isNotEmpty)
+                                const Positioned.fill(
+                                  child: ColoredBox(color: Color(0x66000000)),
+                                ),
+                              Icon(
+                                isPlaying
+                                    ? Icons.pause_rounded
+                                    : Icons.play_arrow_rounded,
+                                color: Colors.white,
+                                size: 22,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                   IconButton(
