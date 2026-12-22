@@ -19,7 +19,15 @@ String normalizeZenoraMediaKind(Map<String, dynamic> row) {
   if (explicit == 'album' || (attachments is List && attachments.length > 1)) {
     return 'album';
   }
+
+  // upload_media_kind is persisted when the file is attached. It records the
+  // sender's intent, while media_kind can be re-derived by the API from MIME
+  // (for example image/jpeg -> photo). A stored document choice must therefore
+  // win before MIME/filename-based inference.
+  if (uploadKind == 'document' || uploadKind == 'file') return 'document';
+
   if (explicit == 'voice' || explicit == 'music') return explicit;
+  if (uploadKind == 'voice' || uploadKind == 'music') return uploadKind;
 
   const semanticKinds = <String>{
     'photo', 'image', 'video', 'video_note', 'gif', 'sticker', 'text',
