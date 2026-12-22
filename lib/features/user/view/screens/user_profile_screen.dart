@@ -29,6 +29,7 @@ import 'package:telware_cross_platform/features/contacts/repository/zenora_conta
 import 'package:telware_cross_platform/features/contacts/view/widget/zenora_contact_dialogs.dart';
 import 'package:telware_cross_platform/features/user/repository/user_local_repository.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
+import 'package:telware_cross_platform/features/user/repository/zenora_security_repository.dart';
 import 'package:telware_cross_platform/features/user/view/widget/profile_header_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/profile_shared_content_tab.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
@@ -64,6 +65,8 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
   late final TabController _tabController;
   final ZenoraProfileRepository _profileRepository =
       ZenoraProfileRepository.instance;
+  final ZenoraSecurityRepository _securityRepository =
+      ZenoraSecurityRepository();
 
   int _roomId = 0;
   int _presenceRoomId = 0;
@@ -81,6 +84,9 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
   bool _contactStatusError = false;
   bool _contactActionBusy = false;
   String _contactCustomName = '';
+  bool _blockedByMe = false;
+  bool _blockStatusLoading = false;
+  bool _blockActionBusy = false;
 
   @override
   void initState() {
@@ -110,7 +116,10 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadProfileData();
-      if (!_isCurrentUser) unawaited(_refreshContactMembership());
+      if (!_isCurrentUser) {
+        unawaited(_refreshContactMembership());
+        unawaited(_refreshBlockStatus());
+      }
     });
   }
 
@@ -356,6 +365,67 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
       await ref.read(chattingControllerProvider).getUserChats(forceRefresh: true);
     } catch (error) {
       debugPrint('[Zenora profile] chat list refresh after contact change skipped: $error');
+    }
+  }
+
+  Future<void> _refreshBlockStatus() async {
+    final userId = _profileUserId();
+    if (_isCurrentUser || userId <= 0 || _blockStatusLoading) return;
+    if (mounted) setState(() => _blockStatusLoading = true);
+    try {
+      final blocked = await _securityRepository.isUserBlocked(userId);
+      if (!mounted || userId != _profileUserId()) return;
+      setState(() => _blockedByMe = blocked);
+    } catch (error) {
+      debugPrint('[Zenora profile] block status lookup failed: $error');
+    } finally {
+      if (mounted && userId == _profileUserId()) {
+        setState(() => _blockStatusLoading = false);
+      }
+    }
+  }
+
+  Future<void> _toggleBlockUser() async {
+    final userId = _profileUserId();
+    if (_isCurrentUser || userId <= 0 || _blockActionBusy ||
+        _blockStatusLoading) {
+      return;
+    }
+    final shouldBlock = !_blockedByMe;
+    final confirmed = await showZenoraContactConfirmationDialog(
+      context: context,
+      title: shouldBlock ? 'Block user?' : 'Unblock user?',
+      message: shouldBlock
+          ? 'Blocked users can’t send you direct messages or see your profile photos, stories, online and last seen status.'
+          : 'Allow ${_displayName()} to message you again and view the profile information permitted by your privacy settings?',
+      confirmLabel: shouldBlock ? 'BLOCK' : 'UNBLOCK',
+      destructive: shouldBlock,
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() => _blockActionBusy = true);
+    try {
+      await _securityRepository.setUserBlocked(
+        userId: userId,
+        blocked: shouldBlock,
+      );
+      if (!mounted) return;
+      setState(() => _blockedByMe = shouldBlock);
+      // rooms.php carries both block directions and is the source of truth
+      // for the chat composer, avatar and presence after this mutation.
+      await _refreshContactChats();
+      if (mounted) {
+        showToastMessage(shouldBlock ? 'User blocked' : 'User unblocked');
+      }
+    } catch (error) {
+      if (mounted) {
+        showToastMessage(
+          'Could not ${shouldBlock ? 'block' : 'unblock'} user: '
+          '${error.toString().replaceAll('_', ' ')}',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _blockActionBusy = false);
     }
   }
 
@@ -924,6 +994,8 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                         unawaited(_removeContact());
                       } else if (result == 'refreshContact') {
                         unawaited(_refreshContactMembership(forceRefresh: true));
+                      } else if (result == 'toggleBlock') {
+                        unawaited(_toggleBlockUser());
                       }
                     },
                     itemBuilder: (BuildContext context) => [
@@ -931,6 +1003,37 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                         const PopupMenuItem<String>(
                           value: 'delete',
                           child: Text('Delete profile photo'),
+                        ),
+                      if (!_isCurrentUser &&
+                          (_blockStatusLoading || _blockActionBusy))
+                        const PopupMenuItem<String>(
+                          enabled: false,
+                          value: 'blockStatusLoading',
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            title: Text('Updating block status…'),
+                          ),
+                        ),
+                      if (!_isCurrentUser &&
+                          !_blockStatusLoading &&
+                          !_blockActionBusy)
+                        PopupMenuItem<String>(
+                          value: 'toggleBlock',
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              _blockedByMe
+                                  ? Icons.person_add_alt_1_outlined
+                                  : Icons.block_rounded,
+                              color: _blockedByMe ? Palette.primaryText : Palette.error,
+                            ),
+                            title: Text(_blockedByMe ? 'Unblock user' : 'Block user'),
+                          ),
                         ),
                       if (!_isCurrentUser && _contactStatusLoading)
                         const PopupMenuItem<String>(
