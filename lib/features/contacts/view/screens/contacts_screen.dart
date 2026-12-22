@@ -145,7 +145,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
         content: Text(
           ids.length == 1
               ? 'This person will be removed from your contacts.'
-              : 'These \${ids.length} people will be removed from your contacts.',
+              : 'These ${ids.length} people will be removed from your contacts.',
         ),
         actions: [
           TextButton(
@@ -244,7 +244,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
               )
             : null,
         title: Text(
-          _selectionMode ? '\${_selectedIds.length} selected' : 'Contacts',
+          _selectionMode ? '${_selectedIds.length} selected' : 'Contacts',
         ),
         actions: _selectionMode
             ? [
@@ -743,7 +743,7 @@ class _AddContactSheetState extends State<_AddContactSheet> {
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Could not add contact: \${error.toString().replaceAll('_', ' ')}'),
+          content: Text('Could not add contact: ${error.toString().replaceAll('_', ' ')}'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -778,7 +778,7 @@ class _AddContactSheetState extends State<_AddContactSheet> {
       if (!mounted) return;
       final message = result.alreadyImported
           ? 'Previous contacts were already imported.'
-          : '\${result.importedCount} previous contacts imported.';
+          : '${result.importedCount} previous contacts imported.';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
       );
@@ -788,7 +788,7 @@ class _AddContactSheetState extends State<_AddContactSheet> {
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Import failed: \${error.toString().replaceAll('_', ' ')}'),
+          content: Text('Import failed: ${error.toString().replaceAll('_', ' ')}'),
           behavior: SnackBarBehavior.floating,
         ),
       );

@@ -411,7 +411,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     } catch (error) {
       if (mounted) {
         showToastMessage(
-          'Contact update failed: \${error.toString().replaceAll('_', ' ')}',
+          'Contact update failed: ${error.toString().replaceAll('_', ' ')}',
         );
       }
     } finally {
@@ -427,7 +427,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
       builder: (dialogContext) => AlertDialog(
         title: const Text('Remove contact?'),
         content: Text(
-          '\${_displayName()} will be removed from your contacts. The conversation and messages will remain.',
+          '${_displayName()} will be removed from your contacts. The conversation and messages will remain.',
         ),
         actions: [
           TextButton(
@@ -454,7 +454,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     } catch (error) {
       if (mounted) {
         showToastMessage(
-          'Contact removal failed: \${error.toString().replaceAll('_', ' ')}',
+          'Contact removal failed: ${error.toString().replaceAll('_', ' ')}',
         );
       }
     } finally {
