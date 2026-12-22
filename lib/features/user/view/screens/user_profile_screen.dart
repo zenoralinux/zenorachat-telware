@@ -24,6 +24,7 @@ import 'package:telware_cross_platform/features/chat/view/screens/chat_screen.da
 import 'package:telware_cross_platform/features/chat/view/widget/call_overlay_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
+import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/contacts/repository/zenora_contacts_repository.dart';
 import 'package:telware_cross_platform/features/user/repository/user_local_repository.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
@@ -349,6 +350,14 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     }
   }
 
+  Future<void> _refreshContactChats() async {
+    try {
+      await ref.read(chattingControllerProvider).getUserChats(forceRefresh: true);
+    } catch (error) {
+      debugPrint('[Zenora profile] chat list refresh after contact change skipped: $error');
+    }
+  }
+
   Future<void> _addOrEditContact() async {
     final user = _user;
     final userId = _profileUserId();
@@ -402,6 +411,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
           customName,
         );
       }
+      await _refreshContactChats();
       await _refreshContactMembership(forceRefresh: true);
       if (mounted) {
         showToastMessage(
@@ -449,6 +459,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     setState(() => _contactActionBusy = true);
     try {
       await ZenoraContactsRepository.instance.deleteContacts(<int>[userId]);
+      await _refreshContactChats();
       await _refreshContactMembership(forceRefresh: true);
       if (mounted) showToastMessage('Contact removed');
     } catch (error) {

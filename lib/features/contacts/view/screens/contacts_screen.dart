@@ -8,6 +8,7 @@ import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
+import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/contacts/models/zenora_contact_model.dart';
 import 'package:telware_cross_platform/features/contacts/repository/zenora_contacts_repository.dart';
 import 'package:telware_cross_platform/features/user/repository/user_local_repository.dart';
@@ -96,6 +97,14 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     return message.replaceAll('_', ' ');
   }
 
+  Future<void> _refreshChatListAfterContactChange() async {
+    try {
+      await ref.read(chattingControllerProvider).getUserChats(forceRefresh: true);
+    } catch (error) {
+      debugPrint('[Zenora contacts] chat list refresh skipped: $error');
+    }
+  }
+
   void _showNotice(String message, {bool isError = false}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -167,6 +176,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     setState(() => _busy = true);
     try {
       final removed = await _repository.deleteContacts(ids);
+      await _refreshChatListAfterContactChange();
       if (!mounted) return;
       setState(() {
         _selectedIds.clear();
@@ -203,6 +213,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
       ),
     );
     if (added == true && mounted) {
+      await _refreshChatListAfterContactChange();
       await _loadContacts(forceRefresh: true);
       _showNotice('Contacts updated.');
     }
