@@ -1092,7 +1092,6 @@ jobs:
           grep -Fq '_buildPrivateBlockBar(showUnblock: false)' lib/features/chat/view/screens/chat_screen.dart
           grep -Fq 'blockedByMe: blockedByMe' lib/features/chat/repository/chat_remote_repository.dart
           grep -Fq 'blockedMe: blockedMe' lib/features/chat/repository/chat_remote_repository.dart
-          grep -Fq 'DM_BLOCKED' lib/features/chat/repository/chat_remote_repository.dart || true
           flutter test test/features/chat/utils/zenora_dm_block_policy_test.dart
           echo "Profile block/unblock actions, two-direction composer states and direct-message policy verified."
 
