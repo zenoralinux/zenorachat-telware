@@ -11,6 +11,7 @@ on:
       - fix/zenora-voice-video-shared-recording-composer-20261220
       - main
       - feat/zenora-attachment-files-music-picker-20261222
+      - fix/zenora-send-as-file-document-preservation-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217
@@ -170,6 +171,7 @@ jobs:
         run: |
           flutter test --coverage
           flutter test test/features/chat/utils/zenora_media_kind_test.dart
+          flutter test test/core/services/zenora_upload_file_name_test.dart
 
   analyze:
     runs-on: ubuntu-latest
