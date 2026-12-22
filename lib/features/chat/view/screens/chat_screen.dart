@@ -1474,6 +1474,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     bool isMusic = false,
     int? durationSeconds,
     String? thumbnailPath,
+    String? title,
+    String? artist,
+    String? album,
+    String? mime,
+    int? sizeBytes,
     bool? clearReplyAfterSend,
   }) async {
     if (_isRoomPreview) return;
@@ -1563,6 +1568,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
             ? durationSeconds
             : null,
         isMusic: isMusic,
+        title: title,
+        artist: artist,
+        album: album,
+        mime: mime,
+        sizeBytes: sizeBytes,
       );
       await ref.read(chattingControllerProvider).sendMsg(
             content: voiceContent,
