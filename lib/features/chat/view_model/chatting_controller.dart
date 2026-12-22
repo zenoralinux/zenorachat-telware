@@ -1966,7 +1966,7 @@ class ChattingController {
       chatId: chatId,
       lastReadId: visibleToId,
       // room_read.php records trusted viewport ranges only for groups.
-      // For a DM, the highest visible message is the canonical monotonic cursor.
+      // For DMs and channels, the highest visible message is the canonical monotonic cursor.
       visibleFromId: isGroup ? visibleFromId : null,
       visibleToId: isGroup ? visibleToId : null,
     );
