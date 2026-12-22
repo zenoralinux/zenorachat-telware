@@ -729,6 +729,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     String? album,
     String? mime,
     int? sizeBytes,
+    String? artworkPath,
     bool? clearReplyAfterSend,
   }) async {
     if (_discussionRoomId > 0) {
