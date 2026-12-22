@@ -1270,6 +1270,7 @@ class MessageTileWidget extends ConsumerWidget {
             artist: audioContent.artist ?? '',
             album: audioContent.album ?? '',
             artworkUrl: audioContent.artworkUrl ?? '',
+            artworkPath: audioContent.artworkPath,
             duration: audioContent.duration ?? 0,
             filePath: audioContent.filePath,
             fileName: audioContent.fileName ?? 'music.audio',
