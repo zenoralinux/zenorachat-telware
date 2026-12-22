@@ -8,10 +8,10 @@ String normalizeZenoraUploadFileName(
   String fallbackName,
 ) {
   String clean(String value) {
-    final pathLike = value.trim().replaceAll('\\\\', '/');
+    final pathLike = value.trim().replaceAll('\\', '/');
     final leaf = pathLike.split('/').last.trim();
     if (leaf.isEmpty || leaf == '.' || leaf == '..') return '';
-    return leaf.replaceAll(RegExp(r'[\\x00-\\x1F\\x7F]'), '_').trim();
+    return leaf.replaceAll(RegExp(r'[\x00-\x1F\x7F]'), '_').trim();
   }
 
   final preferred = clean(preferredName ?? '');
