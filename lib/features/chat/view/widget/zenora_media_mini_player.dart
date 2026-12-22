@@ -18,15 +18,19 @@ typedef ZenoraMediaMessageOpener = Future<void> Function(
   String messageId,
 );
 
+typedef ZenoraMusicPlayerOpener = Future<void> Function(String roomId);
+
 /// Compact app-wide media strip. It borrows the active service player for
 /// every media kind; this widget never creates another audio/video decoder.
 class ZenoraMediaMiniPlayer extends StatelessWidget {
   const ZenoraMediaMiniPlayer({
     super.key,
     this.onOpenMessage,
+    this.onOpenMusicPlayer,
   });
 
   final ZenoraMediaMessageOpener? onOpenMessage;
+  final ZenoraMusicPlayerOpener? onOpenMusicPlayer;
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +41,7 @@ class ZenoraMediaMiniPlayer extends StatelessWidget {
           case ZenoraActiveMediaKind.voice:
             return _VoiceMiniPlayer(onOpenMessage: onOpenMessage);
           case ZenoraActiveMediaKind.music:
-            return const _MusicMiniPlayer();
+            return _MusicMiniPlayer(onOpenPlayer: onOpenMusicPlayer);
           case ZenoraActiveMediaKind.videoNote:
             return _VideoNoteMiniPlayer(onOpenMessage: onOpenMessage);
           case null:
@@ -115,7 +119,9 @@ class _VoiceMiniPlayer extends StatelessWidget {
 }
 
 class _MusicMiniPlayer extends StatelessWidget {
-  const _MusicMiniPlayer();
+  const _MusicMiniPlayer({this.onOpenPlayer});
+
+  final ZenoraMusicPlayerOpener? onOpenPlayer;
 
   @override
   Widget build(BuildContext context) {
@@ -153,7 +159,9 @@ class _MusicMiniPlayer extends StatelessWidget {
                       artworkPath: track.artworkPath,
                       progress: _progress(position, duration),
                       isPlaying: isPlaying,
-                      onOpenPlayer: () => _openMusicPlayer(context, track.roomId),
+                      onOpenPlayer: () => onOpenPlayer != null
+                          ? onOpenPlayer!(track.roomId)
+                          : _openMusicPlayer(context, track.roomId),
                       onToggle: () => unawaited(service.togglePlayback()),
                       onClose: () => unawaited(service.stopPlayback()),
                     );
