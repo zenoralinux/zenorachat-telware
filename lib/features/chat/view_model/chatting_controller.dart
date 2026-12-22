@@ -29,6 +29,7 @@ import 'package:telware_cross_platform/features/chat/providers/call_provider.dar
 import 'package:telware_cross_platform/features/chat/repository/chat_local_repository.dart';
 import 'package:telware_cross_platform/features/chat/repository/chat_remote_repository.dart';
 import 'package:telware_cross_platform/features/chat/utils/pinned_chat_order.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_channel_composer_policy.dart';
 import 'package:telware_cross_platform/core/constants/server_constants.dart';
 import 'package:telware_cross_platform/features/chat/services/chat_mocking_service.dart';
 import 'package:telware_cross_platform/features/chat/services/encryption_service.dart';
@@ -1951,7 +1952,11 @@ class ChattingController {
   }) async {
     final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
     if (chat == null ||
-        (chat.type != ChatType.group && chat.type != ChatType.private) ||
+        !supportsZenoraVisibleReadState(
+          isGroup: chat.type == ChatType.group,
+          isPrivate: chat.type == ChatType.private,
+          isChannel: chat.type == ChatType.channel,
+        ) ||
         visibleFromId <= 0 ||
         visibleToId < visibleFromId) {
       return false;
