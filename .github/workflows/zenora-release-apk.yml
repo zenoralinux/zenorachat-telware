@@ -6,6 +6,7 @@ on:
       - main
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
+      - feat/zenora-music-metadata-artwork-player-sheet-20261222
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217
       - fix/zenora-comments-english-avatar-bubble-layout-20261217
@@ -1023,6 +1024,22 @@ jobs:
           flutter test test/core/services/zenora_upload_policy_test.dart
           echo "Persistent upload-session recovery, bounded concurrency and 429 backoff policy verified."
 
+      - name: Verify Zenora music metadata and player routing
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'artworkPath: local.artworkPath' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'artworkPath: voice.artworkPath' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq "'audio_artwork'" lib/core/services/zenora_api_client.dart
+          grep -Fq "'audio_title'" lib/core/services/zenora_api_client.dart
+          grep -Fq 'ZenoraMusicPlayerSheet(roomId: roomId)' lib/features/chat/view/widget/zenora_media_mini_player.dart
+          grep -Fq 'onOpenMusicPlayer' lib/features/chat/view/widget/zenora_media_mini_player.dart
+          grep -Fq '_buildArtworkLayer' lib/features/chat/view/widget/zenora_music_message_widget.dart
+          flutter test test/features/chat/widgets/zenora_media_mini_player_test.dart
+          flutter test test/features/chat/music/zenora_music_metadata_test.dart
+          flutter test test/features/chat/music/zenora_music_queue_state_test.dart
+          echo "Music metadata, artwork upload and dedicated mini-player navigation verified."
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
@@ -1113,6 +1130,8 @@ jobs:
           - Mixed-media album uploads expose per-item progress while retaining one overall transfer progress state.
           - Gallery overflow menu provides Telegram-style Send as file and Send without grouping actions; document sends use Zenora's chunked document endpoint.
           - Music attachment tab scans Android's local audio library, searches local track metadata, shows circular album-art play controls and uses a local preview player without adding preview tracks to a conversation queue.
+          - Android extracts title, artist, album, duration and embedded artwork locally. Music metadata is sent with the final message request and persisted with the upload; the receiver gets the canonical tags and artwork URLs from the existing message and music-list APIs.
+          - Music artwork is uploaded as a bounded multipart image, validated and re-encoded server-side, and used for the message bubble Play/Pause cover, mini-player cover and expanded music player artwork. Missing artwork falls back to the music icon.
           - Music selections are sent as Zenora music messages through the authenticated chunk-upload API; local audio discovery and search do not call the Web/API backend.
           - Files attachment tab opens Android's native file picker, retains up to 20 locally selected Recent files, and reuses the existing gallery for uncompressed photos. The unused Telegram storage shortcut is omitted.
 
@@ -1134,8 +1153,8 @@ jobs:
           - Switching cameras during recording closes the current capture segment, resumes on the selected lens and joins all video/audio segments with AndroidX Media3 into one MP4 before Trim.
           - Video Note trimming now uses the compact Voice Trim capsule layout with a real video filmstrip, draggable start/end handles, inline preview duration and matching discard/send actions.
           - Video Note playback is owned by one app-wide VideoPlayerController. The active message automatically grows while playing; when it leaves the visible chat area, the same controller transfers into a draggable circular PiP bubble that stays above every app route. Tapping the PiP toggles playback, double-tapping returns to the source message, and holding/dragging docks it to either screen edge.
-          - Voice and Music now share one compact Telegram-style mini-player strip above every chat. It displays the current source, elapsed time and progress, provides Play/Pause and Close, and opens the originating message when tapped. A shared media-focus coordinator pauses the other media type before playback starts.
-          - Voice, Music and Video Notes share a 48dp mini-player. Opening a message jumps inside the current chat when possible and only navigates to another chat when needed.
+          - Voice, Music and Video Notes use separate playback engines with shared media-focus coordination. The global Music mini-player has its own album-art-led layout; tapping the track area opens the expanded music queue/player for that room, while Play/Pause and Close remain independent controls.
+          - Voice and Video Note mini-player taps still open their originating message, jumping inside the current chat when possible and navigating only when necessary.
           - The floating Video Note PiP uses a larger 120dp circular video surface without a central Play/Pause overlay; downloaded in-chat Video Notes also keep a clean paused frame.
           - Voice and Video Note trim controls use one gesture owner per timeline, expanded 48dp touch zones, nearest-handle selection, preserved finger offset, local drag state and a single preview reset after the drag.
           - Voice messages and Video Notes in each conversation share one chronological playback queue. Completion advances to the next eligible media item, including across voice/video types, while music retains its existing dedicated track queue.
