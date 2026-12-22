@@ -86,6 +86,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
   String _contactCustomName = '';
   bool _blockedByMe = false;
   bool _blockStatusLoading = false;
+  bool _blockStatusError = false;
   bool _blockActionBusy = false;
 
   @override
@@ -371,13 +372,21 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
   Future<void> _refreshBlockStatus() async {
     final userId = _profileUserId();
     if (_isCurrentUser || userId <= 0 || _blockStatusLoading) return;
-    if (mounted) setState(() => _blockStatusLoading = true);
+    if (mounted) {
+      setState(() {
+        _blockStatusLoading = true;
+        _blockStatusError = false;
+      });
+    }
     try {
       final blocked = await _securityRepository.isUserBlocked(userId);
       if (!mounted || userId != _profileUserId()) return;
       setState(() => _blockedByMe = blocked);
     } catch (error) {
       debugPrint('[Zenora profile] block status lookup failed: $error');
+      if (mounted && userId == _profileUserId()) {
+        setState(() => _blockStatusError = true);
+      }
     } finally {
       if (mounted && userId == _profileUserId()) {
         setState(() => _blockStatusLoading = false);
@@ -388,7 +397,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
   Future<void> _toggleBlockUser() async {
     final userId = _profileUserId();
     if (_isCurrentUser || userId <= 0 || _blockActionBusy ||
-        _blockStatusLoading) {
+        _blockStatusLoading || _blockStatusError) {
       return;
     }
     final shouldBlock = !_blockedByMe;
@@ -996,6 +1005,8 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                         unawaited(_refreshContactMembership(forceRefresh: true));
                       } else if (result == 'toggleBlock') {
                         unawaited(_toggleBlockUser());
+                      } else if (result == 'refreshBlockStatus') {
+                        unawaited(_refreshBlockStatus());
                       }
                     },
                     itemBuilder: (BuildContext context) => [
@@ -1019,9 +1030,19 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                             title: Text('Updating block status…'),
                           ),
                         ),
+                      if (!_isCurrentUser && _blockStatusError)
+                        const PopupMenuItem<String>(
+                          value: 'refreshBlockStatus',
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.refresh_rounded),
+                            title: Text('Retry block status'),
+                          ),
+                        ),
                       if (!_isCurrentUser &&
                           !_blockStatusLoading &&
-                          !_blockActionBusy)
+                          !_blockActionBusy &&
+                          !_blockStatusError)
                         PopupMenuItem<String>(
                           value: 'toggleBlock',
                           child: ListTile(
