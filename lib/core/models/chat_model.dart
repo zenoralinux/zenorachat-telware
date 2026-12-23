@@ -120,8 +120,8 @@ class ChatModel {
   final int unreadMentionsCount;
   final int unreadRepliesCount;
   final int unreadReactionCount;
-
-
+  /// Whether this viewer may read the room's message history. Transient API state.
+  final bool canAccessMessages;
 
   ChatModel({
     required this.title,
@@ -174,6 +174,7 @@ class ChatModel {
     this.unreadMentionsCount = 0,
     this.unreadRepliesCount = 0,
     this.unreadReactionCount = 0,
+    this.canAccessMessages = false,
   });
 
   Future<void> _setPhotoBytes() async {
@@ -247,7 +248,8 @@ class ChatModel {
         other.clearedBeforeMessageId == clearedBeforeMessageId &&
         other.unreadMentionsCount == unreadMentionsCount &&
         other.unreadRepliesCount == unreadRepliesCount &&
-        other.unreadReactionCount == unreadReactionCount
+        other.unreadReactionCount == unreadReactionCount &&
+        other.canAccessMessages == canAccessMessages
         ;
   }
 
@@ -300,7 +302,8 @@ class ChatModel {
         clearedBeforeMessageId.hashCode ^
         unreadMentionsCount.hashCode ^
         unreadRepliesCount.hashCode ^
-        unreadReactionCount.hashCode
+        unreadReactionCount.hashCode ^
+        canAccessMessages.hashCode
         ;
   }
 
@@ -387,6 +390,7 @@ class ChatModel {
       int? unreadMentionsCount,
       int? unreadRepliesCount,
       int? unreadReactionCount,
+      bool? canAccessMessages,
       }) {
     return ChatModel(
         title: title ?? this.title,
@@ -443,7 +447,8 @@ class ChatModel {
             clearedBeforeMessageId ?? this.clearedBeforeMessageId,
         unreadMentionsCount: unreadMentionsCount ?? this.unreadMentionsCount,
         unreadRepliesCount: unreadRepliesCount ?? this.unreadRepliesCount,
-        unreadReactionCount: unreadReactionCount ?? this.unreadReactionCount
+        unreadReactionCount: unreadReactionCount ?? this.unreadReactionCount,
+        canAccessMessages: canAccessMessages ?? this.canAccessMessages
         );
   }
 
@@ -497,7 +502,8 @@ class ChatModel {
       'clearedBeforeMessageId': clearedBeforeMessageId,
       'unreadMentionsCount': unreadMentionsCount,
       'unreadRepliesCount': unreadRepliesCount,
-      'unreadReactionCount': unreadReactionCount
+      'unreadReactionCount': unreadReactionCount,
+      'canAccessMessages': canAccessMessages
     };
   }
 
