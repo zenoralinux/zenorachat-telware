@@ -541,13 +541,13 @@ jobs:
         run: |
           set -euo pipefail
           grep -Fq 'android:windowSplashScreenAnimatedIcon' android/app/src/main/res/values-v31/styles.xml
-          grep -Fq '@drawable/splash_transparent' android/app/src/main/res/values-v31/styles.xml
+          grep -Fq '@drawable/zenora_splash_icon' android/app/src/main/res/values-v31/styles.xml
           grep -Fq 'android:windowSplashScreenBackground' android/app/src/main/res/values-v31/styles.xml
-          grep -Fq 'android:colorBackground' android/app/src/main/res/drawable/launch_background.xml
+          grep -Fq '@color/zenora_splash_background' android/app/src/main/res/drawable/launch_background.xml
           grep -Fq 'shouldShowMentionReplyJump(chatModel.type)' lib/features/chat/view/screens/chat_screen.dart
           grep -Fq '!shouldShowMentionReplyJump(chatModel.type)' lib/features/chat/view/screens/chat_screen.dart
           grep -Fq 'chatType == ChatType.group' lib/features/chat/utils/mention_reply_visibility.dart
-          test -s android/app/src/main/res/drawable/splash_transparent.xml
+          test -s android/app/src/main/res/drawable/zenora_splash_icon.png
           test -s android/app/src/main/res/values-night-v31/styles.xml
           test -s test/features/chat/utils/mention_reply_visibility_test.dart
           echo "Native launch branding suppression and group-only Mention & Reply visibility verified."
