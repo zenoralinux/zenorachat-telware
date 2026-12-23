@@ -13,6 +13,7 @@ on:
       - feat/zenora-attachment-files-music-picker-20261222
       - feat/zenora-telegram-contacts-20261223
       - fix/zenora-contacts-telegram-ui-presence-20261223
+      - fix/zenora-system-accounts-stickerbot-chat-delete-20261223
       - fix/zenora-send-as-file-document-preservation-20261222
       - feat/zenora-native-auth-registration-music-legacy-fix-20261223
       - fix/zenora-attachment-files-music-upload-polish-20261222
