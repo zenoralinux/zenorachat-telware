@@ -170,15 +170,30 @@ class ChatRemoteRepository {
         // render the existing chat-list tile without calling Telware servers.
         if (isDm && !isSaved) {
           final peerId = (row['other_user_id'] ?? '').toString();
+          final peerUsername = (row['other_username'] ?? '').toString().trim().toLowerCase();
+          final accountType = (row['other_account_type'] ??
+                  (peerUsername == 'zenora_official'
+                      ? 'service_notification'
+                      : (peerUsername == 'stickerbot' || _asBool(row['other_is_bot']))
+                          ? 'bot'
+                          : 'user'))
+              .toString()
+              .trim()
+              .toLowerCase();
           if (peerId.isNotEmpty && peerId != '0') {
             users[peerId] = _zenoraUser(
               id: peerId,
               username: (row['other_username'] ?? '').toString(),
               displayName: (row['contact_name'] ?? row['other_display_name'] ?? '').toString(),
               avatar: (row['avatar_url'] ?? row['other_avatar_path'] ?? '').toString(),
-              isOnline: _asBool(row['is_online']) &&
+              isOnline: accountType == 'user' && _asBool(row['is_online']) &&
                   _asBool(payload['presence_enabled'], fallback: true),
-              status: _presenceStatus(
+              accountType: accountType,
+              status: accountType == 'bot'
+                  ? 'Bot'
+                  : accountType == 'service_notification'
+                      ? 'Service Notification'
+                      : _presenceStatus(
                 lastSeenAt: row['other_last_seen_at'] ?? row['last_seen_at'],
                 isOnline: _asBool(row['is_online']),
                 presenceVisible: _asBool(row['presence_visible']),
@@ -244,6 +259,18 @@ class ChatRemoteRepository {
                       )
                     : true;
         final muteUntilSeconds = _asInt(row['mute_until']);
+        final peerUsername = (row['other_username'] ?? '').toString().trim().toLowerCase();
+        final accountType = isDm && !isSaved
+            ? (row['other_account_type'] ??
+                    (peerUsername == 'zenora_official'
+                        ? 'service_notification'
+                        : (peerUsername == 'stickerbot' || _asBool(row['other_is_bot']))
+                            ? 'bot'
+                            : 'user'))
+                .toString()
+                .trim()
+                .toLowerCase()
+            : 'user';
 
         final chat = ChatModel(
           id: id,
@@ -254,6 +281,7 @@ class ChatRemoteRepository {
           photo: avatarUrl.isEmpty ? null : avatarUrl,
           type: chatType,
           isSavedMessages: isSaved,
+          accountType: accountType,
           isOwner: (chatType == ChatType.group || chatType == ChatType.channel) &&
               _asInt(row['owner_user_id']) > 0 &&
               _asInt(row['owner_user_id']) == _asInt(currentUserId),
@@ -287,7 +315,7 @@ class ChatRemoteRepository {
           isPinned: _asBool(row['is_pinned']),
           pinOrder: _asInt(row['pin_order']),
           isMarkedUnread: _asBool(row['is_marked_unread']),
-          isOnline: _asBool(row['is_online']),
+          isOnline: accountType == 'user' && _asBool(row['is_online']),
           lastSeenAt: _firstNonEmpty(<dynamic>[
             row['other_last_seen_at'],
             row['last_seen_at'],
@@ -357,6 +385,7 @@ class ChatRemoteRepository {
     required String avatar,
     required bool isOnline,
     String? status,
+    String accountType = 'user',
     required ZenoraApiClient client,
   }) {
     final resolvedName = displayName.trim().isNotEmpty
@@ -370,7 +399,11 @@ class ChatRemoteRepository {
       screenLastName: '',
       email: '',
       photo: photo.isEmpty ? null : photo,
-      status: status ?? (isOnline ? 'online' : 'offline'),
+      status: accountType == 'bot'
+          ? 'Bot'
+          : accountType == 'service_notification'
+              ? 'Service Notification'
+              : (status ?? (isOnline ? 'online' : 'offline')),
       bio: '',
       maxFileSize: 0,
       automaticDownloadEnable: false,

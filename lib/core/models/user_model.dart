@@ -59,6 +59,19 @@ class UserModel {
   @HiveField(21)
   final DateTime? lastSeenAt;
 
+  /// Reserved system account kind derived from the canonical account handle.
+  String get accountType {
+    final identities = <String>[
+      username,
+      publicUsername ?? '',
+    ].map((value) => value.trim().replaceFirst(RegExp(r'^@'), '').toLowerCase());
+    if (identities.contains('zenora_official')) return 'service_notification';
+    if (identities.contains('stickerbot')) return 'bot';
+    return 'user';
+  }
+
+  bool get isReservedSystemAccount => accountType != 'user';
+
   UserModel({
     required this.username,
     required this.screenFirstName,

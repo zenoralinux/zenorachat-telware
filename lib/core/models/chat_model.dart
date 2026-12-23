@@ -105,6 +105,9 @@ class ChatModel {
   @HiveField(43)
   final bool isOwner;
 
+  /// Refreshed peer type from the Zenora rooms endpoint; not persisted in Hive.
+  final String accountType;
+
   /// Transient chat-list counters from rooms.php; deliberately not Hive fields.
   final int unreadMentionsCount;
   final int unreadRepliesCount;
@@ -157,6 +160,7 @@ class ChatModel {
     this.lastSeenUnix = 0,
     this.isSavedMessages = false,
     this.isOwner = false,
+    this.accountType = 'user',
     this.unreadMentionsCount = 0,
     this.unreadRepliesCount = 0,
     this.unreadReactionCount = 0,
@@ -228,6 +232,7 @@ class ChatModel {
         other.lastSeenUnix == lastSeenUnix &&
         other.isSavedMessages == isSavedMessages &&
         other.isOwner == isOwner &&
+        other.accountType == accountType &&
         other.unreadMentionsCount == unreadMentionsCount &&
         other.unreadRepliesCount == unreadRepliesCount &&
         other.unreadReactionCount == unreadReactionCount
@@ -278,6 +283,7 @@ class ChatModel {
         lastSeenUnix.hashCode ^
         isSavedMessages.hashCode ^
         isOwner.hashCode ^
+        accountType.hashCode ^
         unreadMentionsCount.hashCode ^
         unreadRepliesCount.hashCode ^
         unreadReactionCount.hashCode
@@ -361,6 +367,7 @@ class ChatModel {
       int? lastSeenUnix,
       bool? isSavedMessages,
       bool? isOwner,
+      String? accountType,
       int? unreadMentionsCount,
       int? unreadRepliesCount,
       int? unreadReactionCount,
@@ -414,6 +421,7 @@ class ChatModel {
         lastSeenUnix: lastSeenUnix ?? this.lastSeenUnix,
         isSavedMessages: isSavedMessages ?? this.isSavedMessages,
         isOwner: isOwner ?? this.isOwner,
+        accountType: accountType ?? this.accountType,
         unreadMentionsCount: unreadMentionsCount ?? this.unreadMentionsCount,
         unreadRepliesCount: unreadRepliesCount ?? this.unreadRepliesCount,
         unreadReactionCount: unreadReactionCount ?? this.unreadReactionCount
@@ -465,6 +473,7 @@ class ChatModel {
       'lastSeenUnix': lastSeenUnix,
       'isSavedMessages': isSavedMessages,
       'isOwner': isOwner,
+      'accountType': accountType,
       'unreadMentionsCount': unreadMentionsCount,
       'unreadRepliesCount': unreadRepliesCount,
       'unreadReactionCount': unreadReactionCount

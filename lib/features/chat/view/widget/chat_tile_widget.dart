@@ -697,6 +697,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                         ),
                       ),
                     if (chatModel.type == ChatType.private &&
+                        chatModel.accountType == 'user' &&
                         chatModel.presenceVisible &&
                         chatModel.isOnline &&
                         !chatModel.blockedMe &&
