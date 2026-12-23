@@ -495,13 +495,28 @@ class ChatsViewModel extends _$ChatsViewModel {
     if (messageIndex < 0) return;
     final current = chat.messages[messageIndex];
     if (current.content is! TextContent || current.editPending) return;
-    if (editVersion > 0 && editVersion <= current.editVersion) return;
 
+    // The Sticker Bot replaces its inline-menu body in place but the deployed
+    // PHP helper does not advance edit_version. Accept equal-version updates
+    // only for that bot-owned payload; ordinary messages retain strict version
+    // checks so stale edits cannot overwrite newer text.
+    final currentText = (current.content as TextContent).text;
+    final isStickerBotInlineMenu =
+        chat.accountType == 'bot' && currentText.startsWith(':inline:');
+    if (!isStickerBotInlineMenu &&
+        editVersion > 0 &&
+        editVersion <= current.editVersion) {
+      return;
+    }
+
+    final nextEditVersion = editVersion > current.editVersion
+        ? editVersion
+        : current.editVersion + 1;
     final updatedMessages = List<MessageModel>.from(chat.messages);
     updatedMessages[messageIndex] = current.copyWith(
       content: (current.content as TextContent).copyWith(text: text),
       isEdited: true,
-      editVersion: editVersion > 0 ? editVersion : current.editVersion + 1,
+      editVersion: nextEditVersion,
       editPending: false,
       clearEditOperation: true,
     );
