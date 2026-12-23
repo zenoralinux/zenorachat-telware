@@ -364,6 +364,12 @@ class AuthViewModel extends _$AuthViewModel {
     }
   }
 
+  /// Clears only local identity/session state after account_delete.php has
+  /// already revoked all server-side sessions and logged out the PHP session.
+  Future<void> completeAccountDeletion() async {
+    await _handleLogOutState();
+  }
+
   Future<void> logOutAll() async {
     state = AuthState.loading;
     final repository = ref.read(authRemoteRepositoryProvider);

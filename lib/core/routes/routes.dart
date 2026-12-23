@@ -47,6 +47,8 @@ import 'package:telware_cross_platform/features/user/view/screens/invites_permis
 import 'package:telware_cross_platform/features/user/view/screens/last_seen_privacy_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/phone_privacy_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/privacy_and_security_screen.dart';
+import 'package:telware_cross_platform/features/user/view/screens/change_password_screen.dart';
+import 'package:telware_cross_platform/features/user/view/screens/delete_account_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/profile_info_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/profile_photo_privacy_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/privacy_exceptions_screen.dart';
@@ -91,6 +93,8 @@ class Routes {
   static const String blockedUser = BlockedUsersScreen.route;
   static const String userProfile = UserProfileScreen.route;
   static const String privacySettings = PrivacySettingsScreen.route;
+  static const String changePassword = ChangePasswordScreen.route;
+  static const String deleteAccount = DeleteAccountScreen.route;
   static const String phonePrivacySettings = PhonePrivacyScreen.route;
   static const String lastSeenPrivacySettings = LastSeenPrivacyScreen.route;
   static const String profilePhotoPrivacySettings =
@@ -407,6 +411,14 @@ class Routes {
           GoRoute(
             path: Routes.devicesScreen,
             pageBuilder: (context, state) => _telegramPage(state, const DevicesScreen()),
+          ),
+          GoRoute(
+            path: Routes.changePassword,
+            pageBuilder: (context, state) => _telegramPage(state, const ChangePasswordScreen()),
+          ),
+          GoRoute(
+            path: Routes.deleteAccount,
+            pageBuilder: (context, state) => _telegramPage(state, const DeleteAccountScreen()),
           ),
           GoRoute(
             path: Routes.changeUsername,

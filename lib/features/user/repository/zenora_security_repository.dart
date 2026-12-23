@@ -210,6 +210,30 @@ class ZenoraSecurityRepository {
     return ZenoraPrivacySecuritySummary.fromMap(payload);
   }
 
+  /// Reads the administrator-controlled account deletion setting from
+  /// the canonical rooms snapshot. The server remains authoritative at submit time.
+  Future<bool> fetchAccountDeletionEnabled() async {
+    final payload = await _api.fetchRooms();
+    return _asBool(payload['allow_user_account_deletion']);
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    await _postForm('password_change.php', {
+      'current_password': currentPassword,
+      'new_password': newPassword,
+      'confirm_password': confirmPassword,
+    });
+  }
+
+  /// account_delete.php revokes every server session and logs out itself.
+  Future<void> deleteAccount({required String password}) async {
+    await _postForm('account_delete.php', {'password': password});
+  }
+
   /// Reads the same blocked-user source used by the ZenoraChat web client.
   Future<List<UserModel>> fetchBlockedUsers() async {
     final payload = await _getJson('blocked_users_list.php');

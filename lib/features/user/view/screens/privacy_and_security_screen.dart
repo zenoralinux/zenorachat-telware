@@ -32,6 +32,8 @@ class _PrivacySettingsScreen extends ConsumerState<PrivacySettingsScreen> {
       ZenoraSecurityRepository();
   int? _blockedUsersCount;
   int? _activeSessionsCount;
+  bool? _accountDeletionEnabled;
+  bool _accountDeletionSettingUnavailable = false;
   bool _summaryLoading = true;
   bool _summaryRequestInFlight = false;
   Map<String, String> _privacySettings = const <String, String>{
@@ -78,6 +80,22 @@ class _PrivacySettingsScreen extends ConsumerState<PrivacySettingsScreen> {
         _summaryLoading = false;
       });
       debugPrint('[Zenora privacy] summary refresh failed: $error');
+    }
+
+    try {
+      final enabled = await _securityRepository.fetchAccountDeletionEnabled();
+      if (!mounted) return;
+      setState(() {
+        _accountDeletionEnabled = enabled;
+        _accountDeletionSettingUnavailable = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _accountDeletionEnabled = false;
+        _accountDeletionSettingUnavailable = true;
+      });
+      debugPrint('[Zenora privacy] account-deletion setting unavailable: $error');
     } finally {
       _summaryRequestInFlight = false;
     }
@@ -118,9 +136,35 @@ class _PrivacySettingsScreen extends ConsumerState<PrivacySettingsScreen> {
             "onTap": () => _openAndRefresh(Routes.devicesScreen),
             "trailing": _countLabel(_activeSessionsCount)
           },
+          {
+            "key": "privacy-change-password-option",
+            "icon": Icons.lock_reset_outlined,
+            "text": 'Change Password',
+            "onTap": () => _openAndRefresh(Routes.changePassword),
+          },
+          {
+            "key": "privacy-delete-account-option",
+            "icon": Icons.delete_forever_outlined,
+            "text": 'Delete Account',
+            "subtext": 'Permanently remove your account',
+            "color": Colors.redAccent,
+            "iconColor": Colors.redAccent,
+            "trailing": _accountDeletionEnabled == false
+                ? (_accountDeletionSettingUnavailable
+                    ? 'Unavailable'
+                    : 'Disabled by admin')
+                : _accountDeletionEnabled == null
+                    ? 'Checking…'
+                    : '',
+            "trailingColor": Colors.redAccent,
+            "onTap": _accountDeletionEnabled == true ||
+                    _accountDeletionSettingUnavailable
+                ? () => _openAndRefresh(Routes.deleteAccount)
+                : null,
+          },
         ],
         "trailing":
-            "Manage blocked accounts and review the devices signed in to your ZenoraChat account."
+            "Manage blocked accounts, signed-in devices, your password and account deletion."
       },
       {
         "title": "Privacy",
@@ -182,7 +226,7 @@ class _PrivacySettingsScreen extends ConsumerState<PrivacySettingsScreen> {
             "You can restrict which users are allowed to add you to groups and channels."
       },
       {
-        "title": "Delete my account",
+        "title": "Automatic account deletion",
         "options": [
           {"text": 'If away for', "trailing": "18 months"},
         ],

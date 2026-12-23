@@ -14,6 +14,7 @@ on:
       - feat/zenora-telegram-user-block-ui-20261223
       - feat/zenora-channel-mute-read-state-20261223
       - feat/zenora-native-auth-registration-music-legacy-fix-20261223
+      - feat/zenora-saved-messages-account-security-20261223
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217
       - fix/zenora-comments-english-avatar-bubble-layout-20261217
@@ -1247,6 +1248,8 @@ jobs:
           - The API retains the shared init/chunk/finish/consume/cancel contract used by Web and Telware, plus configurable emergency staging ceilings (12 active sessions / 4 GiB reserved bytes per account by default) and a 512 MiB temporary-disk free-space reserve. These are server safety backstops, not the normal Telware queue policy.
           - Telware no longer applies a stale fixed 5 MiB picker cap. Its 1 GiB local value is only the protocol safety ceiling; each file is checked by the existing authenticated upload init before its first chunk, and album totals are checked by the existing batch-create endpoint before item transfer. TOO_LARGE and ALBUM_TOO_LARGE responses display the exact max_bytes returned by the API.
           - No additional Web/API endpoint or settings cache is required; the administrator's existing API limits remain authoritative.
+          - Saved Messages is created on first open when the account does not yet have a saved room.
+          - Privacy and Security now includes native Change Password and Delete Account flows, governed by server settings.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
           NOTES

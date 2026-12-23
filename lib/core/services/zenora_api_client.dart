@@ -3718,6 +3718,51 @@ class ZenoraApiClient {
 
 
 
+  /// Creates or returns the authenticated user's Saved Messages room.
+  /// The PHP endpoint expects an empty JSON POST protected by the session CSRF token.
+  Future<Map<String, dynamic>> openSavedMessagesRoom() async {
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final csrf = await getCsrfToken(forceRefresh: attempt > 0);
+      try {
+        final response = await dio.post(
+          'saved_messages_open.php',
+          data: const <String, dynamic>{},
+          options: Options(
+            headers: {'X-CSRF-Token': csrf},
+            contentType: Headers.jsonContentType,
+          ),
+        );
+        final payload = _asStringMap(response.data);
+        final roomId = int.tryParse((payload['room_id'] ?? '').toString()) ?? 0;
+        if (payload['ok'] == true && roomId > 0) return payload;
+
+        final errorCode = (payload['error'] ?? '').toString();
+        final statusCode = response.statusCode;
+        if (attempt == 0 &&
+            (statusCode == 419 || errorCode == 'CSRF_INVALID')) {
+          continue;
+        }
+        throw ZenoraApiException(
+          errorCode.isEmpty ? 'SAVED_MESSAGES_OPEN_FAILED' : errorCode,
+          statusCode ?? 502,
+        );
+      } on DioException catch (error) {
+        final payload = _asStringMap(error.response?.data);
+        final errorCode = (payload['error'] ?? '').toString();
+        final statusCode = error.response?.statusCode;
+        if (attempt == 0 &&
+            (statusCode == 419 || errorCode == 'CSRF_INVALID')) {
+          continue;
+        }
+        throw ZenoraApiException(
+          errorCode.isEmpty ? 'SAVED_MESSAGES_OPEN_FAILED' : errorCode,
+          statusCode,
+        );
+      }
+    }
+    throw const ZenoraApiException('CSRF_TOKEN_UNAVAILABLE', 419);
+  }
+
   Future<Map<String, dynamic>> fetchParticipants({required int roomId}) async {
     if (roomId <= 0) {
       throw const ZenoraApiException('Invalid conversation identifier.', 422);

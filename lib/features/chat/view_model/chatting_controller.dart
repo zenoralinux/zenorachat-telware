@@ -68,6 +68,7 @@ class ChattingController {
   bool _didFetchZenoraRooms = false;
   bool _isFetchingRooms = false;
   bool _lastRoomsRefreshSucceeded = false;
+  Future<ChatModel?>? _savedMessagesOpenRequest;
   final Set<String> _publicRoomPreviewIds = <String>{};
   bool _roomsRefreshRequested = false;
   Completer<void>? _queuedRoomsRefreshCompleter;
@@ -278,6 +279,62 @@ class ChattingController {
     _lastRoomsRefreshSucceeded = false;
     await getUserChats(forceRefresh: true);
     return _lastRoomsRefreshSucceeded;
+  }
+
+  /// Ensures a Saved Messages room exists on the server, refreshes the
+  /// canonical room snapshot and returns its ChatModel for navigation.
+  /// Multiple taps share one in-flight request.
+  Future<ChatModel?> ensureSavedMessagesChat() {
+    final pending = _savedMessagesOpenRequest;
+    if (pending != null) return pending;
+
+    final request = _ensureSavedMessagesChat();
+    _savedMessagesOpenRequest = request;
+    return request.whenComplete(() {
+      if (identical(_savedMessagesOpenRequest, request)) {
+        _savedMessagesOpenRequest = null;
+      }
+    });
+  }
+
+  Future<ChatModel?> _ensureSavedMessagesChat() async {
+    if (USE_MOCK_DATA) {
+      for (final chat in _ref.read(chatsViewModelProvider)) {
+        if (chat.isSavedMessages) return chat;
+      }
+      return null;
+    }
+
+    final generation = _roomsGeneration;
+    final userId = _ref.read(userProvider)?.id;
+    final opened = await ZenoraApiClient.instance.openSavedMessagesRoom();
+    final roomId = int.tryParse((opened['room_id'] ?? '').toString()) ?? 0;
+    if (roomId <= 0) {
+      throw const ZenoraApiException('SAVED_MESSAGES_ROOM_ID_INVALID', 502);
+    }
+    if (generation != _roomsGeneration ||
+        userId == null ||
+        userId != _ref.read(userProvider)?.id) {
+      return null;
+    }
+
+    await getUserChats(forceRefresh: true);
+    if (generation != _roomsGeneration ||
+        userId != _ref.read(userProvider)?.id) {
+      return null;
+    }
+    if (!_lastRoomsRefreshSucceeded) {
+      throw const ZenoraApiException('SAVED_MESSAGES_REFRESH_FAILED', 502);
+    }
+
+    final roomIdString = roomId.toString();
+    for (final chat in _ref.read(chatsViewModelProvider)) {
+      if (chat.id == roomIdString && chat.isSavedMessages) return chat;
+    }
+    for (final chat in _ref.read(chatsViewModelProvider)) {
+      if (chat.isSavedMessages) return chat;
+    }
+    throw const ZenoraApiException('SAVED_MESSAGES_NOT_IN_ROOM_SNAPSHOT', 502);
   }
 
   /// Completes a public-room join and verifies the membership through a fresh
@@ -821,6 +878,7 @@ class ChattingController {
     _roomsRefreshTimer = null;
     _didFetchZenoraRooms = false;
     _lastRoomsRefreshSucceeded = false;
+    _savedMessagesOpenRequest = null;
     _publicRoomPreviewIds.clear();
     _lastSyncedMessageIds.clear();
     _historyFetchInProgress.clear();
