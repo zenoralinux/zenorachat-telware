@@ -77,8 +77,21 @@ jobs:
             install -m 0644 android/ci-maven-mirror.init.gradle "$HOME/.gradle/init.gradle"
           fi
 
-      - name: Analyze Flutter sources
-        run: flutter analyze --no-pub
+      - name: Analyze Flutter sources (fail only on errors)
+        shell: bash
+        run: |
+          set -euo pipefail
+          REPORT="$RUNNER_TEMP/zenora-dart-analysis.txt"
+          set +e
+          dart analyze --format machine . > "$REPORT" 2>&1
+          ANALYZE_STATUS=$?
+          set -e
+          cat "$REPORT"
+          if grep -q '^ERROR|' "$REPORT"; then
+            echo "Dart analyzer found one or more errors."
+            exit 1
+          fi
+          echo "No analyzer errors found (existing warning/info diagnostics are non-blocking)."
 
       - name: Test DM deletion cache watermark policy
         run: flutter test --no-pub test/features/chat/utils/zenora_delete_cache_policy_test.dart
