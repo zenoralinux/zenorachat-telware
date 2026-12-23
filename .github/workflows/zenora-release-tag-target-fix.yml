@@ -1,0 +1,38 @@
+name: Fix Zenora release tag to built source commit
+
+on:
+  push:
+    branches:
+      - "fix/zenora-message-purge-delete-cache-20261223"
+    paths:
+      - ".github/workflows/zenora-release-tag-target-fix.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  retarget-release-tag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Point release tag at the source commit used to build the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: android-v1.0.0-1-build-200005
+          TARGET_SHA: dff869dc986ac57514ed9c39f0e49edd38186baf
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$TARGET_SHA"
+          git push --force origin "$TARGET_SHA:refs/tags/$RELEASE_TAG"
+          ACTUAL_SHA="$(git ls-remote origin "refs/tags/$RELEASE_TAG" | awk '{print $1}')"
+          if [[ "$ACTUAL_SHA" != "$TARGET_SHA" ]]; then
+            echo "Release tag does not point to the APK source commit." >&2
+            exit 1
+          fi
+          echo "Release tag $RELEASE_TAG now points to $ACTUAL_SHA"
