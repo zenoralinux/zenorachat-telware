@@ -832,6 +832,37 @@ class ZenoraApiClient {
     return payload;
   }
 
+  /// Executes one StickerBot inline-keyboard callback. The bot may replace the
+  /// same message, which is reconciled by the standard message sync afterward.
+  Future<Map<String, dynamic>> stickerBotCallback({
+    required int roomId,
+    required int messageId,
+    required String data,
+  }) async {
+    if (roomId <= 0 || messageId <= 0 || data.trim().isEmpty) {
+      throw const ZenoraApiException('INVALID_STICKERBOT_CALLBACK', 422);
+    }
+    var csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) csrf = await getCsrfToken();
+    final response = await dio.post(
+      'stickerbot_callback.php',
+      data: FormData.fromMap(<String, dynamic>{
+        'room_id': roomId,
+        'data': data,
+        'message_id': messageId,
+      }),
+      options: _zenoraCsrfFormOptions(csrf),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'STICKERBOT_CALLBACK_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
   /// Loads the current user's saved GIF library from Zenora Web.
   Future<Map<String, dynamic>> fetchSavedGifs() async {
     final response = await dio.get(
