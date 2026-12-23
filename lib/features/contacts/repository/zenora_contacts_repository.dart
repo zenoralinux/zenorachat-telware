@@ -73,7 +73,8 @@ class ZenoraContactsRepository {
             resolveAvatar: _api.avatarThumbnailUrl,
           ),
         )
-        .where((contact) => contact.userId > 0)
+        .where((contact) =>
+            contact.userId > 0 && !contact.isReservedSystemAccount)
         .toList(growable: false);
     _contactsCache = contacts;
     _contactsCacheAt = DateTime.now();
