@@ -28,9 +28,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git fetch --no-tags origin "$TARGET_SHA"
-          git push --force origin "$TARGET_SHA:refs/tags/$RELEASE_TAG"
-          ACTUAL_SHA="$(git ls-remote origin "refs/tags/$RELEASE_TAG" | awk '{print $1}')"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$RELEASE_TAG" \
+            -f "sha=$TARGET_SHA" \
+            -F "force=true"
+          ACTUAL_SHA="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" --jq '.object.sha')"
           if [[ "$ACTUAL_SHA" != "$TARGET_SHA" ]]; then
             echo "Release tag does not point to the APK source commit." >&2
             exit 1
