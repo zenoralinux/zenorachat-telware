@@ -116,7 +116,7 @@ class ParentMessage extends StatelessWidget {
         .round()
         .clamp(0, 86400);
     if (seconds <= 0) return '';
-    return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+    return "${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}";
   }
 
   @override
