@@ -33,7 +33,14 @@ class ZenoraContact {
   final String accountType;
   final bool blockedByMe;
 
-  bool get isReservedSystemAccount => accountType != 'user';
+  bool get isReservedSystemAccount =>
+      accountType != 'user' ||
+      accountTypeForIdentity(
+            username: username,
+            chatId: chatId,
+            isBot: isBot,
+          ) !=
+          'user';
 
   static String accountTypeForIdentity({
     String username = '',
