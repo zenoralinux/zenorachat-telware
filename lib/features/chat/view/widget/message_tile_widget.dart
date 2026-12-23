@@ -70,6 +70,7 @@ class MessageTileWidget extends ConsumerWidget {
   final ZenoraReactionPolicy reactionPolicy;
   final Future<void> Function(String emoji)? onReact;
   final VoidCallback? onReactionDetails;
+  final VoidCallback? onBotStart;
   final String? highlightedReactionEmoji;
   final bool selectionGestureManagedByParent;
 
@@ -97,6 +98,7 @@ class MessageTileWidget extends ConsumerWidget {
       this.reactionPolicy = const ZenoraReactionPolicy(),
       this.onReact,
       this.onReactionDetails,
+      this.onBotStart,
       this.highlightedReactionEmoji,
       this.selectionGestureManagedByParent = false});
 
@@ -284,37 +286,28 @@ class MessageTileWidget extends ConsumerWidget {
   }
 
   Widget textMessage(keyValue, ref, String text) {
-    var renderedText = text;
-    final inlineRows = <List<Map<String, String>>>[];
-    if (chat?.accountType == 'bot' && text.startsWith(':inline:')) {
-      try {
-        final decoded = jsonDecode(text.substring(':inline:'.length));
-        if (decoded is Map && decoded['buttons'] is List) {
-          for (final rawRow in decoded['buttons'] as List) {
-            if (rawRow is! List) continue;
-            final row = <Map<String, String>>[];
-            for (final rawButton in rawRow) {
-              if (rawButton is! Map) continue;
-              final label = (rawButton['text'] ?? '').toString().trim();
-              final data = (rawButton['data'] ?? '').toString();
-              if (label.isEmpty || data.isEmpty) continue;
-              row.add(<String, String>{'text': label, 'data': data});
-            }
-            if (row.isNotEmpty) inlineRows.add(row);
-          }
-          renderedText = (decoded['text'] ?? '').toString();
-        }
-      } catch (error) {
-        debugPrint('[Zenora StickerBot] invalid inline keyboard payload: $error');
-      }
-    }
-    final callbackRoomId = int.tryParse(chatId) ?? 0;
-    final callbackMessageId = int.tryParse(messageModel.id ?? '') ?? 0;
+    // Sticker Bot's /start command is a link-like action, not an inline
+    // keyboard payload. Reuse the chat's normal send path when tapped.
+    final isBotStartCommand = chat?.accountType == 'bot' &&
+        text.trim().toLowerCase() == '/start';
+    final messageBody = HighlightTextWidget(
+      key: ValueKey(
+          '$keyValue${MessageKeys.messageContentPostfix.value}'),
+      text: text,
+      normalStyle: TextStyle(
+        color: isBotStartCommand ? Palette.accent : Palette.primaryText,
+        fontSize: 16,
+        decoration: isBotStartCommand ? TextDecoration.underline : null,
+        decorationColor: Palette.accent,
+      ),
+      highlightStyle: const TextStyle(
+        color: Palette.primaryText,
+        fontSize: 16,
+        backgroundColor: Color.fromRGBO(246, 225, 2, 0.43),
+      ),
+      highlights: highlights,
+    );
 
-    // The bubble parent supplies the full intrinsic content width. Stretching
-    // this column gives the heading and body the same left/right content edges.
-    // The sender label is physically left; HighlightTextWidget independently
-    // aligns each paragraph by its own Unicode direction.
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -335,38 +328,20 @@ class MessageTileWidget extends ConsumerWidget {
           roomId: int.tryParse(chatId) ?? 0,
         ),
         if (parentMessage != null) ParentMessage(parentMessage: parentMessage),
-        if (renderedText.trim().isNotEmpty)
-          HighlightTextWidget(
-            key: ValueKey(
-                '$keyValue${MessageKeys.messageContentPostfix.value}'),
-            text: renderedText,
-            normalStyle: const TextStyle(
-              color: Palette.primaryText,
-              fontSize: 16,
-            ),
-            highlightStyle: const TextStyle(
-                color: Palette.primaryText,
-                fontSize: 16,
-                backgroundColor: Color.fromRGBO(246, 225, 2, 0.43)),
-            highlights: highlights,
-          ),
-        if (inlineRows.isNotEmpty && callbackRoomId > 0 && callbackMessageId > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: StickerBotInlineKeyboard(
-              rows: inlineRows,
-              onPressed: (data) async {
-                await ZenoraApiClient.instance.stickerBotCallback(
-                  roomId: callbackRoomId,
-                  messageId: callbackMessageId,
-                  data: data,
-                );
-                await ref.read(chattingControllerProvider).syncNewMessages(
-                  chatId: chatId,
-                );
-              },
-            ),
-          ),
+        if (text.trim().isNotEmpty)
+          isBotStartCommand && onBotStart != null
+              ? Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: onBotStart,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: messageBody,
+                    ),
+                  ),
+                )
+              : messageBody,
       ],
     );
   }
@@ -576,6 +551,29 @@ class MessageTileWidget extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     String text = (messageModel.content?.toJson()['text'] ?? '').toString();
+    final inlineRows = <List<Map<String, String>>>[];
+    if (chat?.accountType == 'bot' && text.startsWith(':inline:')) {
+      try {
+        final decoded = jsonDecode(text.substring(':inline:'.length));
+        if (decoded is Map && decoded['buttons'] is List) {
+          for (final rawRow in decoded['buttons'] as List) {
+            if (rawRow is! List) continue;
+            final row = <Map<String, String>>[];
+            for (final rawButton in rawRow) {
+              if (rawButton is! Map) continue;
+              final label = (rawButton['text'] ?? '').toString().trim();
+              final data = (rawButton['data'] ?? '').toString();
+              if (label.isEmpty || data.isEmpty) continue;
+              row.add(<String, String>{'text': label, 'data': data});
+            }
+            if (row.isNotEmpty) inlineRows.add(row);
+          }
+          text = (decoded['text'] ?? '').toString();
+        }
+      } catch (error) {
+        debugPrint('[Zenora StickerBot] invalid inline keyboard payload: $error');
+      }
+    }
     final isSystemMessage = messageModel.isAnnouncement ||
         messageModel.messageType == MessageType.announcement;
     if (isSystemMessage) {
@@ -1183,6 +1181,39 @@ class MessageTileWidget extends ConsumerWidget {
             },
           ),
             ),
+            if (inlineRows.isNotEmpty &&
+                chat?.accountType == 'bot' &&
+                (int.tryParse(chatId) ?? 0) > 0 &&
+                (int.tryParse(messageModel.id ?? '') ?? 0) > 0)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  top: 3,
+                  start: 2,
+                  end: 2,
+                  bottom: 3,
+                ),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.of(context).size.width * 0.75,
+                  ),
+                  child: StickerBotInlineKeyboard(
+                    rows: inlineRows,
+                    onPressed: (data) async {
+                      await ZenoraApiClient.instance.stickerBotCallback(
+                        roomId: int.parse(chatId),
+                        messageId: int.parse(messageModel.id!),
+                        data: data,
+                      );
+                      await ref
+                          .read(chattingControllerProvider)
+                          .syncNewMessages(
+                            chatId: chatId,
+                            forceRefresh: true,
+                          );
+                    },
+                  ),
+                ),
+              ),
           ],
         ),
       ),
