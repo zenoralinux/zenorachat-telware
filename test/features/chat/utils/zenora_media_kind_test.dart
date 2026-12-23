@@ -172,7 +172,7 @@ void main() {
       }), 'document');
     });
 
-    test('stored music and voice kinds remain semantic media', {
+    test('stored music and voice kinds remain semantic media', () {
       expect(normalizeZenoraMediaKind(<String, dynamic>{
         'media_kind': 'music',
         'upload_media_kind': 'music',
