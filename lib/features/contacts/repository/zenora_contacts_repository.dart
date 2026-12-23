@@ -120,7 +120,8 @@ class ZenoraContactsRepository {
             resolveAvatar: _api.avatarThumbnailUrl,
           ),
         )
-        .where((contact) => contact.userId > 0)
+        .where((contact) =>
+            contact.userId > 0 && !contact.isReservedSystemAccount)
         .toList(growable: false);
   }
 
@@ -165,8 +166,24 @@ class ZenoraContactsRepository {
     return payload;
   }
 
-  Future<void> addContact(int userId, String customName) async {
+  Future<void> addContact(
+    int userId,
+    String customName, {
+    String username = '',
+    String chatId = '',
+    String accountType = 'user',
+    bool isBot = false,
+  }) async {
     _validateUserId(userId);
+    if (ZenoraContact.accountTypeForIdentity(
+          username: username,
+          chatId: chatId,
+          accountType: accountType,
+          isBot: isBot,
+        ) !=
+        'user') {
+      throw StateError('SYSTEM_ACCOUNT_CANNOT_BE_CONTACT');
+    }
     final name = customName.trim();
     if (name.length > 64) {
       throw ArgumentError.value(customName, 'customName', 'Maximum 64 characters.');
