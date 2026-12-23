@@ -1120,6 +1120,26 @@ class ChatRemoteRepository {
         final isChannelGroupMirror = _asBool(row['is_channel_group_mirror']);
         final channelSource = _asMap(row['channel_source_room']);
         final mirrorSourceRoomId = _asInt(channelSource['id']);
+        final rawReplyPreview = _asMap(row['reply_preview']);
+        Map<String, dynamic>? replyPreview;
+        if (rawReplyPreview.isNotEmpty) {
+          replyPreview = Map<String, dynamic>.from(rawReplyPreview);
+          final replyThumbnail = client.resolvePublicUrl(_firstNonEmpty(<dynamic>[
+            replyPreview['thumbnail_url'],
+            replyPreview['chat_list_thumbnail_url'],
+            replyPreview['message_thumbnail_url'],
+            replyPreview['preview_url'],
+          ]));
+          if (replyThumbnail.isNotEmpty) {
+            replyPreview['thumbnail_url'] = replyThumbnail;
+          }
+          final replyArtwork = client.resolvePublicUrl(
+            (replyPreview['artwork_url'] ?? '').toString(),
+          );
+          if (replyArtwork.isNotEmpty) {
+            replyPreview['artwork_url'] = replyArtwork;
+          }
+        }
         final userStates = <String, MessageState>{};
         final rawUserStates = _asMap(row['user_states']);
         for (final entry in rawUserStates.entries) {
@@ -1141,6 +1161,7 @@ class ChatRemoteRepository {
           parentMessage: _asInt(row['reply_to_id']) > 0
               ? _asInt(row['reply_to_id']).toString()
               : null,
+          replyPreview: replyPreview,
           isForward: forwardedFromId > 0 || _asBool(row['is_forwarded']),
           forwardedFromMessageId: forwardedFromId,
           forwardedFromSourceRoomId:
