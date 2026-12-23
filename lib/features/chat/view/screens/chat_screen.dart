@@ -1,6 +1,7 @@
 // ignore_for_file: must_be_immutable
 
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +23,7 @@ import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/popup_menu_widget.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
@@ -35,6 +37,7 @@ import 'package:telware_cross_platform/features/chat/utils/mention_reply_visibil
 import 'package:telware_cross_platform/features/chat/utils/zenora_channel_composer_policy.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/bottom_input_bar_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/call_overlay_widget.dart';
+import 'package:telware_cross_platform/features/user/view/widget/avatar_generator.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_header_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_messages_list.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_details_sheet.dart';
@@ -2498,9 +2501,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
             selected: index == _currentMatchIndex,
             selectedTileColor: Palette.trinary,
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
-            leading: CircleAvatar(
-              backgroundImage: avatarUrl.isEmpty ? null : NetworkImage(avatarUrl),
-              child: avatarUrl.isEmpty ? const Icon(Icons.person_outline) : null,
+            leading: SizedBox(
+              width: 40,
+              height: 40,
+              child: _buildChatSearchResultAvatar(message),
             ),
             title: Text(
               _chatSearchSenderLabel(message),
@@ -2524,6 +2528,34 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           );
         },
       ),
+    );
+  }
+
+  Widget _buildChatSearchResultAvatar(MessageModel message) {
+    final avatarUrl = message.searchSenderAvatarUrl?.trim() ?? '';
+    final senderId = message.senderId.trim();
+    final senderName = _chatSearchSenderLabel(message);
+    Widget fallback() => AvatarGenerator(
+          name: senderName,
+          backgroundColor: ZenoraAvatarAccent.forUserId(senderId),
+          size: 40,
+        );
+
+    if (avatarUrl.isEmpty) return fallback();
+    return FutureBuilder<Uint8List?>(
+      future: ZenoraApiClient.instance.downloadAvatarBytes(avatarUrl),
+      builder: (context, snapshot) {
+        final bytes = snapshot.data;
+        if (bytes == null || bytes.isEmpty) return fallback();
+        return ClipOval(
+          child: Image.memory(
+            bytes,
+            width: 40,
+            height: 40,
+            fit: BoxFit.cover,
+          ),
+        );
+      },
     );
   }
 
