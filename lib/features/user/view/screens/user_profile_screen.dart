@@ -332,7 +332,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
 
   Future<void> _refreshContactMembership({bool forceRefresh = false}) async {
     final userId = _profileUserId();
-    if (_isCurrentUser || userId <= 0) return;
+    if (_isCurrentUser || userId <= 0 || _user?.isReservedSystemAccount == true) return;
     if (mounted) {
       setState(() {
         _contactStatusLoading = true;
@@ -442,7 +442,12 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
   Future<void> _addOrEditContact() async {
     final user = _user;
     final userId = _profileUserId();
-    if (user == null || userId <= 0 || _contactActionBusy) return;
+    if (user == null ||
+        userId <= 0 ||
+        user.isReservedSystemAccount ||
+        _contactActionBusy) {
+      return;
+    }
 
     final initialName = _isContact && _contactCustomName.trim().isNotEmpty
         ? _contactCustomName
@@ -466,6 +471,9 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
         await ZenoraContactsRepository.instance.addContact(
           userId,
           customName,
+          username: user.username,
+          chatId: user.publicUsername ?? '',
+          accountType: user.accountType,
         );
       }
       await _refreshContactChats();
@@ -1061,18 +1069,29 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                             title: Text(_blockedByMe ? 'Unblock user' : 'Block user'),
                           ),
                         ),
-                      if (!_isCurrentUser && _contactStatusLoading)
+                      if (!_isCurrentUser &&
+                          _user != null &&
+                          !_user!.isReservedSystemAccount &&
+                          _contactStatusLoading)
                         const PopupMenuItem<String>(
                           enabled: false,
                           value: 'contactLoading',
                           child: Text('Checking contacts…'),
                         ),
-                      if (!_isCurrentUser && _contactStatusError)
+                      if (!_isCurrentUser &&
+                          _user != null &&
+                          !_user!.isReservedSystemAccount &&
+                          _contactStatusError)
                         const PopupMenuItem<String>(
                           value: 'refreshContact',
                           child: Text('Retry contact status'),
                         ),
-                      if (!_isCurrentUser && !_contactStatusLoading && !_contactStatusError && !_isContact)
+                      if (!_isCurrentUser &&
+                          _user != null &&
+                          !_user!.isReservedSystemAccount &&
+                          !_contactStatusLoading &&
+                          !_contactStatusError &&
+                          !_isContact)
                         const PopupMenuItem<String>(
                           value: 'addContact',
                           child: ListTile(
@@ -1081,7 +1100,12 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                             title: Text('Add to Contacts'),
                           ),
                         ),
-                      if (!_isCurrentUser && !_contactStatusLoading && !_contactStatusError && _isContact)
+                      if (!_isCurrentUser &&
+                          _user != null &&
+                          !_user!.isReservedSystemAccount &&
+                          !_contactStatusLoading &&
+                          !_contactStatusError &&
+                          _isContact)
                         const PopupMenuItem<String>(
                           value: 'editContact',
                           child: ListTile(
@@ -1090,7 +1114,12 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                             title: Text('Edit Contact Name'),
                           ),
                         ),
-                      if (!_isCurrentUser && !_contactStatusLoading && !_contactStatusError && _isContact)
+                      if (!_isCurrentUser &&
+                          _user != null &&
+                          !_user!.isReservedSystemAccount &&
+                          !_contactStatusLoading &&
+                          !_contactStatusError &&
+                          _isContact)
                         const PopupMenuItem<String>(
                           value: 'removeContact',
                           child: ListTile(
