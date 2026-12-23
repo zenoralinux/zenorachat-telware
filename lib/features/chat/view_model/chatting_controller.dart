@@ -533,11 +533,18 @@ class ChattingController {
         debugPrint('Zenora accepted text send without a usable message ID.');
         return;
       }
+      final rawReplyPreview = responseMessage?['reply_preview'];
+      final replyPreview = rawReplyPreview is Map
+          ? rawReplyPreview.map(
+              (key, value) => MapEntry(key.toString(), value),
+            )
+          : null;
       await updateMessageId(
         msgId: serverMessageId,
         msgLocalId: localMessageId,
         chatId: chatId,
         isAppropriate: true,
+        replyPreview: replyPreview,
       );
     } finally {
       _textSendInProgress.remove(key);
@@ -2676,11 +2683,18 @@ class ChattingController {
         uploadFailed: false,
         clearUploadError: true,
       );
+      final rawReplyPreview = message?['reply_preview'];
+      final replyPreview = rawReplyPreview is Map
+          ? rawReplyPreview.map(
+              (key, value) => MapEntry(key.toString(), value),
+            )
+          : null;
       await updateMessageId(
         msgId: serverMessageId,
         msgLocalId: operationLocalId,
         chatId: normalizedChatId,
         isAppropriate: true,
+        replyPreview: replyPreview,
       );
       return true;
     } finally {
@@ -4406,12 +4420,14 @@ class ChattingController {
     required String msgLocalId,
     required String chatId,
     required bool isAppropriate,
+    Map<String, dynamic>? replyPreview,
   }) async {
     _ref.read(chatsViewModelProvider.notifier).updateMsgId(
           newMsgId: msgId,
           msgLocalId: msgLocalId,
           chatId: chatId,
           isAppropriate: isAppropriate,
+          replyPreview: replyPreview,
         );
     await _persistCurrentZenoraChats();
   }
