@@ -1901,7 +1901,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
             content: voiceContent,
             msgType: MessageType.normal,
             contentType: MessageContentType.audio,
-            chatType: chatModel.type,
+            chatType: ChatType.private,
             chatModel: chatModel,
             parentMessgeId: replyToMessageId,
             encryptionKey: chatModel.encryptionKey,
