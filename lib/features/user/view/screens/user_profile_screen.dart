@@ -395,7 +395,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
   }
 
   Future<void> _toggleBlockUser() async {
-    if (_user?.isReservedSystemAccount == true) return;
+    if (_user == null || _user!.isReservedSystemAccount) return;
     final userId = _profileUserId();
     if (_isCurrentUser || userId <= 0 || _blockActionBusy ||
         _blockStatusLoading || _blockStatusError) {
@@ -1017,7 +1017,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                           child: Text('Delete profile photo'),
                         ),
                       if (!_isCurrentUser &&
-                          _user?.isReservedSystemAccount != true &&
+                          _user != null && !_user!.isReservedSystemAccount &&
                           (_blockStatusLoading || _blockActionBusy))
                         const PopupMenuItem<String>(
                           enabled: false,
@@ -1033,7 +1033,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                           ),
                         ),
                       if (!_isCurrentUser &&
-                          _user?.isReservedSystemAccount != true &&
+                          _user != null && !_user!.isReservedSystemAccount &&
                           _blockStatusError)
                         const PopupMenuItem<String>(
                           value: 'refreshBlockStatus',
@@ -1044,7 +1044,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                           ),
                         ),
                       if (!_isCurrentUser &&
-                          _user?.isReservedSystemAccount != true &&
+                          _user != null && !_user!.isReservedSystemAccount &&
                           !_blockStatusLoading &&
                           !_blockActionBusy &&
                           !_blockStatusError)
