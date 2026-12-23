@@ -1,4 +1,4 @@
-name: Fix Zenora release tag to built source commit
+name: Publish source-pinned Zenora arm64 release
 
 on:
   push:
@@ -10,30 +10,59 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
-  retarget-release-tag:
+  publish-source-pinned-release:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout branch
+      - name: Checkout build source
         uses: actions/checkout@v4
         with:
+          ref: dff869dc986ac57514ed9c39f0e49edd38186baf
           fetch-depth: 1
 
-      - name: Point release tag at the source commit used to build the APK
+      - name: Download the verified APK artifact from build run
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: android-v1.0.0-1-build-200005
-          TARGET_SHA: dff869dc986ac57514ed9c39f0e49edd38186baf
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          gh run download 51375223397 \
+            --repo "$GITHUB_REPOSITORY" \
+            --name zenora-chat-arm64-message-purge \
+            --dir dist
+          APK_FILE="$(find dist -maxdepth 2 -type f -name '*.apk' ! -name '*.sha256' | head -n 1)"
+          test -n "$APK_FILE" && test -s "$APK_FILE"
+          SHA_FILE="$APK_FILE.sha256"
+          test -s "$SHA_FILE"
+          sha256sum --check "$SHA_FILE"
+
+      - name: Publish release pinned to the exact APK source commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: android-v1.0.0-1-build-200005-source
         shell: bash
         run: |
           set -euo pipefail
-          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$RELEASE_TAG" \
-            -f "sha=$TARGET_SHA" \
-            -F "force=true"
-          ACTUAL_SHA="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" --jq '.object.sha')"
-          if [[ "$ACTUAL_SHA" != "$TARGET_SHA" ]]; then
-            echo "Release tag does not point to the APK source commit." >&2
-            exit 1
-          fi
-          echo "Release tag $RELEASE_TAG now points to $ACTUAL_SHA"
+          APK_FILE="$(find dist -maxdepth 2 -type f -name '*.apk' ! -name '*.sha256' | head -n 1)"
+          SHA_FILE="$APK_FILE.sha256"
+          NOTES_FILE="$RUNNER_TEMP/zenora-source-pinned-release-notes.md"
+          cat > "$NOTES_FILE" <<'NOTES'
+          Source-pinned Zenora chat Android arm64-v8a release.
+
+          This is the verified APK artifact built by workflow run 51375223397 from source commit dff869dc986ac57514ed9c39f0e49edd38186baf.
+
+          - Prevents cleared private-chat history from returning from Hive by enforcing the server-provided per-user message watermark before local cache merge.
+          - Tapping a visible @username opens an exact privacy-visible private user match; otherwise the existing exact public group/channel resolver is used.
+          - Telegram-style @[name](user_id) mentions are clickable and open the corresponding private conversation.
+          - Companion Web/API branch: fix/zenora-message-purge-delete-cache-20261223. Deploy its PHP changes to https://miladalizadw.ir/telegram before testing server-side Delete for Everyone content purge.
+          - Delete for me remains per-user hide. Delete for everyone removes message body and media references, clears dependent message metadata and removes only unreferenced media after commit. Message IDs remain as content-free tombstones for referential integrity; backups and external copies are outside this operation.
+          NOTES
+          gh release create "$RELEASE_TAG" "$APK_FILE" "$SHA_FILE" \
+            --target dff869dc986ac57514ed9c39f0e49edd38186baf \
+            --title "Zenora chat Android arm64 - build 200005 (source pinned)" \
+            --notes-file "$NOTES_FILE"
+
+          # Hide the earlier release whose pre-existing tag pointed at main.
+          gh release edit android-v1.0.0-1-build-200005 --draft || true
