@@ -155,6 +155,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   bool _joiningPreviewRoom = false;
   bool _blockActionBusy = false;
   bool _botStartBusy = false;
+  bool _chatActionBusy = false;
   bool _channelMuteActionBusy = false;
   bool _previewJoinRequestSent = false;
   bool showMuteOptions = false;
@@ -2962,6 +2963,223 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         onSelected: _handlePopupMenuSelection);
   }
 
+  Future<String?> _showPrivateChatDeleteScope({
+    required bool clearHistory,
+  }) {
+    return showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Palette.secondary,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Palette.accentText.withOpacity(0.55),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                clearHistory ? 'Clear chat history' : 'Delete chat',
+                style: const TextStyle(
+                  color: Palette.primaryText,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                clearHistory
+                    ? 'Choose who should lose the messages in this private chat.'
+                    : 'Choose whether this private conversation is removed only for you or for both participants.',
+                style: const TextStyle(
+                  color: Palette.accentText,
+                  fontSize: 13,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 14),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(
+                  Icons.person_outline_rounded,
+                  color: Palette.primaryText,
+                ),
+                title: const Text(
+                  'Delete for me',
+                  style: TextStyle(color: Palette.primaryText),
+                ),
+                subtitle: Text(
+                  clearHistory
+                      ? 'The other participant keeps their messages.'
+                      : 'The chat remains available to the other participant.',
+                  style: const TextStyle(color: Palette.accentText, fontSize: 12),
+                ),
+                onTap: () => Navigator.of(sheetContext).pop('me'),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(
+                  Icons.people_outline_rounded,
+                  color: Palette.error,
+                ),
+                title: const Text(
+                  'Delete for both participants',
+                  style: TextStyle(color: Palette.primaryText),
+                ),
+                subtitle: const Text(
+                  'Remove the existing messages for both sides.',
+                  style: TextStyle(color: Palette.accentText, fontSize: 12),
+                ),
+                onTap: () => Navigator.of(sheetContext).pop('both'),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                width: double.infinity,
+                child: TextButton(
+                  onPressed: () => Navigator.of(sheetContext).pop(),
+                  child: const Text('CANCEL'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _clearCurrentChatHistory() async {
+    if (_chatActionBusy || !mounted || _isRoomPreview) return;
+    final roomId = int.tryParse(chatModel.id ?? '') ?? 0;
+    if (roomId <= 0) {
+      showToastMessage('This conversation is not ready yet.');
+      return;
+    }
+
+    if (chatModel.type != ChatType.private) {
+      showToastMessage('Clear History is available for private chats and Saved Messages.');
+      return;
+    }
+
+    final isSavedMessages = chatModel.isSavedMessages;
+    final scope = isSavedMessages
+        ? 'me'
+        : await _showPrivateChatDeleteScope(clearHistory: true);
+    if (scope == null || !mounted) return;
+
+    setState(() => _chatActionBusy = true);
+    try {
+      final controller = ref.read(chattingControllerProvider);
+      if (isSavedMessages) {
+        await controller.performBulkChatAction(
+          action: 'delete',
+          roomIds: <String>[roomId.toString()],
+        );
+        if (mounted) showToastMessage('Saved Messages history cleared.');
+      } else {
+        final result = await controller.clearPrivateChatHistory(
+          roomId: roomId.toString(),
+          deleteScope: scope,
+        );
+        final count =
+            int.tryParse((result['deleted_count'] ?? '').toString()) ?? 0;
+        if (mounted) {
+          showToastMessage(
+            count == 0 ? 'Chat history is already empty.' : 'Chat history cleared.',
+          );
+        }
+      }
+    } catch (error) {
+      if (mounted) {
+        showToastMessage(
+          'Could not clear chat history: ${error.toString().replaceAll('_', ' ')}',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _chatActionBusy = false);
+    }
+  }
+
+  Future<void> _deleteCurrentChat() async {
+    if (_chatActionBusy || !mounted || _isRoomPreview) return;
+    final roomId = int.tryParse(chatModel.id ?? '') ?? 0;
+    if (roomId <= 0) {
+      showToastMessage('This conversation is not ready yet.');
+      return;
+    }
+
+    String scope = 'me';
+    if (chatModel.type == ChatType.private && !chatModel.isSavedMessages) {
+      final selectedScope =
+          await _showPrivateChatDeleteScope(clearHistory: false);
+      if (selectedScope == null || !mounted) return;
+      scope = selectedScope;
+    } else if (!chatModel.isSavedMessages) {
+      final isConfirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: Palette.secondary,
+          title: Text(
+            chatModel.type == ChatType.channel ? 'Leave channel?' : 'Leave group?',
+            style: const TextStyle(color: Palette.primaryText),
+          ),
+          content: const Text(
+            'You will leave this conversation and it will be removed from your chat list.',
+            style: TextStyle(color: Palette.accentText),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('CANCEL'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('LEAVE', style: TextStyle(color: Palette.error)),
+            ),
+          ],
+        ),
+      );
+      if (isConfirmed != true || !mounted) return;
+    }
+
+    setState(() => _chatActionBusy = true);
+    try {
+      await ref.read(chattingControllerProvider).performBulkChatAction(
+        action: 'delete',
+        roomIds: <String>[roomId.toString()],
+        deleteScopes: chatModel.type == ChatType.private && !chatModel.isSavedMessages
+            ? <String, String>{roomId.toString(): scope}
+            : const <String, String>{},
+      );
+      if (!mounted) return;
+      if (chatModel.isSavedMessages) {
+        showToastMessage('Saved Messages history cleared.');
+      } else {
+        context.pop();
+      }
+    } catch (error) {
+      if (!mounted) return;
+      showToastMessage(
+        'Could not delete this chat: ${error.toString().replaceAll('_', ' ')}',
+      );
+    } finally {
+      if (mounted) setState(() => _chatActionBusy = false);
+    }
+  }
+
   void _handlePopupMenuSelection(String value) {
     final bool noChat = chatModel.id == null;
     switch (value) {
@@ -3012,6 +3230,12 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         break;
       case 'unmute-chat':
         _setChatMute(false, null);
+        break;
+      case 'clear-history':
+        unawaited(_clearCurrentChatHistory());
+        break;
+      case 'delete-chat':
+        unawaited(_deleteCurrentChat());
         break;
       case 'mute-30m':
         if (noChat) {
