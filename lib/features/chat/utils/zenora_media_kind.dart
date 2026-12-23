@@ -25,14 +25,13 @@ String normalizeZenoraMediaKind(Map<String, dynamic> row) {
   // they are promoted only when their original message timestamp predates
   // the Send as File rollout.
   final uploadIsDocument = uploadKind == 'document' || uploadKind == 'file';
+  final legacyAudioDocument =
+      uploadIsDocument && _isLegacyZenoraAudioDocument(row);
+  // Preserve Send as File for every non-audio item, regardless of age or
+  // stale API-derived photo/video kinds.
+  if (uploadIsDocument && !legacyAudioDocument) return 'document';
 
-  if (explicit == 'voice' || explicit == 'music') {
-    if (uploadIsDocument) {
-      if (!_isLegacyZenoraAudioDocument(row)) return 'document';
-      return explicit;
-    }
-    return explicit;
-  }
+  if (explicit == 'voice' || explicit == 'music') return explicit;
   if (uploadKind == 'voice' || uploadKind == 'music') return uploadKind;
 
   const semanticKinds = <String>{
@@ -75,11 +74,6 @@ String normalizeZenoraMediaKind(Map<String, dynamic> row) {
       hasAudioExtension ||
       explicit == 'audio' ||
       uploadKind == 'audio';
-  final legacyAudioDocument = uploadIsDocument &&
-      hasAudioEvidence &&
-      _isLegacyZenoraAudioDocument(row);
-
-  if (uploadIsDocument && !legacyAudioDocument) return 'document';
   if (voiceName) return 'voice';
   if (hasAudioEvidence) return 'music';
 
@@ -113,8 +107,47 @@ bool _isLegacyZenoraAudioDocument(Map<String, dynamic> row) {
       .trim();
   if (rawTimestamp.isEmpty) return false;
   final createdAt = DateTime.tryParse(rawTimestamp.replaceFirst(' ', 'T'));
-  if (createdAt == null) return false;
-  return createdAt.isBefore(DateTime(2026, 12, 21));
+  if (createdAt == null ||
+      !createdAt.isBefore(DateTime(2026, 12, 21))) {
+    return false;
+  }
+
+  final mime = (row['mime'] ?? '')
+      .toString()
+      .split(';')
+      .first
+      .trim()
+      .toLowerCase();
+  final originalName =
+      (row['original_name'] ?? '').toString().trim().toLowerCase();
+  final storedName =
+      (row['stored_name'] ?? '').toString().trim().toLowerCase();
+  final audioExtension = RegExp(
+    r'\.(mp3|mp2|mp1|mpga|flac|m4a|m4b|mp4a|aac|wav|wave|ogg|oga|opus|aiff|aif|wma|ape|amr|3ga)
+
+/// Normalize a single attachment in a mixed album. An attachment's kind must
+/// never be inferred from its siblings or from the album's logical message kind.
+String normalizeZenoraMediaItemKind(Map<String, dynamic> item) {
+  const knownKinds = <String>{
+    'photo', 'image', 'video', 'gif', 'sticker', 'document', 'file',
+  };
+  final explicit = (item['media_kind'] ?? item['mediaKind'] ?? '')
+      .toString().trim().toLowerCase();
+  if (knownKinds.contains(explicit)) return explicit;
+  final mime = (item['mime'] ?? item['mime_type'] ?? '')
+      .toString().split(';').first.trim().toLowerCase();
+  if (mime == 'image/gif') return 'gif';
+  if (mime.startsWith('image/')) return 'photo';
+  if (mime.startsWith('video/')) return 'video';
+  return 'document';
+}
+,
+  );
+  return mime.startsWith('audio/') ||
+      mime == 'application/ogg' ||
+      mime == 'application/x-ogg' ||
+      audioExtension.hasMatch(originalName) ||
+      audioExtension.hasMatch(storedName);
 }
 
 /// Normalize a single attachment in a mixed album. An attachment's kind must
