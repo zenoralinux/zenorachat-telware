@@ -258,6 +258,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
           messageModel: tileMessage,
           chatId: roomId,
           isSentByMe: isOutgoingMessage,
+          isCurrentUserAuthor: item.senderId == currentUserId,
           showInfo: widget.type != ChatType.private,
           nameColor: senderNameColor,
           highlights: widget.messageMatches[index] ?? const [MapEntry(0, 0)],

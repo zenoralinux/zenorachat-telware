@@ -52,6 +52,7 @@ class MessageTileWidget extends ConsumerWidget {
   final MessageModel messageModel;
   final String chatId;
   final bool isSentByMe;
+  final bool isCurrentUserAuthor;
   final bool showInfo;
   final Color nameColor;
   final Color imageColor;
@@ -80,6 +81,7 @@ class MessageTileWidget extends ConsumerWidget {
       required this.messageModel,
       required this.chatId,
       required this.isSentByMe,
+      this.isCurrentUserAuthor = false,
       this.showInfo = false,
       this.nameColor = Palette.primary,
       this.imageColor = Palette.primary,
@@ -606,12 +608,10 @@ class MessageTileWidget extends ConsumerWidget {
     }
 
     final keyValue = (key as ValueKey).value;
-    final currentUser = ref.read(userProvider);
     final canDeleteMessage = canDeleteZenoraMessage(
-      isOwnMessage: messageModel.senderId == currentUser?.id,
+      isOwnMessage: isCurrentUserAuthor,
       chatType: chat?.type,
       isSavedMessages: chat?.isSavedMessages ?? false,
-      isSiteAdmin: currentUser?.isAdmin ?? false,
       isRoomOwner: chat?.isOwner ?? false,
       canDeleteMessages: chat?.canDeleteMessages ?? false,
     );
@@ -684,8 +684,7 @@ class MessageTileWidget extends ConsumerWidget {
                   // with this entry when an action is selected.
                   builder: (_) => FloatingMenuOverlay(
                     anchorRect: anchorRect,
-                    isSentByMe:
-                        messageModel.senderId == currentUser?.id,
+                    isSentByMe: isCurrentUserAuthor,
                     showDelete: canDeleteMessage,
                     quickReactions: reactionPolicy.enabled &&
                             reactionPolicy.canReact &&
