@@ -1782,6 +1782,18 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     bool? clearReplyAfterSend,
   }) async {
     if (_isRoomPreview) return;
+
+    // Snapshot the selected reply before any asynchronous work. A reply to a
+    // locally pending message has no durable server ID yet and must not silently
+    // degrade into a normal message.
+    final selectedReply = replyMessage;
+    final replyToMessageId = selectedReply?.id;
+    if (selectedReply != null &&
+        (int.tryParse(replyToMessageId ?? '') ?? 0) <= 0) {
+      showToastMessage('Wait until the selected message finishes sending before replying.');
+      return;
+    }
+
     if (contentType.trim().toLowerCase() == 'file') {
       if (filePath == null || filePath.trim().isEmpty) {
         showToastMessage('Media file is missing');
@@ -1792,7 +1804,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         filePath: filePath,
         fileName: fileName,
         caption: caption ?? _messageController.text,
-        replyToMessageId: replyMessage?.id,
+        replyToMessageId: replyToMessageId,
       );
       if (!sent) {
         showToastMessage('Failed to send file');
@@ -1815,7 +1827,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         filePath: filePath,
         fileName: fileName,
         caption: caption ?? _messageController.text,
-        replyToMessageId: replyMessage?.id,
+        replyToMessageId: replyToMessageId,
       );
       if (!sent) {
         showToastMessage("Failed to send photo. The pending send can be retried after reconnecting.");
@@ -1839,7 +1851,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         fileName: fileName,
         caption: caption ?? _messageController.text,
         durationSeconds: durationSeconds ?? 0,
-        replyToMessageId: replyMessage?.id,
+        replyToMessageId: replyToMessageId,
       );
       if (!sent) {
         showToastMessage("Failed to send video. The pending send can be retried after reconnecting.");
@@ -1875,18 +1887,51 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         mime: mime,
         sizeBytes: sizeBytes,
       );
+      final beforeLocalIds = <String>{};
+      final beforeChat = ref
+          .read(chatsViewModelProvider.notifier)
+          .getChatById(chatModel.id ?? '');
+      if (beforeChat != null) {
+        beforeLocalIds.addAll(
+          beforeChat.messages.map((message) => message.localId),
+        );
+      }
+
       await ref.read(chattingControllerProvider).sendMsg(
             content: voiceContent,
             msgType: MessageType.normal,
             contentType: MessageContentType.audio,
-            chatType: ChatType.private,
+            chatType: chatModel.type,
             chatModel: chatModel,
-            parentMessgeId: replyMessage?.id,
+            parentMessgeId: replyToMessageId,
             encryptionKey: chatModel.encryptionKey,
             initializationVector: chatModel.initializationVector,
           );
+
+      final latestChat = ref
+          .read(chatsViewModelProvider.notifier)
+          .getChatById(chatModel.id ?? '');
+      MessageModel? sentVoice;
+      for (final candidate in latestChat?.messages ?? const <MessageModel>[]) {
+        if (!beforeLocalIds.contains(candidate.localId) &&
+            candidate.content is AudioContent &&
+            (candidate.content as AudioContent).filePath == path) {
+          sentVoice = candidate;
+          break;
+        }
+      }
+      final voiceSucceeded = sentVoice != null &&
+          sentVoice.id != null &&
+          !(sentVoice.content as AudioContent).uploadFailed;
+      if (!voiceSucceeded) {
+        // Keep the Reply target selected while the failed voice remains
+        // retryable from its optimistic bubble.
+        return;
+      }
+
       _messageController.clear();
       _updateDraft(true);
+      if (clearReplyAfterSend != false) _unreferenceMessages();
       return;
     }
 
@@ -1905,7 +1950,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
             caption: caption ?? _messageController.text,
             durationSeconds: durationSeconds ?? 0,
             thumbnailPath: thumbnailPath,
-            replyToMessageId: replyMessage?.id,
+            replyToMessageId: replyToMessageId,
           );
       if (!sent) {
         showToastMessage("Failed to send video note");
@@ -1913,6 +1958,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       }
       _messageController.clear();
       _updateDraft(true);
+      if (clearReplyAfterSend != false) _unreferenceMessages();
       return;
     }
 
@@ -1968,7 +2014,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       timestamp: DateTime.now(),
       messageType: MessageType.normal,
       userStates: {},
-      parentMessage: replyMessage?.id,
+      parentMessage: replyToMessageId,
     );
     _messageController.clear();
     _updateDraft(true);
@@ -1978,7 +2024,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           contentType: newMessage.messageContentType,
           chatType: ChatType.private,
           chatModel: chatModel,
-          parentMessgeId: replyMessage?.id,
+          parentMessgeId: replyToMessageId,
 
           encryptionKey: chatModel.encryptionKey,
           initializationVector: chatModel.initializationVector,
