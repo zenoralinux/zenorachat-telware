@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - "fix/zenora-message-purge-delete-cache-20261223"
+    paths-ignore:
+      - ".github/workflows/zenora-release-tag-target-fix.yml"
   workflow_dispatch:
 
 permissions:
