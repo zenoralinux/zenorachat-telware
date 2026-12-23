@@ -83,6 +83,24 @@ void main() {
       expect(target?.username, 'zenora_news');
     });
 
+    test('extracts numeric private user IDs from encoded mention tokens', () {
+      expect(
+        ZenoraRoomLinkHandler.userIdFromMentionToken('@[Milad](42)'),
+        42,
+      );
+    });
+
+    test('rejects malformed or non-numeric encoded mention targets', () {
+      expect(
+        ZenoraRoomLinkHandler.userIdFromMentionToken('@[Milad](abc)'),
+        isNull,
+      );
+      expect(
+        ZenoraRoomLinkHandler.userIdFromMentionToken('Milad'),
+        isNull,
+      );
+    });
+
     test('rejects links from unrelated hosts', () {
       final target = ZenoraRoomLinkHandler.parseUri(
         Uri.parse('https://example.com/telegram/?room_id=87'),
