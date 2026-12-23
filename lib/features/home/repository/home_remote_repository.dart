@@ -62,6 +62,11 @@ class HomeRemoteRepository {
           orElse: () => '',
         );
     final avatarUrl = _api.avatarThumbnailUrl(avatarPath);
+    final accessValue = row['can_access_messages'];
+    final canAccessMessages = accessValue == true ||
+        accessValue == 1 ||
+        accessValue?.toString().trim().toLowerCase() == '1' ||
+        accessValue?.toString().trim().toLowerCase() == 'true';
     return ChatModel(
       // The numeric room ID is required by messages_fetch.php. room_chat_id
       // is a public handle and must never be used as the native room ID.
@@ -84,6 +89,7 @@ class HomeRemoteRepository {
       memberCount: int.tryParse(_string(row['member_count'])) ?? 0,
       isVerified: row['is_verified'] == true || row['is_verified'] == 1,
       canSendMessages: row['can_send_messages'] != false,
+      canAccessMessages: canAccessMessages,
     );
   }
 
@@ -428,6 +434,8 @@ class HomeRemoteRepository {
           'room_avatar_path': row['room_avatar_path'],
           'other_user_id': row['other_user_id'],
           'is_verified': row['is_verified'],
+          // Message hits are returned only after the API authorizes access.
+          'can_access_messages': true,
         };
         messages.add(_room(room, messages: <MessageModel>[message]));
       }
