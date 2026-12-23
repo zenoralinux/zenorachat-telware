@@ -50,6 +50,7 @@ class ZenoraProfileRepository {
     required bool isCurrentUser,
     required bool privacySnapshotLoaded,
   }) {
+    if (user.isReservedSystemAccount) return '';
     if (!isCurrentUser && !privacySnapshotLoaded) return '';
     return user.username.trim().replaceFirst(RegExp(r'^@'), '');
   }
