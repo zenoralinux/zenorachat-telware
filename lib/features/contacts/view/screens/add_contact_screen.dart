@@ -70,7 +70,9 @@ class _AddContactScreenState extends State<AddContactScreen> {
       setState(() {
         _results = results
             .where(
-              (contact) => !widget.existingUserIds.contains(contact.userId),
+              (contact) =>
+                  !contact.isReservedSystemAccount &&
+                  !widget.existingUserIds.contains(contact.userId),
             )
             .toList(growable: false);
         _searching = false;
@@ -103,7 +105,7 @@ class _AddContactScreenState extends State<AddContactScreen> {
   }
 
   Future<void> _addUser(ZenoraContact contact) async {
-    if (_saving) return;
+    if (_saving || contact.isReservedSystemAccount) return;
     final name = await showZenoraContactNameDialog(
       context: context,
       title: 'Add to contacts',
@@ -114,7 +116,14 @@ class _AddContactScreenState extends State<AddContactScreen> {
 
     setState(() => _saving = true);
     try {
-      await _repository.addContact(contact.userId, name);
+      await _repository.addContact(
+        contact.userId,
+        name,
+        username: contact.username,
+        chatId: contact.chatId,
+        accountType: contact.accountType,
+        isBot: contact.isBot,
+      );
       if (!mounted) return;
       context.pop(true);
     } catch (error) {
