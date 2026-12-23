@@ -122,7 +122,6 @@ class AppDrawer extends ConsumerWidget {
                 context.pop();
                 showToastMessage('Could not open Saved Messages. Please try again.');
               }
-            }
             }),
         _drawerItem(context, Icons.settings_outlined, 'Settings',
             route: Routes.settings),
