@@ -536,7 +536,7 @@ jobs:
           test -s assets/icon/zenora_chat_icon.png
           echo "Zenora chat branding and hidden Stories contract verified."
 
-      - name: Verify native splash suppression and group-only Mention & Reply
+      - name: Verify Zenora native splash branding and group-only Mention & Reply
         shell: bash
         run: |
           set -euo pipefail
