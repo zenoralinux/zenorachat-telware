@@ -91,6 +91,12 @@ class HighlightTextWidget extends StatelessWidget {
     await ZenoraRoomLinkHandler.openPublicUsername(context, username);
   }
 
+  Future<void> _openMentionUser(BuildContext context, String token) async {
+    final userId = ZenoraRoomLinkHandler.userIdFromMentionToken(token);
+    if (userId == null) return;
+    await ZenoraRoomLinkHandler.openPrivateUserById(context, userId.toString());
+  }
+
   @override
   Widget build(BuildContext context) {
     if (highlights.length == 1 && highlights[0].key != 0) {
@@ -260,6 +266,10 @@ class HighlightTextWidget extends StatelessWidget {
               style: plainMatchedTextStyle
                   ? normalStyle.copyWith(decoration: TextDecoration.none)
                   : mentionStyle,
+              recognizer: enableLinks
+                  ? (TapGestureRecognizer()
+                    ..onTap = () => _openMentionUser(context, segment))
+                  : null,
             ));
             break;
         }
