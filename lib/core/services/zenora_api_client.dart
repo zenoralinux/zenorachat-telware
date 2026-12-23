@@ -3591,6 +3591,113 @@ class ZenoraApiClient {
     return postRoomManagementForm('chat_bulk_action.php', fields);
   }
 
+  /// Registers through the same public Web form and server-side policy as index.php.
+  Future<Map<String, dynamic>> register({
+    required String displayName,
+    required String username,
+    required String password,
+  }) async {
+    await clearSession();
+
+    final challengeResponse = await dio.get('mobile_auth_challenge.php');
+    final challenge = _asStringMap(challengeResponse.data);
+    final csrf = (challenge['csrf'] ?? '').toString();
+    if (challenge['ok'] != true || csrf.isEmpty) {
+      throw ZenoraApiException(
+        'Could not start a secure registration session.',
+        challengeResponse.statusCode ?? 502,
+      );
+    }
+    await _saveCsrf(csrf);
+
+    final registrationUri = Uri.parse(webBaseUrl).resolve('index.php');
+    final pageResponse = await dio.getUri<String>(
+      registrationUri,
+      options: Options(
+        responseType: ResponseType.plain,
+        headers: const {'Cache-Control': 'no-cache'},
+      ),
+    );
+    if (!(pageResponse.data ?? '').contains('id="registerForm"')) {
+      throw const ZenoraApiException(
+        'Public registration is currently disabled.',
+        403,
+      );
+    }
+
+    // Capture regenerated PHP session and Zenora auth cookies on the 302.
+    final response = await dio.postUri<String>(
+      registrationUri,
+      data: FormData.fromMap(<String, dynamic>{
+        'csrf': csrf,
+        'auth_mode': 'register',
+        'display_name': displayName.trim(),
+        'username': username.trim(),
+        'password': password,
+      }),
+      options: Options(
+        contentType: Headers.multipartFormDataContentType,
+        responseType: ResponseType.plain,
+        followRedirects: false,
+        validateStatus: (status) => status != null && status < 500,
+        headers: {'X-CSRF-Token': csrf},
+      ),
+    );
+    final location = response.headers.value('location') ?? '';
+    final redirectTarget = Uri.tryParse(location);
+    final successRedirect =
+        const <int>{301, 302, 303}.contains(response.statusCode) &&
+            (redirectTarget?.path.endsWith('/app.php') == true ||
+                redirectTarget?.path == 'app.php' ||
+                location.split('?').first.endsWith('app.php'));
+    if (!successRedirect) {
+      final html = (response.data ?? '').toString();
+      if (html.contains('ثبت‌نام عمومی') || html.contains('ثبت نام عمومی')) {
+        throw const ZenoraApiException(
+          'Public registration is currently disabled.',
+          403,
+        );
+      }
+      if (html.contains('قبلاً انتخاب شده')) {
+        throw const ZenoraApiException('This username is already taken.', 409);
+      }
+      if (html.contains('نام کاربری باید')) {
+        throw const ZenoraApiException('Choose a valid username.', 422);
+      }
+      if (html.contains('رمز عبور باید حداقل')) {
+        throw const ZenoraApiException(
+          'Password must be at least 8 characters.',
+          422,
+        );
+      }
+      if (html.contains('رمز عبور بیش از حد طولانی')) {
+        throw const ZenoraApiException('Password is too long.', 422);
+      }
+      if (html.contains('نام حساب را وارد')) {
+        throw const ZenoraApiException('Enter a display name.', 422);
+      }
+      throw ZenoraApiException(
+        'Could not create the ZenoraChat account. Check the details and try again.',
+        response.statusCode ?? 502,
+      );
+    }
+    if (!hasAuthenticatedCookie) {
+      throw const ZenoraApiException(
+        'The account was created but the authenticated session cookie was not received.',
+        502,
+      );
+    }
+
+    final snapshot = await fetchRooms();
+    await getCsrfToken(forceRefresh: true);
+    final me = snapshot['me'];
+    if (me is Map) {
+      await _saveUploadAccountId(me['id'] ?? me['user_id']);
+    }
+    await _ensureUploadRecovery();
+    return snapshot;
+  }
+
   /// rooms.php is the canonical snapshot endpoint for DMs, groups, channels
   /// and Saved Messages. It also includes the authenticated user profile.
   Future<Map<String, dynamic>> fetchRooms() async {

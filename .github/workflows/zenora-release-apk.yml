@@ -13,6 +13,7 @@ on:
       - fix/zenora-contacts-telegram-ui-presence-20261223
       - feat/zenora-telegram-user-block-ui-20261223
       - feat/zenora-channel-mute-read-state-20261223
+      - feat/zenora-native-auth-registration-music-legacy-fix-20261223
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217
       - fix/zenora-comments-english-avatar-bubble-layout-20261217
@@ -1204,6 +1205,9 @@ jobs:
           - Companion Web/API branch: fix/zenora-channel-join-read-cursor-20261223.
           - Block relations are enforced by the Zenora API: direct-message sends are rejected instead of silently accepted, and the existing privacy/media access checks hide profile photos and last-seen information from blocked peers.
           - Send as file preserves the upload row's explicit document identity even when MIME metadata identifies a photo, video or audio file; chat history, reply previews and pinned-message views keep the document presentation.
+          - Legacy audio messages created before the Send as File rollout are restored to the Music player using their original timestamp and audio MIME/filename. Recent explicit Send as File uploads remain Documents.
+          - Login and registration use ZenoraChat PHP cookie sessions and CSRF. Registration submits the same Display Name, Username and Password fields to the existing Web registration form and immediately opens the authenticated Android session.
+          - Login and registration screens use the Zenora Telegram-inspired layout; legacy email/phone verification, CAPTCHA and social-login controls are hidden from the app flow.
           - Original attachment filenames, including Unicode names, survive gallery staging and chunked upload.
           - Photo, video and mixed-media album sends use optimistic pending bubbles with circular upload progress, a centered cancel control, failure feedback and retry on the same local message.
           - Mixed-media album uploads expose per-item progress while retaining one overall transfer progress state.

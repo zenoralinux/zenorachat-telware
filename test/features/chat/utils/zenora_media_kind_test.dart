@@ -132,7 +132,47 @@ void main() {
       }), 'document');
     });
 
-    test('stored music and voice kinds remain semantic media', () {
+    test('legacy document audio uploaded before Send as File is restored as music', () {
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'document',
+        'upload_media_kind': 'document',
+        'mime': 'audio/mpeg',
+        'original_name': 'old-track.mp3',
+        'created_at': '2026-12-20 12:30:00',
+        'upload_id': 23,
+      }), 'music');
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'document',
+        'upload_media_kind': 'document',
+        'mime': 'application/octet-stream',
+        'original_name': 'old-album.flac',
+        'created_at': '2026-12-20 08:15:00',
+        'upload_id': 24,
+      }), 'music');
+    });
+
+    test('recent explicit Send as File audio remains a document', () {
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'music',
+        'upload_media_kind': 'document',
+        'mime': 'audio/mpeg',
+        'original_name': 'sent-as-file.mp3',
+        'created_at': '2026-12-23 09:00:00',
+        'upload_id': 25,
+      }), 'document');
+    });
+
+    test('document audio without a timestamp is kept conservative', () {
+      expect(normalizeZenoraMediaKind(<String, dynamic>{
+        'media_kind': 'music',
+        'upload_media_kind': 'document',
+        'mime': 'audio/mpeg',
+        'original_name': 'unknown-age.mp3',
+        'upload_id': 26,
+      }), 'document');
+    });
+
+    test('stored music and voice kinds remain semantic media', {
       expect(normalizeZenoraMediaKind(<String, dynamic>{
         'media_kind': 'music',
         'upload_media_kind': 'music',

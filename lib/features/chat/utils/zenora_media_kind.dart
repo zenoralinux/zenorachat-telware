@@ -20,13 +20,19 @@ String normalizeZenoraMediaKind(Map<String, dynamic> row) {
     return 'album';
   }
 
-  // upload_media_kind is persisted when the file is attached. It records the
-  // sender's intent, while media_kind can be re-derived by the API from MIME
-  // (for example image/jpeg -> photo). A stored document choice must therefore
-  // win before MIME/filename-based inference.
-  if (uploadKind == 'document' || uploadKind == 'file') return 'document';
+  // New upload_media_kind=document rows represent an explicit Send as File.
+  // Older audio messages sometimes used document as a generic legacy value;
+  // they are promoted only when their original message timestamp predates
+  // the Send as File rollout.
+  final uploadIsDocument = uploadKind == 'document' || uploadKind == 'file';
 
-  if (explicit == 'voice' || explicit == 'music') return explicit;
+  if (explicit == 'voice' || explicit == 'music') {
+    if (uploadIsDocument) {
+      if (!_isLegacyZenoraAudioDocument(row)) return 'document';
+      return explicit;
+    }
+    return explicit;
+  }
   if (uploadKind == 'voice' || uploadKind == 'music') return uploadKind;
 
   const semanticKinds = <String>{
@@ -52,7 +58,6 @@ String normalizeZenoraMediaKind(Map<String, dynamic> row) {
 
   final voiceName = originalName.startsWith('voice') ||
       RegExp(r'(^|/)voice([/_ .-]|$)').hasMatch(storedName);
-  if (voiceName) return 'voice';
 
   final mime =
       (row['mime'] ?? '').toString().split(';').first.trim().toLowerCase();
@@ -66,14 +71,17 @@ String normalizeZenoraMediaKind(Map<String, dynamic> row) {
   final hasAudioMime = mime.startsWith('audio/') ||
       mime == 'application/ogg' ||
       mime == 'application/x-ogg';
-
-  // Preserve legacy audio detection for rows without a persisted upload kind.
-  if (hasAudioMime ||
+  final hasAudioEvidence = hasAudioMime ||
       hasAudioExtension ||
       explicit == 'audio' ||
-      uploadKind == 'audio') {
-    return 'music';
-  }
+      uploadKind == 'audio';
+  final legacyAudioDocument = uploadIsDocument &&
+      hasAudioEvidence &&
+      _isLegacyZenoraAudioDocument(row);
+
+  if (uploadIsDocument && !legacyAudioDocument) return 'document';
+  if (voiceName) return 'voice';
+  if (hasAudioEvidence) return 'music';
 
   // Explicit document semantics override stale image/video MIME metadata.
   if (knownKinds.contains(explicit) &&
@@ -93,6 +101,22 @@ String normalizeZenoraMediaKind(Map<String, dynamic> row) {
   if (uploadId > 0 || storedName.isNotEmpty) return 'document';
   return 'text';
 }
+/// Pre-rollout audio documents can be identified by their original message
+/// timestamp. Rows without a timestamp are kept conservative so intentional
+/// document sends are never changed by filename/MIME inference alone.
+bool _isLegacyZenoraAudioDocument(Map<String, dynamic> row) {
+  final rawTimestamp = (row['created_at'] ??
+          row['createdAt'] ??
+          row['timestamp'] ??
+          '')
+      .toString()
+      .trim();
+  if (rawTimestamp.isEmpty) return false;
+  final createdAt = DateTime.tryParse(rawTimestamp.replaceFirst(' ', 'T'));
+  if (createdAt == null) return false;
+  return createdAt.isBefore(DateTime(2026, 12, 21));
+}
+
 /// Normalize a single attachment in a mixed album. An attachment's kind must
 /// never be inferred from its siblings or from the album's logical message kind.
 String normalizeZenoraMediaItemKind(Map<String, dynamic> item) {

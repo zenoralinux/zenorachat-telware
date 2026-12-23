@@ -1,251 +1,292 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:telware_cross_platform/core/constants/keys.dart';
-import 'package:vibration/vibration.dart';
-
-import 'package:telware_cross_platform/core/providers/sign_up_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
-import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
-import 'package:telware_cross_platform/core/theme/sizes.dart';
-import 'package:telware_cross_platform/core/utils.dart';
-import 'package:telware_cross_platform/core/view/widget/responsive.dart';
-import 'package:telware_cross_platform/features/auth/view/widget/auth_floating_action_button.dart';
-import 'package:telware_cross_platform/features/auth/view/widget/auth_sub_text_button.dart';
-import 'package:telware_cross_platform/features/auth/view/widget/shake_my_auth_input.dart';
-import 'package:telware_cross_platform/features/auth/view/widget/social_log_in.dart';
-import 'package:telware_cross_platform/features/auth/view/widget/title_element.dart';
 import 'package:telware_cross_platform/features/auth/view_model/auth_state.dart';
 import 'package:telware_cross_platform/features/auth/view_model/auth_view_model.dart';
 
 class LogInScreen extends ConsumerStatefulWidget {
   static const String route = '/log-in';
-
   const LogInScreen({super.key});
-
   @override
   ConsumerState<LogInScreen> createState() => _LogInScreenState();
 }
 
 class _LogInScreenState extends ConsumerState<LogInScreen> {
-  //----------------------------------------------------------------------------
-  final FocusNode emailFocusNode = FocusNode();
-  final FocusNode passwordFocusNode = FocusNode();
-  bool isEmailFocused = false;
-  bool isPasswordFocused = false;
-
-  final TextEditingController emailController = TextEditingController();
-  final TextEditingController passwordController = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    emailFocusNode.addListener(() {
-      setState(() {
-        isEmailFocused = emailFocusNode.hasFocus;
-      });
-    });
-    passwordFocusNode.addListener(() {
-      setState(() {
-        isPasswordFocused = passwordFocusNode.hasFocus;
-      });
-    });
-  }
+  final _formKey = GlobalKey<FormState>();
+  final _usernameController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _obscurePassword = true;
+  String? _errorMessage;
 
   @override
   void dispose() {
-    emailFocusNode.dispose();
-    passwordFocusNode.dispose();
-    emailController.dispose();
-    passwordController.dispose();
+    _usernameController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
-  void vibrate() {
-    Vibration.hasVibrator().then((hasVibrator) {
-      if (hasVibrator ?? false) {
-        Vibration.vibrate(duration: 100);
-      }
-    });
-  }
-
-  void handelState(AuthState state) {
-    if (state.type == AuthStateType.fail ||
-        state.type == AuthStateType.success) {
-      // the success state is in case of asking for reset password
-      showToastMessage(state.message!);
-    } else if (state.type == AuthStateType.authenticated) {
+  void _handleAuthState(AuthState state) {
+    if (!mounted) return;
+    if (state.type == AuthStateType.authenticated) {
       context.go(Routes.home);
-    } else if (state.type == AuthStateType.unverified) {
-      ref.read(emailProvider.notifier).update((_) => emailController.text);
-      context.pushReplacement(
-        Routes.verification,
-        extra: {'sendVerificationCode': true}, // or false based on your logic
-      );
+    } else if (state.type == AuthStateType.fail) {
+      setState(() => _errorMessage =
+          state.message ?? 'Sign in failed. Please try again.');
     }
   }
 
-  void login() {
-    bool someNotFilled =
-        emailController.text.isEmpty || passwordController.text.isEmpty;
-
-    if (emailController.text.isEmpty) {
-      Keys.logInemailShakeKey.currentState?.shake();
-    } else if (passwordController.text.isEmpty) {
-      Keys.logInpasswordShakeKey.currentState?.shake();
-    }
-
-    if (someNotFilled) {
-      vibrate();
-    } else {
-      ref.read(authViewModelProvider.notifier).login(
-          email: emailController.text, password: passwordController.text);
-    }
+  Future<void> _submit() async {
+    FocusScope.of(context).unfocus();
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() => _errorMessage = null);
+    await ref.read(authViewModelProvider.notifier).login(
+      email: _usernameController.text.trim(),
+      password: _passwordController.text,
+    );
   }
 
-  void forgotPassword() {
-    if (emailController.text.isEmpty) {
-      showToastMessage('Enter an Email');
-      Keys.logInemailShakeKey.currentState?.shake();
-      return vibrate();
-    }
-
-    if (Keys.logInEmailKey.currentState != null &&
-        (Keys.logInEmailKey.currentState?.validate() ?? false)) {
-      debugPrint('forgot password called');
-      ref
-          .read(authViewModelProvider.notifier)
-          .forgotPassword(emailController.text);
-    } else {
-      debugPrint('forgot password not called');
-      debugPrint(
-          'Keys.logInEmailKey.currentState: ${Keys.logInEmailKey.currentState}');
-    }
-  }
-
-  String? customValidation(String? value) {
-    return confirmPasswordValidation(passwordController.text, value);
+  InputDecoration _decoration({
+    required String label,
+    required IconData icon,
+    Widget? suffixIcon,
+  }) {
+    return InputDecoration(
+      labelText: label,
+      prefixIcon: Icon(icon, color: Palette.accentText),
+      suffixIcon: suffixIcon,
+      filled: true,
+      fillColor: Palette.secondary,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Palette.primary, width: 1.2),
+      ),
+      labelStyle: const TextStyle(color: Palette.accentText),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     ref.listen<AuthState>(
-        authViewModelProvider, (_, state) => handelState(state));
-
-    bool isLoading =
+      authViewModelProvider,
+      (_, state) => _handleAuthState(state),
+    );
+    final loading =
         ref.watch(authViewModelProvider).type == AuthStateType.loading;
-    debugPrint('isLoading: $isLoading');
-
     return Scaffold(
       backgroundColor: Palette.background,
-      body: isLoading
-          ? const Center(child: CircularProgressIndicator.adaptive())
-          : Center(
-              child: SingleChildScrollView(
-                child: Responsive(
-                  child: Form(
-                    key: Keys.logInFormKey,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: <Widget>[
-                        const TitleElement(
-                          name: 'Log In',
-                          color: Palette.primaryText,
-                          fontSize: Sizes.headingText,
-                          fontWeight: FontWeight.bold,
-                          padding: EdgeInsets.only(bottom: 10),
+      resizeToAvoidBottomInset: true,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 8),
+                    Center(
+                      child: Container(
+                        width: 72,
+                        height: 72,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2B5278),
+                          borderRadius: BorderRadius.circular(23),
                         ),
-                        const TitleElement(
-                          name: 'Enter your credentials',
-                          color: Palette.accentText,
-                          fontSize: Sizes.secondaryText,
-                          padding: EdgeInsets.only(bottom: 30),
-                          width: 250.0,
+                        child: const Icon(
+                          Icons.forum_rounded,
+                          color: Colors.white,
+                          size: 36,
                         ),
-                        ShakeMyAuthInput(
-                          name: 'Email',
-                          formKey: Keys.logInEmailKey,
-                          shakeKey: Keys.logInemailShakeKey,
-                          isFocused: isEmailFocused,
-                          focusNode: emailFocusNode,
-                          controller: emailController,
-                          validator: (value) {
-                            final identifier = (value ?? '').trim();
-                            if (identifier.isEmpty) return null;
-                            if (identifier.length < 3) {
-                              return 'Enter a valid ZenoraChat username';
-                            }
-                            if (identifier.length > 64) {
-                              return 'Username is too long';
-                            }
-                            return null;
-                          },
-                        ),
-                        ShakeMyAuthInput(
-                          name: 'Password',
-                          formKey: Keys.logInPasswordKey,
-                          shakeKey: Keys.logInpasswordShakeKey,
-                          isFocused: isPasswordFocused,
-                          focusNode: passwordFocusNode,
-                          controller: passwordController,
-                          padding: const EdgeInsets.only(
-                            left: Dimensions.inputPaddingRight,
-                            right: Dimensions.inputPaddingLeft,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const Text(
+                      'Zenora Chat',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Palette.primaryText,
+                        fontSize: 25,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -.4,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    const Text(
+                      'Simple. Fast. Secure.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Palette.accentText, fontSize: 13),
+                    ),
+                    const SizedBox(height: 42),
+                    const Text(
+                      'Welcome back',
+                      style: TextStyle(
+                        color: Palette.primaryText,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Sign in to continue to your conversations.',
+                      style: TextStyle(
+                        color: Palette.accentText,
+                        fontSize: 13,
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 26),
+                    TextFormField(
+                      controller: _usernameController,
+                      keyboardType: TextInputType.text,
+                      textInputAction: TextInputAction.next,
+                      textCapitalization: TextCapitalization.none,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      maxLength: 64,
+                      style: const TextStyle(color: Palette.primaryText),
+                      decoration: _decoration(
+                        label: 'Username',
+                        icon: Icons.person_outline_rounded,
+                      ).copyWith(counterText: ''),
+                      validator: (value) {
+                        final username = (value ?? '').trim();
+                        if (username.isEmpty) return 'Enter your username';
+                        if (username.length > 64) return 'Username is too long';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 15),
+                    TextFormField(
+                      controller: _passwordController,
+                      obscureText: _obscurePassword,
+                      textInputAction: TextInputAction.done,
+                      onFieldSubmitted: (_) => _submit(),
+                      maxLength: 128,
+                      style: const TextStyle(color: Palette.primaryText),
+                      decoration: _decoration(
+                        label: 'Password',
+                        icon: Icons.lock_outline_rounded,
+                        suffixIcon: IconButton(
+                          tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                          onPressed: () => setState(
+                            () => _obscurePassword = !_obscurePassword,
                           ),
-                          obscure: true,
-                          visibilityKey: const Key('login-password-visibility'),
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                            color: Palette.accentText,
+                          ),
                         ),
-                        _forgetPasswordButton(),
-                        const SizedBox(height: 50),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: <Widget>[
-                            const TitleElement(
-                              padding: EdgeInsets.only(right: 5),
-                              name: 'Don\'t have an account?',
-                              color: Palette.primaryText,
-                              fontSize: Sizes.infoText,
-                            ),
-                            AuthSubTextButton(
-                              buttonKey: Keys.logInSignUpKey,
-                              onPressed: () {
-                                context.pushReplacement(Routes.signUp);
-                              },
-                              label: 'Sign Up',
-                            ),
-                          ],
+                      ).copyWith(counterText: ''),
+                      validator: (value) =>
+                          (value ?? '').isEmpty ? 'Enter your password' : null,
+                    ),
+                    if (_errorMessage != null) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 13,
+                          vertical: 11,
                         ),
-                        const SocialLogIn(),
+                        decoration: BoxDecoration(
+                          color: Palette.error.withOpacity(.10),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Palette.error.withOpacity(.35),
+                          ),
+                        ),
+                        child: Text(
+                          _errorMessage!,
+                          style: const TextStyle(
+                            color: Color(0xFFFF9999),
+                            fontSize: 12,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 22),
+                    SizedBox(
+                      height: 52,
+                      child: ElevatedButton(
+                        onPressed: loading ? null : _submit,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF2B7DE9),
+                          disabledBackgroundColor:
+                              const Color(0xFF2B7DE9).withOpacity(.65),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: loading
+                            ? const SizedBox(
+                                width: 21,
+                                height: 21,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text(
+                                'Log In',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text(
+                          'New to Zenora Chat?',
+                          style: TextStyle(
+                            color: Palette.accentText,
+                            fontSize: 13,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: loading
+                              ? null
+                              : () => context.pushReplacement(Routes.signUp),
+                          child: const Text(
+                            'Create Account',
+                            style: TextStyle(
+                              color: Color(0xFF65A9ED),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
-                  ),
+                    const SizedBox(height: 8),
+                  ],
                 ),
               ),
             ),
-      floatingActionButton: AuthFloatingActionButton(
-        formKey: Keys.logInFormKey,
-        buttonKey: Keys.logInSubmitKey,
-        onSubmit: login,
-      ),
-    );
-  }
-
-  Widget _forgetPasswordButton() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.start,
-      children: [
-        Padding(
-          padding:
-              const EdgeInsets.only(left: Dimensions.inputPaddingLeft, top: 5),
-          child: AuthSubTextButton(
-            buttonKey: Keys.logInForgotPasswordKey,
-            onPressed: forgotPassword,
-            label: 'Forgot Password?',
           ),
-        )
-      ],
+        ),
+      ),
     );
   }
 }

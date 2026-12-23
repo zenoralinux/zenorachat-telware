@@ -79,6 +79,43 @@ class AuthViewModel extends _$AuthViewModel {
     return token != null && token.isNotEmpty;
   }
 
+  Future<SignupResult> createZenoraAccount({
+    required String displayName,
+    required String username,
+    required String password,
+  }) async {
+    state = AuthState.loading;
+    final response = await ref.read(authRemoteRepositoryProvider)
+        .registerZenoraAccount(
+          displayName: displayName,
+          username: username,
+          password: password,
+        );
+    final result = response.match(
+      (appError) {
+        state = AuthState.fail(appError.error);
+        return SignupResult(state: state, error: appError);
+      },
+      (authResponse) {
+        final user = authResponse.user.copyWith(blockedUsers: const []);
+        ref.read(authLocalRepositoryProvider).setToken(authResponse.token);
+        ref.read(tokenProvider.notifier).update((_) => authResponse.token);
+        ref.read(authLocalRepositoryProvider).setUser(user);
+        ref.read(userProvider.notifier).update((_) => user);
+        state = AuthState.authenticated;
+        return SignupResult(state: state);
+      },
+    );
+    if (result.state.type == AuthStateType.authenticated) {
+      try {
+        await ref.read(chattingControllerProvider).newLoginInit();
+      } catch (error) {
+        debugPrint('Zenora post-registration chat initialization deferred: $error');
+      }
+    }
+    return result;
+  }
+
   Future<SignupResult> signUp({
     required String email,
     required String phone,

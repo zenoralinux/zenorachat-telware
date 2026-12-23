@@ -150,6 +150,49 @@ class AuthRemoteRepository {
     );
   }
 
+  Future<Either<AppError, AuthResponseModel>> registerZenoraAccount({
+    required String displayName,
+    required String username,
+    required String password,
+  }) async {
+    try {
+      final client = ZenoraApiClient.instance;
+      final payload = await client.register(
+        displayName: displayName,
+        username: username,
+        password: password,
+      );
+      final me = payload['me'];
+      if (me is! Map) {
+        return Left(AppError(
+          'ZenoraChat did not return the new account profile.',
+          code: 502,
+        ));
+      }
+      final token = client.sessionToken;
+      if (token.isEmpty || !client.hasAuthenticatedCookie) {
+        return Left(AppError(
+          'The account was created but the sign-in session could not be saved.',
+          code: 502,
+        ));
+      }
+      return Right(AuthResponseModel(
+        user: await _userFromZenora(Map<String, dynamic>.from(me)),
+        token: token,
+      ));
+    } on ZenoraApiException catch (error) {
+      return Left(AppError(error.message, code: error.statusCode));
+    } on DioException catch (error) {
+      return Left(AppError(
+        'Could not connect to ZenoraChat. Check your internet connection.',
+        code: error.response?.statusCode,
+      ));
+    } catch (error) {
+      debugPrint('Zenora registration failed: $error');
+      return Left(AppError('Could not create the ZenoraChat account. Please try again.'));
+    }
+  }
+
   Future<Either<AppError, UserModel>> getMe(String sessionId) async {
     try {
       final payload = await ZenoraApiClient.instance.fetchRooms();

@@ -14,6 +14,7 @@ on:
       - feat/zenora-telegram-contacts-20261223
       - fix/zenora-contacts-telegram-ui-presence-20261223
       - fix/zenora-send-as-file-document-preservation-20261222
+      - feat/zenora-native-auth-registration-music-legacy-fix-20261223
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - fix/zenora-chat-message-sync-stability-20261217
       - feat/zenora-native-channel-comments-parity-20261217

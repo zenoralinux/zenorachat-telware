@@ -1295,7 +1295,7 @@ class ChatRemoteRepository {
       row['message_thumbnail_url'],
     ]));
     final downloadUrl = client.mediaDownloadUrl(row['stored_name']);
-    final kind = (row['media_kind'] ?? 'text').toString().toLowerCase();
+    final kind = normalizeZenoraMediaKind(row);
     final duration = _asDurationSeconds(row['duration']);
     late final MessageContentType contentType;
     late final MessageContent content;
