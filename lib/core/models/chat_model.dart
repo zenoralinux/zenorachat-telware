@@ -485,7 +485,7 @@ class ChatModel {
       'isOwner': isOwner,
       'accountType': accountType,
       'clearedBeforeMessageId': clearedBeforeMessageId,
-      'unreadMentionsCount: unreadMentionsCount,
+      'unreadMentionsCount': unreadMentionsCount,
       'unreadRepliesCount': unreadRepliesCount,
       'unreadReactionCount': unreadReactionCount
     };
