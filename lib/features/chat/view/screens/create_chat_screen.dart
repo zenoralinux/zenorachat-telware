@@ -12,6 +12,7 @@ import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/utils/presence_status_label.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
@@ -750,20 +751,27 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     for (UserModel user in users) {
       if (user.id == myUser.id) continue;
 
-      Color subtextColor = Palette.accentText;
-
-      if (user.accountStatus == 'banned') {
-        subtextColor = Palette.banned;
-      } else if (user.accountStatus == 'deactivated') {
-        subtextColor = Palette.deactivated;
-      } else if (user.accountStatus == 'active') {
-        subtextColor = Palette.active;
-      }
+      final isOnline = user.status.toLowerCase() == 'online';
+      final accountStatus = (user.accountStatus ?? 'active').toLowerCase();
+      final presenceLabel = presenceStatusLabel(
+        isOnline: isOnline,
+        lastSeenAt: user.lastSeenAt,
+      );
+      final subtext = accountStatus == 'active'
+          ? presenceLabel
+          : accountStatus;
+      final subtextColor = switch (accountStatus) {
+        'banned' => Palette.banned,
+        'deactivated' => Palette.deactivated,
+        _ => isOnline ? Palette.active : Palette.accentText,
+      };
       var option = <String, dynamic>{
         "avatar": true,
+        "avatarUrl": user.photo,
+        "avatarIdentity": user.id,
         "text": user.username,
         "imagePath": null,
-        "subtext": user.accountStatus,
+        "subtext": subtext,
         'subtextColor': subtextColor,
         "trailingFontSize": 13.0,
         "trailingPadding": const EdgeInsets.only(bottom: 20.0),
