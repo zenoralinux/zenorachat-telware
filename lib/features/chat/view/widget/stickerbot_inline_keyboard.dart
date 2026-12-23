@@ -48,14 +48,14 @@ class _StickerBotInlineKeyboardState extends State<StickerBotInlineKeyboard> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withOpacity(
-                    disabled ? 0.045 : 0.10,
+              color: Theme.of(context).colorScheme.surface.withOpacity(
+                    disabled ? 0.12 : 0.24,
                   ),
               border: Border.all(
-                color: Theme.of(context).colorScheme.primary.withOpacity(0.45),
+                color: Theme.of(context).colorScheme.primary.withOpacity(0.22),
               ),
               borderRadius: BorderRadius.circular(12),
             ),
@@ -103,7 +103,7 @@ class _StickerBotInlineKeyboardState extends State<StickerBotInlineKeyboard> {
   Widget build(BuildContext context) {
     final rows = widget.rows
         .where((row) => row.isNotEmpty)
-        .map((row) => row.take(2).toList(growable: false))
+        .map((row) => row.toList(growable: false))
         .toList(growable: false);
     if (rows.isEmpty) return const SizedBox.shrink();
 
