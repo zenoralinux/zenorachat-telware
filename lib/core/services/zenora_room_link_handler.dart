@@ -258,6 +258,8 @@ class ZenoraRoomLinkHandler {
       'INVITE_LIMIT_REACHED' => 'This invitation has reached its usage limit.',
       'BANNED_FROM_ROOM' => 'You cannot join this group or channel.',
       'ROOM_BLOCKED' => 'This group or channel is currently unavailable.',
+      'DM_ROOM_REFRESH_FAILED' || 'DM_ROOM_NOT_IN_REFRESHED_CHAT_LIST' || 'DM_OPEN_FAILED' =>
+        'Could not open this private chat. Please try again.',
       'FORBIDDEN' || 'INVITE_REQUIRED' => 'You do not have permission to open this private room.',
       _ => 'Could not open this Zenora link. Please try again.',
     };
