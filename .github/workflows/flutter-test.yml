@@ -11,6 +11,7 @@ on:
       - fix/zenora-voice-video-shared-recording-composer-20261220
       - main
       - feat/zenora-in-chat-search-api-integration-20261223
+      - fix/zenora-search-presence-room-preview-20261223
       - feat/zenora-attachment-files-music-picker-20261222
       - feat/zenora-telegram-contacts-20261223
       - fix/zenora-contacts-telegram-ui-presence-20261223
