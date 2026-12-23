@@ -54,7 +54,7 @@ class ZenoraContact {
         value.trim().replaceFirst(RegExp(r'^@'), '').toLowerCase();
     final identities = <String>{normalize(username), normalize(chatId)};
     if (identities.contains('zenora_official')) return 'service_notification';
-    if (identities.contains('stickerbot') || isBot) return 'bot';
+    if (identities.contains('stickerbot')) return 'bot';
     return 'user';
   }
   final bool blockedMe;
