@@ -46,6 +46,25 @@ void main() {
       );
     });
 
+    test('private username stays hidden for reserved system accounts', () {
+      expect(
+        ZenoraProfileRepository.privateUsernameOf(
+          _profile(username: 'stickerbot', publicUsername: 'stickerbot'),
+          isCurrentUser: true,
+          privacySnapshotLoaded: true,
+        ),
+        isEmpty,
+      );
+      expect(
+        ZenoraProfileRepository.privateUsernameOf(
+          _profile(username: 'zenora_official', publicUsername: 'zenora_official'),
+          isCurrentUser: false,
+          privacySnapshotLoaded: true,
+        ),
+        isEmpty,
+      );
+    });
+
     test('private username is visible on the owner profile', () {
       expect(
         ZenoraProfileRepository.privateUsernameOf(
