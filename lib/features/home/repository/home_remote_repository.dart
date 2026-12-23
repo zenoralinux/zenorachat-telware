@@ -163,6 +163,112 @@ class HomeRemoteRepository {
   }
 
 
+
+  /// Searches message history in one room using the same authenticated
+  /// search.php endpoint as Zenora Web and the global Telware search.
+  Future<({
+    List<MessageModel> messages,
+    int totalCount,
+    String? nextCursor,
+    bool hasMore,
+  })> searchRoomMessages({
+    required int roomId,
+    required String query,
+    String scope = 'messages',
+    int? senderId,
+    DateTime? dateFrom,
+    DateTime? dateTo,
+    String? cursor,
+    CancelToken? cancelToken,
+  }) async {
+    if (roomId <= 0) {
+      throw ArgumentError.value(roomId, 'roomId', 'A positive room ID is required.');
+    }
+
+    const supportedScopes = <String>{
+      'messages', 'media', 'links', 'files', 'music', 'voice',
+    };
+    final normalizedScope =
+        supportedScopes.contains(scope) ? scope : 'messages';
+    String dateValue(DateTime value) => value.toIso8601String().substring(0, 10);
+
+    final response = await _api.dio.get(
+      'search.php',
+      queryParameters: <String, dynamic>{
+        'q': query.trim(),
+        'scope': normalizedScope,
+        'room_id': roomId,
+        'limit': 25,
+        if (senderId != null && senderId > 0) 'sender_id': senderId,
+        if (dateFrom != null) 'date_from': dateValue(dateFrom),
+        if (dateTo != null) 'date_to': dateValue(dateTo),
+        if (cursor != null && cursor.trim().isNotEmpty) 'cursor': cursor.trim(),
+      },
+      cancelToken: cancelToken,
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+
+    final payload = _map(response.data);
+    if (payload['ok'] != true) {
+      throw StateError(_string(payload['error'], 'Zenora message search failed.'));
+    }
+
+    final result = _map(payload['results']);
+    final rawMessages = result['messages'];
+    final messages = rawMessages is List
+        ? rawMessages
+            .whereType<Map>()
+            .map((row) => _message(_map(row)))
+            .toList(growable: false)
+        : const <MessageModel>[];
+    final pagination = _map(payload['pagination']);
+    final rawCursor = pagination['next_cursor'];
+    final nextCursor = rawCursor == null || rawCursor.toString().trim().isEmpty
+        ? null
+        : rawCursor.toString().trim();
+
+    return (
+      messages: messages,
+      totalCount: int.tryParse(_string(payload['total_count'])) ?? messages.length,
+      nextCursor: nextCursor,
+      hasMore: pagination['has_more'] == true || pagination['has_more'] == 1,
+    );
+  }
+
+  /// Loads the full sender directory for the active room. The API deliberately
+  /// serves this separately from message pages so the result query stays small.
+  Future<List<Map<String, dynamic>>> fetchRoomSearchSenders(
+    int roomId, {
+    CancelToken? cancelToken,
+  }) async {
+    if (roomId <= 0) {
+      throw ArgumentError.value(roomId, 'roomId', 'A positive room ID is required.');
+    }
+    final response = await _api.dio.get(
+      'search.php',
+      queryParameters: <String, dynamic>{
+        'q': '',
+        'scope': 'messages',
+        'room_id': roomId,
+        'limit': 1,
+        'include_senders': 1,
+      },
+      cancelToken: cancelToken,
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _map(response.data);
+    if (payload['ok'] != true) {
+      throw StateError(_string(payload['error'], 'Could not load chat senders.'));
+    }
+    final rawSenders = payload['senders'];
+    if (rawSenders is! List) return <Map<String, dynamic>>[];
+    return rawSenders
+        .whereType<Map>()
+        .map(_map)
+        .where((sender) => (int.tryParse(_string(sender['user_id'])) ?? 0) > 0)
+        .toList(growable: false);
+  }
+
   Future<ChatModel> openDirectChat({
     required String currentUserId,
     required UserModel otherUser,

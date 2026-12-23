@@ -1,6 +1,7 @@
 // ignore_for_file: must_be_immutable
 
 import 'dart:async';
+import 'package:dio/dio.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
@@ -46,11 +47,11 @@ import 'package:telware_cross_platform/features/chat/view/widget/composer_record
 import 'package:telware_cross_platform/features/chat/view/widget/new_chat_screen_sticker.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
+import 'package:telware_cross_platform/features/home/repository/home_remote_repository.dart';
 import 'package:telware_cross_platform/features/chat/utils/message_selection_state.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_message_delete_policy.dart';
 import 'package:telware_cross_platform/features/chat/utils/forward_message_navigation.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_message_delete_dialog.dart';
-import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
 import 'package:telware_cross_platform/features/contacts/view/widget/zenora_contact_dialogs.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_security_repository.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart'
@@ -89,8 +90,12 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
   List<dynamic> chatContent = [];
   final TextEditingController _messageController = TextEditingController();
+  final TextEditingController _chatSearchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   Timer? _messageSyncTimer;
+  Timer? _chatSearchDebounce;
+  CancelToken? _chatSearchCancelToken;
+  int _chatSearchRequestSequence = 0;
   Timer? _pinnedMessagesSyncTimer;
   Timer? _groupReadStateTimer;
   Timer? _historyReadDebounceTimer;
@@ -166,7 +171,24 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   // ignore: unused_field
   int _currentMatchIndex = 0;
   Map<int, List<MapEntry<int, int>>> _messageMatches = {};
-  List<int> _messageIndices = [];
+
+  List<MessageModel> _chatSearchResults = <MessageModel>[];
+  List<Map<String, dynamic>> _chatSearchSenders = <Map<String, dynamic>>[];
+  bool _chatSearchSendersLoaded = false;
+  bool _chatSearchLoading = false;
+  String? _chatSearchError;
+  String _chatSearchScope = 'messages';
+  int? _chatSearchSenderId;
+  DateTime? _chatSearchDateFrom;
+  DateTime? _chatSearchDateTo;
+  String? _chatSearchNextCursor;
+  bool _chatSearchHasMore = false;
+
+  bool get _hasActiveChatSearchFilters =>
+      _chatSearchScope != 'messages' ||
+      _chatSearchSenderId != null ||
+      _chatSearchDateFrom != null ||
+      _chatSearchDateTo != null;
 
   late ChatType type;
 
@@ -1643,7 +1665,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     _typingStopTimer?.cancel();
     _typingHeartbeatTimer?.cancel();
     unawaited(_setTypingState(false, force: true));
+    _chatSearchDebounce?.cancel();
+    _chatSearchCancelToken?.cancel('Chat screen disposed.');
     _messageController.dispose();
+    _chatSearchController.dispose();
     _scrollController.dispose();
     _audioRecorderService.dispose();
     _recordingOverlayController.dispose();
@@ -2068,70 +2093,644 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     });
   }
 
-  void _searchForText(searchText) async {
-    Map<int, List<MapEntry<int, int>>> messageMatches = {};
-    int numberOfMatches = 0;
-    int currentMatchIndex = 0;
-    List<int> messageIndices = [];
-    for (int i = 0; i < chatContent.length; i++) {
-      var msg = chatContent[i];
-      if (msg is! MessageModel ||
-          msg.messageContentType != MessageContentType.text) {
-        continue;
-      }
-      String messageText = msg.content?.toJson()['text'] ?? "";
-      List<MapEntry<int, int>> matches = kmp(messageText, searchText);
-      if (matches.isNotEmpty && matches[0].value != 0) {
-        numberOfMatches += 1;
-        messageMatches[i] = matches;
-        currentMatchIndex = i;
-        messageIndices.add(i);
-      }
+  void _searchForText(String _) {
+    _scheduleChatSearch(immediate: true);
+  }
+
+  void _scheduleChatSearch({bool immediate = false}) {
+    _chatSearchDebounce?.cancel();
+    _chatSearchCancelToken?.cancel('Search query changed.');
+    final requestId = ++_chatSearchRequestSequence;
+    final query = _chatSearchController.text.trim();
+    final hasSearchInput = query.isNotEmpty || _hasActiveChatSearchFilters;
+
+    if (!hasSearchInput) {
+      if (!mounted) return;
+      setState(() {
+        _chatSearchResults = <MessageModel>[];
+        _chatSearchNextCursor = null;
+        _chatSearchHasMore = false;
+        _chatSearchError = null;
+        _chatSearchLoading = false;
+        _numberOfMatches = 0;
+        _currentMatch = 0;
+        _currentMatchIndex = 0;
+        _messageMatches.clear();
+      });
+      return;
     }
 
+    if (isShowAsList) {
+      setState(() => isShowAsList = false);
+    }
+    if (immediate) {
+      unawaited(_runChatSearch(requestId: requestId, query: query));
+    } else {
+      _chatSearchDebounce = Timer(
+        const Duration(milliseconds: 260),
+        () => unawaited(_runChatSearch(requestId: requestId, query: query)),
+      );
+    }
+  }
+
+  Future<void> _runChatSearch({
+    required int requestId,
+    required String query,
+  }) async {
+    if (!mounted || requestId != _chatSearchRequestSequence) return;
+    final roomId = int.tryParse(chatModel.id ?? widget.chatId) ?? 0;
+    if (roomId <= 0) {
+      if (mounted && requestId == _chatSearchRequestSequence) {
+        setState(() {
+          _chatSearchLoading = false;
+          _chatSearchError = 'This chat cannot be searched yet.';
+          _chatSearchResults = <MessageModel>[];
+          _numberOfMatches = 0;
+        });
+      }
+      return;
+    }
+
+    final cancelToken = CancelToken();
+    _chatSearchCancelToken = cancelToken;
     setState(() {
-      _messageIndices = messageIndices;
-      _currentMatchIndex = currentMatchIndex;
-      _numberOfMatches = numberOfMatches;
-      _messageMatches = messageMatches;
+      _chatSearchLoading = true;
+      _chatSearchError = null;
+      _chatSearchResults = <MessageModel>[];
+      _chatSearchNextCursor = null;
+      _chatSearchHasMore = false;
+      _numberOfMatches = 0;
+      _currentMatch = 0;
+      _currentMatchIndex = 0;
+      _messageMatches.clear();
     });
+
+    try {
+      final page = await ref.read(homeRemoteRepositoryProvider).searchRoomMessages(
+            roomId: roomId,
+            query: query,
+            scope: _chatSearchScope,
+            senderId: _chatSearchSenderId,
+            dateFrom: _chatSearchDateFrom,
+            dateTo: _chatSearchDateTo,
+            cancelToken: cancelToken,
+          );
+      if (!mounted ||
+          requestId != _chatSearchRequestSequence ||
+          cancelToken.isCancelled) {
+        return;
+      }
+      setState(() {
+        _chatSearchResults = page.messages;
+        _chatSearchNextCursor = page.nextCursor;
+        _chatSearchHasMore = page.hasMore;
+        _numberOfMatches = page.totalCount;
+        _currentMatchIndex = 0;
+        _currentMatch = page.messages.isEmpty ? 0 : 1;
+        _chatSearchLoading = false;
+      });
+      if (page.messages.isNotEmpty) {
+        await _openChatSearchResult(
+          page.messages.first,
+          index: 0,
+          requestId: requestId,
+        );
+      }
+    } on DioException catch (error) {
+      if (CancelToken.isCancel(error) ||
+          requestId != _chatSearchRequestSequence ||
+          !mounted) {
+        return;
+      }
+      setState(() {
+        _chatSearchLoading = false;
+        _chatSearchError = 'Search failed. Check your connection and try again.';
+      });
+    } catch (error) {
+      if (!mounted || requestId != _chatSearchRequestSequence) return;
+      debugPrint('Zenora in-chat search failed: $error');
+      setState(() {
+        _chatSearchLoading = false;
+        _chatSearchError = 'Search failed. Check your connection and try again.';
+      });
+    }
+  }
+
+  Future<void> _loadMoreChatSearchResults() async {
+    final cursor = _chatSearchNextCursor;
+    final roomId = int.tryParse(chatModel.id ?? widget.chatId) ?? 0;
+    if (_chatSearchLoading ||
+        !_chatSearchHasMore ||
+        cursor == null ||
+        cursor.isEmpty ||
+        roomId <= 0) {
+      return;
+    }
+
+    final requestId = _chatSearchRequestSequence;
+    final cancelToken = CancelToken();
+    _chatSearchCancelToken?.cancel('Loading the next search page.');
+    _chatSearchCancelToken = cancelToken;
+    setState(() {
+      _chatSearchLoading = true;
+      _chatSearchError = null;
+    });
+    try {
+      final page = await ref.read(homeRemoteRepositoryProvider).searchRoomMessages(
+            roomId: roomId,
+            query: _chatSearchController.text.trim(),
+            scope: _chatSearchScope,
+            senderId: _chatSearchSenderId,
+            dateFrom: _chatSearchDateFrom,
+            dateTo: _chatSearchDateTo,
+            cursor: cursor,
+            cancelToken: cancelToken,
+          );
+      if (!mounted ||
+          requestId != _chatSearchRequestSequence ||
+          cancelToken.isCancelled) {
+        return;
+      }
+      final knownIds = _chatSearchResults
+          .map((message) => message.id)
+          .whereType<String>()
+          .toSet();
+      final incoming = page.messages
+          .where((message) =>
+              message.id != null && knownIds.add(message.id!))
+          .toList(growable: false);
+      final cursorAdvanced = page.nextCursor != null &&
+          page.nextCursor!.isNotEmpty &&
+          page.nextCursor != cursor;
+      setState(() {
+        _chatSearchResults = <MessageModel>[
+          ..._chatSearchResults,
+          ...incoming,
+        ];
+        _numberOfMatches = page.totalCount;
+        _chatSearchNextCursor = page.nextCursor;
+        _chatSearchHasMore = page.hasMore && cursorAdvanced;
+        _chatSearchLoading = false;
+      });
+    } on DioException catch (error) {
+      if (CancelToken.isCancel(error) ||
+          requestId != _chatSearchRequestSequence ||
+          !mounted) {
+        return;
+      }
+      setState(() {
+        _chatSearchLoading = false;
+        _chatSearchError = 'Could not load more search results.';
+      });
+    } catch (error) {
+      if (!mounted || requestId != _chatSearchRequestSequence) return;
+      debugPrint('Zenora in-chat search pagination failed: $error');
+      setState(() {
+        _chatSearchLoading = false;
+        _chatSearchError = 'Could not load more search results.';
+      });
+    }
+  }
+
+  Future<void> _openChatSearchResult(
+    MessageModel message, {
+    required int index,
+    int? requestId,
+  }) async {
+    final messageId = message.id ?? '';
+    if (messageId.isEmpty ||
+        !mounted ||
+        (requestId != null && requestId != _chatSearchRequestSequence)) {
+      return;
+    }
+    setState(() {
+      isShowAsList = false;
+      _currentMatchIndex = index;
+      _currentMatch = index + 1;
+    });
+    await _jumpToPinnedMessageId(
+      messageId,
+      forceAroundFetch: true,
+      preserveSearch: true,
+    );
+    if (!mounted ||
+        (requestId != null && requestId != _chatSearchRequestSequence)) {
+      return;
+    }
+    _rebuildChatSearchHighlights();
+  }
+
+  void _rebuildChatSearchHighlights() {
+    final query = _chatSearchController.text.trim();
+    final matches = <int, List<MapEntry<int, int>>>{};
+    if (query.isNotEmpty) {
+      for (var index = 0; index < chatContent.length; index++) {
+        final item = chatContent[index];
+        if (item is! MessageModel) continue;
+        final messageText = item.content?.getContent() ?? '';
+        if (messageText.isEmpty) continue;
+        final messageMatches = kmp(messageText, query);
+        if (messageMatches.isNotEmpty) matches[index] = messageMatches;
+      }
+    }
+    if (mounted) setState(() => _messageMatches = matches);
+  }
+
+  Future<void> _navigateChatSearchMatches(int direction) async {
+    if (_chatSearchResults.isEmpty) return;
+    var targetIndex = _currentMatchIndex + direction;
+    if (targetIndex < 0) return;
+    if (targetIndex >= _chatSearchResults.length && direction > 0) {
+      final previousLength = _chatSearchResults.length;
+      await _loadMoreChatSearchResults();
+      if (!mounted || _chatSearchResults.length <= previousLength) return;
+      targetIndex = previousLength;
+    }
+    if (targetIndex < 0 || targetIndex >= _chatSearchResults.length) return;
+    await _openChatSearchResult(
+      _chatSearchResults[targetIndex],
+      index: targetIndex,
+    );
+  }
+
+  void _scrollToPrevMatch() {
+    unawaited(_navigateChatSearchMatches(-1));
+  }
+
+  void _scrollToNextMatch() {
+    unawaited(_navigateChatSearchMatches(1));
   }
 
   void _enableSearching() {
+    _chatSearchDebounce?.cancel();
+    _chatSearchCancelToken?.cancel('A new chat search was opened.');
+    _chatSearchRequestSequence++;
+    _chatSearchController.clear();
     setState(() {
       isSearching = true;
+      isShowAsList = false;
+      _chatSearchResults = <MessageModel>[];
+      _chatSearchNextCursor = null;
+      _chatSearchHasMore = false;
+      _chatSearchError = null;
+      _chatSearchLoading = false;
+      _chatSearchScope = 'messages';
+      _chatSearchSenderId = null;
+      _chatSearchDateFrom = null;
+      _chatSearchDateTo = null;
+      _numberOfMatches = 0;
+      _currentMatch = 0;
+      _currentMatchIndex = 0;
+      _messageMatches.clear();
+    });
+  }
+
+  void _closeChatSearch() {
+    _chatSearchDebounce?.cancel();
+    _chatSearchCancelToken?.cancel('Chat search closed.');
+    _chatSearchRequestSequence++;
+    if (!mounted) return;
+    setState(() {
+      isSearching = false;
+      isShowAsList = false;
+      _chatSearchResults = <MessageModel>[];
+      _chatSearchNextCursor = null;
+      _chatSearchHasMore = false;
+      _chatSearchError = null;
+      _chatSearchLoading = false;
+      _chatSearchScope = 'messages';
+      _chatSearchSenderId = null;
+      _chatSearchDateFrom = null;
+      _chatSearchDateTo = null;
+      _numberOfMatches = 0;
+      _currentMatch = 0;
+      _currentMatchIndex = 0;
+      _messageMatches.clear();
+      _chatSearchController.clear();
     });
   }
 
   void _toggleSearchDisplay() {
-    setState(() {
-      isShowAsList = !isShowAsList;
-    });
+    setState(() => isShowAsList = !isShowAsList);
   }
 
-  void _scrollToPrevMatch() {
-    if (_currentMatch == _numberOfMatches) {
-      return;
+  String _chatSearchSenderLabel(MessageModel message) {
+    final displayName = message.searchSenderDisplayName?.trim() ?? '';
+    if (displayName.isNotEmpty) return displayName;
+    final username = message.searchSenderUsername?.trim() ?? '';
+    if (username.isNotEmpty) return '@$username';
+    return 'User ${message.senderId}';
+  }
+
+  String _chatSearchPreview(MessageModel message) {
+    final text = message.content?.getContent().trim() ?? '';
+    if (text.isNotEmpty) return text;
+    final kind = message.messageContentType.name.replaceAll('_', ' ').trim();
+    if (kind.isEmpty) return 'Message';
+    return '${kind[0].toUpperCase()}${kind.substring(1)}';
+  }
+
+  Widget _buildChatSearchResultsList() {
+    if (_chatSearchLoading && _chatSearchResults.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
     }
-    _scrollController.jumpTo((_currentMatchIndex - 1) * 20.0);
-
-    setState(() {
-      _currentMatchIndex = _currentMatchIndex - 1;
-      _currentMatch = _currentMatch + 1;
-    });
-  }
-
-  void _scrollToNextMatch() {
-    if (_currentMatch == 0) {
-      return;
+    if (_chatSearchResults.isEmpty) {
+      final message = _chatSearchError ??
+          (_chatSearchController.text.trim().isEmpty && !_hasActiveChatSearchFilters
+              ? 'Search messages in this chat'
+              : 'No results found.');
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                _chatSearchError == null ? Icons.search_off_rounded : Icons.error_outline,
+                size: 38,
+                color: Palette.accentText,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Palette.accentText),
+              ),
+            ],
+          ),
+        ),
+      );
     }
-    _scrollController.jumpTo((_currentMatchIndex + 1) * 20.0);
 
-    setState(() {
-      _currentMatchIndex = _currentMatchIndex + 1;
-      _currentMatch = _currentMatch - 1;
-    });
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification.metrics.pixels >=
+            notification.metrics.maxScrollExtent - 260) {
+          unawaited(_loadMoreChatSearchResults());
+        }
+        return false;
+      },
+      child: ListView.builder(
+        itemCount: _chatSearchResults.length +
+            ((_chatSearchHasMore || _chatSearchLoading) ? 1 : 0),
+        itemBuilder: (context, index) {
+          if (index >= _chatSearchResults.length) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 18),
+              child: Center(
+                child: _chatSearchLoading
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : TextButton(
+                        onPressed: _loadMoreChatSearchResults,
+                        child: const Text('Load older results'),
+                      ),
+              ),
+            );
+          }
+          final message = _chatSearchResults[index];
+          final avatarUrl = message.searchSenderAvatarUrl?.trim() ?? '';
+          return ListTile(
+            key: ValueKey('chat-search-result-${message.id ?? index}'),
+            selected: index == _currentMatchIndex,
+            selectedTileColor: Palette.trinary,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+            leading: CircleAvatar(
+              backgroundImage: avatarUrl.isEmpty ? null : NetworkImage(avatarUrl),
+              child: avatarUrl.isEmpty ? const Icon(Icons.person_outline) : null,
+            ),
+            title: Text(
+              _chatSearchSenderLabel(message),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              _chatSearchPreview(message),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: Text(
+              DateFormat('MMM d').format(message.timestamp),
+              style: const TextStyle(
+                color: Palette.accentText,
+                fontSize: 11,
+              ),
+            ),
+            onTap: () => _openChatSearchResult(message, index: index),
+          );
+        },
+      ),
+    );
   }
+
+  Future<void> _loadChatSearchSenders() async {
+    if (_chatSearchSendersLoaded) return;
+    final roomId = int.tryParse(chatModel.id ?? widget.chatId) ?? 0;
+    if (roomId <= 0) return;
+    try {
+      final senders = await ref
+          .read(homeRemoteRepositoryProvider)
+          .fetchRoomSearchSenders(roomId);
+      if (!mounted) return;
+      setState(() {
+        _chatSearchSenders = senders;
+        _chatSearchSendersLoaded = true;
+      });
+    } catch (error) {
+      debugPrint('Zenora chat search sender directory failed: $error');
+    }
+  }
+
+  Future<void> _openChatSearchFilters() async {
+    await _loadChatSearchSenders();
+    if (!mounted) return;
+
+    var scope = _chatSearchScope;
+    int? senderId = _chatSearchSenderId;
+    DateTime? dateFrom = _chatSearchDateFrom;
+    DateTime? dateTo = _chatSearchDateTo;
+    String? validationError;
+
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, updateDialog) => AlertDialog(
+          backgroundColor: Palette.secondary,
+          title: const Text('Search filters'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DropdownButtonFormField<String>(
+                  value: scope,
+                  decoration: const InputDecoration(labelText: 'Content type'),
+                  items: const <DropdownMenuItem<String>>[
+                    DropdownMenuItem(value: 'messages', child: Text('Messages')),
+                    DropdownMenuItem(value: 'media', child: Text('Photos and Videos')),
+                    DropdownMenuItem(value: 'links', child: Text('Links')),
+                    DropdownMenuItem(value: 'files', child: Text('Files')),
+                    DropdownMenuItem(value: 'music', child: Text('Music')),
+                    DropdownMenuItem(value: 'voice', child: Text('Voice Messages')),
+                  ],
+                  onChanged: (value) => updateDialog(() {
+                    scope = value ?? 'messages';
+                  }),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<int?>(
+                  value: senderId,
+                  decoration: const InputDecoration(labelText: 'Sender'),
+                  items: <DropdownMenuItem<int?>>[
+                    const DropdownMenuItem<int?>(
+                      value: null,
+                      child: Text('Any sender'),
+                    ),
+                    ..._chatSearchSenders.map((sender) {
+                      final id = int.tryParse(
+                        (sender['user_id'] ?? '').toString(),
+                      );
+                      final displayName =
+                          (sender['display_name'] ?? 'User').toString();
+                      final username = (sender['username'] ?? '').toString();
+                      return DropdownMenuItem<int?>(
+                        value: id,
+                        child: Text(
+                          username.isEmpty
+                              ? displayName
+                              : '$displayName (@$username)',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    }).where((item) => item.value != null),
+                  ],
+                  onChanged: (value) => updateDialog(() {
+                    senderId = value;
+                  }),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextButton.icon(
+                        icon: const Icon(Icons.calendar_today, size: 16),
+                        label: Text(
+                          dateFrom == null
+                              ? 'From date'
+                              : DateFormat('MMM d, yyyy').format(dateFrom!),
+                        ),
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: dateFrom ?? DateTime.now(),
+                            firstDate: DateTime(2000),
+                            lastDate: DateTime.now(),
+                          );
+                          if (picked != null) {
+                            updateDialog(() {
+                              dateFrom = DateTime(picked.year, picked.month, picked.day);
+                              validationError = null;
+                            });
+                          }
+                        },
+                      ),
+                    ),
+                    Expanded(
+                      child: TextButton.icon(
+                        icon: const Icon(Icons.calendar_today, size: 16),
+                        label: Text(
+                          dateTo == null
+                              ? 'To date'
+                              : DateFormat('MMM d, yyyy').format(dateTo!),
+                        ),
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: dateTo ?? DateTime.now(),
+                            firstDate: DateTime(2000),
+                            lastDate: DateTime.now(),
+                          );
+                          if (picked != null) {
+                            updateDialog(() {
+                              dateTo = DateTime(picked.year, picked.month, picked.day);
+                              validationError = null;
+                            });
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                if (validationError != null)
+                  Text(
+                    validationError!,
+                    style: const TextStyle(color: Palette.error, fontSize: 12),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(
+                dialogContext,
+                <String, dynamic>{'clear': true},
+              ),
+              child: const Text('Clear'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                if (dateFrom != null &&
+                    dateTo != null &&
+                    dateFrom!.isAfter(dateTo!)) {
+                  updateDialog(() {
+                    validationError = 'The start date must be before the end date.';
+                  });
+                  return;
+                }
+                Navigator.pop(
+                  dialogContext,
+                  <String, dynamic>{
+                    'scope': scope,
+                    'sender_id': senderId,
+                    'date_from': dateFrom,
+                    'date_to': dateTo,
+                  },
+                );
+              },
+              child: const Text('Apply'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (!mounted || result == null) return;
+    if (result['clear'] == true) {
+      setState(() {
+        _chatSearchScope = 'messages';
+        _chatSearchSenderId = null;
+        _chatSearchDateFrom = null;
+        _chatSearchDateTo = null;
+      });
+    } else {
+      setState(() {
+        _chatSearchScope = (result['scope'] ?? 'messages').toString();
+        _chatSearchSenderId = result['sender_id'] as int?;
+        _chatSearchDateFrom = result['date_from'] as DateTime?;
+        _chatSearchDateTo = result['date_to'] as DateTime?;
+      });
+    }
+    _scheduleChatSearch(immediate: true);
+  }
+
 
   Widget _buildPublicJoinBar() {
     final roomId = int.tryParse(chatModel.id ?? widget.chatId) ?? 0;
@@ -2296,10 +2895,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         } else if (isShowAsList) {
           setState(() => isShowAsList = false);
         } else if (isSearching) {
-          setState(() {
-            isSearching = false;
-            _messageMatches.clear();
-          });
+          _closeChatSearch();
         }
       },
       child: GestureDetector(
@@ -2317,10 +2913,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                           isShowAsList = false;
                         });
                       } else if (isSearching) {
-                        setState(() {
-                          isSearching = false;
-                          _messageMatches.clear();
-                        });
+                        _closeChatSearch();
                       } else {
                         context.pop();
                       }
@@ -2369,6 +2962,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                         )
                       : TextField(
                           key: ChatKeys.chatSearchInput,
+                          controller: _chatSearchController,
                           autofocus: true,
                           decoration: const InputDecoration(
                             hintText: 'Search',
@@ -2380,17 +2974,28 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             enabledBorder: InputBorder.none,
                           ),
                           onSubmitted: _searchForText,
-                          onChanged: (value) => {
-                            if (isShowAsList)
-                              {
-                                setState(() {
-                                  isShowAsList = false;
-                                })
-                              }
+                          onChanged: (value) {
+                            if (isShowAsList) {
+                              setState(() => isShowAsList = false);
+                            }
+                            _scheduleChatSearch();
                           },
                         ),
                   actions: [
-                    if (!isSearching && !_isRoomPreview)
+                    if (isSearching)
+                      IconButton(
+                        tooltip: 'Search filters',
+                        icon: Icon(
+                          _hasActiveChatSearchFilters
+                              ? Icons.filter_alt
+                              : Icons.tune,
+                          color: _hasActiveChatSearchFilters
+                              ? Palette.primary
+                              : Palette.primaryText,
+                        ),
+                        onPressed: _openChatSearchFilters,
+                      )
+                    else if (!_isRoomPreview)
                       IconButton(
                         icon: const Icon(Icons.more_vert),
                         onPressed: _showMoreSettings,
@@ -2485,20 +3090,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                           child: isShowAsList
                               ? Container(
                                   color: Palette.background,
-                                  child: Column(
-                                    children: _messageIndices.map((index) {
-                                      MessageModel msg = chatContent[index];
-                                      return SettingsOptionWidget(
-                                        imagePath: getRandomImagePath(),
-                                        text: msg.senderId,
-                                        subtext:
-                                            msg.content?.getContent() ?? "",
-                                        onTap: () => {
-                                          // TODO (Mo): Create scroll to msg
-                                        },
-                                      );
-                                    }).toList(),
-                                  ),
+                                  child: _buildChatSearchResultsList(),
                                 )
                               : chatContent.isEmpty
                                   ? NewChatScreenSticker(
@@ -2644,16 +3236,35 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                     );
                                   },
                                 ),
-                                if (_numberOfMatches != 0)
+                                if (_chatSearchLoading)
+                                  const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  ),
+                                if (_numberOfMatches > 0)
                                   Text(
-                                    _numberOfMatches == 0
-                                        ? 'No results'
-                                        : isShowAsList
-                                            ? '$_numberOfMatches result${_numberOfMatches != 1 ? 's' : ''}'
-                                            : '$_currentMatch of $_numberOfMatches',
+                                    isShowAsList
+                                        ? '$_numberOfMatches result${_numberOfMatches != 1 ? 's' : ''}'
+                                        : '$_currentMatch of $_numberOfMatches',
                                     style: const TextStyle(
-                                        color: Palette.primaryText,
-                                        fontWeight: FontWeight.w500),
+                                      color: Palette.primaryText,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  )
+                                else if (!_chatSearchLoading &&
+                                    (_chatSearchController.text.trim().isNotEmpty ||
+                                        _hasActiveChatSearchFilters))
+                                  Flexible(
+                                    child: Text(
+                                      _chatSearchError ?? 'No results',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Palette.accentText,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
                                   ),
                                 Expanded(
                                   child: Align(
@@ -3422,17 +4033,14 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   Future<bool> _jumpToPinnedMessageId(
     String messageId, {
     bool forceAroundFetch = false,
+    bool preserveSearch = false,
   }) async {
     final numericId = int.tryParse(messageId);
     final roomId = chatModel.id ?? widget.chatId;
     if (numericId == null || numericId <= 0 || roomId.isEmpty) return false;
 
-    if (isSearching) {
-      setState(() {
-        isSearching = false;
-        _messageMatches.clear();
-        _numberOfMatches = 0;
-      });
+    if (isSearching && !preserveSearch) {
+      _closeChatSearch();
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return false;
     }
