@@ -87,6 +87,8 @@ class SettingsSection extends StatelessWidget {
                             trailingIconKey: option["iconKey"],
                             imagePath: option["imagePath"],
                             imageMemory: option["imageMemory"],
+                            avatarUrl: option["avatarUrl"],
+                            avatarIdentity: option["avatarIdentity"],
                             avatar: option["avatar"],
                             imageHeight: option["imageHeight"] ?? 45,
                             imageWidth: option["imageWidth"] ?? 45,
