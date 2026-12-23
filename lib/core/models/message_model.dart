@@ -336,6 +336,10 @@ class MessageModel {
   final String? forwardContent;
   final ForwardOrigin? forwardOrigin;
 
+  /// Server-hydrated snapshot for the parent of this message. It is transient:
+  /// message history refreshes this preview and the legacy Hive schema is unchanged.
+  final Map<String, dynamic>? replyPreview;
+
 //<editor-fold desc="Data Methods">
   MessageModel({
     this.autoDeleteTimestamp,
@@ -381,6 +385,7 @@ class MessageModel {
     this.forwardedFromSourceRoomType = '',
     this.forwardContent,
     this.forwardOrigin,
+    this.replyPreview,
     List<String>? threadMessages,
   }) : threadMessages = threadMessages ?? [];
 
@@ -445,6 +450,7 @@ class MessageModel {
         other.forwardedFromSourceRoomType == forwardedFromSourceRoomType &&
         other.forwardContent == forwardContent &&
         other.forwardOrigin == forwardOrigin &&
+        const DeepCollectionEquality().equals(other.replyPreview, replyPreview) &&
         listEquals(other.reactions, reactions);
   }
 
@@ -493,7 +499,8 @@ class MessageModel {
         forwardedFromSourceRoomId.hashCode ^
         forwardedFromSourceRoomType.hashCode ^
         forwardContent.hashCode ^
-        forwardOrigin.hashCode;
+        forwardOrigin.hashCode ^
+        const DeepCollectionEquality().hash(replyPreview);
   }
 
   @override
@@ -565,6 +572,7 @@ class MessageModel {
     String? forwardedFromSourceRoomType,
     String? forwardContent,
     ForwardOrigin? forwardOrigin,
+    Map<String, dynamic>? replyPreview,
     bool clearEditOperation = false,
   }) {
     return MessageModel(
@@ -624,6 +632,7 @@ class MessageModel {
           forwardedFromSourceRoomType ?? this.forwardedFromSourceRoomType,
       forwardContent: forwardContent ?? this.forwardContent,
       forwardOrigin: forwardOrigin ?? this.forwardOrigin,
+      replyPreview: replyPreview ?? this.replyPreview,
     );
   }
 
