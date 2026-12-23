@@ -91,7 +91,7 @@ class ParentMessage extends StatelessWidget {
       case 'music':
         return Icons.music_note_rounded;
       case 'gif':
-        return Icons.gif_box_rounded;
+        return Icons.movie_creation_outlined;
       case 'sticker':
         return Icons.emoji_emotions_outlined;
       case 'document':
