@@ -1179,8 +1179,20 @@ class ChattingController {
 
   /// Incremental room synchronization. A per-room single-flight lock keeps
   /// timer, resume and manual refresh requests from racing their cursors.
-  Future<void> syncNewMessages({required String chatId}) async {
-    if (USE_MOCK_DATA || !_messageSyncInProgress.add(chatId)) return;
+  Future<void> syncNewMessages({
+    required String chatId,
+    bool forceRefresh = false,
+  }) async {
+    if (USE_MOCK_DATA) return;
+    if (!_messageSyncInProgress.add(chatId)) {
+      if (!forceRefresh) return;
+      final deadline = DateTime.now().add(const Duration(seconds: 5));
+      while (_messageSyncInProgress.contains(chatId) &&
+          DateTime.now().isBefore(deadline)) {
+        await Future.delayed(const Duration(milliseconds: 50));
+      }
+      if (!_messageSyncInProgress.add(chatId)) return;
+    }
     try {
       final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
       if (chat == null) return;
@@ -2207,6 +2219,94 @@ class ChattingController {
       _localRepository.setChats(_ref.read(chatsViewModelProvider), currentUserId);
     }
     return response;
+  }
+
+  /// Clears every message page in a private DM through the existing message
+  /// deletion API. Pages are fetched and deleted in bounded 50-message batches,
+  /// preserving the conversation itself and its normal reopen behavior.
+  Future<Map<String, dynamic>> clearPrivateChatHistory({
+    required String roomId,
+    required String deleteScope,
+  }) async {
+    final parsedRoomId = int.tryParse(roomId.trim()) ?? 0;
+    if (parsedRoomId <= 0 ||
+        !const <String>{'me', 'both'}.contains(deleteScope)) {
+      throw const ZenoraApiException('INVALID_CHAT_HISTORY_CLEAR_REQUEST', 422);
+    }
+
+    final notifier = _ref.read(chatsViewModelProvider.notifier);
+    var chat = notifier.getChatById(roomId);
+    if (chat == null || chat.type != ChatType.private || chat.isSavedMessages) {
+      throw const ZenoraApiException('PRIVATE_CHAT_REQUIRED', 422);
+    }
+
+    final processedIds = <int>{};
+    var deletedCount = 0;
+    var loadedPages = 0;
+
+    while (true) {
+      chat = notifier.getChatById(roomId);
+      if (chat == null) {
+        throw const ZenoraApiException('ROOM_NOT_FOUND', 404);
+      }
+
+      final batch = <MessageModel>[];
+      for (final message in chat.messages) {
+        final id = int.tryParse(message.id ?? '') ?? 0;
+        if (id <= 0 || !processedIds.add(id)) continue;
+        if (message.isAnnouncement ||
+            message.messageType == MessageType.announcement) {
+          continue;
+        }
+        batch.add(message);
+        if (batch.length == 50) break;
+      }
+
+      if (batch.isNotEmpty) {
+        await deleteMessages(
+          roomId: roomId,
+          messages: batch,
+          deleteScope: deleteScope,
+        );
+        deletedCount += batch.length;
+        continue;
+      }
+
+      final cursor = (chat.nextPage ?? '').trim();
+      if (cursor.isEmpty || cursor == ChatModel.noMoreHistoryCursor) break;
+      if (loadedPages >= 500) {
+        throw const ZenoraApiException('CHAT_HISTORY_PAGE_LIMIT_REACHED', 422);
+      }
+
+      final previousCursor = cursor;
+      final previousMessageCount = chat.messages.length;
+      final loaded = await loadOldMsgs(
+        chatId: roomId,
+        count: 100,
+        pageMsgId: cursor,
+      );
+      if (!loaded) {
+        throw const ZenoraApiException('CHAT_HISTORY_FETCH_FAILED', 502);
+      }
+      loadedPages++;
+
+      final refreshed = notifier.getChatById(roomId);
+      if (refreshed == null) {
+        throw const ZenoraApiException('ROOM_NOT_FOUND', 404);
+      }
+      if (refreshed.nextPage == previousCursor &&
+          refreshed.messages.length <= previousMessageCount) {
+        throw const ZenoraApiException('CHAT_HISTORY_CURSOR_STALLED', 502);
+      }
+    }
+
+    await getUserChats(forceRefresh: true);
+    return <String, dynamic>{
+      'ok': true,
+      'room_id': parsedRoomId,
+      'delete_scope': deleteScope,
+      'deleted_count': deletedCount,
+    };
   }
 
   // delete a message
