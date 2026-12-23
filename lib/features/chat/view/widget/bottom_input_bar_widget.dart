@@ -411,15 +411,14 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           (_videoNoteDraftFrames.length - 1)).round().clamp(0, _videoNoteDraftFrames.length - 1);
         thumbnailPath = _videoNoteDraftFrames[index];
       }
-      unawaited(widget.sendMessage(
+      await widget.sendMessage(
         ref: ref,
         contentType: 'video_note',
         filePath: sendPath,
         fileName: sendPath.split('/').last,
         durationSeconds: (durationMs / 1000).round().clamp(1, 60).toInt(),
         thumbnailPath: thumbnailPath,
-      ));
-      widget.unreferenceMessages();
+      );
       if (!mounted) return;
       _videoNoteFramesGeneration++;
       setState(() {
@@ -1000,13 +999,12 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           (sendDurationMilliseconds / 1000).round().clamp(1, 86400).toInt();
 
       widget.audioRecorderService.resetRecording();
-      unawaited(widget.sendMessage(
+      await widget.sendMessage(
         ref: ref,
         contentType: 'audio',
         filePath: sendPath,
         durationSeconds: durationSeconds,
-      ));
-      widget.unreferenceMessages();
+      );
 
       if (wasTrimmed) {
         final original = File(sourcePath);
