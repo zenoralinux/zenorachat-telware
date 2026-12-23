@@ -122,7 +122,6 @@ class _AddContactScreenState extends State<AddContactScreen> {
         username: contact.username,
         chatId: contact.chatId,
         accountType: contact.accountType,
-        isBot: contact.isBot,
       );
       if (!mounted) return;
       context.pop(true);
