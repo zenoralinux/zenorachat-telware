@@ -173,14 +173,12 @@ class ZenoraContactsRepository {
     String username = '',
     String chatId = '',
     String accountType = 'user',
-    bool isBot = false,
   }) async {
     _validateUserId(userId);
     if (ZenoraContact.accountTypeForIdentity(
           username: username,
           chatId: chatId,
           accountType: accountType,
-          isBot: isBot,
         ) !=
         'user') {
       throw StateError('SYSTEM_ACCOUNT_CANNOT_BE_CONTACT');
