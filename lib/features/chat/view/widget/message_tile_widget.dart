@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -36,6 +37,7 @@ import 'package:telware_cross_platform/features/chat/models/zenora_reaction_poli
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_picker_sheet.dart';
 import 'package:telware_cross_platform/features/chat/utils/forward_message_navigation.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_message_delete_dialog.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/stickerbot_inline_keyboard.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 
 
@@ -282,6 +284,33 @@ class MessageTileWidget extends ConsumerWidget {
   }
 
   Widget textMessage(keyValue, ref, String text) {
+    var renderedText = text;
+    final inlineRows = <List<Map<String, String>>>[];
+    if (chat?.accountType == 'bot' && text.startsWith(':inline:')) {
+      try {
+        final decoded = jsonDecode(text.substring(':inline:'.length));
+        if (decoded is Map && decoded['buttons'] is List) {
+          for (final rawRow in decoded['buttons'] as List) {
+            if (rawRow is! List) continue;
+            final row = <Map<String, String>>[];
+            for (final rawButton in rawRow) {
+              if (rawButton is! Map) continue;
+              final label = (rawButton['text'] ?? '').toString().trim();
+              final data = (rawButton['data'] ?? '').toString();
+              if (label.isEmpty || data.isEmpty) continue;
+              row.add(<String, String>{'text': label, 'data': data});
+            }
+            if (row.isNotEmpty) inlineRows.add(row);
+          }
+          renderedText = (decoded['text'] ?? '').toString();
+        }
+      } catch (error) {
+        debugPrint('[Zenora StickerBot] invalid inline keyboard payload: $error');
+      }
+    }
+    final callbackRoomId = int.tryParse(chatId) ?? 0;
+    final callbackMessageId = int.tryParse(messageModel.id ?? '') ?? 0;
+
     // The bubble parent supplies the full intrinsic content width. Stretching
     // this column gives the heading and body the same left/right content edges.
     // The sender label is physically left; HighlightTextWidget independently
@@ -306,20 +335,38 @@ class MessageTileWidget extends ConsumerWidget {
           roomId: int.tryParse(chatId) ?? 0,
         ),
         if (parentMessage != null) ParentMessage(parentMessage: parentMessage),
-        HighlightTextWidget(
-          key: ValueKey(
-              '$keyValue${MessageKeys.messageContentPostfix.value}'),
-          text: text,
-          normalStyle: const TextStyle(
-            color: Palette.primaryText,
-            fontSize: 16,
-          ),
-          highlightStyle: const TextStyle(
+        if (renderedText.trim().isNotEmpty)
+          HighlightTextWidget(
+            key: ValueKey(
+                '$keyValue${MessageKeys.messageContentPostfix.value}'),
+            text: renderedText,
+            normalStyle: const TextStyle(
               color: Palette.primaryText,
               fontSize: 16,
-              backgroundColor: Color.fromRGBO(246, 225, 2, 0.43)),
-          highlights: highlights,
-        ),
+            ),
+            highlightStyle: const TextStyle(
+                color: Palette.primaryText,
+                fontSize: 16,
+                backgroundColor: Color.fromRGBO(246, 225, 2, 0.43)),
+            highlights: highlights,
+          ),
+        if (inlineRows.isNotEmpty && callbackRoomId > 0 && callbackMessageId > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: StickerBotInlineKeyboard(
+              rows: inlineRows,
+              onPressed: (data) async {
+                await ZenoraApiClient.instance.stickerBotCallback(
+                  roomId: callbackRoomId,
+                  messageId: callbackMessageId,
+                  data: data,
+                );
+                await ref.read(chattingControllerProvider).syncNewMessages(
+                  chatId: chatId,
+                );
+              },
+            ),
+          ),
       ],
     );
   }

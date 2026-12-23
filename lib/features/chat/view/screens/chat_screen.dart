@@ -154,6 +154,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   bool _isRoomPreview = false;
   bool _joiningPreviewRoom = false;
   bool _blockActionBusy = false;
+  bool _botStartBusy = false;
   bool _channelMuteActionBusy = false;
   bool _previewJoinRequestSent = false;
   bool showMuteOptions = false;
@@ -807,6 +808,46 @@ class _ChatScreen extends ConsumerState<ChatScreen>
               ),
       ),
     );
+  }
+
+  Widget _buildBotStartBar() {
+    return Container(
+      width: double.infinity,
+      color: Palette.trinary,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: FilledButton.icon(
+            onPressed: _botStartBusy ? null : () => unawaited(_startBotConversation()),
+            icon: _botStartBusy
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.play_arrow_rounded),
+            label: Text(_botStartBusy ? 'PLEASE WAIT…' : 'START'),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _startBotConversation() async {
+    if (_botStartBusy || !mounted || chatModel.accountType != 'bot') return;
+    setState(() => _botStartBusy = true);
+    try {
+      _messageController.text = '/start';
+      await _sendMessage(ref: ref, contentType: 'text');
+    } catch (error) {
+      if (mounted) showToastMessage('Could not start this bot. Please try again.');
+      debugPrint('[Zenora StickerBot] start command failed: $error');
+    } finally {
+      if (mounted) setState(() => _botStartBusy = false);
+    }
   }
 
   String _privatePresenceLabel(ChatModel chat) {
@@ -2191,12 +2232,17 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     final chatID = chatModel.id;
     final normalSubtitle = chatModel.isSavedMessages
         ? 'Personal cloud storage'
-        : chatModel.type == ChatType.private
-            ? _privatePresenceLabel(chatModel)
+        : chatModel.type == ChatType.private && chatModel.accountType == 'bot'
+            ? 'Bot'
+            : chatModel.type == ChatType.private && chatModel.accountType == 'service_notification'
+                ? 'Service Notification'
+                : chatModel.type == ChatType.private
+                    ? _privatePresenceLabel(chatModel)
         : chatModel.type == ChatType.group
             ? "$membersNumber Member${membersNumber > 1 ? "s" : ""}${chatModel.onlineMemberCount > 0 ? ", ${chatModel.onlineMemberCount} online" : ""}"
             : "$membersNumber subscribers${membersNumber > 1 ? "s" : ""}";
-    final typingSubtitle = _activeTypingNames.isEmpty
+    final typingSubtitle = _activeTypingNames.isEmpty ||
+            chatModel.accountType != 'user'
         ? null
         : _typingStatusLabel(chatModel);
     final String subtitle = typingSubtitle ?? normalSubtitle;
@@ -2285,7 +2331,13 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             imageBytes: imageBytes,
                             isSavedMessages: chatModel.isSavedMessages,
                             isTyping: typingSubtitle != null,
-                            isOnline: typingSubtitle == null &&
+                            subtitleColor: chatModel.accountType == 'bot'
+                                ? const Color(0xFF35C759)
+                                : chatModel.accountType == 'service_notification'
+                                    ? const Color(0xFF3390EC)
+                                    : null,
+                            isOnline: chatModel.accountType == 'user' &&
+                                typingSubtitle == null &&
                                 chatModel.type == ChatType.private &&
                                 chatModel.presenceVisible &&
                                 chatModel.isOnline,
@@ -2501,6 +2553,12 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             !chatModel.isSavedMessages &&
                             chatModel.blockedMe)
                           _buildPrivateBlockBar(showUnblock: false)
+                        else if (!_messageSelection.isActive &&
+                            !isSearching &&
+                            chatModel.type == ChatType.private &&
+                            chatModel.accountType == 'bot' &&
+                            chatContent.isEmpty)
+                          _buildBotStartBar()
                         else if (!_messageSelection.isActive && !isSearching)
                           BottomInputBarWidget(
                             isEditing: editMessage != null,

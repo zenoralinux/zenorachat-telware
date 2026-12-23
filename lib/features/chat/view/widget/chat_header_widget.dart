@@ -15,6 +15,7 @@ class ChatHeaderWidget extends ConsumerWidget {
   final bool isSavedMessages;
   final bool isTyping;
   final bool isOnline;
+  final Color? subtitleColor;
 
   const ChatHeaderWidget({
     super.key,
@@ -25,6 +26,7 @@ class ChatHeaderWidget extends ConsumerWidget {
     this.isSavedMessages = false,
     this.isTyping = false,
     this.isOnline = false,
+    this.subtitleColor,
   });
 
   @override
@@ -92,7 +94,8 @@ class ChatHeaderWidget extends ConsumerWidget {
                   subtitle,
                   style: TextStyle(
                     fontSize: 10,
-                    color: isOnline ? Palette.active : Palette.accentText,
+                    color: subtitleColor ??
+                        (isOnline ? Palette.active : Palette.accentText),
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

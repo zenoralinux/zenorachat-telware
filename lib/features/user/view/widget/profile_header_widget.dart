@@ -84,9 +84,11 @@ class ProfileHeader extends ConsumerWidget {
                     style: TextStyle(
                       fontSize: 12,
                       height: 1.15,
-                      color: substring!.toLowerCase() == 'online'
-                          ? Colors.green
-                          : Palette.accentText,
+                      color: <String>{'online', 'bot'}.contains(substring!.toLowerCase())
+                          ? const Color(0xFF35C759)
+                          : substring!.toLowerCase() == 'service notification'
+                              ? const Color(0xFF3390EC)
+                              : Palette.accentText,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),

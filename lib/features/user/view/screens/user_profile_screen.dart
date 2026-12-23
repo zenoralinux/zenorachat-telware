@@ -395,6 +395,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
   }
 
   Future<void> _toggleBlockUser() async {
+    if (_user?.isReservedSystemAccount == true) return;
     final userId = _profileUserId();
     if (_isCurrentUser || userId <= 0 || _blockActionBusy ||
         _blockStatusLoading || _blockStatusError) {
@@ -1016,6 +1017,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                           child: Text('Delete profile photo'),
                         ),
                       if (!_isCurrentUser &&
+                          _user?.isReservedSystemAccount != true &&
                           (_blockStatusLoading || _blockActionBusy))
                         const PopupMenuItem<String>(
                           enabled: false,
@@ -1030,7 +1032,9 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                             title: Text('Updating block status…'),
                           ),
                         ),
-                      if (!_isCurrentUser && _blockStatusError)
+                      if (!_isCurrentUser &&
+                          _user?.isReservedSystemAccount != true &&
+                          _blockStatusError)
                         const PopupMenuItem<String>(
                           value: 'refreshBlockStatus',
                           child: ListTile(
@@ -1040,6 +1044,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                           ),
                         ),
                       if (!_isCurrentUser &&
+                          _user?.isReservedSystemAccount != true &&
                           !_blockStatusLoading &&
                           !_blockActionBusy &&
                           !_blockStatusError)
@@ -1104,7 +1109,11 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                         constraints: constraints,
                         photoBytes: user.photoBytes,
                         displayName: displayName,
-                        substring: user.status,
+                        substring: user.accountType == 'bot'
+                            ? 'Bot'
+                            : user.accountType == 'service_notification'
+                                ? 'Service Notification'
+                                : user.status,
                         avatarIdentity: user.id,
                         onPhotoTap: _openProfilePhotoGallery,
                       ),
