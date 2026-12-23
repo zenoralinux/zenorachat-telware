@@ -6,6 +6,7 @@ on:
       - main
       - feat/zenora-in-chat-search-api-integration-20261223
       - fix/zenora-search-presence-room-preview-20261223
+      - fix/zenora-voice-video-note-reply-20261223
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
@@ -954,6 +955,18 @@ jobs:
           grep -Fq 'ZenoraVideoNotePipOverlay' lib/main.dart
           grep -Fq 'ZenoraMediaMiniPlayer' lib/features/chat/view/screens/chat_screen.dart
           echo "Video Note capture/draft/trim, global PiP, shared chat media queue and mini-player verified."
+
+      - name: Verify Voice and Video Note reply lifecycle
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'replyPreview: replyPreview' lib/features/chat/repository/chat_remote_repository.dart
+          grep -Fq 'replyPreview: messageModel.replyPreview' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'replyToMessageId: replyToMessageId' lib/features/chat/view/screens/chat_screen.dart
+          grep -Fq 'await widget.sendMessage(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'Original message is unavailable' lib/features/chat/view/widget/parent_message.dart
+          flutter test test/features/chat/widgets/parent_message_reply_preview_test.dart
+          echo "Voice and Video Note replies render from server previews and remain selected until send acknowledgement."
 
       - name: Verify Telegram-style media upload lifecycle
         shell: bash
