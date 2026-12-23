@@ -2504,6 +2504,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                       reactionPolicy: _reactionPolicy,
                                       onReact: _isRoomPreview ? null : _onMessageReaction,
                                       onReactionDetails: _isRoomPreview ? null : _openReactionDetails,
+                                      onBotStart: _isRoomPreview ? null : _startBotConversation,
                                     ),
                         ),
                         if (replyMessage != null)
