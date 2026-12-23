@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 
 import 'package:telware_cross_platform/core/utils.dart';
 import '../../../user/view/widget/avatar_generator.dart';
@@ -14,6 +15,7 @@ class SettingsOptionWidget extends StatelessWidget {
   final GlobalKey? tileKey;
   final String? imagePath;
   final Uint8List? imageMemory;
+  final String? avatarUrl;
   final double imageWidth;
   final double imageHeight;
   final double imageRadius;
@@ -45,6 +47,7 @@ class SettingsOptionWidget extends StatelessWidget {
     required this.text,
     this.imagePath,
     this.imageMemory,
+    this.avatarUrl,
     this.avatar,
     this.imageWidth = 45,
     this.imageHeight = 45,
@@ -107,6 +110,36 @@ class SettingsOptionWidget extends StatelessWidget {
                     height: imageHeight,
                     fit: BoxFit.cover,
                   ),
+                ),
+              ),
+            ] else if (avatarUrl?.trim().isNotEmpty == true) ...[
+              Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: FutureBuilder<Uint8List?>(
+                  future: ZenoraApiClient.instance.downloadAvatarBytes(avatarUrl),
+                  builder: (context, snapshot) {
+                    final bytes = snapshot.data;
+                    if (bytes == null || bytes.isEmpty) {
+                      return AvatarGenerator(
+                        name: text,
+                        backgroundColor:
+                            (avatarIdentity?.trim().isNotEmpty ?? false)
+                                ? ZenoraAvatarAccent.forIdentityKey(
+                                    avatarIdentity!.trim(),
+                                  )
+                                : getRandomColor(text),
+                        size: imageWidth,
+                      );
+                    }
+                    return ClipOval(
+                      child: Image.memory(
+                        bytes,
+                        width: imageWidth,
+                        height: imageHeight,
+                        fit: BoxFit.cover,
+                      ),
+                    );
+                  },
                 ),
               ),
             ] else if (avatar != null) ...[
