@@ -29,6 +29,7 @@ import 'package:telware_cross_platform/features/chat/providers/call_provider.dar
 import 'package:telware_cross_platform/features/chat/repository/chat_local_repository.dart';
 import 'package:telware_cross_platform/features/chat/repository/chat_remote_repository.dart';
 import 'package:telware_cross_platform/features/chat/utils/pinned_chat_order.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_message_cache_policy.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_channel_composer_policy.dart';
 import 'package:telware_cross_platform/core/constants/server_constants.dart';
 import 'package:telware_cross_platform/features/chat/services/chat_mocking_service.dart';
@@ -146,9 +147,15 @@ class ChattingController {
 
   List<MessageModel> _mergeCachedMessages(
     List<MessageModel> cached,
-    List<MessageModel> latestPreview,
-  ) {
-    final merged = List<MessageModel>.from(cached);
+    List<MessageModel> latestPreview, {
+    int clearedBeforeMessageId = 0,
+  }) {
+    // The rooms snapshot is authoritative for viewer-relative DM deletion.
+    // Never let an older Hive snapshot resurrect messages at/below this boundary.
+    final merged = filterCachedMessagesAfterWatermark(
+      cached,
+      clearedBeforeMessageId,
+    );
     for (final incoming in latestPreview) {
       final index = merged.indexWhere((message) =>
           (incoming.id != null && message.id == incoming.id) ||
@@ -724,8 +731,11 @@ class ChattingController {
           return _applyPrivateReadStateToChat(remoteChat, currentUserId);
         }
 
-        final mergedMessages =
-            _mergeCachedMessages(localChat.messages, remoteChat.messages);
+        final mergedMessages = _mergeCachedMessages(
+          localChat.messages,
+          remoteChat.messages,
+          clearedBeforeMessageId: remoteChat.clearedBeforeMessageId,
+        );
         final isBlocked = remoteChat.blockedMe || remoteChat.blockedByMe;
         final mergedChat = remoteChat.copyWith(
           messages: mergedMessages,
