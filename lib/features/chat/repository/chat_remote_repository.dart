@@ -282,6 +282,8 @@ class ChatRemoteRepository {
           type: chatType,
           isSavedMessages: isSaved,
           accountType: accountType,
+          canDeleteMessages: isRoomSuper ||
+              _asBool(myPermissions['can_delete_messages']),
           clearedBeforeMessageId: _asInt(row['cleared_before_message_id']),
           isOwner: (chatType == ChatType.group || chatType == ChatType.channel) &&
               _asInt(row['owner_user_id']) > 0 &&

@@ -102,6 +102,9 @@ jobs:
       - name: Test immutable message deletion state
         run: flutter test --no-pub test/features/chat/view_model/chats_view_model_delete_test.dart
 
+      - name: Test message delete permission policy
+        run: flutter test --no-pub test/features/chat/utils/zenora_message_delete_policy_test.dart
+
       - name: Test Telegram message delete-scope parity
         run: flutter test --no-pub test/features/chat/selection/zenora_message_delete_dialog_test.dart
 
@@ -165,6 +168,7 @@ jobs:
 
           - Private message deletion now matches the Web client and defaults to Delete for Everyone, with an explicit option to delete only for the current account.
           - Group and channel message/post deletion requests the shared delete scope; Zenora still verifies message ownership and moderator permissions before confirming the operation.
+          - Delete actions for other members' messages are shown only to the author, DM participants, site admins, room owners or moderators with delete permission; bulk selection uses the same policy.
           - Saved Messages remains account-local, and legacy outgoing delete calls now use the authenticated PHP API instead of the retired Socket.IO client event.
           - Added Widget regression tests for private, group/channel and Saved Messages delete-scope selection.
           - DM chat-list snapshots now carry the server's per-user history-clear watermark into Telware.

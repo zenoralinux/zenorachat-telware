@@ -14,6 +14,7 @@ class FloatingMenuOverlay extends StatefulWidget {
   final VoidCallback onPin;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final bool showDelete;
   final bool isSentByMe;
   final bool pinned;
   final bool showCopy;
@@ -35,6 +36,7 @@ class FloatingMenuOverlay extends StatefulWidget {
     required this.onPin,
     required this.onEdit,
     required this.onDelete,
+    this.showDelete = true,
     required this.isSentByMe,
     required this.pinned,
     this.showCopy = true,
@@ -373,14 +375,15 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                                         onTap: () =>
                                             unawaited(_invoke(widget.onEdit)),
                                       ),
-                                    ListTile(
-                                      dense: true,
-                                      minVerticalPadding: 1,
-                                      leading: const Icon(Icons.delete),
-                                      title: const Text('Delete'),
-                                      onTap: () => unawaited(
-                                          _invoke(widget.onDelete)),
-                                    ),
+                                    if (widget.showDelete)
+                                      ListTile(
+                                        dense: true,
+                                        minVerticalPadding: 1,
+                                        leading: const Icon(Icons.delete),
+                                        title: const Text('Delete'),
+                                        onTap: () => unawaited(
+                                            _invoke(widget.onDelete)),
+                                      ),
                                   ],
                                 ),
                               ),

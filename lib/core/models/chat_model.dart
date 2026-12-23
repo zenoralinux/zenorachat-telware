@@ -108,6 +108,10 @@ class ChatModel {
   /// Refreshed peer type from the Zenora rooms endpoint; not persisted in Hive.
   final String accountType;
 
+  /// Effective permission to delete other members' messages in this room.
+  /// Refreshed from rooms.php; it is deliberately not persisted in Hive.
+  final bool canDeleteMessages;
+
   /// Server-authoritative per-viewer DM history boundary. This is transient:
   /// it is refreshed from rooms.php before cached messages are merged.
   final int clearedBeforeMessageId;
@@ -165,6 +169,7 @@ class ChatModel {
     this.isSavedMessages = false,
     this.isOwner = false,
     this.accountType = 'user',
+    this.canDeleteMessages = false,
     this.clearedBeforeMessageId = 0,
     this.unreadMentionsCount = 0,
     this.unreadRepliesCount = 0,
@@ -238,6 +243,7 @@ class ChatModel {
         other.isSavedMessages == isSavedMessages &&
         other.isOwner == isOwner &&
         other.accountType == accountType &&
+        other.canDeleteMessages == canDeleteMessages &&
         other.clearedBeforeMessageId == clearedBeforeMessageId &&
         other.unreadMentionsCount == unreadMentionsCount &&
         other.unreadRepliesCount == unreadRepliesCount &&
@@ -290,6 +296,7 @@ class ChatModel {
         isSavedMessages.hashCode ^
         isOwner.hashCode ^
         accountType.hashCode ^
+        canDeleteMessages.hashCode ^
         clearedBeforeMessageId.hashCode ^
         unreadMentionsCount.hashCode ^
         unreadRepliesCount.hashCode ^
@@ -375,6 +382,7 @@ class ChatModel {
       bool? isSavedMessages,
       bool? isOwner,
       String? accountType,
+      bool? canDeleteMessages,
       int? clearedBeforeMessageId,
       int? unreadMentionsCount,
       int? unreadRepliesCount,
@@ -430,6 +438,7 @@ class ChatModel {
         isSavedMessages: isSavedMessages ?? this.isSavedMessages,
         isOwner: isOwner ?? this.isOwner,
         accountType: accountType ?? this.accountType,
+        canDeleteMessages: canDeleteMessages ?? this.canDeleteMessages,
         clearedBeforeMessageId:
             clearedBeforeMessageId ?? this.clearedBeforeMessageId,
         unreadMentionsCount: unreadMentionsCount ?? this.unreadMentionsCount,
@@ -484,6 +493,7 @@ class ChatModel {
       'isSavedMessages': isSavedMessages,
       'isOwner': isOwner,
       'accountType': accountType,
+      'canDeleteMessages': canDeleteMessages,
       'clearedBeforeMessageId': clearedBeforeMessageId,
       'unreadMentionsCount': unreadMentionsCount,
       'unreadRepliesCount': unreadRepliesCount,

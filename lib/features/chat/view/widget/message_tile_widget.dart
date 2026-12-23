@@ -36,6 +36,7 @@ import 'package:telware_cross_platform/features/chat/classes/message_content.dar
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_picker_sheet.dart';
 import 'package:telware_cross_platform/features/chat/utils/forward_message_navigation.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_message_delete_policy.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_message_delete_dialog.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/stickerbot_inline_keyboard.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
@@ -605,6 +606,15 @@ class MessageTileWidget extends ConsumerWidget {
     }
 
     final keyValue = (key as ValueKey).value;
+    final currentUser = ref.read(userProvider);
+    final canDeleteMessage = canDeleteZenoraMessage(
+      isOwnMessage: messageModel.senderId == currentUser?.id,
+      chatType: chat?.type,
+      isSavedMessages: chat?.isSavedMessages ?? false,
+      isSiteAdmin: currentUser?.isAdmin ?? false,
+      isRoomOwner: chat?.isOwner ?? false,
+      canDeleteMessages: chat?.canDeleteMessages ?? false,
+    );
     bool isPinned = messageModel.isPinned;
     bool isEdited = messageModel.isEdited;
     bool isForwarded = messageModel.isForward ||
@@ -675,7 +685,8 @@ class MessageTileWidget extends ConsumerWidget {
                   builder: (_) => FloatingMenuOverlay(
                     anchorRect: anchorRect,
                     isSentByMe:
-                        messageModel.senderId == ref.read(userProvider)!.id,
+                        messageModel.senderId == currentUser?.id,
+                    showDelete: canDeleteMessage,
                     quickReactions: reactionPolicy.enabled &&
                             reactionPolicy.canReact &&
                             messageModel.id != null &&

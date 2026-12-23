@@ -47,6 +47,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/new_chat_screen
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/chat/utils/message_selection_state.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_message_delete_policy.dart';
 import 'package:telware_cross_platform/features/chat/utils/forward_message_navigation.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_message_delete_dialog.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
@@ -1494,6 +1495,28 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         .toList(growable: false);
   }
 
+  bool _canDeleteMessageForCurrentUser(MessageModel message) {
+    final roomId = chatModel.id ?? widget.chatId;
+    final currentChat =
+        ref.read(chatsViewModelProvider.notifier).getChatById(roomId) ??
+            chatModel;
+    final currentUser = ref.read(userProvider);
+    return canDeleteZenoraMessage(
+      isOwnMessage: message.senderId == currentUser?.id,
+      chatType: currentChat.type,
+      isSavedMessages: currentChat.isSavedMessages,
+      isSiteAdmin: currentUser?.isAdmin ?? false,
+      isRoomOwner: currentChat.isOwner,
+      canDeleteMessages: currentChat.canDeleteMessages,
+    );
+  }
+
+  bool get _canDeleteSelectedMessages {
+    final messages = _currentSelectedMessages();
+    return messages.isNotEmpty &&
+        messages.every(_canDeleteMessageForCurrentUser);
+  }
+
   void _toggleMessageSelection(MessageModel message) {
     final roomId = chatModel.id ?? widget.chatId;
     final key = messageSelectionKey(roomId, message);
@@ -2411,11 +2434,12 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                       icon: const Icon(FontAwesomeIcons.share, color: Colors.white),
                       onPressed: _forwardSelectedMessages,
                     ),
-                    IconButton(
-                      tooltip: 'Delete',
-                      icon: const Icon(Icons.delete_outline, color: Colors.white),
-                      onPressed: _confirmDeleteSelectedMessages,
-                    ),
+                    if (_canDeleteSelectedMessages)
+                      IconButton(
+                        tooltip: 'Delete',
+                        icon: const Icon(Icons.delete_outline, color: Colors.white),
+                        onPressed: _confirmDeleteSelectedMessages,
+                      ),
                   ],
                 ),
           body: Column(
@@ -3509,6 +3533,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   Future<void> _confirmDeleteSelectedMessages() async {
     final messages = _currentSelectedMessages();
     if (messages.isEmpty) return;
+    if (!messages.every(_canDeleteMessageForCurrentUser)) {
+      showToastMessage('You do not have permission to delete one or more selected messages.');
+      return;
+    }
     if (messages.any((message) => (int.tryParse(message.id ?? '') ?? 0) <= 0)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Wait until the selected messages finish syncing before deleting.')),
