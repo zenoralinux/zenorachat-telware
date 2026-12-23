@@ -104,6 +104,7 @@ void main() {
         'upload_media_kind': 'document',
         'mime': 'image/jpeg',
         'original_name': 'photo.jpg',
+        'created_at': '2026-12-20 12:30:00',
         'upload_id': 19,
       }), 'document');
       expect(normalizeZenoraMediaKind(<String, dynamic>{
