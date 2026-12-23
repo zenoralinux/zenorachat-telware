@@ -1,52 +1,231 @@
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/utils/message_text_direction.dart';
+import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
+import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sender_name_widget.dart';
 
 class ParentMessage extends StatelessWidget {
-  const ParentMessage({super.key, required this.parentMessage});
+  const ParentMessage({
+    super.key,
+    required this.parentMessage,
+    this.replyPreview,
+  });
+
   final MessageModel? parentMessage;
+  final Map<String, dynamic>? replyPreview;
+
+  String get _status => (replyPreview?['status'] ?? '').toString().trim();
+
+  String get _mediaKind {
+    final serverKind = (replyPreview?['media_kind'] ?? '').toString().trim().toLowerCase();
+    if (serverKind.isNotEmpty) return serverKind;
+
+    switch (parentMessage?.messageContentType) {
+      case MessageContentType.audio:
+        final content = parentMessage?.content;
+        return content is AudioContent && content.isMusic == true ? 'music' : 'voice';
+      case MessageContentType.video:
+        final content = parentMessage?.content;
+        return content is VideoContent && content.isVideoNote ? 'video_note' : 'video';
+      case MessageContentType.image:
+        return 'photo';
+      case MessageContentType.GIF:
+        return 'gif';
+      case MessageContentType.sticker:
+        return 'sticker';
+      case MessageContentType.file:
+        return 'document';
+      default:
+        return '';
+    }
+  }
+
+  String get _mediaLabel {
+    switch (_mediaKind) {
+      case 'voice':
+        return 'Voice message';
+      case 'video_note':
+        return 'Video message';
+      case 'video':
+        return 'Video';
+      case 'photo':
+      case 'image':
+        return 'Photo';
+      case 'music':
+        final title = (replyPreview?['audio_title'] ??
+                (replyPreview?['audio'] is Map
+                    ? (replyPreview?['audio'] as Map)['title']
+                    : null) ??
+                (parentMessage?.content is AudioContent
+                    ? (parentMessage!.content as AudioContent).title
+                    : null) ??
+                '')
+            .toString()
+            .trim();
+        return title.isNotEmpty ? title : 'Music';
+      case 'gif':
+        return 'GIF';
+      case 'sticker':
+        return 'Sticker';
+      case 'document':
+      case 'file':
+        return 'Document';
+      case 'album':
+        return 'Album';
+      default:
+        return '';
+    }
+  }
+
+  IconData get _mediaIcon {
+    switch (_mediaKind) {
+      case 'voice':
+        return Icons.mic_rounded;
+      case 'video_note':
+      case 'video':
+        return Icons.videocam_rounded;
+      case 'photo':
+      case 'image':
+        return Icons.photo_rounded;
+      case 'music':
+        return Icons.music_note_rounded;
+      case 'gif':
+        return Icons.gif_box_rounded;
+      case 'sticker':
+        return Icons.emoji_emotions_outlined;
+      case 'document':
+      case 'file':
+        return Icons.insert_drive_file_outlined;
+      case 'album':
+        return Icons.photo_library_outlined;
+      default:
+        return Icons.reply_rounded;
+    }
+  }
+
+  String _durationLabel() {
+    final rawDuration = replyPreview?['duration'] ??
+        (parentMessage?.content is AudioContent
+            ? (parentMessage!.content as AudioContent).duration
+            : null) ??
+        (parentMessage?.content is VideoContent
+            ? (parentMessage!.content as VideoContent).duration
+            : null);
+    final seconds = (double.tryParse(rawDuration?.toString() ?? '') ?? 0)
+        .round()
+        .clamp(0, 86400);
+    if (seconds <= 0) return '';
+    return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final parentText = parentMessage?.content?.getContent() ?? '';
-    final parentTextDirection = resolveMessageTextDirection(
-      parentText,
-      Directionality.of(context),
-    );
+    final unavailable = _status == 'unavailable';
+    final previewText = (replyPreview?['text'] ?? '').toString().trim();
+    final parentText = parentMessage?.content?.getContent().trim() ?? '';
+    final text = previewText.isNotEmpty ? previewText : parentText;
+    final mediaLabel = _mediaLabel;
+    final duration = _durationLabel();
+    final senderId = (replyPreview?['sender_id'] ??
+            parentMessage?.senderId ??
+            '')
+        .toString();
+    final senderDisplayName =
+        (replyPreview?['sender_display_name'] ?? '').toString().trim();
+    final replyId = (replyPreview?['message_id'] ??
+            parentMessage?.id ??
+            '')
+        .toString();
+
+    final showMediaSummary = !unavailable && mediaLabel.isNotEmpty;
+    final showBody = !unavailable &&
+        text.isNotEmpty &&
+        (!showMediaSummary || text.toLowerCase() != mediaLabel.toLowerCase());
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.15),
         borderRadius: BorderRadius.circular(6),
         border: const Border(
-          left: BorderSide(color: Colors.white, width: 4.0), // White edge
+          left: BorderSide(color: Colors.white, width: 4.0),
         ),
         shape: BoxShape.rectangle,
       ),
-      // height: 50,
       margin: const EdgeInsets.symmetric(vertical: 3),
-      padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 5),
+      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 7),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SenderNameWidget(
-            DateTime.now().millisecondsSinceEpoch,
-            Colors.white,
-            showInfo: true,
-            isSentByMe: false,
-            userId: parentMessage?.senderId ?? '',
-            physicalLeftAlignment: true,
-          ),
-          Text(
-            parentText,
-            textDirection: parentTextDirection,
-            textAlign: TextAlign.start,
-            style: const TextStyle(color: Colors.white),
-            overflow: TextOverflow
-                .ellipsis, // Trim the text if it exceeds the available space
-            maxLines: 3,
-          )
+          if (!unavailable)
+            SenderNameWidget(
+              replyId.isEmpty ? 'reply-parent' : 'reply-parent-$replyId',
+              Colors.white,
+              showInfo: true,
+              isSentByMe: false,
+              userId: senderId,
+              senderDisplayName:
+                  senderDisplayName.isEmpty ? null : senderDisplayName,
+              physicalLeftAlignment: true,
+            ),
+          if (showMediaSummary)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(_mediaIcon, color: Colors.white70, size: 15),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    mediaLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (duration.isNotEmpty) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    duration,
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          if (showBody)
+            Padding(
+              padding: EdgeInsets.only(top: showMediaSummary ? 2 : 0),
+              child: Text(
+                text,
+                textDirection: resolveMessageTextDirection(
+                  text,
+                  Directionality.of(context),
+                ),
+                textAlign: TextAlign.start,
+                style: const TextStyle(color: Colors.white, fontSize: 12),
+                overflow: TextOverflow.ellipsis,
+                maxLines: 2,
+              ),
+            ),
+          if (unavailable)
+            const Text(
+              'Original message is unavailable',
+              style: TextStyle(color: Colors.white70, fontSize: 12),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          if (!unavailable && !showMediaSummary && !showBody)
+            const Text(
+              'Message',
+              style: TextStyle(color: Colors.white70, fontSize: 12),
+            ),
         ],
       ),
     );
