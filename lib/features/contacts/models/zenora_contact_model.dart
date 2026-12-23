@@ -14,6 +14,7 @@ class ZenoraContact {
     this.lastSeenAt,
     this.presenceVisible = true,
     this.isBot = false,
+    this.accountType = 'user',
     this.blockedByMe = false,
     this.blockedMe = false,
   });
@@ -29,7 +30,28 @@ class ZenoraContact {
   final DateTime? lastSeenAt;
   final bool presenceVisible;
   final bool isBot;
+  final String accountType;
   final bool blockedByMe;
+
+  bool get isReservedSystemAccount => accountType != 'user';
+
+  static String accountTypeForIdentity({
+    String username = '',
+    String chatId = '',
+    String accountType = '',
+    bool isBot = false,
+  }) {
+    final explicit = accountType.trim().toLowerCase();
+    if (explicit == 'service_notification' || explicit == 'bot') {
+      return explicit;
+    }
+    String normalize(String value) =>
+        value.trim().replaceFirst(RegExp(r'^@'), '').toLowerCase();
+    final identities = <String>{normalize(username), normalize(chatId)};
+    if (identities.contains('zenora_official')) return 'service_notification';
+    if (identities.contains('stickerbot') || isBot) return 'bot';
+    return 'user';
+  }
   final bool blockedMe;
 
   String get title {
@@ -41,6 +63,7 @@ class ZenoraContact {
   }
 
   String get handle {
+    if (isReservedSystemAccount) return '';
     final publicHandle = chatId.trim();
     if (publicHandle.isNotEmpty) return '@$publicHandle';
     final privateHandle = username.trim();
@@ -64,6 +87,8 @@ class ZenoraContact {
   }) {
     final rawId = map['user_id'] ?? map['id'];
     final userId = int.tryParse((rawId ?? '').toString()) ?? 0;
+    final rawUsername = (map['username'] ?? '').toString();
+    final rawChatId = (map['chat_id'] ?? '').toString();
     final rawAvatar =
         (map['avatar_url'] ?? map['avatar_path'] ?? map['photo'] ?? '')
             .toString()
@@ -71,12 +96,18 @@ class ZenoraContact {
     final avatar = rawAvatar.isEmpty
         ? ''
         : (resolveAvatar?.call(rawAvatar) ?? rawAvatar);
+    final accountType = accountTypeForIdentity(
+      username: rawUsername,
+      chatId: rawChatId,
+      accountType: (map['account_type'] ?? '').toString(),
+      isBot: _asBool(map['is_bot']),
+    );
     return ZenoraContact(
       userId: userId,
       customName: (map['custom_name'] ?? '').toString(),
       displayName: (map['display_name'] ?? map['name'] ?? '').toString(),
-      username: (map['username'] ?? '').toString(),
-      chatId: (map['chat_id'] ?? '').toString(),
+      username: accountType == 'user' ? rawUsername : '',
+      chatId: rawChatId,
       avatarUrl: avatar,
       isOnline: _asBool(map['is_online']),
       isVerified: _asBool(map['is_verified']),
@@ -89,7 +120,8 @@ class ZenoraContact {
       presenceVisible: map['presence_visible'] == null
           ? true
           : _asBool(map['presence_visible']),
-      isBot: _asBool(map['is_bot']),
+      isBot: accountType == 'bot',
+      accountType: accountType,
       blockedByMe: _asBool(map['blocked_by_me']),
       blockedMe: _asBool(map['blocked_me']),
     );
@@ -100,7 +132,11 @@ class ZenoraContact {
     final names = resolvedName.split(RegExp(r'\s+'));
     return UserModel(
       id: userId.toString(),
-      username: username.isNotEmpty ? username : resolvedName,
+      username: accountType == 'bot'
+          ? 'stickerbot'
+          : accountType == 'service_notification'
+              ? 'zenora_official'
+              : (username.isNotEmpty ? username : resolvedName),
       publicUsername: chatId,
       screenFirstName: names.isEmpty ? resolvedName : names.first,
       screenLastName: names.length > 1 ? names.skip(1).join(' ') : '',
