@@ -62,7 +62,7 @@ class HomeRemoteRepository {
           orElse: () => '',
         );
     final avatarUrl = _api.avatarThumbnailUrl(avatarPath);
-    final accessValue = row['can_access_messages'];
+    final accessValue = row['can_access_messages'] ?? row['is_member'];
     final canAccessMessages = accessValue == true ||
         accessValue == 1 ||
         accessValue?.toString().trim().toLowerCase() == '1' ||
