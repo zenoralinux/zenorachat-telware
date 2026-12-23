@@ -1105,15 +1105,15 @@ jobs:
           set -euo pipefail
           grep -Fq 'stickerBotCallback' lib/core/services/zenora_api_client.dart
           grep -Fq 'stickerbot_callback.php' lib/core/services/zenora_api_client.dart
-          grep -Fq \"text.startsWith(':inline:')\" lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq "text.startsWith(':inline:')" lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'StickerBotInlineKeyboard' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'syncNewMessages' lib/features/chat/view/widget/message_tile_widget.dart
-          grep -Fq \"chatModel.accountType == 'bot'\" lib/features/chat/view/screens/chat_screen.dart
+          grep -Fq "chatModel.accountType == 'bot'" lib/features/chat/view/screens/chat_screen.dart
           grep -Fq 'Service Notification' lib/features/chat/view/screens/chat_screen.dart
           grep -Fq 'isReservedSystemAccount' lib/features/user/view/screens/user_profile_screen.dart
           grep -Fq 'subtitleColor' lib/features/chat/view/widget/chat_header_widget.dart
           test -s lib/features/chat/view/widget/stickerbot_inline_keyboard.dart
-          echo \"StickerBot inline callbacks, Telegram-style Start CTA and system-account presence labels verified.\"
+          echo "StickerBot inline callbacks, Telegram-style Start CTA and system-account presence labels verified."
 
       - name: Verify Telegram-style channel Mute/Unmute and read-state
         shell: bash
