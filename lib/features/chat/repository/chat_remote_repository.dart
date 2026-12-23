@@ -282,6 +282,7 @@ class ChatRemoteRepository {
           type: chatType,
           isSavedMessages: isSaved,
           accountType: accountType,
+          clearedBeforeMessageId: _asInt(row['cleared_before_message_id']),
           isOwner: (chatType == ChatType.group || chatType == ChatType.channel) &&
               _asInt(row['owner_user_id']) > 0 &&
               _asInt(row['owner_user_id']) == _asInt(currentUserId),
