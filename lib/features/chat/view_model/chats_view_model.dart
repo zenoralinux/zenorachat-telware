@@ -413,6 +413,7 @@ class ChatsViewModel extends _$ChatsViewModel {
     required String msgLocalId,
     required String chatId,
     required bool isAppropriate,
+    Map<String, dynamic>? replyPreview,
   }) {
     final chatIndex = getChatIndex(chatId);
     final chat = chatIndex >= 0 ? state[chatIndex] : null;
@@ -424,8 +425,11 @@ class ChatsViewModel extends _$ChatsViewModel {
           chat.messages.indexWhere((msg) => msg.localId == msgLocalId);
 
       if (msgIndex != -1) {
-        final newMsg = chat.messages[msgIndex]
-            .copyWith(id: newMsgId, isAppropriate: isAppropriate);
+        final newMsg = chat.messages[msgIndex].copyWith(
+          id: newMsgId,
+          isAppropriate: isAppropriate,
+          replyPreview: replyPreview,
+        );
         chat.messages[msgIndex] = newMsg;
 
         // A send may have reached Zenora even when its HTTP acknowledgement
