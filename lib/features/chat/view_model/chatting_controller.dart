@@ -2222,7 +2222,7 @@ class ChattingController {
     }
     final notifier = _ref.read(chatsViewModelProvider.notifier);
     for (final message in messages) {
-      notifier.deleteMessage(message.id!, roomId);
+      notifier.removeZenoraMessageById(roomId, message.id!);
     }
     final currentUserId = _ref.read(userProvider)?.id;
     if (currentUserId != null && currentUserId.isNotEmpty) {

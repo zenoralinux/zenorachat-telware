@@ -3,7 +3,7 @@ name: Zenora message purge and private-link Android release
 on:
   push:
     branches:
-      - "fix/zenora-message-purge-delete-cache-20261223"
+      - "fix/zenora-deleted-message-bubbles-20261223"
     paths-ignore:
       - ".github/workflows/zenora-release-tag-target-fix.yml"
   workflow_dispatch:
@@ -98,6 +98,9 @@ jobs:
       - name: Test DM deletion cache watermark policy
         run: flutter test --no-pub test/features/chat/utils/zenora_delete_cache_policy_test.dart
 
+      - name: Test immutable message deletion state
+        run: flutter test --no-pub test/features/chat/view_model/chats_view_model_delete_test.dart
+
       - name: Test private-user mention routing
         run: flutter test --no-pub test/features/groups/zenora_room_link_handler_test.dart
 
@@ -160,7 +163,9 @@ jobs:
           - Hive/cached messages at or below that watermark are discarded before chat-list previews are merged, preventing one-sided or two-sided cleared history from reappearing after search, reopen, app restart or refresh.
           - Tapping a visible @username resolves an exact privacy-visible person first and opens the authenticated private DM; if no person matches, the existing exact group/channel route remains.
           - Encoded @[name](user_id) mentions are now tappable and open the corresponding private chat.
-          - Web/API companion branch: fix/zenora-message-purge-delete-cache-20261223. Deploy that branch's PHP changes to the Zenora API before testing the full two-device delete-for-everyone purge.
+          - Web/API companion branch: fix/zenora-deleted-message-bubbles-20261223. Deploy that branch's PHP changes to the Zenora API before testing the full two-device delete-for-everyone purge.
+          - Live after_id polling excludes deleted tombstones, while the separate update-only delete synchronization remains active.
+          - Telware removes confirmed deletions through a fresh immutable chat snapshot so the visible bubble and date separator are removed together.
           - Delete for me remains a per-user hide. Delete for everyone converts the message into a content-free tombstone, clears dependent message metadata and removes only unreferenced media after commit.
           - Message IDs remain as minimal tombstones for referential integrity; message body and media linkage are scrubbed. This does not claim to erase existing backups or external copies.
           NOTES

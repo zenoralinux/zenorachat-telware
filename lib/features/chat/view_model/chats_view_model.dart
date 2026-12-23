@@ -528,18 +528,7 @@ class ChatsViewModel extends _$ChatsViewModel {
   }
 
   void removeZenoraMessageById(String chatId, String messageId) {
-    final chatIndex = getChatIndex(chatId);
-    if (chatIndex < 0 || messageId.isEmpty) return;
-    final chat = state[chatIndex];
-    final updatedMessages = chat.messages
-        .where((message) => message.id != messageId)
-        .toList(growable: false);
-    if (updatedMessages.length == chat.messages.length) return;
-    state = [
-      ...state.sublist(0, chatIndex),
-      chat.copyWith(messages: updatedMessages),
-      ...state.sublist(chatIndex + 1),
-    ];
+    deleteMessage(messageId, chatId);
   }
 
   void replaceMessage({
@@ -936,22 +925,23 @@ class ChatsViewModel extends _$ChatsViewModel {
     return nextState;
   }
 
+  /// Removes a message without mutating the existing ChatModel or its list.
+  /// This is important because ChatModel uses deep equality in Riverpod selectors;
+  /// an in-place removeAt() can make the old and new snapshots compare equal.
   void deleteMessage(String msgId, String chatId) {
+    if (msgId.isEmpty) return;
     final chatIndex = getChatIndex(chatId);
+    if (chatIndex < 0) return;
     final chat = state[chatIndex];
-
-    final msgIndex = chat.messages.indexWhere(
-      (msg) => msg.id == msgId || msg.localId == msgId,
-    );
-
-    if (msgIndex != -1) {
-      chat.messages.removeAt(msgIndex);
-      state = [
-        ...state.sublist(0, chatIndex),
-        chat.copyWith(),
-        ...state.sublist(chatIndex + 1),
-      ];
-    }
+    final updatedMessages = chat.messages
+        .where((message) => message.id != msgId && message.localId != msgId)
+        .toList(growable: false);
+    if (updatedMessages.length == chat.messages.length) return;
+    state = [
+      ...state.sublist(0, chatIndex),
+      chat.copyWith(messages: updatedMessages),
+      ...state.sublist(chatIndex + 1),
+    ];
   }
 
   String? getMsgGlobalId(String msgLocalId, String chatId) {
