@@ -221,9 +221,15 @@ class ZenoraRoomLinkHandler {
     return true;
   }
 
+  /// Extracts the numeric user identity from a Telegram-style encoded mention.
+  /// Parsing uses delimiters instead of a broad regex so malformed text is inert.
   static int? userIdFromMentionToken(String raw) {
-    final match = RegExp(r'^@\[(.*?)\]\(([1-9][0-9]*)\)
-  static ProviderContainer _container(BuildContext context) =>
+    final token = raw.trim();
+    if (!token.startsWith('@[') || !token.endsWith(')')) return null;
+    final separator = token.lastIndexOf('](');
+    if (separator <= 1 || separator + 2 >= token.length - 1) return null;
+    final rawId = token.substring(separator + 2, token.length - 1);
+    if (!RegExp(r'^[1-9][0-9]*  static ProviderContainer _container(BuildContext context) =>
       ProviderScope.containerOf(context, listen: false);
 
   static int _int(dynamic value) =>
@@ -739,11 +745,8 @@ class _ZenoraRoomLinkHomeHostState extends State<ZenoraRoomLinkHomeHost> {
   @override
   Widget build(BuildContext context) => widget.child;
 }
-)
-        .firstMatch(raw.trim());
-    if (match == null) return null;
-    final id = int.tryParse(match.group(2) ?? '');
-    return id != null && id > 0 ? id : null;
+).hasMatch(rawId)) return null;
+    return int.tryParse(rawId);
   }
 
   static Future<void> _openPrivateUser(
@@ -751,15 +754,19 @@ class _ZenoraRoomLinkHomeHostState extends State<ZenoraRoomLinkHomeHost> {
     required int userId,
   }) async {
     final container = _container(context);
-    final client = ZenoraApiClient.instance;
     try {
-      final result = await client.openDirectMessage(otherUserId: userId);
+      final result = await ZenoraApiClient.instance.openDirectMessage(
+        otherUserId: userId,
+      );
       final roomId = _int(result['room_id']);
       if (roomId <= 0) {
         throw const ZenoraApiException('DM_OPEN_FAILED', 502);
       }
       final controller = container.read(chattingControllerProvider);
-      await controller.refreshRoomsConfirmed();
+      final refreshed = await controller.refreshRoomsConfirmed();
+      if (!refreshed) {
+        throw const ZenoraApiException('DM_ROOM_REFRESH_FAILED', 502);
+      }
       if (!context.mounted) return;
       final chat = container
           .read(chatsViewModelProvider.notifier)
@@ -783,6 +790,8 @@ class _ZenoraRoomLinkHomeHostState extends State<ZenoraRoomLinkHomeHost> {
     return true;
   }
 
+  /// Resolve a username to a privacy-visible person first, then fall back to
+  /// the existing group/channel route without allowing partial-match routing.
   static Future<bool> openPublicUsername(
     BuildContext context,
     String username,
@@ -799,9 +808,6 @@ class _ZenoraRoomLinkHomeHostState extends State<ZenoraRoomLinkHomeHost> {
         return true;
       }
     } on ZenoraApiException catch (error) {
-      // A privacy-hidden/nonexistent person is not a successful user match;
-      // continue with the existing exact room search. Other server failures
-      // must not silently route to a different entity type.
       if (error.message != 'USER_NOT_FOUND') {
         _showError(context, error);
         return true;
