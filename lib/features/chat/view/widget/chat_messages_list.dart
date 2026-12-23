@@ -53,6 +53,7 @@ class ChatMessagesList extends ConsumerStatefulWidget {
     this.reactionPolicy = const ZenoraReactionPolicy(),
     this.onReact,
     this.onReactionDetails,
+    this.onBotStart,
   });
 
   final ScrollController scrollController;
@@ -81,6 +82,7 @@ class ChatMessagesList extends ConsumerStatefulWidget {
   final ZenoraReactionPolicy reactionPolicy;
   final Future<void> Function(MessageModel message, String emoji)? onReact;
   final void Function(MessageModel message)? onReactionDetails;
+  final VoidCallback? onBotStart;
 
   @override
   ConsumerState<ConsumerStatefulWidget> createState() =>
@@ -295,6 +297,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
           onReactionDetails: widget.onReactionDetails == null
               ? null
               : () => widget.onReactionDetails!(item),
+          onBotStart: widget.onBotStart,
         );
 
         final messageId = item.id;
