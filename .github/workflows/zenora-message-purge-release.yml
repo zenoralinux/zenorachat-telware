@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "fix/zenora-deleted-message-bubbles-20261223"
+      - "fix/zenora-message-delete-scope-parity-20261223"
     paths-ignore:
       - ".github/workflows/zenora-release-tag-target-fix.yml"
   workflow_dispatch:
@@ -101,6 +102,9 @@ jobs:
       - name: Test immutable message deletion state
         run: flutter test --no-pub test/features/chat/view_model/chats_view_model_delete_test.dart
 
+      - name: Test Telegram message delete-scope parity
+        run: flutter test --no-pub test/features/chat/selection/zenora_message_delete_dialog_test.dart
+
       - name: Test private-user mention routing
         run: flutter test --no-pub test/features/groups/zenora_room_link_handler_test.dart
 
@@ -159,6 +163,10 @@ jobs:
           cat > "$NOTES_FILE" <<'NOTES'
           Zenora chat Android arm64-v8a release.
 
+          - Private message deletion now matches the Web client and defaults to Delete for Everyone, with an explicit option to delete only for the current account.
+          - Group and channel message/post deletion requests the shared delete scope; Zenora still verifies message ownership and moderator permissions before confirming the operation.
+          - Saved Messages remains account-local, and legacy outgoing delete calls now use the authenticated PHP API instead of the retired Socket.IO client event.
+          - Added Widget regression tests for private, group/channel and Saved Messages delete-scope selection.
           - DM chat-list snapshots now carry the server's per-user history-clear watermark into Telware.
           - Hive/cached messages at or below that watermark are discarded before chat-list previews are merged, preventing one-sided or two-sided cleared history from reappearing after search, reopen, app restart or refresh.
           - Tapping a visible @username resolves an exact privacy-visible person first and opens the authenticated private DM; if no person matches, the existing exact group/channel route remains.
@@ -170,5 +178,6 @@ jobs:
           - Message IDs remain as minimal tombstones for referential integrity; message body and media linkage are scrubbed. This does not claim to erase existing backups or external copies.
           NOTES
           gh release create "$RELEASE_TAG" "$APK_PATH" "$APK_PATH.sha256" \
+            --target "$GITHUB_SHA" \
             --title "Zenora chat Android arm64 - build $BUILD_NUMBER" \
             --notes-file "$NOTES_FILE"

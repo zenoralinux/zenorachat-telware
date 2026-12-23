@@ -10,9 +10,13 @@ Future<String?> showZenoraMessageDeleteDialog({
   required BuildContext context,
   required int messageCount,
   required bool isPrivateChat,
+  required bool isSavedMessages,
   required String counterpartName,
 }) {
-  var deleteForBoth = false;
+  // Match the Web client: private chats default to delete-for-everyone.
+  // Groups/channels always use the server-authorized shared deletion path;
+  // Saved Messages is the only room that must remain account-local.
+  var deleteForBoth = !isSavedMessages;
   final safeCount = messageCount < 1 ? 1 : messageCount;
   final countLabel =
       safeCount == 1 ? '1 message' : '$safeCount messages';
@@ -82,7 +86,7 @@ Future<String?> showZenoraMessageDeleteDialog({
                     height: 1.4,
                   ),
                 ),
-                if (isPrivateChat) ...[
+                if (isPrivateChat && !isSavedMessages) ...[
                   const SizedBox(height: 18),
                   Semantics(
                     container: true,
@@ -204,7 +208,7 @@ Future<String?> showZenoraMessageDeleteDialog({
                         ),
                       ),
                       onPressed: () => Navigator.of(dialogContext).pop(
-                        deleteForBoth ? 'both' : 'me',
+                        isSavedMessages ? 'me' : (deleteForBoth ? 'both' : 'me'),
                       ),
                       child: const Text(
                         'Delete',

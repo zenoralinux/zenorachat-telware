@@ -760,6 +760,7 @@ class MessageTileWidget extends ConsumerWidget {
                           messageCount: 1,
                           isPrivateChat: chat?.type == ChatType.private &&
                               chat?.isSavedMessages != true,
+                          isSavedMessages: chat?.isSavedMessages == true,
                           counterpartName: chat?.title ?? 'this person',
                         );
                         if (scope == null || !context.mounted) return;

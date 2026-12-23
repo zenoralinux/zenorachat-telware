@@ -2319,7 +2319,9 @@ class ChattingController {
     };
   }
 
-  // delete a message
+  // Legacy compatibility entry point. New outgoing deletions must use
+  // Zenora's authenticated PHP delete API; the old Socket.IO client event
+  // only removed a local row and could leave the other participants unchanged.
   void deleteMsg(
     String msgId,
     String chatId,
@@ -2327,36 +2329,64 @@ class ChattingController {
     bool isFromServer = false,
     bool isUsingMsgLocalId = false,
   }) {
-    late bool isMsgSend;
-    isUsingMsgLocalId
-        ? isMsgSend = !_eventHandler.preventEventSending(msgId)
-        : isMsgSend = true;
+    final viewModel = _ref.read(chatsViewModelProvider.notifier);
 
-    debugPrint('))) event is sent about to send');
-    if (!isFromServer && isMsgSend) {
-      debugPrint('))) event is sent');
-
-      late String msgGlobalId;
-      isUsingMsgLocalId && isMsgSend
-          ? msgGlobalId = _ref
-              .read(chatsViewModelProvider.notifier)
-              .getMsgGlobalId(msgId, chatId)!
-          : msgGlobalId = msgId;
-
-      final msgEvent = DeleteMessageEvent(
-        {'messageId': msgId, 'chatId': chatId},
-        controller: this,
-        msgId: msgId,
-        chatId: msgGlobalId,
-        onEventComplete: (Map<String, dynamic> res) {},
+    // Keep compatibility with the retired server event while routing every
+    // locally initiated server-message deletion through the authoritative API.
+    if (isFromServer) {
+      viewModel.deleteMessage(msgId, chatId);
+      _localRepository.setChats(
+        _ref.read(chatsViewModelProvider),
+        _ref.read(userProvider)!.id!,
       );
-
-      _eventHandler.addEvent(msgEvent);
+      return;
     }
 
-    _ref.read(chatsViewModelProvider.notifier).deleteMessage(msgId, chatId);
-    _localRepository.setChats(
-        _ref.read(chatsViewModelProvider), _ref.read(userProvider)!.id!);
+    final chat = viewModel.getChatById(chatId);
+    if (chat == null) return;
+
+    MessageModel? targetMessage;
+    for (final candidate in chat.messages) {
+      final matches = isUsingMsgLocalId
+          ? candidate.localId == msgId || candidate.id == msgId
+          : candidate.id == msgId || candidate.localId == msgId;
+      if (matches) {
+        targetMessage = candidate;
+        break;
+      }
+    }
+    if (targetMessage == null) return;
+
+    final serverId = int.tryParse(targetMessage.id ?? '') ?? 0;
+    if (serverId <= 0) {
+      // A not-yet-acknowledged message has no server copy to delete.
+      viewModel.deleteMessage(msgId, chatId);
+      _localRepository.setChats(
+        _ref.read(chatsViewModelProvider),
+        _ref.read(userProvider)!.id!,
+      );
+      return;
+    }
+
+    // Saved Messages is always private to the account. In ordinary private
+    // chats, groups and channels, the API validates who may delete for all.
+    final deleteScope = chat.isSavedMessages ||
+            deleteType == DeleteMessageType.onlyMe
+        ? 'me'
+        : 'both';
+
+    unawaited(() async {
+      try {
+        await deleteMessages(
+          roomId: chatId,
+          messages: <MessageModel>[targetMessage!],
+          deleteScope: deleteScope,
+        );
+      } catch (error, stackTrace) {
+        debugPrint('Zenora message deletion failed: $error');
+        debugPrint(stackTrace.toString());
+      }
+    }());
   }
 
   // Edit text locally first, persist the operation, then reconcile with Zenora.

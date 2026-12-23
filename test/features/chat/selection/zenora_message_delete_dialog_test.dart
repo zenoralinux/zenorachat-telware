@@ -5,6 +5,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_message_
 Future<void> _openDeleteDialog(
   WidgetTester tester, {
   required bool isPrivateChat,
+  bool isSavedMessages = false,
   required ValueChanged<String?> onResult,
   int messageCount = 1,
   String counterpartName = 'Ali',
@@ -20,6 +21,7 @@ Future<void> _openDeleteDialog(
                   context: context,
                   messageCount: messageCount,
                   isPrivateChat: isPrivateChat,
+                  isSavedMessages: isSavedMessages,
                   counterpartName: counterpartName,
                 );
                 onResult(result);
@@ -37,7 +39,7 @@ Future<void> _openDeleteDialog(
 
 void main() {
   group('Zenora message delete dialog', () {
-    testWidgets('private chat uses the Zenora dialog and defaults to me',
+    testWidgets('private chat defaults to delete for both participants',
         (tester) async {
       String? result;
       await _openDeleteDialog(
@@ -56,10 +58,10 @@ void main() {
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
 
-      expect(result, 'me');
+      expect(result, 'both');
     });
 
-    testWidgets('checking Also delete for counterpart returns both',
+    testWidgets('unchecking Also delete for counterpart returns me',
         (tester) async {
       String? result;
       await _openDeleteDialog(
@@ -68,19 +70,20 @@ void main() {
         onResult: (value) => result = value,
       );
 
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
       await tester.tap(
         find.byKey(const ValueKey<String>('delete-for-both-option')),
       );
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.check_rounded), findsNothing);
 
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
 
-      expect(result, 'both');
+      expect(result, 'me');
     });
 
-    testWidgets('group and channel style dialogs do not expose both scope',
+    testWidgets('group and channel deletions always request shared deletion',
         (tester) async {
       String? result;
       await _openDeleteDialog(
@@ -97,6 +100,22 @@ void main() {
         findsNothing,
       );
 
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
+      expect(result, 'both');
+    });
+
+    testWidgets('Saved Messages remains account-local', (tester) async {
+      String? result;
+      await _openDeleteDialog(
+        tester,
+        isPrivateChat: false,
+        isSavedMessages: true,
+        onResult: (value) => result = value,
+      );
+
+      expect(find.textContaining('Also delete for'), findsNothing);
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
 

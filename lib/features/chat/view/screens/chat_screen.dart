@@ -3519,6 +3519,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       context: context,
       messageCount: messages.length,
       isPrivateChat: chatModel.type == ChatType.private && !chatModel.isSavedMessages,
+      isSavedMessages: chatModel.isSavedMessages,
       counterpartName: chatModel.title,
     );
     if (scope == null || !mounted) return;
