@@ -38,7 +38,6 @@ class ZenoraContact {
       accountTypeForIdentity(
             username: username,
             chatId: chatId,
-            isBot: isBot,
           ) !=
           'user';
 
@@ -46,7 +45,6 @@ class ZenoraContact {
     String username = '',
     String chatId = '',
     String accountType = '',
-    bool isBot = false,
   }) {
     final explicit = accountType.trim().toLowerCase();
     if (explicit == 'service_notification' || explicit == 'bot') {
@@ -107,7 +105,6 @@ class ZenoraContact {
       username: rawUsername,
       chatId: rawChatId,
       accountType: (map['account_type'] ?? '').toString(),
-      isBot: _asBool(map['is_bot']),
     );
     return ZenoraContact(
       userId: userId,
@@ -127,7 +124,7 @@ class ZenoraContact {
       presenceVisible: map['presence_visible'] == null
           ? true
           : _asBool(map['presence_visible']),
-      isBot: accountType == 'bot',
+      isBot: _asBool(map['is_bot']),
       accountType: accountType,
       blockedByMe: _asBool(map['blocked_by_me']),
       blockedMe: _asBool(map['blocked_me']),
