@@ -329,7 +329,9 @@ class ChatRemoteRepository {
           lastReadId: _asInt(row['last_read_id']),
           lastMessageId: _asInt(row['last_message_id']),
           memberCount: _asInt(row['member_count']),
-          isVerified: _asBool(row['is_verified']),
+          isVerified: isDm && !isSaved
+              ? _asBool(row['other_is_verified'])
+              : _asBool(row['is_verified']),
           blockedByMe: blockedByMe,
           blockedMe: blockedMe,
         );
