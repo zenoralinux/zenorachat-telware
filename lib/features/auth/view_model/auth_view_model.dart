@@ -234,14 +234,16 @@ class AuthViewModel extends _$AuthViewModel {
         .read(authRemoteRepositoryProvider)
         .logIn(email: email, password: password);
 
-    response.match((appError) {
+    await response.match((appError) async {
       if (appError.code == 403) {
         state = AuthState.unverified;
       } else {
         state = AuthState.fail(appError.error);
       }
     }, (logInResponse) async {
-      // get the blocked users and set them
+      // Persist the authenticated identity before loading the chat snapshot.
+      // A transient initial-sync error must not leave the Login screen stuck
+      // in Loading after the PHP cookie session has already been established.
       UserModel user = logInResponse.user;
       ref.read(authLocalRepositoryProvider).setToken(logInResponse.token);
       ref.read(tokenProvider.notifier).update((_) => logInResponse.token);
@@ -251,7 +253,11 @@ class AuthViewModel extends _$AuthViewModel {
       ref.read(authLocalRepositoryProvider).setUser(user);
       ref.read(userProvider.notifier).update((_) => user);
 
-      await ref.read(chattingControllerProvider).newLoginInit();
+      try {
+        await ref.read(chattingControllerProvider).newLoginInit();
+      } catch (error) {
+        debugPrint('Zenora post-login chat initialization deferred: $error');
+      }
       state = AuthState.authenticated;
     });
   }
