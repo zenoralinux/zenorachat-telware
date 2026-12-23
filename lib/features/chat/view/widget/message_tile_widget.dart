@@ -330,7 +330,11 @@ class MessageTileWidget extends ConsumerWidget {
           isChannelGroupMirror: messageModel.isChannelGroupMirror,
           roomId: int.tryParse(chatId) ?? 0,
         ),
-        if (parentMessage != null) ParentMessage(parentMessage: parentMessage),
+        if (parentMessage != null || messageModel.replyPreview?.isNotEmpty == true)
+          ParentMessage(
+            parentMessage: parentMessage,
+            replyPreview: messageModel.replyPreview,
+          ),
         if (text.trim().isNotEmpty)
           isBotStartCommand && onBotStart != null
               ? Material(
@@ -1072,6 +1076,13 @@ class MessageTileWidget extends ConsumerWidget {
                           ),
                         ),
                       ),
+                    ),
+                  if (!isTextMessage &&
+                      (parentMessage != null ||
+                          messageModel.replyPreview?.isNotEmpty == true))
+                    ParentMessage(
+                      parentMessage: parentMessage,
+                      replyPreview: messageModel.replyPreview,
                     ),
                   _createMessageTile(
                     context,
