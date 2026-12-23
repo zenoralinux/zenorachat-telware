@@ -567,7 +567,6 @@ jobs:
           grep -Fq '@drawable/zenora_splash_icon' android/app/src/main/res/values-v31/styles.xml
           grep -Fq '@color/zenora_splash_background' android/app/src/main/res/drawable/launch_background.xml
           test -s android/app/src/main/res/drawable/zenora_splash_icon.png
-          flutter test test/core/branding/zenora_splash_screen_test.dart
 
       - name: Restore Dart build_runner cache
         uses: actions/cache@v4
@@ -593,6 +592,9 @@ jobs:
       - name: Generate Riverpod and other Dart sources
         timeout-minutes: 5
         run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Run Zenora splash branding widget test
+        run: flutter test test/core/branding/zenora_splash_screen_test.dart
 
       - name: Cache Android Gradle downloads and dependencies
         uses: actions/cache@v4
