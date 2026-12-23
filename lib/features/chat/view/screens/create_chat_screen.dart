@@ -524,14 +524,39 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     if (roomId.isEmpty) return;
 
     final chats = ref.read(chatsViewModelProvider.notifier);
+    final isRoom = selectedChat.type == ChatType.group ||
+        selectedChat.type == ChatType.channel;
+
+    if (isRoom && !selectedChat.canAccessMessages) {
+      // Keep public room discovery separate from message-history access.
+      // The existing preview lifecycle keeps this row out of persistent chats
+      // and exposes the established Join / Request-to-join footer.
+      final previewChat = selectedChat.copyWith(
+        messages: <MessageModel>[],
+        canAccessMessages: false,
+      );
+      ref
+          .read(chattingControllerProvider)
+          .registerPublicRoomPreview(previewChat);
+      context.pushReplacement(
+        Routes.chatScreen,
+        extra: <String, dynamic>{
+          'chat': previewChat,
+          'is_room_preview': true,
+          'forwarded_messages': widget.forwardedMessages,
+        },
+      );
+      return;
+    }
+
     final cachedChat = chats.getChatById(roomId);
     final targetChat = cachedChat ??
         selectedChat.copyWith(
           messages: List<MessageModel>.from(selectedChat.messages),
+          canAccessMessages: true,
         );
     if (cachedChat == null) {
-      // Public groups/channels are not always in the user's room list. Add
-      // the result first so the native history controller can load its room.
+      // Authorized members can open the room normally.
       chats.addChat(targetChat);
     }
 
