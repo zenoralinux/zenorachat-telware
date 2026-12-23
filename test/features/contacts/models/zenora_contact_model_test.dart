@@ -99,6 +99,34 @@ void main() {
       expect(contact.presenceLabel, 'last seen recently');
     });
 
+    test('recognizes and hides Sticker Bot and Service Notification identities', () {
+      final stickerBot = ZenoraContact.fromMap(<String, dynamic>{
+        'user_id': 91,
+        'display_name': 'Sticker Bot',
+        'username': 'stickerbot',
+        'chat_id': 'stickerbot',
+        'is_bot': 1,
+      });
+      final serviceNotification = ZenoraContact.fromMap(<String, dynamic>{
+        'user_id': 92,
+        'display_name': 'Service Notification',
+        'username': 'zenora_official',
+        'chat_id': 'zenora_official',
+      });
+
+      expect(stickerBot.accountType, 'bot');
+      expect(stickerBot.isReservedSystemAccount, isTrue);
+      expect(stickerBot.username, isEmpty);
+      expect(stickerBot.handle, isEmpty);
+      expect(stickerBot.toUserModel().isReservedSystemAccount, isTrue);
+
+      expect(serviceNotification.accountType, 'service_notification');
+      expect(serviceNotification.isReservedSystemAccount, isTrue);
+      expect(serviceNotification.username, isEmpty);
+      expect(serviceNotification.handle, isEmpty);
+      expect(serviceNotification.toUserModel().isReservedSystemAccount, isTrue);
+    });
+
     test('ignores malformed ids by exposing zero for caller filtering', () {
       final contact = ZenoraContact.fromMap(<String, dynamic>{
         'user_id': 'not-an-id',
