@@ -7,6 +7,7 @@ on:
       - feat/zenora-in-chat-search-api-integration-20261223
       - fix/zenora-search-presence-room-preview-20261223
       - fix/zenora-voice-video-note-reply-20261223
+      - feat/zenora-android-branding-splash-20261224
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
@@ -556,6 +557,17 @@ jobs:
 
       - name: Generate Zenora chat launcher icons
         run: dart run flutter_launcher_icons
+
+      - name: Verify Zenora Android branding and splash
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'assets/icon/zenora_chat_icon.png' lib/core/view/screen/splash_screen.dart
+          ! grep -Eq 'Tel|Ware' lib/core/view/screen/splash_screen.dart
+          grep -Fq '@drawable/zenora_splash_icon' android/app/src/main/res/values-v31/styles.xml
+          grep -Fq '@color/zenora_splash_background' android/app/src/main/res/drawable/launch_background.xml
+          test -s android/app/src/main/res/drawable/zenora_splash_icon.png
+          flutter test test/core/branding/zenora_splash_screen_test.dart
 
       - name: Restore Dart build_runner cache
         uses: actions/cache@v4
@@ -1227,6 +1239,7 @@ jobs:
           NOTES_FILE="$RUNNER_TEMP/zenora-release-notes.md"
           cat > "$NOTES_FILE" <<'NOTES'
           Zenora chat Android arm64-v8a release.
+          - Updated the Android launcher icon and native/Flutter splash screens to the Zenora chat brand.
 
           - In-chat Search uses the same authenticated Zenora search API as Web and Global Search, with room scoping, sender/date/content filters, paged results, result-list navigation and message highlighting.
           - Global search user and in-chat result rows load protected profile avatars through the authenticated session, use stable Zenora identity-color fallbacks, and show privacy-filtered online / last-seen status.

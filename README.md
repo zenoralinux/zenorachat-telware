@@ -1,151 +1,57 @@
-# Telware Cross-Platform Team Repository
+# Zenora chat — Flutter client
 
-<!-- STATIC ANALYSIS BADGES -->
+This repository contains the Flutter client for **Zenora chat**, the messaging application connected to the Zenora Web/API service.
 
-[![Lines of Code](https://sonarcloud.io/api/project_badges/measure?project=TelwareSW_telware_cross_platform&metric=ncloc)](https://sonarcloud.io/summary/new_code?id=TelwareSW_telware_cross_platform)
-[![Technical Debt](https://sonarcloud.io/api/project_badges/measure?project=TelwareSW_telware_cross_platform&metric=sqale_index)](https://sonarcloud.io/summary/new_code?id=TelwareSW_telware_cross_platform)
-[![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=TelwareSW_telware_cross_platform&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=TelwareSW_telware_cross_platform)
-[![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=TelwareSW_telware_cross_platform&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=TelwareSW_telware_cross_platform)
-[![Vulnerabilities](https://sonarcloud.io/api/project_badges/measure?project=TelwareSW_telware_cross_platform&metric=vulnerabilities)](https://sonarcloud.io/summary/new_code?id=TelwareSW_telware_cross_platform)
+## Project overview
 
-Welcome to the **Telware Cross-Platform Team's** repository! This project is part of the Telware initiative to recreate the Telegram app. Our team is responsible for building the **Flutter-based cross-platform implementation**, ensuring seamless functionality across Android, iOS, and other supported devices.
+The mobile client is built with Flutter and Dart. It provides messaging, groups and channels, media sharing, voice/video notes, contacts, privacy controls, and account settings.
 
-## Table of Contents
+## Requirements
 
-1. [Project Overview](#project-overview)
-2. [Setup Instructions](#setup-instructions)
-3. [Project Structure](#project-structure)
-4. [Development Guidelines](#development-guidelines)
-5. [Testing](#testing)
-6. [Contributing](#contributing)
-7. [License](#license)
-8. [Additional Documentation](#additional-documentation)
+- Flutter SDK: `3.29.3`
+- Dart SDK bundled with Flutter
+- Android Studio / Android SDK for Android builds
+- Access to the Zenora API environment
 
----
+## Getting started
 
-## Project Overview
-
-This repository contains the cross-platform codebase developed using Flutter. Our responsibilities include:
-
-- Building the core UI and app logic.
-- Ensuring feature parity across platforms (Android, iOS).
-- Collaborating with Backend, Frontend, DevOps, and Testing teams.
-- Delivering a high-quality, performant, and reliable application.
-
-For a detailed understanding of the project workflow, refer to [docs/PROJECT_FLOW.md](docs/PROJECT_FLOW.md).
-
-## Setup Instructions
-
-### Prerequisites
-
-- **Flutter SDK**: Version `3.29.3` ([Installation Guide](https://docs.flutter.dev/get-started/install))
-- **Dart SDK**: Bundled with Flutter
-- **Development Environment**:
-  - Android Studio (for Android builds)
-- **Access to Backend Services**: Contact the backend team for API credentials and documentation.
-
-### Steps to Run the Project
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/TelwareSW/telware_cross_platform.git
-   cd telware_cross_platform
-   ```
-
-2. Install dependencies:
-   ```bash
-   flutter pub get
-   ```
-
-3. Run the app on a connected device or emulator:
-   ```bash
-   flutter run
-   ```
-
-4. To build platform-specific packages:
-   - **Android**: `flutter build apk`
-   - **iOS**: `flutter build ios`
-
----
-
-## Project Structure
-
-```plaintext
-.
-├── lib/                # Core application code
-│   ├── core/           # Core functionality (e.g., API calls, state management)
-|   |   ├── classes/    # Custom classes
-|   |   ├── constants/  # App constants
-│   |   ├── mocks/      # Mock data for testing
-│   |   ├── models/     # Data models
-|   |   ├── providers/  # State management providers
-|   |   ├── routes/     # Navigation routes
-|   |   ├── services/   # API services
-|   |   ├── theme/      # App themes
-|   |   ├── view/       # Shared UI components
-│   |   └── utils.dart  # Utility functions
-│   ├── features/       # Application features (e.g., chat, settings)
-|   |   ├── example/    # Example feature
-|   |   |   ├── repository/  # Data repository
-|   |   |   ├── services/    # Feature-specific services
-|   |   |   ├── view/       # Feature-specific UI components
-|   |   |   └── view_model/ # Feature-specific logic
-│   |   └── ...         # Other features
-│   ├── .env.example    # Example environment variables
-│   ├── .env            # Local environment variables
-│   └── main.dart       # Application entry point
-├── test/               # Unit and widget tests
-├── docs/               # Documentation files
-├── pubspec.yaml        # Flutter dependencies configuration
-└── README.md           # Project overview and setup
+```bash
+git clone https://github.com/zenoralinux/zenorachat-telware.git
+cd zenorachat-telware
+flutter pub get
 ```
 
----
+Create `lib/.env` from `lib/.env_example` and configure the Zenora API values before running the application.
 
-## Development Guidelines
+```bash
+flutter run
+```
 
-- **Coding Standards**: Follow the guidelines defined in [docs/CODING_GUIDELINES.md](docs/CODING_GUIDELINES.md).
-- **Branching Strategy**: Use feature branches and maintain a linear Git history. Refer to [docs/PROJECT_FLOW.md](docs/PROJECT_FLOW.md).
-- **Commit Messages**: Use the [Conventional Commits](https://www.conventionalcommits.org/) format.
+## Android release
 
----
+The supported production package is the Android `arm64-v8a` APK. The GitHub Actions workflow `.github/workflows/zenora-release-apk.yml` generates the launcher icon from `assets/icon/zenora_chat_icon.png`, builds the release APK, and publishes the APK and SHA-256 checksum to GitHub Releases.
 
-## Testing
+## Branding
 
-1. Run unit tests:
-   ```bash
-   flutter test
-   ```
+- App display name: **Zenora chat**
+- Canonical app icon: `assets/icon/zenora_chat_icon.png`
+- Android splash background: `#151E27`
+- Native and Flutter splash screens use the same Zenora mark.
 
-2. Run integration tests:
-   ```bash
-   flutter drive --target=test_driver/app.dart
-   ```
+See [Android branding and splash](docs/zenora-android-branding-splash.md) for the implementation details.
 
-For more details, refer to [docs/TESTING.md](docs/TESTING.md).
+## Development
 
----
+Run the test suite with:
 
-## Contributing
+```bash
+flutter test
+```
 
-We welcome contributions from all team members! To contribute:
+Run static analysis with:
 
-1. Fork the repository.
-2. Create a feature branch: `git checkout -b feature/your-feature`.
-3. Commit your changes: `git commit -m "feat: your feature description"`.
-4. Push to your branch: `git push origin feature/your-feature`.
-5. Submit a pull request.
+```bash
+flutter analyze
+```
 
-Refer to [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) for more information.
-
----
-
-## Additional Documentation
-
-- [Architecture Overview](docs/ARCHITECTURE.md)
-- [Contributing Guidelines](docs/CONTRIBUTING.md)
-- [Testing Guide](docs/TESTING.md)
-- [Coding Standards](docs/CODING_GUIDELINES.md)
-- [Project Flow](docs/PROJECT_FLOW.md)
-
-For questions or further assistance, feel free to reach out via the project Slack channel or raise an issue in this repository.
+Project architecture, contribution, testing, and coding guidance are available under `docs/`.
