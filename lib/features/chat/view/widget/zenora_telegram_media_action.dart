@@ -280,19 +280,154 @@ class _ZenoraTelegramMediaActionPainter extends CustomPainter {
 
   void _drawDownloadCancelMorph(Canvas canvas, Offset center) {
     final t = transition.clamp(0.0, 1.0).toDouble();
-    if (from == ZenoraTelegramMediaActionType.download) {
-      if (t <= .5) {
-        _drawDownload(canvas, center, 1 - t / .5, 1);
-      } else if (t >= .7) {
-        final x = ((t - .7) / .3).clamp(0.0, 1.0).toDouble();
-        _drawCancel(canvas, center, x, -45 * (1 - x), x);
+    final unit = glyphSize / 28;
+    final paint = Paint()
+      ..color = iconColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..isAntiAlias = true;
+
+    void drawArrow({
+      required double y1,
+      required double y2,
+      required double x1,
+      required double x2,
+      required double y3,
+      required double alpha,
+    }) {
+      if (alpha <= 0) return;
+      paint.color = iconColor.withOpacity(alpha.clamp(0.0, 1.0).toDouble());
+      canvas.drawLine(
+        Offset(center.dx, center.dy + y1 * unit),
+        Offset(center.dx, center.dy + y2 * unit),
+        paint,
+      );
+      if (x1 != 0 || x2 != 0) {
+        canvas.drawLine(
+          Offset(center.dx + x1 * unit, center.dy + y3 * unit),
+          Offset(center.dx, center.dy + y2 * unit),
+          paint,
+        );
+        canvas.drawLine(
+          Offset(center.dx + x2 * unit, center.dy + y3 * unit),
+          Offset(center.dx, center.dy + y2 * unit),
+          paint,
+        );
       }
-    } else if (t <= .3) {
-      final x = (1 - t / .3).clamp(0.0, 1.0).toDouble();
-      _drawCancel(canvas, center, x, -45 * (t / .3), x);
-    } else if (t >= .5) {
-      _drawDownload(canvas, center, (t - .5) / .5, 1);
     }
+
+    void drawCancel({
+      required double extent,
+      required double alpha,
+      required double rotationDegrees,
+    }) {
+      if (extent <= 0 || alpha <= 0) return;
+      paint.color = iconColor.withOpacity(alpha.clamp(0.0, 1.0).toDouble());
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      canvas.rotate(rotationDegrees * math.pi / 180);
+      canvas.scale(unit, unit);
+      final d = 7 * extent;
+      canvas.drawLine(Offset(-d, -d), Offset(d, d), paint);
+      canvas.drawLine(Offset(d, -d), Offset(-d, d), paint);
+      canvas.restore();
+    }
+
+    if (from == ZenoraTelegramMediaActionType.download) {
+      // Telegram's 50% arrow-collapse stage.
+      if (t <= .5) {
+        final currentProgress = t / .5;
+        final backProgress = 1 - currentProgress;
+        final y1 = -9 + (1 - (-9)) * currentProgress;
+        final y2 = 9 + (12 - 9) * currentProgress;
+        final x1 = -8 * backProgress;
+        final x2 = 8 * backProgress;
+        final y3 = y2 - 8 * backProgress;
+        drawArrow(
+          y1: y1,
+          y2: y2,
+          x1: x1,
+          x2: x2,
+          y3: y3,
+          alpha: 1,
+        );
+        return;
+      }
+
+      // Telegram's 20% shaft-collapse + 30% cancel-morph stages.
+      final progress = t - .5;
+      final stageProgress = progress / (.2 + .3);
+      final shaftProgress;
+      final cancelProgress;
+      if (progress > .2) {
+        shaftProgress = 1.0;
+        cancelProgress = ((progress - .2) / .3).clamp(0.0, 1.0).toDouble();
+      } else {
+        shaftProgress = (progress / .2).clamp(0.0, 1.0).toDouble();
+        cancelProgress = 0.0;
+      }
+      final y1 = 1 + (12 - 1) * shaftProgress;
+      drawArrow(
+        y1: y1,
+        y2: 12,
+        x1: 0,
+        x2: 0,
+        y3: 12,
+        alpha: 1,
+      );
+
+      final arcRect = Rect.fromLTRB(
+        center.dx - 13 * unit,
+        center.dy + (12 - 13 / 2) * unit,
+        center.dx,
+        center.dy + (12 + 13 / 2) * unit,
+      );
+      final arcStart = 100 * cancelProgress;
+      final arcSweep = 104 * stageProgress - arcStart;
+      if (arcSweep > 0) {
+        canvas.drawArc(
+          arcRect,
+          arcStart * math.pi / 180,
+          arcSweep * math.pi / 180,
+          false,
+          paint,
+        );
+      }
+      if (cancelProgress > 0) {
+        drawCancel(
+          extent: cancelProgress,
+          alpha: cancelProgress,
+          rotationDegrees: -45 * (1 - cancelProgress),
+        );
+      }
+      return;
+    }
+
+    // Reverse transition (Cancel -> Download): the X contracts during the
+    // first half while the original arrow geometry expands over the full
+    // transition, matching MediaActionDrawable's inverse path.
+    final backProgress = (1 - (t / .5).clamp(0.0, 1.0)).toDouble();
+    drawCancel(
+      extent: backProgress,
+      alpha: backProgress,
+      rotationDegrees: 0,
+    );
+    final currentProgress = 1 - t;
+    final y1 = -9 + (12 - (-9)) * currentProgress;
+    final y2 = 9 + (12 - 9) * currentProgress;
+    final x1 = -8 * t;
+    final x2 = 8 * t;
+    final y3 = y2 - 8 * t;
+    drawArrow(
+      y1: y1,
+      y2: y2,
+      x1: x1,
+      x2: x2,
+      y3: y3,
+      alpha: (t / .5).clamp(0.0, 1.0).toDouble(),
+    );
   }
 
   void _drawIcon(Canvas canvas, Offset center, ZenoraTelegramMediaActionType icon, double alpha) {
