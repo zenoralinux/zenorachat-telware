@@ -330,7 +330,7 @@ class ZenoraMediaProcessor {
           'chat_list': chatListFile,
         },
         manifest: <String, dynamic>{
-          'client_derivatives_version': 2,
+          'client_derivatives_version': 1,
           'media_kind': mediaKind,
           'metadata': <String, dynamic>{
             'width': _asInt(metadata['sourceWidth']),
@@ -432,7 +432,7 @@ class ZenoraMediaProcessor {
       'height': previewHeight,
     };
     final manifest = <String, dynamic>{
-      'client_derivatives_version': 2,
+      'client_derivatives_version': 1,
       'media_kind': mediaKind,
       'metadata': <String, dynamic>{
         'width': sourceWidth,
