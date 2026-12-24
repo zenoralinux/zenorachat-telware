@@ -494,7 +494,12 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     bool showPlay = false,
     bool showDownload = false,
   }) {
-    if (widget.autoDownload && !_downloading) {
+    // The transfer button is painted by the outer media Stack. Keep this
+    // placeholder passive to avoid drawing a second, hidden cancel control.
+    if (_downloading) {
+      return ColoredBox(color: Palette.secondary.withOpacity(.28));
+    }
+    if (widget.autoDownload) {
       return Skeletonizer(
         enabled: true,
         child: ColoredBox(
@@ -503,7 +508,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         ),
       );
     }
-    if (widget.manualDownload && !_downloading) {
+    if (widget.manualDownload) {
       return ColoredBox(color: Palette.secondary.withOpacity(.28));
     }
     return ColoredBox(
@@ -664,7 +669,8 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         fit: StackFit.expand,
         children: [
           media,
-          if (widget.manualDownload && !hasLocalFile && !_ready && _visible && _appIsActive)
+          if ((widget.manualDownload || widget.autoDownload) &&
+              !hasLocalFile && !_ready && _visible && _appIsActive)
             Center(
               child: Material(
                 color: Colors.black.withOpacity(.55),
@@ -673,42 +679,43 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
                   customBorder: const CircleBorder(),
                   onTap: _downloading
                       ? () => ZenoraMediaTransferManager.instance.cancel(
-                            _cacheKey.isNotEmpty ? _cacheKey : 'gif-' + widget.uploadId.toString(),
+                            _cacheKey.isNotEmpty
+                                ? _cacheKey
+                                : 'gif-' + widget.uploadId.toString(),
                           )
                       : _startManualDownload,
                   child: SizedBox(
-                    width: 58, height: 58,
-                    child: Center(
-                      child: _downloading
-                          ? SizedBox(
-                              width: 35, height: 35,
-                              child: CircularProgressIndicator(
-                                value: _downloadProgress, strokeWidth: 2.8,
-                                color: Colors.white, backgroundColor: Colors.white24,
-                              ),
-                            )
-                          : Icon(_failed ? Icons.refresh_rounded : Icons.download_rounded,
-                              color: Colors.white, size: 31),
+                    width: 58,
+                    height: 58,
+                    child: ZenoraTelegramMediaActionIcon(
+                      icon: _downloading
+                          ? ZenoraTelegramMediaActionType.cancel
+                          : _failed
+                              ? ZenoraTelegramMediaActionType.retry
+                              : ZenoraTelegramMediaActionType.download,
+                      size: 58,
+                      glyphSize: 30,
+                      showProgress: _downloading,
+                      progress: _downloadProgress,
+                      strokeWidth: 2.8,
+                      trackColor: Colors.white24,
                     ),
                   ),
                 ),
               ),
             ),
-          if (!widget.manualDownload && !widget.autoDownload && _isVideo && !_ready && !_downloading && !_failed && !_paused)
+          if (!widget.manualDownload &&
+              !widget.autoDownload &&
+              _isVideo &&
+              !_ready &&
+              !_downloading &&
+              !_failed &&
+              !_paused)
             Center(
-              child: Container(
-                width: 42, height: 42,
-                decoration: BoxDecoration(color: Colors.black.withOpacity(.48), shape: BoxShape.circle),
-                child: const Icon(Icons.download_rounded, color: Colors.white, size: 23),
-              ),
-            ),
-          if (_downloading && !widget.manualDownload && !widget.autoDownload)
-            Positioned(
-              left: 0, right: 0, bottom: 0,
-              child: LinearProgressIndicator(
-                minHeight: 2, value: _downloadProgress,
-                backgroundColor: Colors.black26,
-                valueColor: AlwaysStoppedAnimation<Color>(Palette.accent),
+              child: ZenoraTelegramMediaActionIcon(
+                icon: ZenoraTelegramMediaActionType.download,
+                size: 42,
+                glyphSize: 23,
               ),
             ),
           if (_failed && widget.enableTapToPause)

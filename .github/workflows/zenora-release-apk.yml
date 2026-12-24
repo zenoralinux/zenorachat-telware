@@ -601,6 +601,9 @@ jobs:
         timeout-minutes: 5
         run: dart run build_runner build --delete-conflicting-outputs
 
+      - name: Run Telegram media action controls widget test
+        run: flutter test test/features/chat/widgets/zenora_telegram_media_action_test.dart
+
       - name: Run Zenora splash branding widget test
         run: flutter test test/core/branding/zenora_splash_screen_test.dart
 
