@@ -275,7 +275,14 @@ class _ZenoraTelegramMediaActionPainter extends CustomPainter {
       ..isAntiAlias = true;
     if (trackColor.alpha > 0) canvas.drawArc(rect, 0, math.pi * 2, false, track);
     final sweep = determinate ? math.max(4.0, 360 * progress.clamp(0.0, 1.0)).toDouble() : 86.0;
-    canvas.drawArc(rect, -math.pi / 2 + rotation * math.pi * 2, sweep * math.pi / 180, false, ring);
+    final startAngleDegrees = (viewerStyle ? -90.0 : 112.0) + rotation * 360.0;
+    canvas.drawArc(
+      rect,
+      startAngleDegrees * math.pi / 180,
+      sweep * math.pi / 180,
+      false,
+      ring,
+    );
   }
 
   void _drawDownloadCancelMorph(Canvas canvas, Offset center) {
