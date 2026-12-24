@@ -264,7 +264,12 @@ class ZenoraLocalMediaVariantService {
     } else if (segments.length != 1) {
       return '';
     }
-    if (!RegExp(r'^[A-Za-z0-9_-][A-Za-z0-9._-]{0,179}
+    final filenameMatch =
+        RegExp(r'^[A-Za-z0-9_-][A-Za-z0-9._-]{0,179}')
+            .matchAsPrefix(candidate);
+    if (filenameMatch == null || filenameMatch.group(0) != candidate) {
+      return '';
+    }
 
     final extension = candidate.contains('.')
         ? candidate.substring(candidate.lastIndexOf('.') + 1).toLowerCase()
@@ -516,10 +521,6 @@ Uint8List? _resizeLocalImage(Map<String, Object?> arguments) {
     return null;
   }
 }
-)
-        .hasMatch(candidate)) {
-      return '';
-    }
 
     final extension = candidate.contains('.')
         ? candidate.substring(candidate.lastIndexOf('.') + 1).toLowerCase()
