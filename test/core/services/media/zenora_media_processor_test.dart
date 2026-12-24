@@ -34,7 +34,7 @@ void main() {
     expect(bundle, isNotNull);
     expect(bundle!.mediaKind, 'photo');
     expect(await bundle.uploadFile.length(), lessThanOrEqualTo(await source.length()));
-    expect(bundle.manifest['client_derivatives_version'], 2);
+    expect(bundle.manifest['client_derivatives_version'], 1);
     expect(bundle.manifest['media_kind'], 'photo');
 
     final derivatives = bundle.manifest['derivatives'] as Map;
