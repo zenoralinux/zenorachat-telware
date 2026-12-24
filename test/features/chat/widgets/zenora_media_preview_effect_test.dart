@@ -117,23 +117,25 @@ void main() {
       expect(size.width / size.height, closeTo(2.0, 0.001));
     });
 
-    testWidgets('removes all preview filters after media is ready',
+    testWidgets('removes preview filters after media is ready',
         (WidgetTester tester) async {
+      const readyChild = ColoredBox(color: Colors.blue);
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
             body: ZenoraMediaPreviewEffect(
               kind: ZenoraMediaPreviewKind.photo,
               isBlurred: false,
-              child: ColoredBox(color: Colors.blue),
+              child: readyChild,
             ),
           ),
         ),
       );
 
+      expect(find.byWidget(readyChild), findsOneWidget);
       expect(find.byType(ImageFiltered), findsNothing);
       expect(find.byType(ColorFiltered), findsNothing);
-      expect(find.byType(Transform), findsNothing);
+      expect(find.byType(ClipRect), findsNothing);
     });
 
     testWidgets('blurs only the preview child while exposing a clip boundary',
