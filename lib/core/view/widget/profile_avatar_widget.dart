@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_local_media_variant_service.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 import 'package:telware_cross_platform/features/user/view/widget/avatar_generator.dart';
@@ -57,10 +57,16 @@ class ProfileAvatarWidget extends StatelessWidget {
     );
   }
 
-  Widget _pathAvatar(String path) {
+  Widget _pathAvatar(BuildContext context, String path) {
     if (authenticatedImage) {
+      final edge = (imageWidth > imageHeight ? imageWidth : imageHeight) *
+          MediaQuery.devicePixelRatioOf(context);
+      final targetEdge = edge.ceil().clamp(48, 512).toInt();
       return FutureBuilder<Uint8List?>(
-        future: ZenoraApiClient.instance.downloadAvatarBytes(path),
+        future: ZenoraLocalMediaVariantService.instance.loadAvatarBytes(
+          path,
+          edge: targetEdge,
+        ),
         builder: (context, snapshot) {
           final bytes = snapshot.data;
           if (bytes == null || bytes.isEmpty) return _fallbackAvatar();
