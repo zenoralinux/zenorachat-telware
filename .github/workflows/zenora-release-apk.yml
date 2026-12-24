@@ -9,6 +9,7 @@ on:
       - fix/zenora-voice-video-note-reply-20261223
       - feat/zenora-android-branding-splash-20261224
       - feat/zenora-client-media-derivatives-phase2-20261224
+      - fix/zenora-media-preview-200px-chatlist-30-20261224
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
@@ -1318,7 +1319,7 @@ jobs:
           - Tapping a Sticker Bot /start message re-sends the command through the authenticated message API; the initial Start action remains available before the first conversation message.
           - Private chat Clear History uses the existing message-delete APIs in bounded pages while keeping the conversation. Delete Chat uses the existing one-sided/two-sided chat-delete contract and leaves groups/channels through the same authoritative bulk action.
           - Photo uploads use on-device orientation normalization and size optimization (max 2560px edge); GIF and video originals remain unchanged.
-          - Preview/poster and exact 30x30 chat-list derivatives are generated locally, cached for retries and attached through client_derivatives_version=1 when the companion API supports it. Older APIs continue using their existing server-side fallback.
+          - Photo/GIF previews and video posters are generated locally at a maximum 200px edge; dedicated chat-list derivatives remain exact 30x30. Derivatives are cached for retries and attached through client_derivatives_version=1 when the companion API supports it. Older APIs continue using their existing server-side fallback.
           - Companion Web/API branch for client derivative storage: feat/zenora-client-media-derivatives-phase1-20261224 (PR #219; deploy only after review).
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
