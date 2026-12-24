@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_local_media_variant_service.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 
 class ZenoraReactionDetailsSheet extends StatefulWidget {
@@ -336,7 +337,10 @@ class _ZenoraReactionDetailsSheetState
         final rawAvatar = (user['avatar_url'] ?? '').toString();
         final avatarFuture = rawAvatar.isEmpty
             ? Future<Uint8List?>.value(null)
-            : ZenoraApiClient.instance.downloadReactionAvatarBytes(rawAvatar);
+            : ZenoraLocalMediaVariantService.instance.loadAvatarBytes(
+                rawAvatar,
+                edge: 48,
+              );
         final fallbackInitial =
             name.isEmpty ? '?' : name.characters.first.toUpperCase();
         return ListTile(
