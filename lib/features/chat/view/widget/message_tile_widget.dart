@@ -78,6 +78,7 @@ class MessageTileWidget extends ConsumerWidget {
   final String? highlightedReactionEmoji;
   final bool selectionGestureManagedByParent;
   final ZenoraMessageGroupPosition groupPosition;
+  final Listenable? bubbleRepaint;
 
   const MessageTileWidget(
       {super.key,
@@ -107,7 +108,8 @@ class MessageTileWidget extends ConsumerWidget {
       this.onBotStart,
       this.highlightedReactionEmoji,
       this.selectionGestureManagedByParent = false,
-      this.groupPosition = ZenoraMessageGroupPosition.single});
+      this.groupPosition = ZenoraMessageGroupPosition.single,
+      this.bubbleRepaint});
 
 
   Future<void> _showGroupMessageReaders(
@@ -892,6 +894,7 @@ class MessageTileWidget extends ConsumerWidget {
           child: ZenoraMessageBubbleSurface(
             color: !isSentByMe && !noBackGround ? Palette.secondary : null,
             gradient: bubbleGradient,
+            repaint: bubbleRepaint,
             shape: bubbleShape,
             child: Padding(
               padding: isVideoNote

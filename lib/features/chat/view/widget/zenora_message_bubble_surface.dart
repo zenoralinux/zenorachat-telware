@@ -12,12 +12,14 @@ class ZenoraMessageBubbleSurface extends SingleChildRenderObjectWidget {
     required this.shape,
     this.color,
     this.gradient,
+    this.repaint,
     required super.child,
   });
 
   final ShapeBorder shape;
   final Color? color;
   final Gradient? gradient;
+  final Listenable? repaint;
 
   @override
   RenderObject createRenderObject(BuildContext context) {
@@ -25,6 +27,7 @@ class ZenoraMessageBubbleSurface extends SingleChildRenderObjectWidget {
       shape: shape,
       color: color,
       gradient: gradient,
+      repaint: repaint,
     );
   }
 
@@ -36,7 +39,8 @@ class ZenoraMessageBubbleSurface extends SingleChildRenderObjectWidget {
     renderObject
       ..shape = shape
       ..color = color
-      ..gradient = gradient;
+      ..gradient = gradient
+      ..repaint = repaint;
   }
 }
 
@@ -45,13 +49,38 @@ class _RenderZenoraMessageBubbleSurface extends RenderProxyBox {
     required ShapeBorder shape,
     Color? color,
     Gradient? gradient,
+    Listenable? repaint,
   })  : _shape = shape,
         _color = color,
-        _gradient = gradient;
+        _gradient = gradient,
+        _repaint = repaint;
 
   ShapeBorder _shape;
   Color? _color;
   Gradient? _gradient;
+  Listenable? _repaint;
+
+  void _handleRepaint() => markNeedsPaint();
+
+  set repaint(Listenable? value) {
+    if (identical(_repaint, value)) return;
+    if (attached) _repaint?.removeListener(_handleRepaint);
+    _repaint = value;
+    if (attached) _repaint?.addListener(_handleRepaint);
+    markNeedsPaint();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _repaint?.addListener(_handleRepaint);
+  }
+
+  @override
+  void detach() {
+    _repaint?.removeListener(_handleRepaint);
+    super.detach();
+  }
 
   set shape(ShapeBorder value) {
     if (_shape == value) return;

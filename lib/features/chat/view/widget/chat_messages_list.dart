@@ -274,6 +274,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
           showInfo: widget.type != ChatType.private &&
               (widget.type != ChatType.group || isGroupStart),
           groupPosition: groupPosition,
+          bubbleRepaint: widget.scrollController,
           nameColor: senderNameColor,
           highlights: widget.messageMatches[index] ?? const [MapEntry(0, 0)],
           onDownloadTap: (String? filePath) {
