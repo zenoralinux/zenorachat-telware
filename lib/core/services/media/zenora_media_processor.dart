@@ -8,6 +8,8 @@ import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
+import 'package:video_player/video_player.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_media_aspect_ratio.dart';
 
 import 'zenora_media_upload_bundle.dart';
 
@@ -166,6 +168,10 @@ class ZenoraMediaProcessor {
       );
       if (cached != null) return cached;
 
+      // Extract display-oriented source dimensions separately from the tiny
+      // poster. The poster remains the fallback if a platform decoder cannot
+      // initialize the source file or expose rotation metadata.
+      final sourceDimensions = await _probeVideoDisplayDimensions(source);
       final posterPath = p.join(cacheDir.path, '${stem}_poster.jpg');
       final generated = await VideoThumbnail.thumbnailFile(
         video: source.path,
@@ -193,19 +199,69 @@ class ZenoraMediaProcessor {
         },
         debugLabel: 'Zenora video poster derivatives',
       );
-      final bundle = _bundleFromWorker(
+      var bundle = _bundleFromWorker(
         result,
         source: source,
         mediaKind: mediaKind,
         optimizeUpload: false,
       );
       if (bundle == null) return null;
+      if (sourceDimensions != null) {
+        final manifest = Map<String, dynamic>.from(bundle.manifest);
+        manifest['metadata'] = <String, dynamic>{
+          'width': sourceDimensions.width,
+          'height': sourceDimensions.height,
+        };
+        bundle = ZenoraMediaUploadBundle(
+          uploadFile: bundle.uploadFile,
+          originalFileName: bundle.originalFileName,
+          mediaKind: bundle.mediaKind,
+          sourceWidth: sourceDimensions.width,
+          sourceHeight: sourceDimensions.height,
+          derivativeFiles: bundle.derivativeFiles,
+          manifest: manifest,
+        );
+      }
       await _writeCachedBundle(cacheDir, stem, bundle);
       return bundle;
     } catch (error, stackTrace) {
       debugPrint('Zenora local $mediaKind poster generation skipped: $error');
       debugPrintStack(stackTrace: stackTrace);
       return null;
+    }
+  }
+
+  Future<({int width, int height})?> _probeVideoDisplayDimensions(
+    File source,
+  ) async {
+    VideoPlayerController? controller;
+    try {
+      controller = VideoPlayerController.file(source);
+      await controller.initialize().timeout(const Duration(seconds: 10));
+      final value = controller.value;
+      final dimensions = ZenoraMediaAspectRatio.orientedDimensions(
+        width: value.size.width,
+        height: value.size.height,
+        rotationCorrection: value.rotationCorrection,
+      );
+      if (!ZenoraMediaAspectRatio.hasValidDimensions(
+        width: dimensions.width,
+        height: dimensions.height,
+      )) {
+        return null;
+      }
+      return dimensions;
+    } catch (error) {
+      // Media3 / AVFoundation metadata is a best-effort enhancement. The
+      // already-generated orientation-aware poster remains the safe fallback.
+      debugPrint('Zenora video source dimensions unavailable: $error');
+      return null;
+    } finally {
+      if (controller != null) {
+        try {
+          await controller.dispose();
+        } catch (_) {}
+      }
     }
   }
 
@@ -216,7 +272,7 @@ class ZenoraMediaProcessor {
       return override;
     }
     final root = await getApplicationSupportDirectory();
-    final directory = Directory(p.join(root.path, 'zenora_media_derivatives_v2'));
+    final directory = Directory(p.join(root.path, 'zenora_media_derivatives_v3'));
     if (!await directory.exists()) {
       await directory.create(recursive: true);
     }

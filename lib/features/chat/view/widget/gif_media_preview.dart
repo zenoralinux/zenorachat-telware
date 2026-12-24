@@ -8,6 +8,7 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_media_preview_policy.dart';
 import 'package:video_player/video_player.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
@@ -522,7 +523,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     );
   }
 
-  Widget _buildPoster({bool blurred = true}) {
+  Widget _buildPoster() {
     final preview = (widget.previewUrl ?? '').trim();
     if (preview.isEmpty) return _placeholder(
       showDownload: !widget.autoDownload && !widget.manualDownload && !_downloading,
@@ -540,8 +541,14 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         showDownload: !widget.autoDownload && !widget.manualDownload && !_downloading,
       ),
     );
+    // This method is called only while the static poster is on screen.
+    // Whether the original file is cached or downloaded is irrelevant: the
+    // displayed pixels are still only a preview until playback is ready.
     return ZenoraMediaPreviewEffect.motion(
-      enabled: blurred,
+      enabled: ZenoraMediaPreviewPolicy.shouldBlur(
+        isPreview: true,
+        fullMediaVisible: false,
+      ),
       child: image,
     );
   }
@@ -572,16 +579,16 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       return _placeholder(showDownload: !_downloading);
     }
 
-    return ZenoraMediaPreviewEffect.motion(
-      child: Image.network(
-        widget.url,
-        fit: widget.fit,
-        gaplessPlayback: true,
-        filterQuality: FilterQuality.medium,
-        loadingBuilder: (context, child, progress) =>
-            progress == null ? child : _placeholder(),
-        errorBuilder: (_, __, ___) => _placeholder(),
-      ),
+    // This is the original animated image, not a static preview poster.
+    // Keep the full GIF sharp; blur is reserved for _buildPoster().
+    return Image.network(
+      widget.url,
+      fit: widget.fit,
+      gaplessPlayback: true,
+      filterQuality: FilterQuality.medium,
+      loadingBuilder: (context, child, progress) =>
+          progress == null ? child : _placeholder(),
+      errorBuilder: (_, __, ___) => _placeholder(),
     );
   }
 
@@ -632,7 +639,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
           ),
         );
       } else {
-        media = _buildPoster(blurred: !hasLocalFile);
+        media = _buildPoster();
       }
     } else {
       media = _buildImage();

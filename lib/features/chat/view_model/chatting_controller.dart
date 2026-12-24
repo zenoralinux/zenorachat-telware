@@ -17,6 +17,7 @@ import 'package:telware_cross_platform/core/providers/token_provider.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/services/socket_service.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/media/zenora_media_processor.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_repository.dart';
 
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
@@ -3063,6 +3064,40 @@ class ChattingController {
       if (video.uploadFailed || video.isUploading) return false;
       sourcePath = (video.filePath ?? '').trim();
       if (sourcePath!.isEmpty || !await File(sourcePath!).exists()) return false;
+
+      // Prepare once before the upload starts so the optimistic bubble already
+      // knows the real display dimensions. The API upload path reuses this
+      // processor cache, avoiding a second poster/metadata decode.
+      final mediaBundle =
+          await ZenoraMediaProcessor.instance.prepareVideo(sourcePath!);
+      final preparedWidth = mediaBundle?.sourceWidth ?? 0;
+      final preparedHeight = mediaBundle?.sourceHeight ?? 0;
+      if (preparedWidth > 0 && preparedHeight > 0) {
+        final latestChat = notifier.getChatById(chatId);
+        if (latestChat != null) {
+          for (final latestMessage in latestChat.messages) {
+            if (latestMessage.localId != localMessageId ||
+                latestMessage.content is! VideoContent) {
+              continue;
+            }
+            final latestVideo = latestMessage.content as VideoContent;
+            if (latestVideo.videoWidth != preparedWidth ||
+                latestVideo.videoHeight != preparedHeight) {
+              notifier.replaceMessage(
+                chatId: chatId,
+                message: latestMessage.copyWith(
+                  content: latestVideo.copyWith(
+                    videoWidth: preparedWidth,
+                    videoHeight: preparedHeight,
+                  ),
+                ),
+              );
+              await _persistCurrentZenoraChats();
+            }
+            break;
+          }
+        }
+      }
 
       notifier.updateVideoUploadState(
         chatId: chatId,

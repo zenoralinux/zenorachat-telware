@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,9 @@ import 'package:telware_cross_platform/core/services/zenora_media_transfer_manag
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_bubble_layout.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_media_aspect_ratio.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_media_preview_policy.dart';
+import 'package:video_player/video_player.dart';
 
 class ZenoraVideoMessageWidget extends StatefulWidget {
   final VideoContent content;
@@ -46,6 +50,13 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
   bool _downloading = false;
   bool _failed = false;
   double? _progress;
+  int? _posterWidth;
+  int? _posterHeight;
+  int _dimensionProbeGeneration = 0;
+  bool _localDimensionProbeInProgress = false;
+  String? _pendingLocalDimensionProbePath;
+  ImageStream? _posterImageStream;
+  ImageStreamListener? _posterImageListener;
 
   int get _uploadId => widget.content.uploadId ?? 0;
   String get _fileName => (widget.content.fileName ?? '').trim().isEmpty
@@ -64,11 +75,19 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
   @override
   void initState() {
     super.initState();
+    _posterWidth = widget.content.videoWidth;
+    _posterHeight = widget.content.videoHeight;
     final initial = (widget.content.filePath ?? '').trim();
     if (initial.isNotEmpty && File(initial).existsSync()) {
       _localPath = initial;
     } else {
       _restoreCachedFile();
+    }
+    _probePosterDimensions();
+    if (_hasLocalFile) {
+      // Local source dimensions, with rotation applied by the native player,
+      // are more authoritative than server metadata or a selected poster.
+      unawaited(_probeLocalVideoDimensions(_localPath!));
     }
   }
 
@@ -78,7 +97,165 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
     final path = (widget.content.filePath ?? '').trim();
     if (path.isNotEmpty && File(path).existsSync() && path != _localPath) {
       _localPath = path;
+      _dimensionProbeGeneration++;
+      unawaited(_probeLocalVideoDimensions(path));
     }
+    if (oldWidget.content.thumbnailUrl != widget.content.thumbnailUrl) {
+      _posterWidth = widget.content.videoWidth;
+      _posterHeight = widget.content.videoHeight;
+      _probePosterDimensions();
+    } else if (oldWidget.content.videoWidth != widget.content.videoWidth ||
+        oldWidget.content.videoHeight != widget.content.videoHeight) {
+      _posterWidth = widget.content.videoWidth;
+      _posterHeight = widget.content.videoHeight;
+      if (_hasLocalFile) {
+        unawaited(_probeLocalVideoDimensions(_localPath!));
+      } else {
+        _probePosterDimensions();
+      }
+    }
+  }
+
+  bool get _hasUsefulPosterDimensions =>
+      ZenoraMediaAspectRatio.hasUsefulPosterDimensions(
+        width: _posterWidth ?? 0,
+        height: _posterHeight ?? 0,
+      );
+
+  void _probePosterDimensions() {
+    final url = _thumbnailUrl;
+    _dimensionProbeGeneration++;
+    final generation = _dimensionProbeGeneration;
+    final oldStream = _posterImageStream;
+    final oldListener = _posterImageListener;
+    if (oldStream != null && oldListener != null) {
+      oldStream.removeListener(oldListener);
+    }
+    _posterImageStream = null;
+    _posterImageListener = null;
+    if (_hasLocalFile) {
+      unawaited(_probeLocalVideoDimensions(_localPath!));
+      return;
+    }
+    if (_hasUsefulPosterDimensions || url.isEmpty) return;
+
+    final stream = NetworkImage(url).resolve(const ImageConfiguration());
+    late final ImageStreamListener listener;
+    var attached = true;
+    void detach() {
+      if (!attached) return;
+      attached = false;
+      stream.removeListener(listener);
+      if (identical(_posterImageStream, stream)) {
+        _posterImageStream = null;
+        _posterImageListener = null;
+      }
+    }
+
+    listener = ImageStreamListener(
+      (ImageInfo info, bool synchronousCall) {
+        detach();
+        final width = info.image.width;
+        final height = info.image.height;
+        if (_hasLocalFile) {
+          // A cached/downloaded source outranks poster pixels, which may be
+          // a sender-selected or cropped frame.
+          unawaited(_probeLocalVideoDimensions(_localPath!));
+          return;
+        }
+        if (!ZenoraMediaAspectRatio.hasUsefulPosterDimensions(
+          width: width,
+          height: height,
+        )) return;
+        if (!mounted || generation != _dimensionProbeGeneration) return;
+        if (_posterWidth != width || _posterHeight != height) {
+          // The displayed poster is the most reliable display-orientation
+          // fallback for older API rows whose media dimensions are absent or
+          // describe the encoded track before its rotation is applied.
+          setState(() {
+            _posterWidth = width;
+            _posterHeight = height;
+          });
+        }
+      },
+      onError: (Object error, StackTrace? stackTrace) {
+        detach();
+        if (_hasLocalFile) {
+          unawaited(_probeLocalVideoDimensions(_localPath!));
+        }
+      },
+    );
+    _posterImageStream = stream;
+    _posterImageListener = listener;
+    stream.addListener(listener);
+  }
+
+  Future<void> _probeLocalVideoDimensions(String filePath) async {
+    if (!File(filePath).existsSync()) return;
+    if (_localDimensionProbeInProgress) {
+      _pendingLocalDimensionProbePath = filePath;
+      return;
+    }
+
+    _localDimensionProbeInProgress = true;
+    var nextPath = filePath;
+    try {
+      while (nextPath.isNotEmpty) {
+        final activePath = nextPath;
+        _pendingLocalDimensionProbePath = null;
+        final generation = _dimensionProbeGeneration;
+        VideoPlayerController? controller;
+        try {
+          controller = VideoPlayerController.file(File(activePath));
+          await controller.initialize().timeout(const Duration(seconds: 8));
+          final value = controller.value;
+          final dimensions = ZenoraMediaAspectRatio.orientedDimensions(
+            width: value.size.width,
+            height: value.size.height,
+            rotationCorrection: value.rotationCorrection,
+          );
+          if (mounted &&
+              generation == _dimensionProbeGeneration &&
+              activePath == _localPath &&
+              ZenoraMediaAspectRatio.hasValidDimensions(
+                width: dimensions.width,
+                height: dimensions.height,
+              )) {
+            setState(() {
+              _posterWidth = dimensions.width;
+              _posterHeight = dimensions.height;
+            });
+          }
+        } catch (error) {
+          debugPrint('Zenora local video dimension probe skipped: $error');
+        } finally {
+          if (controller != null) {
+            try {
+              await controller.dispose();
+            } catch (_) {}
+          }
+        }
+        nextPath = _pendingLocalDimensionProbePath ?? '';
+      }
+    } finally {
+      _localDimensionProbeInProgress = false;
+      final pendingPath = _pendingLocalDimensionProbePath;
+      _pendingLocalDimensionProbePath = null;
+      if (pendingPath != null && pendingPath != _localPath) {
+        unawaited(_probeLocalVideoDimensions(pendingPath));
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _dimensionProbeGeneration++;
+    final stream = _posterImageStream;
+    final listener = _posterImageListener;
+    if (stream != null && listener != null) stream.removeListener(listener);
+    _posterImageStream = null;
+    _posterImageListener = null;
+    super.dispose();
   }
 
   Future<void> _restoreCachedFile() async {
@@ -89,7 +266,11 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
         cacheKey: _cacheKey,
         fileName: _fileName,
       );
-      if (mounted && path != null) setState(() => _localPath = path);
+      if (mounted && path != null) {
+        _dimensionProbeGeneration++;
+        setState(() => _localPath = path);
+        unawaited(_probeLocalVideoDimensions(path));
+      }
     } catch (error) {
       debugPrint('Zenora video cache lookup failed: $error');
     }
@@ -129,12 +310,14 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
         },
       );
       if (!mounted) return;
+      _dimensionProbeGeneration++;
       setState(() {
         _localPath = path;
         _downloading = false;
         _failed = false;
         _progress = null;
       });
+      unawaited(_probeLocalVideoDimensions(path));
       if (_uploadId > 0) {
         widget.onMediaDownloaded?.call(_uploadId, path);
       } else {
@@ -230,9 +413,9 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final ratio = ZenoraMediaBubbleLayout.ratioForDimensions(
-      width: widget.content.videoWidth ?? 0,
-      height: widget.content.videoHeight ?? 0,
+    final ratio = ZenoraMediaAspectRatio.fromDimensions(
+      width: _posterWidth ?? widget.content.videoWidth ?? 0,
+      height: _posterHeight ?? widget.content.videoHeight ?? 0,
       fallback: 16 / 9,
     );
     final mediaSize = ZenoraMediaBubbleLayout.fromViewport(
@@ -242,7 +425,6 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
       maxWidth: 320,
       aspectRatio: ratio,
     );
-    final local = _hasLocalFile;
     final durationText = _formatDuration(_duration);
     final sizeText = _formatSize(_size);
 
@@ -264,10 +446,15 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
                 children: [
                   if (_thumbnailUrl.isNotEmpty)
                     ZenoraMediaPreviewEffect.motion(
-                      enabled: !local,
+                      enabled: ZenoraMediaPreviewPolicy.shouldBlur(
+                        isPreview: true,
+                        // This bubble always renders a static poster; the full
+                        // video is opened in the viewer, not inline here.
+                        fullMediaVisible: false,
+                      ),
                       child: Image.network(
                         _thumbnailUrl,
-                        fit: BoxFit.cover,
+                        fit: BoxFit.contain,
                         gaplessPlayback: true,
                         errorBuilder: (_, __, ___) =>
                             const ColoredBox(color: Color(0xFF24262C)),

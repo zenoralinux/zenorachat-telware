@@ -11,6 +11,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_vi
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_bubble_layout.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_thumbnail_url.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_media_preview_policy.dart';
 
 class ZenoraPhotoMessageWidget extends StatelessWidget {
   final ImageContent content;
@@ -444,12 +445,20 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
     // thumbnails are already blurred, so only an explicit preview derivative
     // receives the client-side effect.
     if (_isVideo) {
+      // Album video bubbles keep rendering a static poster even when the
+      // source video is already downloaded; download state is not playback.
       return ZenoraMediaPreviewEffect.motion(
-        enabled: !_hasLocalFile,
+        enabled: ZenoraMediaPreviewPolicy.shouldBlur(
+          isPreview: true,
+          fullMediaVisible: false,
+        ),
         child: image,
       );
     }
-    if (_hasClearPreview) {
+    if (ZenoraMediaPreviewPolicy.shouldBlur(
+      isPreview: _hasClearPreview,
+      fullMediaVisible: _hasLocalFile,
+    )) {
       return ZenoraMediaPreviewEffect.photo(child: image);
     }
     return image;

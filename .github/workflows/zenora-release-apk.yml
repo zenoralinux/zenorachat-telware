@@ -12,6 +12,7 @@ on:
       - fix/zenora-media-preview-200px-chatlist-30-20261224
       - fix/zenora-media-bubble-ratio-blur-20261224
       - fix/zenora-media-thumbnail-video-ratio-20261224
+      - fix/zenora-media-aspect-ratio-blur-state-20261224
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
@@ -609,18 +610,25 @@ jobs:
             lib/core/services/media/zenora_media_processor.dart \
             lib/core/services/zenora_api_client.dart \
             lib/features/chat/utils/zenora_media_bubble_layout.dart \
+            lib/features/chat/utils/zenora_media_aspect_ratio.dart \
+            lib/features/chat/utils/zenora_media_preview_policy.dart \
             lib/features/chat/view/widget/zenora_media_preview_effect.dart \
             lib/features/chat/view/widget/zenora_photo_message_widget.dart \
             lib/features/chat/view/widget/zenora_video_message_widget.dart \
             lib/features/chat/view/widget/gif_message_widget.dart \
             lib/features/chat/view/widget/gif_media_preview.dart \
             lib/features/chat/repository/chat_remote_repository.dart \
+            lib/features/chat/view_model/chatting_controller.dart \
             test/core/services/media/zenora_media_processor_test.dart \
             test/features/chat/utils/zenora_media_bubble_layout_test.dart \
+            test/features/chat/utils/zenora_media_aspect_ratio_test.dart \
+            test/features/chat/utils/zenora_media_preview_policy_test.dart \
             lib/features/chat/utils/zenora_media_thumbnail_url.dart \
             test/features/chat/utils/zenora_media_thumbnail_url_test.dart
           flutter test test/core/services/media/zenora_media_processor_test.dart
           flutter test test/features/chat/utils/zenora_media_bubble_layout_test.dart
+          flutter test test/features/chat/utils/zenora_media_aspect_ratio_test.dart
+          flutter test test/features/chat/utils/zenora_media_preview_policy_test.dart
           flutter test test/features/chat/utils/zenora_media_thumbnail_url_test.dart
 
       - name: Cache Android Gradle downloads and dependencies
@@ -1333,6 +1341,8 @@ jobs:
           - Tapping a Sticker Bot /start message re-sends the command through the authenticated message API; the initial Start action remains available before the first conversation message.
           - Private chat Clear History uses the existing message-delete APIs in bounded pages while keeping the conversation. Delete Chat uses the existing one-sided/two-sided chat-delete contract and leaves groups/channels through the same authoritative bulk action.
           - Photo, video and GIF message bubbles preserve each media's original aspect ratio while keeping the existing per-kind width limits stable.
+          - Video bubbles resolve orientation-aware source dimensions, apply 90/270-degree rotation corrections, and retain a poster-derived fallback for older records with missing metadata. The optimistic bubble receives dimensions from the same cached local media-preparation pass used by upload.
+          - Static photo/video/GIF previews keep the Telegram-style blur until the actual full media replaces them. Downloaded video posters remain blurred, while the full animated GIF and active video playback remain sharp.
           - Legacy photo thumbnails remain visible when the new preview URL is blank; blank metadata no longer blocks fallback selection.
           - Video source aspect metadata is persisted from the orientation-aware local poster derivative and is returned for regular and pinned messages. Pinned-message previews use the larger in-chat thumbnail instead of the 30x30 chat-list image.
           - Companion Web/API branch: fix/zenora-video-dimensions-pin-preview-20261224.
