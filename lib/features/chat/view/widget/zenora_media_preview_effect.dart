@@ -47,6 +47,20 @@ class ZenoraMediaPreviewEffect extends StatelessWidget {
     }
   }
 
+  static List<double> saturationMatrixFor(ZenoraMediaPreviewKind kind) {
+    final saturation = saturationFor(kind);
+    final inverse = 1.0 - saturation;
+    const red = 0.213;
+    const green = 0.715;
+    const blue = 0.072;
+    return <double>[
+      red * inverse + saturation, green * inverse, blue * inverse, 0, 0,
+      red * inverse, green * inverse + saturation, blue * inverse, 0, 0,
+      red * inverse, green * inverse, blue * inverse + saturation, 0, 0,
+      0, 0, 0, 1, 0,
+    ];
+  }
+
   static double scaleFor(ZenoraMediaPreviewKind kind) {
     switch (kind) {
       case ZenoraMediaPreviewKind.photo:
@@ -67,7 +81,7 @@ class ZenoraMediaPreviewEffect extends StatelessWidget {
     final saturation = saturationFor(kind);
     if (saturation != 1.0) {
       result = ColorFiltered(
-        colorFilter: ColorFilter.saturation(saturation),
+        colorFilter: ColorFilter.matrix(saturationMatrixFor(kind)),
         child: result,
       );
     }
