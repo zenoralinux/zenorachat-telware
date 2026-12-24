@@ -14,6 +14,32 @@ const _onePixelPng = <int>[
   78, 68, 174, 66, 96, 130,
 ];
 
+Future<File> _createTempImageFile(
+  WidgetTester tester, {
+  required String directoryPrefix,
+  required String fileName,
+}) async {
+  late Directory directory;
+  late File file;
+
+  // File-system futures must run outside the widget test's FakeAsync zone.
+  await tester.runAsync(() async {
+    directory = await Directory.systemTemp.createTemp(directoryPrefix);
+    file = File('${directory.path}/$fileName');
+    await file.writeAsBytes(_onePixelPng);
+  });
+
+  addTearDown(() async {
+    await tester.runAsync(() async {
+      if (await directory.exists()) {
+        await directory.delete(recursive: true);
+      }
+    });
+  });
+
+  return file;
+}
+
 void main() {
   Widget buildPhotoMessage(ImageContent content) {
     return MaterialApp(
@@ -76,10 +102,11 @@ void main() {
   });
 
   testWidgets('downloaded video in an album keeps its static poster blurred', (tester) async {
-    final directory = await Directory.systemTemp.createTemp('zenora-preview-test-');
-    addTearDown(() => directory.delete(recursive: true));
-    final localFile = File('${directory.path}/downloaded-video-placeholder.png');
-    await localFile.writeAsBytes(_onePixelPng);
+    final localFile = await _createTempImageFile(
+      tester,
+      directoryPrefix: 'zenora-preview-test-',
+      fileName: 'downloaded-video-placeholder.png',
+    );
 
     await tester.pumpWidget(buildPhotoMessage(
       ImageContent(
@@ -102,10 +129,11 @@ void main() {
   });
 
   testWidgets('a locally rendered full photo is not blurred', (tester) async {
-    final directory = await Directory.systemTemp.createTemp('zenora-full-photo-test-');
-    addTearDown(() => directory.delete(recursive: true));
-    final localFile = File('${directory.path}/full-photo.png');
-    await localFile.writeAsBytes(_onePixelPng);
+    final localFile = await _createTempImageFile(
+      tester,
+      directoryPrefix: 'zenora-full-photo-test-',
+      fileName: 'full-photo.png',
+    );
 
     await tester.pumpWidget(buildPhotoMessage(
       ImageContent(
