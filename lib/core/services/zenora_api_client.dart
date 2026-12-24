@@ -2043,23 +2043,36 @@ class ZenoraApiClient {
     if (roomId <= 0 || filePaths.length < 2 || filePaths.length > 10) {
       throw const ZenoraApiException('A media album must contain between 2 and 10 items.', 422);
     }
-    final files = filePaths.map((path) => File(path)).toList();
+    final sourceFiles = filePaths.map((path) => File(path)).toList();
+    final files = <File>[];
+    final derivativeBundles = <ZenoraMediaUploadBundle?>[];
+    final originalNames = <String>[];
     final mediaKinds = <String>[];
     var totalBytes = 0;
-    for (final file in files) {
-      if (!await file.exists()) {
+    for (final source in sourceFiles) {
+      if (!await source.exists()) {
         throw const ZenoraApiException('One of the selected album media files is missing.', 404);
       }
-      final mime = (lookupMimeType(file.path) ?? '').toLowerCase();
-      if (mime == 'image/gif' ||
-          !(mime.startsWith('image/') || mime.startsWith('video/'))) {
+      final sourceMime = (lookupMimeType(source.path) ?? '').toLowerCase();
+      if (sourceMime == 'image/gif' ||
+          !(sourceMime.startsWith('image/') || sourceMime.startsWith('video/'))) {
         throw const ZenoraApiException('Albums support still photos and videos only.', 422);
       }
-      mediaKinds.add(mime.startsWith('video/') ? 'video' : 'photo');
-      final size = await file.length();
+      final kind = sourceMime.startsWith('video/') ? 'video' : 'photo';
+      final derivatives = kind == 'video'
+          ? await ZenoraMediaProcessor.instance.prepareVideo(source.path)
+          : await ZenoraMediaProcessor.instance.preparePhoto(source.path);
+      final uploadFile = derivatives?.uploadFile ?? source;
+      final size = await uploadFile.length();
       if (size <= 0) {
-        throw const ZenoraApiException('An album photo is empty.', 422);
+        throw const ZenoraApiException('An album media file is empty.', 422);
       }
+      files.add(uploadFile);
+      derivativeBundles.add(derivatives);
+      originalNames.add(source.uri.pathSegments.isNotEmpty
+          ? source.uri.pathSegments.last
+          : source.path);
+      mediaKinds.add(kind);
       totalBytes += size;
     }
 
@@ -2131,6 +2144,8 @@ class ZenoraApiClient {
             onUploadProgress?.call(uploadedTotal + sent, totalBytes);
           },
           mediaKind: mediaKinds[index],
+          originalFileName: originalNames[index],
+          derivatives: derivativeBundles[index],
         );
 
         final stageResponse = await dio.post(
