@@ -119,7 +119,7 @@ void main() {
   testWidgets('motion previews use a clearly visible Gaussian blur',
       (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
         home: Center(
           child: ZenoraMediaPreviewEffect.motion(
             child: ColoredBox(color: Colors.blue),

@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_kind.dart';
 import 'package:telware_cross_platform/core/utils.dart';
@@ -298,11 +297,6 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
       ) ?? 0;
 
   String get _cacheKey => '${_isVideo ? 'video' : 'photo'}_${widget.messageKey}_$_uploadId';
-
-  bool get _hasLocalFile {
-    final path = (_localPath ?? '').trim();
-    return path.isNotEmpty && File(path).existsSync();
-  }
 
   // A blank previewUrl is common for legacy uploads. Null-coalescing alone
   // would stop at that empty string and hide a perfectly valid thumbnail.
