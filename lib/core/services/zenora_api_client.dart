@@ -1491,10 +1491,10 @@ class ZenoraApiClient {
     };
     for (final entry in bundle.derivativeFiles.entries) {
       if (!await entry.value.exists() || await entry.value.length() <= 0) {
-        throw const ZenoraApiException(
-          'A locally generated media preview is missing. Retry the upload.',
-          422,
-        );
+        // Keep the original media upload usable if the temporary cache was
+        // evicted between preparation and transfer. Omitting the manifest
+        // intentionally selects the server's backward-compatible pipeline.
+        return <String, dynamic>{};
       }
       fields['derivatives[${entry.key}]'] =
           await MultipartFile.fromFile(entry.value.path);
@@ -1656,18 +1656,22 @@ class ZenoraApiClient {
         onProgress?.call(uploadedBytes, fileSize);
       }
 
-      final finishFields = <String, dynamic>{
-        'op': 'finish',
-        'token': token,
-        ...await _clientDerivativeFinishFields(derivatives),
-      };
       final finishResponse = await _retryZenoraUploadOperation(
-        () => dio.post(
-          'upload_chunk.php',
-          data: FormData.fromMap(finishFields),
-          options: options,
-          cancelToken: cancelToken,
-        ),
+        () async {
+          // Recreate MultipartFile streams for every retry; Dio consumes each
+          // multipart body during finalization.
+          final finishFields = <String, dynamic>{
+            'op': 'finish',
+            'token': token,
+            ...await _clientDerivativeFinishFields(derivatives),
+          };
+          return dio.post(
+            'upload_chunk.php',
+            data: FormData.fromMap(finishFields),
+            options: options,
+            cancelToken: cancelToken,
+          );
+        },
         cancelToken: cancelToken,
       );
       final finish = _asStringMap(finishResponse.data);
@@ -2387,18 +2391,20 @@ class ZenoraApiClient {
         onUploadProgress?.call(uploadedBytes, fileSize);
       }
 
-      final finishFields = <String, dynamic>{
-        'op': 'finish',
-        'token': uploadToken,
-        ...await _clientDerivativeFinishFields(derivatives),
-      };
       final finishResponse = await _retryZenoraUploadOperation(
-        () => dio.post(
-          'upload_chunk.php',
-          data: FormData.fromMap(finishFields),
-          options: csrfFormOptions(),
-          cancelToken: cancelToken,
-        ),
+        () async {
+          final finishFields = <String, dynamic>{
+            'op': 'finish',
+            'token': uploadToken,
+            ...await _clientDerivativeFinishFields(derivatives),
+          };
+          return dio.post(
+            'upload_chunk.php',
+            data: FormData.fromMap(finishFields),
+            options: csrfFormOptions(),
+            cancelToken: cancelToken,
+          );
+        },
         cancelToken: cancelToken,
       );
       final finishPayload = _asStringMap(finishResponse.data);
