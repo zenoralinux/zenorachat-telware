@@ -298,6 +298,11 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
 
   String get _cacheKey => '${_isVideo ? 'video' : 'photo'}_${widget.messageKey}_$_uploadId';
 
+  bool get _hasLocalFile {
+    final path = (_localPath ?? '').trim();
+    return path.isNotEmpty && File(path).existsSync();
+  }
+
   String get _thumbnailUrl => (
         widget.item['previewUrl'] ??
         widget.item['preview_url'] ??
@@ -417,7 +422,10 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
     // thumbnails are already blurred, so only an explicit preview derivative
     // receives the client-side effect.
     if (_isVideo) {
-      return ZenoraMediaPreviewEffect.motion(child: image);
+      return ZenoraMediaPreviewEffect.motion(
+        enabled: !_hasLocalFile,
+        child: image,
+      );
     }
     if (_hasClearPreview) {
       return ZenoraMediaPreviewEffect.photo(child: image);
