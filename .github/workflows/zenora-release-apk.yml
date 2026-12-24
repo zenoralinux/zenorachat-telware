@@ -597,6 +597,17 @@ jobs:
       - name: Run Zenora splash branding widget test
         run: flutter test test/core/branding/zenora_splash_screen_test.dart
 
+      - name: Analyze and test local media derivative engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter analyze --no-fatal-warnings --no-fatal-infos \
+            lib/core/services/media/zenora_media_upload_bundle.dart \
+            lib/core/services/media/zenora_media_processor.dart \
+            lib/core/services/zenora_api_client.dart \
+            test/core/services/media/zenora_media_processor_test.dart
+          flutter test test/core/services/media/zenora_media_processor_test.dart
+
       - name: Cache Android Gradle downloads and dependencies
         uses: actions/cache@v4
         with:
