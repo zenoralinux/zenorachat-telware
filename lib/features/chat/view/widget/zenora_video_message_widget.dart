@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_local_media_variant_service.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
@@ -41,6 +43,8 @@ class ZenoraVideoMessageWidget extends StatefulWidget {
 
 class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
   String? _localPath;
+  String? _posterPath;
+  int _posterGeneration = 0;
   bool _downloading = false;
   bool _failed = false;
   double? _progress;
@@ -65,6 +69,7 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
     final initial = (widget.content.filePath ?? '').trim();
     if (initial.isNotEmpty && File(initial).existsSync()) {
       _localPath = initial;
+      unawaited(_prepareLocalPoster(initial));
     } else {
       _restoreCachedFile();
     }
@@ -76,6 +81,23 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
     final path = (widget.content.filePath ?? '').trim();
     if (path.isNotEmpty && File(path).existsSync() && path != _localPath) {
       _localPath = path;
+      _posterPath = null;
+      unawaited(_prepareLocalPoster(path));
+    }
+  }
+
+  Future<void> _prepareLocalPoster(String sourcePath) async {
+    final generation = ++_posterGeneration;
+    final poster = await ZenoraLocalMediaVariantService.instance
+        .createVideoPosterFromFile(
+      sourcePath: sourcePath,
+      cacheKey: 'video-poster:$_cacheKey',
+      maxWidth: 480,
+      timeMs: 500,
+    );
+    if (!mounted || generation != _posterGeneration || poster == null) return;
+    if (_posterPath != poster.path) {
+      setState(() => _posterPath = poster.path);
     }
   }
 
@@ -87,7 +109,10 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
         cacheKey: _cacheKey,
         fileName: _fileName,
       );
-      if (mounted && path != null) setState(() => _localPath = path);
+      if (mounted && path != null) {
+        setState(() => _localPath = path);
+        unawaited(_prepareLocalPoster(path));
+      }
     } catch (error) {
       debugPrint('Zenora video cache lookup failed: $error');
     }
@@ -133,6 +158,7 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
         _failed = false;
         _progress = null;
       });
+      unawaited(_prepareLocalPoster(path));
       if (_uploadId > 0) {
         widget.onMediaDownloaded?.call(_uploadId, path);
       } else {
@@ -258,10 +284,20 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (_thumbnailUrl.isNotEmpty)
+                      if ((_posterPath ?? '').isNotEmpty &&
+                          File(_posterPath!).existsSync())
+                        Image.file(
+                          File(_posterPath!),
+                          fit: BoxFit.cover,
+                          cacheWidth: 480,
+                          gaplessPlayback: true,
+                          errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF24262C)),
+                        )
+                      else if (_thumbnailUrl.isNotEmpty)
                         Image.network(
                           _thumbnailUrl,
                           fit: BoxFit.cover,
+                          cacheWidth: 480,
                           gaplessPlayback: true,
                           errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF24262C)),
                         )
@@ -354,6 +390,11 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
           ),
       ],
     );
+  }
+  @override
+  void dispose() {
+    _posterGeneration++;
+    super.dispose();
   }
 }
 

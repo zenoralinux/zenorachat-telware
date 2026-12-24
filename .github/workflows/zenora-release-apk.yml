@@ -9,6 +9,7 @@ on:
       - fix/zenora-voice-video-note-reply-20261223
       - feat/zenora-android-branding-splash-20261224
       - perf/zenora-local-media-variants-stage1-20261224
+      - perf/zenora-local-media-posters-stage2-20261224
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
@@ -1172,6 +1173,20 @@ jobs:
           flutter test test/core/services/zenora_local_media_variant_service_test.dart
           echo "Local image resizing, cover/contain variants and persistent cache regression tests passed."
 
+      - name: Verify local media posters stage 2
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'createVideoPosterFromFile' lib/core/services/zenora_local_media_variant_service.dart
+          grep -Fq 'VideoThumbnail.thumbnailData' lib/core/services/zenora_local_media_variant_service.dart
+          grep -Fq 'img.decodeImage(rawBytes, frame: 0)' lib/core/services/zenora_local_media_variant_service.dart
+          grep -Fq '_prepareLocalPoster' lib/features/chat/view/widget/zenora_video_message_widget.dart
+          grep -Fq '_prepareLocalPoster' lib/features/chat/view/widget/gif_media_preview.dart
+          grep -Fq '_prepareRasterStickerPoster' lib/features/chat/view/widget/sticker_message_widget.dart
+          grep -Fq 'createProtectedImageVariantFromPublicUrl' lib/features/chat/view/widget/zenora_music_message_widget.dart
+          flutter test test/core/services/zenora_local_media_variant_service_test.dart
+          echo "Stage 2 local video posters, animated raster first frames and music artwork variants verified."
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
@@ -1317,6 +1332,9 @@ jobs:
           - Sticker Bot inline keyboards render as translucent blurred controls outside the message bubble, preserve every button in a row and refresh the replaced message immediately after callbacks.
           - Tapping a Sticker Bot /start message re-sends the command through the authenticated message API; the initial Start action remains available before the first conversation message.
           - Private chat Clear History uses the existing message-delete APIs in bounded pages while keeping the conversation. Delete Chat uses the existing one-sided/two-sided chat-delete contract and leaves groups/channels through the same authoritative bulk action.
+          - Video message posters are extracted on-device only from videos already present in the local cache; no poster operation starts a network download.
+          - GIF and animated WebP messages and raster stickers keep their original animated source while using a cached, bounded first-frame image as a local fallback. Lottie/TGS vector and transparent WebM sticker rendering remain unchanged.
+          - Music album artwork uses 256px local variants, including authenticated same-origin artwork URLs, with the original artwork retained as a fallback.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
           NOTES

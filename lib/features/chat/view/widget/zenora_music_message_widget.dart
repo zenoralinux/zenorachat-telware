@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
+import 'package:telware_cross_platform/core/services/zenora_local_media_variant_service.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 
@@ -74,6 +75,8 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
   int _receivedBytes = 0;
   int _totalBytes = 0;
   String? _errorMessage;
+  String? _artworkVariantPath;
+  int _artworkGeneration = 0;
   int _restoreGeneration = 0;
 
   ZenoraMusicTrack get _track => ZenoraMusicTrack(
@@ -134,6 +137,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
       if (mounted && _isCurrent) setState(() {});
     });
     unawaited(_restoreCachedFile());
+    unawaited(_restoreArtworkVariant());
   }
 
   @override
@@ -146,6 +150,46 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
       _localFilePath = widget.filePath;
       _errorMessage = null;
       unawaited(_restoreCachedFile());
+    }
+    if (oldWidget.artworkPath != widget.artworkPath ||
+        oldWidget.artworkUrl != widget.artworkUrl ||
+        oldWidget.messageId != widget.messageId ||
+        oldWidget.roomId != widget.roomId) {
+      _artworkVariantPath = null;
+      unawaited(_restoreArtworkVariant());
+    }
+  }
+
+  Future<void> _restoreArtworkVariant() async {
+    final generation = ++_artworkGeneration;
+    final localPath = (widget.artworkPath ?? '').trim();
+    final service = ZenoraLocalMediaVariantService.instance;
+    File? variant;
+
+    if (localPath.isNotEmpty && await File(localPath).exists()) {
+      variant = await service.createVariantFromFile(
+        sourcePath: localPath,
+        cacheKey: 'music-artwork-local-${widget.roomId}-${widget.messageId}',
+        maxWidth: 256,
+        maxHeight: 256,
+        fit: 'cover',
+        quality: 82,
+      );
+    } else if (widget.artworkUrl.trim().isNotEmpty) {
+      variant = await service.createProtectedImageVariantFromPublicUrl(
+        publicUrl: widget.artworkUrl,
+        cacheKey: 'music-artwork-remote-${widget.roomId}-${widget.messageId}',
+        maxWidth: 256,
+        maxHeight: 256,
+        fit: 'cover',
+        quality: 82,
+      );
+    }
+
+    if (!mounted || generation != _artworkGeneration) return;
+    final nextPath = variant != null && variant.existsSync() ? variant.path : null;
+    if (_artworkVariantPath != nextPath) {
+      setState(() => _artworkVariantPath = nextPath);
     }
   }
 
@@ -307,12 +351,27 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
   }
 
   Widget _buildArtworkLayer() {
+    final variantPath = (_artworkVariantPath ?? '').trim();
+    if (variantPath.isNotEmpty && File(variantPath).existsSync()) {
+      return Positioned.fill(
+        child: Image.file(
+          File(variantPath),
+          fit: BoxFit.cover,
+          cacheWidth: 256,
+          cacheHeight: 256,
+          gaplessPlayback: true,
+          errorBuilder: (_, __, ___) => const SizedBox.expand(),
+        ),
+      );
+    }
     final localPath = (widget.artworkPath ?? '').trim();
     if (localPath.isNotEmpty && File(localPath).existsSync()) {
       return Positioned.fill(
         child: Image.file(
           File(localPath),
           fit: BoxFit.cover,
+          cacheWidth: 256,
+          gaplessPlayback: true,
           errorBuilder: (_, __, ___) => const SizedBox.expand(),
         ),
       );
@@ -323,6 +382,8 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
         child: Image.network(
           artworkUrl,
           fit: BoxFit.cover,
+          cacheWidth: 256,
+          gaplessPlayback: true,
           errorBuilder: (_, __, ___) => const SizedBox.expand(),
         ),
       );
@@ -333,6 +394,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
   @override
   void dispose() {
     _restoreGeneration++;
+    _artworkGeneration++;
     _playback.currentTrackNotifier.removeListener(_handlePlaybackChanged);
     _positionSubscription?.cancel();
     _durationSubscription?.cancel();

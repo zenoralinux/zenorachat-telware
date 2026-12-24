@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 import 'package:video_player/video_player.dart';
+import 'package:telware_cross_platform/core/services/zenora_local_media_variant_service.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/download_widget.dart';
@@ -30,6 +31,8 @@ class StickerMessageWidget extends StatefulWidget {
 
 class _StickerMessageWidgetState extends State<StickerMessageWidget> {
   String? _filePath;
+  String? _posterPath;
+  int _posterGeneration = 0;
   bool _isDownloading = false;
 
   String? _existingPath(String? path) {
@@ -41,6 +44,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
   void initState() {
     super.initState();
     _filePath = _existingPath(widget.filePath);
+    if (_filePath != null) unawaited(_prepareRasterStickerPoster(_filePath!));
     if (_filePath == null && widget.url?.isNotEmpty == true) {
       _scheduleAutomaticDownload();
     }
@@ -51,9 +55,32 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.filePath != widget.filePath || oldWidget.url != widget.url) {
       _filePath = _existingPath(widget.filePath);
+      _posterPath = null;
+      _posterGeneration++;
+      if (_filePath != null) unawaited(_prepareRasterStickerPoster(_filePath!));
       if (_filePath == null && widget.url?.isNotEmpty == true) {
         _scheduleAutomaticDownload();
       }
+    }
+  }
+
+  Future<void> _prepareRasterStickerPoster(String sourcePath) async {
+    final extension = stickerExtensionFromPath(sourcePath);
+    if (extension != 'gif' && extension != 'webp') return;
+    if (!File(sourcePath).existsSync()) return;
+
+    final generation = ++_posterGeneration;
+    final poster = await ZenoraLocalMediaVariantService.instance
+        .createPosterVariantFromFile(
+      sourcePath: sourcePath,
+      cacheKey: 'sticker-first-frame-${widget.stickerName}',
+      maxWidth: 256,
+      maxHeight: 256,
+      quality: 82,
+    );
+    if (!mounted || generation != _posterGeneration || poster == null) return;
+    if (_posterPath != poster.path) {
+      setState(() => _posterPath = poster.path);
     }
   }
 
@@ -84,6 +111,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
           _filePath = path;
           _isDownloading = false;
         });
+        unawaited(_prepareRasterStickerPoster(path));
         widget.onDownloadTap(path);
       } else {
         setState(() {
@@ -124,7 +152,8 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
             if (path != null && File(path).existsSync()) {
               setState(() {
                 _filePath = path;
-                    });
+              });
+              unawaited(_prepareRasterStickerPoster(path));
             }
             widget.onDownloadTap(path);
           },
@@ -165,13 +194,29 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
 
     // Flutter's image codec renders static raster stickers and animates
     // supported GIF/WebP payloads without routing them through Lottie.
+    final posterPath = (_posterPath ?? '').trim();
     return Image.file(
       File(path),
       width: 200,
       height: 200,
+      cacheWidth: 480,
       fit: BoxFit.contain,
       gaplessPlayback: true,
       filterQuality: FilterQuality.medium,
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        if (frame != null) return child;
+        if (posterPath.isNotEmpty && File(posterPath).existsSync()) {
+          return Image.file(
+            File(posterPath),
+            width: 200,
+            height: 200,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.medium,
+            gaplessPlayback: true,
+          );
+        }
+        return child;
+      },
       errorBuilder: (context, error, stackTrace) {
         debugPrint('Sticker image decode failed: $error');
         return const SizedBox(
@@ -181,6 +226,12 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
         );
       },
     );
+  }
+
+  @override
+  void dispose() {
+    _posterGeneration++;
+    super.dispose();
   }
 
   @override

@@ -89,6 +89,46 @@ void main() {
     expect(decoded.height, 96);
   });
 
+  test('animated raster poster uses the first GIF frame and stays bounded', () async {
+    final firstFrame = img.Image(width: 64, height: 32, numChannels: 3);
+    firstFrame.clear(img.ColorRgb8(230, 15, 20));
+    final secondFrame = img.Image(width: 64, height: 32, numChannels: 3);
+    secondFrame.clear(img.ColorRgb8(15, 20, 230));
+    final encoder = img.GifEncoder();
+    encoder.addFrame(firstFrame, duration: 100);
+    encoder.addFrame(secondFrame, duration: 100);
+    final encoded = encoder.finish();
+    expect(encoded, isNotNull);
+
+    final source = File(cacheRoot.path + '/animated.gif');
+    await source.writeAsBytes(encoded!, flush: true);
+    final poster = await ZenoraLocalMediaVariantService.instance
+        .createPosterVariantFromFile(
+      sourcePath: source.path,
+      cacheKey: 'animated-gif-first-frame',
+      maxWidth: 32,
+      maxHeight: 32,
+    );
+
+    expect(poster, isNotNull);
+    final decoded = img.decodeImage(await poster!.readAsBytes());
+    expect(decoded, isNotNull);
+    expect(decoded!.width, 32);
+    expect(decoded.height, 16);
+    final pixel = decoded.getPixel(0, 0);
+    expect(pixel.r, greaterThan(pixel.b));
+  });
+
+  test('video poster does not attempt extraction when source is not local', () async {
+    final poster = await ZenoraLocalMediaVariantService.instance
+        .createVideoPosterFromFile(
+      sourcePath: cacheRoot.path + '/missing-video.mp4',
+      cacheKey: 'missing-video',
+      maxWidth: 160,
+    );
+    expect(poster, isNull);
+  });
+
   test('file-based variant invalidates when the local source changes', () async {
     final service = ZenoraLocalMediaVariantService.instance;
     final source = File(cacheRoot.path + '/source.jpg');

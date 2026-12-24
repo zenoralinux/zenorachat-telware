@@ -60,6 +60,7 @@ dependencies:
   signature: ^5.5.0
   permission_handler: ^11.3.1
   image: ^4.3.0
+  video_thumbnail: ^0.5.6
   vibration: ^2.0.1
   flutter_shakemywidget: ^1.0.5+1
   fluttertoast: ^8.2.8

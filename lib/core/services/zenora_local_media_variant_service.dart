@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
+import 'package:video_thumbnail/video_thumbnail.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 
 /// Local image variants for ZenoraChat.
@@ -19,15 +20,192 @@ class ZenoraLocalMediaVariantService {
   static final ZenoraLocalMediaVariantService instance =
       ZenoraLocalMediaVariantService._();
 
-  static const int _cacheVersion = 1;
+  static const int _cacheVersion = 2;
   static const int _maxDiskCacheBytes = 160 * 1024 * 1024;
   static const int _maxSourceBytes = 72 * 1024 * 1024;
+  static const int _maxVideoSourceBytes = 2 * 1024 * 1024 * 1024;
   static const int _maxSourcePixels = 64 * 1000 * 1000;
 
   ZenoraApiClient get _api => ZenoraApiClient.instance;
   final Map<String, Future<File?>> _variantRequests = <String, Future<File?>>{};
   final Map<String, Future<Uint8List?>> _avatarRequests =
       <String, Future<Uint8List?>>{};
+
+  /// Creates a compact still image from the first frame of a local GIF/WebP
+  /// or other raster animation. The original file remains the playback source.
+  Future<File?> createPosterVariantFromFile({
+    required String sourcePath,
+    required String cacheKey,
+    required int maxWidth,
+    int? maxHeight,
+    int quality = 82,
+  }) {
+    return createVariantFromFile(
+      sourcePath: sourcePath,
+      cacheKey: 'first-frame:$cacheKey',
+      maxWidth: maxWidth,
+      maxHeight: maxHeight,
+      fit: 'contain',
+      quality: quality,
+    );
+  }
+
+  /// Extracts a video poster from a file that is already on this device.
+  /// This method never accepts or fetches a URL, and never starts a download.
+  Future<File?> createVideoPosterFromFile({
+    required String sourcePath,
+    required String cacheKey,
+    int maxWidth = 480,
+    int timeMs = 500,
+    int quality = 84,
+  }) async {
+    final path = sourcePath.trim();
+    if (path.isEmpty || maxWidth <= 0) return null;
+
+    final source = File(path);
+    try {
+      if (!await source.exists()) return null;
+      final stat = await source.stat();
+      if (stat.type != FileSystemEntityType.file ||
+          stat.size <= 0 ||
+          stat.size > _maxVideoSourceBytes) {
+        return null;
+      }
+
+      final width = maxWidth.clamp(96, 1280).toInt();
+      final frameTime = timeMs.clamp(0, 60000).toInt();
+      final key = _stableHashText([
+        'video-poster',
+        cacheKey,
+        source.absolute.path,
+        stat.size,
+        stat.modified.millisecondsSinceEpoch,
+        width,
+        frameTime,
+        quality,
+        _cacheVersion,
+      ].join('|'));
+
+      final existing = _variantRequests[key];
+      if (existing != null) return existing;
+
+      final pending = () async {
+        try {
+          final cached = await _existingVariantFile(key);
+          if (cached != null) return cached;
+          final bytes = await VideoThumbnail.thumbnailData(
+            video: source.absolute.path,
+            imageFormat: ImageFormat.JPEG,
+            maxWidth: width,
+            quality: quality.clamp(40, 95).toInt(),
+            timeMs: frameTime,
+          );
+          if (bytes == null || bytes.isEmpty) return null;
+          return _writeVariant(
+            key: key,
+            bytes: bytes,
+            maxWidth: width,
+            maxHeight: 4096,
+            fit: 'contain',
+            quality: quality,
+          );
+        } catch (error) {
+          debugPrint('[Zenora local media] video poster extraction failed: $error');
+          return null;
+        }
+      }();
+
+      _variantRequests[key] = pending;
+      _trimInFlightMaps();
+      final result = await pending;
+      if (result == null) _variantRequests.remove(key);
+      return result;
+    } catch (error) {
+      debugPrint('[Zenora local media] video source check failed: $error');
+      return null;
+    }
+  }
+
+  /// Builds a cached local artwork variant from a same-origin Zenora URL.
+  /// External hosts are rejected before the authenticated request is made.
+  Future<File?> createProtectedImageVariantFromPublicUrl({
+    required String publicUrl,
+    required String cacheKey,
+    required int maxWidth,
+    int? maxHeight,
+    String fit = 'cover',
+    int quality = 84,
+  }) async {
+    final raw = publicUrl.trim();
+    if (raw.isEmpty || maxWidth <= 0) return null;
+
+    try {
+      final resolved = _api.resolvePublicUrl(raw);
+      final uri = Uri.tryParse(resolved);
+      final webUri = Uri.tryParse(_api.webBaseUrl);
+      if (uri == null ||
+          webUri == null ||
+          !uri.hasScheme ||
+          uri.userInfo.isNotEmpty ||
+          uri.origin != webUri.origin) {
+        return null;
+      }
+      final basePath = webUri.path.endsWith('/')
+          ? webUri.path
+          : webUri.path + '/';
+      if (uri.path != webUri.path && !uri.path.startsWith(basePath)) {
+        return null;
+      }
+
+      final height = (maxHeight ?? maxWidth).clamp(1, 4096).toInt();
+      final normalizedFit = fit == 'cover' ? 'cover' : 'contain';
+      final sessionScope = _stableHashText(_api.sessionToken);
+      final key = _stableHashText([
+        'protected-image',
+        uri.toString(),
+        cacheKey,
+        maxWidth,
+        height,
+        normalizedFit,
+        quality,
+        sessionScope,
+        _cacheVersion,
+      ].join('|'));
+      final existing = _variantRequests[key];
+      if (existing != null) return existing;
+
+      final pending = () async {
+        try {
+          final cached = await _existingVariantFile(key);
+          if (cached != null) return cached;
+          final bytes = await _api.downloadProtectedBytes(uri.toString());
+          if (bytes == null || bytes.isEmpty || bytes.length > _maxSourceBytes) {
+            return null;
+          }
+          return _writeVariant(
+            key: key,
+            bytes: bytes,
+            maxWidth: maxWidth,
+            maxHeight: height,
+            fit: normalizedFit,
+            quality: quality,
+          );
+        } catch (error) {
+          debugPrint('[Zenora local media] artwork variant failed: $error');
+          return null;
+        }
+      }();
+
+      _variantRequests[key] = pending;
+      _trimInFlightMaps();
+      final result = await pending;
+      if (result == null) _variantRequests.remove(key);
+      return result;
+    } catch (error) {
+      debugPrint('[Zenora local media] artwork URL rejected: $error');
+      return null;
+    }
+  }
 
   /// Builds a bounded variant from a file already present on this device.
   ///
@@ -453,7 +631,7 @@ Uint8List? _resizeLocalImage(Map<String, Object?> arguments) {
     final rawBytes = arguments['bytes'];
     if (rawBytes is! Uint8List || rawBytes.isEmpty) return null;
 
-    final decoded = img.decodeImage(rawBytes);
+    final decoded = img.decodeImage(rawBytes, frame: 0);
     if (decoded == null ||
         decoded.width <= 0 ||
         decoded.height <= 0 ||

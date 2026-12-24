@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_local_media_variant_service.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:video_player/video_player.dart';
@@ -101,6 +102,8 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   bool _downloading = false;
   double? _downloadProgress;
   String? _downloadedPath;
+  String? _localPosterPath;
+  int _posterGeneration = 0;
   Future<String>? _downloadFuture;
 
   bool get _isVideo {
@@ -138,13 +141,46 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final local = (widget.filePath ?? '').trim();
+    if (local.isNotEmpty && File(local).existsSync()) {
+      unawaited(_prepareLocalPoster(local));
+    }
     unawaited(_restoreCachedMedia());
+  }
+
+  Future<void> _prepareLocalPoster(String sourcePath) async {
+    if (_isVideo) return;
+    final extension = sourcePath.toLowerCase().split('?').first;
+    final isAnimatedRaster = extension.endsWith('.gif') ||
+        extension.endsWith('.webp') ||
+        extension.endsWith('.png') ||
+        widget.mime.toLowerCase() == 'image/gif' ||
+        widget.mime.toLowerCase() == 'image/webp' ||
+        widget.mime.toLowerCase() == 'image/apng';
+    if (!isAnimatedRaster || !File(sourcePath).existsSync()) return;
+
+    final generation = ++_posterGeneration;
+    final poster = await ZenoraLocalMediaVariantService.instance
+        .createPosterVariantFromFile(
+      sourcePath: sourcePath,
+      cacheKey: 'gif-first-frame-${widget.uploadId}-${widget.fileName}',
+      maxWidth: 480,
+      maxHeight: 480,
+      quality: 82,
+    );
+    if (!mounted || generation != _posterGeneration || poster == null) return;
+    if (_localPosterPath != poster.path) {
+      setState(() => _localPosterPath = poster.path);
+    }
   }
 
   Future<void> _restoreCachedMedia() async {
     if (_downloadSource.isEmpty) return;
     final local = (widget.filePath ?? '').trim();
-    if (local.isNotEmpty && await File(local).exists()) return;
+    if (local.isNotEmpty && await File(local).exists()) {
+      unawaited(_prepareLocalPoster(local));
+      return;
+    }
     try {
       final path = await ZenoraApiClient.instance.cachedProtectedMediaPath(
         url: _downloadSource,
@@ -153,6 +189,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       );
       if (!mounted || path == null) return;
       setState(() => _downloadedPath = path);
+      unawaited(_prepareLocalPoster(path));
       widget.onDownloaded?.call(path);
       _syncPlayback();
     } catch (error) {
@@ -184,8 +221,14 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       _downloading = false;
       _downloadProgress = null;
       _downloadedPath = null;
+      _localPosterPath = null;
+      _posterGeneration++;
       _downloadFuture = null;
       unawaited(_disposeController());
+      final local = (widget.filePath ?? '').trim();
+      if (local.isNotEmpty && File(local).existsSync()) {
+        unawaited(_prepareLocalPoster(local));
+      }
       _scheduleVisibilityCheck();
     }
   }
@@ -345,6 +388,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
           _downloadedPath = path;
           _failed = false;
         });
+        unawaited(_prepareLocalPoster(path));
         widget.onDownloaded?.call(path);
       }
     } catch (error) {
@@ -454,6 +498,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         _downloadedPath = path;
         _failed = false;
       });
+      unawaited(_prepareLocalPoster(path));
       widget.onDownloaded?.call(path);
       if (_isVideo) _syncPlayback();
     } catch (error) {
@@ -548,11 +593,25 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         providedPath.isNotEmpty && File(providedPath).existsSync();
     final localPath = providedFileExists ? providedPath : cachedPath;
     if (localPath.isNotEmpty && File(localPath).existsSync()) {
+      final posterPath = (_localPosterPath ?? '').trim();
       return Image.file(
         File(localPath),
         fit: widget.fit,
+        cacheWidth: 720,
         gaplessPlayback: true,
         filterQuality: FilterQuality.medium,
+        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+          if (frame != null) return child;
+          if (posterPath.isNotEmpty && File(posterPath).existsSync()) {
+            return Image.file(
+              File(posterPath),
+              fit: widget.fit,
+              filterQuality: FilterQuality.medium,
+              gaplessPlayback: true,
+            );
+          }
+          return child;
+        },
         errorBuilder: (_, __, ___) => _placeholder(),
       );
     }
@@ -592,6 +651,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
 
   @override
   void dispose() {
+    _posterGeneration++;
     WidgetsBinding.instance.removeObserver(this);
     _scrollPosition?.removeListener(_scheduleVisibilityCheck);
     _scrollPosition = null;
