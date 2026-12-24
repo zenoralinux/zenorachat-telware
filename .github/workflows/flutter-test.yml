@@ -111,6 +111,7 @@ on:
     branches:
       - develop
       - main
+      - feat/zenora-android-branding-splash-20261224
 
 jobs:
   test:
@@ -179,6 +180,7 @@ jobs:
           flutter test --coverage
           flutter test test/features/chat/utils/zenora_media_kind_test.dart
           flutter test test/core/services/zenora_upload_file_name_test.dart
+          flutter test test/core/services/media/zenora_media_processor_test.dart
           flutter test test/features/contacts/models/zenora_contact_model_test.dart
           flutter test test/features/contacts/utils/contact_delete_batches_test.dart
 
