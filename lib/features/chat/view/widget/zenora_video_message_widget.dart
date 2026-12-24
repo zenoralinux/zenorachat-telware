@@ -413,6 +413,7 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final local = _hasLocalFile;
     final ratio = ZenoraMediaAspectRatio.fromDimensions(
       width: _posterWidth ?? widget.content.videoWidth ?? 0,
       height: _posterHeight ?? widget.content.videoHeight ?? 0,
