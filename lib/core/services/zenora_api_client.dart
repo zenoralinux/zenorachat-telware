@@ -12,6 +12,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:mime/mime.dart';
 import 'package:telware_cross_platform/core/services/zenora_upload_policy.dart';
 import 'package:telware_cross_platform/core/services/zenora_upload_file_name.dart';
+import 'package:telware_cross_platform/core/services/media/zenora_media_processor.dart';
+import 'package:telware_cross_platform/core/services/media/zenora_media_upload_bundle.dart';
 
 /// Session-aware HTTP client for the ZenoraChat PHP API.
 ///
@@ -1478,6 +1480,28 @@ class ZenoraApiClient {
   /// Uploads one media file using the same authenticated chunk protocol as the web client.
   /// The returned upload row is still unlinked until message_send.php or the album staging API
   /// attaches it to a message.
+  Future<Map<String, dynamic>> _clientDerivativeFinishFields(
+    ZenoraMediaUploadBundle? bundle,
+  ) async {
+    if (bundle == null || bundle.derivativeFiles.isEmpty) {
+      return <String, dynamic>{};
+    }
+    final fields = <String, dynamic>{
+      'client_derivatives_manifest': jsonEncode(bundle.manifest),
+    };
+    for (final entry in bundle.derivativeFiles.entries) {
+      if (!await entry.value.exists() || await entry.value.length() <= 0) {
+        // Keep the original media upload usable if the temporary cache was
+        // evicted between preparation and transfer. Omitting the manifest
+        // intentionally selects the server's backward-compatible pipeline.
+        return <String, dynamic>{};
+      }
+      fields['derivatives[${entry.key}]'] =
+          await MultipartFile.fromFile(entry.value.path);
+    }
+    return fields;
+  }
+
   Future<Map<String, dynamic>> _uploadZenoraChunkedMedia({
     required int roomId,
     required File file,
@@ -1487,10 +1511,12 @@ class ZenoraApiClient {
     void Function(int sentBytes, int totalBytes)? onProgress,
     String mediaKind = '',
     String? originalFileName,
+    ZenoraMediaUploadBundle? derivatives,
   }) async {
     final fileSize = await file.length();
+    final reservedBytes = fileSize + (derivatives?.derivativeBytes ?? 0);
     return _withUploadPermit(
-      reservedBytes: fileSize,
+      reservedBytes: reservedBytes,
       task: () => _uploadZenoraChunkedMediaUnderPermit(
         roomId: roomId,
         file: file,
@@ -1500,6 +1526,7 @@ class ZenoraApiClient {
         onProgress: onProgress,
         mediaKind: mediaKind,
         originalFileName: originalFileName,
+        derivatives: derivatives,
       ),
     );
   }
@@ -1513,6 +1540,7 @@ class ZenoraApiClient {
     void Function(int sentBytes, int totalBytes)? onProgress,
     String mediaKind = '',
     String? originalFileName,
+    ZenoraMediaUploadBundle? derivatives,
   }) async {
     final fileSize = await file.length();
     if (roomId <= 0 || fileSize <= 0) {
@@ -1629,12 +1657,21 @@ class ZenoraApiClient {
       }
 
       final finishResponse = await _retryZenoraUploadOperation(
-        () => dio.post(
-          'upload_chunk.php',
-          data: FormData.fromMap(<String, dynamic>{'op': 'finish', 'token': token}),
-          options: options,
-          cancelToken: cancelToken,
-        ),
+        () async {
+          // Recreate MultipartFile streams for every retry; Dio consumes each
+          // multipart body during finalization.
+          final finishFields = <String, dynamic>{
+            'op': 'finish',
+            'token': token,
+            ...await _clientDerivativeFinishFields(derivatives),
+          };
+          return dio.post(
+            'upload_chunk.php',
+            data: FormData.fromMap(finishFields),
+            options: options,
+            cancelToken: cancelToken,
+          );
+        },
         cancelToken: cancelToken,
       );
       final finish = _asStringMap(finishResponse.data);
@@ -1715,6 +1752,9 @@ class ZenoraApiClient {
       throw const ZenoraApiException('Only still photos can use the photo message route.', 422);
     }
 
+    final derivatives =
+        await ZenoraMediaProcessor.instance.preparePhoto(file.path);
+    final uploadFile = derivatives?.uploadFile ?? file;
     final csrf = await _getSavedCsrf();
     if (csrf.isEmpty) {
       throw const ZenoraApiException('Your ZenoraChat session needs to be refreshed. Please sign in again.', 401);
@@ -1723,12 +1763,14 @@ class ZenoraApiClient {
     final token = _newZenoraUploadToken();
     final uploaded = await _uploadZenoraChunkedMedia(
       roomId: roomId,
-      file: file,
+      file: uploadFile,
       token: token,
       csrf: csrf,
       cancelToken: cancelToken,
       onProgress: onUploadProgress,
       mediaKind: 'photo',
+      originalFileName: derivatives?.originalFileName,
+      derivatives: derivatives,
     );
 
     try {
@@ -1805,6 +1847,8 @@ class ZenoraApiClient {
     if (!mime.startsWith('video/')) {
       throw const ZenoraApiException('Only video files can use the video message route.', 422);
     }
+    final derivatives =
+        await ZenoraMediaProcessor.instance.prepareVideo(file.path);
     final csrf = await _getSavedCsrf();
     if (csrf.isEmpty) {
       throw const ZenoraApiException('Your ZenoraChat session needs to be refreshed. Please sign in again.', 401);
@@ -1818,6 +1862,7 @@ class ZenoraApiClient {
       cancelToken: cancelToken,
       onProgress: onUploadProgress,
       mediaKind: 'video',
+      derivatives: derivatives,
     );
     try {
       final response = await dio.post(
@@ -1875,6 +1920,8 @@ class ZenoraApiClient {
     if (mime != 'image/gif') {
       throw const ZenoraApiException('Only animated GIF files can use the GIF message route.', 422);
     }
+    final derivatives =
+        await ZenoraMediaProcessor.instance.prepareGif(file.path);
     final csrf = await _getSavedCsrf();
     if (csrf.isEmpty) {
       throw const ZenoraApiException('Your ZenoraChat session needs to be refreshed. Please sign in again.', 401);
@@ -1888,6 +1935,7 @@ class ZenoraApiClient {
       cancelToken: cancelToken,
       onProgress: onUploadProgress,
       mediaKind: 'gif',
+      derivatives: derivatives,
     );
     try {
       final response = await dio.post(
@@ -1999,24 +2047,45 @@ class ZenoraApiClient {
     if (roomId <= 0 || filePaths.length < 2 || filePaths.length > 10) {
       throw const ZenoraApiException('A media album must contain between 2 and 10 items.', 422);
     }
-    final files = filePaths.map((path) => File(path)).toList();
+    final sourceFiles = filePaths.map((path) => File(path)).toList();
+    final files = <File>[];
+    final derivativeBundles = <ZenoraMediaUploadBundle?>[];
+    final originalNames = <String>[];
+    final originalSizes = <int>[];
+    final uploadSizes = <int>[];
     final mediaKinds = <String>[];
     var totalBytes = 0;
-    for (final file in files) {
-      if (!await file.exists()) {
+    for (final source in sourceFiles) {
+      if (!await source.exists()) {
         throw const ZenoraApiException('One of the selected album media files is missing.', 404);
       }
-      final mime = (lookupMimeType(file.path) ?? '').toLowerCase();
-      if (mime == 'image/gif' ||
-          !(mime.startsWith('image/') || mime.startsWith('video/'))) {
+      final sourceMime = (lookupMimeType(source.path) ?? '').toLowerCase();
+      if (sourceMime == 'image/gif' ||
+          !(sourceMime.startsWith('image/') || sourceMime.startsWith('video/'))) {
         throw const ZenoraApiException('Albums support still photos and videos only.', 422);
       }
-      mediaKinds.add(mime.startsWith('video/') ? 'video' : 'photo');
-      final size = await file.length();
-      if (size <= 0) {
-        throw const ZenoraApiException('An album photo is empty.', 422);
+      final kind = sourceMime.startsWith('video/') ? 'video' : 'photo';
+      final derivatives = kind == 'video'
+          ? await ZenoraMediaProcessor.instance.prepareVideo(source.path)
+          : await ZenoraMediaProcessor.instance.preparePhoto(source.path);
+      final uploadFile = derivatives?.uploadFile ?? source;
+      final size = await uploadFile.length();
+      final originalSize = await source.length();
+      if (size <= 0 || originalSize <= 0) {
+        throw const ZenoraApiException('An album media file is empty.', 422);
       }
-      totalBytes += size;
+      files.add(uploadFile);
+      derivativeBundles.add(derivatives);
+      originalNames.add(source.uri.pathSegments.isNotEmpty
+          ? source.uri.pathSegments.last
+          : source.path);
+      originalSizes.add(originalSize);
+      uploadSizes.add(size);
+      mediaKinds.add(kind);
+      // Preserve the controller's existing progress contract: callbacks are
+      // expressed in terms of the user-selected source files, even when some
+      // photo bytes are optimized before transfer.
+      totalBytes += originalSize;
     }
 
     final csrf = await _getSavedCsrf();
@@ -2084,9 +2153,19 @@ class ZenoraApiClient {
           csrf: csrf,
           cancelToken: cancelToken,
           onProgress: (sent, _) {
-            onUploadProgress?.call(uploadedTotal + sent, totalBytes);
+            final originalSize = originalSizes[index];
+            final uploadSize = uploadSizes[index];
+            final scaledSent = uploadSize > 0
+                ? (sent * originalSize / uploadSize)
+                    .round()
+                    .clamp(0, originalSize)
+                    .toInt()
+                : 0;
+            onUploadProgress?.call(uploadedTotal + scaledSent, totalBytes);
           },
           mediaKind: mediaKinds[index],
+          originalFileName: originalNames[index],
+          derivatives: derivativeBundles[index],
         );
 
         final stageResponse = await dio.post(
@@ -2118,7 +2197,7 @@ class ZenoraApiClient {
           await _closeZenoraChunkSession(uploadToken, csrf, 'consume');
         } catch (_) {}
         activeTokens.remove(uploadToken);
-        uploadedTotal += await file.length();
+        uploadedTotal += originalSizes[index];
         onUploadProgress?.call(uploadedTotal, totalBytes);
       }
 
@@ -2197,6 +2276,10 @@ class ZenoraApiClient {
     if (fileSize <= 0) {
       throw const ZenoraApiException('The video note file is empty.', 422);
     }
+    final derivatives =
+        await ZenoraMediaProcessor.instance.prepareVideoNote(file.path);
+    final uploadReservationBytes =
+        fileSize + (derivatives?.derivativeBytes ?? 0);
 
     final csrf = await _getSavedCsrf();
     if (csrf.isEmpty) {
@@ -2213,7 +2296,7 @@ class ZenoraApiClient {
     ).join();
     var uploadSessionCreated = false;
     await _ensureUploadRecovery();
-    await _uploadScheduler.acquire(reservedBytes: fileSize);
+    await _uploadScheduler.acquire(reservedBytes: uploadReservationBytes);
     var uploadPermitHeld = true;
 
     Options csrfFormOptions() => Options(
@@ -2325,15 +2408,19 @@ class ZenoraApiClient {
       }
 
       final finishResponse = await _retryZenoraUploadOperation(
-        () => dio.post(
-          'upload_chunk.php',
-          data: FormData.fromMap(<String, dynamic>{
+        () async {
+          final finishFields = <String, dynamic>{
             'op': 'finish',
             'token': uploadToken,
-          }),
-          options: csrfFormOptions(),
-          cancelToken: cancelToken,
-        ),
+            ...await _clientDerivativeFinishFields(derivatives),
+          };
+          return dio.post(
+            'upload_chunk.php',
+            data: FormData.fromMap(finishFields),
+            options: csrfFormOptions(),
+            cancelToken: cancelToken,
+          );
+        },
         cancelToken: cancelToken,
       );
       final finishPayload = _asStringMap(finishResponse.data);
@@ -2399,7 +2486,7 @@ class ZenoraApiClient {
       }
       rethrow;
     } finally {
-      if (uploadPermitHeld) _uploadScheduler.release(reservedBytes: fileSize);
+      if (uploadPermitHeld) _uploadScheduler.release(reservedBytes: uploadReservationBytes);
     }
   }
 
