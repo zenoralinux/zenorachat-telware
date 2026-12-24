@@ -340,11 +340,11 @@ class _ZenoraTelegramMediaActionPainter extends CustomPainter {
       if (t <= .5) {
         final currentProgress = t / .5;
         final backProgress = 1 - currentProgress;
-        final y1 = -9 + (1 - (-9)) * currentProgress;
-        final y2 = 9 + (12 - 9) * currentProgress;
-        final x1 = -8 * backProgress;
-        final x2 = 8 * backProgress;
-        final y3 = y2 - 8 * backProgress;
+        final y1 = -9.0 + 10.0 * currentProgress;
+        final y2 = 9.0 + 3.0 * currentProgress;
+        final x1 = -8.0 * backProgress;
+        final x2 = 8.0 * backProgress;
+        final y3 = y2 - 8.0 * backProgress;
         drawArrow(
           y1: y1,
           y2: y2,
@@ -368,7 +368,7 @@ class _ZenoraTelegramMediaActionPainter extends CustomPainter {
         shaftProgress = (progress / .2).clamp(0.0, 1.0).toDouble();
         cancelProgress = 0.0;
       }
-      final y1 = 1 + (12 - 1) * shaftProgress;
+      final y1 = 1.0 + 11.0 * shaftProgress;
       drawArrow(
         y1: y1,
         y2: 12,
@@ -379,13 +379,13 @@ class _ZenoraTelegramMediaActionPainter extends CustomPainter {
       );
 
       final arcRect = Rect.fromLTRB(
-        center.dx - 13 * unit,
-        center.dy + (12 - 13 / 2) * unit,
+        center.dx - 13.0 * unit,
+        center.dy + (12.0 - 13.0 / 2) * unit,
         center.dx,
-        center.dy + (12 + 13 / 2) * unit,
+        center.dy + (12.0 + 13.0 / 2) * unit,
       );
-      final arcStart = 100 * cancelProgress;
-      final arcSweep = 104 * stageProgress - arcStart;
+      final arcStart = 100.0 * cancelProgress;
+      final arcSweep = 104.0 * stageProgress - arcStart;
       if (arcSweep > 0) {
         canvas.drawArc(
           arcRect,
@@ -415,11 +415,11 @@ class _ZenoraTelegramMediaActionPainter extends CustomPainter {
       rotationDegrees: 0,
     );
     final currentProgress = 1 - t;
-    final y1 = -9 + (12 - (-9)) * currentProgress;
-    final y2 = 9 + (12 - 9) * currentProgress;
-    final x1 = -8 * t;
-    final x2 = 8 * t;
-    final y3 = y2 - 8 * t;
+    final y1 = -9.0 + 21.0 * currentProgress;
+    final y2 = 9.0 + 3.0 * currentProgress;
+    final x1 = -8.0 * t;
+    final x2 = 8.0 * t;
+    final y3 = y2 - 8.0 * t;
     drawArrow(
       y1: y1,
       y2: y2,
