@@ -3060,7 +3060,7 @@ class ChattingController {
         return false;
       }
 
-      final video = pending.content as VideoContent;
+      var video = pending.content as VideoContent;
       if (video.uploadFailed || video.isUploading) return false;
       sourcePath = (video.filePath ?? '').trim();
       if (sourcePath!.isEmpty || !await File(sourcePath!).exists()) return false;
@@ -3083,6 +3083,10 @@ class ChattingController {
             final latestVideo = latestMessage.content as VideoContent;
             if (latestVideo.videoWidth != preparedWidth ||
                 latestVideo.videoHeight != preparedHeight) {
+              video = latestVideo.copyWith(
+                videoWidth: preparedWidth,
+                videoHeight: preparedHeight,
+              );
               notifier.replaceMessage(
                 chatId: chatId,
                 message: latestMessage.copyWith(
@@ -3201,8 +3205,11 @@ class ChattingController {
           );
           final canonical = canonicalPage.messages.where((message) => message.id == serverMessageId);
           if (canonical.isNotEmpty && canonical.first.content is VideoContent) {
-            final hydrated = (canonical.first.content as VideoContent).copyWith(
+            final canonicalVideo = canonical.first.content as VideoContent;
+            final hydrated = canonicalVideo.copyWith(
               filePath: sourcePath,
+              videoWidth: video.videoWidth ?? canonicalVideo.videoWidth,
+              videoHeight: video.videoHeight ?? canonicalVideo.videoHeight,
               uploadProgress: 1,
               isUploading: false,
               uploadFailed: false,
