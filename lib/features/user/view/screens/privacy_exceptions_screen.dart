@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_local_media_variant_service.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/features/auth/view/widget/auth_floating_action_button.dart';
@@ -266,7 +266,10 @@ class _PrivacyExceptionsScreenState
     // Zenora avatars are protected by the PHP session and privacy policy.
     // Reuse the shared authenticated downloader/cache instead of NetworkImage.
     return FutureBuilder<Uint8List?>(
-      future: ZenoraApiClient.instance.downloadAvatarBytes(avatarSource),
+      future: ZenoraLocalMediaVariantService.instance.loadAvatarBytes(
+        avatarSource,
+        edge: 132,
+      ),
       builder: (context, snapshot) {
         final bytes = snapshot.data;
         if (snapshot.hasError || bytes == null || bytes.isEmpty) {
