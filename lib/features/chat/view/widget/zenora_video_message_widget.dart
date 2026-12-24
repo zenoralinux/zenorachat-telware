@@ -236,7 +236,7 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
             widget.content.videoHeight != null &&
             widget.content.videoWidth! > 0 &&
             widget.content.videoHeight! > 0
-        ? (widget.content.videoWidth! / widget.content.videoHeight!).clamp(.65, 1.9).toDouble()
+        ? widget.content.videoWidth! / widget.content.videoHeight!
         : 16 / 9;
     final mediaSize = ZenoraMediaBubbleLayout.fitAspectRatio(
       preferredWidth: preferredWidth,
