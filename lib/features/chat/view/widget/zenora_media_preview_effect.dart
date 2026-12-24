@@ -6,11 +6,13 @@ import 'package:flutter/material.dart';
 ///
 /// This widget wraps only the media pixels. Download/progress/play controls
 /// should remain outside it so they stay crisp and fully interactive.
+/// Motion previews use a deliberately visible 11px Gaussian blur; the previous
+/// 1.4px value was too subtle at normal chat-bubble sizes.
 class ZenoraMediaPreviewEffect extends StatelessWidget {
   const ZenoraMediaPreviewEffect({
     super.key,
     required this.child,
-    this.blurSigma = 1.4,
+    this.blurSigma = 11,
     this.saturation = 0.86,
     this.scale = 1.03,
     this.enabled = true,
@@ -39,7 +41,7 @@ class ZenoraMediaPreviewEffect extends StatelessWidget {
     return ZenoraMediaPreviewEffect(
       key: key,
       child: child,
-      blurSigma: 1.4,
+      blurSigma: 11,
       saturation: 0.86,
       scale: 1.03,
       enabled: enabled,

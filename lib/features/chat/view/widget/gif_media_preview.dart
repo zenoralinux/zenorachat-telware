@@ -560,12 +560,14 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         providedPath.isNotEmpty && File(providedPath).existsSync();
     final localPath = providedFileExists ? providedPath : cachedPath;
     if (localPath.isNotEmpty && File(localPath).existsSync()) {
-      return Image.file(
-        File(localPath),
-        fit: widget.fit,
-        gaplessPlayback: true,
-        filterQuality: FilterQuality.medium,
-        errorBuilder: (_, __, ___) => _placeholder(),
+      return ZenoraMediaPreviewEffect.motion(
+        child: Image.file(
+          File(localPath),
+          fit: widget.fit,
+          gaplessPlayback: true,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) => _placeholder(),
+        ),
       );
     }
 
@@ -579,16 +581,19 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       return _placeholder(showDownload: !_downloading);
     }
 
-    // This is the original animated image, not a static preview poster.
-    // Keep the full GIF sharp; blur is reserved for _buildPoster().
-    return Image.network(
-      widget.url,
-      fit: widget.fit,
-      gaplessPlayback: true,
-      filterQuality: FilterQuality.medium,
-      loadingBuilder: (context, child, progress) =>
-          progress == null ? child : _placeholder(),
-      errorBuilder: (_, __, ___) => _placeholder(),
+    // The animated GIF is still being rendered inside the chat bubble. Keep
+    // its visible frames blurred just like the static poster and downloaded
+    // local copy; opening the full-media viewer is the reveal boundary.
+    return ZenoraMediaPreviewEffect.motion(
+      child: Image.network(
+        widget.url,
+        fit: widget.fit,
+        gaplessPlayback: true,
+        filterQuality: FilterQuality.medium,
+        loadingBuilder: (context, child, progress) =>
+            progress == null ? child : _placeholder(),
+        errorBuilder: (_, __, ___) => _placeholder(),
+      ),
     );
   }
 
@@ -630,12 +635,14 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     } else if (_isVideo) {
       final controller = _controller;
       if (_ready && controller != null && controller.value.isInitialized) {
-        media = FittedBox(
-          fit: widget.fit,
-          child: SizedBox(
-            width: controller.value.size.width,
-            height: controller.value.size.height,
-            child: VideoPlayer(controller),
+        media = ZenoraMediaPreviewEffect.motion(
+          child: FittedBox(
+            fit: widget.fit,
+            child: SizedBox(
+              width: controller.value.size.width,
+              height: controller.value.size.height,
+              child: VideoPlayer(controller),
+            ),
           ),
         );
       } else {

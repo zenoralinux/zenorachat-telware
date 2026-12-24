@@ -13,6 +13,7 @@ on:
       - feat/zenora-in-chat-search-api-integration-20261223
       - feat/zenora-client-media-derivatives-phase2-20261224
       - fix/zenora-media-preview-200px-chatlist-30-20261224
+      - fix/zenora-media-preview-blur-all-surfaces-20261224
       - fix/zenora-search-presence-room-preview-20261223
       - feat/zenora-attachment-files-music-picker-20261222
       - feat/zenora-telegram-contacts-20261223

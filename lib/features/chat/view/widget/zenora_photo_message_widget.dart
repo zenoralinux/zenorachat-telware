@@ -11,7 +11,6 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_vi
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_bubble_layout.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_thumbnail_url.dart';
-import 'package:telware_cross_platform/features/chat/utils/zenora_media_preview_policy.dart';
 
 class ZenoraPhotoMessageWidget extends StatelessWidget {
   final ImageContent content;
@@ -336,12 +335,6 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
               ],
       );
 
-  bool get _hasClearPreview =>
-      zenoraFirstNonEmptyMediaUrl(<dynamic>[
-        widget.item['previewUrl'],
-        widget.item['preview_url'],
-      ]).isNotEmpty;
-
   String get _downloadUrl => (
         widget.item['downloadUrl'] ??
         widget.item['download_url'] ??
@@ -441,27 +434,11 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
         child: Center(child: Icon(Icons.broken_image_outlined, color: Colors.white38, size: 34)),
       ),
     );
-    // The Web photo class uses blur(14px) scale(1.08). Legacy server
-    // thumbnails are already blurred, so only an explicit preview derivative
-    // receives the client-side effect.
-    if (_isVideo) {
-      // Album video bubbles keep rendering a static poster even when the
-      // source video is already downloaded; download state is not playback.
-      return ZenoraMediaPreviewEffect.motion(
-        enabled: ZenoraMediaPreviewPolicy.shouldBlur(
-          isPreview: true,
-          fullMediaVisible: false,
-        ),
-        child: image,
-      );
-    }
-    if (ZenoraMediaPreviewPolicy.shouldBlur(
-      isPreview: _hasClearPreview,
-      fullMediaVisible: _hasLocalFile,
-    )) {
-      return ZenoraMediaPreviewEffect.photo(child: image);
-    }
-    return image;
+    // A tile inside the chat bubble is always a preview, whether it came
+    // from a server thumbnail or a downloaded local file. The clear source
+    // is shown only in the full-media viewer opened by tapping this tile.
+    if (_isVideo) return ZenoraMediaPreviewEffect.motion(child: image);
+    return ZenoraMediaPreviewEffect.photo(child: image);
   }
 
   Widget _photo() {
@@ -469,12 +446,14 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
     if (_isVideo) return _thumbnailFallback();
     final path = _localPath;
     if (path != null && File(path).existsSync()) {
-      return Image.file(
-        File(path),
-        width: double.infinity,
-        height: double.infinity,
-        fit: widget.forceSquare ? BoxFit.cover : BoxFit.contain,
-        errorBuilder: (_, __, ___) => _thumbnailFallback(),
+      return ZenoraMediaPreviewEffect.photo(
+        child: Image.file(
+          File(path),
+          width: double.infinity,
+          height: double.infinity,
+          fit: widget.forceSquare ? BoxFit.cover : BoxFit.contain,
+          errorBuilder: (_, __, ___) => _thumbnailFallback(),
+        ),
       );
     }
     return _thumbnailFallback();
