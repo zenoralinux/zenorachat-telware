@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_media_preview_policy.dart';
 
 /// Applies the same preview-only treatment used by ZenoraChat Web.
 ///
@@ -24,9 +25,25 @@ class ZenoraMediaPreviewEffect extends StatelessWidget {
     return ZenoraMediaPreviewEffect(
       key: key,
       child: child,
-      blurSigma: 14,
+      blurSigma: ZenoraMediaPreviewPolicy.photoBlurSigma,
       saturation: 1,
-      scale: 1.08,
+      scale: ZenoraMediaPreviewPolicy.photoScale,
+      enabled: enabled,
+    );
+  }
+
+  /// Web's album tiles use a deliberately softer blur than standalone photos.
+  factory ZenoraMediaPreviewEffect.albumPhoto({
+    Key? key,
+    required Widget child,
+    bool enabled = true,
+  }) {
+    return ZenoraMediaPreviewEffect(
+      key: key,
+      child: child,
+      blurSigma: ZenoraMediaPreviewPolicy.albumPhotoBlurSigma,
+      saturation: 0.85,
+      scale: ZenoraMediaPreviewPolicy.albumPhotoScale,
       enabled: enabled,
     );
   }
@@ -39,9 +56,9 @@ class ZenoraMediaPreviewEffect extends StatelessWidget {
     return ZenoraMediaPreviewEffect(
       key: key,
       child: child,
-      blurSigma: 1.4,
-      saturation: 0.86,
-      scale: 1.03,
+      blurSigma: ZenoraMediaPreviewPolicy.motionBlurSigma,
+      saturation: ZenoraMediaPreviewPolicy.motionSaturation,
+      scale: ZenoraMediaPreviewPolicy.motionScale,
       enabled: enabled,
     );
   }
