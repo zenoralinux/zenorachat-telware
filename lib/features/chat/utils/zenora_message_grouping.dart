@@ -128,26 +128,26 @@ class ZenoraMessageBubbleBorder extends ShapeBorder {
   Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
     if (rect.isEmpty) return Path();
 
-    final radiusLimit = math.min(rect.width, rect.height) / 2;
-    final leadingRadius = math.min(radius, radiusLimit);
+    final radiusLimit = (math.min(rect.width, rect.height) / 2).toDouble();
+    final leadingRadius = math.min(radius, radiusLimit).toDouble();
     final trailingTopRadius = math.min(
       position == ZenoraMessageGroupPosition.middle ||
               position == ZenoraMessageGroupPosition.last
           ? joinedRadius
           : radius,
       radiusLimit,
-    );
+    ).toDouble();
     final trailingBottomRadius = math.min(
       position == ZenoraMessageGroupPosition.first ||
               position == ZenoraMessageGroupPosition.middle
           ? joinedRadius
           : radius,
       radiusLimit,
-    );
+    ).toDouble();
     final tail = hasVisibleTail &&
         rect.width >= 18 &&
         rect.height >= 20;
-    final tailDepth = math.min(tailHeight, math.max(3, rect.height * 0.28));
+    final tailDepth = math.min(tailHeight, math.max(3, rect.height * 0.28)).toDouble();
     final tailProtrusion = tail ? tailWidth : 0.0;
 
     // x(0) is the leading edge and x(width) is the trailing edge. This mirrors
@@ -223,7 +223,7 @@ class ZenoraMessageBubbleBorder extends ShapeBorder {
 
   @override
   Path getInnerPath(Rect rect, {TextDirection? textDirection}) {
-    final inset = math.min(1.0, math.min(rect.width, rect.height) / 4);
+    final inset = math.min(1.0, math.min(rect.width, rect.height) / 4).toDouble();
     return getOuterPath(rect.deflate(inset), textDirection: textDirection);
   }
 
