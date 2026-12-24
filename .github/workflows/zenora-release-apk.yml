@@ -616,8 +616,8 @@ jobs:
             lib/features/chat/view/widget/gif_media_preview.dart \
             lib/features/chat/repository/chat_remote_repository.dart \
             test/core/services/media/zenora_media_processor_test.dart \
-            test/features/chat/utils/zenora_media_bubble_layout_test.dart \\
-            lib/features/chat/utils/zenora_media_thumbnail_url.dart \\
+            test/features/chat/utils/zenora_media_bubble_layout_test.dart \
+            lib/features/chat/utils/zenora_media_thumbnail_url.dart \
             test/features/chat/utils/zenora_media_thumbnail_url_test.dart
           flutter test test/core/services/media/zenora_media_processor_test.dart
           flutter test test/features/chat/utils/zenora_media_bubble_layout_test.dart

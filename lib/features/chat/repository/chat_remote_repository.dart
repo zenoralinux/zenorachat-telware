@@ -1049,10 +1049,12 @@ class ChatRemoteRepository {
             break;
           case 'video':
             contentType = MessageContentType.video;
+            // The message thumbnail may be a sender-selected video frame.
+            // Prefer it to the generated generic preview poster.
             final videoPoster = client.resolvePublicUrl(_firstNonEmpty(<dynamic>[
-              row['preview_url'],
               row['message_thumbnail_url'],
               row['thumbnail_url'],
+              row['preview_url'],
             ]));
             content = VideoContent(
               mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,

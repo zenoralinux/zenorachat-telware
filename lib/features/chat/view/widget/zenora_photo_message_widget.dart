@@ -308,16 +308,32 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
   // would stop at that empty string and hide a perfectly valid thumbnail.
   // Keep the new preview first, then fall back through the established API
   // thumbnail fields and the legacy derivative.
-  String get _thumbnailUrl => zenoraFirstNonEmptyMediaUrl(<dynamic>[
-        widget.item['previewUrl'],
-        widget.item['preview_url'],
-        widget.item['thumbnailUrl'],
-        widget.item['thumbnail_url'],
-        widget.item['message_thumbnail_url'],
-        widget.item['chat_thumbnail_url'],
-        widget.item['legacyThumbnailUrl'],
-        widget.item['legacy_thumbnail_url'],
-      ]);
+  String get _thumbnailUrl => zenoraFirstNonEmptyMediaUrl(
+        _isVideo
+            ? <dynamic>[
+                // Video and video-note messages may carry a sender-selected
+                // frame in the message thumbnail field. Keep it ahead of the
+                // generic derivative poster.
+                widget.item['thumbnailUrl'],
+                widget.item['thumbnail_url'],
+                widget.item['message_thumbnail_url'],
+                widget.item['previewUrl'],
+                widget.item['preview_url'],
+                widget.item['chat_thumbnail_url'],
+                widget.item['legacyThumbnailUrl'],
+                widget.item['legacy_thumbnail_url'],
+              ]
+            : <dynamic>[
+                widget.item['previewUrl'],
+                widget.item['preview_url'],
+                widget.item['thumbnailUrl'],
+                widget.item['thumbnail_url'],
+                widget.item['message_thumbnail_url'],
+                widget.item['chat_thumbnail_url'],
+                widget.item['legacyThumbnailUrl'],
+                widget.item['legacy_thumbnail_url'],
+              ],
+      );
 
   bool get _hasClearPreview =>
       zenoraFirstNonEmptyMediaUrl(<dynamic>[
