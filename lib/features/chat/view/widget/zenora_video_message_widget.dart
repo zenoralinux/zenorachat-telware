@@ -6,6 +6,7 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
 
 class ZenoraVideoMessageWidget extends StatefulWidget {
   final VideoContent content;
@@ -228,13 +229,21 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final width = (MediaQuery.sizeOf(context).width * .72).clamp(190.0, 320.0).toDouble();
+    final preferredWidth = (MediaQuery.sizeOf(context).width * .72)
+        .clamp(190.0, 320.0)
+        .toDouble();
     final ratio = widget.content.videoWidth != null &&
             widget.content.videoHeight != null &&
             widget.content.videoWidth! > 0 &&
             widget.content.videoHeight! > 0
         ? (widget.content.videoWidth! / widget.content.videoHeight!).clamp(.65, 1.9).toDouble()
         : 16 / 9;
+    final mediaSize = ZenoraMediaBubbleLayout.fitAspectRatio(
+      preferredWidth: preferredWidth,
+      maxWidth: 320,
+      maxHeight: 390,
+      aspectRatio: ratio,
+    );
     final local = _hasLocalFile;
     final durationText = _formatDuration(_duration);
     final sizeText = _formatSize(_size);
@@ -243,13 +252,10 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 320, maxHeight: 390),
-          child: SizedBox(
-            width: width,
-            child: AspectRatio(
-              aspectRatio: ratio,
-              child: Material(
+        SizedBox(
+          width: mediaSize.width,
+          height: mediaSize.height,
+          child: Material(
                 color: const Color(0xFF202127),
                 borderRadius: BorderRadius.circular(12),
                 clipBehavior: Clip.antiAlias,
@@ -259,11 +265,18 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
                     fit: StackFit.expand,
                     children: [
                       if (_thumbnailUrl.isNotEmpty)
-                        Image.network(
-                          _thumbnailUrl,
-                          fit: BoxFit.cover,
-                          gaplessPlayback: true,
-                          errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF24262C)),
+                        Positioned.fill(
+                          child: ZenoraMediaPreviewEffect(
+                            kind: ZenoraMediaPreviewKind.videoPoster,
+                            isBlurred: !local,
+                            child: Image.network(
+                              _thumbnailUrl,
+                              fit: BoxFit.contain,
+                              gaplessPlayback: true,
+                              errorBuilder: (_, __, ___) =>
+                                  const ColoredBox(color: Color(0xFF24262C)),
+                            ),
+                          ),
                         )
                       else
                         const ColoredBox(color: Color(0xFF24262C)),
@@ -344,8 +357,6 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
                   ),
                 ),
               ),
-            ),
-          ),
         ),
         if ((widget.content.caption ?? '').trim().isNotEmpty)
           Padding(
