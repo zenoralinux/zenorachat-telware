@@ -108,6 +108,7 @@ class ZenoraMediaProcessor {
     final source = File(filePath);
     if (!await source.exists() || await source.length() <= 0) return null;
 
+    if (!Platform.isAndroid && !Platform.isIOS) return null;
     try {
       final cacheDir = await _cacheDirectory();
       final fingerprint = await _fingerprint(source);
@@ -401,14 +402,22 @@ Future<Map<String, Object?>> _buildImageDerivatives(
     await File(uploadPath).writeAsBytes(uploadBytes, flush: true);
   }
 
-  final previewImage = _resizeImage(uploadImage, previewMaxEdge);
-  final previewExtension = previewImage.hasAlpha ? 'png' : 'jpg';
-  final previewMime = previewImage.hasAlpha ? 'image/png' : 'image/jpeg';
+  var previewImage = _resizeImage(uploadImage, previewMaxEdge);
+  var previewMime = previewImage.hasAlpha ? 'image/png' : 'image/jpeg';
+  var previewBytes = _encodeImage(previewImage, previewMime);
+  var previewEdge = math.max(previewImage.width, previewImage.height);
+  while (previewBytes.length > 1024 * 1024 && previewEdge > 180) {
+    previewEdge = math.max(180, (previewEdge * 3 / 4).round());
+    previewImage = _resizeImage(uploadImage, previewEdge);
+    previewMime = previewImage.hasAlpha ? 'image/png' : 'image/jpeg';
+    previewBytes = _encodeImage(previewImage, previewMime);
+  }
+  if (previewBytes.length > 1024 * 1024) {
+    return <String, Object?>{'ok': false};
+  }
+  final previewExtension = previewMime == 'image/png' ? 'png' : 'jpg';
   final previewPath = p.join(outputDirectory, '${stem}_preview.$previewExtension');
-  await File(previewPath).writeAsBytes(
-    _encodeImage(previewImage, previewMime),
-    flush: true,
-  );
+  await File(previewPath).writeAsBytes(previewBytes, flush: true);
 
   final side = math.min(uploadImage.width, uploadImage.height);
   final crop = img.copyCrop(
