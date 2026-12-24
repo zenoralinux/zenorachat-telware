@@ -358,6 +358,61 @@ void main() {
       expect(first!.copyWith(), first);
     });
 
+
+    test('does not use a message-sized preview as a chat-list thumbnail fallback', () {
+      final message = map({
+        'last_message_id': 61,
+        'last_message_sender_user_id': 7,
+        'last_message_media_kind': 'photo',
+        'last_message_time': '2026-12-17T10:17:00Z',
+        'last_message_preview': {
+          'kind': 'photo',
+          'preview_url': '/uploads/photo-200px.jpg',
+          'message_thumbnail_url': '/uploads/legacy-message-thumb.jpg',
+        },
+      });
+
+      expect(message, isNotNull);
+      final image = message!.content! as ImageContent;
+      expect(image.thumbnailUrl, isNull);
+      expect(image.mediaUrl, isNull);
+    });
+
+    test('album chat-list thumbnails use only dedicated 30px derivative URLs', () {
+      final message = map({
+        'last_message_id': 62,
+        'last_message_sender_user_id': 7,
+        'last_message_time': '2026-12-17T10:18:00Z',
+        'last_message_preview': {
+          'kind': 'album',
+          'attachment_count': 2,
+          'attachments': [
+            {
+              'upload_id': 101,
+              'kind': 'photo',
+              'mime': 'image/jpeg',
+              'preview_url': '/uploads/photo-preview-200px.jpg',
+            },
+            {
+              'upload_id': 102,
+              'kind': 'video',
+              'mime': 'video/mp4',
+              'chat_list_thumbnail_url': '/uploads/video-list-30px.jpg',
+              'preview_url': '/uploads/video-preview-200px.jpg',
+            },
+          ],
+        },
+      });
+
+      expect(message, isNotNull);
+      final image = message!.content! as ImageContent;
+      expect(image.mediaItems, hasLength(2));
+      expect(image.mediaItems![0]['thumbnail_url'], '');
+      expect(image.mediaItems![0]['chat_list_thumbnail_url'], '');
+      expect(image.mediaItems![1]['thumbnail_url'],
+          'https://zenora.test//uploads/video-list-30px.jpg');
+    });
+
     test('returns null for rooms without a last message', () {
       expect(map({'last_message_id': 0}), isNull);
     });
