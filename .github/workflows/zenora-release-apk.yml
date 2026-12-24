@@ -1034,8 +1034,11 @@ jobs:
           grep -Fq 'cancelPhotoMessageUpload' lib/features/chat/view_model/chatting_controller.dart
           grep -Fq 'cancelVideoMessageUpload' lib/features/chat/view_model/chatting_controller.dart
           grep -Fq 'cancelToken: cancelToken' lib/features/chat/repository/chat_remote_repository.dart
-          grep -Fq 'CircularProgressIndicator' lib/features/chat/view/widget/zenora_photo_message_widget.dart
-          grep -Fq 'CircularProgressIndicator' lib/features/chat/view/widget/zenora_video_message_widget.dart
+          # Transfer rings and cancel glyphs are rendered by the shared Telegram-style Canvas control.
+          grep -Fq 'ZenoraTelegramMediaActionIcon(' lib/features/chat/view/widget/zenora_photo_message_widget.dart
+          grep -Fq 'showProgress: _downloading' lib/features/chat/view/widget/zenora_photo_message_widget.dart
+          grep -Fq 'ZenoraTelegramMediaActionIcon(' lib/features/chat/view/widget/zenora_video_message_widget.dart
+          grep -Fq 'showProgress: widget.content.isUploading || _downloading' lib/features/chat/view/widget/zenora_video_message_widget.dart
           echo "Gallery ordering, upload progress, cancel and retry wiring verified."
 
       - name: Verify Telegram-style attachment gallery send options
