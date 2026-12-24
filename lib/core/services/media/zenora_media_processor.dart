@@ -27,9 +27,9 @@ class ZenoraMediaProcessor {
   DateTime? _lastCachePruneAt;
 
   static const int _photoMaxEdge = 2560;
-  static const int _photoPreviewMaxEdge = 960;
-  static const int _videoPosterMaxEdge = 720;
-  static const int _chatListEdge = 30;
+  static const int _photoPreviewMaxEdge = 200;
+  static const int _videoPosterMaxEdge = 200;
+  static const int _chatListEdge = 60;
 
   Future<ZenoraMediaUploadBundle?> preparePhoto(String filePath) {
     return _withProcessingPermit(() => _prepareImage(
@@ -216,7 +216,7 @@ class ZenoraMediaProcessor {
       return override;
     }
     final root = await getApplicationSupportDirectory();
-    final directory = Directory(p.join(root.path, 'zenora_media_derivatives_v1'));
+    final directory = Directory(p.join(root.path, 'zenora_media_derivatives_v2'));
     if (!await directory.exists()) {
       await directory.create(recursive: true);
     }
@@ -330,7 +330,7 @@ class ZenoraMediaProcessor {
           'chat_list': chatListFile,
         },
         manifest: <String, dynamic>{
-          'client_derivatives_version': 1,
+          'client_derivatives_version': 2,
           'media_kind': mediaKind,
           'metadata': <String, dynamic>{
             'width': _asInt(metadata['sourceWidth']),
@@ -432,7 +432,7 @@ class ZenoraMediaProcessor {
       'height': previewHeight,
     };
     final manifest = <String, dynamic>{
-      'client_derivatives_version': 1,
+      'client_derivatives_version': 2,
       'media_kind': mediaKind,
       'metadata': <String, dynamic>{
         'width': sourceWidth,
