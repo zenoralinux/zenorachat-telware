@@ -110,6 +110,7 @@ class ZenoraMediaProcessor {
           'uploadMaxEdge': _photoMaxEdge,
           'previewMaxEdge': _photoPreviewMaxEdge,
           'chatListEdge': _chatListEdge,
+          'rotationCorrection': sourceDimensions?.rotationCorrection ?? 0,
         },
         debugLabel: 'Zenora image derivatives',
       );
@@ -231,7 +232,7 @@ class ZenoraMediaProcessor {
     }
   }
 
-  Future<({int width, int height})?> _probeVideoDisplayDimensions(
+  Future<({int width, int height, int rotationCorrection})?> _probeVideoDisplayDimensions(
     File source,
   ) async {
     VideoPlayerController? controller;
@@ -250,7 +251,13 @@ class ZenoraMediaProcessor {
       )) {
         return null;
       }
-      return dimensions;
+      final rotationCorrection =
+          ((value.rotationCorrection % 360) + 360) % 360;
+      return (
+        width: dimensions.width,
+        height: dimensions.height,
+        rotationCorrection: rotationCorrection,
+      );
     } catch (error) {
       // Media3 / AVFoundation metadata is a best-effort enhancement. The
       // already-generated orientation-aware poster remains the safe fallback.
@@ -533,13 +540,24 @@ Future<Map<String, Object?>> _buildImageDerivatives(
   final uploadMaxEdge = input['uploadMaxEdge']! as int;
   final previewMaxEdge = input['previewMaxEdge']! as int;
   final chatListEdge = input['chatListEdge']! as int;
+  final rotationCorrection = input['rotationCorrection'] as int? ?? 0;
   final bytes = await File(sourcePath).readAsBytes();
   final decoded = img.decodeImage(bytes);
   if (decoded == null || decoded.width <= 0 || decoded.height <= 0) {
     return <String, Object?>{'ok': false};
   }
 
-  final oriented = img.bakeOrientation(decoded);
+  final exifOriented = img.bakeOrientation(decoded);
+  final normalizedRotation = ((rotationCorrection % 360) + 360) % 360;
+  // Android's video_thumbnail plugin extracts a raw frame and does not apply
+  // the track rotation, while video_player applies rotationCorrection during
+  // playback. Rotate the poster pixels too, so the poster ratio and the
+  // source dimensions describe the same display orientation. On iOS the
+  // plugin already applies the preferred track transform and the correction
+  // is normally zero.
+  final oriented = normalizedRotation == 0
+      ? exifOriented
+      : img.copyRotate(exifOriented, angle: normalizedRotation);
   final sourceWidth = oriented.width;
   final sourceHeight = oriented.height;
   final uploadImage = optimizeUpload
