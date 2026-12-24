@@ -2256,6 +2256,10 @@ class ZenoraApiClient {
     if (fileSize <= 0) {
       throw const ZenoraApiException('The video note file is empty.', 422);
     }
+    final derivatives =
+        await ZenoraMediaProcessor.instance.prepareVideoNote(file.path);
+    final uploadReservationBytes =
+        fileSize + (derivatives?.derivativeBytes ?? 0);
 
     final csrf = await _getSavedCsrf();
     if (csrf.isEmpty) {
@@ -2272,7 +2276,7 @@ class ZenoraApiClient {
     ).join();
     var uploadSessionCreated = false;
     await _ensureUploadRecovery();
-    await _uploadScheduler.acquire(reservedBytes: fileSize);
+    await _uploadScheduler.acquire(reservedBytes: uploadReservationBytes);
     var uploadPermitHeld = true;
 
     Options csrfFormOptions() => Options(
@@ -2383,13 +2387,15 @@ class ZenoraApiClient {
         onUploadProgress?.call(uploadedBytes, fileSize);
       }
 
+      final finishFields = <String, dynamic>{
+        'op': 'finish',
+        'token': uploadToken,
+        ...await _clientDerivativeFinishFields(derivatives),
+      };
       final finishResponse = await _retryZenoraUploadOperation(
         () => dio.post(
           'upload_chunk.php',
-          data: FormData.fromMap(<String, dynamic>{
-            'op': 'finish',
-            'token': uploadToken,
-          }),
+          data: FormData.fromMap(finishFields),
           options: csrfFormOptions(),
           cancelToken: cancelToken,
         ),
@@ -2458,7 +2464,7 @@ class ZenoraApiClient {
       }
       rethrow;
     } finally {
-      if (uploadPermitHeld) _uploadScheduler.release(reservedBytes: fileSize);
+      if (uploadPermitHeld) _uploadScheduler.release(reservedBytes: uploadReservationBytes);
     }
   }
 
