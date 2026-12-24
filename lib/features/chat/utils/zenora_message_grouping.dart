@@ -84,6 +84,7 @@ class ZenoraMessageGroupResolver {
       case MessageContentType.video:
         final content = message.content;
         if (content is VideoContent && content.isVideoNote) return false;
+        break;
       default:
         break;
     }
