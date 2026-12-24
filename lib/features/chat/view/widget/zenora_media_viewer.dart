@@ -862,3 +862,60 @@ class _DownloadControl extends StatelessWidget {
         ),
       );
 }
+
+class _ZenoraViewerPhotoPage extends StatefulWidget {
+  final String localPath;
+  final String thumbnailUrl;
+  final VoidCallback onTap;
+
+  const _ZenoraViewerPhotoPage({
+    required this.localPath,
+    required this.thumbnailUrl,
+    required this.onTap,
+  });
+
+  @override
+  State<_ZenoraViewerPhotoPage> createState() => _ZenoraViewerPhotoPageState();
+}
+
+class _ZenoraViewerPhotoPageState extends State<_ZenoraViewerPhotoPage> {
+  final TransformationController _transform = TransformationController();
+
+  @override
+  void dispose() {
+    _transform.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final localFile = widget.localPath.trim().isNotEmpty && File(widget.localPath).existsSync();
+    final image = localFile
+        ? Image.file(File(widget.localPath), fit: BoxFit.contain)
+        : widget.thumbnailUrl.trim().isNotEmpty
+            ? Image.network(
+                widget.thumbnailUrl,
+                fit: BoxFit.contain,
+                loadingBuilder: (context, child, progress) {
+                  if (progress == null) return child;
+                  return const Center(child: CircularProgressIndicator(color: Colors.white70));
+                },
+                errorBuilder: (_, __, ___) => const Center(
+                  child: Icon(Icons.broken_image_outlined, color: Colors.white38, size: 48),
+                ),
+              )
+            : const Center(child: Icon(Icons.image_outlined, color: Colors.white38, size: 48));
+
+    return GestureDetector(
+      onTap: widget.onTap,
+      child: Center(
+        child: InteractiveViewer(
+          transformationController: _transform,
+          minScale: 1,
+          maxScale: 5,
+          child: image,
+        ),
+      ),
+    );
+  }
+}

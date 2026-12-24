@@ -387,6 +387,8 @@ class _ZenoraTelegramMediaActionPainter extends CustomPainter {
       } else {
         rotationDegrees = 90;
       }
+    } else if (p >= 1 && to == ZenoraTelegramMediaActionType.pause) {
+      rotationDegrees = 90;
     }
     final pathTime = !viewerStyle &&
             from == ZenoraTelegramMediaActionType.play &&

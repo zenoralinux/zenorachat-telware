@@ -541,7 +541,6 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
                           strokeWidth: 2.8,
                           trackColor: Colors.white30,
                         ),
-                      )
                       ),
                     ),
                   ),
@@ -572,7 +571,7 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
                           strokeWidth: widget.forceSquare ? 2.4 : 2.7,
                           trackColor: Colors.white24,
                         ),
-                      )
+                      ),
                     ),
                   ),
                 ),

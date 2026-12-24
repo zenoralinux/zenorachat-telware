@@ -477,20 +477,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
                 ),
               ],
             ),
-            if (_isDownloading && !widget.isUploading) ...[
-              const SizedBox(height: 7),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(99),
-                child: LinearProgressIndicator(
-                  value: _totalBytes > 0 ? _downloadProgress : null,
-                  minHeight: 3,
-                  backgroundColor:
-                      Palette.primaryText.withOpacity(0.10),
-                  valueColor:
-                      const AlwaysStoppedAnimation<Color>(Palette.accent),
-                ),
-              ),
-            ] else if (active && duration.inMilliseconds > 0) ...[
+            if (active && duration.inMilliseconds > 0) ...[
               const SizedBox(height: 5),
               SliderTheme(
                 data: SliderTheme.of(context).copyWith(
