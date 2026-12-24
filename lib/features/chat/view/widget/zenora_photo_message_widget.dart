@@ -8,6 +8,7 @@ import 'package:telware_cross_platform/features/chat/utils/zenora_media_kind.dar
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
 
 class ZenoraPhotoMessageWidget extends StatelessWidget {
   final ImageContent content;
@@ -118,18 +119,23 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
     if (items.length <= 1) {
       final item = items.first;
       final ratio = _aspectRatio(item);
-      final width = (MediaQuery.sizeOf(context).width * .72).clamp(180.0, 310.0).toDouble();
+      final preferredWidth = (MediaQuery.sizeOf(context).width * .72)
+          .clamp(180.0, 310.0)
+          .toDouble();
+      final mediaSize = ZenoraMediaBubbleLayout.fitAspectRatio(
+        preferredWidth: preferredWidth,
+        maxWidth: 310,
+        maxHeight: 390,
+        aspectRatio: ratio,
+      );
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 310, maxHeight: 390),
-            child: SizedBox(
-              width: width,
-              child: AspectRatio(
-                aspectRatio: ratio,
-                child: _ZenoraPhotoTile(
+          SizedBox(
+            width: mediaSize.width,
+            height: mediaSize.height,
+            child: _ZenoraPhotoTile(
                   item: item,
                   messageKey: messageKey,
                   forceSquare: false,
@@ -141,8 +147,6 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
                   onCancelUpload: onCancelUpload,
                   onRetryUpload: onRetryUpload,
                 ),
-              ),
-            ),
           ),
           if ((content.caption ?? '').trim().isNotEmpty)
             Padding(
@@ -431,7 +435,15 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            _photo(),
+            ZenoraMediaPreviewEffect(
+              kind: _isVideo
+                  ? ZenoraMediaPreviewKind.videoPoster
+                  : widget.forceSquare
+                      ? ZenoraMediaPreviewKind.albumPhoto
+                      : ZenoraMediaPreviewKind.photo,
+              isBlurred: !downloaded,
+              child: _photo(),
+            ),
             if (_isVideo)
               Positioned(
                 right: 8,
