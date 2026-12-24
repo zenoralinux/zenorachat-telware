@@ -110,7 +110,6 @@ class ZenoraMediaProcessor {
           'uploadMaxEdge': _photoMaxEdge,
           'previewMaxEdge': _photoPreviewMaxEdge,
           'chatListEdge': _chatListEdge,
-          'rotationCorrection': sourceDimensions?.rotationCorrection ?? 0,
         },
         debugLabel: 'Zenora image derivatives',
       );
@@ -197,6 +196,7 @@ class ZenoraMediaProcessor {
           'uploadMaxEdge': _videoPosterMaxEdge,
           'previewMaxEdge': _videoPosterMaxEdge,
           'chatListEdge': _chatListEdge,
+          'rotationCorrection': sourceDimensions?.rotationCorrection ?? 0,
         },
         debugLabel: 'Zenora video poster derivatives',
       );
