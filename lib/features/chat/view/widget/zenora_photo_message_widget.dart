@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_local_media_variant_service.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_kind.dart';
 import 'package:telware_cross_platform/core/utils.dart';
@@ -398,20 +399,73 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
     );
   }
 
-  Widget _photo() {
-    // A downloaded video is not a still image; keep its poster in the bubble.
+  Widget _photoPlaceholder() {
+    return const ColoredBox(
+      color: Color(0xFF24262C),
+      child: Center(
+        child: Icon(Icons.image_outlined, color: Colors.white38, size: 34),
+      ),
+    );
+  }
+
+  Widget _photo(BuildContext context) {
+    // Video posters remain on their existing path; phase 2 adds local video
+    // frame extraction. Photos use only an on-device derivative once the
+    // original has already been downloaded.
     if (_isVideo) return _thumbnailFallback();
+
     final path = _localPath;
-    if (path != null && File(path).existsSync()) {
-      return Image.file(
-        File(path),
-        width: double.infinity,
-        height: double.infinity,
-        fit: widget.forceSquare ? BoxFit.cover : BoxFit.contain,
-        errorBuilder: (_, __, ___) => _thumbnailFallback(),
-      );
+    if (path == null || !File(path).existsSync()) {
+      return _photoPlaceholder();
     }
-    return _thumbnailFallback();
+
+    final displayWidth =
+        (MediaQuery.sizeOf(context).width * .72).clamp(180.0, 320.0).toDouble();
+    final pixelSide = (displayWidth * MediaQuery.devicePixelRatioOf(context))
+        .ceil()
+        .clamp(128, 960)
+        .toInt();
+    final fit = widget.forceSquare ? BoxFit.cover : BoxFit.contain;
+
+    return FutureBuilder<File?>(
+      future: ZenoraLocalMediaVariantService.instance.createVariantFromFile(
+        sourcePath: path,
+        cacheKey: _cacheKey,
+        maxWidth: pixelSide,
+        maxHeight: pixelSide,
+        fit: widget.forceSquare ? 'cover' : 'contain',
+      ),
+      builder: (context, snapshot) {
+        final variant = snapshot.data;
+        if (variant != null) {
+          return Image.file(
+            variant,
+            width: double.infinity,
+            height: double.infinity,
+            fit: fit,
+            gaplessPlayback: true,
+            errorBuilder: (_, __, ___) => _photoPlaceholder(),
+          );
+        }
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return _photoPlaceholder();
+        }
+
+        // If a format cannot be decoded by the local processor, Flutter still
+        // decodes the original at the requested display size instead of its
+        // full native dimensions.
+        return Image.file(
+          File(path),
+          width: double.infinity,
+          height: double.infinity,
+          cacheWidth: pixelSide,
+          cacheHeight: pixelSide,
+          fit: fit,
+          gaplessPlayback: true,
+          errorBuilder: (_, __, ___) => _photoPlaceholder(),
+        );
+      },
+    );
   }
 
   String _formatDuration(int seconds) {
@@ -431,7 +485,7 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            _photo(),
+            _photo(context),
             if (_isVideo)
               Positioned(
                 right: 8,
