@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_local_media_variant_service.dart';
 
 /// Profile and shared-content data access for the ZenoraChat PHP API.
 ///
@@ -132,7 +133,10 @@ class ZenoraProfileRepository {
     Uint8List? avatarBytes;
     if (avatarPath.isNotEmpty) {
       try {
-        avatarBytes = await _api.downloadAvatarBytes(avatarPath);
+        avatarBytes = await ZenoraLocalMediaVariantService.instance.loadAvatarBytes(
+          avatarPath,
+          edge: 160,
+        );
       } catch (error) {
         debugPrint('[Zenora profile] protected avatar preload skipped: $error');
       }
@@ -451,7 +455,10 @@ class ZenoraProfileRepository {
         ? avatarPath
         : _string(member['avatar_url']).trim();
     if (avatar.isEmpty) return Future<Uint8List?>.value(null);
-    return _api.downloadAvatarBytes(avatar);
+    return ZenoraLocalMediaVariantService.instance.loadAvatarBytes(
+      avatar,
+      edge: 128,
+    );
   }
 
   Future<Map<String, dynamic>> fetchContentPage({
