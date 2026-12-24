@@ -545,8 +545,8 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     // Whether the original file is cached or downloaded is irrelevant: the
     // displayed pixels are still only a preview until playback is ready.
     return ZenoraMediaPreviewEffect.motion(
-      enabled: ZenoraMediaPreviewPolicy.shouldBlur(
-        isPreview: true,
+      enabled: ZenoraMediaPreviewPolicy.shouldBlurImage(
+        previewUrl: preview,
         fullMediaVisible: false,
       ),
       child: image,
