@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -22,6 +23,8 @@ class ZenoraMediaProcessor {
   static final ZenoraMediaProcessor instance = ZenoraMediaProcessor();
 
   final Directory? _cacheDirectoryOverride;
+  Future<void> _processingTail = Future<void>.value();
+  DateTime? _lastCachePruneAt;
 
   static const int _photoMaxEdge = 2560;
   static const int _photoPreviewMaxEdge = 960;
@@ -29,29 +32,49 @@ class ZenoraMediaProcessor {
   static const int _chatListEdge = 30;
 
   Future<ZenoraMediaUploadBundle?> preparePhoto(String filePath) {
-    return _prepareImage(
-      filePath,
-      mediaKind: 'photo',
-      optimizeUpload: true,
-    );
+    return _withProcessingPermit(() => _prepareImage(
+          filePath,
+          mediaKind: 'photo',
+          optimizeUpload: true,
+        ));
   }
 
   /// GIF bytes are always preserved as an animated GIF. Only a static first
   /// frame is extracted for message and room-list preview surfaces.
   Future<ZenoraMediaUploadBundle?> prepareGif(String filePath) {
-    return _prepareImage(
-      filePath,
-      mediaKind: 'gif',
-      optimizeUpload: false,
-    );
+    return _withProcessingPermit(() => _prepareImage(
+          filePath,
+          mediaKind: 'gif',
+          optimizeUpload: false,
+        ));
   }
 
   Future<ZenoraMediaUploadBundle?> prepareVideo(String filePath) {
-    return _prepareVideo(filePath, mediaKind: 'video');
+    return _withProcessingPermit(
+      () => _prepareVideo(filePath, mediaKind: 'video'),
+    );
   }
 
   Future<ZenoraMediaUploadBundle?> prepareVideoNote(String filePath) {
-    return _prepareVideo(filePath, mediaKind: 'video_note');
+    return _withProcessingPermit(
+      () => _prepareVideo(filePath, mediaKind: 'video_note'),
+    );
+  }
+
+  /// Bound CPU and peak decode memory to one media item per Telware process.
+  /// Upload scheduling still runs independently after derivatives are ready.
+  Future<T> _withProcessingPermit<T>(Future<T> Function() task) {
+    final previous = _processingTail;
+    final release = Completer<void>();
+    _processingTail = release.future;
+    return () async {
+      try {
+        await previous;
+        return await task();
+      } finally {
+        if (!release.isCompleted) release.complete();
+      }
+    }();
   }
 
   Future<ZenoraMediaUploadBundle?> _prepareImage(
@@ -64,6 +87,7 @@ class ZenoraMediaProcessor {
 
     try {
       final cacheDir = await _cacheDirectory();
+      await _pruneCacheIfDue(cacheDir);
       final fingerprint = await _fingerprint(source);
       final stem = '${mediaKind}_${fingerprint}';
       final cached = await _readCachedBundle(
@@ -114,6 +138,7 @@ class ZenoraMediaProcessor {
     if (!Platform.isAndroid && !Platform.isIOS) return null;
     try {
       final cacheDir = await _cacheDirectory();
+      await _pruneCacheIfDue(cacheDir);
       final fingerprint = await _fingerprint(source);
       final stem = '${mediaKind}_${fingerprint}';
       final cached = await _readCachedBundle(
@@ -179,6 +204,55 @@ class ZenoraMediaProcessor {
       await directory.create(recursive: true);
     }
     return directory;
+  }
+
+  Future<void> _pruneCacheIfDue(Directory directory) async {
+    final now = DateTime.now();
+    final last = _lastCachePruneAt;
+    if (last != null && now.difference(last) < const Duration(hours: 6)) {
+      return;
+    }
+    _lastCachePruneAt = now;
+    try {
+      final entries = <({File file, int size, DateTime modified})>[];
+      var totalBytes = 0;
+      await for (final entity in directory.list(followLinks: false)) {
+        if (entity is! File) continue;
+        final stat = await entity.stat();
+        if (stat.type != FileSystemEntityType.file) continue;
+        final size = stat.size;
+        totalBytes += size;
+        entries.add((file: entity, size: size, modified: stat.modified));
+      }
+      final expiry = now.subtract(const Duration(days: 30));
+      for (final entry in entries.where((item) => item.modified.isBefore(expiry))) {
+        try {
+          if (await entry.file.exists()) {
+            await entry.file.delete();
+            totalBytes -= entry.size;
+          }
+        } catch (_) {}
+      }
+      // A 240 MiB working cap prevents long-term cache growth. Remove oldest
+      // derivatives first; a broken sidecar is detected and rebuilt on demand.
+      if (totalBytes > 240 * 1024 * 1024) {
+        final remaining = entries
+            .where((item) => item.modified.isAfter(expiry))
+            .toList()
+          ..sort((a, b) => a.modified.compareTo(b.modified));
+        for (final entry in remaining) {
+          if (totalBytes <= 200 * 1024 * 1024) break;
+          try {
+            if (await entry.file.exists()) {
+              await entry.file.delete();
+              totalBytes -= entry.size;
+            }
+          } catch (_) {}
+        }
+      }
+    } catch (error) {
+      debugPrint('Zenora media derivative cache cleanup skipped: $error');
+    }
   }
 
   Future<String> _fingerprint(File source) async {
