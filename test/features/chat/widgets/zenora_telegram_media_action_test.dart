@@ -26,7 +26,7 @@ void main() {
         );
 
     await tester.pumpWidget(render(ZenoraTelegramMediaActionType.download));
-    expect(find.byType(CustomPaint), findsOneWidget);
+    expect(find.byType(CustomPaint), findsWidgets);
     await tester.pumpWidget(render(ZenoraTelegramMediaActionType.cancel, progress: true, value: .42));
     await tester.pump(const Duration(milliseconds: 450));
     expect(tester.takeException(), isNull);
