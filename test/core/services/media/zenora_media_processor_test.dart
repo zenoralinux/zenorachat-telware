@@ -43,7 +43,7 @@ void main() {
 
     final preview = derivatives['preview'] as Map;
     expect((preview['width'] as int), lessThanOrEqualTo(200));
-    expect((preview['height'] as int), lessThanOrEqualTo(960));
+    expect((preview['height'] as int), lessThanOrEqualTo(200));
 
     final uploadedImage = img.decodeImage(await bundle.uploadFile.readAsBytes());
     final chatImage = img.decodeImage(
