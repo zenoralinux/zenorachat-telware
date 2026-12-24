@@ -74,7 +74,7 @@ class GifMessageWidget extends StatelessWidget {
                 downloadUrl: downloadUrl,
                 previewUrl: thumbnailUrl,
                 uploadId: uploadId,
-                fit: BoxFit.cover,
+                fit: BoxFit.contain,
                 enableTapToPause: false,
                 autoDownload: autoDownload,
                 manualDownload: !autoDownload,
