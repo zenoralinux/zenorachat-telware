@@ -336,12 +336,6 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
               ],
       );
 
-  bool get _hasClearPreview =>
-      zenoraFirstNonEmptyMediaUrl(<dynamic>[
-        widget.item['previewUrl'],
-        widget.item['preview_url'],
-      ]).isNotEmpty;
-
   String get _downloadUrl => (
         widget.item['downloadUrl'] ??
         widget.item['download_url'] ??
@@ -441,27 +435,27 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
         child: Center(child: Icon(Icons.broken_image_outlined, color: Colors.white38, size: 34)),
       ),
     );
-    // The Web photo class uses blur(14px) scale(1.08). Legacy server
-    // thumbnails are already blurred, so only an explicit preview derivative
-    // receives the client-side effect.
+    // Every URL selected by _thumbnailUrl is a static derivative/poster.
+    // Do not infer that it is already blurred from its legacy field name:
+    // server-side preview generation resizes media but does not blur pixels.
+    // A downloaded video still renders this poster in its bubble, so it stays
+    // a preview until the user opens the full-media viewer.
+    final shouldBlur = ZenoraMediaPreviewPolicy.shouldBlurImage(
+      previewUrl: _thumbnailUrl,
+      fullMediaVisible: false,
+    );
+    if (!shouldBlur) return image;
+
     if (_isVideo) {
-      // Album video bubbles keep rendering a static poster even when the
-      // source video is already downloaded; download state is not playback.
       return ZenoraMediaPreviewEffect.motion(
-        enabled: ZenoraMediaPreviewPolicy.shouldBlur(
-          isPreview: true,
-          fullMediaVisible: false,
-        ),
+        enabled: shouldBlur,
         child: image,
       );
     }
-    if (ZenoraMediaPreviewPolicy.shouldBlur(
-      isPreview: _hasClearPreview,
-      fullMediaVisible: _hasLocalFile,
-    )) {
-      return ZenoraMediaPreviewEffect.photo(child: image);
-    }
-    return image;
+
+    return widget.forceSquare
+        ? ZenoraMediaPreviewEffect.albumPhoto(child: image, enabled: shouldBlur)
+        : ZenoraMediaPreviewEffect.photo(child: image, enabled: shouldBlur);
   }
 
   Widget _photo() {
