@@ -163,13 +163,23 @@ class ZenoraLocalMediaVariantService {
 
     final pending = () async {
       try {
+        final variantKey = _stableHashText(
+          'avatar:' + storedName + '|' + size.toString() + '|' +
+              _cacheVersion.toString(),
+        );
+        final cachedFile = await _existingVariantFile(variantKey);
+        if (cachedFile != null) {
+          final cachedBytes = await cachedFile.readAsBytes();
+          if (cachedBytes.isNotEmpty) return cachedBytes;
+        }
+
         final url = _api.mediaDownloadUrl(storedName);
         final bytes = await _api.downloadProtectedBytes(url);
         if (bytes == null || bytes.isEmpty) return null;
 
-        final file = await createVariantFromBytes(
+        final file = await _writeVariant(
+          key: variantKey,
           bytes: bytes,
-          cacheKey: 'avatar:' + storedName,
           maxWidth: size,
           maxHeight: size,
           fit: 'cover',
@@ -187,7 +197,10 @@ class ZenoraLocalMediaVariantService {
 
     _avatarRequests[requestKey] = pending;
     _trimInFlightMaps();
-    return pending;
+    return pending.then((bytes) {
+      if (bytes == null) _avatarRequests.remove(requestKey);
+      return bytes;
+    });
   }
 
   /// Clears locally generated derivatives. Source media and chat downloads are
@@ -259,6 +272,21 @@ class ZenoraLocalMediaVariantService {
     };
     if (extension.isNotEmpty && !allowed.contains(extension)) return '';
     return candidate;
+  }
+
+  Future<File?> _existingVariantFile(String key) async {
+    final directory = await _cacheDirectory();
+    final candidates = <File>[
+      File(directory.path + '/' + key + '.jpg'),
+      File(directory.path + '/' + key + '.png'),
+    ];
+    for (final file in candidates) {
+      if (await file.exists() && await file.length() > 0) {
+        await _touch(file);
+        return file;
+      }
+    }
+    return null;
   }
 
   Future<File?> _writeVariant({
