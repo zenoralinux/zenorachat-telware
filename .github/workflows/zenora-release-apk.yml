@@ -607,8 +607,17 @@ jobs:
             lib/core/services/media/zenora_media_upload_bundle.dart \
             lib/core/services/media/zenora_media_processor.dart \
             lib/core/services/zenora_api_client.dart \
-            test/core/services/media/zenora_media_processor_test.dart
+            lib/features/chat/utils/zenora_media_bubble_layout.dart \
+            lib/features/chat/view/widget/zenora_media_preview_effect.dart \
+            lib/features/chat/view/widget/zenora_photo_message_widget.dart \
+            lib/features/chat/view/widget/zenora_video_message_widget.dart \
+            lib/features/chat/view/widget/gif_message_widget.dart \
+            lib/features/chat/view/widget/gif_media_preview.dart \
+            lib/features/chat/repository/chat_remote_repository.dart \
+            test/core/services/media/zenora_media_processor_test.dart \
+            test/features/chat/utils/zenora_media_bubble_layout_test.dart
           flutter test test/core/services/media/zenora_media_processor_test.dart
+          flutter test test/features/chat/utils/zenora_media_bubble_layout_test.dart
 
       - name: Cache Android Gradle downloads and dependencies
         uses: actions/cache@v4
