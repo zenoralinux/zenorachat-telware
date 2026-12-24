@@ -111,12 +111,29 @@ class ZenoraMediaProcessor {
         },
         debugLabel: 'Zenora image derivatives',
       );
-      final bundle = _bundleFromWorker(
+      var bundle = _bundleFromWorker(
         result,
         source: source,
         mediaKind: mediaKind,
         optimizeUpload: optimizeUpload,
       );
+      if (bundle != null && optimizeUpload) {
+        final originalBytes = await source.length();
+        final optimizedBytes = await bundle.uploadFile.length();
+        // Re-encoding very small/already-compressed photos can make them
+        // larger. Never increase upload size just to change the encoding.
+        if (optimizedBytes >= originalBytes) {
+          bundle = ZenoraMediaUploadBundle(
+            uploadFile: source,
+            originalFileName: bundle.originalFileName,
+            mediaKind: bundle.mediaKind,
+            sourceWidth: bundle.sourceWidth,
+            sourceHeight: bundle.sourceHeight,
+            derivativeFiles: bundle.derivativeFiles,
+            manifest: bundle.manifest,
+          );
+        }
+      }
       if (bundle != null) {
         await _writeCachedBundle(cacheDir, stem, bundle);
       }
