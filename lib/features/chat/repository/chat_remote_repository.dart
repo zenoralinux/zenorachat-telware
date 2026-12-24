@@ -607,6 +607,16 @@ class ChatRemoteRepository {
     return int.tryParse((value ?? '').toString()) ?? 0;
   }
 
+  /// Picks the first usable dimension from versioned API aliases.
+  /// Zero is treated as missing so an older key cannot mask a valid fallback.
+  static int _firstPositiveInt(List<dynamic> values) {
+    for (final value in values) {
+      final number = _asInt(value);
+      if (number > 0) return number;
+    }
+    return 0;
+  }
+
   // MySQL DECIMAL media durations are often serialized as strings (e.g. "12.50").
   static int _asDurationSeconds(dynamic value) {
     if (value is num) return value.floor();
@@ -943,11 +953,16 @@ class ChatRemoteRepository {
               final preview = client.resolvePublicUrl(item['preview_url']);
               final legacyThumbnail =
                   client.resolvePublicUrl(item['legacy_thumbnail_url']);
+              // Preserve the long-standing message-thumbnail contract. The
+              // explicit preview remains separate and can be used when the
+              // message thumbnail is absent, but an empty preview must never
+              // shadow a populated legacy thumbnail.
               final thumbnail = _firstNonEmpty(<dynamic>[
-                preview,
-                item['message_thumbnail_url'],
                 item['thumbnail_url'],
+                item['message_thumbnail_url'],
                 item['chat_thumbnail_url'],
+                preview,
+                legacyThumbnail,
               ]);
               final itemMime = (item['mime'] ?? 'application/octet-stream').toString();
               return <String, dynamic>{
@@ -957,8 +972,18 @@ class ChatRemoteRepository {
                 'mediaKind': normalizeZenoraMediaItemKind(item),
                 'duration': _asDurationSeconds(item['media_duration']),
                 'sizeBytes': _asInt(item['size_bytes']),
-                'width': _asInt(item['width'] ?? item['image_width'] ?? item['media_width']),
-                'height': _asInt(item['height'] ?? item['image_height'] ?? item['media_height']),
+                'width': _firstPositiveInt(<dynamic>[
+                  item['width'],
+                  item['image_width'],
+                  item['media_width'],
+                  item['video_width'],
+                ]),
+                'height': _firstPositiveInt(<dynamic>[
+                  item['height'],
+                  item['image_height'],
+                  item['media_height'],
+                  item['video_height'],
+                ]),
                 'storedName': (item['stored_name'] ?? '').toString(),
                 'fileUrl': client.resolvePublicUrl(item['file_url']),
                 'previewUrl': preview,
@@ -1007,8 +1032,18 @@ class ChatRemoteRepository {
               uploadId: _asInt(row['upload_id']),
               mime: (row['mime'] ?? 'video/mp4').toString(),
               sizeBytes: _asInt(row['size_bytes']),
-              videoWidth: _asInt(row['media_width']),
-              videoHeight: _asInt(row['media_height']),
+              videoWidth: _firstPositiveInt(<dynamic>[
+                row['media_width'],
+                row['video_width'],
+                row['width'],
+                row['image_width'],
+              ]),
+              videoHeight: _firstPositiveInt(<dynamic>[
+                row['media_height'],
+                row['video_height'],
+                row['height'],
+                row['image_height'],
+              ]),
               storedName: (row['stored_name'] ?? '').toString(),
             );
             break;
@@ -1029,8 +1064,18 @@ class ChatRemoteRepository {
               uploadId: _asInt(row['upload_id']),
               mime: (row['mime'] ?? 'video/mp4').toString(),
               sizeBytes: _asInt(row['size_bytes']),
-              videoWidth: _asInt(row['media_width']),
-              videoHeight: _asInt(row['media_height']),
+              videoWidth: _firstPositiveInt(<dynamic>[
+                row['media_width'],
+                row['video_width'],
+                row['width'],
+                row['image_width'],
+              ]),
+              videoHeight: _firstPositiveInt(<dynamic>[
+                row['media_height'],
+                row['video_height'],
+                row['height'],
+                row['image_height'],
+              ]),
               storedName: (row['stored_name'] ?? '').toString(),
             );
             break;
@@ -1353,10 +1398,13 @@ class ChatRemoteRepository {
     final body = (row['body'] ?? '').toString();
     final rawName = (row['original_name'] ?? '').toString();
     final fileUrl = client.resolvePublicUrl(row['file_url']);
+    // A pin's chat-list thumbnail is only 30x30. Prefer the larger message
+    // preview, and use the chat-list asset only as the final fallback.
     final thumbnailUrl = client.resolvePublicUrl(_firstNonEmpty(<dynamic>[
-      row['chat_list_thumbnail_url'],
       row['thumbnail_url'],
       row['message_thumbnail_url'],
+      row['preview_url'],
+      row['chat_list_thumbnail_url'],
     ]));
     final downloadUrl = client.mediaDownloadUrl(row['stored_name']);
     final kind = normalizeZenoraMediaKind(row);
@@ -1377,6 +1425,16 @@ class ChatRemoteRepository {
           caption: body,
           mime: (row['mime'] ?? 'image/jpeg').toString(),
           sizeBytes: _asInt(row['size_bytes']),
+          imageWidth: _firstPositiveInt(<dynamic>[
+            row['media_width'],
+            row['image_width'],
+            row['width'],
+          ]),
+          imageHeight: _firstPositiveInt(<dynamic>[
+            row['media_height'],
+            row['image_height'],
+            row['height'],
+          ]),
           uploadId: _asInt(row['upload_id']),
         );
         break;
@@ -1393,6 +1451,18 @@ class ChatRemoteRepository {
           caption: body,
           mime: (row['mime'] ?? 'video/mp4').toString(),
           sizeBytes: _asInt(row['size_bytes']),
+          videoWidth: _firstPositiveInt(<dynamic>[
+            row['media_width'],
+            row['video_width'],
+            row['width'],
+            row['image_width'],
+          ]),
+          videoHeight: _firstPositiveInt(<dynamic>[
+            row['media_height'],
+            row['video_height'],
+            row['height'],
+            row['image_height'],
+          ]),
           uploadId: _asInt(row['upload_id']),
           storedName: (row['stored_name'] ?? '').toString(),
         );

@@ -10,6 +10,7 @@ import 'package:telware_cross_platform/features/chat/classes/message_content.dar
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_bubble_layout.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_media_thumbnail_url.dart';
 
 class ZenoraPhotoMessageWidget extends StatelessWidget {
   final ImageContent content;
@@ -303,21 +304,26 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
     return path.isNotEmpty && File(path).existsSync();
   }
 
-  String get _thumbnailUrl => (
-        widget.item['previewUrl'] ??
-        widget.item['preview_url'] ??
-        widget.item['thumbnailUrl'] ??
-        widget.item['thumbnail_url'] ??
-        widget.item['message_thumbnail_url'] ??
-        widget.item['chat_thumbnail_url'] ??
-        ''
-      ).toString().trim();
+  // A blank previewUrl is common for legacy uploads. Null-coalescing alone
+  // would stop at that empty string and hide a perfectly valid thumbnail.
+  // Keep the new preview first, then fall back through the established API
+  // thumbnail fields and the legacy derivative.
+  String get _thumbnailUrl => zenoraFirstNonEmptyMediaUrl(<dynamic>[
+        widget.item['previewUrl'],
+        widget.item['preview_url'],
+        widget.item['thumbnailUrl'],
+        widget.item['thumbnail_url'],
+        widget.item['message_thumbnail_url'],
+        widget.item['chat_thumbnail_url'],
+        widget.item['legacyThumbnailUrl'],
+        widget.item['legacy_thumbnail_url'],
+      ]);
 
   bool get _hasClearPreview =>
-      (widget.item['previewUrl'] ?? widget.item['preview_url'] ?? '')
-          .toString()
-          .trim()
-          .isNotEmpty;
+      zenoraFirstNonEmptyMediaUrl(<dynamic>[
+        widget.item['previewUrl'],
+        widget.item['preview_url'],
+      ]).isNotEmpty;
 
   String get _downloadUrl => (
         widget.item['downloadUrl'] ??
