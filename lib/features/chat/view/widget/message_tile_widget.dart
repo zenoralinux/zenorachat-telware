@@ -985,27 +985,26 @@ class MessageTileWidget extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: (isForwarded || isTextMessage)
                     ? CrossAxisAlignment.stretch
-                    : CrossAxisAlignment.end,
+                    : showInfo && !isSentByMe
+                        ? CrossAxisAlignment.start
+                        : CrossAxisAlignment.end,
                 children: [
                   if (!isTextMessage)
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: IntrinsicWidth(
-                        child: SenderNameWidget(
-                          keyValue,
-                          nameColor,
-                          showInfo: showInfo,
-                          isSentByMe: isSentByMe,
-                          userId: messageModel.senderId,
-                          senderDisplayName:
-                              messageModel.searchSenderDisplayName,
-                          physicalLeftAlignment: true,
-                          isGroup: chat?.type == ChatType.group &&
-                              !messageModel.isChannelGroupMirror,
-                          isChannelGroupMirror:
-                              messageModel.isChannelGroupMirror,
-                          roomId: int.tryParse(chatId) ?? 0,
-                        ),
+                    IntrinsicWidth(
+                      child: SenderNameWidget(
+                        keyValue,
+                        nameColor,
+                        showInfo: showInfo,
+                        isSentByMe: isSentByMe,
+                        userId: messageModel.senderId,
+                        senderDisplayName:
+                            messageModel.searchSenderDisplayName,
+                        physicalLeftAlignment: true,
+                        isGroup: chat?.type == ChatType.group &&
+                            !messageModel.isChannelGroupMirror,
+                        isChannelGroupMirror:
+                            messageModel.isChannelGroupMirror,
+                        roomId: int.tryParse(chatId) ?? 0,
                       ),
                     ),
                   if (isForwarded)
