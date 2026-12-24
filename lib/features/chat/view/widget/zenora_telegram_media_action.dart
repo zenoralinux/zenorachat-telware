@@ -406,7 +406,7 @@ class _ZenoraTelegramMediaActionPainter extends CustomPainter {
         drawCancel(
           extent: cancelProgress,
           alpha: cancelProgress,
-          rotationDegrees: -45 * (1 - cancelProgress),
+          rotationDegrees: -45.0 * (1.0 - cancelProgress),
         );
       }
       return;
