@@ -1748,6 +1748,9 @@ class ZenoraApiClient {
       throw const ZenoraApiException('Only still photos can use the photo message route.', 422);
     }
 
+    final derivatives =
+        await ZenoraMediaProcessor.instance.preparePhoto(file.path);
+    final uploadFile = derivatives?.uploadFile ?? file;
     final csrf = await _getSavedCsrf();
     if (csrf.isEmpty) {
       throw const ZenoraApiException('Your ZenoraChat session needs to be refreshed. Please sign in again.', 401);
@@ -1756,12 +1759,14 @@ class ZenoraApiClient {
     final token = _newZenoraUploadToken();
     final uploaded = await _uploadZenoraChunkedMedia(
       roomId: roomId,
-      file: file,
+      file: uploadFile,
       token: token,
       csrf: csrf,
       cancelToken: cancelToken,
       onProgress: onUploadProgress,
       mediaKind: 'photo',
+      originalFileName: derivatives?.originalFileName,
+      derivatives: derivatives,
     );
 
     try {
@@ -1838,6 +1843,8 @@ class ZenoraApiClient {
     if (!mime.startsWith('video/')) {
       throw const ZenoraApiException('Only video files can use the video message route.', 422);
     }
+    final derivatives =
+        await ZenoraMediaProcessor.instance.prepareVideo(file.path);
     final csrf = await _getSavedCsrf();
     if (csrf.isEmpty) {
       throw const ZenoraApiException('Your ZenoraChat session needs to be refreshed. Please sign in again.', 401);
@@ -1851,6 +1858,7 @@ class ZenoraApiClient {
       cancelToken: cancelToken,
       onProgress: onUploadProgress,
       mediaKind: 'video',
+      derivatives: derivatives,
     );
     try {
       final response = await dio.post(
@@ -1908,6 +1916,8 @@ class ZenoraApiClient {
     if (mime != 'image/gif') {
       throw const ZenoraApiException('Only animated GIF files can use the GIF message route.', 422);
     }
+    final derivatives =
+        await ZenoraMediaProcessor.instance.prepareGif(file.path);
     final csrf = await _getSavedCsrf();
     if (csrf.isEmpty) {
       throw const ZenoraApiException('Your ZenoraChat session needs to be refreshed. Please sign in again.', 401);
@@ -1921,6 +1931,7 @@ class ZenoraApiClient {
       cancelToken: cancelToken,
       onProgress: onUploadProgress,
       mediaKind: 'gif',
+      derivatives: derivatives,
     );
     try {
       final response = await dio.post(
