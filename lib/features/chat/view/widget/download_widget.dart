@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/mock/constants_mock.dart';
 import 'package:telware_cross_platform/core/utils.dart';
-import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 
 class DownloadWidget extends StatefulWidget {
   final void Function(String?) onTap;
@@ -12,6 +12,7 @@ class DownloadWidget extends StatefulWidget {
   final Color? color;
   final Future<String?> Function(String?, String?)? downloadOverride;
   final Future<String?> Function(String?, String?, void Function(int, int)? onProgress)? downloadWithProgress;
+  final VoidCallback? onCancel;
 
   const DownloadWidget({
     super.key,
@@ -21,6 +22,7 @@ class DownloadWidget extends StatefulWidget {
     this.fileName,
     this.downloadOverride,
     this.downloadWithProgress,
+    this.onCancel,
   });
 
   @override
@@ -36,7 +38,10 @@ class DownloadWidgetState extends State<DownloadWidget> {
   }
 
   Future<void> _handelTap() async {
-    if (_isDownloading) return;
+    if (_isDownloading) {
+      widget.onCancel?.call();
+      return;
+    }
     if (widget.url == null || widget.url!.trim().isEmpty) {
       debugPrint('URL is null');
       showToastMessage('Media not found');
@@ -95,23 +100,19 @@ class DownloadWidgetState extends State<DownloadWidget> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(50.0),
             child: _isDownloading
-                ? SizedBox(
-                    width: 28,
-                    height: 28,
-                    child: CircularProgressIndicator(
-                      value: _downloadProgress,
-                      strokeWidth: 3,
-                      backgroundColor: Colors.white24,
-                      valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
-                    ),
-                  )
-                : LottieViewer(
-                    path: 'assets/json/download.json',
-                    width: 50,
-                    height: 50,
-                    onTap: _handelTap,
-                    isLooping: true,
-                  ),
+              ? ZenoraTelegramMediaActionIcon(
+                  icon: widget.onCancel == null ? ZenoraTelegramMediaActionType.none : ZenoraTelegramMediaActionType.cancel,
+                  size: 50,
+                  glyphSize: 25,
+                  showProgress: true,
+                  progress: _downloadProgress,
+                  trackColor: Colors.white24,
+                )
+              : const ZenoraTelegramMediaActionIcon(
+                  icon: ZenoraTelegramMediaActionType.download,
+                  size: 50,
+                  glyphSize: 27,
+                ),
           ),
         ),
       ),

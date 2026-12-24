@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:video_player/video_player.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import 'package:telware_cross_platform/core/routes/zenora_route_observer.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_video_note_playback_service.dart';
@@ -704,15 +705,7 @@ class VideoNotePlaybackCoordinator {
 }
 
 class _CenterActionIcon extends StatelessWidget {
-  const _CenterActionIcon({
-    required this.icon,
-    this.showDownloadProgress = false,
-    this.progress = 0,
-    this.indeterminate = false,
-    this.showBusyIndicator = false,
-    this.onTap,
-  });
-
+  const _CenterActionIcon({required this.icon, this.showDownloadProgress = false, this.progress = 0, this.indeterminate = false, this.showBusyIndicator = false, this.onTap});
   final IconData icon;
   final bool showDownloadProgress;
   final double progress;
@@ -720,61 +713,43 @@ class _CenterActionIcon extends StatelessWidget {
   final bool showBusyIndicator;
   final VoidCallback? onTap;
 
+  ZenoraTelegramMediaActionType get _actionType {
+    if (icon == Icons.close_rounded) return ZenoraTelegramMediaActionType.cancel;
+    if (icon == Icons.refresh_rounded) return ZenoraTelegramMediaActionType.retry;
+    if (icon == Icons.pause_rounded) return ZenoraTelegramMediaActionType.pause;
+    if (icon == Icons.play_arrow_rounded) return ZenoraTelegramMediaActionType.play;
+    if (icon == Icons.download_rounded || icon == Icons.arrow_downward_rounded) return ZenoraTelegramMediaActionType.download;
+    return ZenoraTelegramMediaActionType.play;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final button = SizedBox(
-      width: 56,
-      height: 56,
-      child: IconButton(
-        key: const ValueKey<String>('video-note-center-action'),
-        onPressed: onTap,
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints.tightFor(width: 56, height: 56),
-        iconSize: 31,
-        style: IconButton.styleFrom(
-          backgroundColor: Colors.black.withOpacity(0.48),
-          foregroundColor: Colors.white,
-          side: const BorderSide(color: Colors.white54, width: 1),
-          shape: const CircleBorder(),
-        ),
-        icon: showBusyIndicator
-            ? const SizedBox(
-                width: 25,
-                height: 25,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  color: Colors.white,
-                ),
-              )
-            : Icon(icon, size: 31, color: Colors.white),
-      ),
-    );
-
-    if (!showDownloadProgress) {
-      return Center(child: button);
-    }
-
-    // One shared center and one fixed 64px box keep the download ring aligned
-    // around the exact same 56px action button in determinate and busy states.
+    final controlSize = showDownloadProgress ? 64.0 : 56.0;
     return Center(
       child: SizedBox(
-        width: 64,
-        height: 64,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            SizedBox(
-              width: 64,
-              height: 64,
-              child: CircularProgressIndicator(
-                value: indeterminate ? null : progress,
-                strokeWidth: 3.2,
-                color: Colors.white,
-                backgroundColor: Colors.white24,
-              ),
+        width: controlSize,
+        height: controlSize,
+        child: Material(
+          color: Colors.black.withOpacity(0.48),
+          shape: const CircleBorder(side: BorderSide(color: Colors.white54, width: 1)),
+          child: InkWell(
+            key: const ValueKey<String>('video-note-center-action'),
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: Center(
+              child: showBusyIndicator
+                  ? const SizedBox(width: 25, height: 25, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                  : ZenoraTelegramMediaActionIcon(
+                      icon: _actionType,
+                      size: controlSize,
+                      glyphSize: 31,
+                      showProgress: showDownloadProgress,
+                      progress: indeterminate ? null : progress,
+                      strokeWidth: 3.2,
+                      trackColor: Colors.white24,
+                    ),
             ),
-            button,
-          ],
+          ),
         ),
       ),
     );

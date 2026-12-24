@@ -9,6 +9,7 @@ import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_bubble_layout.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_thumbnail_url.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_preview_policy.dart';
@@ -500,7 +501,7 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
                   decoration: BoxDecoration(color: Color(0xB8000000), shape: BoxShape.circle),
                   child: Padding(
                     padding: EdgeInsets.all(5),
-                    child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 19),
+                    child: ZenoraTelegramMediaActionIcon(icon: ZenoraTelegramMediaActionType.play, size: 19, glyphSize: 19),
                   ),
                 ),
               ),
@@ -531,24 +532,16 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
                         shape: BoxShape.circle,
                       ),
                       child: Center(
-                        child: widget.isUploading
-                            ? Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  SizedBox(
-                                    width: 31,
-                                    height: 31,
-                                    child: CircularProgressIndicator(
-                                      value: widget.uploadProgress,
-                                      strokeWidth: 2.8,
-                                      color: Colors.white,
-                                      backgroundColor: Colors.white30,
-                                    ),
-                                  ),
-                                  const Icon(Icons.close_rounded, color: Colors.white, size: 18),
-                                ],
-                              )
-                            : const Icon(Icons.refresh_rounded, color: Colors.white, size: 27),
+                        child: ZenoraTelegramMediaActionIcon(
+                          icon: widget.isUploading ? ZenoraTelegramMediaActionType.cancel : ZenoraTelegramMediaActionType.retry,
+                          size: widget.forceSquare ? 48 : 56,
+                          glyphSize: widget.forceSquare ? 20 : 23,
+                          showProgress: widget.isUploading,
+                          progress: widget.isUploading && widget.uploadProgress > 0 ? widget.uploadProgress : null,
+                          strokeWidth: 2.8,
+                          trackColor: Colors.white30,
+                        ),
+                      )
                       ),
                     ),
                   ),
@@ -570,23 +563,16 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
                         border: Border.all(color: Colors.white24, width: 1),
                       ),
                       child: Center(
-                        child: _downloading
-                            ? SizedBox(
-                                width: 27,
-                                height: 27,
-                                child: CircularProgressIndicator(
-                                  value: _progress,
-                                  strokeWidth: 2.4,
-                                  color: Colors.white,
-                                  backgroundColor: Colors.white24,
-                                ),
-                              )
-                            : Icon(
-                                _failed ? Icons.refresh : Icons.download_rounded,
-                                color: Colors.white,
-                                size: widget.forceSquare ? 23 : 27,
-                              ),
-                      ),
+                        child: ZenoraTelegramMediaActionIcon(
+                          icon: _downloading ? ZenoraTelegramMediaActionType.cancel : _failed ? ZenoraTelegramMediaActionType.retry : ZenoraTelegramMediaActionType.download,
+                          size: widget.forceSquare ? 46 : 58,
+                          glyphSize: widget.forceSquare ? 23 : 27,
+                          showProgress: _downloading,
+                          progress: _progress,
+                          strokeWidth: widget.forceSquare ? 2.4 : 2.7,
+                          trackColor: Colors.white24,
+                        ),
+                      )
                     ),
                   ),
                 ),

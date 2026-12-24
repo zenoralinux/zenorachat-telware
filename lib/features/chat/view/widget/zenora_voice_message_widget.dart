@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_waveform_service.dart';
 
@@ -417,15 +418,16 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
         ? Duration(milliseconds: remainingMilliseconds)
         : totalDuration;
 
-    final IconData icon = widget.isUploading || _isDownloading
-        ? Icons.close_rounded
-        : widget.uploadFailed || (_errorMessage != null && !hasLocalFile)
-            ? Icons.refresh_rounded
-            : _isPlaying
-                ? Icons.pause_rounded
-                : hasLocalFile
-                    ? Icons.play_arrow_rounded
-                    : Icons.arrow_downward_rounded;
+    final ZenoraTelegramMediaActionType actionIcon =
+        widget.isUploading || _isDownloading
+            ? ZenoraTelegramMediaActionType.cancel
+            : widget.uploadFailed || (_errorMessage != null && !hasLocalFile)
+                ? ZenoraTelegramMediaActionType.retry
+                : _isPlaying
+                    ? ZenoraTelegramMediaActionType.pause
+                    : hasLocalFile
+                        ? ZenoraTelegramMediaActionType.play
+                        : ZenoraTelegramMediaActionType.download;
 
     return ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 210, maxWidth: 286),
@@ -448,52 +450,35 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    if (isTransferring)
-                      SizedBox(
-                        width: 55,
-                        height: 55,
-                        child: CircularProgressIndicator(
-                          value: (widget.isUploading && transferProgress <= 0) ||
-                                  (_isDownloading && _totalBytes <= 0)
-                              ? null
-                              : transferProgress,
-                          strokeWidth: 2.2,
-                          backgroundColor: Colors.white.withOpacity(.20),
-                          valueColor: const AlwaysStoppedAnimation<Color>(
-                            Colors.white,
-                          ),
-                        ),
-                      ),
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 150),
                       width: 51,
                       height: 51,
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: isBuffering
-                            ? const SizedBox(
-                                width: 19,
-                                height: 19,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor:
-                                      AlwaysStoppedAnimation<Color>(
-                                    Palette.secondary,
-                                  ),
-                                ),
-                              )
-                            : Icon(
-                                icon,
-                                size: widget.isUploading || _isDownloading
-                                    ? 22
-                                    : 27,
-                                color: Palette.secondary,
-                              ),
-                      ),
+                      decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
                     ),
+                    if (isBuffering)
+                      const SizedBox(
+                        width: 19,
+                        height: 19,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(Palette.secondary),
+                        ),
+                      )
+                    else
+                      ZenoraTelegramMediaActionIcon(
+                        icon: actionIcon,
+                        size: 56,
+                        glyphSize: isTransferring ? 22 : 27,
+                        showProgress: isTransferring,
+                        progress: widget.isUploading
+                            ? (transferProgress > 0 ? transferProgress : null)
+                            : (_totalBytes > 0 ? transferProgress : null),
+                        strokeWidth: 2.2,
+                        iconColor: Palette.secondary,
+                        ringColor: Colors.white,
+                        trackColor: Colors.white.withOpacity(.20),
+                      ),
                   ],
                 ),
               ),

@@ -8,6 +8,7 @@ import 'package:telware_cross_platform/features/chat/classes/message_content.dar
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_bubble_layout.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_aspect_ratio.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_preview_policy.dart';
@@ -489,45 +490,23 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
                           width: 58,
                           height: 58,
                           child: Center(
-                            child: widget.content.isUploading
-                                ? Stack(
-                                    alignment: Alignment.center,
-                                    children: [
-                                      SizedBox(
-                                        width: 35,
-                                        height: 35,
-                                        child: CircularProgressIndicator(
-                                          value: widget.content.uploadProgress,
-                                          strokeWidth: 2.8,
-                                          color: Colors.white,
-                                          backgroundColor: Colors.white24,
-                                        ),
-                                      ),
-                                      const Icon(Icons.close_rounded, color: Colors.white, size: 21),
-                                    ],
-                                  )
-                                : widget.content.uploadFailed
-                                    ? const Icon(Icons.refresh_rounded, color: Colors.white, size: 32)
-                                    : _downloading
-                                        ? SizedBox(
-                                            width: 35,
-                                            height: 35,
-                                            child: CircularProgressIndicator(
-                                              value: _progress,
-                                              strokeWidth: 2.8,
-                                              color: Colors.white,
-                                              backgroundColor: Colors.white24,
-                                            ),
-                                          )
-                                        : Icon(
-                                            _failed
-                                                ? Icons.refresh_rounded
-                                                : (local
-                                                    ? Icons.play_arrow_rounded
-                                                    : Icons.download_rounded),
-                                            color: Colors.white,
-                                            size: 32,
-                                          ),
+                            child: ZenoraTelegramMediaActionIcon(
+                              icon: widget.content.isUploading || _downloading
+                                  ? ZenoraTelegramMediaActionType.cancel
+                                  : widget.content.uploadFailed || _failed
+                                      ? ZenoraTelegramMediaActionType.retry
+                                      : local
+                                          ? ZenoraTelegramMediaActionType.play
+                                          : ZenoraTelegramMediaActionType.download,
+                              size: 58,
+                              glyphSize: 32,
+                              showProgress: widget.content.isUploading || _downloading,
+                              progress: widget.content.isUploading
+                                  ? (widget.content.uploadProgress > 0 ? widget.content.uploadProgress : null)
+                                  : _progress,
+                              strokeWidth: 2.8,
+                              trackColor: Colors.white24,
+                            ),
                           ),
                         ),
                       ),

@@ -8,6 +8,7 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_preview_policy.dart';
 import 'package:video_player/video_player.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -493,7 +494,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     bool showPlay = false,
     bool showDownload = false,
   }) {
-    if (widget.autoDownload) {
+    if (widget.autoDownload && !_downloading) {
       return Skeletonizer(
         enabled: true,
         child: ColoredBox(
@@ -502,23 +503,35 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         ),
       );
     }
-    if (widget.manualDownload) {
+    if (widget.manualDownload && !_downloading) {
       return ColoredBox(color: Palette.secondary.withOpacity(.28));
     }
     return ColoredBox(
       color: Palette.secondary.withOpacity(.28),
       child: Center(
-        child: showPlay
-            ? const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 38)
-            : showDownload
-                ? const Icon(Icons.download_rounded, color: Colors.white, size: 30)
-                : _failed
-                    ? const Icon(Icons.refresh_rounded, color: Colors.white, size: 30)
-                    : const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 1.8),
-                      ),
+        child: _downloading
+            ? GestureDetector(
+                onTap: () {
+                  final key = _cacheKey.isNotEmpty ? _cacheKey : 'gif-' + widget.uploadId.toString();
+                  ZenoraMediaTransferManager.instance.cancel(key);
+                },
+                child: ZenoraTelegramMediaActionIcon(
+                  icon: ZenoraTelegramMediaActionType.cancel,
+                  size: 48,
+                  glyphSize: 25,
+                  showProgress: true,
+                  progress: _downloadProgress,
+                  strokeWidth: 2.6,
+                  trackColor: Colors.white24,
+                ),
+              )
+            : showPlay
+                ? const ZenoraTelegramMediaActionIcon(icon: ZenoraTelegramMediaActionType.play, size: 48, glyphSize: 38)
+                : showDownload
+                    ? const ZenoraTelegramMediaActionIcon(icon: ZenoraTelegramMediaActionType.download, size: 48, glyphSize: 30)
+                    : _failed
+                        ? const ZenoraTelegramMediaActionIcon(icon: ZenoraTelegramMediaActionType.retry, size: 48, glyphSize: 30)
+                        : const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 1.8)),
       ),
     );
   }

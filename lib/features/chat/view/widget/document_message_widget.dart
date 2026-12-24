@@ -8,6 +8,7 @@ import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/core/utils.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 
 class DocumentMessageWidget extends StatefulWidget {
   final String messageKey;
@@ -238,35 +239,21 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
           width: 52,
           height: 52,
           child: Center(
-            child: active
-                ? Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      SizedBox(
-                        width: 34,
-                        height: 34,
-                        child: CircularProgressIndicator(
-                          value: progress != null && progress > 0
-                              ? progress
-                              : null,
-                          strokeWidth: 2.8,
-                          color: Colors.white,
-                          backgroundColor: Colors.white24,
-                        ),
-                      ),
-                      const Icon(Icons.close_rounded,
-                          color: Colors.white, size: 20),
-                    ],
-                  )
-                : Icon(
-                    failed
-                        ? Icons.refresh_rounded
-                        : local
-                            ? Icons.insert_drive_file_rounded
-                            : Icons.download_rounded,
-                    color: Colors.white,
-                    size: 25,
-                  ),
+            child: ZenoraTelegramMediaActionIcon(
+              icon: active
+                  ? ZenoraTelegramMediaActionType.cancel
+                  : failed
+                      ? ZenoraTelegramMediaActionType.retry
+                      : local
+                          ? ZenoraTelegramMediaActionType.file
+                          : ZenoraTelegramMediaActionType.download,
+              size: 52,
+              glyphSize: 25,
+              showProgress: active,
+              progress: progress != null && progress > 0 ? progress : null,
+              strokeWidth: 2.8,
+              trackColor: Colors.white24,
+            ),
           ),
         ),
       ),

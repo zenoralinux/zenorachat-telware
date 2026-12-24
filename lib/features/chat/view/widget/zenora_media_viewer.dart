@@ -8,6 +8,7 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:video_player/video_player.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 
 typedef ZenoraPhotoDownloaded = void Function(int uploadId, String filePath);
 
@@ -242,6 +243,14 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
       controller.dispose();
       showToastMessage('Video could not be opened. Download it again to retry.');
     }
+  }
+
+  void _downloadOrCancelCurrent() {
+    if (_downloading) {
+      ZenoraMediaTransferManager.instance.cancel(_cacheKey(_current));
+      return;
+    }
+    unawaited(_downloadCurrent());
   }
 
   Future<void> _downloadCurrent() async {
@@ -713,7 +722,12 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
                                       child: const SizedBox(
                                         width: 68,
                                         height: 68,
-                                        child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 40),
+                                        child: ZenoraTelegramMediaActionIcon(
+                                          icon: ZenoraTelegramMediaActionType.play,
+                                          size: 68,
+                                          glyphSize: 40,
+                                          viewerStyle: true,
+                                        ),
                                       ),
                                     ),
                                   )
@@ -724,7 +738,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
                         child: _DownloadControl(
                           downloading: _downloading,
                           progress: _downloadProgress,
-                          onTap: _downloadCurrent,
+                          onTap: _downloadOrCancelCurrent,
                         ),
                       ),
                     if (_isVideo(_current) && !_hasLocalFile(_current) && _controlsVisible && !_videoInitializing)
@@ -734,9 +748,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
                         child: _DownloadControl(
                           downloading: _downloading,
                           progress: _downloadProgress,
-                          onTap: _downloading
-                              ? () => ZenoraMediaTransferManager.instance.cancel(_cacheKey(_current))
-                              : _downloadCurrent,
+                          onTap: _downloadOrCancelCurrent,
                         ),
                       ),
                     if (_controlsVisible)
@@ -765,7 +777,14 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
                                     children: [
                                       IconButton(
                                         onPressed: _togglePlayback,
-                                        icon: Icon(videoValue!.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white),
+                                        icon: ZenoraTelegramMediaActionIcon(
+                                          icon: videoValue!.isPlaying
+                                              ? ZenoraTelegramMediaActionType.pause
+                                              : ZenoraTelegramMediaActionType.play,
+                                          size: 24,
+                                          glyphSize: 21,
+                                          viewerStyle: true,
+                                        ),
                                       ),
                                       Expanded(
                                         child: Slider(
@@ -814,12 +833,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
 }
 
 class _DownloadControl extends StatelessWidget {
-  const _DownloadControl({
-    required this.downloading,
-    required this.progress,
-    required this.onTap,
-  });
-
+  const _DownloadControl({required this.downloading, required this.progress, required this.onTap});
   final bool downloading;
   final double? progress;
   final VoidCallback onTap;
@@ -834,73 +848,17 @@ class _DownloadControl extends StatelessWidget {
           child: SizedBox(
             width: 64,
             height: 64,
-            child: Center(
-              child: downloading
-                  ? SizedBox(
-                      width: 35,
-                      height: 35,
-                      child: CircularProgressIndicator(value: progress, strokeWidth: 2.7, color: Colors.white),
-                    )
-                  : const Icon(Icons.download_rounded, color: Colors.white, size: 30),
+            child: ZenoraTelegramMediaActionIcon(
+              icon: downloading ? ZenoraTelegramMediaActionType.cancel : ZenoraTelegramMediaActionType.download,
+              size: 64,
+              glyphSize: 30,
+              showProgress: downloading,
+              progress: progress,
+              strokeWidth: 3,
+              trackColor: Colors.white24,
+              viewerStyle: true,
             ),
           ),
         ),
       );
-}
-
-class _ZenoraViewerPhotoPage extends StatefulWidget {
-  final String localPath;
-  final String thumbnailUrl;
-  final VoidCallback onTap;
-
-  const _ZenoraViewerPhotoPage({
-    required this.localPath,
-    required this.thumbnailUrl,
-    required this.onTap,
-  });
-
-  @override
-  State<_ZenoraViewerPhotoPage> createState() => _ZenoraViewerPhotoPageState();
-}
-
-class _ZenoraViewerPhotoPageState extends State<_ZenoraViewerPhotoPage> {
-  final TransformationController _transform = TransformationController();
-
-  @override
-  void dispose() {
-    _transform.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final localFile = widget.localPath.trim().isNotEmpty && File(widget.localPath).existsSync();
-    final image = localFile
-        ? Image.file(File(widget.localPath), fit: BoxFit.contain)
-        : widget.thumbnailUrl.trim().isNotEmpty
-            ? Image.network(
-                widget.thumbnailUrl,
-                fit: BoxFit.contain,
-                loadingBuilder: (context, child, progress) {
-                  if (progress == null) return child;
-                  return const Center(child: CircularProgressIndicator(color: Colors.white70));
-                },
-                errorBuilder: (_, __, ___) => const Center(
-                  child: Icon(Icons.broken_image_outlined, color: Colors.white38, size: 48),
-                ),
-              )
-            : const Center(child: Icon(Icons.image_outlined, color: Colors.white38, size: 48));
-
-    return GestureDetector(
-      onTap: widget.onTap,
-      child: Center(
-        child: InteractiveViewer(
-          transformationController: _transform,
-          minScale: 1,
-          maxScale: 5,
-          child: image,
-        ),
-      ),
-    );
-  }
 }

@@ -8,6 +8,7 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 
 class ZenoraMusicMessageWidget extends StatefulWidget {
   const ZenoraMusicMessageWidget({
@@ -414,38 +415,22 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
                                   color: Colors.black.withOpacity(0.28),
                                 ),
                               ),
-                            if (isTransferring)
-                              SizedBox(
-                                width: 36,
-                                height: 36,
-                                child: CircularProgressIndicator(
-                                  value: (widget.isUploading && transferProgress <= 0) ||
-                                          (_isDownloading && _totalBytes <= 0)
-                                      ? null
-                                      : transferProgress,
-                                  strokeWidth: 2,
-                                  backgroundColor:
-                                      Colors.white.withOpacity(0.20),
-                                  valueColor:
-                                      const AlwaysStoppedAnimation<Color>(
-                                    Colors.white,
-                                  ),
-                                ),
-                              ),
-                            Icon(
-                              isTransferring
-                                  ? Icons.close_rounded
-                                  : (widget.uploadFailed
-                                      ? Icons.refresh_rounded
-                                      : (hasLocalFile
-                                          ? (_isPlaying
-                                              ? Icons.pause_rounded
-                                              : Icons.play_arrow_rounded)
-                                          : (_errorMessage != null
-                                              ? Icons.refresh_rounded
-                                              : Icons.download_rounded))),
-                              color: Colors.white,
-                              size: 21,
+                            ZenoraTelegramMediaActionIcon(
+                              icon: isTransferring
+                                  ? ZenoraTelegramMediaActionType.cancel
+                                  : widget.uploadFailed || _errorMessage != null
+                                      ? ZenoraTelegramMediaActionType.retry
+                                      : hasLocalFile
+                                          ? (_isPlaying ? ZenoraTelegramMediaActionType.pause : ZenoraTelegramMediaActionType.play)
+                                          : ZenoraTelegramMediaActionType.download,
+                              size: 40,
+                              glyphSize: 21,
+                              showProgress: isTransferring,
+                              progress: widget.isUploading
+                                  ? (transferProgress > 0 ? transferProgress : null)
+                                  : (_totalBytes > 0 ? transferProgress : null),
+                              strokeWidth: 2,
+                              trackColor: Colors.white.withOpacity(0.20),
                             ),
                           ],
                         ),
