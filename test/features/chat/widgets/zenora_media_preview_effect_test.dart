@@ -38,6 +38,12 @@ void main() {
         0.85,
       );
       expect(
+        ZenoraMediaPreviewEffect.saturationMatrixFor(
+          ZenoraMediaPreviewKind.videoPoster,
+        ),
+        hasLength(20),
+      );
+      expect(
         ZenoraMediaPreviewEffect.scaleFor(ZenoraMediaPreviewKind.photo),
         1.08,
       );
