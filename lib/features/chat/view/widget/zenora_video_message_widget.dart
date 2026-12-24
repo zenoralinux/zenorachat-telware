@@ -447,8 +447,8 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
                 children: [
                   if (_thumbnailUrl.isNotEmpty)
                     ZenoraMediaPreviewEffect.motion(
-                      enabled: ZenoraMediaPreviewPolicy.shouldBlur(
-                        isPreview: true,
+                      enabled: ZenoraMediaPreviewPolicy.shouldBlurImage(
+                        previewUrl: _thumbnailUrl,
                         // This bubble always renders a static poster; the full
                         // video is opened in the viewer, not inline here.
                         fullMediaVisible: false,
