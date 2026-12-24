@@ -8,7 +8,7 @@ import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
-import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_local_media_variant_service.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
@@ -910,7 +910,10 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
     // shared authenticated downloader rather than Image.network, which does
     // not inherit Dio's cookie jar.
     return FutureBuilder<Uint8List?>(
-      future: ZenoraApiClient.instance.downloadAvatarBytes(photo),
+      future: ZenoraLocalMediaVariantService.instance.loadAvatarBytes(
+        photo,
+        edge: (avatarWidth * 2 * 3).ceil().clamp(48, 256).toInt(),
+      ),
       builder: (context, snapshot) {
         final bytes = snapshot.data;
         if (bytes == null || bytes.isEmpty) return fallback();
