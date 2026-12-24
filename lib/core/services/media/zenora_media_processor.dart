@@ -63,7 +63,7 @@ class ZenoraMediaProcessor {
       final cacheDir = await _cacheDirectory();
       final fingerprint = await _fingerprint(source);
       final stem = '${mediaKind}_${fingerprint}';
-      final cached = _readCachedBundle(
+      final cached = await _readCachedBundle(
         source: source,
         mediaKind: mediaKind,
         stem: stem,
@@ -84,12 +84,16 @@ class ZenoraMediaProcessor {
         },
         debugLabel: 'Zenora image derivatives',
       );
-      return _bundleFromWorker(
+      final bundle = _bundleFromWorker(
         result,
         source: source,
         mediaKind: mediaKind,
         optimizeUpload: optimizeUpload,
       );
+      if (bundle != null) {
+        await _writeCachedBundle(cacheDir, stem, bundle);
+      }
+      return bundle;
     } catch (error, stackTrace) {
       debugPrint('Zenora local $mediaKind processing skipped: $error');
       debugPrintStack(stackTrace: stackTrace);
@@ -108,7 +112,7 @@ class ZenoraMediaProcessor {
       final cacheDir = await _cacheDirectory();
       final fingerprint = await _fingerprint(source);
       final stem = '${mediaKind}_${fingerprint}';
-      final cached = _readCachedBundle(
+      final cached = await _readCachedBundle(
         source: source,
         mediaKind: mediaKind,
         stem: stem,
@@ -151,6 +155,7 @@ class ZenoraMediaProcessor {
         posterPath: poster.path,
       );
       if (bundle == null) return null;
+      await _writeCachedBundle(cacheDir, stem, bundle);
       return bundle;
     } catch (error, stackTrace) {
       debugPrint('Zenora local $mediaKind poster generation skipped: $error');
@@ -172,23 +177,120 @@ class ZenoraMediaProcessor {
     final stat = await source.stat();
     final value = '${source.absolute.path}|${stat.size}|${stat.modified.microsecondsSinceEpoch}';
     // Deterministic FNV-1a key; this is a cache key, not a security digest.
-    var hash = 0xcbf29ce484222325;
+    var hash = 0x811c9dc5;
     for (final byte in utf8.encode(value)) {
       hash ^= byte;
-      hash = (hash * 0x100000001b3) & 0x7fffffffffffffff;
+      hash = ((hash * 0x01000193) & 0xffffffff);
     }
     return hash.toRadixString(16);
   }
 
-  ZenoraMediaUploadBundle? _readCachedBundle({
+  Future<ZenoraMediaUploadBundle?> _readCachedBundle({
     required File source,
     required String mediaKind,
     required String stem,
     required bool optimizeUpload,
-  }) {
-    // Cache lookup is intentionally best-effort. The isolate worker validates
-    // and recreates anything missing on the next pass.
-    return null;
+  }) async {
+    try {
+      final cacheDir = await _cacheDirectory();
+      final metadataFile = File(p.join(cacheDir.path, '${stem}_manifest.json'));
+      if (!await metadataFile.exists()) return null;
+      final decoded = jsonDecode(await metadataFile.readAsString());
+      if (decoded is! Map) return null;
+      final metadata = Map<String, dynamic>.from(
+        decoded.map((key, value) => MapEntry(key.toString(), value)),
+      );
+      final uploadPath = (metadata['uploadPath'] ?? '').toString();
+      final previewPath = (metadata['previewPath'] ?? '').toString();
+      final chatListPath = (metadata['chatListPath'] ?? '').toString();
+      if (previewPath.isEmpty ||
+          chatListPath.isEmpty ||
+          !await File(previewPath).exists() ||
+          !await File(chatListPath).exists() ||
+          (optimizeUpload &&
+              (uploadPath.isEmpty || !await File(uploadPath).exists()))) {
+        return null;
+      }
+      final previewFile = File(previewPath);
+      final chatListFile = File(chatListPath);
+      final previewMime = (metadata['previewMime'] ?? '').toString();
+      final chatMime = (metadata['chatListMime'] ?? '').toString();
+      final previewKey = mediaKind == 'video' || mediaKind == 'video_note'
+          ? 'poster'
+          : 'preview';
+      return ZenoraMediaUploadBundle(
+        uploadFile: optimizeUpload ? File(uploadPath) : source,
+        originalFileName: source.uri.pathSegments.isNotEmpty
+            ? source.uri.pathSegments.last
+            : source.path,
+        mediaKind: mediaKind,
+        sourceWidth: _asInt(metadata['sourceWidth']),
+        sourceHeight: _asInt(metadata['sourceHeight']),
+        derivativeFiles: <String, File>{
+          previewKey: previewFile,
+          'chat_list': chatListFile,
+        },
+        manifest: <String, dynamic>{
+          'client_derivatives_version': 1,
+          'media_kind': mediaKind,
+          'metadata': <String, dynamic>{
+            'width': _asInt(metadata['sourceWidth']),
+            'height': _asInt(metadata['sourceHeight']),
+          },
+          'derivatives': <String, dynamic>{
+            previewKey: <String, dynamic>{
+              'mime': previewMime,
+              'width': _asInt(metadata['previewWidth']),
+              'height': _asInt(metadata['previewHeight']),
+            },
+            'chat_list': <String, dynamic>{
+              'mime': chatMime,
+              'width': _chatListEdge,
+              'height': _chatListEdge,
+            },
+          },
+        },
+      );
+    } catch (error) {
+      debugPrint('Zenora media derivative cache lookup skipped: $error');
+      return null;
+    }
+  }
+
+  Future<void> _writeCachedBundle(
+    Directory cacheDirectory,
+    String stem,
+    ZenoraMediaUploadBundle bundle,
+  ) async {
+    final preview = bundle.derivativeFiles['preview'] ??
+        bundle.derivativeFiles['poster'];
+    final chatList = bundle.derivativeFiles['chat_list'];
+    if (preview == null || chatList == null) return;
+    final manifestEntries = bundle.manifest['derivatives'];
+    if (manifestEntries is! Map) return;
+    final previewKey = bundle.derivativeFiles.containsKey('poster')
+        ? 'poster'
+        : 'preview';
+    final previewMeta = manifestEntries[previewKey];
+    final chatMeta = manifestEntries['chat_list'];
+    if (previewMeta is! Map || chatMeta is! Map) return;
+    final metadataFile = File(
+      p.join(cacheDirectory.path, '${stem}_manifest.json'),
+    );
+    await metadataFile.writeAsString(
+      jsonEncode(<String, dynamic>{
+        'uploadPath': bundle.uploadFile.path,
+        'previewPath': preview.path,
+        'chatListPath': chatList.path,
+        'previewMime': previewMeta['mime'],
+        'chatListMime': chatMeta['mime'],
+        'previewWidth': previewMeta['width'],
+        'previewHeight': previewMeta['height'],
+        'sourceWidth': bundle.sourceWidth,
+        'sourceHeight': bundle.sourceHeight,
+      }),
+      flush: true,
+    );
   }
 
   ZenoraMediaUploadBundle? _bundleFromWorker(
