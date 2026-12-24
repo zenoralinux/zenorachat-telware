@@ -305,6 +305,9 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
 
     if (content is VideoContent) {
       final url = (content.thumbnailUrl ?? content.mediaUrl ?? '').trim();
+      // A video note with no server poster keeps its compact text-only row;
+      // never substitute a generic placeholder for a circular video frame.
+      if (content.isVideoNote && url.isEmpty) return null;
       return ChatListMediaPreview(
         imageUrls: <String>[url],
         isCircular: content.isVideoNote,
