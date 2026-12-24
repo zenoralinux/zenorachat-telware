@@ -12,6 +12,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:mime/mime.dart';
 import 'package:telware_cross_platform/core/services/zenora_upload_policy.dart';
 import 'package:telware_cross_platform/core/services/zenora_upload_file_name.dart';
+import 'package:telware_cross_platform/core/services/media/zenora_media_processor.dart';
+import 'package:telware_cross_platform/core/services/media/zenora_media_upload_bundle.dart';
 
 /// Session-aware HTTP client for the ZenoraChat PHP API.
 ///
@@ -1478,6 +1480,28 @@ class ZenoraApiClient {
   /// Uploads one media file using the same authenticated chunk protocol as the web client.
   /// The returned upload row is still unlinked until message_send.php or the album staging API
   /// attaches it to a message.
+  Future<Map<String, dynamic>> _clientDerivativeFinishFields(
+    ZenoraMediaUploadBundle? bundle,
+  ) async {
+    if (bundle == null || bundle.derivativeFiles.isEmpty) {
+      return <String, dynamic>{};
+    }
+    final fields = <String, dynamic>{
+      'client_derivatives_manifest': jsonEncode(bundle.manifest),
+    };
+    for (final entry in bundle.derivativeFiles.entries) {
+      if (!await entry.value.exists() || await entry.value.length() <= 0) {
+        throw const ZenoraApiException(
+          'A locally generated media preview is missing. Retry the upload.',
+          422,
+        );
+      }
+      fields['derivatives[${entry.key}]'] =
+          await MultipartFile.fromFile(entry.value.path);
+    }
+    return fields;
+  }
+
   Future<Map<String, dynamic>> _uploadZenoraChunkedMedia({
     required int roomId,
     required File file,
@@ -1487,10 +1511,12 @@ class ZenoraApiClient {
     void Function(int sentBytes, int totalBytes)? onProgress,
     String mediaKind = '',
     String? originalFileName,
+    ZenoraMediaUploadBundle? derivatives,
   }) async {
     final fileSize = await file.length();
+    final reservedBytes = fileSize + (derivatives?.derivativeBytes ?? 0);
     return _withUploadPermit(
-      reservedBytes: fileSize,
+      reservedBytes: reservedBytes,
       task: () => _uploadZenoraChunkedMediaUnderPermit(
         roomId: roomId,
         file: file,
@@ -1500,6 +1526,7 @@ class ZenoraApiClient {
         onProgress: onProgress,
         mediaKind: mediaKind,
         originalFileName: originalFileName,
+        derivatives: derivatives,
       ),
     );
   }
@@ -1513,6 +1540,7 @@ class ZenoraApiClient {
     void Function(int sentBytes, int totalBytes)? onProgress,
     String mediaKind = '',
     String? originalFileName,
+    ZenoraMediaUploadBundle? derivatives,
   }) async {
     final fileSize = await file.length();
     if (roomId <= 0 || fileSize <= 0) {
@@ -1628,10 +1656,15 @@ class ZenoraApiClient {
         onProgress?.call(uploadedBytes, fileSize);
       }
 
+      final finishFields = <String, dynamic>{
+        'op': 'finish',
+        'token': token,
+        ...await _clientDerivativeFinishFields(derivatives),
+      };
       final finishResponse = await _retryZenoraUploadOperation(
         () => dio.post(
           'upload_chunk.php',
-          data: FormData.fromMap(<String, dynamic>{'op': 'finish', 'token': token}),
+          data: FormData.fromMap(finishFields),
           options: options,
           cancelToken: cancelToken,
         ),
