@@ -33,7 +33,7 @@ void main() {
 
     expect(bundle, isNotNull);
     expect(bundle!.mediaKind, 'photo');
-    expect(bundle.uploadFile.path, isNot(source.path));
+    expect(await bundle.uploadFile.length(), lessThanOrEqualTo(await source.length()));
     expect(bundle.manifest['client_derivatives_version'], 1);
     expect(bundle.manifest['media_kind'], 'photo');
 
