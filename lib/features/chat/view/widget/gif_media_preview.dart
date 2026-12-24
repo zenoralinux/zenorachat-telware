@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
 import 'package:video_player/video_player.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
@@ -526,17 +527,23 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     if (preview.isEmpty) return _placeholder(
       showDownload: !widget.autoDownload && !widget.manualDownload && !_downloading,
     );
-    return Image.network(
-      preview,
-      fit: widget.fit,
-      gaplessPlayback: true,
-      filterQuality: FilterQuality.medium,
-      loadingBuilder: (context, child, progress) =>
-          progress == null ? child : _placeholder(
-            showDownload: !widget.autoDownload && !widget.manualDownload && !_downloading,
-          ),
-      errorBuilder: (_, __, ___) => _placeholder(
-        showDownload: !widget.autoDownload && !widget.manualDownload && !_downloading,
+    return ZenoraMediaPreviewEffect(
+      kind: _isVideo
+          ? ZenoraMediaPreviewKind.videoPoster
+          : ZenoraMediaPreviewKind.gifPoster,
+      isBlurred: true,
+      child: Image.network(
+        preview,
+        fit: widget.fit,
+        gaplessPlayback: true,
+        filterQuality: FilterQuality.medium,
+        loadingBuilder: (context, child, progress) =>
+            progress == null ? child : _placeholder(
+              showDownload: !widget.autoDownload && !widget.manualDownload && !_downloading,
+            ),
+        errorBuilder: (_, __, ___) => _placeholder(
+          showDownload: !widget.autoDownload && !widget.manualDownload && !_downloading,
+        ),
       ),
     );
   }
