@@ -96,7 +96,7 @@ class ProfileAvatarWidget extends StatelessWidget {
       child: memory != null
           ? _memoryAvatar(memory)
           : path != null && path.isNotEmpty
-              ? _pathAvatar(path)
+              ? _pathAvatar(context, path)
               : _fallbackAvatar(),
     );
   }
