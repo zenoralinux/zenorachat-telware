@@ -8,6 +8,7 @@ on:
       - fix/zenora-search-presence-room-preview-20261223
       - fix/zenora-voice-video-note-reply-20261223
       - feat/zenora-android-branding-splash-20261224
+      - perf/zenora-local-media-variants-stage1-20261224
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
@@ -306,7 +307,7 @@ jobs:
           grep -Fq 'zenora_profile_identity_test.dart' .github/workflows/flutter-test.yml
           grep -Fq 'PrivacyExceptionsScreen.route' lib/core/routes/routes.dart
           echo "Native privacy pages, exception flow and privacy-filtered profile snapshot verified."
-          grep -Fq 'downloadAvatarBytes(avatarSource)' lib/features/user/view/screens/privacy_exceptions_screen.dart
+          grep -Fq 'ZenoraLocalMediaVariantService.instance.loadAvatarBytes' lib/features/user/view/screens/privacy_exceptions_screen.dart
           grep -Fq "title: 'Private Username'" lib/features/user/view/screens/phone_privacy_screen.dart
           grep -Fq 'Who can see my private username?' lib/features/user/view/screens/phone_privacy_screen.dart
           ! grep -Fqi 'phone number' lib/features/user/view/screens/phone_privacy_screen.dart
@@ -1159,6 +1160,17 @@ jobs:
           grep -Fq 'visibleFromId: isGroup ? visibleFromId : null' lib/features/chat/view_model/chatting_controller.dart
           flutter test test/features/chat/utils/zenora_channel_composer_policy_test.dart
           echo "Read-only channel members receive a per-user Mute/Unmute footer; channel post reads advance the server cursor; managers retain the post composer."
+
+      - name: Verify local image variant engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'ZenoraLocalMediaVariantService' lib/core/services/zenora_local_media_variant_service.dart
+          grep -Fq 'compute<Map<String, Object?>, Uint8List?>' lib/core/services/zenora_local_media_variant_service.dart
+          grep -Fq 'createVariantFromFile' lib/features/chat/view/widget/zenora_photo_message_widget.dart
+          grep -Fq 'loadAvatarBytes' lib/core/view/widget/profile_avatar_widget.dart
+          flutter test test/core/services/zenora_local_media_variant_service_test.dart
+          echo "Local image resizing, cover/contain variants and persistent cache regression tests passed."
 
       - name: Build release APK
         id: apk
