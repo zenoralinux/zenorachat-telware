@@ -28,9 +28,10 @@ class ChatListMediaPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Keep empty slots: they render as placeholders rather than shifting
+    // album positions when one attachment has no dedicated list derivative.
     final urls = imageUrls
         .map((url) => url.trim())
-        .where((url) => url.isNotEmpty)
         .toList(growable: false);
     if (urls.isEmpty) return const SizedBox.shrink();
 
