@@ -23,16 +23,47 @@ void main() {
       );
     });
 
-    test('does not use download state as a proxy for full-media visibility', () {
-      // A downloaded video can still render only its static poster in the
-      // message bubble. That poster remains a preview and must stay blurred.
+    test('uses the URL of the rendered fallback thumbnail, not only previewUrl', () {
       expect(
-        ZenoraMediaPreviewPolicy.shouldBlur(
-          isPreview: true,
+        ZenoraMediaPreviewPolicy.shouldBlurImage(
+          previewUrl: 'https://cdn.example.test/legacy-thumbnail.jpg',
           fullMediaVisible: false,
         ),
         isTrue,
       );
+      expect(
+        ZenoraMediaPreviewPolicy.shouldBlurImage(
+          previewUrl: '',
+          fullMediaVisible: false,
+        ),
+        isFalse,
+      );
+    });
+
+    test('keeps a fully rendered local photo clear', () {
+      expect(
+        ZenoraMediaPreviewPolicy.shouldBlurImage(
+          previewUrl: 'https://cdn.example.test/preview.jpg',
+          fullMediaVisible: true,
+        ),
+        isFalse,
+      );
+    });
+
+    test('a downloaded video poster remains a preview until playback is shown', () {
+      expect(
+        ZenoraMediaPreviewPolicy.shouldBlurImage(
+          previewUrl: 'https://cdn.example.test/poster.jpg',
+          fullMediaVisible: false,
+        ),
+        isTrue,
+      );
+    });
+
+    test('retains the Web blur strengths for each preview surface', () {
+      expect(ZenoraMediaPreviewPolicy.photoBlurSigma, 14);
+      expect(ZenoraMediaPreviewPolicy.albumPhotoBlurSigma, 1.2);
+      expect(ZenoraMediaPreviewPolicy.motionBlurSigma, 1.4);
     });
   });
 }
