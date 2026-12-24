@@ -56,6 +56,19 @@ void main() {
       expect(size.width / size.height, 0.5);
     });
 
+    test('keeps exact 9:16 portrait ratios inside the existing height cap', () {
+      final size = ZenoraMediaBubbleLayout.fitAspectRatio(
+        preferredWidth: 300,
+        maxWidth: 310,
+        maxHeight: 390,
+        aspectRatio: 9 / 16,
+      );
+
+      expect(size.width, closeTo(219.375, 0.001));
+      expect(size.height, 390);
+      expect(size.width / size.height, closeTo(9 / 16, 0.001));
+    });
+
     test('does not alter the preferred width for landscape media', () {
       final size = ZenoraMediaBubbleLayout.fitAspectRatio(
         preferredWidth: 300,
