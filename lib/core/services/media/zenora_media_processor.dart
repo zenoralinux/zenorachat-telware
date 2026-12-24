@@ -16,9 +16,12 @@ import 'zenora_media_upload_bundle.dart';
 /// file is never mutated. Results are cached in application support storage so
 /// retrying a failed upload does not decode the same large image/video again.
 class ZenoraMediaProcessor {
-  ZenoraMediaProcessor._();
+  ZenoraMediaProcessor({Directory? cacheDirectory})
+      : _cacheDirectoryOverride = cacheDirectory;
 
-  static final ZenoraMediaProcessor instance = ZenoraMediaProcessor._();
+  static final ZenoraMediaProcessor instance = ZenoraMediaProcessor();
+
+  final Directory? _cacheDirectoryOverride;
 
   static const int _photoMaxEdge = 2560;
   static const int _photoPreviewMaxEdge = 960;
@@ -153,7 +156,6 @@ class ZenoraMediaProcessor {
         source: source,
         mediaKind: mediaKind,
         optimizeUpload: false,
-        posterPath: poster.path,
       );
       if (bundle == null) return null;
       await _writeCachedBundle(cacheDir, stem, bundle);
@@ -166,6 +168,11 @@ class ZenoraMediaProcessor {
   }
 
   Future<Directory> _cacheDirectory() async {
+    final override = _cacheDirectoryOverride;
+    if (override != null) {
+      if (!await override.exists()) await override.create(recursive: true);
+      return override;
+    }
     final root = await getApplicationSupportDirectory();
     final directory = Directory(p.join(root.path, 'zenora_media_derivatives_v1'));
     if (!await directory.exists()) {
@@ -299,7 +306,6 @@ class ZenoraMediaProcessor {
     required File source,
     required String mediaKind,
     required bool optimizeUpload,
-    String? posterPath,
   }) {
     if (result['ok'] != true) return null;
     final previewPath = (result['previewPath'] ?? '').toString();
