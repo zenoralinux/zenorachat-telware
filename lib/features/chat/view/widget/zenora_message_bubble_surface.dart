@@ -100,10 +100,12 @@ class _RenderZenoraMessageBubbleSurface extends RenderProxyBox {
     markNeedsPaint();
   }
 
-  RenderAbstractViewport? _findViewport() {
+  RenderBox? _findViewport() {
     RenderObject? ancestor = parent;
     while (ancestor != null) {
-      if (ancestor is RenderAbstractViewport) return ancestor;
+      if (ancestor is RenderAbstractViewport && ancestor is RenderBox) {
+        return ancestor;
+      }
       ancestor = ancestor.parent;
     }
     return null;
