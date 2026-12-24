@@ -705,7 +705,15 @@ class VideoNotePlaybackCoordinator {
 }
 
 class _CenterActionIcon extends StatelessWidget {
-  const _CenterActionIcon({required this.icon, this.showDownloadProgress = false, this.progress = 0, this.indeterminate = false, this.showBusyIndicator = false, this.onTap});
+  const _CenterActionIcon({
+    required this.icon,
+    this.showDownloadProgress = false,
+    this.progress = 0,
+    this.indeterminate = false,
+    this.showBusyIndicator = false,
+    this.onTap,
+  });
+
   final IconData icon;
   final bool showDownloadProgress;
   final double progress;
@@ -718,7 +726,9 @@ class _CenterActionIcon extends StatelessWidget {
     if (icon == Icons.refresh_rounded) return ZenoraTelegramMediaActionType.retry;
     if (icon == Icons.pause_rounded) return ZenoraTelegramMediaActionType.pause;
     if (icon == Icons.play_arrow_rounded) return ZenoraTelegramMediaActionType.play;
-    if (icon == Icons.download_rounded || icon == Icons.arrow_downward_rounded) return ZenoraTelegramMediaActionType.download;
+    if (icon == Icons.download_rounded || icon == Icons.arrow_downward_rounded) {
+      return ZenoraTelegramMediaActionType.download;
+    }
     return ZenoraTelegramMediaActionType.play;
   }
 
@@ -731,24 +741,36 @@ class _CenterActionIcon extends StatelessWidget {
         height: controlSize,
         child: Material(
           color: Colors.black.withOpacity(0.48),
-          shape: const CircleBorder(side: BorderSide(color: Colors.white54, width: 1)),
-          child: InkWell(
+          shape: const CircleBorder(
+            side: BorderSide(color: Colors.white54, width: 1),
+          ),
+          child: IconButton(
             key: const ValueKey<String>('video-note-center-action'),
-            onTap: onTap,
-            customBorder: const CircleBorder(),
-            child: Center(
-              child: showBusyIndicator
-                  ? const SizedBox(width: 25, height: 25, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                  : ZenoraTelegramMediaActionIcon(
-                      icon: _actionType,
-                      size: controlSize,
-                      glyphSize: 31,
-                      showProgress: showDownloadProgress,
-                      progress: indeterminate ? null : progress,
-                      strokeWidth: 3.2,
-                      trackColor: Colors.white24,
-                    ),
+            onPressed: onTap,
+            padding: EdgeInsets.zero,
+            constraints: BoxConstraints.tightFor(
+              width: controlSize,
+              height: controlSize,
             ),
+            splashRadius: controlSize / 2,
+            icon: showBusyIndicator
+                ? const SizedBox(
+                    width: 25,
+                    height: 25,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: Colors.white,
+                    ),
+                  )
+                : ZenoraTelegramMediaActionIcon(
+                    icon: _actionType,
+                    size: controlSize,
+                    glyphSize: 31,
+                    showProgress: showDownloadProgress,
+                    progress: indeterminate ? null : progress,
+                    strokeWidth: 3.2,
+                    trackColor: Colors.white24,
+                  ),
           ),
         ),
       ),

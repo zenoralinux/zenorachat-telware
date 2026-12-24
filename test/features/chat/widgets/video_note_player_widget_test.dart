@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_player_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 
 void main() {
   setUp(() {
@@ -29,7 +30,15 @@ void main() {
     expect(find.byType(VideoNotePlayerWidget), findsOneWidget);
     expect(find.byType(ClipOval), findsOneWidget);
     expect(tester.getSize(find.byType(ClipOval)), const Size(192, 192));
-    expect(find.byIcon(Icons.download_rounded), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is ZenoraTelegramMediaActionIcon &&
+            widget.icon == ZenoraTelegramMediaActionType.download &&
+            !widget.showProgress,
+      ),
+      findsOneWidget,
+    );
     expect(
       tester.getSize(find.byKey(const ValueKey<String>('video-note-center-action'))),
       const Size(56, 56),
@@ -59,8 +68,22 @@ void main() {
       ),
     );
     expect(find.byType(ClipOval), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(tester.widget<IconButton>(find.byKey(const ValueKey<String>('video-note-center-action'))).onPressed, isNotNull);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is ZenoraTelegramMediaActionIcon &&
+            widget.icon == ZenoraTelegramMediaActionType.cancel &&
+            widget.showProgress &&
+            (widget.progress! - .42).abs() < .001,
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<IconButton>(
+        find.byKey(const ValueKey<String>('video-note-center-action')),
+      ).onPressed,
+      isNotNull,
+    );
     await tester.tapAt(tester.getCenter(find.byKey(const ValueKey<String>('video-note-center-action'))));
     await tester.pump();
     expect(cancelled, isTrue);
