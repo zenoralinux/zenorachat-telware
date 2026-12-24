@@ -78,7 +78,7 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
     final width = double.tryParse((item['width'] ?? 0).toString()) ?? 0;
     final height = double.tryParse((item['height'] ?? 0).toString()) ?? 0;
     if (width <= 0 || height <= 0) return 1;
-    return (width / height).clamp(.58, 1.85).toDouble();
+    return width / height;
   }
 
   void _openViewer(BuildContext context, List<Map<String, dynamic>> items, int index) {
