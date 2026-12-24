@@ -88,12 +88,6 @@ class ZenoraChatListPreviewMapper {
       preview['chat_thumbnail_url'],
       firstAttachment['chat_list_thumbnail_url'],
       firstAttachment['chat_thumbnail_url'],
-      preview['thumbnail_url'],
-      firstAttachment['thumbnail_url'],
-      preview['preview_url'],
-      firstAttachment['preview_url'],
-      preview['message_thumbnail_url'],
-      firstAttachment['message_thumbnail_url'],
     ]);
     final mediaUrl = _resolve(resolvePublicUrl, rawThumbnailUrl);
     final rawAudioTitle = _first(<dynamic>[
@@ -494,9 +488,6 @@ class ZenoraChatListPreviewMapper {
     final rawThumbnail = _first(<dynamic>[
       item['chat_list_thumbnail_url'],
       item['chat_thumbnail_url'],
-      item['thumbnail_url'],
-      item['preview_url'],
-      item['message_thumbnail_url'],
     ]);
     final rawPreview = _first(<dynamic>[
       item['preview_url'],
