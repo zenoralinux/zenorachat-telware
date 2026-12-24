@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_local_media_variant_service.dart';
 import 'package:telware_cross_platform/core/view/widget/profile_avatar_widget.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 
@@ -77,7 +77,10 @@ class _MessageSenderAvatarWidgetState
           ? providedPhoto
           : user?.photo?.trim() ?? '';
       final Uint8List? bytes = photo.isNotEmpty
-          ? await ZenoraApiClient.instance.downloadAvatarBytes(photo)
+          ? await ZenoraLocalMediaVariantService.instance.loadAvatarBytes(
+              photo,
+              edge: (widget.size * 3).ceil().clamp(48, 256).toInt(),
+            )
           : null;
       return _MessageAvatarData(displayName, bytes);
     } catch (error) {
