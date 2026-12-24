@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/gif_media_preview.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/gif_message_widget.dart';
 
 void main() {
   group('Zenora media preview Web parity', () {
@@ -65,6 +67,35 @@ void main() {
       expect(size.width, 300);
       expect(size.height, closeTo(168.75, 0.001));
       expect(size.width / size.height, closeTo(16 / 9, 0.001));
+    });
+
+    testWidgets('GIF bubble preserves media ratio without cropping',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 240,
+                child: GifMessageWidget(
+                  url: '',
+                  fileName: 'sample.gif',
+                  mime: 'image/gif',
+                  gifWidth: 400,
+                  gifHeight: 200,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final preview = tester.widget<GifMediaPreview>(
+        find.byType(GifMediaPreview),
+      );
+      expect(preview.fit, BoxFit.contain);
+      final size = tester.getSize(find.byType(GifMediaPreview));
+      expect(size.width / size.height, closeTo(2.0, 0.001));
     });
 
     testWidgets('removes all preview filters after media is ready',
