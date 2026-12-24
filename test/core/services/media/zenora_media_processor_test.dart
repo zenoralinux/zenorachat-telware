@@ -23,7 +23,7 @@ void main() {
     if (await root.exists()) await root.delete(recursive: true);
   });
 
-  test('photo preparation makes a bounded upload and exact 30px chat thumbnail', () async {
+  test('photo preparation makes a bounded upload and exact 60px chat thumbnail', () async {
     final source = File('${sourceDirectory.path}/sample.png');
     final original = img.Image(width: 320, height: 180);
     await source.writeAsBytes(img.encodePng(original), flush: true);
@@ -34,15 +34,15 @@ void main() {
     expect(bundle, isNotNull);
     expect(bundle!.mediaKind, 'photo');
     expect(await bundle.uploadFile.length(), lessThanOrEqualTo(await source.length()));
-    expect(bundle.manifest['client_derivatives_version'], 1);
+    expect(bundle.manifest['client_derivatives_version'], 2);
     expect(bundle.manifest['media_kind'], 'photo');
 
     final derivatives = bundle.manifest['derivatives'] as Map;
-    expect((derivatives['chat_list'] as Map)['width'], 30);
-    expect((derivatives['chat_list'] as Map)['height'], 30);
+    expect((derivatives['chat_list'] as Map)['width'], 60);
+    expect((derivatives['chat_list'] as Map)['height'], 60);
 
     final preview = derivatives['preview'] as Map;
-    expect((preview['width'] as int), lessThanOrEqualTo(960));
+    expect((preview['width'] as int), lessThanOrEqualTo(200));
     expect((preview['height'] as int), lessThanOrEqualTo(960));
 
     final uploadedImage = img.decodeImage(await bundle.uploadFile.readAsBytes());
@@ -50,8 +50,8 @@ void main() {
       await bundle.derivativeFiles['chat_list']!.readAsBytes(),
     );
     expect(uploadedImage, isNotNull);
-    expect(chatImage?.width, 30);
-    expect(chatImage?.height, 30);
+    expect(chatImage?.width, 60);
+    expect(chatImage?.height, 60);
 
     final cachedAgain = await processor.preparePhoto(source.path);
     expect(cachedAgain, isNotNull);
