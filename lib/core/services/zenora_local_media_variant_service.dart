@@ -24,7 +24,7 @@ class ZenoraLocalMediaVariantService {
   static const int _maxSourceBytes = 72 * 1024 * 1024;
   static const int _maxSourcePixels = 64 * 1000 * 1000;
 
-  final ZenoraApiClient _api = ZenoraApiClient.instance;
+  ZenoraApiClient get _api => ZenoraApiClient.instance;
   final Map<String, Future<File?>> _variantRequests = <String, Future<File?>>{};
   final Map<String, Future<Uint8List?>> _avatarRequests =
       <String, Future<Uint8List?>>{};
