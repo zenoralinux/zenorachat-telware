@@ -288,12 +288,11 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
       final items = content.mediaItems ?? const <Map<String, dynamic>>[];
       final albumUrls = items
           .map(_previewThumbnailUrl)
-          .where((url) => url.isNotEmpty)
           .toList(growable: false);
       final totalCount = displayMessage.mediaAttachmentCount > albumUrls.length
           ? displayMessage.mediaAttachmentCount
           : albumUrls.length;
-      if (totalCount > 1 && albumUrls.isNotEmpty) {
+      if (totalCount > 1 && items.isNotEmpty) {
         return ChatListMediaPreview(
           imageUrls: albumUrls,
           totalCount: totalCount,
@@ -301,13 +300,14 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
         );
       }
       final url = (content.thumbnailUrl ?? content.mediaUrl ?? '').trim();
-      if (url.isEmpty) return null;
       return ChatListMediaPreview(imageUrls: <String>[url], size: 18);
     }
 
     if (content is VideoContent) {
       final url = (content.thumbnailUrl ?? content.mediaUrl ?? '').trim();
-      if (url.isEmpty) return null;
+      // A video note with no server poster keeps its compact text-only row;
+      // never substitute a generic placeholder for a circular video frame.
+      if (content.isVideoNote && url.isEmpty) return null;
       return ChatListMediaPreview(
         imageUrls: <String>[url],
         isCircular: content.isVideoNote,
@@ -317,7 +317,6 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
 
     if (content is GIFContent || content is StickerContent) {
       final url = (content.mediaUrl ?? '').trim();
-      if (url.isEmpty) return null;
       return ChatListMediaPreview(imageUrls: <String>[url], size: 18);
     }
 

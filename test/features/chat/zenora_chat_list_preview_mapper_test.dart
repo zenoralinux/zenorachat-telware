@@ -358,6 +358,55 @@ void main() {
       expect(first!.copyWith(), first);
     });
 
+    test('does not use message-sized preview as a chat-list thumbnail fallback', () {
+      final photo = map({
+        'last_message_id': 61,
+        'last_message_body': '',
+        'last_message_media_kind': 'photo',
+        'last_message_time': '2026-12-17T10:17:00Z',
+        'last_message_preview': {
+          'kind': 'photo',
+          'preview_url': '/uploads/photo-200px-preview.jpg',
+          'thumbnail_url': '/uploads/legacy-large-thumb.jpg',
+        },
+      });
+      expect(photo, isNotNull);
+      final image = photo!.content! as ImageContent;
+      expect(image.mediaUrl, isNull);
+      expect(image.thumbnailUrl, isNull);
+    });
+
+    test('keeps album message previews separate from chat-list derivatives', () {
+      final album = map({
+        'last_message_id': 62,
+        'last_message_body': 'Album',
+        'last_message_time': '2026-12-17T10:18:00Z',
+        'last_message_preview': {
+          'kind': 'album',
+          'attachment_count': 2,
+          'attachments': [
+            {
+              'kind': 'photo',
+              'preview_url': '/uploads/photo-preview.jpg',
+            },
+            {
+              'kind': 'video',
+              'preview_url': '/uploads/video-poster.jpg',
+            },
+          ],
+        },
+      });
+      expect(album, isNotNull);
+      final image = album!.content! as ImageContent;
+      expect(image.mediaItems, hasLength(2));
+      expect(image.mediaItems![0]['thumbnail_url'], '');
+      expect(image.mediaItems![0]['preview_url'],
+          'https://zenora.test//uploads/photo-preview.jpg');
+      expect(image.mediaItems![1]['thumbnail_url'], '');
+      expect(image.mediaItems![1]['preview_url'],
+          'https://zenora.test//uploads/video-poster.jpg');
+    });
+
     test('returns null for rooms without a last message', () {
       expect(map({'last_message_id': 0}), isNull);
     });

@@ -83,17 +83,14 @@ class ZenoraChatListPreviewMapper {
       _ => 'text',
     };
 
+    // Chat-list rows must only consume the dedicated tiny derivative.
+    // Never fall back to a message preview/poster or a legacy thumbnail here:
+    // those may be hundreds of pixels wide and multiply list-scroll traffic.
     final rawThumbnailUrl = _first(<dynamic>[
       preview['chat_list_thumbnail_url'],
       preview['chat_thumbnail_url'],
       firstAttachment['chat_list_thumbnail_url'],
       firstAttachment['chat_thumbnail_url'],
-      preview['thumbnail_url'],
-      firstAttachment['thumbnail_url'],
-      preview['preview_url'],
-      firstAttachment['preview_url'],
-      preview['message_thumbnail_url'],
-      firstAttachment['message_thumbnail_url'],
     ]);
     final mediaUrl = _resolve(resolvePublicUrl, rawThumbnailUrl);
     final rawAudioTitle = _first(<dynamic>[
@@ -491,12 +488,10 @@ class ZenoraChatListPreviewMapper {
     Map<String, dynamic> item, {
     required String Function(dynamic) resolvePublicUrl,
   }) {
+    // Keep album list thumbnails strictly separate from message previews.
     final rawThumbnail = _first(<dynamic>[
       item['chat_list_thumbnail_url'],
       item['chat_thumbnail_url'],
-      item['thumbnail_url'],
-      item['preview_url'],
-      item['message_thumbnail_url'],
     ]);
     final rawPreview = _first(<dynamic>[
       item['preview_url'],
