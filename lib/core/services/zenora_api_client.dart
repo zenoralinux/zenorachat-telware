@@ -2051,6 +2051,8 @@ class ZenoraApiClient {
     final files = <File>[];
     final derivativeBundles = <ZenoraMediaUploadBundle?>[];
     final originalNames = <String>[];
+    final originalSizes = <int>[];
+    final uploadSizes = <int>[];
     final mediaKinds = <String>[];
     var totalBytes = 0;
     for (final source in sourceFiles) {
@@ -2068,7 +2070,8 @@ class ZenoraApiClient {
           : await ZenoraMediaProcessor.instance.preparePhoto(source.path);
       final uploadFile = derivatives?.uploadFile ?? source;
       final size = await uploadFile.length();
-      if (size <= 0) {
+      final originalSize = await source.length();
+      if (size <= 0 || originalSize <= 0) {
         throw const ZenoraApiException('An album media file is empty.', 422);
       }
       files.add(uploadFile);
@@ -2076,8 +2079,13 @@ class ZenoraApiClient {
       originalNames.add(source.uri.pathSegments.isNotEmpty
           ? source.uri.pathSegments.last
           : source.path);
+      originalSizes.add(originalSize);
+      uploadSizes.add(size);
       mediaKinds.add(kind);
-      totalBytes += size;
+      // Preserve the controller's existing progress contract: callbacks are
+      // expressed in terms of the user-selected source files, even when some
+      // photo bytes are optimized before transfer.
+      totalBytes += originalSize;
     }
 
     final csrf = await _getSavedCsrf();
@@ -2145,7 +2153,15 @@ class ZenoraApiClient {
           csrf: csrf,
           cancelToken: cancelToken,
           onProgress: (sent, _) {
-            onUploadProgress?.call(uploadedTotal + sent, totalBytes);
+            final originalSize = originalSizes[index];
+            final uploadSize = uploadSizes[index];
+            final scaledSent = uploadSize > 0
+                ? (sent * originalSize / uploadSize)
+                    .round()
+                    .clamp(0, originalSize)
+                    .toInt()
+                : 0;
+            onUploadProgress?.call(uploadedTotal + scaledSent, totalBytes);
           },
           mediaKind: mediaKinds[index],
           originalFileName: originalNames[index],
@@ -2181,7 +2197,7 @@ class ZenoraApiClient {
           await _closeZenoraChunkSession(uploadToken, csrf, 'consume');
         } catch (_) {}
         activeTokens.remove(uploadToken);
-        uploadedTotal += await file.length();
+        uploadedTotal += originalSizes[index];
         onUploadProgress?.call(uploadedTotal, totalBytes);
       }
 
