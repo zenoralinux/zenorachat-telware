@@ -1084,7 +1084,9 @@ jobs:
           grep -Fq 'onUploadProgress: onUploadProgress' lib/features/chat/repository/chat_remote_repository.dart
           grep -Fq 'ZenoraMediaTransferManager.instance.download' lib/features/chat/view/widget/document_message_widget.dart
           grep -Fq 'ZenoraMediaTransferManager.instance.cancel' lib/features/chat/view/widget/document_message_widget.dart
-          grep -Fq 'CircularProgressIndicator' lib/features/chat/view/widget/document_message_widget.dart
+          # Transfer ring and Cancel glyph use the shared Telegram-style Canvas control.
+          grep -Fq 'ZenoraTelegramMediaActionIcon(' lib/features/chat/view/widget/document_message_widget.dart
+          grep -Fq 'showProgress: active' lib/features/chat/view/widget/document_message_widget.dart
           grep -Fq 'Future.wait<void>(sendTasks)' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'microsecondsSinceEpoch' lib/features/chat/view_model/chats_view_model.dart
           echo "Document upload/download progress, cancellation, retry and independent gallery bubbles verified."
