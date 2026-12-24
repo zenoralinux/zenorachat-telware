@@ -37,6 +37,8 @@ import 'package:telware_cross_platform/features/chat/models/zenora_reaction_poli
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_picker_sheet.dart';
 import 'package:telware_cross_platform/features/chat/utils/forward_message_navigation.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_message_delete_policy.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_message_grouping.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_message_bubble_surface.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_message_delete_dialog.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/stickerbot_inline_keyboard.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
@@ -75,6 +77,7 @@ class MessageTileWidget extends ConsumerWidget {
   final VoidCallback? onBotStart;
   final String? highlightedReactionEmoji;
   final bool selectionGestureManagedByParent;
+  final ZenoraMessageGroupPosition groupPosition;
 
   const MessageTileWidget(
       {super.key,
@@ -103,7 +106,8 @@ class MessageTileWidget extends ConsumerWidget {
       this.onReactionDetails,
       this.onBotStart,
       this.highlightedReactionEmoji,
-      this.selectionGestureManagedByParent = false});
+      this.selectionGestureManagedByParent = false,
+      this.groupPosition = ZenoraMessageGroupPosition.single});
 
 
   Future<void> _showGroupMessageReaders(
@@ -654,6 +658,34 @@ class MessageTileWidget extends ConsumerWidget {
             messageModel.messageContentType == MessageContentType.video ||
             messageModel.messageContentType == MessageContentType.GIF;
 
+    final bubbleGroupPosition = noBackGround
+        ? ZenoraMessageGroupPosition.single
+        : groupPosition;
+    final isBubbleGroupStart =
+        bubbleGroupPosition == ZenoraMessageGroupPosition.single ||
+            bubbleGroupPosition == ZenoraMessageGroupPosition.first;
+    final isBubbleGroupEnd =
+        bubbleGroupPosition == ZenoraMessageGroupPosition.single ||
+            bubbleGroupPosition == ZenoraMessageGroupPosition.last;
+    final bubbleShape = isVideoNote
+        ? const RoundedRectangleBorder(borderRadius: BorderRadius.zero)
+        : ZenoraMessageBubbleBorder(
+            isOutgoing: isSentByMe,
+            position: bubbleGroupPosition,
+            hasTail: !noBackGround && !mediaMessage,
+          );
+    final bubbleGradient = isSentByMe && !noBackGround
+        ? const LinearGradient(
+            colors: <Color>[
+              Color(0xFF65B7F5),
+              Color(0xFF398FE4),
+              Color(0xFF2875C9),
+            ],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          )
+        : null;
+
     BuildContext? bubbleAnchorContext;
 
     return Align(
@@ -845,36 +877,31 @@ class MessageTileWidget extends ConsumerWidget {
               isSentByMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
             Container(
-          margin: const EdgeInsets.symmetric(vertical: 2),
-          padding: isVideoNote
-              ? EdgeInsets.zero
-              : EdgeInsets.symmetric(
-                  horizontal: mediaMessage ? 3 : 12,
-                  vertical: mediaMessage ? 3 : 7),
+          margin: EdgeInsets.only(
+            top: isBubbleGroupStart ? 2 : 0,
+            bottom: isBubbleGroupEnd ? 2 : 0,
+          ),
           constraints: BoxConstraints(
-              maxWidth: MediaQuery.of(context).size.width * 0.75),
-          decoration: BoxDecoration(
-            gradient: isSentByMe && !noBackGround
-                ? LinearGradient(
-                    colors: [
-                      Color.lerp(Colors.deepPurpleAccent, Colors.white, 0.2) ??
-                          Colors.black,
-                      Colors.deepPurpleAccent,
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  )
-                : null,
-            color: isSentByMe || noBackGround ? null : Palette.secondary,
-            borderRadius: isVideoNote ? BorderRadius.zero : BorderRadius.circular(20),
+            maxWidth: MediaQuery.of(context).size.width * 0.75,
           ),
           key: ValueKey<String>(
             // Keep the media subtree mounted when an optimistic local message
             // receives its server ID, so a playing GIF does not restart.
             'message-bubble-$chatId-${messageModel.localId.isNotEmpty ? messageModel.localId : (messageModel.id ?? keyValue.toString())}',
           ),
-          child: Builder(
-            builder: (bubbleContext) {
+          child: ZenoraMessageBubbleSurface(
+            color: !isSentByMe && !noBackGround ? Palette.secondary : null,
+            gradient: bubbleGradient,
+            shape: bubbleShape,
+            child: Padding(
+              padding: isVideoNote
+                  ? EdgeInsets.zero
+                  : EdgeInsets.symmetric(
+                      horizontal: mediaMessage ? 3 : 12,
+                      vertical: mediaMessage ? 3 : 7,
+                    ),
+              child: Builder(
+                builder: (bubbleContext) {
               bubbleAnchorContext = bubbleContext;
               final showChannelComments = showExtention &&
                   chat?.type == ChatType.channel &&
@@ -1200,9 +1227,11 @@ class MessageTileWidget extends ConsumerWidget {
               return (isForwarded || isTextMessage)
                   ? IntrinsicWidth(child: bubbleColumn)
                   : bubbleColumn;
-            },
-          ),
+                },
+              ),
             ),
+          ),
+        ),
             if (inlineRows.isNotEmpty &&
                 chat?.accountType == 'bot' &&
                 (int.tryParse(chatId) ?? 0) > 0 &&

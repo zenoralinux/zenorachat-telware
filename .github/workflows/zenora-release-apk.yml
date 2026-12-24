@@ -14,6 +14,7 @@ on:
       - fix/zenora-media-thumbnail-video-ratio-20261224
       - fix/zenora-media-aspect-ratio-blur-state-20261224
       - fix/zenora-preview-blur-render-paths-20261224
+      - feat/zenora-telegram-bubble-groups-gradient-20261225
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
@@ -1363,6 +1364,8 @@ jobs:
           - Photo uploads use on-device orientation normalization and size optimization (max 2560px edge); GIF and video originals remain unchanged.
           - Photo/GIF previews and video posters are generated locally at a maximum 200px edge; dedicated chat-list derivatives remain exact 30x30. Derivatives are cached for retries and attached through client_derivatives_version=1 when the companion API supports it. Older APIs continue using their existing server-side fallback.
           - Companion Web/API branch for client derivative storage: feat/zenora-client-media-derivatives-phase1-20261224 (PR #219; deploy only after review).
+          - Chat bubbles use Telegram-style single/first/middle/last grouping, shared sender headers and one avatar at the end of incoming groups.
+          - Outgoing message gradients are sampled in the shared chat viewport coordinate space, so colors remain continuous as bubbles scroll; media bubbles keep their own no-tail contour.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
           NOTES

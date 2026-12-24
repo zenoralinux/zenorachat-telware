@@ -22,6 +22,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/message_tile_wi
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/chat/utils/message_selection_state.dart';
 import 'package:telware_cross_platform/features/chat/utils/message_direction.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_message_grouping.dart';
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
 
 class ChatMessagesList extends ConsumerStatefulWidget {
@@ -211,6 +212,17 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
         final currentUserId = ref.read(userProvider)?.id ?? '';
         final isSystemMessage = item.isAnnouncement ||
             item.messageType == MessageType.announcement;
+        final groupPosition = ZenoraMessageGroupResolver.resolve(
+          items: widget.chatContent,
+          index: index,
+          roomType: widget.type,
+        );
+        final isGroupStart =
+            groupPosition == ZenoraMessageGroupPosition.single ||
+                groupPosition == ZenoraMessageGroupPosition.first;
+        final isGroupEnd =
+            groupPosition == ZenoraMessageGroupPosition.single ||
+                groupPosition == ZenoraMessageGroupPosition.last;
         final isOutgoingMessage = isZenoraMessageOutgoing(
           roomType: widget.type,
           senderId: item.senderId,
@@ -259,7 +271,9 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
           chatId: roomId,
           isSentByMe: isOutgoingMessage,
           isCurrentUserAuthor: item.senderId == currentUserId,
-          showInfo: widget.type != ChatType.private,
+          showInfo: widget.type != ChatType.private &&
+              (widget.type != ChatType.group || isGroupStart),
+          groupPosition: groupPosition,
           nameColor: senderNameColor,
           highlights: widget.messageMatches[index] ?? const [MapEntry(0, 0)],
           onDownloadTap: (String? filePath) {
@@ -335,6 +349,8 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
 
         final selected = _isSelected(item);
         final selectionMode = widget.selectedMessageKeys.isNotEmpty;
+        final isGroupedMessage =
+            groupPosition != ZenoraMessageGroupPosition.single;
         return (item.parentMessage == null ||
                 widget.chat?.type != ChatType.channel ||
                 widget.alwaysShow == true ||
@@ -351,7 +367,10 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                   duration: const Duration(milliseconds: 150),
                   curve: Curves.easeOutCubic,
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+                  padding: EdgeInsets.symmetric(
+                    vertical: isGroupedMessage ? 1 : 2,
+                    horizontal: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: selected
                         ? const Color(0x1F3390EC)
@@ -390,15 +409,21 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                           absorbing: selectionMode,
                           child: Padding(
                             padding: const EdgeInsetsDirectional.only(end: 7),
-                            child: MessageSenderAvatarWidget(
-                              key: ValueKey(
-                                'sender-avatar-${senderAvatarIdentity ?? senderId}',
-                              ),
-                              userId: tileMessage.senderId,
-                              senderDisplayName: tileMessage.searchSenderDisplayName,
-                              avatarUrl: tileMessage.searchSenderAvatarUrl,
-                              avatarIdentity: senderAvatarIdentity,
-                              size: 34,
+                            child: SizedBox(
+                              width: 34,
+                              child: isGroupEnd
+                                  ? MessageSenderAvatarWidget(
+                                      key: ValueKey(
+                                        'sender-avatar-${senderAvatarIdentity ?? senderId}',
+                                      ),
+                                      userId: tileMessage.senderId,
+                                      senderDisplayName:
+                                          tileMessage.searchSenderDisplayName,
+                                      avatarUrl: tileMessage.searchSenderAvatarUrl,
+                                      avatarIdentity: senderAvatarIdentity,
+                                      size: 34,
+                                    )
+                                  : const SizedBox.shrink(),
                             ),
                           ),
                         ),

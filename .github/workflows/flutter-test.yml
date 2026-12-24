@@ -14,6 +14,7 @@ on:
       - feat/zenora-client-media-derivatives-phase2-20261224
       - fix/zenora-media-preview-200px-chatlist-30-20261224
       - fix/zenora-preview-blur-render-paths-20261224
+      - feat/zenora-telegram-bubble-groups-gradient-20261225
       - fix/zenora-search-presence-room-preview-20261223
       - feat/zenora-attachment-files-music-picker-20261222
       - feat/zenora-telegram-contacts-20261223
@@ -145,6 +146,9 @@ jobs:
 
       - name: Run Telegram-style group admin message header tests
         run: flutter test test/features/chat/widgets/sender_name_header_test.dart
+
+      - name: Run Telegram-style message grouping and bubble contour tests
+        run: flutter test test/features/chat/utils/zenora_message_grouping_test.dart
 
       - name: Run Zenora public and private room-link contract tests
         run: flutter test test/features/groups/zenora_room_link_handler_test.dart
