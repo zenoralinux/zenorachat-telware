@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -23,7 +24,7 @@ void main() {
     if (await root.exists()) await root.delete(recursive: true);
   });
 
-  test('photo preparation makes a bounded upload and exact 30px chat thumbnail', () async {
+  test('photo preparation makes a bounded upload, 200px preview and exact 30px chat thumbnail', () async {
     final source = File('${sourceDirectory.path}/sample.png');
     final original = img.Image(width: 320, height: 180);
     await source.writeAsBytes(img.encodePng(original), flush: true);
@@ -42,8 +43,8 @@ void main() {
     expect((derivatives['chat_list'] as Map)['height'], 30);
 
     final preview = derivatives['preview'] as Map;
-    expect((preview['width'] as int), lessThanOrEqualTo(960));
-    expect((preview['height'] as int), lessThanOrEqualTo(960));
+    expect((preview['width'] as int), lessThanOrEqualTo(200));
+    expect((preview['height'] as int), lessThanOrEqualTo(200));
 
     final uploadedImage = img.decodeImage(await bundle.uploadFile.readAsBytes());
     final chatImage = img.decodeImage(
@@ -52,6 +53,11 @@ void main() {
     expect(uploadedImage, isNotNull);
     expect(chatImage?.width, 30);
     expect(chatImage?.height, 30);
+    final previewImage = img.decodeImage(
+      await bundle.derivativeFiles['preview']!.readAsBytes(),
+    );
+    expect(previewImage, isNotNull);
+    expect(math.max(previewImage!.width, previewImage.height), lessThanOrEqualTo(200));
 
     final cachedAgain = await processor.preparePhoto(source.path);
     expect(cachedAgain, isNotNull);
@@ -74,5 +80,10 @@ void main() {
     expect(bundle.manifest['media_kind'], 'gif');
     expect(bundle.derivativeFiles.containsKey('preview'), isTrue);
     expect(bundle.derivativeFiles.containsKey('chat_list'), isTrue);
+    final previewImage = img.decodeImage(
+      await bundle.derivativeFiles['preview']!.readAsBytes(),
+    );
+    expect(previewImage, isNotNull);
+    expect(math.max(previewImage!.width, previewImage.height), lessThanOrEqualTo(200));
   });
 }
