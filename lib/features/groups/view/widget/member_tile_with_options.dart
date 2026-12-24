@@ -57,6 +57,7 @@ class _MemberTileWithOptionsState extends ConsumerState<MemberTileWithOptions> {
                 ProfileAvatarWidget(
                   text: widget.text,
                   imagePath: widget.imagePath,
+                  authenticatedImage: true,
                 ),
                 if (widget.showSelected)
                   Positioned(
