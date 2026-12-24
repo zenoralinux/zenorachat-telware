@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
 import 'package:video_player/video_player.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
@@ -521,12 +522,12 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     );
   }
 
-  Widget _buildPoster() {
+  Widget _buildPoster({bool blurred = true}) {
     final preview = (widget.previewUrl ?? '').trim();
     if (preview.isEmpty) return _placeholder(
       showDownload: !widget.autoDownload && !widget.manualDownload && !_downloading,
     );
-    return Image.network(
+    final image = Image.network(
       preview,
       fit: widget.fit,
       gaplessPlayback: true,
@@ -538,6 +539,10 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       errorBuilder: (_, __, ___) => _placeholder(
         showDownload: !widget.autoDownload && !widget.manualDownload && !_downloading,
       ),
+    );
+    return ZenoraMediaPreviewEffect.motion(
+      enabled: blurred,
+      child: image,
     );
   }
 
@@ -567,14 +572,16 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       return _placeholder(showDownload: !_downloading);
     }
 
-    return Image.network(
-      widget.url,
-      fit: widget.fit,
-      gaplessPlayback: true,
-      filterQuality: FilterQuality.medium,
-      loadingBuilder: (context, child, progress) =>
-          progress == null ? child : _placeholder(),
-      errorBuilder: (_, __, ___) => _placeholder(),
+    return ZenoraMediaPreviewEffect.motion(
+      child: Image.network(
+        widget.url,
+        fit: widget.fit,
+        gaplessPlayback: true,
+        filterQuality: FilterQuality.medium,
+        loadingBuilder: (context, child, progress) =>
+            progress == null ? child : _placeholder(),
+        errorBuilder: (_, __, ___) => _placeholder(),
+      ),
     );
   }
 
@@ -625,7 +632,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
           ),
         );
       } else {
-        media = _buildPoster();
+        media = _buildPoster(blurred: !hasLocalFile);
       }
     } else {
       media = _buildImage();

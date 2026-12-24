@@ -940,11 +940,14 @@ class ChatRemoteRepository {
                 : <dynamic>[row];
             final mediaItems = rawMediaItems.map((value) {
               final item = _asMap(value);
+              final preview = client.resolvePublicUrl(item['preview_url']);
+              final legacyThumbnail =
+                  client.resolvePublicUrl(item['legacy_thumbnail_url']);
               final thumbnail = _firstNonEmpty(<dynamic>[
-                item['thumbnail_url'],
+                preview,
                 item['message_thumbnail_url'],
+                item['thumbnail_url'],
                 item['chat_thumbnail_url'],
-                item['preview_url'],
               ]);
               final itemMime = (item['mime'] ?? 'application/octet-stream').toString();
               return <String, dynamic>{
@@ -954,10 +957,12 @@ class ChatRemoteRepository {
                 'mediaKind': normalizeZenoraMediaItemKind(item),
                 'duration': _asDurationSeconds(item['media_duration']),
                 'sizeBytes': _asInt(item['size_bytes']),
-                'width': _asInt(item['image_width'] ?? item['media_width']),
-                'height': _asInt(item['image_height'] ?? item['media_height']),
+                'width': _asInt(item['width'] ?? item['image_width'] ?? item['media_width']),
+                'height': _asInt(item['height'] ?? item['image_height'] ?? item['media_height']),
                 'storedName': (item['stored_name'] ?? '').toString(),
                 'fileUrl': client.resolvePublicUrl(item['file_url']),
+                'previewUrl': preview,
+                'legacyThumbnailUrl': legacyThumbnail,
                 'thumbnailUrl': client.resolvePublicUrl(thumbnail),
                 'downloadUrl': client.mediaDownloadUrl(item['stored_name']),
                 'filePath': '',
@@ -1010,9 +1015,9 @@ class ChatRemoteRepository {
           case 'video':
             contentType = MessageContentType.video;
             final videoPoster = client.resolvePublicUrl(_firstNonEmpty(<dynamic>[
+              row['preview_url'],
               row['message_thumbnail_url'],
               row['thumbnail_url'],
-              row['preview_url'],
             ]));
             content = VideoContent(
               mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
@@ -1080,9 +1085,9 @@ class ChatRemoteRepository {
                 ? protectedGifUrl
                 : client.mediaDownloadUrlFromPublicUrl(row['file_url']);
             final gifThumbnail = client.resolvePublicUrl(_firstNonEmpty(<dynamic>[
+              row['preview_url'],
               row['message_thumbnail_url'],
               row['thumbnail_url'],
-              row['preview_url'],
               row['thumbnail_path'],
             ]));
             content = GIFContent(

@@ -10,6 +10,7 @@ on:
       - feat/zenora-android-branding-splash-20261224
       - feat/zenora-client-media-derivatives-phase2-20261224
       - fix/zenora-media-preview-200px-chatlist-30-20261224
+      - fix/zenora-media-bubble-ratio-blur-20261224
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
@@ -1318,6 +1319,8 @@ jobs:
           - Sticker Bot inline keyboards render as translucent blurred controls outside the message bubble, preserve every button in a row and refresh the replaced message immediately after callbacks.
           - Tapping a Sticker Bot /start message re-sends the command through the authenticated message API; the initial Start action remains available before the first conversation message.
           - Private chat Clear History uses the existing message-delete APIs in bounded pages while keeping the conversation. Delete Chat uses the existing one-sided/two-sided chat-delete contract and leaves groups/channels through the same authoritative bulk action.
+          - Photo, video and GIF message bubbles preserve each media's original aspect ratio while keeping the existing per-kind width limits stable.
+          - In-chat photo previews use the Web 14px blur / 1.08 scale treatment; video and GIF posters use the Web 1.4px blur, 0.86 saturation and 1.03 scale treatment. Effects disappear when the full media is ready.
           - Photo uploads use on-device orientation normalization and size optimization (max 2560px edge); GIF and video originals remain unchanged.
           - Photo/GIF previews and video posters are generated locally at a maximum 200px edge; dedicated chat-list derivatives remain exact 30x30. Derivatives are cached for retries and attached through client_derivatives_version=1 when the companion API supports it. Older APIs continue using their existing server-side fallback.
           - Companion Web/API branch for client derivative storage: feat/zenora-client-media-derivatives-phase1-20261224 (PR #219; deploy only after review).

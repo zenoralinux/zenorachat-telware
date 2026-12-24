@@ -6,6 +6,8 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_media_bubble_layout.dart';
 
 class ZenoraVideoMessageWidget extends StatefulWidget {
   final VideoContent content;
@@ -228,13 +230,18 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final width = (MediaQuery.sizeOf(context).width * .72).clamp(190.0, 320.0).toDouble();
-    final ratio = widget.content.videoWidth != null &&
-            widget.content.videoHeight != null &&
-            widget.content.videoWidth! > 0 &&
-            widget.content.videoHeight! > 0
-        ? (widget.content.videoWidth! / widget.content.videoHeight!).clamp(.65, 1.9).toDouble()
-        : 16 / 9;
+    final ratio = ZenoraMediaBubbleLayout.ratioForDimensions(
+      width: widget.content.videoWidth ?? 0,
+      height: widget.content.videoHeight ?? 0,
+      fallback: 16 / 9,
+    );
+    final mediaSize = ZenoraMediaBubbleLayout.fromViewport(
+      viewportWidth: MediaQuery.sizeOf(context).width,
+      widthFraction: .72,
+      minWidth: 190,
+      maxWidth: 320,
+      aspectRatio: ratio,
+    );
     final local = _hasLocalFile;
     final durationText = _formatDuration(_duration);
     final sizeText = _formatSize(_size);
@@ -243,114 +250,126 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 320, maxHeight: 390),
-          child: SizedBox(
-            width: width,
-            child: AspectRatio(
-              aspectRatio: ratio,
-              child: Material(
-                color: const Color(0xFF202127),
-                borderRadius: BorderRadius.circular(12),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: _openViewer,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (_thumbnailUrl.isNotEmpty)
-                        Image.network(
-                          _thumbnailUrl,
-                          fit: BoxFit.cover,
-                          gaplessPlayback: true,
-                          errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF24262C)),
-                        )
-                      else
-                        const ColoredBox(color: Color(0xFF24262C)),
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Colors.transparent, Color(0x66000000)],
-                          ),
-                        ),
+        SizedBox(
+          width: mediaSize.width,
+          height: mediaSize.height,
+          child: Material(
+            color: const Color(0xFF202127),
+            borderRadius: BorderRadius.circular(12),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: _openViewer,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (_thumbnailUrl.isNotEmpty)
+                    ZenoraMediaPreviewEffect.motion(
+                      enabled: !local,
+                      child: Image.network(
+                        _thumbnailUrl,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                        errorBuilder: (_, __, ___) =>
+                            const ColoredBox(color: Color(0xFF24262C)),
                       ),
-                      Center(
-                        child: Material(
-                          color: Colors.black.withOpacity(.52),
-                          shape: const CircleBorder(),
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: widget.content.isUploading
-                                ? widget.onCancelUpload
+                    )
+                  else
+                    const ColoredBox(color: Color(0xFF24262C)),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.transparent, Color(0x66000000)],
+                      ),
+                    ),
+                  ),
+                  Center(
+                    child: Material(
+                      color: Colors.black.withOpacity(.52),
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: widget.content.isUploading
+                            ? widget.onCancelUpload
+                            : widget.content.uploadFailed
+                                ? widget.onRetryUpload
+                                : (_downloading
+                                    ? _downloadOrCancel
+                                    : (local ? _openViewer : _downloadOrCancel)),
+                        child: SizedBox(
+                          width: 58,
+                          height: 58,
+                          child: Center(
+                            child: widget.content.isUploading
+                                ? Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      SizedBox(
+                                        width: 35,
+                                        height: 35,
+                                        child: CircularProgressIndicator(
+                                          value: widget.content.uploadProgress,
+                                          strokeWidth: 2.8,
+                                          color: Colors.white,
+                                          backgroundColor: Colors.white24,
+                                        ),
+                                      ),
+                                      const Icon(Icons.close_rounded, color: Colors.white, size: 21),
+                                    ],
+                                  )
                                 : widget.content.uploadFailed
-                                    ? widget.onRetryUpload
-                                    : (_downloading
-                                        ? _downloadOrCancel
-                                        : (local ? _openViewer : _downloadOrCancel)),
-                            child: SizedBox(
-                              width: 58,
-                              height: 58,
-                              child: Center(
-                                child: widget.content.isUploading
-                                    ? Stack(
-                                        alignment: Alignment.center,
-                                        children: [
-                                          SizedBox(
+                                    ? const Icon(Icons.refresh_rounded, color: Colors.white, size: 32)
+                                    : _downloading
+                                        ? SizedBox(
                                             width: 35,
                                             height: 35,
                                             child: CircularProgressIndicator(
-                                              value: widget.content.uploadProgress,
+                                              value: _progress,
                                               strokeWidth: 2.8,
                                               color: Colors.white,
                                               backgroundColor: Colors.white24,
                                             ),
+                                          )
+                                        : Icon(
+                                            _failed
+                                                ? Icons.refresh_rounded
+                                                : (local
+                                                    ? Icons.play_arrow_rounded
+                                                    : Icons.download_rounded),
+                                            color: Colors.white,
+                                            size: 32,
                                           ),
-                                          const Icon(Icons.close_rounded, color: Colors.white, size: 21),
-                                        ],
-                                      )
-                                    : widget.content.uploadFailed
-                                        ? const Icon(Icons.refresh_rounded, color: Colors.white, size: 32)
-                                        : _downloading
-                                            ? SizedBox(
-                                                width: 35,
-                                                height: 35,
-                                                child: CircularProgressIndicator(
-                                                  value: _progress,
-                                                  strokeWidth: 2.8,
-                                                  color: Colors.white,
-                                                  backgroundColor: Colors.white24,
-                                                ),
-                                              )
-                                            : Icon(
-                                                _failed ? Icons.refresh_rounded
-                                                    : (local ? Icons.play_arrow_rounded : Icons.download_rounded),
-                                                color: Colors.white,
-                                                size: 32,
-                                              ),
-                              ),
-                            ),
                           ),
                         ),
                       ),
-                      if (durationText.isNotEmpty)
-                        Positioned(left: 9, bottom: 9, child: _VideoBadge(text: durationText)),
-                      if (sizeText.isNotEmpty)
-                        Positioned(right: 9, bottom: 9, child: _VideoBadge(text: sizeText)),
-                      if (_failed)
-                        const Positioned(right: 9, top: 9, child: Icon(Icons.error_outline, color: Colors.white, size: 19)),
-                    ],
+                    ),
                   ),
-                ),
+                  if (durationText.isNotEmpty)
+                    Positioned(left: 9, bottom: 9, child: _VideoBadge(text: durationText)),
+                  if (sizeText.isNotEmpty)
+                    Positioned(right: 9, bottom: 9, child: _VideoBadge(text: sizeText)),
+                  if (_failed)
+                    const Positioned(
+                      right: 9,
+                      top: 9,
+                      child: Icon(Icons.error_outline, color: Colors.white, size: 19),
+                    ),
+                ],
               ),
             ),
           ),
         ),
         if ((widget.content.caption ?? '').trim().isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-            child: Text(widget.content.caption!, style: const TextStyle(color: Colors.white, fontSize: 14)),
+          SizedBox(
+            width: mediaSize.width,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+              child: Text(
+                widget.content.caption!,
+                style: const TextStyle(color: Colors.white, fontSize: 14),
+              ),
+            ),
           ),
       ],
     );

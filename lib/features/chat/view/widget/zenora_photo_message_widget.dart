@@ -8,6 +8,8 @@ import 'package:telware_cross_platform/features/chat/utils/zenora_media_kind.dar
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_media_bubble_layout.dart';
 
 class ZenoraPhotoMessageWidget extends StatelessWidget {
   final ImageContent content;
@@ -76,8 +78,11 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
   double _aspectRatio(Map<String, dynamic> item) {
     final width = double.tryParse((item['width'] ?? 0).toString()) ?? 0;
     final height = double.tryParse((item['height'] ?? 0).toString()) ?? 0;
-    if (width <= 0 || height <= 0) return 1;
-    return (width / height).clamp(.58, 1.85).toDouble();
+    return ZenoraMediaBubbleLayout.ratioForDimensions(
+      width: width,
+      height: height,
+      fallback: 1,
+    );
   }
 
   void _openViewer(BuildContext context, List<Map<String, dynamic>> items, int index) {
@@ -118,38 +123,42 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
     if (items.length <= 1) {
       final item = items.first;
       final ratio = _aspectRatio(item);
-      final width = (MediaQuery.sizeOf(context).width * .72).clamp(180.0, 310.0).toDouble();
+      final mediaSize = ZenoraMediaBubbleLayout.fromViewport(
+        viewportWidth: MediaQuery.sizeOf(context).width,
+        widthFraction: .72,
+        minWidth: 180,
+        maxWidth: 310,
+        aspectRatio: ratio,
+      );
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 310, maxHeight: 390),
-            child: SizedBox(
-              width: width,
-              child: AspectRatio(
-                aspectRatio: ratio,
-                child: _ZenoraPhotoTile(
-                  item: item,
-                  messageKey: messageKey,
-                  forceSquare: false,
-                  onOpen: () => _openViewer(context, items, 0),
-                  onDownloaded: (uploadId, path) => onDownloadTap(path),
-                  isUploading: isUploading,
-                  uploadProgress: uploadProgress,
-                  uploadFailed: uploadFailed,
-                  onCancelUpload: onCancelUpload,
-                  onRetryUpload: onRetryUpload,
-                ),
-              ),
+          SizedBox(
+            width: mediaSize.width,
+            height: mediaSize.height,
+            child: _ZenoraPhotoTile(
+              item: item,
+              messageKey: messageKey,
+              forceSquare: false,
+              onOpen: () => _openViewer(context, items, 0),
+              onDownloaded: (uploadId, path) => onDownloadTap(path),
+              isUploading: isUploading,
+              uploadProgress: uploadProgress,
+              uploadFailed: uploadFailed,
+              onCancelUpload: onCancelUpload,
+              onRetryUpload: onRetryUpload,
             ),
           ),
           if ((content.caption ?? '').trim().isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 9, 8, 5),
-              child: Text(
-                content.caption!,
-                style: const TextStyle(color: Colors.white, fontSize: 14),
+            SizedBox(
+              width: mediaSize.width,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 9, 8, 5),
+                child: Text(
+                  content.caption!,
+                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                ),
               ),
             ),
         ],
@@ -290,12 +299,20 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
   String get _cacheKey => '${_isVideo ? 'video' : 'photo'}_${widget.messageKey}_$_uploadId';
 
   String get _thumbnailUrl => (
+        widget.item['previewUrl'] ??
+        widget.item['preview_url'] ??
         widget.item['thumbnailUrl'] ??
         widget.item['thumbnail_url'] ??
         widget.item['message_thumbnail_url'] ??
         widget.item['chat_thumbnail_url'] ??
         ''
       ).toString().trim();
+
+  bool get _hasClearPreview =>
+      (widget.item['previewUrl'] ?? widget.item['preview_url'] ?? '')
+          .toString()
+          .trim()
+          .isNotEmpty;
 
   String get _downloadUrl => (
         widget.item['downloadUrl'] ??
@@ -385,7 +402,7 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
         child: Center(child: Icon(Icons.image_outlined, color: Colors.white38, size: 34)),
       );
     }
-    return Image.network(
+    final image = Image.network(
       _thumbnailUrl,
       width: double.infinity,
       height: double.infinity,
@@ -396,6 +413,16 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
         child: Center(child: Icon(Icons.broken_image_outlined, color: Colors.white38, size: 34)),
       ),
     );
+    // The Web photo class uses blur(14px) scale(1.08). Legacy server
+    // thumbnails are already blurred, so only an explicit preview derivative
+    // receives the client-side effect.
+    if (_isVideo) {
+      return ZenoraMediaPreviewEffect.motion(child: image);
+    }
+    if (_hasClearPreview) {
+      return ZenoraMediaPreviewEffect.photo(child: image);
+    }
+    return image;
   }
 
   Widget _photo() {

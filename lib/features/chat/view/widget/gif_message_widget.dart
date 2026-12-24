@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/gif_media_preview.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_media_bubble_layout.dart';
 
 /// Displays animated GIFs inline, with the original media ratio.
 class GifMessageWidget extends StatelessWidget {
@@ -32,11 +33,11 @@ class GifMessageWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sourceRatio = gifWidth > 0 && gifHeight > 0
-        ? gifWidth / gifHeight
-        : 1.18;
-    final ratio =
-        sourceRatio.isFinite && sourceRatio > 0 ? sourceRatio : 1.18;
+    final ratio = ZenoraMediaBubbleLayout.ratioForDimensions(
+      width: gifWidth,
+      height: gifHeight,
+      fallback: 1.18,
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -44,16 +45,14 @@ class GifMessageWidget extends StatelessWidget {
         final availableWidth = constraints.maxWidth.isFinite
             ? constraints.maxWidth
             : screen.width * .72;
-        final maxWidth =
-            math.min(340.0, math.min(availableWidth, screen.width * .82))
-                .toDouble();
-        final maxHeight = math.min(320.0, screen.height * .44).toDouble();
-        var width = maxWidth;
-        var height = width / ratio;
-        if (height > maxHeight) {
-          height = maxHeight;
-          width = height * ratio;
-        }
+        final width = math
+            .min(340.0, math.min(availableWidth, screen.width * .82))
+            .toDouble();
+        final mediaSize = ZenoraMediaBubbleLayout.fit(
+          width: width,
+          aspectRatio: ratio,
+        );
+
         return GestureDetector(
           // Inline GIF taps are inert: unlike ordinary videos they never open
           // the media viewer or the generic message action menu.
@@ -64,8 +63,8 @@ class GifMessageWidget extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             clipBehavior: Clip.antiAlias,
             child: SizedBox(
-              width: width,
-              height: height,
+              width: mediaSize.width,
+              height: mediaSize.height,
               child: GifMediaPreview(
                 url: url,
                 fileName: fileName,
