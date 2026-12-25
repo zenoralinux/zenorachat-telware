@@ -286,6 +286,7 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
   bool _failed = false;
   double? _progress;
   String? _localPath;
+  bool _restoringCache = false;
   int get _uploadId =>
       int.tryParse((widget.item['uploadId'] ?? widget.item['upload_id'] ?? 0).toString()) ?? 0;
 
@@ -351,12 +352,19 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
     _localPath = (widget.item['filePath'] ?? widget.item['file_path'] ?? '').toString();
     if (_localPath!.isEmpty || !File(_localPath!).existsSync()) {
       _localPath = null;
+      _restoringCache = _downloadUrl.isNotEmpty;
       unawaited(_restoreCachedMedia());
     }
   }
 
   Future<void> _restoreCachedMedia() async {
-    if (_uploadId <= 0 || _downloadUrl.isEmpty) return;
+    if (_downloadUrl.isEmpty ||
+        (_uploadId <= 0 && widget.messageKey.trim().isEmpty)) {
+      if (mounted && _restoringCache) {
+        setState(() => _restoringCache = false);
+      }
+      return;
+    }
     try {
       final path = await ZenoraApiClient.instance.cachedProtectedMediaPath(
         url: _downloadUrl,
@@ -365,9 +373,11 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
       );
       if (!mounted || path == null) return;
       setState(() => _localPath = path);
-      widget.onDownloaded(_uploadId, path);
+      if (_uploadId > 0) widget.onDownloaded(_uploadId, path);
     } catch (error) {
       debugPrint('Zenora photo cache restore failed: $error');
+    } finally {
+      if (mounted) setState(() => _restoringCache = false);
     }
   }
 
@@ -383,6 +393,7 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
         oldWidget.item['downloadUrl'] != widget.item['downloadUrl'] ||
         oldWidget.item['download_url'] != widget.item['download_url']) {
       _localPath = null;
+      _restoringCache = _downloadUrl.isNotEmpty;
       unawaited(_restoreCachedMedia());
     }
   }
@@ -572,6 +583,17 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
                         ),
                       ),
                     ),
+                  ),
+                ),
+              )
+            else if (_restoringCache)
+              const Center(
+                child: SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.4,
+                    color: Colors.white70,
                   ),
                 ),
               )
