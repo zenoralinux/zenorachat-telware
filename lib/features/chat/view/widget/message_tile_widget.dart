@@ -1193,6 +1193,22 @@ class MessageTileWidget extends ConsumerWidget {
                                           ),
                                           const SizedBox(width: 3),
                                         ],
+                                        if (isEdited) ...[
+                                          const Text(
+                                            'edited',
+                                            style: TextStyle(color: Colors.white70, fontSize: 9),
+                                          ),
+                                          const SizedBox(width: 3),
+                                        ],
+                                        if (chat?.type == ChatType.channel || messageModel.viewCount > 0) ...[
+                                          const Icon(Icons.remove_red_eye_outlined, size: 11, color: Colors.white),
+                                          const SizedBox(width: 2),
+                                          Text(
+                                            messageModel.viewCount.toString(),
+                                            style: const TextStyle(color: Colors.white, fontSize: 9),
+                                          ),
+                                          const SizedBox(width: 4),
+                                        ],
                                         Text(
                                           formatTimestamp(messageModel.timestamp),
                                           style: const TextStyle(color: Colors.white, fontSize: 10),
@@ -1379,6 +1395,9 @@ class MessageTileWidget extends ConsumerWidget {
         messageModel.forwardOrigin != null;
     final bool showVoiceStatus = isVoiceMessage &&
         !isForwardedMessage &&
+        !messageModel.isEdited &&
+        chat?.type != ChatType.channel &&
+        messageModel.viewCount == 0 &&
         messageModel.reactions.isEmpty;
     final IconData voiceMessageState = getMessageStateIcon(messageModel);
 
