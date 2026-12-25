@@ -97,7 +97,7 @@ class ZenoraMediaViewer extends StatefulWidget {
 }
 
 class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
-  late final PageController _pageController;
+  late PageController _pageController;
   late final List<Map<String, dynamic>> _items;
   late int _index;
   bool _controlsVisible = true;
@@ -121,7 +121,6 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
   bool _timelineLoaded = false;
   int _timelineTotal = 0;
   int _timelineStartPosition = 0;
-  int? _timelineJumpTarget;
   late final int _openingMessageId;
   late final int _openingUploadId;
 
@@ -463,13 +462,6 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
   }
 
   void _onPageChanged(int value) {
-    final pendingTimelineTarget = _timelineJumpTarget;
-    if (pendingTimelineTarget != null && value != pendingTimelineTarget) {
-      // The old PageView position can emit while its itemCount is being
-      // rebuilt. Ignore it until the post-layout jump reaches the same media.
-      return;
-    }
-    if (pendingTimelineTarget != null) _timelineJumpTarget = null;
     ZenoraMediaTransferManager.instance.cancel(_cacheKey(_current));
     _disposeVideoController();
     setState(() {
@@ -578,11 +570,12 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
         return;
       }
 
-      final currentPage = _pageController.hasClients
-          ? (_pageController.page?.round() ?? _index)
-          : _index;
-      final shouldJumpAfterLayout = currentPage != target;
-      if (shouldJumpAfterLayout) _timelineJumpTarget = target;
+      // Create the controller with the timeline's target page before the
+      // PageView lays out the replacement list. This avoids jumping against
+      // the previous album's smaller scroll extent and briefly showing a
+      // different media item.
+      final previousPageController = _pageController;
+      _pageController = PageController(initialPage: target);
 
       setState(() {
         _items
@@ -599,30 +592,11 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
         _downloadProgress = null;
       });
 
-      if (shouldJumpAfterLayout) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted ||
-              !_pageController.hasClients ||
-              target >= _items.length) {
-            if (_timelineJumpTarget == target) _timelineJumpTarget = null;
-            return;
-          }
-          final targetItem = _items[target];
-          if (_messageId(targetItem) != visibleMessageId ||
-              _uploadId(targetItem) != visibleUploadId) {
-            if (_timelineJumpTarget == target) _timelineJumpTarget = null;
-            return;
-          }
-
-          // Wait until PageView has the new itemCount; a jump issued before
-          // this layout can be clamped to the old album's shorter extent.
-          _pageController.jumpToPage(target);
-          if (_timelineJumpTarget == target &&
-              _pageController.page?.round() == target) {
-            _timelineJumpTarget = null;
-          }
-        });
-      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        // The updated PageView detaches from its previous controller during
+        // this frame. Dispose the retired controller only after that happens.
+        previousPageController.dispose();
+      });
       await _prepareCurrentVideo();
     } catch (error) {
       debugPrint('Zenora media timeline unavailable; using current message media: $error');
