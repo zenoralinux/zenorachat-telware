@@ -568,13 +568,16 @@ class ChattingController {
             final sticker = message.content as StickerContent;
             final assetPath = (sticker.filePath ?? '').trim();
             if (assetPath.startsWith('assets/')) {
-              unawaited(_sendPendingZenoraGreetingStickerMessage(
+              unawaited(sendGreetingStickerMessage(
                 chatId: chatId,
+                assetPath: assetPath,
                 localMessageId: message.localId,
               ));
             } else {
-              unawaited(_sendPendingZenoraStickerMessage(
+              unawaited(sendStickerMessage(
                 chatId: chatId,
+                stickerName: sticker.fileName ?? '',
+                replyToMessageId: message.parentMessage,
                 localMessageId: message.localId,
               ));
             }
@@ -1528,6 +1531,7 @@ class ChattingController {
     String? replyToMessageId,
     int channelThreadChannelRoomId = 0,
     int channelThreadChannelMessageId = 0,
+    String? localMessageId,
   }) async {
     final normalizedChatId = chatId.trim();
     final roomId = int.tryParse(normalizedChatId) ?? 0;
@@ -1537,30 +1541,46 @@ class ChattingController {
     final chat = notifier.getChatById(normalizedChatId);
     if (chat == null || !chat.canSendMessages) return false;
 
-    final operationKey = '$normalizedChatId:$uploadId';
+    var operationLocalId = (localMessageId ?? '').trim();
+    MessageModel? pending;
+    if (operationLocalId.isNotEmpty) {
+      for (final candidate in chat.messages) {
+        if (candidate.localId == operationLocalId &&
+            candidate.id == null &&
+            candidate.content is GIFContent) {
+          pending = candidate;
+          break;
+        }
+      }
+      if (pending == null) return false;
+    } else {
+      final created = notifier.addSentMessage(
+        content: GIFContent(
+          mediaUrl: mediaUrl,
+          filePath: filePath,
+          fileName: fileName ?? 'GIF',
+          uploadId: uploadId,
+          mime: mime,
+          gifWidth: gifWidth,
+          gifHeight: gifHeight,
+          downloadUrl: downloadUrl,
+          thumbnailUrl: thumbnailUrl,
+          sizeBytes: sizeBytes,
+          duration: duration,
+        ),
+        chatId: normalizedChatId,
+        msgType: MessageType.normal,
+        msgContentType: MessageContentType.GIF,
+        parentMessageId: replyToMessageId,
+        isForward: false,
+      );
+      operationLocalId = created.msgLocalId;
+      pending = chat.messages.firstWhere(
+        (candidate) => candidate.localId == operationLocalId,
+      );
+    }
+    final operationKey = _outboxKey(normalizedChatId, operationLocalId);
     if (!_gifSendInProgress.add(operationKey)) return false;
-
-    // Publish a complete optimistic GIF bubble before waiting on the send API.
-    final pending = notifier.addSentMessage(
-      content: GIFContent(
-        mediaUrl: mediaUrl,
-        filePath: filePath,
-        fileName: fileName ?? 'GIF',
-        uploadId: uploadId,
-        mime: mime,
-        gifWidth: gifWidth,
-        gifHeight: gifHeight,
-        downloadUrl: downloadUrl,
-        thumbnailUrl: thumbnailUrl,
-        sizeBytes: sizeBytes,
-        duration: duration,
-      ),
-      chatId: normalizedChatId,
-      msgType: MessageType.normal,
-      msgContentType: MessageContentType.GIF,
-      parentMessageId: replyToMessageId,
-      isForward: false,
-    );
     try {
       // Persist the optimistic bubble before the network request. Keep this
       // inside the guarded path so a local-storage failure also rolls it back.
@@ -1572,6 +1592,7 @@ class ChattingController {
       final payload = await ZenoraApiClient.instance.sendSavedGifMessage(
         roomId: roomId,
         uploadId: uploadId,
+        clientMessageId: operationLocalId,
         replyToId: replyToId,
         channelThreadChannelRoomId: channelThreadChannelRoomId,
         channelThreadChannelMessageId: channelThreadChannelMessageId,
@@ -1591,10 +1612,11 @@ class ChattingController {
       // Promote the exact pending object; history refresh deduplicates by this ID.
       notifier.updateMsgId(
         newMsgId: messageId.toString(),
-        msgLocalId: pending.msgLocalId,
+        msgLocalId: operationLocalId,
         chatId: normalizedChatId,
         isAppropriate: true,
       );
+      _clearOutboxRetryState(operationKey);
       await _localRepository.setChats(
         _ref.read(chatsViewModelProvider),
         _ref.read(userProvider)!.id!,
@@ -1613,14 +1635,22 @@ class ChattingController {
     } catch (error, stackTrace) {
       debugPrint('Zenora GIF send failed: $error');
       debugPrint(stackTrace.toString());
-      notifier.removeLocalMessage(normalizedChatId, pending.msgLocalId);
+      final retrying = _scheduleOutboxRetry(
+        operationKey,
+        _outboxStatusCode(error),
+      );
+      debugPrint(
+        retrying
+            ? 'Zenora GIF send remains queued for automatic retry: $error'
+            : 'Zenora GIF send failed permanently: $error',
+      );
       try {
         await _localRepository.setChats(
           _ref.read(chatsViewModelProvider),
           _ref.read(userProvider)!.id!,
         );
       } catch (persistError) {
-        debugPrint('Failed to persist removed pending GIF message: $persistError');
+        debugPrint('Failed to persist pending GIF message: $persistError');
       }
       return false;
     } finally {
@@ -1637,6 +1667,7 @@ class ChattingController {
     required int durationSeconds,
     String caption = '',
     String? replyToMessageId,
+    String? localMessageId,
   }) async {
     final normalizedChatId = chatId.trim();
     final roomId = int.tryParse(normalizedChatId) ?? 0;
@@ -1646,23 +1677,40 @@ class ChattingController {
     final chat = notifier.getChatById(normalizedChatId);
     if (chat == null || !chat.canSendMessages) return false;
 
-    final operationKey = '$normalizedChatId:${filePath.hashCode}';
+    var operationLocalId = (localMessageId ?? '').trim();
+    MessageModel? pending;
+    if (operationLocalId.isNotEmpty) {
+      for (final candidate in chat.messages) {
+        if (candidate.localId == operationLocalId &&
+            candidate.id == null &&
+            candidate.content is GIFContent) {
+          pending = candidate;
+          break;
+        }
+      }
+      if (pending == null) return false;
+    } else {
+      final created = notifier.addSentMessage(
+        content: GIFContent(
+          filePath: filePath,
+          fileName: fileName,
+          uploadId: 0,
+          mime: 'video/mp4',
+          duration: durationSeconds,
+        ),
+        chatId: normalizedChatId,
+        msgType: MessageType.normal,
+        msgContentType: MessageContentType.GIF,
+        parentMessageId: replyToMessageId,
+        isForward: false,
+      );
+      operationLocalId = created.msgLocalId;
+      pending = chat.messages.firstWhere(
+        (candidate) => candidate.localId == operationLocalId,
+      );
+    }
+    final operationKey = _outboxKey(normalizedChatId, operationLocalId);
     if (!_gifSendInProgress.add(operationKey)) return false;
-
-    final pending = notifier.addSentMessage(
-      content: GIFContent(
-        filePath: filePath,
-        fileName: fileName,
-        uploadId: 0,
-        mime: 'video/mp4',
-        duration: durationSeconds,
-      ),
-      chatId: normalizedChatId,
-      msgType: MessageType.normal,
-      msgContentType: MessageContentType.GIF,
-      parentMessageId: replyToMessageId,
-      isForward: false,
-    );
     try {
       await _localRepository.setChats(
         _ref.read(chatsViewModelProvider),
@@ -1673,6 +1721,7 @@ class ChattingController {
         roomId: roomId,
         filePath: filePath,
         fileName: fileName,
+        clientMessageId: operationLocalId,
         caption: caption,
         replyToId: replyToId,
       );
@@ -1688,10 +1737,11 @@ class ChattingController {
       }
       notifier.updateMsgId(
         newMsgId: messageId.toString(),
-        msgLocalId: pending.msgLocalId,
+        msgLocalId: operationLocalId,
         chatId: normalizedChatId,
         isAppropriate: true,
       );
+      _clearOutboxRetryState(operationKey);
       await _localRepository.setChats(
         _ref.read(chatsViewModelProvider),
         _ref.read(userProvider)!.id!,
@@ -1707,14 +1757,22 @@ class ChattingController {
     } catch (error, stackTrace) {
       debugPrint('Zenora gallery GIF send failed: $error');
       debugPrint(stackTrace.toString());
-      notifier.removeLocalMessage(normalizedChatId, pending.msgLocalId);
+      final retrying = _scheduleOutboxRetry(
+        operationKey,
+        _outboxStatusCode(error),
+      );
+      debugPrint(
+        retrying
+            ? 'Zenora gallery GIF remains queued for automatic retry: $error'
+            : 'Zenora gallery GIF failed permanently: $error',
+      );
       try {
         await _localRepository.setChats(
           _ref.read(chatsViewModelProvider),
           _ref.read(userProvider)!.id!,
         );
       } catch (persistError) {
-        debugPrint('Failed to persist removed pending GIF message: $persistError');
+        debugPrint('Failed to persist pending GIF message: $persistError');
       }
       return false;
     } finally {
@@ -1729,6 +1787,7 @@ class ChattingController {
     required String chatId,
     required String stickerName,
     String? replyToMessageId,
+    String? localMessageId,
   }) async {
     final normalizedChatId = chatId.trim();
     final token = stickerName.trim().replaceAll('\\', '/');
@@ -1753,13 +1812,42 @@ class ChattingController {
       return true;
     }
 
-    final operationKey = '$normalizedChatId:$token';
+    var operationLocalId = (localMessageId ?? '').trim();
+    MessageModel? pending;
+    if (operationLocalId.isNotEmpty) {
+      for (final candidate in chat.messages) {
+        if (candidate.localId == operationLocalId &&
+            candidate.id == null &&
+            candidate.content is StickerContent) {
+          pending = candidate;
+          break;
+        }
+      }
+      if (pending == null) return false;
+    } else {
+      final created = _ref.read(chatsViewModelProvider.notifier).addSentMessage(
+        content: StickerContent(fileName: token),
+        chatId: normalizedChatId,
+        msgType: MessageType.normal,
+        msgContentType: MessageContentType.sticker,
+        parentMessageId: replyToMessageId,
+        isForward: false,
+      );
+      operationLocalId = created.msgLocalId;
+      pending = chat.messages.firstWhere(
+        (candidate) => candidate.localId == operationLocalId,
+      );
+    }
+
+    final operationKey = _outboxKey(normalizedChatId, operationLocalId);
     if (!_stickerSendInProgress.add(operationKey)) return false;
     try {
+      await _persistCurrentZenoraChats();
       final replyToId = int.tryParse(replyToMessageId ?? '') ?? 0;
       final payload = await ZenoraApiClient.instance.sendStickerMessage(
         roomId: roomId,
         stickerName: token,
+        clientMessageId: operationLocalId,
         replyToId: replyToId,
       );
       final rawMessage = payload['message'];
@@ -1774,6 +1862,13 @@ class ChattingController {
         throw const ZenoraApiException('STICKER_SEND_ACK_INVALID', 502);
       }
 
+      await updateMessageId(
+        msgId: messageId.toString(),
+        msgLocalId: operationLocalId,
+        chatId: normalizedChatId,
+        isAppropriate: true,
+      );
+      _clearOutboxRetryState(operationKey);
       final refreshed = await loadOldMsgs(
         chatId: normalizedChatId,
         count: 8,
@@ -1785,8 +1880,17 @@ class ChattingController {
       }
       return true;
     } catch (error, stackTrace) {
-      debugPrint('Zenora sticker send failed: $error');
+      final retrying = _scheduleOutboxRetry(
+        operationKey,
+        _outboxStatusCode(error),
+      );
+      debugPrint(
+        retrying
+            ? 'Zenora sticker remains queued for automatic retry: $error'
+            : 'Zenora sticker failed permanently: $error',
+      );
       debugPrint(stackTrace.toString());
+      await _persistCurrentZenoraChats();
       return false;
     } finally {
       _stickerSendInProgress.remove(operationKey);
@@ -1800,6 +1904,7 @@ class ChattingController {
     required String chatId,
     required String assetPath,
     String? replyToMessageId,
+    String? localMessageId,
   }) async {
     final normalizedChatId = chatId.trim();
     final roomId = int.tryParse(normalizedChatId) ?? 0;
@@ -1815,14 +1920,44 @@ class ChattingController {
     if (chat == null || !chat.canSendMessages) return false;
 
     final fileName = normalizedAssetPath.split('/').last;
-    final operationKey = '$normalizedChatId:greeting:$normalizedAssetPath';
+    var operationLocalId = (localMessageId ?? '').trim();
+    MessageModel? pending;
+    if (operationLocalId.isNotEmpty) {
+      for (final candidate in chat.messages) {
+        if (candidate.localId == operationLocalId &&
+            candidate.id == null &&
+            candidate.content is StickerContent) {
+          pending = candidate;
+          break;
+        }
+      }
+      if (pending == null) return false;
+    } else {
+      final created = _ref.read(chatsViewModelProvider.notifier).addSentMessage(
+        content: StickerContent(
+          fileName: fileName,
+          filePath: normalizedAssetPath,
+        ),
+        chatId: normalizedChatId,
+        msgType: MessageType.normal,
+        msgContentType: MessageContentType.sticker,
+        parentMessageId: replyToMessageId,
+        isForward: false,
+      );
+      operationLocalId = created.msgLocalId;
+      pending = chat.messages.firstWhere(
+        (candidate) => candidate.localId == operationLocalId,
+      );
+    }
+    final operationKey = _outboxKey(normalizedChatId, operationLocalId);
     if (!_stickerSendInProgress.add(operationKey)) return false;
 
     String? temporaryPath;
     try {
+      await _persistCurrentZenoraChats();
       if (USE_MOCK_DATA) {
         await sendMsg(
-          content: StickerContent(fileName: fileName),
+          content: StickerContent(fileName: fileName, filePath: normalizedAssetPath),
           msgType: MessageType.normal,
           contentType: MessageContentType.sticker,
           chatType: chat.type,
@@ -1845,6 +1980,7 @@ class ChattingController {
         roomId: roomId,
         filePath: assetFile.path,
         fileName: fileName,
+        clientMessageId: operationLocalId,
         replyToId: replyToId,
       );
       final rawMessage = payload['message'];
@@ -1859,6 +1995,13 @@ class ChattingController {
         throw const ZenoraApiException('STICKER_SEND_ACK_INVALID', 502);
       }
 
+      await updateMessageId(
+        msgId: messageId.toString(),
+        msgLocalId: operationLocalId,
+        chatId: normalizedChatId,
+        isAppropriate: true,
+      );
+      _clearOutboxRetryState(operationKey);
       final refreshed = await loadOldMsgs(
         chatId: normalizedChatId,
         count: 8,
@@ -1870,8 +2013,17 @@ class ChattingController {
       }
       return true;
     } catch (error, stackTrace) {
-      debugPrint('Zenora greeting sticker send failed: $error');
+      final retrying = _scheduleOutboxRetry(
+        operationKey,
+        _outboxStatusCode(error),
+      );
+      debugPrint(
+        retrying
+            ? 'Zenora greeting sticker remains queued for automatic retry: $error'
+            : 'Zenora greeting sticker failed permanently: $error',
+      );
       debugPrint(stackTrace.toString());
+      await _persistCurrentZenoraChats();
       return false;
     } finally {
       if (temporaryPath != null) {
@@ -3762,6 +3914,7 @@ class ChattingController {
       final result = await _remoteRepository.sendDocumentMessage(
         chatId: normalizedChatId,
         filePath: sourcePath,
+        clientMessageId: pending.localId,
         fileName: document.fileName,
         caption: caption,
         replyToMessageId: pending.parentMessage,
