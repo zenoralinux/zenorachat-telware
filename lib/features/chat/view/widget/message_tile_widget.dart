@@ -33,6 +33,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/gif_message_wid
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_pack_sheet.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_player_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_player_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_swipe_to_reply.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_picker_sheet.dart';
@@ -78,6 +79,7 @@ class MessageTileWidget extends ConsumerWidget {
   final VoidCallback? onBotStart;
   final String? highlightedReactionEmoji;
   final bool selectionGestureManagedByParent;
+  final bool enableSwipeReply;
   final ZenoraMessageGroupPosition groupPosition;
   final Listenable? bubbleRepaint;
   final void Function(String messageId, Color accentColor)? onOpenReplyPreview;
@@ -110,6 +112,7 @@ class MessageTileWidget extends ConsumerWidget {
       this.onBotStart,
       this.highlightedReactionEmoji,
       this.selectionGestureManagedByParent = false,
+      this.enableSwipeReply = true,
       this.groupPosition = ZenoraMessageGroupPosition.single,
       this.bubbleRepaint,
       this.onOpenReplyPreview});
@@ -963,7 +966,10 @@ class MessageTileWidget extends ConsumerWidget {
             // receives its server ID, so a playing GIF does not restart.
             'message-bubble-$chatId-${messageModel.localId.isNotEmpty ? messageModel.localId : (messageModel.id ?? keyValue.toString())}',
           ),
-          child: ZenoraMessageBubbleSurface(
+          child: ZenoraSwipeToReply(
+            enabled: enableSwipeReply,
+            onReply: () => onReply(messageModel),
+            child: ZenoraMessageBubbleSurface(
             color: !isSentByMe && !noBackGround ? Palette.secondary : null,
             gradient: bubbleGradient,
             repaint: bubbleRepaint,
@@ -1399,6 +1405,7 @@ class MessageTileWidget extends ConsumerWidget {
                 },
               ),
             ),
+          ),
           ),
         ),
             if (inlineRows.isNotEmpty &&

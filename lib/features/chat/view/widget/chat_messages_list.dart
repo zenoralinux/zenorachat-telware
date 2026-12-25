@@ -303,6 +303,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
           onPress: null,
           onLongPress: widget.onLongPress,
           selectionGestureManagedByParent: true,
+          enableSwipeReply: !selectionMode,
           parentMessage: parentMessage,
           thread: thread,
           showExtention: widget.showExtention,
@@ -381,13 +382,12 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                   width: double.infinity,
                   padding: EdgeInsets.symmetric(
                     vertical: isGroupedMessage ? 1 : 2,
-                    horizontal: 2,
+                    horizontal: 0,
                   ),
                   decoration: BoxDecoration(
                     color: selected
                         ? const Color(0x1F3390EC)
                         : Colors.transparent,
-                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
