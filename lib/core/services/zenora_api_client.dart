@@ -1934,7 +1934,6 @@ class ZenoraApiClient {
       cancelToken: cancelToken,
       onProgress: onUploadProgress,
       mediaKind: 'gif',
-      originalFileName: fileName,
       derivatives: derivatives,
     );
     try {
@@ -2006,6 +2005,7 @@ class ZenoraApiClient {
       cancelToken: cancelToken,
       onProgress: onUploadProgress,
       mediaKind: 'gif',
+      originalFileName: fileName,
       derivatives: derivatives,
     );
     try {
