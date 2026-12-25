@@ -391,6 +391,33 @@ class ChattingController {
     });
   }
 
+  /// Restores a persisted retry deadline when the app is opened after a
+  /// process death. It does not consume an attempt while the deadline remains.
+  void _restoreAutomaticMediaRetry(String chatId, String localMessageId) {
+    final state = _readMediaRetryState(chatId, localMessageId);
+    if (state.isEmpty) return;
+    final attempts = int.tryParse((state['attempt_count'] ?? 0).toString()) ?? 0;
+    final inProgress = state['in_progress'] == true;
+    final processId = (state['process_id'] ?? '').toString();
+    if (attempts <= 0 ||
+        (attempts >= _maxAutomaticMediaAttempts && !inProgress) ||
+        (inProgress && processId == _mediaRetryProcessId)) {
+      return;
+    }
+    final nextRetryAt = int.tryParse((state['next_retry_at'] ?? 0).toString()) ?? 0;
+    final remainingMs = nextRetryAt - DateTime.now().millisecondsSinceEpoch;
+    if (inProgress || remainingMs <= 0) {
+      // The room sync loop will resume due or interrupted operations using
+      // their existing operation ID and current attempt number.
+      return;
+    }
+    _scheduleAutomaticMediaRetry(
+      chatId: chatId,
+      localMessageId: localMessageId,
+      delay: Duration(milliseconds: remainingMs),
+    );
+  }
+
   Future<void> _retryPendingZenoraMediaMessage({
     required String chatId,
     required String localMessageId,
@@ -690,6 +717,14 @@ class ChattingController {
       if (chatId == null || chatId.isEmpty) continue;
       for (final message in List<MessageModel>.from(chat.messages)) {
         if (message.senderId != currentUserId) continue;
+        if (message.id == null &&
+            message.localId.isNotEmpty &&
+            (message.content is ImageContent ||
+                message.content is VideoContent ||
+                message.content is AudioContent ||
+                message.content is DocumentContent)) {
+          _restoreAutomaticMediaRetry(chatId, message.localId);
+        }
         if (message.id == null &&
             message.localId.isNotEmpty &&
             message.messageType == MessageType.normal &&
