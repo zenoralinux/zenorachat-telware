@@ -13,6 +13,7 @@ on:
       - feat/zenora-viewer-cache-send-gif-20261225
       - feat/zenora-durable-media-cache-reply-ui-20261225
       - feat/zenora-chat-cache-gestures-selection-release-20261225
+      - fix/zenora-chat-back-reply-gesture-arbitration-20261225
       - feat/zenora-in-chat-search-api-integration-20261223
       - feat/zenora-client-media-derivatives-phase2-20261224
       - fix/zenora-media-preview-200px-chatlist-30-20261224
@@ -222,6 +223,8 @@ jobs:
           lib/features/chat/models/zenora_reaction_policy_refresh.dart
           lib/features/chat/view/widget/message_tile_widget.dart
           lib/features/chat/view/widget/zenora_swipe_to_reply.dart
+          lib/core/gestures/zenora_horizontal_gesture_policy.dart
+          test/features/chat/widgets/zenora_chat_gesture_arbitration_test.dart
           lib/features/chat/view/widget/zenora_cached_media_preview.dart
           lib/features/chat/view/widget/chat_list_media_preview.dart
           test/features/chat/widgets/zenora_swipe_to_reply_test.dart
