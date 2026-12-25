@@ -3061,6 +3061,7 @@ class ChattingController {
             localMessageId: operationLocalId,
             attemptNumber: attemptNumber,
             error: result.appError?.error ?? 'Video Note send was not confirmed.',
+            statusCode: result.appError?.code,
           );
         } else {
           await _persistCurrentZenoraChats();
@@ -3289,6 +3290,7 @@ class ChattingController {
           chatId: chatId, localMessageId: localMessageId,
           attemptNumber: attemptNumber,
           error: result.appError?.error ?? 'Voice message send was not confirmed.',
+          statusCode: result.appError?.code,
         );
         return;
       }
@@ -3342,6 +3344,7 @@ class ChattingController {
           chatId: chatId, localMessageId: localMessageId,
           attemptNumber: attemptNumber,
           error: error is ZenoraApiException ? error.message : 'Voice upload failed.',
+          statusCode: error is ZenoraApiException ? error.statusCode : null,
         );
       }
       await _persistCurrentZenoraChats();
@@ -3585,6 +3588,7 @@ class ChattingController {
           chatId: chatId, localMessageId: localMessageId,
           attemptNumber: attemptNumber,
           error: result.appError?.error ?? 'Video upload failed.',
+          statusCode: result.appError?.code,
         );
         return false;
       }
@@ -3676,6 +3680,7 @@ class ChattingController {
           chatId: chatId, localMessageId: localMessageId,
           attemptNumber: attemptNumber,
           error: error is ZenoraApiException ? error.message : 'Video upload failed.',
+          statusCode: error is ZenoraApiException ? error.statusCode : null,
         );
         await _persistCurrentZenoraChats();
       }
@@ -3942,6 +3947,7 @@ class ChattingController {
           chatId: normalizedChatId, localMessageId: localMessageId,
           attemptNumber: attemptNumber,
           error: result.appError?.error ?? 'File upload failed.',
+          statusCode: result.appError?.code,
         );
         return false;
       }
@@ -4032,6 +4038,7 @@ class ChattingController {
           chatId: normalizedChatId, localMessageId: localMessageId,
           attemptNumber: attemptNumber,
           error: error is ZenoraApiException ? error.message : 'File upload failed.',
+          statusCode: error is ZenoraApiException ? error.statusCode : null,
         );
       }
       await _persistCurrentZenoraChats();
@@ -4271,6 +4278,7 @@ class ChattingController {
           chatId: chatId, localMessageId: localMessageId,
           attemptNumber: attemptNumber,
           error: result.appError?.error ?? 'Photo upload failed.',
+          statusCode: result.appError?.code,
         );
         return false;
       }
@@ -4356,6 +4364,7 @@ class ChattingController {
           chatId: chatId, localMessageId: localMessageId,
           attemptNumber: attemptNumber,
           error: error is ZenoraApiException ? error.message : 'Photo upload failed.',
+          statusCode: error is ZenoraApiException ? error.statusCode : null,
         );
         await _persistCurrentZenoraChats();
       }
@@ -4608,6 +4617,7 @@ class ChattingController {
           chatId: normalizedChatId, localMessageId: operationLocalId,
           attemptNumber: attemptNumber,
           error: result.appError?.error ?? 'Album upload failed.',
+          statusCode: result.appError?.code,
         );
         return false;
       }
@@ -4690,6 +4700,7 @@ class ChattingController {
           chatId: normalizedChatId, localMessageId: operationLocalId,
           attemptNumber: attemptNumber,
           error: error is ZenoraApiException ? error.message : 'Album upload failed.',
+          statusCode: error is ZenoraApiException ? error.statusCode : null,
         );
         await _persistCurrentZenoraChats();
       }
