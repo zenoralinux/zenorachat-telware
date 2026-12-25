@@ -539,7 +539,8 @@ class ChattingController {
             (message.content as VideoContent).isVideoNote) {
           final videoNote = message.content as VideoContent;
           final localPath = (videoNote.filePath ?? '').trim();
-          if (localPath.isNotEmpty && !videoNote.uploadFailed && !videoNote.isUploading) {
+          if (localPath.isNotEmpty && !videoNote.uploadFailed && !videoNote.isUploading &&
+              _isAutomaticMediaRetryDue(chatId, message.localId)) {
             await sendVideoNote(
               chatId: chatId,
               filePath: localPath,
@@ -558,7 +559,8 @@ class ChattingController {
             !(message.content as VideoContent).isVideoNote) {
           final video = message.content as VideoContent;
           if ((video.filePath ?? '').trim().isNotEmpty &&
-              !video.uploadFailed && !video.isUploading) {
+              !video.uploadFailed && !video.isUploading &&
+              _isAutomaticMediaRetryDue(chatId, message.localId)) {
             await _sendPendingZenoraVideoMessage(
               chatId: chatId,
               localMessageId: message.localId,
@@ -572,7 +574,8 @@ class ChattingController {
             ((message.content as ImageContent).mediaItems?.length ?? 0) <= 1) {
           final photo = message.content as ImageContent;
           if ((photo.filePath ?? '').trim().isNotEmpty &&
-              !photo.uploadFailed && !photo.isUploading) {
+              !photo.uploadFailed && !photo.isUploading &&
+              _isAutomaticMediaRetryDue(chatId, message.localId)) {
             await _sendPendingZenoraPhotoMessage(
               chatId: chatId,
               localMessageId: message.localId,
@@ -584,18 +587,40 @@ class ChattingController {
             message.messageContentType == MessageContentType.image &&
             message.content is ImageContent &&
             ((message.content as ImageContent).mediaItems?.length ?? 0) > 1) {
-          // Album upload batches do not expose an idempotency key. A pending
-          // optimistic album left by a process death cannot be retried safely.
-          final albumOperationKey = '$chatId:${message.localId}';
           final album = message.content as ImageContent;
-          if (!_albumSendInProgress.contains(albumOperationKey) &&
-              !album.uploadFailed &&
-              !album.isUploading) {
-            _ref.read(chatsViewModelProvider.notifier).removeLocalMessage(
-              chatId,
-              message.localId,
+          final mediaItems = album.mediaItems ?? const <Map<String, dynamic>>[];
+          final paths = mediaItems
+              .map((item) => (item['filePath'] ?? item['file_path'] ?? '').toString().trim())
+              .toList(growable: false);
+          final durations = mediaItems
+              .map((item) => int.tryParse((item['duration'] ?? '0').toString()) ?? 0)
+              .toList(growable: false);
+          if (!album.uploadFailed && !album.isUploading &&
+              paths.length == mediaItems.length &&
+              paths.every((path) => path.isNotEmpty) &&
+              _isAutomaticMediaRetryDue(chatId, message.localId)) {
+            await sendPhotoAlbum(
+              chatId: chatId,
+              filePaths: paths,
+              caption: album.caption ?? '',
+              replyToMessageId: message.parentMessage,
+              durationsSeconds: durations,
+              localMessageId: message.localId,
             );
-            await _persistCurrentZenoraChats();
+          }
+        } else if (message.id == null &&
+            message.localId.isNotEmpty &&
+            message.messageType == MessageType.normal &&
+            message.messageContentType == MessageContentType.file &&
+            message.content is DocumentContent) {
+          final document = message.content as DocumentContent;
+          if ((document.filePath ?? '').trim().isNotEmpty &&
+              !document.uploadFailed && !document.isUploading &&
+              _isAutomaticMediaRetryDue(chatId, message.localId)) {
+            await _sendPendingZenoraDocumentMessage(
+              chatId: chatId,
+              localMessageId: message.localId,
+            );
           }
         } else if (message.id == null &&
             message.localId.isNotEmpty &&
@@ -603,7 +628,9 @@ class ChattingController {
             message.messageContentType == MessageContentType.audio &&
             message.content is AudioContent) {
           final voice = message.content as AudioContent;
-          if ((voice.filePath ?? '').trim().isNotEmpty) {
+          if ((voice.filePath ?? '').trim().isNotEmpty &&
+              !voice.uploadFailed && !voice.isUploading &&
+              _isAutomaticMediaRetryDue(chatId, message.localId)) {
             await _sendPendingZenoraVoiceMessage(
               chatId: chatId,
               localMessageId: message.localId,
