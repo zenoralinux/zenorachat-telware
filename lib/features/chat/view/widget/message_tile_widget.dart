@@ -662,7 +662,9 @@ class MessageTileWidget extends ConsumerWidget {
 
     final bool isVisualMediaMessage =
         messageModel.messageContentType == MessageContentType.image ||
-        messageModel.messageContentType == MessageContentType.video ||
+        (messageModel.messageContentType == MessageContentType.video &&
+            !(messageModel.content is VideoContent &&
+                (messageModel.content as VideoContent).isVideoNote)) ||
         messageModel.messageContentType == MessageContentType.GIF ||
         messageModel.messageContentType == MessageContentType.sticker;
     final bool isVoiceMessage =
