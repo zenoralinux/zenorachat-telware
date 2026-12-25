@@ -653,7 +653,8 @@ class ChattingController {
                   '')
               .toString();
       if (serverMessageId.isEmpty || serverMessageId == '0') {
-        debugPrint('Zenora accepted text send without a usable message ID.');
+        _scheduleOutboxRetry(key, 502);
+        debugPrint('Zenora accepted text send without a usable message ID; keeping it queued.');
         return;
       }
       await updateMessageId(
@@ -3063,7 +3064,7 @@ class ChattingController {
       }
       if (pending == null) return false;
       final pendingContent = pending.content as VideoContent;
-      if (pendingContent.uploadFailed || pendingContent.isUploading) return false;
+      if (pendingContent.uploadFailed) return false;
       operationLocalId = localMessageId;
     }
 
@@ -3114,14 +3115,21 @@ class ChattingController {
           (message?['message_id'] ?? message?['id'] ?? '').toString();
       if (result.appError != null || serverMessageId.isEmpty || serverMessageId == '0') {
         final wasCancelled = cancelToken.isCancelled;
+        final retrying = !wasCancelled &&
+            _scheduleOutboxRetry(
+              operationKey,
+              result.appError?.code ?? 502,
+            );
         notifier.updateVideoNoteUploadState(
           chatId: normalizedChatId,
           localMessageId: operationLocalId,
           progress: 0,
-          isUploading: false,
-          uploadFailed: true,
-          uploadError: wasCancelled ? 'Upload cancelled. Tap to retry.' : result.appError.toString(),
-          clearUploadError: false,
+          isUploading: retrying,
+          uploadFailed: !wasCancelled && !retrying,
+          uploadError: retrying
+              ? null
+              : (wasCancelled ? 'Upload cancelled.' : result.appError?.error ?? 'Video Note could not be sent.'),
+          clearUploadError: retrying,
         );
         await _persistCurrentZenoraChats();
         return false;
@@ -3148,6 +3156,7 @@ class ChattingController {
         isAppropriate: true,
         replyPreview: replyPreview,
       );
+      _clearOutboxRetryState(operationKey);
       return true;
     } finally {
       _videoNoteSendInProgress.remove(operationKey);
@@ -3326,16 +3335,26 @@ class ChattingController {
       if (result.appError != null ||
           serverMessageId.isEmpty ||
           serverMessageId == '0') {
+        final retrying = _scheduleOutboxRetry(
+          operationKey,
+          result.appError?.code ?? 502,
+        );
         chatNotifier.updateVoiceUploadState(
           chatId: chatId,
           localMessageId: localMessageId,
           progress: 0,
-          isUploading: false,
-          uploadFailed: true,
-          uploadError: result.appError?.error ??
-              'The server did not confirm this voice message. Tap to retry.',
+          isUploading: retrying,
+          uploadFailed: !retrying,
+          uploadError: retrying
+              ? null
+              : result.appError?.error ?? 'The server could not accept this voice message.',
+          clearUploadError: retrying,
         );
-        debugPrint('Zenora voice message remains pending: ${result.appError?.error ?? 'missing server id'}');
+        debugPrint(
+          retrying
+              ? 'Zenora voice message will retry automatically.'
+              : 'Zenora voice message failed permanently: ${result.appError?.error ?? 'missing server id'}',
+        );
         await _persistCurrentZenoraChats();
         return;
       }
@@ -3361,6 +3380,7 @@ class ChattingController {
         isAppropriate: true,
         replyPreview: replyPreview,
       );
+      _clearOutboxRetryState(operationKey);
     } catch (error, stackTrace) {
       if (cancelToken.isCancelled) {
         chatNotifier.deleteMessage(localMessageId, chatId);
@@ -3372,15 +3392,22 @@ class ChattingController {
           }
         }
       } else {
+        final retrying = _scheduleOutboxRetry(
+          operationKey,
+          _outboxStatusCode(error),
+        );
         chatNotifier.updateVoiceUploadState(
           chatId: chatId,
           localMessageId: localMessageId,
           progress: 0,
-          isUploading: false,
-          uploadFailed: true,
-          uploadError: error is ZenoraApiException
-              ? error.message
-              : 'Voice upload failed. Check your connection and tap to retry.',
+          isUploading: retrying,
+          uploadFailed: !retrying,
+          uploadError: retrying
+              ? null
+              : error is ZenoraApiException
+                  ? error.message
+                  : 'Voice message could not be sent.',
+          clearUploadError: retrying,
         );
         debugPrint('Zenora voice message send failed: $error');
         debugPrint(stackTrace.toString());
@@ -3519,7 +3546,7 @@ class ChattingController {
       }
 
       var video = pending.content as VideoContent;
-      if (video.uploadFailed || video.isUploading) return false;
+      if (video.uploadFailed) return false;
       sourcePath = (video.filePath ?? '').trim();
       if (sourcePath!.isEmpty || !await File(sourcePath!).exists()) return false;
 
@@ -3606,14 +3633,20 @@ class ChattingController {
           response == null ||
           serverMessageId.isEmpty ||
           serverMessageId == '0') {
+        final retrying = _scheduleOutboxRetry(
+          operationKey,
+          result.appError?.code ?? 502,
+        );
         notifier.updateVideoUploadState(
           chatId: chatId,
           localMessageId: localMessageId,
           progress: 0,
-          isUploading: false,
-          uploadFailed: true,
-          uploadError: result.appError?.error ??
-              'Video upload failed. Check your connection and tap to retry.',
+          isUploading: retrying,
+          uploadFailed: !retrying,
+          uploadError: retrying
+              ? null
+              : result.appError?.error ?? 'Video could not be sent.',
+          clearUploadError: retrying,
         );
         await _persistCurrentZenoraChats();
         return false;
@@ -3640,6 +3673,7 @@ class ChattingController {
         chatId: chatId,
         isAppropriate: true,
       );
+      _clearOutboxRetryState(operationKey);
       final localUpdated = pending.copyWith(
         id: serverMessageId,
         content: completedVideo,
@@ -3688,15 +3722,22 @@ class ChattingController {
       if (cancelToken.isCancelled) {
         await removeCancelledMessage();
       } else {
+        final retrying = _scheduleOutboxRetry(
+          operationKey,
+          _outboxStatusCode(error),
+        );
         notifier.updateVideoUploadState(
           chatId: chatId,
           localMessageId: localMessageId,
           progress: 0,
-          isUploading: false,
-          uploadFailed: true,
-          uploadError: error is ZenoraApiException
-              ? error.message
-              : 'Video upload failed. Check your connection and tap to retry.',
+          isUploading: retrying,
+          uploadFailed: !retrying,
+          uploadError: retrying
+              ? null
+              : error is ZenoraApiException
+                  ? error.message
+                  : 'Video could not be sent.',
+          clearUploadError: retrying,
         );
         debugPrint('Zenora video send failed: $error');
         debugPrint(stackTrace.toString());
@@ -3872,6 +3913,7 @@ class ChattingController {
     }
     if (pending == null) return false;
     final document = pending.content as DocumentContent;
+    if (document.uploadFailed) return false;
     final sourcePath = (document.filePath ?? '').trim();
     if (sourcePath.isEmpty || !File(sourcePath).existsSync()) {
       notifier.updateDocumentUploadState(
@@ -3947,13 +3989,20 @@ class ChattingController {
           response == null ||
           serverMessageId.isEmpty ||
           serverMessageId == '0') {
+        final retrying = _scheduleOutboxRetry(
+          operationKey,
+          result.appError?.code ?? 502,
+        );
         notifier.updateDocumentUploadState(
           chatId: normalizedChatId,
           localMessageId: localMessageId,
           progress: 0,
-          isUploading: false,
-          uploadFailed: true,
-          uploadError: result.appError?.error ?? 'File upload failed. Tap to retry.',
+          isUploading: retrying,
+          uploadFailed: !retrying,
+          uploadError: retrying
+              ? null
+              : result.appError?.error ?? 'File could not be sent.',
+          clearUploadError: retrying,
         );
         await _persistCurrentZenoraChats();
         return false;
@@ -4022,21 +4071,29 @@ class ChattingController {
           isAppropriate: true,
         ),
       );
+      _clearOutboxRetryState(operationKey);
       await _persistCurrentZenoraChats();
       return true;
     } catch (error, stackTrace) {
       if (cancelToken.isCancelled) {
         notifier.removeLocalMessage(normalizedChatId, localMessageId);
       } else {
+        final retrying = _scheduleOutboxRetry(
+          operationKey,
+          _outboxStatusCode(error),
+        );
         notifier.updateDocumentUploadState(
           chatId: normalizedChatId,
           localMessageId: localMessageId,
           progress: 0,
-          isUploading: false,
-          uploadFailed: true,
-          uploadError: error is ZenoraApiException
-              ? error.message
-              : 'File upload failed. Check your connection and tap to retry.',
+          isUploading: retrying,
+          uploadFailed: !retrying,
+          uploadError: retrying
+              ? null
+              : error is ZenoraApiException
+                  ? error.message
+                  : 'File could not be sent.',
+          clearUploadError: retrying,
         );
         debugPrint('Zenora document upload failed: $error');
         debugPrint(stackTrace.toString());
@@ -4201,7 +4258,7 @@ class ChattingController {
         return false;
       }
       final photo = pending.content as ImageContent;
-      if (photo.uploadFailed || photo.isUploading ||
+      if (photo.uploadFailed ||
           (photo.mediaItems?.length ?? 0) > 1) return false;
       sourcePath = (photo.filePath ?? '').trim();
       if (sourcePath!.isEmpty || !await File(sourcePath!).exists()) return false;
@@ -4250,14 +4307,20 @@ class ChattingController {
           response == null ||
           serverMessageId.isEmpty ||
           serverMessageId == '0') {
+        final retrying = _scheduleOutboxRetry(
+          operationKey,
+          result.appError?.code ?? 502,
+        );
         notifier.updateImageUploadState(
           chatId: chatId,
           localMessageId: localMessageId,
           progress: 0,
-          isUploading: false,
-          uploadFailed: true,
-          uploadError: result.appError?.error ??
-              'Photo upload failed. Check your connection and tap to retry.',
+          isUploading: retrying,
+          uploadFailed: !retrying,
+          uploadError: retrying
+              ? null
+              : result.appError?.error ?? 'Photo could not be sent.',
+          clearUploadError: retrying,
         );
         await _persistCurrentZenoraChats();
         return false;
@@ -4277,6 +4340,7 @@ class ChattingController {
         chatId: chatId,
         isAppropriate: true,
       );
+      _clearOutboxRetryState(operationKey);
 
       try {
         final parsedId = int.tryParse(serverMessageId);
@@ -4328,15 +4392,22 @@ class ChattingController {
       if (cancelToken.isCancelled) {
         await removeCancelledMessage();
       } else {
+        final retrying = _scheduleOutboxRetry(
+          operationKey,
+          _outboxStatusCode(error),
+        );
         notifier.updateImageUploadState(
           chatId: chatId,
           localMessageId: localMessageId,
           progress: 0,
-          isUploading: false,
-          uploadFailed: true,
-          uploadError: error is ZenoraApiException
-              ? error.message
-              : 'Photo upload failed. Check your connection and tap to retry.',
+          isUploading: retrying,
+          uploadFailed: !retrying,
+          uploadError: retrying
+              ? null
+              : error is ZenoraApiException
+                  ? error.message
+                  : 'Photo could not be sent.',
+          clearUploadError: retrying,
         );
         debugPrint('Zenora photo send failed: $error');
         debugPrint(stackTrace.toString());
