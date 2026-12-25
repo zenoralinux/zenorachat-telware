@@ -107,6 +107,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
   String _videoControllerPath = '';
   bool _videoInitializing = false;
   int _videoGeneration = 0;
+  int _cacheRestoreGeneration = 0;
   double _playbackSpeed = 1;
   bool _loopEnabled = false;
   BoxFit _videoFit = BoxFit.contain;
@@ -159,10 +160,55 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
       int.tryParse(_text(item['message_id'] ?? item['messageId'])) ?? widget.messageId;
 
   String _cacheKey(Map<String, dynamic> item) {
+    final uploadId = _uploadId(item);
+    if (_isGif(item) && uploadId > 0) return 'gif-$uploadId';
     final id = _messageId(item);
     final stableMessageKey = id > 0 ? id.toString() : widget.messageKey;
-    return '${_isVideo(item) ? 'video' : 'photo'}_${stableMessageKey}_${_uploadId(item)}';
+    return '${_isVideo(item) ? 'video' : 'photo'}_${stableMessageKey}_$uploadId';
   }
+
+  Future<void> _restoreCachedMediaForCurrent() async {
+    final generation = ++_cacheRestoreGeneration;
+    final item = Map<String, dynamic>.from(_current);
+    if (_hasLocalFile(item)) return;
+    final url = _downloadUrl(item);
+    final uploadId = _uploadId(item);
+    if (url.isEmpty || uploadId <= 0) return;
+
+    final kind = _isGif(item) ? 'gif' : (_isVideo(item) ? 'video' : 'photo');
+    final keys = <String>[
+      _cacheKey(item),
+      '${kind == 'gif' ? 'gif' : kind}_${_messageId(item)}_$uploadId',
+      if (kind != 'gif') '${kind}_${widget.messageKey}_$uploadId',
+      if (kind == 'gif') 'gif-$uploadId',
+    ].where((key) => key.trim().isNotEmpty).toSet();
+
+    for (final key in keys) {
+      try {
+        final path = await ZenoraApiClient.instance.cachedProtectedMediaPath(
+          url: url,
+          cacheKey: key,
+          fileName: _fileName(item),
+        );
+        if (path == null) continue;
+        if (!mounted || generation != _cacheRestoreGeneration || !_identicalCurrent(item)) return;
+        final restored = Map<String, dynamic>.from(_current)..['filePath'] = path;
+        setState(() => _items[_index] = restored);
+        final id = _messageId(restored);
+        if (id <= 0 || widget.messageId <= 0 || id == widget.messageId) {
+          widget.onDownloaded?.call(uploadId, path);
+        }
+        if (_isVideo(restored)) await _prepareCurrentVideo();
+        return;
+      } catch (error) {
+        debugPrint('Zenora media viewer cache lookup failed for $key: $error');
+      }
+    }
+  }
+
+  bool _identicalCurrent(Map<String, dynamic> item) =>
+      _messageId(_current) == _messageId(item) &&
+      _uploadId(_current) == _uploadId(item);
 
   String get _currentCaption =>
       _current.containsKey('caption') ? _text(_current['caption']) : widget.caption;
@@ -185,6 +231,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
     _pageController = PageController(initialPage: _index);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _prepareCurrentVideo();
+      unawaited(_restoreCachedMediaForCurrent());
       unawaited(_loadInitialTimeline());
     });
   }
@@ -380,6 +427,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
       _draggingToClose = false;
     });
     _prepareCurrentVideo();
+    unawaited(_restoreCachedMediaForCurrent());
     if (value <= 2 && _timelineHasBefore) unawaited(_extendTimeline('before'));
     if (value >= _items.length - 3 && _timelineHasAfter) unawaited(_extendTimeline('after'));
   }
@@ -468,6 +516,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
         _downloadProgress = null;
       });
       if (_pageController.hasClients) _pageController.jumpToPage(target);
+      await _restoreCachedMediaForCurrent();
       await _prepareCurrentVideo();
     } catch (error) {
       debugPrint('Zenora media timeline unavailable; using current message media: $error');
