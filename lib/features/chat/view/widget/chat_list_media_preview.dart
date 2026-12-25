@@ -148,11 +148,18 @@ class _ChatListPreviewThumbnail extends StatelessWidget {
   }
 
   String _protectedUrl() {
-    final raw = imageUrl.trim();
-    final parsed = Uri.tryParse(raw);
-    if (parsed == null) return '';
-    if (parsed.path.endsWith('/media_download.php')) return raw;
-    return ZenoraApiClient.instance.mediaDownloadUrlFromPublicUrl(raw);
+    try {
+      final raw = imageUrl.trim();
+      final parsed = Uri.tryParse(raw);
+      if (parsed == null) return '';
+      if (parsed.path.endsWith('/media_download.php')) return raw;
+      return ZenoraApiClient.instance.mediaDownloadUrlFromPublicUrl(raw);
+    } catch (error) {
+      // Widget tests and the brief pre-auth shell can build before dotenv/auth
+      // is initialized. Keep a safe placeholder instead of throwing in build().
+      debugPrint('Chat-list media preview URL is not ready: $error');
+      return '';
+    }
   }
 
   Widget _image() {

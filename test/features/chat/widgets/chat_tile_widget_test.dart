@@ -437,8 +437,14 @@ void main() {
           .toList();
       expect(labels, contains('Voice message'));
       expect(labels, contains('🎧 Night Drive — Zenora Artist'));
-      expect(find.byType(ChatListMediaPreview), findsNothing,
-          reason: 'Music artwork must not be rendered in the chat-list row.');
+      final musicPreview = tester.widget<ChatListMediaPreview>(
+        find.byType(ChatListMediaPreview),
+      );
+      expect(
+        musicPreview.imageUrls,
+        contains('https://zenora.test/music-cover.webp'),
+        reason: 'Music artwork, not the audio file URL, is used as the list thumbnail.',
+      );
       expect(labels, contains('Video message'));
 
       final forwardedRichText = tester.widget<RichText>(find.byKey(ValueKey(
