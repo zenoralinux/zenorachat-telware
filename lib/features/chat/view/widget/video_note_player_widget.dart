@@ -124,7 +124,28 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
       _controller!.addListener(_handlePlayerChanged);
       _playback.attachOwner(_resolvedMessageKey);
     } else {
-      unawaited(_initializeLocalFile(widget.filePath));
+      unawaited(_restoreOrInitializeLocalVideoNote());
+    }
+  }
+
+  Future<void> _restoreOrInitializeLocalVideoNote() async {
+    final suppliedPath = (widget.filePath ?? '').trim();
+    if (suppliedPath.isNotEmpty && await File(suppliedPath).exists()) {
+      if (await _initializeLocalFile(suppliedPath)) return;
+    }
+    final url = (widget.downloadUrl ?? '').trim();
+    if (url.isEmpty) return;
+    try {
+      final cachedPath = await cachedVideoNotePath(
+        url: url,
+        originalFileName: widget.fileName,
+      );
+      if (!mounted || cachedPath == null) return;
+      if (await _initializeLocalFile(cachedPath)) {
+        widget.onDownloadTap(cachedPath);
+      }
+    } catch (error) {
+      debugPrint('Video Note cache restore failed: $error');
     }
   }
 
