@@ -515,7 +515,7 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
                   if (durationText.isNotEmpty)
                     Positioned(left: 9, bottom: 9, child: _VideoBadge(text: durationText)),
                   if (sizeText.isNotEmpty)
-                    Positioned(right: 9, top: 9, child: _VideoBadge(text: sizeText)),
+                    Positioned(left: 9, top: 9, child: _VideoBadge(text: sizeText)),
                   if (_failed)
                     const Positioned(
                       right: 9,
