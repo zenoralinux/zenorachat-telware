@@ -21,7 +21,7 @@ Future<void> showZenoraProfilePhotoViewer({
     context: context,
     barrierDismissible: false,
     barrierLabel: 'Profile photos',
-    barrierColor: Colors.black,
+    barrierColor: Colors.transparent,
     transitionDuration: const Duration(milliseconds: 180),
     pageBuilder: (context, animation, secondaryAnimation) =>
         ZenoraProfilePhotoViewer(
@@ -85,6 +85,7 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
   bool _controlsVisible = true;
   bool _busy = false;
   bool _draggingToDismiss = false;
+  bool _controlsBeforeDrag = true;
 
   Map<String, dynamic> get _current =>
       _photos.isEmpty ? <String, dynamic>{} : _photos[_index];
@@ -170,21 +171,26 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
   void _onVerticalDragUpdate(DragUpdateDetails details) {
     if (_scale > 1.01 || _photos.isEmpty) return;
     setState(() {
+      if (!_draggingToDismiss) _controlsBeforeDrag = _controlsVisible;
       _draggingToDismiss = true;
-      _dragOffset = (_dragOffset + details.delta.dy).clamp(0.0, 620.0);
+      _controlsVisible = false;
+      _dragOffset = (_dragOffset + details.delta.dy).clamp(-620.0, 620.0);
     });
   }
 
   void _onVerticalDragEnd(DragEndDetails details) {
     if (!_draggingToDismiss) return;
     final velocity = details.primaryVelocity ?? 0;
-    if (_dragOffset > 112 || velocity > 850) {
+    final distanceDismiss = _dragOffset.abs() > 112;
+    final velocityDismiss = _dragOffset < 0 ? velocity < -850 : velocity > 850;
+    if (distanceDismiss || velocityDismiss) {
       Navigator.of(context).maybePop();
       return;
     }
     setState(() {
       _dragOffset = 0;
       _draggingToDismiss = false;
+      _controlsVisible = _controlsBeforeDrag;
     });
   }
 
@@ -429,12 +435,18 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
   Widget build(BuildContext context) {
     final date = (_current['created_at'] ?? '').toString();
     final selectedIsCurrent = _photos.isNotEmpty && _isCurrent(_current);
-    final dragOpacity = (1 - (_dragOffset / 900)).clamp(.45, 1.0);
+    final dragDistance = _dragOffset.abs();
+    final dragOpacity = (1 - (dragDistance / 900)).clamp(.45, 1.0);
+    final scrimOpacity = (1 - (dragDistance / 420)).clamp(0.0, 1.0);
 
     return Material(
-      color: Colors.black,
-      child: SafeArea(
-        child: Transform.translate(
+      color: Colors.transparent,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(color: Colors.black.withOpacity(scrimOpacity)),
+          SafeArea(
+            child: Transform.translate(
           offset: Offset(0, _dragOffset),
           child: Opacity(
             opacity: dragOpacity,
@@ -649,7 +661,8 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
               ],
             ),
           ),
-        ),
+          ),
+        ],
       ),
     );
   }
