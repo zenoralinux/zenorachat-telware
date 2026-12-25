@@ -146,8 +146,8 @@ void main() {
 
     testWidgets('selected row tint spans the full width with square edges',
         (tester) async {
-      await tester.view.setPhysicalSize(const Size(420, 800));
-      await tester.view.setDevicePixelRatio(1);
+      tester.view.physicalSize = const Size(420, 800);
+      tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
