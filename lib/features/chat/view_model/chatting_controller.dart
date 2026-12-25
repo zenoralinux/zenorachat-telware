@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
 
+import 'package:telware_cross_platform/core/services/zenora_outbox_retry_policy.dart';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -79,6 +81,11 @@ class ChattingController {
   final Set<String> _historyFetchInProgress = <String>{};
   final Set<String> _messageSyncInProgress = <String>{};
   final Set<String> _textSendInProgress = <String>{};
+  final Map<String, int> _outboxRetryAttempts = <String, int>{};
+  final Map<String, DateTime> _outboxRetryAt = <String, DateTime>{};
+  final Set<String> _outboxPermanentFailures = <String>{};
+  Timer? _outboxRetryTimer;
+  bool _outboxSyncRunning = false;
   final Map<String, int> _pinMutationEventCursors = <String, int>{};
   final Set<String> _pinMutationSyncInProgress = <String>{};
   final Set<String> _videoNoteSendInProgress = <String>{};
@@ -129,6 +136,11 @@ class ChattingController {
         userId: _ref.read(userProvider)!.id!,
         sessionId: _ref.read(tokenProvider)!);
     _eventHandler = EventHandler.instance;
+    _outboxRetryTimer = Timer.periodic(
+      const Duration(seconds: 3),
+      (_) => unawaited(_syncPendingZenoraOperations()),
+    );
+    _ref.onDispose(() => _outboxRetryTimer?.cancel());
   }
 
   DateTime _chatSortTimestamp(ChatModel chat) {
@@ -381,111 +393,210 @@ class ChattingController {
   /// Retries locally persisted optimistic sends and edits. The send local ID
   /// and edit operation ID are stable, so retrying after a timeout/restart
   /// cannot create a duplicate server post or apply the same edit twice.
+  String _outboxKey(String chatId, String localMessageId) =>
+      '$chatId:$localMessageId';
+
+  bool _isOutboxOperationDue(String key, {bool permanentlyFailed = false}) {
+    if (permanentlyFailed || _outboxPermanentFailures.contains(key)) return false;
+    final retryAt = _outboxRetryAt[key];
+    if (retryAt == null) return true;
+    if (DateTime.now().isBefore(retryAt)) return false;
+    _outboxRetryAt.remove(key);
+    return true;
+  }
+
+  bool _scheduleOutboxRetry(String key, int? statusCode) {
+    if (!ZenoraOutboxRetryPolicy.shouldRetry(statusCode)) {
+      _outboxPermanentFailures.add(key);
+      _outboxRetryAt.remove(key);
+      return false;
+    }
+    final attempt = (_outboxRetryAttempts[key] ?? 0) + 1;
+    _outboxRetryAttempts[key] = attempt;
+    _outboxRetryAt[key] = DateTime.now().add(
+      ZenoraOutboxRetryPolicy.delayForAttempt(
+        attempt: attempt,
+        statusCode: statusCode,
+      ),
+    );
+    return true;
+  }
+
+  void _clearOutboxRetryState(String key) {
+    _outboxRetryAttempts.remove(key);
+    _outboxRetryAt.remove(key);
+    _outboxPermanentFailures.remove(key);
+  }
+
+  int? _outboxStatusCode(Object? error) {
+    if (error is ZenoraApiException) return error.statusCode;
+    if (error is DioException) return error.response?.statusCode;
+    return null;
+  }
+
   Future<void> _syncPendingZenoraOperations() async {
-    if (USE_MOCK_DATA) return;
+    if (USE_MOCK_DATA || _outboxSyncRunning) return;
     final currentUserId = _ref.read(userProvider)?.id;
     if (currentUserId == null) return;
+    _outboxSyncRunning = true;
+    try {
+      final chats = List<ChatModel>.from(_ref.read(chatsViewModelProvider));
+      for (final chat in chats) {
+        final chatId = chat.id;
+        if (chatId == null || chatId.isEmpty) continue;
+        for (final message in List<MessageModel>.from(chat.messages)) {
+          if (message.senderId != currentUserId ||
+              message.id != null ||
+              message.localId.isEmpty ||
+              message.messageType != MessageType.normal) {
+            continue;
+          }
+          final key = _outboxKey(chatId, message.localId);
+          if (!_isOutboxOperationDue(
+            key,
+            permanentlyFailed: message.content is ImageContent
+                ? (message.content as ImageContent).uploadFailed
+                : message.content is VideoContent
+                    ? (message.content as VideoContent).uploadFailed
+                    : message.content is AudioContent
+                        ? (message.content as AudioContent).uploadFailed
+                        : message.content is DocumentContent
+                            ? (message.content as DocumentContent).uploadFailed
+                            : false,
+          )) {
+            continue;
+          }
 
-    final chats = List<ChatModel>.from(_ref.read(chatsViewModelProvider));
-    for (final chat in chats) {
-      final chatId = chat.id;
-      if (chatId == null || chatId.isEmpty) continue;
-      for (final message in List<MessageModel>.from(chat.messages)) {
-        if (message.senderId != currentUserId) continue;
-        if (message.id == null &&
-            message.localId.isNotEmpty &&
-            message.messageType == MessageType.normal &&
-            message.messageContentType == MessageContentType.text &&
-            message.content is TextContent) {
-          await _sendPendingZenoraTextMessage(
-            chatId: chatId,
-            localMessageId: message.localId,
-          );
-        } else if (message.id == null &&
-            message.localId.isNotEmpty &&
-            message.messageType == MessageType.normal &&
-            message.messageContentType == MessageContentType.video &&
-            message.content is VideoContent &&
-            (message.content as VideoContent).isVideoNote) {
-          final videoNote = message.content as VideoContent;
-          final localPath = (videoNote.filePath ?? '').trim();
-          if (localPath.isNotEmpty && !videoNote.uploadFailed && !videoNote.isUploading) {
-            await sendVideoNote(
-              chatId: chatId,
-              filePath: localPath,
-              fileName: videoNote.fileName,
-              caption: videoNote.caption ?? '',
-              durationSeconds: videoNote.duration ?? 0,
-              replyToMessageId: message.parentMessage,
-              localMessageId: message.localId,
-            );
-          }
-        } else if (message.id == null &&
-            message.localId.isNotEmpty &&
-            message.messageType == MessageType.normal &&
-            message.messageContentType == MessageContentType.video &&
-            message.content is VideoContent &&
-            !(message.content as VideoContent).isVideoNote) {
-          final video = message.content as VideoContent;
-          if ((video.filePath ?? '').trim().isNotEmpty &&
-              !video.uploadFailed && !video.isUploading) {
-            await _sendPendingZenoraVideoMessage(
+          if (message.messageContentType == MessageContentType.text &&
+              message.content is TextContent) {
+            unawaited(_sendPendingZenoraTextMessage(
               chatId: chatId,
               localMessageId: message.localId,
-            );
-          }
-        } else if (message.id == null &&
-            message.localId.isNotEmpty &&
-            message.messageType == MessageType.normal &&
-            message.messageContentType == MessageContentType.image &&
-            message.content is ImageContent &&
-            ((message.content as ImageContent).mediaItems?.length ?? 0) <= 1) {
-          final photo = message.content as ImageContent;
-          if ((photo.filePath ?? '').trim().isNotEmpty &&
-              !photo.uploadFailed && !photo.isUploading) {
-            await _sendPendingZenoraPhotoMessage(
+            ));
+          } else if (message.messageContentType == MessageContentType.video &&
+              message.content is VideoContent) {
+            final video = message.content as VideoContent;
+            final path = (video.filePath ?? '').trim();
+            if (path.isEmpty) continue;
+            if (video.isVideoNote) {
+              unawaited(sendVideoNote(
+                chatId: chatId,
+                filePath: path,
+                fileName: video.fileName,
+                caption: video.caption ?? '',
+                durationSeconds: video.duration ?? 0,
+                replyToMessageId: message.parentMessage,
+                localMessageId: message.localId,
+              ));
+            } else {
+              unawaited(_sendPendingZenoraVideoMessage(
+                chatId: chatId,
+                localMessageId: message.localId,
+              ));
+            }
+          } else if (message.messageContentType == MessageContentType.image &&
+              message.content is ImageContent) {
+            final image = message.content as ImageContent;
+            if ((image.mediaItems?.length ?? 0) > 1) {
+              // Album batches still have no resumable client operation key in
+              // the deployed PHP contract. Keep the optimistic message visible
+              // instead of deleting it or risking a duplicate album.
+              if (!_albumSendInProgress.contains(key) && !image.uploadFailed) {
+                _ref.read(chatsViewModelProvider.notifier).updateImageUploadState(
+                  chatId: chatId,
+                  localMessageId: message.localId,
+                  progress: 0,
+                  isUploading: false,
+                  uploadFailed: true,
+                  uploadError: 'Album delivery could not be confirmed. Automatic replay is unavailable for this batch.',
+                );
+                await _persistCurrentZenoraChats();
+              }
+            } else if ((image.filePath ?? '').trim().isNotEmpty) {
+              unawaited(_sendPendingZenoraPhotoMessage(
+                chatId: chatId,
+                localMessageId: message.localId,
+              ));
+            }
+          } else if (message.messageContentType == MessageContentType.audio &&
+              message.content is AudioContent) {
+            final voice = message.content as AudioContent;
+            if ((voice.filePath ?? '').trim().isNotEmpty) {
+              unawaited(_sendPendingZenoraVoiceMessage(
+                chatId: chatId,
+                localMessageId: message.localId,
+              ));
+            }
+          } else if (message.messageContentType == MessageContentType.file &&
+              message.content is DocumentContent) {
+            unawaited(_sendPendingZenoraDocumentMessage(
               chatId: chatId,
               localMessageId: message.localId,
-            );
+            ));
+          } else if (message.messageContentType == MessageContentType.GIF &&
+              message.content is GIFContent) {
+            final gif = message.content as GIFContent;
+            if (gif.uploadId > 0) {
+              unawaited(sendSavedGifMessage(
+                chatId: chatId,
+                uploadId: gif.uploadId,
+                filePath: gif.filePath,
+                mediaUrl: gif.mediaUrl,
+                downloadUrl: gif.downloadUrl,
+                thumbnailUrl: gif.thumbnailUrl,
+                fileName: gif.fileName,
+                mime: gif.mime,
+                gifWidth: gif.gifWidth,
+                gifHeight: gif.gifHeight,
+                sizeBytes: gif.sizeBytes,
+                duration: gif.duration,
+                replyToMessageId: message.parentMessage,
+                localMessageId: message.localId,
+              ));
+            } else if ((gif.filePath ?? '').trim().isNotEmpty) {
+              unawaited(sendVideoAsGifMessage(
+                chatId: chatId,
+                filePath: gif.filePath!,
+                fileName: gif.fileName ?? 'GIF',
+                durationSeconds: gif.duration ?? 0,
+                localMessageId: message.localId,
+                replyToMessageId: message.parentMessage,
+              ));
+            }
+          } else if (message.messageContentType == MessageContentType.sticker &&
+              message.content is StickerContent) {
+            final sticker = message.content as StickerContent;
+            final assetPath = (sticker.filePath ?? '').trim();
+            if (assetPath.startsWith('assets/')) {
+              unawaited(_sendPendingZenoraGreetingStickerMessage(
+                chatId: chatId,
+                localMessageId: message.localId,
+              ));
+            } else {
+              unawaited(_sendPendingZenoraStickerMessage(
+                chatId: chatId,
+                localMessageId: message.localId,
+              ));
+            }
           }
-        } else if (message.id == null &&
-            message.localId.isNotEmpty &&
-            message.messageType == MessageType.normal &&
-            message.messageContentType == MessageContentType.image &&
-            message.content is ImageContent &&
-            ((message.content as ImageContent).mediaItems?.length ?? 0) > 1) {
-          // Album upload batches do not expose an idempotency key. A pending
-          // optimistic album left by a process death cannot be retried safely.
-          final albumOperationKey = '$chatId:${message.localId}';
-          final album = message.content as ImageContent;
-          if (!_albumSendInProgress.contains(albumOperationKey) &&
-              !album.uploadFailed &&
-              !album.isUploading) {
-            _ref.read(chatsViewModelProvider.notifier).removeLocalMessage(
-              chatId,
-              message.localId,
-            );
-            await _persistCurrentZenoraChats();
-          }
-        } else if (message.id == null &&
-            message.localId.isNotEmpty &&
-            message.messageType == MessageType.normal &&
-            message.messageContentType == MessageContentType.audio &&
-            message.content is AudioContent) {
-          final voice = message.content as AudioContent;
-          if ((voice.filePath ?? '').trim().isNotEmpty) {
-            await _sendPendingZenoraVoiceMessage(
-              chatId: chatId,
-              localMessageId: message.localId,
-            );
-          }
-        } else if (message.id != null && message.editPending) {
-          await _sendPendingZenoraEdit(
-            chatId: chatId,
-            messageId: message.id!,
-          );
         }
       }
+
+      // Text edits retain their own operation/version contract.
+      for (final chat in chats) {
+        for (final message in List<MessageModel>.from(chat.messages)) {
+          if (message.senderId == currentUserId &&
+              message.id != null &&
+              message.editPending) {
+            unawaited(_sendPendingZenoraEdit(
+              chatId: chat.id ?? '',
+              messageId: message.id!,
+            ));
+          }
+        }
+      }
+    } finally {
+      _outboxSyncRunning = false;
     }
   }
 
@@ -522,8 +633,15 @@ class ChattingController {
         clientMessageId: pendingMessage.localId,
         replyToMessageId: pendingMessage.parentMessage,
       );
+
       if (sendResult.appError != null || sendResult.message == null) {
-        debugPrint('Zenora text send remains pending: ${sendResult.appError}');
+        final statusCode = sendResult.appError?.code;
+        final retrying = _scheduleOutboxRetry(key, statusCode);
+        debugPrint(
+          retrying
+              ? 'Zenora text send will retry automatically (HTTP $statusCode).'
+              : 'Zenora text send failed permanently (HTTP $statusCode).',
+        );
         return;
       }
       final serverMessageId =
@@ -541,6 +659,7 @@ class ChattingController {
         chatId: chatId,
         isAppropriate: true,
       );
+      _clearOutboxRetryState(key);
     } finally {
       _textSendInProgress.remove(key);
     }
