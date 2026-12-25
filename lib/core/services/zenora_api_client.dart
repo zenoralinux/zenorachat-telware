@@ -2347,7 +2347,15 @@ class ZenoraApiClient {
         onUploadProgress?.call(uploadedTotal, totalBytes);
       }
 
-      if (!RegExp(r'^[A-Za-z0-9._:-]{8,64}
+      if (!RegExp(r'^[A-Za-z0-9._:-]{8,64}$').hasMatch(clientMessageId.trim())) {
+        throw const ZenoraApiException('Invalid album operation identifier.', 422);
+      }
+      final finalizeResponse = await dio.post(
+        'album_upload_batch_finalize.php',
+        data: FormData.fromMap(<String, dynamic>{
+          'batch_id': batchId,
+          'client_message_id': clientMessageId.trim(),
+        }),
         options: options,
         cancelToken: cancelToken,
       );
