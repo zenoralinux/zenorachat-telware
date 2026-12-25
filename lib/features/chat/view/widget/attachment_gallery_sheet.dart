@@ -16,7 +16,7 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/selection_check_indicator.dart';
 
-enum _AttachmentGallerySendAction { asFile, withoutGrouping }
+enum _AttachmentGallerySendAction { asGif, asFile, withoutGrouping }
 enum _AttachmentTab { gallery, music, files }
 
 class GalleryCapturedMedia {
@@ -68,6 +68,7 @@ class AttachmentGalleryResult {
     this.localFiles = const <AttachmentLocalFile>[],
     this.sendAsFile = false,
     this.sendWithoutGrouping = false,
+    this.sendAsGif = false,
   });
 
   final List<AssetEntity> assets;
@@ -76,6 +77,7 @@ class AttachmentGalleryResult {
   final String caption;
   final bool sendAsFile;
   final bool sendWithoutGrouping;
+  final bool sendAsGif;
 }
 
 Future<AttachmentGalleryResult?> showZenoraAttachmentGallery(
@@ -926,6 +928,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
   }
 
   Future<void> _submitSelection({
+    bool sendAsGif = false,
     bool sendAsFile = false,
     bool sendWithoutGrouping = false,
   }) async {
@@ -946,9 +949,18 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
         caption: _captionController.text.trim(),
         sendAsFile: sendAsFile,
         sendWithoutGrouping: sendWithoutGrouping,
+        sendAsGif: sendAsGif,
       ),
     );
   }
+
+  bool get _canSendAsGif =>
+      _selectedCount == 1 &&
+      _selectedAssets.length == 1 &&
+      _selectedAssets.single.type == AssetType.video &&
+      _capturedMedia.isEmpty &&
+      _selectedFiles.isEmpty &&
+      _selectedMusicAssets.isEmpty;
 
   Widget _buildHeader() {
     return Padding(
@@ -1039,6 +1051,9 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
             ),
             onSelected: (action) {
               switch (action) {
+                case _AttachmentGallerySendAction.asGif:
+                  _submitSelection(sendAsGif: true);
+                  break;
                 case _AttachmentGallerySendAction.asFile:
                   _submitSelection(sendAsFile: true);
                   break;
@@ -1048,6 +1063,21 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
               }
             },
             itemBuilder: (context) => [
+              if (_canSendAsGif)
+                PopupMenuItem<_AttachmentGallerySendAction>(
+                  value: _AttachmentGallerySendAction.asGif,
+                  height: 50,
+                  child: const Row(
+                    children: [
+                      Icon(Icons.gif_box_outlined, size: 20, color: Palette.accentText),
+                      SizedBox(width: 12),
+                      Text(
+                        'Send as GIF',
+                        style: TextStyle(color: Palette.primaryText, fontSize: 14),
+                      ),
+                    ],
+                  ),
+                ),
               PopupMenuItem<_AttachmentGallerySendAction>(
                 value: _AttachmentGallerySendAction.asFile,
                 height: 50,
