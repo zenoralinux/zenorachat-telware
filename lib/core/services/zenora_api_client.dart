@@ -1965,6 +1965,76 @@ class ZenoraApiClient {
     }
   }
 
+  /// Sends a silent H.264 MP4 as a Telegram-style animated GIF message.
+  /// The server stores it as video media with the GIF message marker.
+  Future<Map<String, dynamic>> sendVideoAsGifMessage({
+    required int roomId,
+    required String filePath,
+    String caption = '',
+    int replyToId = 0,
+    CancelToken? cancelToken,
+    void Function(int sentBytes, int totalBytes)? onUploadProgress,
+  }) async {
+    if (roomId <= 0 || filePath.trim().isEmpty) {
+      throw const ZenoraApiException('A conversation and GIF video are required.', 422);
+    }
+    final file = File(filePath);
+    if (!await file.exists() || await file.length() <= 0) {
+      throw const ZenoraApiException('The selected GIF video is missing or empty.', 404);
+    }
+    final mime = (lookupMimeType(file.path) ?? '').toLowerCase();
+    if (!mime.startsWith('video/')) {
+      throw const ZenoraApiException('Send as GIF requires an MP4 video.', 422);
+    }
+    final derivatives =
+        await ZenoraMediaProcessor.instance.prepareVideo(file.path);
+    final csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) {
+      throw const ZenoraApiException(
+        'Your ZenoraChat session needs to be refreshed. Please sign in again.',
+        401,
+      );
+    }
+    final token = _newZenoraUploadToken();
+    final uploaded = await _uploadZenoraChunkedMedia(
+      roomId: roomId,
+      file: file,
+      token: token,
+      csrf: csrf,
+      cancelToken: cancelToken,
+      onProgress: onUploadProgress,
+      mediaKind: 'gif',
+      derivatives: derivatives,
+    );
+    try {
+      final response = await dio.post(
+        'message_send.php',
+        data: FormData.fromMap(<String, dynamic>{
+          'room_id': roomId,
+          'body': caption,
+          'reply_to_id': replyToId,
+          'upload_id': uploaded['upload_id'],
+          'media_kind': 'gif',
+          'gif_message': 1,
+        }),
+        options: _zenoraCsrfFormOptions(csrf),
+        cancelToken: cancelToken,
+      );
+      final payload = _asStringMap(response.data);
+      if (payload['ok'] != true || payload['message'] is! Map) {
+        throw ZenoraApiException(
+          (payload['error'] ?? 'GIF_SEND_FAILED').toString(),
+          response.statusCode ?? 502,
+        );
+      }
+      try { await _closeZenoraChunkSession(token, csrf, 'consume'); } catch (_) {}
+      return payload;
+    } catch (_) {
+      try { await _closeZenoraChunkSession(token, csrf, 'cancel'); } catch (_) {}
+      rethrow;
+    }
+  }
+
   /// Sends a generic document through the authenticated chunk-upload API and
   /// attaches it to the mapped channel discussion root when requested.
   Future<Map<String, dynamic>> sendDocumentMessage({
