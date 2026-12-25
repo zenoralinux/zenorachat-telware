@@ -754,9 +754,9 @@ class MessageTileWidget extends ConsumerWidget {
     final bubbleGradient = isSentByMe && !noBackGround
         ? const LinearGradient(
             colors: <Color>[
-              Color(0xFF7C3AED),
-              Color(0xFF4F46E5),
-              Color(0xFF2563EB),
+              Color(0xFF8B83E9),
+              Color(0xFF607DEB),
+              Color(0xFF398FE4),
             ],
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,

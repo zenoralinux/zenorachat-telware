@@ -23,7 +23,7 @@ enum TelegramSwipeBackMode {
 class TelegramSwipePage<T> extends Page<T> {
   const TelegramSwipePage({
     required this.child,
-    this.swipeBackMode = TelegramSwipeBackMode.edgeOnly,
+    this.swipeBackMode = TelegramSwipeBackMode.fullScreen,
     this.edgeWidth = 28,
     this.popDistanceFraction = 0.33,
     this.popVelocity = 1400,

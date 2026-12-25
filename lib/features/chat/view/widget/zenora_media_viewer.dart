@@ -12,6 +12,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_cached_media_preview.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_preview_policy.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_media_timeline_anchor.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart' show cachedVideoNotePath;
 
 typedef ZenoraPhotoDownloaded = void Function(int uploadId, String filePath);
@@ -120,6 +121,9 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
   bool _timelineLoaded = false;
   int _timelineTotal = 0;
   int _timelineStartPosition = 0;
+  int? _timelineJumpTarget;
+  late final int _openingMessageId;
+  late final int _openingUploadId;
 
   String _text(dynamic value) => (value ?? '').toString().trim();
   Map<String, dynamic> get _current => _items[_index];
@@ -261,6 +265,13 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
     super.initState();
     _items = widget.items.map((item) => Map<String, dynamic>.from(item)).toList();
     _index = widget.initialIndex.clamp(0, _items.length - 1).toInt();
+    final openingItem = _items[_index];
+    _openingMessageId = widget.messageId > 0
+        ? widget.messageId
+        : _messageId(openingItem);
+    _openingUploadId = widget.uploadId > 0
+        ? widget.uploadId
+        : _uploadId(openingItem);
     _pageController = PageController(initialPage: _index);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _prepareCurrentVideo();
@@ -452,6 +463,13 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
   }
 
   void _onPageChanged(int value) {
+    final pendingTimelineTarget = _timelineJumpTarget;
+    if (pendingTimelineTarget != null && value != pendingTimelineTarget) {
+      // The old PageView position can emit while its itemCount is being
+      // rebuilt. Ignore it until the post-layout jump reaches the same media.
+      return;
+    }
+    if (pendingTimelineTarget != null) _timelineJumpTarget = null;
     ZenoraMediaTransferManager.instance.cancel(_cacheKey(_current));
     _disposeVideoController();
     setState(() {
@@ -518,15 +536,22 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
   }
 
   Future<void> _loadInitialTimeline() async {
-    if (_timelineLoaded || widget.roomId <= 0 || widget.messageId <= 0 || _uploadId(_current) <= 0) return;
+    final anchorMessageId = _openingMessageId;
+    final anchorUploadId = _openingUploadId;
+    if (_timelineLoaded ||
+        widget.roomId <= 0 ||
+        anchorMessageId <= 0 ||
+        anchorUploadId <= 0) {
+      return;
+    }
+
     try {
-      final anchorUploadId = _uploadId(_current);
       final response = await ZenoraApiClient.instance.dio.get(
         'media_timeline.php',
         queryParameters: <String, dynamic>{
           'room_id': widget.roomId,
           'direction': 'around',
-          'message_id': widget.messageId,
+          'message_id': anchorMessageId,
           'upload_id': anchorUploadId,
           'limit': 60,
         },
@@ -535,9 +560,30 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
       final rawItems = payload['items'];
       if (payload['ok'] != true || rawItems is! List || rawItems.isEmpty) return;
       final nextItems = rawItems.map(_normalizeTimelineItem).toList();
-      final target = nextItems.indexWhere((item) =>
-          _messageId(item) == widget.messageId && _uploadId(item) == anchorUploadId);
-      if (target < 0 || !mounted) return;
+      if (!mounted || nextItems.isEmpty) return;
+
+      // The user may already have moved to another item while the timeline
+      // request was in flight. Preserve the media currently on screen, not
+      // merely the one that originally opened the viewer.
+      final visibleMessageId = _messageId(_current);
+      final visibleUploadId = _uploadId(_current);
+      final target = findZenoraMediaTimelineAnchorIndex(
+        items: nextItems,
+        messageId: visibleMessageId,
+        uploadId: visibleUploadId,
+      );
+      if (target < 0) {
+        // Never replace a valid album view with a timeline whose anchor cannot
+        // be matched to the exact media currently selected.
+        return;
+      }
+
+      final currentPage = _pageController.hasClients
+          ? (_pageController.page?.round() ?? _index)
+          : _index;
+      final shouldJumpAfterLayout = currentPage != target;
+      if (shouldJumpAfterLayout) _timelineJumpTarget = target;
+
       setState(() {
         _items
           ..clear()
@@ -546,12 +592,37 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
         _timelineHasBefore = payload['has_before'] == true;
         _timelineHasAfter = payload['has_after'] == true;
         _timelineTotal = int.tryParse(_text(payload['total'])) ?? _items.length;
-        _timelineStartPosition = int.tryParse(_text(payload['start_position'])) ?? 0;
+        _timelineStartPosition =
+            int.tryParse(_text(payload['start_position'])) ?? 0;
         _timelineLoaded = true;
         _downloading = false;
         _downloadProgress = null;
       });
-      if (_pageController.hasClients) _pageController.jumpToPage(target);
+
+      if (shouldJumpAfterLayout) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted ||
+              !_pageController.hasClients ||
+              target >= _items.length) {
+            if (_timelineJumpTarget == target) _timelineJumpTarget = null;
+            return;
+          }
+          final targetItem = _items[target];
+          if (_messageId(targetItem) != visibleMessageId ||
+              _uploadId(targetItem) != visibleUploadId) {
+            if (_timelineJumpTarget == target) _timelineJumpTarget = null;
+            return;
+          }
+
+          // Wait until PageView has the new itemCount; a jump issued before
+          // this layout can be clamped to the old album's shorter extent.
+          _pageController.jumpToPage(target);
+          if (_timelineJumpTarget == target &&
+              _pageController.page?.round() == target) {
+            _timelineJumpTarget = null;
+          }
+        });
+      }
       await _prepareCurrentVideo();
     } catch (error) {
       debugPrint('Zenora media timeline unavailable; using current message media: $error');
@@ -772,7 +843,22 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
                         controller: _pageController,
                         itemCount: _items.length,
                         onPageChanged: _onPageChanged,
-                        itemBuilder: (context, index) => _buildCurrentMedia(index),
+                        findChildIndexCallback: (key) {
+                          if (key is! ValueKey<String>) return null;
+                          return _items.indexWhere(
+                            (item) =>
+                                key.value == '${_messageId(item)}:${_uploadId(item)}',
+                          );
+                        },
+                        itemBuilder: (context, index) {
+                          final item = _items[index];
+                          return KeyedSubtree(
+                            key: ValueKey<String>(
+                              '${_messageId(item)}:${_uploadId(item)}',
+                            ),
+                            child: _buildCurrentMedia(index),
+                          );
+                        },
                       ),
                     ),
                     if (_controlsVisible)

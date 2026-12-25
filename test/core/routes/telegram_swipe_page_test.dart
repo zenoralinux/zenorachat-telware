@@ -67,9 +67,9 @@ void _setPhoneViewport(WidgetTester tester) {
 }
 
 void main() {
-  test('TelegramSwipePage defaults to edge-only so child controls keep horizontal drags', () {
+  test('TelegramSwipePage defaults to full-screen back for regular pages', () {
     const page = TelegramSwipePage<void>(child: SizedBox.shrink());
-    expect(page.swipeBackMode, TelegramSwipeBackMode.edgeOnly);
+    expect(page.swipeBackMode, TelegramSwipeBackMode.fullScreen);
   });
 
   group('Telegram-style interactive back route', () {
