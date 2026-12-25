@@ -791,6 +791,7 @@ class ZenoraApiClient {
   Future<Map<String, dynamic>> sendStickerMessage({
     required int roomId,
     required String stickerName,
+    required String clientMessageId,
     int replyToId = 0,
     int channelThreadChannelRoomId = 0,
     int channelThreadChannelMessageId = 0,
@@ -805,7 +806,10 @@ class ZenoraApiClient {
         token.split('/').every((part) => part.isNotEmpty && part != '.' && part != '..') &&
         allowedMatch?.group(0) == token &&
         (extension.endsWith('.webp') || extension.endsWith('.webm'));
-    if (roomId <= 0 || replyToId < 0 || !validToken) {
+    if (roomId <= 0 ||
+        replyToId < 0 ||
+        !validToken ||
+        !_isStableZenoraClientId(clientMessageId.trim())) {
       throw const ZenoraApiException('INVALID_STICKER', 422);
     }
 
@@ -818,6 +822,7 @@ class ZenoraApiClient {
         'body': '',
         'sticker': token,
         'reply_to_id': replyToId,
+        'client_message_id': clientMessageId,
         if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
         if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
       }),
@@ -840,6 +845,7 @@ class ZenoraApiClient {
     required int roomId,
     required String filePath,
     required String fileName,
+    required String clientMessageId,
     int replyToId = 0,
   }) async {
     final safeName = fileName.trim();
@@ -847,7 +853,10 @@ class ZenoraApiClient {
       r'^[A-Za-z0-9_-]{1,96}[.]tgs',
       caseSensitive: false,
     ).matchAsPrefix(safeName)?.group(0) == safeName;
-    if (roomId <= 0 || replyToId < 0 || !validName) {
+    if (roomId <= 0 ||
+        replyToId < 0 ||
+        !validName ||
+        !_isStableZenoraClientId(clientMessageId.trim())) {
       throw const ZenoraApiException('INVALID_STICKER_ASSET', 422);
     }
 
@@ -877,6 +886,7 @@ class ZenoraApiClient {
           'reply_to_id': replyToId,
           'upload_id': uploaded['upload_id'],
           'media_kind': 'sticker',
+          'client_message_id': clientMessageId,
         }),
         options: _zenoraCsrfFormOptions(csrf),
       );
@@ -1047,6 +1057,7 @@ class ZenoraApiClient {
   Future<Map<String, dynamic>> sendSavedGifMessage({
     required int roomId,
     required int uploadId,
+    required String clientMessageId,
     int replyToId = 0,
     int channelThreadChannelRoomId = 0,
     int channelThreadChannelMessageId = 0,
@@ -1054,6 +1065,7 @@ class ZenoraApiClient {
     if (roomId <= 0 ||
         uploadId <= 0 ||
         replyToId < 0 ||
+        !_isStableZenoraClientId(clientMessageId.trim()) ||
         ((channelThreadChannelRoomId > 0) != (channelThreadChannelMessageId > 0))) {
       throw const ZenoraApiException('INVALID_GIF_SEND_REQUEST', 422);
     }
@@ -1066,6 +1078,7 @@ class ZenoraApiClient {
         'body': '',
         'gif_upload_id': uploadId,
         'reply_to_id': replyToId,
+        'client_message_id': clientMessageId,
         if (channelThreadChannelRoomId > 0)
           'channel_thread_channel_room_id': channelThreadChannelRoomId,
         if (channelThreadChannelMessageId > 0)
@@ -1847,8 +1860,8 @@ class ZenoraApiClient {
           'room_id': roomId,
           'body': caption,
           'reply_to_id': replyToId,
-          // message_send.php only accepts client_message_id for text messages.
           'upload_id': uploaded['upload_id'],
+          'client_message_id': clientMessageId,
           'media_kind': 'photo',
           if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
           if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
@@ -1941,6 +1954,7 @@ class ZenoraApiClient {
           'upload_id': uploaded['upload_id'],
           'media_kind': 'video',
           'media_duration': durationSeconds.clamp(0, 86400),
+          'client_message_id': clientMessageId,
           if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
           if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
         }),
@@ -1954,7 +1968,7 @@ class ZenoraApiClient {
           response.statusCode ?? 502,
         );
       }
-      try { await _closeZenoraChunkSession(token, csrf, 'consume'); } catch (_) {}
+      try { await _closeZenoraChunkSession(token, csrf, 'cancel'); } catch (_) {}
       return payload;
     } catch (_) {
       try { await _closeZenoraChunkSession(token, csrf, 'cancel'); } catch (_) {}
@@ -1967,6 +1981,7 @@ class ZenoraApiClient {
   Future<Map<String, dynamic>> sendGifMessage({
     required int roomId,
     required String filePath,
+    required String clientMessageId,
     int replyToId = 0,
     int channelThreadChannelRoomId = 0,
     int channelThreadChannelMessageId = 0,
@@ -1976,7 +1991,9 @@ class ZenoraApiClient {
     if ((channelThreadChannelRoomId > 0) != (channelThreadChannelMessageId > 0)) {
       throw const ZenoraApiException('Incomplete channel discussion context.', 422);
     }
-    if (roomId <= 0 || filePath.trim().isEmpty) {
+    if (roomId <= 0 ||
+        filePath.trim().isEmpty ||
+        !_isStableZenoraClientId(clientMessageId.trim())) {
       throw const ZenoraApiException('A conversation and GIF file are required.', 422);
     }
     final file = File(filePath);
@@ -2012,6 +2029,7 @@ class ZenoraApiClient {
           'body': '',
           'reply_to_id': replyToId,
           'gif_upload_id': uploaded['upload_id'],
+          'client_message_id': clientMessageId,
           if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
           if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
         }),
@@ -2025,7 +2043,7 @@ class ZenoraApiClient {
           response.statusCode ?? 502,
         );
       }
-      try { await _closeZenoraChunkSession(token, csrf, 'consume'); } catch (_) {}
+      try { await _closeZenoraChunkSession(token, csrf, 'cancel'); } catch (_) {}
       return payload;
     } catch (_) {
       try { await _closeZenoraChunkSession(token, csrf, 'cancel'); } catch (_) {}
@@ -2038,13 +2056,16 @@ class ZenoraApiClient {
   Future<Map<String, dynamic>> sendVideoAsGifMessage({
     required int roomId,
     required String filePath,
+    required String clientMessageId,
     String? fileName,
     String caption = '',
     int replyToId = 0,
     CancelToken? cancelToken,
     void Function(int sentBytes, int totalBytes)? onUploadProgress,
   }) async {
-    if (roomId <= 0 || filePath.trim().isEmpty) {
+    if (roomId <= 0 ||
+        filePath.trim().isEmpty ||
+        !_isStableZenoraClientId(clientMessageId.trim())) {
       throw const ZenoraApiException('A conversation and GIF video are required.', 422);
     }
     final file = File(filePath);
@@ -2086,6 +2107,7 @@ class ZenoraApiClient {
           'upload_id': uploaded['upload_id'],
           'media_kind': 'gif',
           'gif_message': 1,
+          'client_message_id': clientMessageId,
         }),
         options: _zenoraCsrfFormOptions(csrf),
         cancelToken: cancelToken,
@@ -2110,6 +2132,7 @@ class ZenoraApiClient {
   Future<Map<String, dynamic>> sendDocumentMessage({
     required int roomId,
     required String filePath,
+    required String clientMessageId,
     String? fileName,
     String caption = '',
     int replyToId = 0,
@@ -2121,7 +2144,9 @@ class ZenoraApiClient {
     if ((channelThreadChannelRoomId > 0) != (channelThreadChannelMessageId > 0)) {
       throw const ZenoraApiException('Incomplete channel discussion context.', 422);
     }
-    if (roomId <= 0 || filePath.trim().isEmpty) {
+    if (roomId <= 0 ||
+        filePath.trim().isEmpty ||
+        !_isStableZenoraClientId(clientMessageId.trim())) {
       throw const ZenoraApiException('A conversation and document file are required.', 422);
     }
     final file = File(filePath);
@@ -2152,6 +2177,7 @@ class ZenoraApiClient {
           'reply_to_id': replyToId,
           'upload_id': uploaded['upload_id'],
           'media_kind': 'document',
+          'client_message_id': clientMessageId,
           if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
           if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
         }),
@@ -2581,6 +2607,7 @@ class ZenoraApiClient {
         'media_kind': 'video_note',
         'media_duration': durationSeconds.clamp(0, 86400),
         'reply_to_id': replyToId,
+        'client_message_id': clientMessageId,
         if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
         if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
       };
@@ -2911,47 +2938,13 @@ class ZenoraApiClient {
       }
 
       uploadStage = 'message send';
-      Response<dynamic> sendResponse;
-      Map<String, dynamic> sendPayload;
-      try {
-        sendResponse = await dio.post(
-          'message_send.php',
-          data: await buildSendFormData(),
-          options: csrfFormOptions(),
-          cancelToken: cancelToken,
-        );
-        sendPayload = _asStringMap(sendResponse.data);
-      } on DioException catch (error) {
-        final rejectedPayload = _asStringMap(error.response?.data);
-        if ((rejectedPayload['error'] ?? '').toString() !=
-            'CLIENT_MESSAGE_ID_TEXT_ONLY') {
-          rethrow;
-        }
-        // Older deployed API versions send this validation as HTTP 422,
-        // which Dio surfaces as DioException. Retry the already-finished
-        // upload once without the optional media idempotency field.
-        sendFields.remove('client_message_id');
-        sendResponse = await dio.post(
-          'message_send.php',
-          data: await buildSendFormData(),
-          options: csrfFormOptions(),
-          cancelToken: cancelToken,
-        );
-        sendPayload = _asStringMap(sendResponse.data);
-      }
-
-      // Some proxies/API revisions return the same validation in a 2xx JSON body.
-      if (sendPayload['ok'] != true &&
-          (sendPayload['error'] ?? '').toString() == 'CLIENT_MESSAGE_ID_TEXT_ONLY') {
-        sendFields.remove('client_message_id');
-        sendResponse = await dio.post(
-          'message_send.php',
-          data: await buildSendFormData(),
-          options: csrfFormOptions(),
-          cancelToken: cancelToken,
-        );
-        sendPayload = _asStringMap(sendResponse.data);
-      }
+      final sendResponse = await dio.post(
+        'message_send.php',
+        data: await buildSendFormData(),
+        options: csrfFormOptions(),
+        cancelToken: cancelToken,
+      );
+      final sendPayload = _asStringMap(sendResponse.data);
 
       if (sendPayload['ok'] != true || sendPayload['message'] is! Map) {
         throw ZenoraApiException(

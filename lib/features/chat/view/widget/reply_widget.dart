@@ -49,6 +49,30 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
     }
   }
 
+  double _contrastRatio(Color foreground, Color background) {
+    final foregroundLuminance = foreground.computeLuminance();
+    final backgroundLuminance = background.computeLuminance();
+    final lighter = foregroundLuminance > backgroundLuminance
+        ? foregroundLuminance
+        : backgroundLuminance;
+    final darker = foregroundLuminance > backgroundLuminance
+        ? backgroundLuminance
+        : foregroundLuminance;
+    return (lighter + 0.05) / (darker + 0.05);
+  }
+
+  Color _readableAccent(Color accent, Color surface) {
+    if (_contrastRatio(accent, surface) >= 4.5) return accent;
+    final target = ThemeData.estimateBrightnessForColor(surface) == Brightness.dark
+        ? Colors.white
+        : Colors.black;
+    for (var step = 1; step <= 16; step++) {
+      final candidate = Color.lerp(accent, target, step / 16)!;
+      if (_contrastRatio(candidate, surface) >= 4.5) return candidate;
+    }
+    return target;
+  }
+
   void _refreshSenderFuture() {
     final hydratedName = widget.message.searchSenderDisplayName?.trim() ?? '';
     if (widget.isReplyOrEdit && hydratedName.isNotEmpty) {
@@ -73,6 +97,18 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
     final hydratedName = isReplyOrEdit
         ? message.searchSenderDisplayName?.trim()
         : null;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final headerBackground = isReplyOrEdit
+        ? Color.alphaBlend(
+            widget.accentColor.withOpacity(isDark ? 0.20 : 0.14),
+            Theme.of(context).colorScheme.surface,
+          )
+        : Palette.trinary;
+    final headerAccent = _readableAccent(widget.accentColor, headerBackground);
+    final headerText = ThemeData.estimateBrightnessForColor(headerBackground) ==
+            Brightness.dark
+        ? Colors.white
+        : Colors.black87;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -80,16 +116,23 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
       child: Padding(
       padding: const EdgeInsets.only(bottom: 1),
       child: Container(
-        color: Palette.trinary,
+        decoration: BoxDecoration(
+          color: headerBackground,
+          border: isReplyOrEdit
+              ? Border(
+                  left: BorderSide(color: headerAccent, width: 3),
+                )
+              : null,
+        ),
         padding: const EdgeInsets.all(10),
         child: Row(
           children: [
             isReplyOrEdit
-                ? Icon(Icons.reply, color: widget.accentColor)
+                ? Icon(Icons.reply, color: headerAccent)
                 : const Icon(Icons.edit, color: Palette.primary),
             const SizedBox(width: 10),
             if (isReplyOrEdit)
-              Icon(Icons.person, color: widget.accentColor),
+              Icon(Icons.person, color: headerAccent),
             if (isReplyOrEdit) const SizedBox(width: 10),
             Expanded(
               child: FutureBuilder<UserModel?>(
@@ -116,7 +159,7 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
-                            color: widget.accentColor,
+                            color: headerAccent,
                           ),
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
@@ -149,7 +192,7 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: widget.accentColor,
+                          color: headerAccent,
                         ),
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,

@@ -1802,6 +1802,7 @@ class ChatRemoteRepository {
   Future<({AppError? appError, Map<String, dynamic>? message})> sendDocumentMessage({
     required String chatId,
     required String filePath,
+    required String clientMessageId,
     String? fileName,
     String? caption,
     String? replyToMessageId,
@@ -1816,6 +1817,7 @@ class ChatRemoteRepository {
       final payload = await ZenoraApiClient.instance.sendDocumentMessage(
         roomId: roomId,
         filePath: filePath,
+        clientMessageId: clientMessageId,
         fileName: fileName,
         caption: caption ?? '',
         replyToId: int.tryParse(replyToMessageId ?? '') ?? 0,
