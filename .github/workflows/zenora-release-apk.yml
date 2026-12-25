@@ -651,15 +651,6 @@ jobs:
           flutter test test/features/chat/utils/zenora_media_preview_policy_test.dart
           flutter test test/features/chat/utils/zenora_media_thumbnail_url_test.dart
 
-      - name: Cache Android SDK toolchains
-        uses: actions/cache@v4
-        with:
-          path: |
-            /usr/local/lib/android/sdk/ndk/27.0.12077973
-            /usr/local/lib/android/sdk/platforms/android-31
-            /usr/local/lib/android/sdk/platforms/android-33
-          key: ${{ runner.os }}-android-sdk-ndk-27.0.12077973-platforms-31-33
-
       - name: Cache Android Gradle downloads and dependencies
         uses: actions/cache@v4
         with:

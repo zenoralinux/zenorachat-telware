@@ -68,7 +68,7 @@ void main() {
         home: Scaffold(
           body: ChatListMediaPreview(
             imageUrls: const <String>[
-              'https://example.test/api/media_download.php?path=photo-thumb.jpg',
+              'https://miladalizadw.ir/telegram/api/media_download.php?path=photo-thumb.jpg',
             ],
             cacheKeys: const <String>['account-7-chat-list-photo-upload-42'],
           ),
