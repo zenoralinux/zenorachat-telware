@@ -21,7 +21,7 @@ class ZenoraOutboxRetryPolicy {
     if (statusCode == 429) return const Duration(seconds: 30);
     if (statusCode == 401) return const Duration(seconds: 5);
     final safeAttempt = attempt.clamp(1, 9);
-    final seconds = math.pow(2, safeAttempt - 1).toInt().clamp(1, 300);
+    final seconds = math.pow(2, safeAttempt - 1).toInt().clamp(1, 300).toInt();
     return Duration(seconds: seconds);
   }
 }

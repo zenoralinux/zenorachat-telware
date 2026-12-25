@@ -583,7 +583,7 @@ class _ZenoraTelegramMediaActionPainter extends CustomPainter {
     final foreground = Paint()
       ..color = Colors.white.withOpacity(alpha.clamp(0.0, 1.0).toDouble())
       ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(1.7, strokeWidth * 0.9)
+      ..strokeWidth = math.max(1.7, strokeWidth * 0.9).toDouble()
       ..strokeCap = StrokeCap.round
       ..isAntiAlias = true;
     canvas.save();
