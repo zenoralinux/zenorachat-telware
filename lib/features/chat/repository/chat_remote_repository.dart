@@ -1936,6 +1936,7 @@ class ChatRemoteRepository {
   Future<({AppError? appError, Map<String, dynamic>? message})> sendPhotoAlbum({
     required String chatId,
     required List<String> filePaths,
+    required String clientMessageId,
     String? caption,
     String? replyToMessageId,
     List<int> durationsSeconds = const <int>[],
@@ -1950,6 +1951,7 @@ class ChatRemoteRepository {
       final payload = await ZenoraApiClient.instance.sendPhotoAlbum(
         roomId: roomId,
         filePaths: filePaths,
+        clientMessageId: clientMessageId,
         caption: caption ?? '',
         replyToId: int.tryParse(replyToMessageId ?? '') ?? 0,
         durationsSeconds: durationsSeconds,
