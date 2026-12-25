@@ -2,18 +2,85 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
-import 'package:telware_cross_platform/core/theme/palette.dart';
 
-/// Small lazy media renderer shared by the composer and sticker-pack sheet.
+/// An alpha-preserving, sticker-shaped loading placeholder.
+///
+/// The companion WebP is intentionally tiny and transparent. The srcIn
+/// shader leaves transparent pixels untouched and animates only visible art.
+class StickerShapeSkeleton extends StatefulWidget {
+  const StickerShapeSkeleton({
+    super.key,
+    required this.previewUrl,
+    this.fit = BoxFit.contain,
+  });
+
+  final String? previewUrl;
+  final BoxFit fit;
+
+  @override
+  State<StickerShapeSkeleton> createState() => _StickerShapeSkeletonState();
+}
+
+class _StickerShapeSkeletonState extends State<StickerShapeSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _animation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1250),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _animation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final url = widget.previewUrl?.trim() ?? '';
+    if (url.isEmpty) return const SizedBox.shrink();
+
+    final base = Theme.of(context).colorScheme.onSurface;
+    return AnimatedBuilder(
+      animation: _animation,
+      builder: (context, child) {
+        final offset = (_animation.value * 2.4) - 1.2;
+        return ShaderMask(
+          blendMode: BlendMode.srcIn,
+          shaderCallback: (bounds) => LinearGradient(
+            begin: Alignment(-1 + offset, -0.25),
+            end: Alignment(1 + offset, 0.25),
+            colors: [
+              base.withOpacity(0.14),
+              base.withOpacity(0.34),
+              base.withOpacity(0.14),
+            ],
+            stops: const [0.25, 0.5, 0.75],
+          ).createShader(bounds),
+          child: Image.network(
+            url,
+            fit: widget.fit,
+            filterQuality: FilterQuality.low,
+            gaplessPlayback: true,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Shared lazy media renderer used by the composer and sticker-pack sheet.
 class StickerMediaPreview extends StatefulWidget {
   const StickerMediaPreview({
     super.key,
     required this.url,
+    this.previewUrl,
     this.animated = false,
     this.fit = BoxFit.contain,
   });
 
   final String url;
+  final String? previewUrl;
   final bool animated;
   final BoxFit fit;
 
@@ -25,6 +92,11 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview> {
   VideoPlayerController? _controller;
   bool _ready = false;
   bool _failed = false;
+
+  Widget _skeleton() => StickerShapeSkeleton(
+        previewUrl: widget.previewUrl,
+        fit: widget.fit,
+      );
 
   @override
   void initState() {
@@ -65,7 +137,9 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview> {
       await next.setLooping(true);
       await next.setVolume(0);
       await next.play();
-      if (mounted) setState(() => _ready = true);
+      if (mounted && identical(_controller, next)) {
+        setState(() => _ready = true);
+      }
     } catch (error) {
       debugPrint('Sticker preview initialization failed: $error');
       if (mounted && identical(_controller, next)) {
@@ -88,51 +162,65 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview> {
     super.dispose();
   }
 
+  Widget _buildVideo(VideoPlayerController controller) {
+    final size = controller.value.size;
+    return FittedBox(
+      fit: widget.fit,
+      child: SizedBox(
+        width: size.width > 0 ? size.width : 1,
+        height: size.height > 0 ? size.height : 1,
+        child: VideoPlayer(controller),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.url.isEmpty || _failed) {
-      return const Center(
-        child: Icon(Icons.broken_image_outlined, color: Palette.accentText),
-      );
+      return _failed
+          ? const Center(
+              child: Icon(Icons.broken_image_outlined, color: Colors.white54),
+            )
+          : _skeleton();
     }
+
     if (widget.animated) {
       final controller = _controller;
       if (!_ready || controller == null || !controller.value.isInitialized) {
-        return const Center(
-          child: SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 1.8),
-          ),
-        );
+        return _skeleton();
       }
-      return FittedBox(
-        fit: widget.fit,
-        child: SizedBox(
-          width: controller.value.size.width,
-          height: controller.value.size.height,
-          child: VideoPlayer(controller),
-        ),
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          _skeleton(),
+          AnimatedOpacity(
+            opacity: 1,
+            duration: const Duration(milliseconds: 180),
+            child: _buildVideo(controller),
+          ),
+        ],
       );
     }
-    return Image.network(
-      widget.url,
-      fit: widget.fit,
-      gaplessPlayback: true,
-      filterQuality: FilterQuality.medium,
-      loadingBuilder: (context, child, progress) {
-        if (progress == null) return child;
-        return const Center(
-          child: SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 1.8),
-          ),
-        );
-      },
-      errorBuilder: (_, __, ___) => const Center(
-        child: Icon(Icons.broken_image_outlined, color: Palette.accentText),
-      ),
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _skeleton(),
+        Image.network(
+          widget.url,
+          fit: widget.fit,
+          gaplessPlayback: true,
+          filterQuality: FilterQuality.medium,
+          frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+            return AnimatedOpacity(
+              opacity: wasSynchronouslyLoaded || frame != null ? 1 : 0,
+              duration: const Duration(milliseconds: 180),
+              child: child,
+            );
+          },
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        ),
+      ],
     );
   }
 }

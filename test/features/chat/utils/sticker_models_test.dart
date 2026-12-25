@@ -30,6 +30,7 @@ void main() {
                 'name': 'animals/cat.webp',
                 'display_name': 'Cat',
                 'url': 'https://example.test/uploads/stickers/animals/cat.webp',
+                'preview_url': 'https://example.test/uploads/stickers/animals/cat.webp.preview.webp',
                 'pack_slug': 'animals',
                 'pack_title': 'Animals',
               },
@@ -54,6 +55,10 @@ void main() {
 
       expect(catalog.packs.single.slug, 'animals');
       expect(catalog.packs.single.sendableStickers.single.name, 'animals/cat.webp');
+      expect(
+        catalog.packs.single.sendableStickers.single.previewUrl,
+        'https://example.test/uploads/stickers/animals/cat.webp.preview.webp',
+      );
       expect(catalog.preferences.favorites, ['animals/cat.webp']);
       expect(catalog.preferences.recent, ['animals/cat.webp']);
       expect(catalog.preferences.enabledPacks, ['animals']);

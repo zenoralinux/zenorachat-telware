@@ -28,6 +28,7 @@ class StickerItem {
   final String name;
   final String displayName;
   final String url;
+  final String? previewUrl;
   final String packSlug;
   final String packTitle;
 
@@ -35,6 +36,7 @@ class StickerItem {
     required this.name,
     required this.displayName,
     required this.url,
+    this.previewUrl,
     required this.packSlug,
     required this.packTitle,
   });
@@ -44,6 +46,9 @@ class StickerItem {
       name: (map['name'] ?? '').toString().trim(),
       displayName: (map['display_name'] ?? '').toString().trim(),
       url: (map['url'] ?? '').toString().trim(),
+      previewUrl: (map['preview_url'] ?? '').toString().trim().isEmpty
+          ? null
+          : (map['preview_url'] ?? '').toString().trim(),
       packSlug: (map['pack_slug'] ?? '').toString().trim(),
       packTitle: (map['pack_title'] ?? '').toString().trim(),
     );
