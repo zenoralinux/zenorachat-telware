@@ -88,6 +88,30 @@ int _videoNoteCacheHash(String value) {
   return hash;
 }
 
+Future<String?> cachedVideoNotePath({
+  required String url,
+  required String? originalFileName,
+}) async {
+  final normalizedUrl = url.trim();
+  if (normalizedUrl.isEmpty || Uri.tryParse(normalizedUrl)?.hasScheme != true) {
+    return null;
+  }
+  final supportDirectory = await getApplicationSupportDirectory();
+  final cacheDirectory = Directory('${supportDirectory.path}/zenora-video-notes');
+  final original = (originalFileName ?? '').trim();
+  final rawExtension = original.contains('.')
+      ? original.substring(original.lastIndexOf('.')).toLowerCase()
+      : '';
+  const supportedExtensions = <String>{
+    '.mp4', '.webm', '.mov', '.mkv', '.ogv', '.3gp', '.m4v',
+  };
+  final extension = supportedExtensions.contains(rawExtension) ? rawExtension : '.mp4';
+  final cacheKey = _videoNoteCacheHash('$normalizedUrl|$original').toRadixString(16);
+  final cached = File('${cacheDirectory.path}/video_note_$cacheKey$extension');
+  if (!await cached.exists() || await cached.length() <= 0) return null;
+  return cached.path;
+}
+
 Future<String?> downloadAndCacheVideoNote({
   required String url,
   required String? originalFileName,
