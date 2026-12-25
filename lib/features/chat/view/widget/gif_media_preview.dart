@@ -66,6 +66,7 @@ class GifMediaPreview extends StatefulWidget {
     this.downloadUrl,
     this.previewUrl,
     this.uploadId = 0,
+    this.sizeBytes = 0,
     this.fit = BoxFit.contain,
     this.enableTapToPause = false,
     this.autoDownload = false,
@@ -80,6 +81,7 @@ class GifMediaPreview extends StatefulWidget {
   final String? downloadUrl;
   final String? previewUrl;
   final int uploadId;
+  final int sizeBytes;
   final BoxFit fit;
   final bool enableTapToPause;
   final bool autoDownload;
@@ -120,6 +122,18 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   bool get _appIsActive =>
       WidgetsBinding.instance.lifecycleState == null ||
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+
+  String _formatFileSize(int bytes) {
+    if (bytes <= 0) return '';
+    const units = <String>['B', 'KB', 'MB', 'GB'];
+    var value = bytes.toDouble();
+    var unit = 0;
+    while (value >= 1024 && unit < units.length - 1) {
+      value /= 1024;
+      unit++;
+    }
+    return '${value.toStringAsFixed(unit == 0 ? 0 : 1)} ${units[unit]}';
+  }
 
   bool get _canAnimate => _visible && _appIsActive && !_paused;
 
@@ -669,6 +683,24 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         fit: StackFit.expand,
         children: [
           media,
+          if (!hasLocalFile && widget.sizeBytes > 0)
+            Positioned(
+              left: 8,
+              top: 8,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(.58),
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  child: Text(
+                    '${_isVideo ? 'VIDEO' : 'GIF'}  ·  ${_formatFileSize(widget.sizeBytes)}',
+                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+            ),
           if ((widget.manualDownload || widget.autoDownload) &&
               !hasLocalFile && !_ready && _visible && _appIsActive)
             Center(
