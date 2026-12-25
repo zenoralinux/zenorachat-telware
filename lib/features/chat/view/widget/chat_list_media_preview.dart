@@ -1,19 +1,18 @@
-import 'dart:collection';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_cached_media_preview.dart';
 
 typedef ChatListPreviewBytesLoader = Future<Uint8List?> Function(String publicUrl);
 
 /// Small, authenticated thumbnail renderer used only by the existing chat-list
-/// row. It intentionally downloads the server-generated chat-list derivatives,
-/// never the original media file or a message-sized poster.
+/// row. It downloads server-generated chat-list derivatives, never originals.
 class ChatListMediaPreview extends StatelessWidget {
   const ChatListMediaPreview({
     super.key,
     required this.imageUrls,
+    this.cacheKeys,
     this.totalCount = 0,
     this.isCircular = false,
     this.size = 18,
@@ -21,30 +20,43 @@ class ChatListMediaPreview extends StatelessWidget {
   });
 
   final List<String> imageUrls;
+  final List<String>? cacheKeys;
   final int totalCount;
   final bool isCircular;
   final double size;
+
+  /// Optional in-memory loader retained for isolated widget tests.
   final ChatListPreviewBytesLoader? loadBytes;
+
+  String _cacheKey(int index, String url) {
+    final explicit = cacheKeys != null && index < cacheKeys!.length
+        ? cacheKeys![index].trim()
+        : '';
+    return explicit.isNotEmpty ? explicit : 'chat-list-preview:$url';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final urls = imageUrls
-        .map((url) => url.trim())
-        .where((url) => url.isNotEmpty)
-        .toList(growable: false);
-    if (urls.isEmpty) return const SizedBox.shrink();
+    final entries = <({String url, String cacheKey})>[];
+    for (var index = 0; index < imageUrls.length; index++) {
+      final url = imageUrls[index].trim();
+      if (url.isEmpty) continue;
+      entries.add((url: url, cacheKey: _cacheKey(index, url)));
+    }
+    if (entries.isEmpty) return const SizedBox.shrink();
 
-    if (isCircular || (totalCount <= 1 && urls.length == 1)) {
+    if (isCircular || (totalCount <= 1 && entries.length == 1)) {
       return _ChatListPreviewThumbnail(
-        imageUrl: urls.first,
+        imageUrl: entries.first.url,
+        cacheKey: entries.first.cacheKey,
         size: size,
         isCircular: isCircular,
         loadBytes: loadBytes,
       );
     }
 
-    final count = totalCount > 0 ? totalCount : urls.length;
-    final slotCount = count > 2 ? 3 : (urls.length < 2 ? urls.length : 2);
+    final count = totalCount > 0 ? totalCount : entries.length;
+    final slotCount = count > 2 ? 3 : (entries.length < 2 ? entries.length : 2);
     return SizedBox(
       height: size,
       child: Row(
@@ -56,17 +68,19 @@ class ChatListMediaPreview extends StatelessWidget {
               padding: EdgeInsetsDirectional.only(start: index == 0 ? 0 : 2),
               child: _ChatListPreviewThumbnail(
                 imageUrl: '',
+                cacheKey: '',
                 size: size,
                 loadBytes: loadBytes,
                 overlayText: '+${count - 2}',
               ),
             );
           }
-          final url = index < urls.length ? urls[index] : '';
+          final entry = entries[index];
           return Padding(
             padding: EdgeInsetsDirectional.only(start: index == 0 ? 0 : 2),
             child: _ChatListPreviewThumbnail(
-              imageUrl: url,
+              imageUrl: entry.url,
+              cacheKey: entry.cacheKey,
               size: size,
               loadBytes: loadBytes,
             ),
@@ -80,6 +94,7 @@ class ChatListMediaPreview extends StatelessWidget {
 class _ChatListPreviewThumbnail extends StatelessWidget {
   const _ChatListPreviewThumbnail({
     required this.imageUrl,
+    required this.cacheKey,
     required this.size,
     this.isCircular = false,
     this.overlayText,
@@ -87,6 +102,7 @@ class _ChatListPreviewThumbnail extends StatelessWidget {
   });
 
   final String imageUrl;
+  final String cacheKey;
   final double size;
   final bool isCircular;
   final String? overlayText;
@@ -131,24 +147,50 @@ class _ChatListPreviewThumbnail extends StatelessWidget {
     );
   }
 
+  String _protectedUrl() {
+    final raw = imageUrl.trim();
+    final parsed = Uri.tryParse(raw);
+    if (parsed == null) return '';
+    if (parsed.path.endsWith('/media_download.php')) return raw;
+    return ZenoraApiClient.instance.mediaDownloadUrlFromPublicUrl(raw);
+  }
+
   Widget _image() {
     if (imageUrl.trim().isEmpty) return _placeholder();
-    final future = loadBytes?.call(imageUrl) ?? _loadCachedBytes(imageUrl);
-    return FutureBuilder<Uint8List?>(
-      future: future,
-      builder: (context, snapshot) {
-        final bytes = snapshot.data;
-        if (bytes == null || bytes.isEmpty) return _placeholder();
-        return Image.memory(
-          bytes,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          filterQuality: FilterQuality.low,
-          gaplessPlayback: true,
-          errorBuilder: (context, error, stackTrace) => _placeholder(),
-        );
-      },
+
+    final testLoader = loadBytes;
+    if (testLoader != null) {
+      return FutureBuilder<Uint8List?>(
+        future: testLoader(imageUrl),
+        builder: (context, snapshot) {
+          final bytes = snapshot.data;
+          if (bytes == null || bytes.isEmpty) return _placeholder();
+          return Image.memory(
+            bytes,
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            filterQuality: FilterQuality.low,
+            gaplessPlayback: true,
+            errorBuilder: (context, error, stackTrace) => _placeholder(),
+          );
+        },
+      );
+    }
+
+    final protectedUrl = _protectedUrl();
+    if (protectedUrl.isEmpty) return _placeholder();
+
+    return ZenoraCachedMediaPreview(
+      key: ValueKey<String>('$cacheKey|$protectedUrl'),
+      url: protectedUrl,
+      cacheKey: cacheKey,
+      width: size,
+      height: size,
+      fit: BoxFit.cover,
+      fallbackToNetwork: false,
+      placeholder: _placeholder(),
+      errorPlaceholder: _placeholder(),
     );
   }
 
@@ -162,44 +204,4 @@ class _ChatListPreviewThumbnail extends StatelessWidget {
           ),
         ),
       );
-
-  static final LinkedHashMap<String, Future<Uint8List?>> _bytesCache =
-      LinkedHashMap<String, Future<Uint8List?>>();
-
-  static Future<Uint8List?> _loadCachedBytes(String publicUrl) {
-    try {
-      final client = ZenoraApiClient.instance;
-      final parsed = Uri.tryParse(publicUrl);
-      final protectedUrl = parsed != null &&
-              parsed.path.endsWith('/media_download.php')
-          ? publicUrl
-          : client.mediaDownloadUrlFromPublicUrl(publicUrl);
-      if (protectedUrl.isEmpty) return Future<Uint8List?>.value(null);
-
-      final cached = _bytesCache.remove(protectedUrl);
-      if (cached != null) {
-        _bytesCache[protectedUrl] = cached;
-        return cached;
-      }
-
-      final pending = client.downloadProtectedBytes(protectedUrl).then(
-        (bytes) {
-          if (bytes == null) _bytesCache.remove(protectedUrl);
-          return bytes;
-        },
-      ).catchError((Object error) {
-        _bytesCache.remove(protectedUrl);
-        debugPrint('Chat-list media thumbnail download failed: $error');
-        return null;
-      });
-      _bytesCache[protectedUrl] = pending;
-      while (_bytesCache.length > 192) {
-        _bytesCache.remove(_bytesCache.keys.first);
-      }
-      return pending;
-    } catch (error) {
-      debugPrint('Chat-list media thumbnail URL rejected: $error');
-      return Future<Uint8List?>.value(null);
-    }
-  }
 }

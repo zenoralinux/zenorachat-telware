@@ -181,6 +181,7 @@ class ZenoraCachedMediaPreview extends StatefulWidget {
     this.height,
     this.placeholder,
     this.errorPlaceholder,
+    this.fallbackToNetwork = true,
   });
 
   final String url;
@@ -190,6 +191,7 @@ class ZenoraCachedMediaPreview extends StatefulWidget {
   final double? height;
   final Widget? placeholder;
   final Widget? errorPlaceholder;
+  final bool fallbackToNetwork;
 
   @override
   State<ZenoraCachedMediaPreview> createState() =>
@@ -254,6 +256,9 @@ class _ZenoraCachedMediaPreviewState extends State<ZenoraCachedMediaPreview> {
         if (snapshot.connectionState != ConnectionState.done) {
           return _placeholder();
         }
+        // Chat-list previews fetch through the authenticated cache resolver.
+        // Do not retry with Image.network, which cannot attach the Zenora session.
+        if (!widget.fallbackToNetwork) return _errorPlaceholder();
         // Keep a visible fallback for transient cache/network failures. A later
         // rebuild/reopen retries the durable cache path with the same stable key.
         return widget.url.trim().isEmpty

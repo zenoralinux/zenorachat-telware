@@ -280,29 +280,61 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
     return '';
   }
 
+  String _previewCacheKey(
+    String mediaKind, {
+    int? uploadId,
+    int index = 0,
+  }) {
+    final accountId = ref.read(userProvider)?.id?.toString() ?? 'anonymous';
+    final messageId = (displayMessage.id ?? '').trim().isNotEmpty
+        ? displayMessage.id!.trim()
+        : displayMessage.localId;
+    final mediaIdentity = (uploadId ?? 0) > 0
+        ? 'upload-$uploadId'
+        : 'message-$messageId-item-$index';
+    return 'account-$accountId-chat-list-$mediaKind-$mediaIdentity';
+  }
+
   Widget? _buildMediaPreview() {
     final content = displayMessage.content;
     if (content == null || !displayMessage.isAppropriate) return null;
 
     if (content is ImageContent) {
       final items = content.mediaItems ?? const <Map<String, dynamic>>[];
-      final albumUrls = items
-          .map(_previewThumbnailUrl)
-          .where((url) => url.isNotEmpty)
-          .toList(growable: false);
+      final albumUrls = <String>[];
+      final albumCacheKeys = <String>[];
+      for (var index = 0; index < items.length; index++) {
+        final item = items[index];
+        final url = _previewThumbnailUrl(item);
+        if (url.isEmpty) continue;
+        albumUrls.add(url);
+        final uploadId = int.tryParse((item['upload_id'] ?? '').toString());
+        albumCacheKeys.add(_previewCacheKey(
+          'album-photo',
+          uploadId: uploadId,
+          index: index,
+        ));
+      }
       final totalCount = displayMessage.mediaAttachmentCount > albumUrls.length
           ? displayMessage.mediaAttachmentCount
           : albumUrls.length;
       if (totalCount > 1 && albumUrls.isNotEmpty) {
         return ChatListMediaPreview(
           imageUrls: albumUrls,
+          cacheKeys: albumCacheKeys,
           totalCount: totalCount,
           size: 18,
         );
       }
       final url = (content.thumbnailUrl ?? content.mediaUrl ?? '').trim();
       if (url.isEmpty) return null;
-      return ChatListMediaPreview(imageUrls: <String>[url], size: 18);
+      return ChatListMediaPreview(
+        imageUrls: <String>[url],
+        cacheKeys: <String>[
+          _previewCacheKey('photo', uploadId: content.uploadId),
+        ],
+        size: 18,
+      );
     }
 
     if (content is VideoContent) {
@@ -310,15 +342,50 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
       if (url.isEmpty) return null;
       return ChatListMediaPreview(
         imageUrls: <String>[url],
+        cacheKeys: <String>[
+          _previewCacheKey(
+            content.isVideoNote ? 'video-note-poster' : 'video-poster',
+            uploadId: content.uploadId,
+          ),
+        ],
         isCircular: content.isVideoNote,
         size: 18,
       );
     }
 
-    if (content is GIFContent || content is StickerContent) {
+    if (content is GIFContent) {
+      final url = (content.thumbnailUrl ?? content.mediaUrl ?? '').trim();
+      if (url.isEmpty) return null;
+      return ChatListMediaPreview(
+        imageUrls: <String>[url],
+        cacheKeys: <String>[
+          _previewCacheKey('gif-poster', uploadId: content.uploadId),
+        ],
+        size: 18,
+      );
+    }
+
+    if (content is StickerContent) {
       final url = (content.mediaUrl ?? '').trim();
       if (url.isEmpty) return null;
-      return ChatListMediaPreview(imageUrls: <String>[url], size: 18);
+      return ChatListMediaPreview(
+        imageUrls: <String>[url],
+        cacheKeys: <String>[_previewCacheKey('sticker', index: 0)],
+        size: 18,
+      );
+    }
+
+    if (content is AudioContent && content.isMusic == true) {
+      // Only artwork is rendered here; never turn the audio file URL into an image.
+      final artworkUrl = (content.artworkUrl ?? '').trim();
+      if (artworkUrl.isEmpty) return null;
+      return ChatListMediaPreview(
+        imageUrls: <String>[artworkUrl],
+        cacheKeys: <String>[
+          _previewCacheKey('music-artwork', uploadId: content.uploadId),
+        ],
+        size: 18,
+      );
     }
 
     return null;
