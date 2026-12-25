@@ -431,7 +431,7 @@ class MessageTileWidget extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref, {
     required Color color,
-    required bool keyStatus,
+    Key? statusKey,
   }) {
     if (_hasFinalUploadError(ref)) {
       return GestureDetector(
@@ -440,9 +440,7 @@ class MessageTileWidget extends ConsumerWidget {
           button: true,
           label: 'Message failed. Retry or delete.',
           child: Container(
-            key: keyStatus
-                ? ValueKey('${messageModel.localId}-failed-status')
-                : null,
+            key: statusKey,
             width: 12,
             height: 12,
             alignment: Alignment.center,
@@ -469,9 +467,7 @@ class MessageTileWidget extends ConsumerWidget {
       color: messageModel.hasReadReceipt
           ? const Color(0xFF4DA3FF)
           : color,
-      key: keyStatus
-          ? ValueKey('${messageModel.localId}-delivery-status')
-          : null,
+      key: statusKey,
     );
   }
 
@@ -824,7 +820,6 @@ class MessageTileWidget extends ConsumerWidget {
         (forwardOrigin?.canOpen ?? true);
     Alignment messageAlignment =
         isSentByMe ? Alignment.centerRight : Alignment.centerLeft;
-    IconData messageState = getMessageStateIcon(messageModel);
     final videoContent = messageModel.content;
     final bool isVideoNote =
         messageModel.messageContentType == MessageContentType.video &&
@@ -1178,7 +1173,9 @@ class MessageTileWidget extends ConsumerWidget {
                               context,
                               ref,
                               color: Palette.primaryText,
-                              keyStatus: true,
+                              statusKey: ValueKey(
+                                '$keyValue${MessageKeys.messageStatusPostfix.value}',
+                              ),
                             ),
                           ],
                         ],
@@ -1406,7 +1403,7 @@ class MessageTileWidget extends ConsumerWidget {
                                             context,
                                             ref,
                                             color: Colors.white,
-                                            keyStatus: false,
+                                            statusKey: null,
                                           ),
                                         ],
                                       ],
@@ -1489,7 +1486,9 @@ class MessageTileWidget extends ConsumerWidget {
                                 context,
                                 ref,
                                 color: Palette.primaryText,
-                                keyStatus: true,
+                                statusKey: ValueKey(
+                                  '$keyValue${MessageKeys.messageStatusPostfix.value}',
+                                ),
                               ),
                             ],
                           ],
