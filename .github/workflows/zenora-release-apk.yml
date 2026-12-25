@@ -1230,7 +1230,7 @@ jobs:
             lib/features/chat/view/widget/gif_media_preview.dart \
             lib/features/chat/view/widget/zenora_video_message_widget.dart \
             lib/features/chat/view/widget/zenora_voice_message_widget.dart \
-            lib/features/chat/view/widget/zenora_media_viewer.dart \\
+            lib/features/chat/view/widget/zenora_media_viewer.dart \
             lib/features/chat/view/widget/video_note_player_widget.dart
           flutter test test/features/chat/widgets/message_tile_widget_test.dart
           flutter test test/features/chat/widgets/zenora_media_preview_render_test.dart
