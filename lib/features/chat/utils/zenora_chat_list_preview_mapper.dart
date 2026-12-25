@@ -194,6 +194,10 @@ class ZenoraChatListPreviewMapper {
       'GIF' => GIFContent(
           mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
           fileName: contentLabel,
+          uploadId: uploadId > 0 ? uploadId : null,
+          thumbnailUrl: mediaUrl.isEmpty ? null : mediaUrl,
+          mime: mime.isEmpty ? null : mime,
+          sizeBytes: sizeBytes > 0 ? sizeBytes : null,
         ),
       'sticker' => StickerContent(
           mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,

@@ -131,7 +131,7 @@ class Routes {
   static TelegramSwipePage<void> _telegramPage(
     GoRouterState state,
     Widget child, {
-    TelegramSwipeBackMode swipeBackMode = TelegramSwipeBackMode.fullScreen,
+    TelegramSwipeBackMode swipeBackMode = TelegramSwipeBackMode.edgeOnly,
   }) {
     return TelegramSwipePage<void>(
       key: state.pageKey,
