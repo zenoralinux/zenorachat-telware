@@ -1370,6 +1370,18 @@ class MessageTileWidget extends ConsumerWidget {
 
   Widget _createMessageTile(
       BuildContext context, MessageContentType contentType, keyValue, ref, String text) {
+    final bool isVoiceMessage =
+        contentType == MessageContentType.audio &&
+        messageModel.content is AudioContent &&
+        (messageModel.content as AudioContent).isMusic != true;
+    final bool isForwardedMessage = messageModel.isForward ||
+        messageModel.forwardedFromMessageId > 0 ||
+        messageModel.forwardOrigin != null;
+    final bool showVoiceStatus = isVoiceMessage &&
+        !isForwardedMessage &&
+        messageModel.reactions.isEmpty;
+    final IconData voiceMessageState = getMessageStateIcon(messageModel);
+
     switch (contentType) {
       case MessageContentType.text || MessageContentType.link:
         return textMessage(
@@ -1532,9 +1544,9 @@ class MessageTileWidget extends ConsumerWidget {
           messageTimestamp: formatTimestamp(messageModel.timestamp),
           isPinned: messageModel.isPinned,
           isSentByMe: isSentByMe,
-          messageState: messageState,
+          messageState: voiceMessageState,
           hasReadReceipt: messageModel.hasReadReceipt,
-          showMessageStatus: showMediaStatusOverlay && isVoiceMessage,
+          showMessageStatus: showVoiceStatus,
           duration: audioContent is AudioContent ? audioContent.duration : null,
           filePath: audioContent?.toJson()["filePath"],
           fileName: audioContent?.toJson()["fileName"],
