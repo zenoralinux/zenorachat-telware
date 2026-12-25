@@ -1552,6 +1552,7 @@ class ChattingController {
       final payload = await ZenoraApiClient.instance.sendVideoAsGifMessage(
         roomId: roomId,
         filePath: filePath,
+        fileName: fileName,
         caption: caption,
         replyToId: replyToId,
       );
