@@ -1847,9 +1847,9 @@ class ZenoraApiClient {
           'room_id': roomId,
           'body': caption,
           'reply_to_id': replyToId,
-          // message_send.php only accepts client_message_id for text messages.
           'upload_id': uploaded['upload_id'],
           'media_kind': 'photo',
+          'client_message_id': clientMessageId.trim(),
           if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
           if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
         }),
@@ -1940,6 +1940,7 @@ class ZenoraApiClient {
           'reply_to_id': replyToId,
           'upload_id': uploaded['upload_id'],
           'media_kind': 'video',
+          'client_message_id': clientMessageId.trim(),
           'media_duration': durationSeconds.clamp(0, 86400),
           if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
           if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
@@ -2110,6 +2111,7 @@ class ZenoraApiClient {
   Future<Map<String, dynamic>> sendDocumentMessage({
     required int roomId,
     required String filePath,
+    required String clientMessageId,
     String? fileName,
     String caption = '',
     int replyToId = 0,
@@ -2123,6 +2125,9 @@ class ZenoraApiClient {
     }
     if (roomId <= 0 || filePath.trim().isEmpty) {
       throw const ZenoraApiException('A conversation and document file are required.', 422);
+    }
+    if (!_isStableZenoraClientId(clientMessageId.trim())) {
+      throw const ZenoraApiException('A stable document operation ID is required.', 422);
     }
     final file = File(filePath);
     if (!await file.exists() || await file.length() <= 0) {
@@ -2152,6 +2157,7 @@ class ZenoraApiClient {
           'reply_to_id': replyToId,
           'upload_id': uploaded['upload_id'],
           'media_kind': 'document',
+          'client_message_id': clientMessageId.trim(),
           if (channelThreadChannelRoomId > 0) 'channel_thread_channel_room_id': channelThreadChannelRoomId,
           if (channelThreadChannelMessageId > 0) 'channel_thread_channel_message_id': channelThreadChannelMessageId,
         }),
@@ -2576,7 +2582,7 @@ class ZenoraApiClient {
         'room_id': roomId,
         'body': caption,
         'upload_id': uploadId,
-        // message_send.php rejects client_message_id for non-text media.
+        'client_message_id': clientMessageId.trim(),
         'media_kind': 'video_note',
         'media_duration': durationSeconds.clamp(0, 86400),
         'reply_to_id': replyToId,
