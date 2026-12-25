@@ -254,6 +254,136 @@ class ChattingController {
     await _localRepository.setChats(persistentChats, userId);
   }
 
+  static const int _maxAutomaticMediaAttempts = 5;
+  static const List<Duration> _automaticMediaRetryDelays = <Duration>[
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+    Duration(seconds: 10),
+    Duration(seconds: 20),
+  ];
+
+  String _mediaRetryStorageKey(String chatId, String localMessageId) {
+    final userId = _ref.read(userProvider)?.id ?? '0';
+    return 'zenora_media_retry:$userId:$chatId:$localMessageId';
+  }
+
+  Map<String, dynamic> _readMediaRetryState(String chatId, String localMessageId) {
+    if (!Hive.isBoxOpen('zenora-session')) return <String, dynamic>{};
+    final raw = Hive.box('zenora-session')
+        .get(_mediaRetryStorageKey(chatId, localMessageId));
+    if (raw is Map) {
+      return raw.map((key, value) => MapEntry(key.toString(), value));
+    }
+    return <String, dynamic>{};
+  }
+
+  Future<int> _beginAutomaticMediaAttempt({
+    required String chatId,
+    required String localMessageId,
+  }) async {
+    if (!Hive.isBoxOpen('zenora-session')) return 1;
+    final box = Hive.box('zenora-session');
+    final key = _mediaRetryStorageKey(chatId, localMessageId);
+    final state = _readMediaRetryState(chatId, localMessageId);
+    final attempts = int.tryParse((state['attempt_count'] ?? 0).toString()) ?? 0;
+    if (attempts >= _maxAutomaticMediaAttempts) return 0;
+    final nextAttempt = attempts + 1;
+    await box.put(key, <String, dynamic>{
+      ...state,
+      'attempt_count': nextAttempt,
+      'next_retry_at': 0,
+      'last_attempt_at': DateTime.now().millisecondsSinceEpoch,
+    });
+    return nextAttempt;
+  }
+
+  bool _isAutomaticMediaRetryDue(String chatId, String localMessageId) {
+    final state = _readMediaRetryState(chatId, localMessageId);
+    if (state.isEmpty) return true;
+    final attempts = int.tryParse((state['attempt_count'] ?? 0).toString()) ?? 0;
+    if (attempts >= _maxAutomaticMediaAttempts) return false;
+    final nextRetryAt = int.tryParse((state['next_retry_at'] ?? 0).toString()) ?? 0;
+    return nextRetryAt <= DateTime.now().millisecondsSinceEpoch;
+  }
+
+  Future<void> _clearAutomaticMediaRetry(String chatId, String localMessageId) async {
+    if (!Hive.isBoxOpen('zenora-session')) return;
+    await Hive.box('zenora-session')
+        .delete(_mediaRetryStorageKey(chatId, localMessageId));
+  }
+
+  Future<void> _handleAutomaticMediaFailure({
+    required String chatId,
+    required String localMessageId,
+    required int attemptNumber,
+    required String error,
+  }) async {
+    final upper = error.toUpperCase();
+    const permanentMarkers = <String>[
+      'TOO_LARGE', 'ALBUM_TOO_LARGE', 'MIME_NOT_ALLOWED', 'INVALID',
+      'FORBIDDEN', 'BANNED', 'MUTED', 'READONLY', 'DM_BLOCKED',
+      'ROOM_BLOCKED', 'CHANNEL_POSTING_FORBIDDEN', 'ROOM_MESSAGES_DISABLED',
+      'ROOM_PHOTOS_DISABLED', 'ROOM_VIDEOS_DISABLED', 'UPLOAD_NOT_FOUND',
+      'FILE_NOT_FOUND', 'UNAUTHORIZED', 'HTTP 401', 'HTTP 403', 'HTTP 413',
+      'HTTP 415', 'HTTP 422',
+    ];
+    final permanent = permanentMarkers.any(upper.contains);
+    final canRetry = !permanent && attemptNumber < _maxAutomaticMediaAttempts;
+    final retryDelay = canRetry
+        ? _automaticMediaRetryDelays[(attemptNumber - 1)
+            .clamp(0, _automaticMediaRetryDelays.length - 1)]
+        : Duration.zero;
+    if (Hive.isBoxOpen('zenora-session')) {
+      final key = _mediaRetryStorageKey(chatId, localMessageId);
+      final state = _readMediaRetryState(chatId, localMessageId);
+      await Hive.box('zenora-session').put(key, <String, dynamic>{
+        ...state,
+        'attempt_count': attemptNumber,
+        'next_retry_at': canRetry
+            ? DateTime.now().add(retryDelay).millisecondsSinceEpoch
+            : 0,
+        'last_error': error,
+      });
+    }
+
+    final notifier = _ref.read(chatsViewModelProvider.notifier);
+    final chat = notifier.getChatById(chatId);
+    final message = chat?.messages.cast<MessageModel?>().firstWhere(
+          (item) => item?.localId == localMessageId,
+          orElse: () => null,
+        );
+    final content = message?.content;
+    final showFinalError = !canRetry;
+    if (content is ImageContent) {
+      notifier.updateImageUploadState(
+        chatId: chatId, localMessageId: localMessageId, progress: 0,
+        isUploading: false, uploadFailed: showFinalError, uploadError: error,
+      );
+    } else if (content is VideoContent && content.isVideoNote) {
+      notifier.updateVideoNoteUploadState(
+        chatId: chatId, localMessageId: localMessageId, progress: 0,
+        isUploading: false, uploadFailed: showFinalError, uploadError: error,
+      );
+    } else if (content is VideoContent) {
+      notifier.updateVideoUploadState(
+        chatId: chatId, localMessageId: localMessageId, progress: 0,
+        isUploading: false, uploadFailed: showFinalError, uploadError: error,
+      );
+    } else if (content is AudioContent) {
+      notifier.updateVoiceUploadState(
+        chatId: chatId, localMessageId: localMessageId, progress: 0,
+        isUploading: false, uploadFailed: showFinalError, uploadError: error,
+      );
+    } else if (content is DocumentContent) {
+      notifier.updateDocumentUploadState(
+        chatId: chatId, localMessageId: localMessageId, progress: 0,
+        isUploading: false, uploadFailed: showFinalError, uploadError: error,
+      );
+    }
+    await _persistCurrentZenoraChats();
+  }
+
+
   /// Adds a public non-member room to the live provider only. It is intentionally
   /// excluded from Hive until Zenora confirms membership.
   void registerPublicRoomPreview(ChatModel chat) {
