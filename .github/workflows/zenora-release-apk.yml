@@ -24,6 +24,7 @@ on:
       - feat/zenora-chat-cache-gestures-selection-release-20261225
       - fix/zenora-back-gesture-media-anchor-gradient-20261225
       - fix/zenora-chat-scroll-back-skeleton-greeting-sticker-20261225
+      - feat/zenora-optimistic-outbox-reply-accent-20261226
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222

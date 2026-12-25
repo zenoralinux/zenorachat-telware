@@ -141,14 +141,18 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
                   final hasHydratedName = hydratedName?.isNotEmpty == true;
                   if (!hasHydratedName &&
                       snapshot.connectionState == ConnectionState.waiting) {
-                    return const Text(
+                    return Text(
                       "Loading...",
-                      style: TextStyle(color: Palette.primary),
+                      style: TextStyle(
+                        color: isReplyOrEdit ? headerAccent : Palette.primary,
+                      ),
                     );
                   } else if (!hasHydratedName && snapshot.hasError) {
-                    return const Text(
+                    return Text(
                       "Error loading user",
-                      style: TextStyle(color: Palette.primary),
+                      style: TextStyle(
+                        color: isReplyOrEdit ? headerAccent : Palette.primary,
+                      ),
                     );
                   } else if (!hasHydratedName && !snapshot.hasData) {
                     return Column(
@@ -172,7 +176,7 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: Palette.accentText,
+                              color: headerText,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -192,7 +196,7 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: headerAccent,
+                          color: isReplyOrEdit ? headerAccent : Palette.primary,
                         ),
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,
@@ -205,7 +209,7 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: Palette.accentText,
+                            color: headerText,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

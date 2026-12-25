@@ -137,10 +137,7 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
       widget.onCancelUpload?.call();
       return;
     }
-    if (widget.uploadFailed) {
-      widget.onRetryUpload?.call();
-      return;
-    }
+    if (widget.uploadFailed) return;
     if (_isDownloading) {
       ZenoraMediaTransferManager.instance.cancel(_cacheKey);
       return;
@@ -242,11 +239,16 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
             child: ZenoraTelegramMediaActionIcon(
               icon: active
                   ? ZenoraTelegramMediaActionType.cancel
-                  : failed
-                      ? ZenoraTelegramMediaActionType.retry
-                      : local
-                          ? ZenoraTelegramMediaActionType.file
-                          : ZenoraTelegramMediaActionType.download,
+                  : widget.uploadFailed
+                      ? ZenoraTelegramMediaActionType.error
+                      : _downloadFailed
+                          ? ZenoraTelegramMediaActionType.retry
+                          : local
+                              ? ZenoraTelegramMediaActionType.file
+                              : ZenoraTelegramMediaActionType.download,
+              iconColor: widget.uploadFailed
+                  ? Colors.redAccent
+                  : Colors.white,
               size: 52,
               glyphSize: 25,
               showProgress: active,
@@ -268,7 +270,7 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
         : _isDownloading
             ? 'Downloading...'
             : widget.uploadFailed
-                ? 'Upload failed · Tap to retry'
+                ? 'Upload failed'
                 : _downloadFailed
                     ? 'Download failed · Tap to retry'
                     : size.isEmpty

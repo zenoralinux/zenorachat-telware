@@ -565,7 +565,7 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
                   color: Colors.transparent,
                   child: InkWell(
                     customBorder: const CircleBorder(),
-                    onTap: widget.isUploading ? widget.onCancelUpload : widget.onRetryUpload,
+                    onTap: widget.isUploading ? widget.onCancelUpload : null,
                     child: Container(
                       width: widget.forceSquare ? 48 : 56,
                       height: widget.forceSquare ? 48 : 56,
@@ -575,7 +575,10 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
                       ),
                       child: Center(
                         child: ZenoraTelegramMediaActionIcon(
-                          icon: widget.isUploading ? ZenoraTelegramMediaActionType.cancel : ZenoraTelegramMediaActionType.retry,
+                          icon: widget.isUploading
+                              ? ZenoraTelegramMediaActionType.cancel
+                              : ZenoraTelegramMediaActionType.error,
+                          iconColor: Colors.redAccent,
                           size: widget.forceSquare ? 48 : 56,
                           glyphSize: widget.forceSquare ? 20 : 23,
                           showProgress: widget.isUploading,

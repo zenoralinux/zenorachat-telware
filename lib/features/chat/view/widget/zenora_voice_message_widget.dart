@@ -247,10 +247,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
       widget.onCancelUpload?.call();
       return;
     }
-    if (widget.uploadFailed) {
-      widget.onRetryUpload?.call();
-      return;
-    }
+    if (widget.uploadFailed) return;
     if (_isDownloading) {
       _downloadToken?.cancel('Voice download cancelled by user.');
       return;
@@ -433,13 +430,15 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
     final ZenoraTelegramMediaActionType actionIcon =
         widget.isUploading || _isDownloading
             ? ZenoraTelegramMediaActionType.cancel
-            : widget.uploadFailed || (_errorMessage != null && !hasLocalFile)
-                ? ZenoraTelegramMediaActionType.retry
-                : _isPlaying
-                    ? ZenoraTelegramMediaActionType.pause
-                    : hasLocalFile
-                        ? ZenoraTelegramMediaActionType.play
-                        : ZenoraTelegramMediaActionType.download;
+            : widget.uploadFailed
+                ? ZenoraTelegramMediaActionType.error
+                : (_errorMessage != null && !hasLocalFile)
+                    ? ZenoraTelegramMediaActionType.retry
+                    : _isPlaying
+                        ? ZenoraTelegramMediaActionType.pause
+                        : hasLocalFile
+                            ? ZenoraTelegramMediaActionType.play
+                            : ZenoraTelegramMediaActionType.download;
 
     return ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 210, maxWidth: 286),
@@ -487,7 +486,9 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                             ? (transferProgress > 0 ? transferProgress : null)
                             : (_totalBytes > 0 ? transferProgress : null),
                         strokeWidth: 2.2,
-                        iconColor: Palette.secondary,
+                        iconColor: widget.uploadFailed
+                            ? Colors.redAccent
+                            : Palette.secondary,
                         ringColor: Colors.white,
                         trackColor: Colors.white.withOpacity(.20),
                       ),

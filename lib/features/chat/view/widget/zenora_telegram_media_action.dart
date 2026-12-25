@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-enum ZenoraTelegramMediaActionType { none, download, cancel, play, pause, retry, file }
+enum ZenoraTelegramMediaActionType { none, download, cancel, play, pause, retry, file, error }
 
 /// Shared Telegram-style Canvas controls. Transfer progress remains separate
 /// from the Voice waveform and Video Note playback ring.
@@ -458,6 +458,9 @@ class _ZenoraTelegramMediaActionPainter extends CustomPainter {
       case ZenoraTelegramMediaActionType.file:
         _drawFile(canvas, center, alpha);
         break;
+      case ZenoraTelegramMediaActionType.error:
+        _drawError(canvas, center, alpha);
+        break;
       case ZenoraTelegramMediaActionType.none:
         break;
     }
@@ -568,6 +571,40 @@ class _ZenoraTelegramMediaActionPainter extends CustomPainter {
     canvas.drawArc(Rect.fromCircle(center: Offset.zero, radius: 7), -math.pi * .78, math.pi * 1.48, false, paint);
     canvas.drawLine(const Offset(1, -8), const Offset(8, -8), paint);
     canvas.drawLine(const Offset(8, -8), const Offset(7, -1), paint);
+    canvas.restore();
+  }
+
+  void _drawError(Canvas canvas, Offset center, double alpha) {
+    final unit = glyphSize / 28;
+    final background = Paint()
+      ..color = Colors.redAccent.withOpacity(alpha.clamp(0.0, 1.0).toDouble())
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+    final foreground = Paint()
+      ..color = Colors.white.withOpacity(alpha.clamp(0.0, 1.0).toDouble())
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(1.7, strokeWidth * 0.9)
+      ..strokeCap = StrokeCap.round
+      ..isAntiAlias = true;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.scale(unit, unit);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTRB(-9, -9, 9, 9),
+        const Radius.circular(3),
+      ),
+      background,
+    );
+    canvas.drawLine(const Offset(0, -4.5), const Offset(0, 2), foreground);
+    canvas.drawCircle(
+      const Offset(0, 5),
+      0.9,
+      Paint()
+        ..color = Colors.white.withOpacity(alpha.clamp(0.0, 1.0).toDouble())
+        ..style = PaintingStyle.fill
+        ..isAntiAlias = true,
+    );
     canvas.restore();
   }
 

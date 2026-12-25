@@ -483,7 +483,7 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
                         onTap: widget.content.isUploading
                             ? widget.onCancelUpload
                             : widget.content.uploadFailed
-                                ? widget.onRetryUpload
+                                ? null
                                 : (_downloading
                                     ? _downloadOrCancel
                                     : (local ? _openViewer : _downloadOrCancel)),
@@ -494,11 +494,16 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
                             child: ZenoraTelegramMediaActionIcon(
                               icon: widget.content.isUploading || _downloading
                                   ? ZenoraTelegramMediaActionType.cancel
-                                  : widget.content.uploadFailed || _failed
-                                      ? ZenoraTelegramMediaActionType.retry
-                                      : local
-                                          ? ZenoraTelegramMediaActionType.play
-                                          : ZenoraTelegramMediaActionType.download,
+                                  : widget.content.uploadFailed
+                                      ? ZenoraTelegramMediaActionType.error
+                                      : _failed
+                                          ? ZenoraTelegramMediaActionType.retry
+                                          : local
+                                              ? ZenoraTelegramMediaActionType.play
+                                              : ZenoraTelegramMediaActionType.download,
+                              iconColor: widget.content.uploadFailed
+                                  ? Colors.redAccent
+                                  : Colors.white,
                               size: 58,
                               glyphSize: 32,
                               showProgress: widget.content.isUploading || _downloading,
