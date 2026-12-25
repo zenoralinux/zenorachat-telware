@@ -833,6 +833,74 @@ class ZenoraApiClient {
     return payload;
   }
 
+
+  /// Uploads a bundled TGS greeting and attaches it as a sticker message.
+  /// The normal authenticated upload path enforces server size/room policies.
+  Future<Map<String, dynamic>> sendStickerAssetMessage({
+    required int roomId,
+    required String filePath,
+    required String fileName,
+    int replyToId = 0,
+  }) async {
+    final safeName = fileName.trim();
+    final validName = RegExp(
+      r'^[A-Za-z0-9_-]{1,96}[.]tgs',
+      caseSensitive: false,
+    ).matchAsPrefix(safeName)?.group(0) == safeName;
+    if (roomId <= 0 || replyToId < 0 || !validName) {
+      throw const ZenoraApiException('INVALID_STICKER_ASSET', 422);
+    }
+
+    final file = File(filePath);
+    if (!await file.exists() || await file.length() <= 0) {
+      throw const ZenoraApiException('STICKER_ASSET_MISSING', 404);
+    }
+
+    var csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) csrf = await getCsrfToken();
+    final token = _newZenoraUploadToken();
+    final uploaded = await _uploadZenoraChunkedMedia(
+      roomId: roomId,
+      file: file,
+      token: token,
+      csrf: csrf,
+      mediaKind: 'sticker',
+      originalFileName: safeName,
+    );
+
+    try {
+      final response = await dio.post(
+        'message_send.php',
+        data: FormData.fromMap(<String, dynamic>{
+          'room_id': roomId,
+          'body': '',
+          'reply_to_id': replyToId,
+          'upload_id': uploaded['upload_id'],
+          'media_kind': 'sticker',
+        }),
+        options: _zenoraCsrfFormOptions(csrf),
+      );
+      final payload = _asStringMap(response.data);
+      if (payload['ok'] != true || payload['message'] is! Map) {
+        throw ZenoraApiException(
+          (payload['error'] ?? 'STICKER_SEND_FAILED').toString(),
+          response.statusCode ?? 502,
+        );
+      }
+      try {
+        await _closeZenoraChunkSession(token, csrf, 'consume');
+      } catch (_) {
+        // A linked message remains successful if lease cleanup fails.
+      }
+      return payload;
+    } catch (_) {
+      try {
+        await _closeZenoraChunkSession(token, csrf, 'cancel');
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
   /// Executes one StickerBot inline-keyboard callback. The bot may replace the
   /// same message, which is reconciled by the standard message sync afterward.
   Future<Map<String, dynamic>> stickerBotCallback({

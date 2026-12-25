@@ -7,6 +7,7 @@ on:
       - feat/zenora-durable-media-cache-reply-ui-20261225
       - feat/zenora-chat-cache-gestures-selection-release-20261225
       - fix/zenora-back-gesture-media-anchor-gradient-20261225
+      - fix/zenora-chat-scroll-back-skeleton-greeting-sticker-20261225
   pull_request:
     types: [opened, synchronize, reopened]
 jobs:

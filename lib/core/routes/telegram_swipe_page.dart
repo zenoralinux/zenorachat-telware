@@ -271,6 +271,7 @@ class _TelegramSwipePageRoute<T> extends PageRoute<T> {
           ),
           (recognizer) {
             recognizer
+              ..isRtl = _isRtl
               ..onStart = _handleDragStart
               ..onUpdate = _handleDragUpdate
               ..onEnd = _handleDragEnd
@@ -320,7 +321,7 @@ class _TelegramBackGestureRecognizer extends HorizontalDragGestureRecognizer {
   });
 
   final bool Function(PointerDownEvent event) shouldAcceptPointer;
-  final bool isRtl;
+  bool isRtl;
   final Map<int, Offset> _pointerDownPositions = <int, Offset>{};
 
   @override
@@ -365,8 +366,23 @@ class _TelegramBackGestureRecognizer extends HorizontalDragGestureRecognizer {
   }
 
   @override
+  void didStopTrackingLastPointer(int pointer) {
+    // A scrollable can win the gesture arena while this recognizer is
+    // tracking the pointer. Clear it on every tracking end so the next
+    // independent gesture starts from clean state.
+    _pointerDownPositions.remove(pointer);
+    super.didStopTrackingLastPointer(pointer);
+  }
+
+  @override
   void rejectGesture(int pointer) {
     _pointerDownPositions.remove(pointer);
     super.rejectGesture(pointer);
+  }
+
+  @override
+  void dispose() {
+    _pointerDownPositions.clear();
+    super.dispose();
   }
 }

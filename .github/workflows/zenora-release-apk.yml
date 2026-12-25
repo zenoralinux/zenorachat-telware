@@ -23,6 +23,7 @@ on:
       - feat/zenora-durable-media-cache-reply-ui-20261225
       - feat/zenora-chat-cache-gestures-selection-release-20261225
       - fix/zenora-back-gesture-media-anchor-gradient-20261225
+      - fix/zenora-chat-scroll-back-skeleton-greeting-sticker-20261225
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
@@ -840,6 +841,8 @@ jobs:
           echo "Covered by the full Flutter CI suite: test/features/chat/pins/pinned_chat_order_test.dart"
           echo "Covered by the full Flutter CI suite: test/features/chat/archive/archive_folder_tile_test.dart"
           flutter test test/core/routes/telegram_swipe_page_test.dart
+          flutter test test/features/chat/utils/chat_history_presentation_test.dart
+          flutter test test/features/chat/models/sticker_models_test.dart
           flutter test test/features/chat/utils/zenora_media_timeline_anchor_test.dart
           echo "Covered by the full Flutter CI suite: test/features/chat/utils/mention_reply_visibility_test.dart"
           echo "Covered by the full Flutter CI suite: test/features/chat/widgets/chat_header_widget_test.dart"
@@ -1337,6 +1340,9 @@ jobs:
           NOTES_FILE="$RUNNER_TEMP/zenora-release-notes.md"
           cat > "$NOTES_FILE" <<'NOTES'
           Zenora chat Android arm64-v8a release.
+          - Back gestures remain responsive after vertical scrolling and pointer cancellation, while nested horizontal interactions retain ownership.
+          - Chat history shows an offline-independent skeleton during initial loading, a retry state on failure, and the empty greeting only after a successful empty response; cached messages remain visible.
+          - Tapping the empty-chat greeting sends that exact bundled TGS as a sticker through the authenticated chunk-upload path, retaining server room permissions and upload-size limits.
           - Updated the Android launcher icon and native/Flutter splash screens to the Zenora chat brand.
 
           - In-chat Search uses the same authenticated Zenora search API as Web and Global Search, with room scoping, sender/date/content filters, paged results, result-list navigation and message highlighting.

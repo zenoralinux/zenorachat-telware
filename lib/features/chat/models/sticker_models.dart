@@ -14,6 +14,16 @@ bool isSendableZenoraStickerToken(String value) {
       (lowerToken.endsWith('.webp') || lowerToken.endsWith('.webm'));
 }
 
+/// Restricts greeting uploads to a known bundled TGS asset. Never accept an
+/// arbitrary filesystem path from a caller.
+bool isSendableZenoraGreetingStickerAsset(String rawPath) {
+  final path = rawPath.trim().replaceAll(String.fromCharCode(92), '/');
+  final match = RegExp(
+    r'^assets/tgs/[A-Za-z0-9_-]{1,96}[.]tgs',
+    caseSensitive: false,
+  ).matchAsPrefix(path);
+  return match?.group(0) == path;
+}
 class StickerItem {
   final String name;
   final String displayName;

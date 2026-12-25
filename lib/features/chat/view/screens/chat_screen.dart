@@ -40,6 +40,9 @@ import 'package:telware_cross_platform/features/chat/view/widget/call_overlay_wi
 import 'package:telware_cross_platform/features/user/view/widget/avatar_generator.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_header_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_messages_list.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_chat_history_skeleton.dart';
+import 'package:telware_cross_platform/features/chat/utils/chat_history_presentation.dart';
+import 'package:telware_cross_platform/features/chat/models/sticker_models.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_details_sheet.dart';
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy_refresh.dart';
@@ -160,6 +163,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   int _numberOfMatches = 0;
   bool _isMuted = false;
   bool isLoading = true;
+  bool _initialHistoryLoadFailed = false;
+  bool _greetingStickerSending = false;
   bool isTextEmpty = true;
   bool _isRoomPreview = false;
   bool _joiningPreviewRoom = false;
@@ -214,55 +219,88 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final roomId = widget.chatModel?.id ?? widget.chatId;
       if (roomId.isNotEmpty) {
-        final controller = ref.read(chattingControllerProvider);
         final currentChat = _currentChatModel();
         if (!_isRoomPreview) _ensureReactionPolicyForChat(currentChat);
-        // Initial history loading happens in the existing conversation view.
-        final targetMessageId = widget.initialMessageId?.trim();
-        if (targetMessageId != null && targetMessageId.isNotEmpty) {
-          // Pause the normal history-edge paginator until around_id is loaded.
-          _autoHistoryLoadInProgress = true;
-        }
-        unawaited(() async {
-          try {
-            if (targetMessageId != null && targetMessageId.isNotEmpty) {
-              // Search navigation should load a full page around the hit,
-              // not only reveal the one cached preview row.
-              _didRestoreScrollPosition = true;
-              await WidgetsBinding.instance.endOfFrame;
-              if (!mounted) return;
-              await _jumpToPinnedMessageId(
-                targetMessageId,
-                forceAroundFetch: true,
-              );
-            } else {
-              await controller.loadOldMsgs(chatId: roomId, pageMsgId: '');
-              if (!mounted) return;
-              if (!_isRoomPreview) await _restoreSavedScrollPosition(roomId);
-            }
-            if (!mounted) return;
-            _resetNewestMessageBaseline();
-            if (!_isRoomPreview) {
-              _startChatMessagePolling(roomId);
-              _startGroupReadStatePolling(roomId);
-              _startTypingStatusPolling(roomId);
-              _startChatNotificationStatusPolling(roomId);
-              _scheduleVisibleReadReceiptSync();
-            }
-          } finally {
-            _autoHistoryLoadInProgress = false;
-            if (mounted) _scheduleAutoHistoryLoadCheck();
-          }
-        }());
+        // Hold normal edge pagination until the first history request settles.
+        _autoHistoryLoadInProgress = true;
+        unawaited(_loadInitialChatHistory(roomId));
         if (!_isRoomPreview) {
           unawaited(_refreshPinnedMessages(roomId));
           _startPinnedMessagesPolling(roomId);
         }
+      } else if (mounted) {
+        setState(() {
+          isLoading = false;
+          _initialHistoryLoadFailed = false;
+        });
       }
     });
     _chosenAnimation = utils.getRandomLottieAnimation();
     // Initialize the AudioRecorderService
     _audioRecorderService = AudioRecorderService(updateUI: setState);
+  }
+
+  Future<void> _loadInitialChatHistory(String roomId) async {
+    var loaded = false;
+    try {
+      final controller = ref.read(chattingControllerProvider);
+      final targetMessageId = widget.initialMessageId?.trim();
+      if (targetMessageId != null && targetMessageId.isNotEmpty) {
+        // Search navigation must have the complete around-message page before
+        // regular edge pagination starts.
+        _didRestoreScrollPosition = true;
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+        loaded = await _jumpToPinnedMessageId(
+          targetMessageId,
+          forceAroundFetch: true,
+        );
+      } else {
+        loaded = await controller.loadOldMsgs(
+          chatId: roomId,
+          pageMsgId: '',
+        );
+        if (!mounted) return;
+        if (!_isRoomPreview) await _restoreSavedScrollPosition(roomId);
+      }
+
+      if (!mounted) return;
+      _resetNewestMessageBaseline();
+      if (!_isRoomPreview) {
+        _startChatMessagePolling(roomId);
+        _startGroupReadStatePolling(roomId);
+        _startTypingStatusPolling(roomId);
+        _startChatNotificationStatusPolling(roomId);
+        _scheduleVisibleReadReceiptSync();
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Zenora initial chat history load failed: $error');
+      debugPrint(stackTrace.toString());
+    } finally {
+      _autoHistoryLoadInProgress = false;
+      if (mounted) {
+        final currentChat = _currentChatModel();
+        final hasCachedMessages = currentChat?.messages.isNotEmpty ?? false;
+        setState(() {
+          isLoading = false;
+          // Keep locally cached history usable during a network outage.
+          _initialHistoryLoadFailed = !loaded && !hasCachedMessages;
+        });
+        _scheduleAutoHistoryLoadCheck();
+      }
+    }
+  }
+
+  Future<void> _retryInitialHistoryLoad() async {
+    if (isLoading) return;
+    final roomId = (widget.chatModel?.id ?? widget.chatId).trim();
+    if (roomId.isEmpty || !mounted) return;
+    setState(() {
+      isLoading = true;
+      _initialHistoryLoadFailed = false;
+    });
+    _autoHistoryLoadInProgress = true;
+    await _loadInitialChatHistory(roomId);
   }
 
   int _newestMessageId(ChatModel chat) {
@@ -2109,6 +2147,39 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     return true;
   }
 
+
+  Future<void> _sendGreetingStickerMessage(String assetPath) async {
+    if (_greetingStickerSending ||
+        _isRoomPreview ||
+        isSearching ||
+        editMessage != null ||
+        !chatModel.canSendMessages ||
+        !isSendableZenoraGreetingStickerAsset(assetPath)) {
+      return;
+    }
+
+    setState(() => _greetingStickerSending = true);
+    try {
+      final sent = await ref.read(chattingControllerProvider)
+          .sendGreetingStickerMessage(
+        chatId: chatModel.id ?? widget.chatId,
+        assetPath: assetPath,
+        replyToMessageId: replyMessage?.id,
+      );
+      if (!mounted) return;
+      if (!sent) {
+        showToastMessage('Failed to send sticker');
+        return;
+      }
+      _unreferenceMessages();
+    } catch (error) {
+      debugPrint('Zenora greeting sticker send failed: $error');
+      if (mounted) showToastMessage('Failed to send sticker');
+    } finally {
+      if (mounted) setState(() => _greetingStickerSending = false);
+    }
+  }
+
   Future<void> _sendPhotoAlbum({
     required List<String> filePaths,
     required List<int> durationsSeconds,
@@ -2839,6 +2910,45 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
 
+
+  Widget _buildHistoryLoadError() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.cloud_off_outlined,
+              size: 38,
+              color: Palette.accentText,
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Could not load messages',
+              style: TextStyle(
+                color: Palette.primaryText,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Check your connection and try again.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Palette.accentText, fontSize: 13),
+            ),
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: _retryInitialHistoryLoad,
+              child: const Text('Try Again'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildPublicJoinBar() {
     final roomId = int.tryParse(chatModel.id ?? widget.chatId) ?? 0;
     final label = _previewJoinRequestSent
@@ -2987,6 +3097,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       _messageController.text = chatModel.draft ?? '';
     }
     chatContent = _generateChatContentWithDateLabels(messages);
+    final historyPresentation = resolveChatHistoryPresentation(
+      isLoading: isLoading,
+      hasMessages: chatContent.isNotEmpty,
+      hasError: _initialHistoryLoadFailed,
+    );
     _scheduleAutoHistoryLoadCheck();
     _scheduleVisibleReadReceiptSync();
 
@@ -3199,10 +3314,26 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                   color: Palette.background,
                                   child: _buildChatSearchResultsList(),
                                 )
-                              : chatContent.isEmpty
-                                  ? NewChatScreenSticker(
-                                      chosenAnimation: _chosenAnimation)
-                                  : ChatMessagesList(
+                              : historyPresentation == ChatHistoryPresentation.loading
+                                  ? const ZenoraChatHistorySkeleton()
+                                  : historyPresentation == ChatHistoryPresentation.error
+                                      ? _buildHistoryLoadError()
+                                      : historyPresentation == ChatHistoryPresentation.empty
+                                          ? NewChatScreenSticker(
+                                              chosenAnimation: _chosenAnimation,
+                                              isSending: _greetingStickerSending,
+                                              onStickerTap: _isRoomPreview ||
+                                                      isSearching ||
+                                                      editMessage != null ||
+                                                      !chatModel.canSendMessages
+                                                  ? null
+                                                  : () => unawaited(
+                                                        _sendGreetingStickerMessage(
+                                                          _chosenAnimation,
+                                                        ),
+                                                      ),
+                                            )
+                                          : ChatMessagesList(
                                       key: _chatMessagesListKey,
                                       messages: messages,
                                       scrollController: _scrollController,
@@ -3300,7 +3431,9 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             !isSearching &&
                             chatModel.type == ChatType.private &&
                             chatModel.accountType == 'bot' &&
-                            chatContent.isEmpty)
+                            chatContent.isEmpty &&
+                            !isLoading &&
+                            !_initialHistoryLoadFailed)
                           _buildBotStartBar()
                         else if (!_messageSelection.isActive && !isSearching)
                           BottomInputBarWidget(

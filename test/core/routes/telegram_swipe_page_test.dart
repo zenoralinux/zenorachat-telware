@@ -422,6 +422,41 @@ void main() {
       expect(find.text('OPEN DETAILS'), findsNothing);
     });
 
+    testWidgets('a new back drag still works after the page has scrolled',
+        (tester) async {
+      _setPhoneViewport(tester);
+      final scrollController = ScrollController();
+      addTearDown(scrollController.dispose);
+      final router = await _pumpNavigator(
+        tester,
+        detailsChild: ListView.builder(
+          controller: scrollController,
+          itemCount: 14,
+          itemBuilder: (context, index) => SizedBox(
+            height: 100,
+            child: Center(child: Text('SCROLL ROW $index')),
+          ),
+        ),
+      );
+      addTearDown(router.dispose);
+
+      await tester.dragFrom(
+        const Offset(200, 400),
+        const Offset(0, -320),
+      );
+      await tester.pumpAndSettle();
+      expect(scrollController.offset, greaterThan(0));
+
+      await tester.dragFrom(
+        const Offset(190, 400),
+        const Offset(300, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('OPEN DETAILS'), findsOneWidget);
+      expect(find.text('SCROLL ROW 0'), findsNothing);
+    });
+
     testWidgets('disabled mode never pops the current route by dragging',
         (tester) async {
       _setPhoneViewport(tester);

@@ -17,6 +17,7 @@ import 'package:telware_cross_platform/core/providers/token_provider.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/services/socket_service.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/services/media/zenora_media_processor.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_repository.dart';
 
@@ -1669,6 +1670,98 @@ class ChattingController {
       debugPrint(stackTrace.toString());
       return false;
     } finally {
+      _stickerSendInProgress.remove(operationKey);
+    }
+  }
+
+
+  /// Sends the exact local greeting TGS asset currently shown on an empty
+  /// conversation. The upload is linked as a sticker message, never a document.
+  Future<bool> sendGreetingStickerMessage({
+    required String chatId,
+    required String assetPath,
+    String? replyToMessageId,
+  }) async {
+    final normalizedChatId = chatId.trim();
+    final roomId = int.tryParse(normalizedChatId) ?? 0;
+    final normalizedAssetPath =
+        assetPath.trim().replaceAll(String.fromCharCode(92), '/');
+    if (roomId <= 0 ||
+        !isSendableZenoraGreetingStickerAsset(normalizedAssetPath)) {
+      return false;
+    }
+
+    final chat = _ref.read(chatsViewModelProvider.notifier)
+        .getChatById(normalizedChatId);
+    if (chat == null || !chat.canSendMessages) return false;
+
+    final fileName = normalizedAssetPath.split('/').last;
+    final operationKey = '$normalizedChatId:greeting:$normalizedAssetPath';
+    if (!_stickerSendInProgress.add(operationKey)) return false;
+
+    String? temporaryPath;
+    try {
+      if (USE_MOCK_DATA) {
+        await sendMsg(
+          content: StickerContent(fileName: fileName),
+          msgType: MessageType.normal,
+          contentType: MessageContentType.sticker,
+          chatType: chat.type,
+          chatModel: chat,
+          parentMessgeId: replyToMessageId,
+          encryptionKey: chat.encryptionKey,
+          initializationVector: chat.initializationVector,
+        );
+        return true;
+      }
+
+      final assetFile = await loadAssetAsXFile(
+        normalizedAssetPath,
+        'zenora-greeting-${DateTime.now().microsecondsSinceEpoch}-$fileName',
+      );
+      temporaryPath = assetFile.path;
+
+      final replyToId = int.tryParse(replyToMessageId ?? '') ?? 0;
+      final payload = await ZenoraApiClient.instance.sendStickerAssetMessage(
+        roomId: roomId,
+        filePath: assetFile.path,
+        fileName: fileName,
+        replyToId: replyToId,
+      );
+      final rawMessage = payload['message'];
+      if (rawMessage is! Map) {
+        throw const ZenoraApiException('STICKER_SEND_ACK_INVALID', 502);
+      }
+      final messageId = int.tryParse(
+            (rawMessage['message_id'] ?? rawMessage['id'] ?? '').toString(),
+          ) ??
+          0;
+      if (messageId <= 0) {
+        throw const ZenoraApiException('STICKER_SEND_ACK_INVALID', 502);
+      }
+
+      final refreshed = await loadOldMsgs(
+        chatId: normalizedChatId,
+        count: 8,
+        pageMsgId: '',
+        afterMessageId: messageId > 1 ? messageId - 1 : 0,
+      );
+      if (!refreshed) {
+        unawaited(syncNewMessages(chatId: normalizedChatId));
+      }
+      return true;
+    } catch (error, stackTrace) {
+      debugPrint('Zenora greeting sticker send failed: $error');
+      debugPrint(stackTrace.toString());
+      return false;
+    } finally {
+      if (temporaryPath != null) {
+        try {
+          await File(temporaryPath).delete();
+        } catch (_) {
+          // A temporary-file cleanup failure must not undo an acknowledged send.
+        }
+      }
       _stickerSendInProgress.remove(operationKey);
     }
   }
