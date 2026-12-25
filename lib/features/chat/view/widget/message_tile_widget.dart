@@ -351,6 +351,123 @@ class MessageTileWidget extends ConsumerWidget {
     return () => callback(targetId, accent);
   }
 
+  bool get _hasFinalUploadError {
+    if (messageModel.id != null) return false;
+    final content = messageModel.content;
+    return content is ImageContent && content.uploadFailed ||
+        content is VideoContent && content.uploadFailed ||
+        content is AudioContent && content.uploadFailed ||
+        content is DocumentContent && content.uploadFailed;
+  }
+
+  void _retryFailedMessage(WidgetRef ref) {
+    final controller = ref.read(chattingControllerProvider);
+    final localId = messageModel.localId;
+    if (localId.isEmpty || chatId.isEmpty) return;
+    final content = messageModel.content;
+    if (content is ImageContent) {
+      controller.retryPhotoMessageUpload(
+        chatId: chatId, localMessageId: localId,
+      );
+    } else if (content is VideoContent && content.isVideoNote) {
+      controller.retryVideoNoteUpload(
+        chatId: chatId, localMessageId: localId,
+      );
+    } else if (content is VideoContent) {
+      controller.retryVideoMessageUpload(
+        chatId: chatId, localMessageId: localId,
+      );
+    } else if (content is AudioContent) {
+      controller.retryVoiceMessageUpload(
+        chatId: chatId, localMessageId: localId,
+      );
+    } else if (content is DocumentContent) {
+      controller.retryDocumentMessageUpload(
+        chatId: chatId, localMessageId: localId,
+      );
+    }
+  }
+
+  void _showFailedMessageActions(BuildContext context, WidgetRef ref) {
+    if (!_hasFinalUploadError) return;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Palette.secondary,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.refresh_rounded, color: Palette.primary),
+              title: const Text('Retry'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _retryFailedMessage(ref);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
+              title: const Text('Delete'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                ref.read(chatsViewModelProvider.notifier)
+                    .removeLocalMessage(chatId, messageModel.localId);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _messageDeliveryStatus(
+    BuildContext context,
+    WidgetRef ref, {
+    required Color color,
+    required bool keyStatus,
+  }) {
+    if (_hasFinalUploadError) {
+      return GestureDetector(
+        onTap: () => _showFailedMessageActions(context, ref),
+        child: Semantics(
+          button: true,
+          label: 'Message failed. Retry or delete.',
+          child: Container(
+            key: keyStatus
+                ? ValueKey('${messageModel.localId}-failed-status')
+                : null,
+            width: 12,
+            height: 12,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE53935),
+              borderRadius: BorderRadius.circular(2),
+            ),
+            child: const Text(
+              '!',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 9,
+                height: 1,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return Icon(
+      messageModel.hasReadReceipt ? Icons.done_all : getMessageStateIcon(messageModel),
+      size: 12,
+      color: messageModel.hasReadReceipt
+          ? const Color(0xFF4DA3FF)
+          : color,
+      key: keyStatus
+          ? ValueKey('${messageModel.localId}-delivery-status')
+          : null,
+    );
+  }
+
   Widget textMessage(keyValue, ref, String text) {
     // Sticker Bot's /start command is a link-like action, not an inline
     // keyboard payload. Reuse the chat's normal send path when tapped.
@@ -1050,15 +1167,11 @@ class MessageTileWidget extends ConsumerWidget {
                           ),
                           if (isSentByMe) ...[
                             const SizedBox(width: 4),
-                            Icon(
-                              key: ValueKey(
-                                '$keyValue${MessageKeys.messageStatusPostfix.value}',
-                              ),
-                              messageState,
-                              size: 12,
-                              color: messageModel.hasReadReceipt
-                                  ? const Color(0xFF4DA3FF)
-                                  : Palette.primaryText,
+                            _messageDeliveryStatus(
+                              context,
+                              ref,
+                              color: Palette.primaryText,
+                              keyStatus: true,
                             ),
                           ],
                         ],
@@ -1282,12 +1395,11 @@ class MessageTileWidget extends ConsumerWidget {
                                         ),
                                         if (isSentByMe) ...[
                                           const SizedBox(width: 4),
-                                          Icon(
-                                            messageState,
-                                            size: 12,
-                                            color: messageModel.hasReadReceipt
-                                                ? const Color(0xFF4DA3FF)
-                                                : Colors.white,
+                                          _messageDeliveryStatus(
+                                            context,
+                                            ref,
+                                            color: Colors.white,
+                                            keyStatus: false,
                                           ),
                                         ],
                                       ],
@@ -1366,15 +1478,11 @@ class MessageTileWidget extends ConsumerWidget {
                             ),
                             if (isSentByMe) ...[
                               const SizedBox(width: 4),
-                              Icon(
-                                key: ValueKey(
-                                  '$keyValue${MessageKeys.messageStatusPostfix.value}',
-                                ),
-                                messageState,
-                                size: 12,
-                                color: messageModel.hasReadReceipt
-                                    ? const Color(0xFF4DA3FF)
-                                    : Palette.primaryText,
+                              _messageDeliveryStatus(
+                                context,
+                                ref,
+                                color: Palette.primaryText,
+                                keyStatus: true,
                               ),
                             ],
                           ],
