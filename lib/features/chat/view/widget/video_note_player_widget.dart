@@ -85,6 +85,21 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
   final ZenoraMusicPlaybackService _musicPlayback =
       ZenoraMusicPlaybackService.instance;
 
+  bool get _hasDownloadedFile {
+    final candidates = <String?>[widget.filePath, _loadedFilePath];
+    for (final candidate in candidates) {
+      final path = (candidate ?? '').trim();
+      if (path.isEmpty) continue;
+      try {
+        final file = File(path);
+        if (file.existsSync() && file.lengthSync() > 0) return true;
+      } catch (_) {
+        // A stale local path must not be treated as a completed download.
+      }
+    }
+    return false;
+  }
+
   String get _resolvedMessageKey {
     final supplied = widget.messageKey.trim();
     if (supplied.isNotEmpty) return supplied;
@@ -392,7 +407,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
 
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) {
-      final localPath = (widget.filePath ?? '').trim();
+      final localPath = (widget.filePath ?? _loadedFilePath ?? '').trim();
       if (localPath.isNotEmpty) {
         final initialized = await _initializeLocalFile(
           localPath,
@@ -509,6 +524,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
   Widget build(BuildContext context) {
     final controller = _controller;
     final isReady = controller != null && controller.value.isInitialized;
+    final hasDownloadedFile = _hasDownloadedFile;
     final isPlaying = isReady && controller.value.isPlaying;
     final isBuffering = isReady && controller.value.isBuffering;
     final activeSession = _playback.sessionNotifier.value;
@@ -599,7 +615,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
                       icon: Icons.play_arrow_rounded,
                       showBusyIndicator: true,
                     )
-                  else if (!isReady)
+                  else if (!isReady && !hasDownloadedFile)
                     _CenterActionIcon(icon: centerIcon),
                   if ((widget.uploadFailed && !widget.isUploading) || (_errorMessage != null && !_isDownloading))
                     Positioned(
