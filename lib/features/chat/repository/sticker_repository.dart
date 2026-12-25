@@ -1,3 +1,4 @@
+import 'package:uuid/uuid.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/chat/models/sticker_models.dart';
 
@@ -61,6 +62,7 @@ class StickerRepository {
     return _client.sendStickerMessage(
       roomId: roomId,
       stickerName: stickerName,
+      clientMessageId: const Uuid().v4(),
       replyToId: replyToId,
     );
   }

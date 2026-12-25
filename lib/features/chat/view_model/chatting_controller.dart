@@ -536,10 +536,10 @@ class ChattingController {
           } else if (message.messageContentType == MessageContentType.GIF &&
               message.content is GIFContent) {
             final gif = message.content as GIFContent;
-            if (gif.uploadId > 0) {
+            if ((gif.uploadId ?? 0) > 0) {
               unawaited(sendSavedGifMessage(
                 chatId: chatId,
-                uploadId: gif.uploadId,
+                uploadId: gif.uploadId ?? 0,
                 filePath: gif.filePath,
                 mediaUrl: gif.mediaUrl,
                 downloadUrl: gif.downloadUrl,

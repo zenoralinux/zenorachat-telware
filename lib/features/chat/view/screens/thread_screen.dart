@@ -463,6 +463,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           await client.sendGifMessage(
             roomId: _discussionRoomId,
             filePath: filePath,
+            clientMessageId: _newCommentOperationId('comment-gif'),
             replyToId: _discussionRootMessageId,
             channelThreadChannelRoomId: channelRoomId,
             channelThreadChannelMessageId: channelMessageId,
@@ -474,6 +475,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           await client.sendDocumentMessage(
             roomId: _discussionRoomId,
             filePath: filePath,
+            clientMessageId: _newCommentOperationId('comment-file'),
             caption: text,
             replyToId: _discussionRootMessageId,
             channelThreadChannelRoomId: channelRoomId,
@@ -627,6 +629,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         await ZenoraApiClient.instance.sendSavedGifMessage(
           roomId: _discussionRoomId,
           uploadId: gif.uploadId,
+          clientMessageId: _newCommentOperationId('comment-saved-gif'),
           replyToId: _discussionRootMessageId,
           channelThreadChannelRoomId: channelRoomId,
           channelThreadChannelMessageId: channelMessageId,
@@ -689,6 +692,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         await ZenoraApiClient.instance.sendStickerMessage(
           roomId: _discussionRoomId,
           stickerName: token,
+          clientMessageId: _newCommentOperationId('comment-sticker'),
           replyToId: _discussionRootMessageId,
           channelThreadChannelRoomId: channelRoomId,
           channelThreadChannelMessageId: channelMessageId,
