@@ -192,10 +192,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
       widget.onCancelUpload?.call();
       return;
     }
-    if (widget.uploadFailed) {
-      widget.onRetryUpload?.call();
-      return;
-    }
+    if (widget.uploadFailed) return;
     if (_isDownloading) {
       ZenoraMediaTransferManager.instance.cancel(_cacheKey);
       return;
@@ -389,7 +386,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
                       : (_isDownloading
                           ? 'Cancel download'
                           : (widget.uploadFailed
-                              ? 'Retry upload'
+                              ? 'Upload failed'
                               : (hasLocalFile
                                   ? (_isPlaying ? 'Pause' : 'Play')
                                   : 'Download music'))),
@@ -418,11 +415,16 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
                             ZenoraTelegramMediaActionIcon(
                               icon: isTransferring
                                   ? ZenoraTelegramMediaActionType.cancel
-                                  : widget.uploadFailed || _errorMessage != null
-                                      ? ZenoraTelegramMediaActionType.retry
-                                      : hasLocalFile
-                                          ? (_isPlaying ? ZenoraTelegramMediaActionType.pause : ZenoraTelegramMediaActionType.play)
-                                          : ZenoraTelegramMediaActionType.download,
+                                  : widget.uploadFailed
+                                      ? ZenoraTelegramMediaActionType.error
+                                      : _errorMessage != null
+                                          ? ZenoraTelegramMediaActionType.retry
+                                          : hasLocalFile
+                                              ? (_isPlaying ? ZenoraTelegramMediaActionType.pause : ZenoraTelegramMediaActionType.play)
+                                              : ZenoraTelegramMediaActionType.download,
+                              iconColor: widget.uploadFailed
+                                  ? Colors.redAccent
+                                  : Colors.white,
                               size: 40,
                               glyphSize: 21,
                               showProgress: isTransferring,
@@ -526,7 +528,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
                 padding: const EdgeInsets.only(top: 5),
                 child: Text(
                   widget.uploadFailed
-                      ? (widget.uploadError ?? 'Music upload failed. Tap to retry.')
+                      ? (widget.uploadError ?? 'Music upload failed.')
                       : _errorMessage!,
                   textAlign: TextAlign.left,
                   style: const TextStyle(

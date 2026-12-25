@@ -173,7 +173,7 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
                             message.messageContentType == MessageContentType.text
                                 ? message.content?.getContent() ?? ""
                                 : message.messageContentType.content.toUpperCase(),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
                               color: headerText,
@@ -206,7 +206,7 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
                           message.messageContentType == MessageContentType.text
                               ? message.content?.getContent() ?? ""
                               : message.messageContentType.content.toUpperCase(),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
                             color: headerText,

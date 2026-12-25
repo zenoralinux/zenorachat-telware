@@ -419,10 +419,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
       widget.onCancelUpload?.call();
       return;
     }
-    if (widget.uploadFailed) {
-      widget.onRetryUpload?.call();
-      return;
-    }
+    if (widget.uploadFailed) return;
     if (_isDownloading) {
       _cancelDownload();
       return;
@@ -625,8 +622,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
                     )
                   else if (widget.uploadFailed)
                     _CenterActionIcon(
-                      icon: Icons.refresh_rounded,
-                      onTap: widget.onRetryUpload,
+                      icon: Icons.error_outline,
                     )
                   else if (_isDownloading)
                     _CenterActionIcon(
@@ -649,7 +645,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
                       left: 12,
                       right: 12,
                       child: Text(
-                        widget.uploadFailed ? (widget.uploadError ?? 'Upload failed. Tap to retry.') : _errorMessage!,
+                        widget.uploadFailed ? (widget.uploadError ?? 'Upload failed.') : _errorMessage!,
                         maxLines: 2,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
@@ -766,6 +762,7 @@ class _CenterActionIcon extends StatelessWidget {
   ZenoraTelegramMediaActionType get _actionType {
     if (icon == Icons.close_rounded) return ZenoraTelegramMediaActionType.cancel;
     if (icon == Icons.refresh_rounded) return ZenoraTelegramMediaActionType.retry;
+    if (icon == Icons.error_outline) return ZenoraTelegramMediaActionType.error;
     if (icon == Icons.pause_rounded) return ZenoraTelegramMediaActionType.pause;
     if (icon == Icons.play_arrow_rounded) return ZenoraTelegramMediaActionType.play;
     if (icon == Icons.download_rounded || icon == Icons.arrow_downward_rounded) {
