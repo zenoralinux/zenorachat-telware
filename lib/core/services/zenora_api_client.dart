@@ -898,7 +898,7 @@ class ZenoraApiClient {
         );
       }
       try {
-        await _closeZenoraChunkSession(token, csrf, 'consume');
+        await _closeZenoraChunkSession(token, csrf, 'cancel');
       } catch (_) {
         // A linked message remains successful if lease cleanup fails.
       }
@@ -2119,7 +2119,7 @@ class ZenoraApiClient {
           response.statusCode ?? 502,
         );
       }
-      try { await _closeZenoraChunkSession(token, csrf, 'consume'); } catch (_) {}
+      try { await _closeZenoraChunkSession(token, csrf, 'cancel'); } catch (_) {}
       return payload;
     } catch (_) {
       try { await _closeZenoraChunkSession(token, csrf, 'cancel'); } catch (_) {}
@@ -2191,7 +2191,7 @@ class ZenoraApiClient {
           response.statusCode ?? 502,
         );
       }
-      try { await _closeZenoraChunkSession(token, csrf, 'consume'); } catch (_) {}
+      try { await _closeZenoraChunkSession(token, csrf, 'cancel'); } catch (_) {}
       return payload;
     } catch (_) {
       try { await _closeZenoraChunkSession(token, csrf, 'cancel'); } catch (_) {}
@@ -2634,7 +2634,7 @@ class ZenoraApiClient {
         );
       }
       try {
-        await _closeZenoraChunkSession(uploadToken, csrf, 'consume');
+        await _closeZenoraChunkSession(uploadToken, csrf, 'cancel');
       } catch (_) {
         // A successful message must not be reported as failed because staging
         // metadata cleanup could not be completed.
