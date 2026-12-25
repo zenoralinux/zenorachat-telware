@@ -8,6 +8,7 @@ import 'package:telware_cross_platform/features/chat/classes/message_content.dar
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_cached_media_preview.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_bubble_layout.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_aspect_ratio.dart';
@@ -454,11 +455,11 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
                         // video is opened in the viewer, not inline here.
                         fullMediaVisible: false,
                       ),
-                      child: Image.network(
-                        _thumbnailUrl,
+                      child: ZenoraCachedMediaPreview(
+                        url: _thumbnailUrl,
+                        cacheKey: '${widget.messageKey}_$_uploadId_video-poster',
                         fit: BoxFit.contain,
-                        gaplessPlayback: true,
-                        errorBuilder: (_, __, ___) =>
+                        errorPlaceholder:
                             const ColoredBox(color: Color(0xFF24262C)),
                       ),
                     )

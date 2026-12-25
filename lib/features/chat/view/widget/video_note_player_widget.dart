@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:video_player/video_player.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_cached_media_preview.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import 'package:telware_cross_platform/core/routes/zenora_route_observer.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_video_note_playback_service.dart';
@@ -602,10 +603,11 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
                       ),
                     )
                   else if ((widget.thumbnailUrl ?? '').isNotEmpty)
-                    Image.network(
-                      widget.thumbnailUrl!,
+                    ZenoraCachedMediaPreview(
+                      url: widget.thumbnailUrl!,
+                      cacheKey: '$_resolvedMessageKey-video-note-poster',
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const _VideoNoteBackdrop(),
+                      errorPlaceholder: const _VideoNoteBackdrop(),
                     )
                   else
                     const _VideoNoteBackdrop(),

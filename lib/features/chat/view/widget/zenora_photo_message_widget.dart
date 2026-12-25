@@ -10,6 +10,7 @@ import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_cached_media_preview.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_bubble_layout.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_thumbnail_url.dart';
@@ -465,13 +466,14 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
         child: Center(child: Icon(Icons.image_outlined, color: Colors.white38, size: 34)),
       );
     }
-    final image = Image.network(
-      _thumbnailUrl,
+    final image = ZenoraCachedMediaPreview(
+      url: _thumbnailUrl,
+      cacheKey:
+          '${widget.messageKey}_$_uploadId_${_isVideo ? 'video-poster' : (widget.forceSquare ? 'album-photo-preview' : 'photo-preview')}',
       width: double.infinity,
       height: double.infinity,
       fit: widget.forceSquare ? BoxFit.cover : BoxFit.contain,
-      gaplessPlayback: true,
-      errorBuilder: (_, __, ___) => const ColoredBox(
+      errorPlaceholder: const ColoredBox(
         color: Color(0xFF24262C),
         child: Center(child: Icon(Icons.broken_image_outlined, color: Colors.white38, size: 34)),
       ),

@@ -10,6 +10,7 @@ import 'package:telware_cross_platform/core/utils.dart';
 import 'package:video_player/video_player.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_cached_media_preview.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_preview_policy.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart' show cachedVideoNotePath;
 
@@ -638,6 +639,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
   Widget _buildPreviewPage({
     required String localPath,
     required String thumbnailUrl,
+    required String cacheKey,
     required bool useMotionEffect,
   }) {
     final hasFullMedia = localPath.trim().isNotEmpty &&
@@ -645,6 +647,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
     final page = _ZenoraViewerPhotoPage(
       localPath: localPath,
       thumbnailUrl: thumbnailUrl,
+      cacheKey: cacheKey,
       onTap: _toggleChrome,
       onZoomChanged: (zoomed) {
         if (mounted && _photoZoomed != zoomed) {
@@ -711,6 +714,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
       return _buildPreviewPage(
         localPath: '',
         thumbnailUrl: thumbnailUrl,
+        cacheKey: '${_cacheKey(item)}-viewer-poster',
         useMotionEffect: true,
       );
     }
@@ -718,6 +722,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
     return _buildPreviewPage(
       localPath: _localPath(item),
       thumbnailUrl: thumbnailUrl,
+      cacheKey: '${_cacheKey(item)}-viewer-preview',
       useMotionEffect: _isGif(item),
     );
   }
@@ -1037,12 +1042,14 @@ class _DownloadControl extends StatelessWidget {
 class _ZenoraViewerPhotoPage extends StatefulWidget {
   final String localPath;
   final String thumbnailUrl;
+  final String cacheKey;
   final VoidCallback onTap;
   final ValueChanged<bool> onZoomChanged;
 
   const _ZenoraViewerPhotoPage({
     required this.localPath,
     required this.thumbnailUrl,
+    required this.cacheKey,
     required this.onTap,
     required this.onZoomChanged,
   });
@@ -1079,16 +1086,14 @@ class _ZenoraViewerPhotoPageState extends State<_ZenoraViewerPhotoPage> {
     final image = localFile
         ? Image.file(File(widget.localPath), fit: BoxFit.contain)
         : widget.thumbnailUrl.trim().isNotEmpty
-            ? Image.network(
-                widget.thumbnailUrl,
+            ? ZenoraCachedMediaPreview(
+                url: widget.thumbnailUrl,
+                cacheKey: widget.cacheKey,
                 fit: BoxFit.contain,
-                loadingBuilder: (context, child, progress) {
-                  if (progress == null) return child;
-                  return const Center(
-                    child: CircularProgressIndicator(color: Colors.white70),
-                  );
-                },
-                errorBuilder: (_, __, ___) => const Center(
+                placeholder: const Center(
+                  child: CircularProgressIndicator(color: Colors.white70),
+                ),
+                errorPlaceholder: const Center(
                   child: Icon(
                     Icons.broken_image_outlined,
                     color: Colors.white38,

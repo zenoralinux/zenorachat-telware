@@ -15,6 +15,7 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/highlight_text_widget.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
@@ -79,6 +80,7 @@ class MessageTileWidget extends ConsumerWidget {
   final bool selectionGestureManagedByParent;
   final ZenoraMessageGroupPosition groupPosition;
   final Listenable? bubbleRepaint;
+  final void Function(String messageId, Color accentColor)? onOpenReplyPreview;
 
   const MessageTileWidget(
       {super.key,
@@ -109,7 +111,8 @@ class MessageTileWidget extends ConsumerWidget {
       this.highlightedReactionEmoji,
       this.selectionGestureManagedByParent = false,
       this.groupPosition = ZenoraMessageGroupPosition.single,
-      this.bubbleRepaint});
+      this.bubbleRepaint,
+      this.onOpenReplyPreview});
 
 
   Future<void> _showGroupMessageReaders(
@@ -294,6 +297,52 @@ class MessageTileWidget extends ConsumerWidget {
     return formatter.format(timestamp);
   }
 
+  Color _replyPreviewAccentColor() {
+    final preview = messageModel.replyPreview ?? const <String, dynamic>{};
+    final parent = parentMessage;
+    final senderType = (preview['sender_type'] ??
+            parent?.searchSenderType ??
+            '')
+        .toString()
+        .trim()
+        .toLowerCase();
+    final senderRoomId = (preview['sender_room_id'] ??
+            preview['channel_room_id'] ??
+            preview['channel_source_room_id'] ??
+            parent?.searchSenderRoomId ??
+            '')
+        .toString()
+        .trim();
+
+    if (senderType == 'channel') {
+      final roomId = senderRoomId.isNotEmpty
+          ? senderRoomId
+          : (chat?.type == ChatType.channel ? chatId : '');
+      if (roomId.isNotEmpty) {
+        return ZenoraAvatarAccent.forIdentityKey('channel:$roomId');
+      }
+    }
+    if (chat?.type == ChatType.channel) {
+      return ZenoraAvatarAccent.forChat(type: 'channel', roomId: chatId);
+    }
+    return ZenoraAvatarAccent.forUserId(
+      preview['sender_id'] ?? parent?.senderId ?? messageModel.senderId,
+    );
+  }
+
+  VoidCallback? _replyPreviewTap() {
+    final callback = onOpenReplyPreview;
+    if (callback == null) return null;
+    final targetId = (messageModel.replyPreview?['message_id'] ??
+            parentMessage?.id ??
+            '')
+        .toString()
+        .trim();
+    if ((int.tryParse(targetId) ?? 0) <= 0) return null;
+    final accent = _replyPreviewAccentColor();
+    return () => callback(targetId, accent);
+  }
+
   Widget textMessage(keyValue, ref, String text) {
     // Sticker Bot's /start command is a link-like action, not an inline
     // keyboard payload. Reuse the chat's normal send path when tapped.
@@ -340,6 +389,8 @@ class MessageTileWidget extends ConsumerWidget {
           ParentMessage(
             parentMessage: parentMessage,
             replyPreview: messageModel.replyPreview,
+            onTap: _replyPreviewTap(),
+            accentColor: _replyPreviewAccentColor(),
           ),
         if (text.trim().isNotEmpty)
           isBotStartCommand && onBotStart != null
@@ -1010,7 +1061,10 @@ class MessageTileWidget extends ConsumerWidget {
                         ? CrossAxisAlignment.start
                         : CrossAxisAlignment.end,
                 children: [
-                  if (!isTextMessage)
+                  if (!isTextMessage &&
+                      !mediaMessage &&
+                      messageModel.messageContentType != MessageContentType.sticker &&
+                      !isVideoNote)
                     IntrinsicWidth(
                       child: SenderNameWidget(
                         keyValue,
@@ -1154,6 +1208,8 @@ class MessageTileWidget extends ConsumerWidget {
                     ParentMessage(
                       parentMessage: parentMessage,
                       replyPreview: messageModel.replyPreview,
+                      onTap: _replyPreviewTap(),
+                      accentColor: _replyPreviewAccentColor(),
                     ),
                   Builder(
                     builder: (mediaContext) {

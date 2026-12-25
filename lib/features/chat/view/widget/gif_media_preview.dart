@@ -8,6 +8,7 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_cached_media_preview.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_preview_policy.dart';
 import 'package:video_player/video_player.dart';
@@ -561,16 +562,14 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     if (preview.isEmpty) return _placeholder(
       showDownload: !widget.autoDownload && !widget.manualDownload && !_downloading,
     );
-    final image = Image.network(
-      preview,
+    final image = ZenoraCachedMediaPreview(
+      url: preview,
+      cacheKey: '${_cacheKey.isEmpty ? widget.url : _cacheKey}-gif-poster',
       fit: widget.fit,
-      gaplessPlayback: true,
-      filterQuality: FilterQuality.medium,
-      loadingBuilder: (context, child, progress) =>
-          progress == null ? child : _placeholder(
-            showDownload: !widget.autoDownload && !widget.manualDownload && !_downloading,
-          ),
-      errorBuilder: (_, __, ___) => _placeholder(
+      placeholder: _placeholder(
+        showDownload: !widget.autoDownload && !widget.manualDownload && !_downloading,
+      ),
+      errorPlaceholder: _placeholder(
         showDownload: !widget.autoDownload && !widget.manualDownload && !_downloading,
       ),
     );
