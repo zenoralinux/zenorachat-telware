@@ -263,7 +263,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
         final senderNameColor = widget.type == ChatType.channel &&
                 channelAccentIdentity.isNotEmpty
             ? ZenoraAvatarAccent.forIdentityKey(channelAccentIdentity)
-            : widget.type == ChatType.group && hasUserIdentity
+            : widget.type == ChatType.group && hasUserIdentity && !isOutgoingMessage
                 ? ZenoraAvatarAccent.forUserId(senderId)
                 : Palette.primary;
         final senderAvatarIdentity = widget.type == ChatType.channel
