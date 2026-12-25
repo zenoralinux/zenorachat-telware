@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:telware_cross_platform/core/gestures/zenora_horizontal_gesture_policy.dart';
 
 /// Controls where the Telegram-style back gesture can be started.
 ///
@@ -340,16 +341,17 @@ class _TelegramBackGestureRecognizer extends HorizontalDragGestureRecognizer {
       final start = _pointerDownPositions[event.pointer];
       if (start != null) {
         final delta = event.position - start;
-        const horizontalTouchSlop = 18.0;
         final isHorizontal =
-            delta.dx.abs() >= horizontalTouchSlop &&
-            delta.dx.abs() > delta.dy.abs();
+            ZenoraHorizontalGesturePolicy.isHorizontalIntent(delta);
         final isMovingAwayFromBack =
-            isRtl ? delta.dx > 0 : delta.dx < 0;
+            !ZenoraHorizontalGesturePolicy.isBackDirection(
+          delta,
+          isRtl: isRtl,
+        );
 
-        // A back recognizer is directional. Reject an opposite-direction
-        // horizontal gesture before it can win the arena or interfere with
-        // page carousels and other left/right interactions.
+        // Back yields immediately to the opposite horizontal direction.
+        // Message Reply uses the same policy and yields in the reverse case,
+        // so neither recognizer can consume a drag that belongs to the other.
         if (isHorizontal && isMovingAwayFromBack) {
           _pointerDownPositions.remove(event.pointer);
           resolvePointer(event.pointer, GestureDisposition.rejected);
