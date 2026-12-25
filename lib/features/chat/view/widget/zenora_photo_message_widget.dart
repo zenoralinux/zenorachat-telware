@@ -469,7 +469,7 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
     final image = ZenoraCachedMediaPreview(
       url: _thumbnailUrl,
       cacheKey:
-          '${widget.messageKey}_$_uploadId_${_isVideo ? 'video-poster' : (widget.forceSquare ? 'album-photo-preview' : 'photo-preview')}',
+          '${_cacheKey}-${_isVideo ? 'viewer-poster' : 'viewer-preview'}',
       width: double.infinity,
       height: double.infinity,
       fit: widget.forceSquare ? BoxFit.cover : BoxFit.contain,

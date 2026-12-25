@@ -27,6 +27,7 @@ class VideoNotePlayerWidget extends StatefulWidget {
   final String messageKey;
   final String roomId;
   final String messageId;
+  final int uploadId;
   final bool isUploading;
   final double uploadProgress;
   final bool uploadFailed;
@@ -46,6 +47,7 @@ class VideoNotePlayerWidget extends StatefulWidget {
     this.messageKey = '',
     this.roomId = '',
     this.messageId = '',
+    this.uploadId = 0,
     this.isUploading = false,
     this.uploadProgress = 0,
     this.uploadFailed = false,
@@ -605,7 +607,8 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
                   else if ((widget.thumbnailUrl ?? '').isNotEmpty)
                     ZenoraCachedMediaPreview(
                       url: widget.thumbnailUrl!,
-                      cacheKey: '$_resolvedMessageKey-video-note-poster',
+                      cacheKey:
+                          'video_${widget.messageId}_${widget.uploadId}-viewer-poster',
                       fit: BoxFit.cover,
                       errorPlaceholder: const _VideoNoteBackdrop(),
                     )

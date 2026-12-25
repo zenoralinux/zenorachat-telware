@@ -1523,6 +1523,7 @@ class MessageTileWidget extends ConsumerWidget {
             messageKey: '$chatId:$videoNoteMessageId',
             roomId: chatId,
             messageId: videoNoteMessageId,
+            uploadId: content.uploadId ?? 0,
             isUploading: content.isUploading,
             uploadProgress: content.uploadProgress,
             uploadFailed: content.uploadFailed,

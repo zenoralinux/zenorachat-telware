@@ -722,7 +722,9 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
     return _buildPreviewPage(
       localPath: _localPath(item),
       thumbnailUrl: thumbnailUrl,
-      cacheKey: '${_cacheKey(item)}-viewer-preview',
+      cacheKey: _isGif(item)
+          ? '${_cacheKey(item)}-gif-poster'
+          : '${_cacheKey(item)}-viewer-preview',
       useMotionEffect: _isGif(item),
     );
   }

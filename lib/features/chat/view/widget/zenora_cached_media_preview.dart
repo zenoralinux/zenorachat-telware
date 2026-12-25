@@ -65,6 +65,9 @@ class ZenoraMediaPreviewCache {
         '${directory.path}/${cacheFileNameFor(url: normalizedUrl, cacheKey: cacheKey)}',
       );
       if (await destination.exists() && await destination.length() > 0) {
+        try {
+          await destination.setLastModified(DateTime.now());
+        } catch (_) {}
         return destination;
       }
 
@@ -88,7 +91,16 @@ class ZenoraMediaPreviewCache {
             }
           }
 
-          if (bytes == null || bytes.isEmpty) return null;
+          if (bytes == null || bytes.isEmpty || bytes.length > 8 * 1024 * 1024) {
+            return null;
+          }
+          // Reject common authentication/error bodies before persisting them
+          // under an image extension. Keep less common image formats supported.
+          final prefix = String.fromCharCodes(bytes.take(16)).trimLeft();
+          if (prefix.startsWith('<') || prefix.startsWith('{') ||
+              prefix.startsWith('[')) {
+            return null;
+          }
           final temporary = File(
             '${destination.path}.${DateTime.now().microsecondsSinceEpoch}.part',
           );

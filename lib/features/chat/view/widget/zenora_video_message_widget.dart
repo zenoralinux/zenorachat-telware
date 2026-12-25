@@ -457,7 +457,7 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
                       ),
                       child: ZenoraCachedMediaPreview(
                         url: _thumbnailUrl,
-                        cacheKey: '${widget.messageKey}_$_uploadId_video-poster',
+                        cacheKey: '${_cacheKey}-viewer-poster',
                         fit: BoxFit.contain,
                         errorPlaceholder:
                             const ColoredBox(color: Color(0xFF24262C)),
