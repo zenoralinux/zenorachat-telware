@@ -33,7 +33,7 @@ Future<void> showZenoraMediaViewer({
     context: context,
     barrierDismissible: false,
     barrierLabel: 'Media viewer',
-    barrierColor: Colors.black,
+    barrierColor: Colors.transparent,
     transitionDuration: const Duration(milliseconds: 180),
     pageBuilder: (context, animation, secondaryAnimation) => ZenoraMediaViewer(
       items: items,
@@ -102,6 +102,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
   double? _downloadProgress;
   double _dragOffset = 0;
   bool _draggingToClose = false;
+  bool _controlsBeforeDrag = true;
   VideoPlayerController? _videoController;
   String _videoControllerPath = '';
   bool _videoInitializing = false;
@@ -321,21 +322,29 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
   void _onVerticalDragUpdate(DragUpdateDetails details) {
     if (_draggingToClose || details.delta.dy.abs() > details.delta.dx.abs()) {
       setState(() {
+        if (!_draggingToClose) _controlsBeforeDrag = _controlsVisible;
         _draggingToClose = true;
-        _dragOffset = (_dragOffset + details.delta.dy).clamp(0.0, 600.0).toDouble();
+        _controlsVisible = false;
+        _dragOffset = (_dragOffset + details.delta.dy)
+            .clamp(-620.0, 620.0)
+            .toDouble();
       });
     }
   }
 
   void _onVerticalDragEnd(DragEndDetails details) {
+    if (!_draggingToClose) return;
     final velocity = details.primaryVelocity ?? 0;
-    if (_dragOffset > 110 || velocity > 850) {
+    final distanceDismiss = _dragOffset.abs() > 112;
+    final velocityDismiss = _dragOffset < 0 ? velocity < -850 : velocity > 850;
+    if (distanceDismiss || velocityDismiss) {
       _close();
       return;
     }
     setState(() {
       _dragOffset = 0;
       _draggingToClose = false;
+      _controlsVisible = _controlsBeforeDrag;
     });
   }
 
@@ -618,7 +627,9 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
   @override
   Widget build(BuildContext context) {
     final dateText = DateFormat('d MMM yyyy, HH:mm').format(_currentTimestamp);
-    final opacity = (1 - (_dragOffset / 420)).clamp(.35, 1.0).toDouble();
+    final dragDistance = _dragOffset.abs();
+    final opacity = (1 - (dragDistance / 420)).clamp(.35, 1.0).toDouble();
+    final scrimOpacity = (1 - (dragDistance / 360)).clamp(0.0, 1.0).toDouble();
     final videoReady = _isVideo(_current) &&
         _videoController != null && _videoController!.value.isInitialized;
     final videoValue = videoReady ? _videoController!.value : null;
@@ -628,13 +639,17 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
     final sliderValue = position.inMilliseconds.clamp(0, sliderMax.toInt()).toDouble();
 
     return Material(
-      color: Colors.black,
-      child: WillPopScope(
-        onWillPop: () async {
-          ZenoraMediaTransferManager.instance.cancel(_cacheKey(_current));
-          return true;
-        },
-        child: SafeArea(
+      color: Colors.transparent,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(color: Colors.black.withOpacity(scrimOpacity)),
+          WillPopScope(
+            onWillPop: () async {
+              ZenoraMediaTransferManager.instance.cancel(_cacheKey(_current));
+              return true;
+            },
+            child: SafeArea(
           top: true,
           bottom: true,
           child: GestureDetector(
@@ -882,7 +897,8 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
               ),
             ),
           ),
-        ),
+          ),
+        ],
       ),
     );
   }
