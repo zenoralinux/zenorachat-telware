@@ -826,7 +826,6 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
           showToastMessage('Failed to send GIF');
           return;
         }
-        mediaFiles.add(outputPath);
         if (mounted) setState(() {});
       } catch (error) {
         debugPrint('Gallery video-to-GIF conversion failed: $error');
