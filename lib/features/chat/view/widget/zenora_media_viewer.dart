@@ -98,6 +98,7 @@ class ZenoraMediaViewer extends StatefulWidget {
 
 class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
   late PageController _pageController;
+  int _timelinePageViewGeneration = 0;
   late final List<Map<String, dynamic>> _items;
   late int _index;
   bool _controlsVisible = true;
@@ -588,6 +589,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
         _timelineStartPosition =
             int.tryParse(_text(payload['start_position'])) ?? 0;
         _timelineLoaded = true;
+        _timelinePageViewGeneration++;
         _downloading = false;
         _downloadProgress = null;
       });
@@ -814,6 +816,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
                   children: [
                     Positioned.fill(
                       child: PageView.builder(
+                        key: ValueKey<int>(_timelinePageViewGeneration),
                         controller: _pageController,
                         itemCount: _items.length,
                         onPageChanged: _onPageChanged,
