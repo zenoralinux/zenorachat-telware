@@ -2989,7 +2989,16 @@ class ChattingController {
           uploadError: wasCancelled ? 'Upload cancelled. Tap to retry.' : result.appError.toString(),
           clearUploadError: false,
         );
-        await _persistCurrentZenoraChats();
+        if (!wasCancelled) {
+          await _handleAutomaticMediaFailure(
+            chatId: normalizedChatId,
+            localMessageId: operationLocalId,
+            attemptNumber: attemptNumber,
+            error: result.appError?.error ?? 'Video Note send was not confirmed.',
+          );
+        } else {
+          await _persistCurrentZenoraChats();
+        }
         return false;
       }
 
@@ -3209,7 +3218,11 @@ class ChattingController {
               'The server did not confirm this voice message. Tap to retry.',
         );
         debugPrint('Zenora voice message remains pending: ${result.appError?.error ?? 'missing server id'}');
-        await _persistCurrentZenoraChats();
+        await _handleAutomaticMediaFailure(
+          chatId: chatId, localMessageId: localMessageId,
+          attemptNumber: attemptNumber,
+          error: result.appError?.error ?? 'Voice message send was not confirmed.',
+        );
         return;
       }
 
@@ -3234,6 +3247,7 @@ class ChattingController {
         isAppropriate: true,
         replyPreview: replyPreview,
       );
+      await _clearAutomaticMediaRetry(chatId, localMessageId);
     } catch (error, stackTrace) {
       if (cancelToken.isCancelled) {
         chatNotifier.deleteMessage(localMessageId, chatId);
@@ -3257,6 +3271,11 @@ class ChattingController {
         );
         debugPrint('Zenora voice message send failed: $error');
         debugPrint(stackTrace.toString());
+        await _handleAutomaticMediaFailure(
+          chatId: chatId, localMessageId: localMessageId,
+          attemptNumber: attemptNumber,
+          error: error is ZenoraApiException ? error.message : 'Voice upload failed.',
+        );
       }
       await _persistCurrentZenoraChats();
     } finally {
@@ -3495,7 +3514,11 @@ class ChattingController {
           uploadError: result.appError?.error ??
               'Video upload failed. Check your connection and tap to retry.',
         );
-        await _persistCurrentZenoraChats();
+        await _handleAutomaticMediaFailure(
+          chatId: chatId, localMessageId: localMessageId,
+          attemptNumber: attemptNumber,
+          error: result.appError?.error ?? 'Video upload failed.',
+        );
         return false;
       }
 
@@ -3563,6 +3586,8 @@ class ChattingController {
         debugPrint('Zenora video metadata hydration deferred: $error');
       }
       await _persistCurrentZenoraChats();
+      await _clearAutomaticMediaRetry(chatId, localMessageId);
+      await _clearAutomaticMediaRetry(chatId, localMessageId);
       return true;
     } catch (error, stackTrace) {
       if (cancelToken.isCancelled) {
@@ -3580,6 +3605,11 @@ class ChattingController {
         );
         debugPrint('Zenora video send failed: $error');
         debugPrint(stackTrace.toString());
+        await _handleAutomaticMediaFailure(
+          chatId: chatId, localMessageId: localMessageId,
+          attemptNumber: attemptNumber,
+          error: error is ZenoraApiException ? error.message : 'Video upload failed.',
+        );
         await _persistCurrentZenoraChats();
       }
       return false;
@@ -3841,7 +3871,11 @@ class ChattingController {
           uploadFailed: true,
           uploadError: result.appError?.error ?? 'File upload failed. Tap to retry.',
         );
-        await _persistCurrentZenoraChats();
+        await _handleAutomaticMediaFailure(
+          chatId: normalizedChatId, localMessageId: localMessageId,
+          attemptNumber: attemptNumber,
+          error: result.appError?.error ?? 'File upload failed.',
+        );
         return false;
       }
 
@@ -3909,6 +3943,7 @@ class ChattingController {
         ),
       );
       await _persistCurrentZenoraChats();
+      await _clearAutomaticMediaRetry(normalizedChatId, localMessageId);
       return true;
     } catch (error, stackTrace) {
       if (cancelToken.isCancelled) {
@@ -3926,6 +3961,11 @@ class ChattingController {
         );
         debugPrint('Zenora document upload failed: $error');
         debugPrint(stackTrace.toString());
+        await _handleAutomaticMediaFailure(
+          chatId: normalizedChatId, localMessageId: localMessageId,
+          attemptNumber: attemptNumber,
+          error: error is ZenoraApiException ? error.message : 'File upload failed.',
+        );
       }
       await _persistCurrentZenoraChats();
       return cancelToken.isCancelled;
@@ -4152,7 +4192,11 @@ class ChattingController {
           uploadError: result.appError?.error ??
               'Photo upload failed. Check your connection and tap to retry.',
         );
-        await _persistCurrentZenoraChats();
+        await _handleAutomaticMediaFailure(
+          chatId: chatId, localMessageId: localMessageId,
+          attemptNumber: attemptNumber,
+          error: result.appError?.error ?? 'Photo upload failed.',
+        );
         return false;
       }
 
@@ -4233,6 +4277,11 @@ class ChattingController {
         );
         debugPrint('Zenora photo send failed: $error');
         debugPrint(stackTrace.toString());
+        await _handleAutomaticMediaFailure(
+          chatId: chatId, localMessageId: localMessageId,
+          attemptNumber: attemptNumber,
+          error: error is ZenoraApiException ? error.message : 'Photo upload failed.',
+        );
         await _persistCurrentZenoraChats();
       }
       return false;
@@ -4471,7 +4520,11 @@ class ChattingController {
           uploadError: result.appError?.error ??
               'Album upload failed. Check your connection and tap to retry.',
         );
-        await _persistCurrentZenoraChats();
+        await _handleAutomaticMediaFailure(
+          chatId: normalizedChatId, localMessageId: operationLocalId,
+          attemptNumber: attemptNumber,
+          error: result.appError?.error ?? 'Album upload failed.',
+        );
         return false;
       }
 
@@ -4531,6 +4584,7 @@ class ChattingController {
         notifier.replaceMessage(chatId: normalizedChatId, message: updated);
       }
       await _persistCurrentZenoraChats();
+      await _clearAutomaticMediaRetry(normalizedChatId, operationLocalId);
       return true;
     } catch (error, stackTrace) {
       if (cancelToken.isCancelled) {
@@ -4548,6 +4602,11 @@ class ChattingController {
         );
         debugPrint('Zenora album send failed: $error');
         debugPrint(stackTrace.toString());
+        await _handleAutomaticMediaFailure(
+          chatId: normalizedChatId, localMessageId: operationLocalId,
+          attemptNumber: attemptNumber,
+          error: error is ZenoraApiException ? error.message : 'Album upload failed.',
+        );
         await _persistCurrentZenoraChats();
       }
       return false;
