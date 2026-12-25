@@ -1220,6 +1220,19 @@ jobs:
           flutter test test/features/chat/widgets/zenora_media_preview_render_test.dart
           echo "Photo, album, video and GIF preview render paths and full-media transitions verified."
 
+      - name: Analyze media metadata and bubble status parity
+        run: |
+          set -euo pipefail
+          flutter analyze --no-fatal-warnings --no-fatal-infos \
+            lib/features/chat/view/widget/message_tile_widget.dart \
+            lib/features/chat/view/widget/gif_message_widget.dart \
+            lib/features/chat/view/widget/gif_media_preview.dart \
+            lib/features/chat/view/widget/zenora_video_message_widget.dart \
+            lib/features/chat/view/widget/zenora_voice_message_widget.dart
+          flutter test test/features/chat/widgets/message_tile_widget_test.dart
+          flutter test test/features/chat/widgets/zenora_media_preview_render_test.dart
+          flutter test test/features/chat/utils/gif_content_test.dart
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
