@@ -105,6 +105,7 @@ class ChattingController {
   final Set<String> _gifSendInProgress = <String>{};
   final Set<String> _albumSendInProgress = <String>{};
   final Map<String, Timer> _mediaRetryTimers = <String, Timer>{};
+  final String _mediaRetryProcessId = const Uuid().v4();
   final Set<String> _textEditInProgress = <String>{};
   final Set<String> _groupReadStateSyncInProgress = <String>{};
   final Map<String, Future<void>> _reactionRequestQueues =
@@ -287,7 +288,14 @@ class ChattingController {
     final key = _mediaRetryStorageKey(chatId, localMessageId);
     final state = _readMediaRetryState(chatId, localMessageId);
     var attempts = int.tryParse((state['attempt_count'] ?? 0).toString()) ?? 0;
-    if (attempts >= _maxAutomaticMediaAttempts) {
+    final inProgress = state['in_progress'] == true;
+    final previousProcessId = (state['process_id'] ?? '').toString();
+    final staleInProgress = inProgress &&
+        previousProcessId.isNotEmpty &&
+        previousProcessId != _mediaRetryProcessId;
+    if (inProgress && !staleInProgress) return 0;
+
+    if (attempts >= _maxAutomaticMediaAttempts && !staleInProgress) {
       final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
       MessageModel? pending;
       if (chat != null) {
@@ -308,10 +316,15 @@ class ChattingController {
       if (stillFailed) return 0;
       attempts = 0;
     }
-    final nextAttempt = attempts + 1;
+    // A transfer interrupted by process death is resumed as the same attempt;
+    // a completed failure starts the next attempt.
+    final nextAttempt = staleInProgress ? attempts : attempts + 1;
+    if (nextAttempt <= 0) return 0;
     await box.put(key, <String, dynamic>{
       ...state,
       'attempt_count': nextAttempt,
+      'in_progress': true,
+      'process_id': _mediaRetryProcessId,
       'next_retry_at': 0,
       'last_attempt_at': DateTime.now().millisecondsSinceEpoch,
     });
@@ -322,6 +335,9 @@ class ChattingController {
     final state = _readMediaRetryState(chatId, localMessageId);
     if (state.isEmpty) return true;
     final attempts = int.tryParse((state['attempt_count'] ?? 0).toString()) ?? 0;
+    final inProgress = state['in_progress'] == true;
+    final processId = (state['process_id'] ?? '').toString();
+    if (inProgress) return processId != _mediaRetryProcessId;
     if (attempts >= _maxAutomaticMediaAttempts) return false;
     final nextRetryAt = int.tryParse((state['next_retry_at'] ?? 0).toString()) ?? 0;
     return nextRetryAt <= DateTime.now().millisecondsSinceEpoch;
@@ -334,6 +350,7 @@ class ChattingController {
     final attempts = int.tryParse((state['attempt_count'] ?? 0).toString()) ?? 0;
     final nextRetryAt = int.tryParse((state['next_retry_at'] ?? 0).toString()) ?? 0;
     return attempts >= _maxAutomaticMediaAttempts &&
+        state['in_progress'] != true &&
         nextRetryAt == 0 &&
         (state['last_error'] ?? '').toString().trim().isNotEmpty;
   }
@@ -475,6 +492,7 @@ class ChattingController {
       await Hive.box('zenora-session').put(key, <String, dynamic>{
         ...state,
         'attempt_count': canRetry ? attemptNumber : _maxAutomaticMediaAttempts,
+        'in_progress': false,
         'next_retry_at': canRetry
             ? DateTime.now().add(retryDelay).millisecondsSinceEpoch
             : 0,
