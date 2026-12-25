@@ -303,7 +303,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
           onPress: null,
           onLongPress: widget.onLongPress,
           selectionGestureManagedByParent: true,
-          enableSwipeReply: !selectionMode,
+          enableSwipeReply: widget.selectedMessageKeys.isEmpty,
           parentMessage: parentMessage,
           thread: thread,
           showExtention: widget.showExtention,
