@@ -36,6 +36,13 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
   final String? chatID;
   final Future<bool> Function(String stickerName) onSendSticker;
   final Future<bool> Function(GifItem gif) onSendGif;
+  final Future<bool> Function({
+    required String filePath,
+    required String fileName,
+    required int durationSeconds,
+    required WidgetRef ref,
+    String? caption,
+  })? onSendVideoAsGif;
   final void Function() unreferenceMessages;
   final void Function() editMessage;
   final Future<void> Function({
@@ -73,6 +80,7 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
     required this.controller,
     required this.onSendSticker,
     required this.onSendGif,
+    this.onSendVideoAsGif,
     required this.unreferenceMessages,
     required this.editMessage,
     required this.audioRecorderService,
@@ -777,6 +785,58 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
     if (selected.isEmpty) {
       showToastMessage('No supported media could be prepared');
+      return;
+    }
+
+    if (result.sendAsGif) {
+      if (selected.length != 1 || selected.single['contentType'] != 'video') {
+        showToastMessage('Send as GIF requires exactly one video.');
+        return;
+      }
+      final sourcePath = selected.single['path'] as String;
+      final sourceName = selected.single['fileName'] as String;
+      final durationSeconds =
+          selected.single['durationSeconds'] as int? ?? 0;
+      final tempDirectory = await getTemporaryDirectory();
+      final outputPath =
+          '${tempDirectory.path}/zenora_gif_${DateTime.now().microsecondsSinceEpoch}.mp4';
+      try {
+        await const MethodChannel('zenora_video/trim').invokeMethod<String>(
+          'prepareGifVideo',
+          <String, dynamic>{
+            'inputPath': sourcePath,
+            'outputPath': outputPath,
+          },
+        );
+        final output = File(outputPath);
+        if (!await output.exists() || await output.length() <= 0) {
+          throw StateError('The silent MP4 conversion produced an empty file.');
+        }
+        final baseName = sourceName.contains('.')
+            ? sourceName.substring(0, sourceName.lastIndexOf('.'))
+            : sourceName;
+        final sent = await widget.onSendVideoAsGif?.call(
+          filePath: outputPath,
+          fileName: '${baseName.isEmpty ? 'animation' : baseName}.mp4',
+          durationSeconds: durationSeconds,
+          ref: ref,
+          caption: result.caption,
+        );
+        if (sent != true) {
+          showToastMessage('Failed to send GIF');
+          return;
+        }
+        mediaFiles.add(outputPath);
+        if (mounted) setState(() {});
+      } catch (error) {
+        debugPrint('Gallery video-to-GIF conversion failed: $error');
+        showToastMessage('Could not prepare this video as a GIF.');
+      } finally {
+        final output = File(outputPath);
+        if (await output.exists()) {
+          try { await output.delete(); } catch (_) {}
+        }
+      }
       return;
     }
 
