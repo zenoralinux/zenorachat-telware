@@ -186,41 +186,34 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview> {
 
     if (widget.animated) {
       final controller = _controller;
-      if (!_ready || controller == null || !controller.value.isInitialized) {
-        return _skeleton();
-      }
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          _skeleton(),
-          AnimatedOpacity(
-            opacity: 1,
-            duration: const Duration(milliseconds: 180),
-            child: _buildVideo(controller),
-          ),
-        ],
+      final ready = _ready &&
+          controller != null &&
+          controller.value.isInitialized;
+      return AnimatedSwitcher(
+        duration: const Duration(milliseconds: 180),
+        child: SizedBox.expand(
+          key: ValueKey<String>(ready ? 'sticker-video' : 'sticker-skeleton'),
+          child: ready ? _buildVideo(controller) : _skeleton(),
+        ),
       );
     }
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        _skeleton(),
-        Image.network(
-          widget.url,
-          fit: widget.fit,
-          gaplessPlayback: true,
-          filterQuality: FilterQuality.medium,
-          frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-            return AnimatedOpacity(
-              opacity: wasSynchronouslyLoaded || frame != null ? 1 : 0,
-              duration: const Duration(milliseconds: 180),
-              child: child,
-            );
-          },
-          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-        ),
-      ],
+    return Image.network(
+      widget.url,
+      fit: widget.fit,
+      gaplessPlayback: true,
+      filterQuality: FilterQuality.medium,
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        final ready = wasSynchronouslyLoaded || frame != null;
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          child: SizedBox.expand(
+            key: ValueKey<String>(ready ? 'sticker-image' : 'sticker-skeleton'),
+            child: ready ? child : _skeleton(),
+          ),
+        );
+      },
+      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
     );
   }
 }

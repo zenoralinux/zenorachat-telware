@@ -168,30 +168,27 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
     return SizedBox(
       width: 200,
       height: 200,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          StickerShapeSkeleton(previewUrl: widget.previewUrl),
-          Image.file(
-            File(path),
-            fit: BoxFit.contain,
-            gaplessPlayback: true,
-            filterQuality: FilterQuality.medium,
-            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-              return AnimatedOpacity(
-                opacity: wasSynchronouslyLoaded || frame != null ? 1 : 0,
-                duration: const Duration(milliseconds: 180),
-                child: child,
-              );
-            },
-            errorBuilder: (context, error, stackTrace) {
-              debugPrint('Sticker image decode failed: $error');
-              return const Center(
-                child: Icon(Icons.broken_image_outlined),
-              );
-            },
-          ),
-        ],
+      child: Image.file(
+        File(path),
+        fit: BoxFit.contain,
+        gaplessPlayback: true,
+        filterQuality: FilterQuality.medium,
+        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+          final ready = wasSynchronouslyLoaded || frame != null;
+          return AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            child: SizedBox.expand(
+              key: ValueKey<String>(ready ? 'local-sticker' : 'sticker-skeleton'),
+              child: ready
+                  ? child
+                  : StickerShapeSkeleton(previewUrl: widget.previewUrl),
+            ),
+          );
+        },
+        errorBuilder: (context, error, stackTrace) {
+          debugPrint('Sticker image decode failed: $error');
+          return const Center(child: Icon(Icons.broken_image_outlined));
+        },
       ),
     );
   }
