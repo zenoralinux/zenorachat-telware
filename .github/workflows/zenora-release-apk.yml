@@ -1,4 +1,5 @@
 name: Build and publish Zenora chat Android APK
+# Media metadata and Telegram-style in-bubble message status parity.
 
 on:
   push:
