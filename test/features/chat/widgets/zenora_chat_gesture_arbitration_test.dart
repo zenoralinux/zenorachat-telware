@@ -84,10 +84,10 @@ void main() {
       );
       addTearDown(router.dispose);
 
-      await tester.dragFrom(
+      await tester.timedDragFrom(
         const Offset(180, 400),
         const Offset(-110, 0),
-        duration: const Duration(milliseconds: 260),
+        const Duration(milliseconds: 260),
       );
       await tester.pumpAndSettle();
 
@@ -106,10 +106,10 @@ void main() {
       );
       addTearDown(router.dispose);
 
-      await tester.dragFrom(
+      await tester.timedDragFrom(
         const Offset(180, 400),
         const Offset(280, 0),
-        duration: const Duration(milliseconds: 260),
+        const Duration(milliseconds: 260),
       );
       await tester.pumpAndSettle();
 
@@ -129,10 +129,10 @@ void main() {
       );
       addTearDown(router.dispose);
 
-      await tester.dragFrom(
+      await tester.timedDragFrom(
         const Offset(220, 400),
         const Offset(110, 0),
-        duration: const Duration(milliseconds: 260),
+        const Duration(milliseconds: 260),
       );
       await tester.pumpAndSettle();
 
@@ -152,10 +152,10 @@ void main() {
       );
       addTearDown(router.dispose);
 
-      await tester.dragFrom(
+      await tester.timedDragFrom(
         const Offset(220, 400),
         const Offset(-280, 0),
-        duration: const Duration(milliseconds: 260),
+        const Duration(milliseconds: 260),
       );
       await tester.pumpAndSettle();
 
@@ -191,10 +191,10 @@ void main() {
       );
       addTearDown(router.dispose);
 
-      await tester.dragFrom(
+      await tester.timedDragFrom(
         const Offset(180, 450),
         const Offset(0, -300),
-        duration: const Duration(milliseconds: 300),
+        const Duration(milliseconds: 300),
       );
       await tester.pumpAndSettle();
 
