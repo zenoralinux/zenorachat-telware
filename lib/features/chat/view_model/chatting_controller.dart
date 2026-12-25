@@ -338,6 +338,16 @@ class ChattingController {
         (state['last_error'] ?? '').toString().trim().isNotEmpty;
   }
 
+  Future<void> discardPendingMediaMessage({
+    required String chatId,
+    required String localMessageId,
+  }) async {
+    _ref.read(chatsViewModelProvider.notifier)
+        .removeLocalMessage(chatId, localMessageId);
+    await _clearAutomaticMediaRetry(chatId, localMessageId);
+    await _persistCurrentZenoraChats();
+  }
+
   Future<void> _clearAutomaticMediaRetry(String chatId, String localMessageId) async {
     final key = '$chatId:$localMessageId';
     _mediaRetryTimers.remove(key)?.cancel();
