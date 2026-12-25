@@ -517,13 +517,12 @@ class ZenoraApiClient {
     String? fileName,
   }) async {
     final uri = Uri.tryParse(url);
-    final apiOrigin = Uri.parse(apiBaseUrl).origin;
-    final webOrigin = Uri.parse(webBaseUrl).origin;
+    final apiUri = Uri.parse(apiBaseUrl);
     if (uri == null ||
         !uri.hasScheme ||
-        uri.origin != apiOrigin ||
-        uri.origin != webOrigin ||
-        uri.path != Uri.parse(apiBaseUrl).resolve('media_download.php').path) {
+        (uri.scheme != 'https' && uri.scheme != 'http') ||
+        uri.origin != apiUri.origin ||
+        !uri.path.endsWith('/media_download.php')) {
       return null;
     }
     final path = await _protectedMediaCachePath(
