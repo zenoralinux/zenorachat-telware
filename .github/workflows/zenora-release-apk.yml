@@ -1259,6 +1259,7 @@ jobs:
         run: |
           flutter test test/features/chat/utils/zenora_media_preview_cache_test.dart
           flutter test test/features/chat/widgets/zenora_swipe_to_reply_test.dart
+          flutter test test/features/chat/widgets/zenora_chat_gesture_arbitration_test.dart
 
       - name: Build release APK
         id: apk
