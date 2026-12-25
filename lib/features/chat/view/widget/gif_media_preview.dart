@@ -203,6 +203,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       _downloadedPath = null;
       _downloadFuture = null;
       unawaited(_disposeController());
+      unawaited(_restoreCachedMedia());
       _scheduleVisibilityCheck();
     }
   }
