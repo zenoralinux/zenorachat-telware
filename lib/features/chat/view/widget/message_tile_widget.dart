@@ -417,8 +417,11 @@ class MessageTileWidget extends ConsumerWidget {
               title: const Text('Delete'),
               onTap: () {
                 Navigator.of(sheetContext).pop();
-                ref.read(chatsViewModelProvider.notifier)
-                    .removeLocalMessage(chatId, messageModel.localId);
+                unawaited(ref.read(chattingControllerProvider)
+                    .discardPendingMediaMessage(
+                      chatId: chatId,
+                      localMessageId: messageModel.localId,
+                    ));
               },
             ),
           ],
