@@ -695,7 +695,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                   child: Text(
-                    '${_isVideo ? 'VIDEO' : 'GIF'}  ·  ${_formatFileSize(widget.sizeBytes)}',
+                    'GIF  ·  ${_formatFileSize(widget.sizeBytes)}',
                     style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600),
                   ),
                 ),
