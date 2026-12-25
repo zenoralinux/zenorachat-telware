@@ -18,6 +18,7 @@ on:
       - feat/zenora-telegram-bubble-groups-gradient-20261225
       - feat/zenora-telegram-media-action-controls-20261225
       - fix/zenora-telegram-media-metadata-bubble-parity-20261225
+      - fix/zenora-viewer-fit-blur-gradient-videonote-20261225
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
@@ -1228,9 +1229,12 @@ jobs:
             lib/features/chat/view/widget/gif_message_widget.dart \
             lib/features/chat/view/widget/gif_media_preview.dart \
             lib/features/chat/view/widget/zenora_video_message_widget.dart \
-            lib/features/chat/view/widget/zenora_voice_message_widget.dart
+            lib/features/chat/view/widget/zenora_voice_message_widget.dart \\
+            lib/features/chat/view/widget/zenora_media_viewer.dart \\
+            lib/features/chat/view/widget/video_note_player_widget.dart
           flutter test test/features/chat/widgets/message_tile_widget_test.dart
           flutter test test/features/chat/widgets/zenora_media_preview_render_test.dart
+          flutter test test/features/chat/widgets/video_note_player_widget_test.dart
           flutter test test/features/chat/utils/gif_content_test.dart
 
       - name: Build release APK
@@ -1395,6 +1399,11 @@ jobs:
           - Media-only photo, video, GIF, album and sticker bubbles overlay timestamp, pin and outgoing read state on the media; captions or reactions retain the existing footer.
           - Voice messages place timestamp, pin and outgoing read state beside the duration; media contents are clipped to the bubble radius.
           - Media Viewer photo downloads can be cancelled from the center control; chat and viewer keep separate ring rotation and transition timings.
+          - Media Viewer now reuses the same photo and motion preview blur policies as chat bubbles, while downloaded full media remains sharp.
+          - Media Viewer constrains photos and video playback to the actual viewer viewport before zooming, keeping the complete image visible on first open.
+          - Video Note download state is based on a verified local file; downloaded paused notes no longer show a misleading download icon.
+          - Video-backed GIF previews always display the GIF label, and regular video size badges are positioned at the top-left.
+          - Outgoing message bubbles use the requested violet-to-blue gradient: #7C3AED, #4F46E5 and #2563EB.
           - Voice waveform seeking and Video Note playback progress remain separate from transfer progress.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
