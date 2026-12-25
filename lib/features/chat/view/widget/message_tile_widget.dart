@@ -660,6 +660,25 @@ class MessageTileWidget extends ConsumerWidget {
             messageModel.messageContentType == MessageContentType.video ||
             messageModel.messageContentType == MessageContentType.GIF;
 
+    final bool isVisualMediaMessage =
+        messageModel.messageContentType == MessageContentType.image ||
+        messageModel.messageContentType == MessageContentType.video ||
+        messageModel.messageContentType == MessageContentType.GIF ||
+        messageModel.messageContentType == MessageContentType.sticker;
+    final bool isVoiceMessage =
+        messageModel.messageContentType == MessageContentType.audio &&
+        messageModel.content is AudioContent &&
+        (messageModel.content as AudioContent).isMusic != true;
+    final String mediaCaption = messageModel.content is ImageContent
+        ? ((messageModel.content as ImageContent).caption ?? '')
+        : messageModel.content is VideoContent
+            ? ((messageModel.content as VideoContent).caption ?? '')
+            : '';
+    final bool showMediaStatusOverlay = !isForwarded &&
+        (isVisualMediaMessage || isVoiceMessage) &&
+        mediaCaption.trim().isEmpty &&
+        messageModel.reactions.isEmpty;
+
     final bubbleGroupPosition = noBackGround
         ? ZenoraMessageGroupPosition.single
         : groupPosition;
@@ -1134,14 +1153,67 @@ class MessageTileWidget extends ConsumerWidget {
                       parentMessage: parentMessage,
                       replyPreview: messageModel.replyPreview,
                     ),
-                  _createMessageTile(
-                    context,
-                    messageModel.messageContentType,
-                    keyValue,
-                    ref,
-                    messageModel.isAppropriate
-                        ? text
-                        : 'This message has inappropriate content.',
+                  Builder(
+                    builder: (mediaContext) {
+                      final media = _createMessageTile(
+                        mediaContext,
+                        messageModel.messageContentType,
+                        keyValue,
+                        ref,
+                        messageModel.isAppropriate
+                            ? text
+                            : 'This message has inappropriate content.',
+                      );
+                      if (!isVisualMediaMessage) return media;
+                      return ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Stack(
+                          children: [
+                            media,
+                            if (showMediaStatusOverlay)
+                              PositionedDirectional(
+                                end: 6,
+                                bottom: 6,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withOpacity(.48),
+                                    borderRadius: BorderRadius.circular(7),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (isPinned) ...[
+                                          Transform.rotate(
+                                            angle: 45 * (3.141592653589793 / 180),
+                                            child: const Icon(Icons.push_pin_rounded, size: 11, color: Colors.white),
+                                          ),
+                                          const SizedBox(width: 3),
+                                        ],
+                                        Text(
+                                          formatTimestamp(messageModel.timestamp),
+                                          style: const TextStyle(color: Colors.white, fontSize: 10),
+                                        ),
+                                        if (isSentByMe) ...[
+                                          const SizedBox(width: 4),
+                                          Icon(
+                                            messageState,
+                                            size: 12,
+                                            color: messageModel.hasReadReceipt
+                                                ? const Color(0xFF4DA3FF)
+                                                : Colors.white,
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                   if (isTextMessage && !isForwarded)
                     Align(
@@ -1229,7 +1301,7 @@ class MessageTileWidget extends ConsumerWidget {
                       alignment: AlignmentDirectional.centerEnd,
                       child: nonForwardedMetadata,
                     )
-                  else
+                  else if (!showMediaStatusOverlay)
                     nonForwardedMetadata,
                   if (showChannelComments)
                     Align(
@@ -1455,6 +1527,12 @@ class MessageTileWidget extends ConsumerWidget {
         return ZenoraVoiceMessageWidget(
           roomId: chatId,
           messageId: voiceMessageId,
+          messageTimestamp: formatTimestamp(messageModel.timestamp),
+          isPinned: messageModel.isPinned,
+          isSentByMe: isSentByMe,
+          messageState: messageState,
+          hasReadReceipt: messageModel.hasReadReceipt,
+          showMessageStatus: showMediaStatusOverlay && isVoiceMessage,
           duration: audioContent is AudioContent ? audioContent.duration : null,
           filePath: audioContent?.toJson()["filePath"],
           fileName: audioContent?.toJson()["fileName"],
