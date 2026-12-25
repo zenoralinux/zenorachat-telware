@@ -185,7 +185,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
     return ListView.builder(
       reverse: true,
       controller: widget.scrollController,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       // A focused pin jump asks ChatScreen to reveal a row inside an around_id
       // page. Temporarily building that bounded page keeps the existing
       // GlobalKey/Scrollable.ensureVisible path working with lazy rendering.
@@ -200,7 +200,12 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
         }
         final index = contentLength - 1 - builderIndex;
         final item = widget.chatContent[index];
-        if (item is DateLabelWidget || item is InkWell) return item;
+        if (item is DateLabelWidget || item is InkWell) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: item,
+          );
+        }
         if (item is! MessageModel) return const SizedBox.shrink();
 
         final parentId = item.parentMessage;
@@ -389,9 +394,11 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                         ? const Color(0x1F3390EC)
                         : Colors.transparent,
                   ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
                       if (selectionMode)
                         Padding(
                           padding: const EdgeInsetsDirectional.only(end: 8),
@@ -450,7 +457,8 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                           ),
                         ),
                       ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               )
