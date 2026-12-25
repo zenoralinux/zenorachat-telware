@@ -1377,6 +1377,9 @@ jobs:
           - Chat bubbles use Telegram-style single/first/middle/last grouping, shared sender headers and one avatar at the end of incoming groups.
           - Outgoing message gradients are sampled in the shared chat viewport coordinate space, so colors remain continuous as bubbles scroll; media bubbles keep their own no-tail contour.
           - Telegram-style Canvas controls unify download, cancel, retry and play/pause for photo, album, video, GIF, voice, music, document, video-note and viewer media.
+          - GIF messages show their stored media type and file size before download without an extra metadata request.
+          - Media-only photo, video, GIF, album and sticker bubbles overlay timestamp, pin and outgoing read state on the media; captions or reactions retain the existing footer.
+          - Voice messages place timestamp, pin and outgoing read state beside the duration; media contents are clipped to the bubble radius.
           - Media Viewer photo downloads can be cancelled from the center control; chat and viewer keep separate ring rotation and transition timings.
           - Voice waveform seeking and Video Note playback progress remain separate from transfer progress.
           - Artifact: Android arm64-v8a APK.
