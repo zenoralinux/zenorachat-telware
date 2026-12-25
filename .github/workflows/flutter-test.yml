@@ -10,6 +10,7 @@ on:
       - feat/zenora-telegram-attachment-gallery-stage1-20261220
       - fix/zenora-voice-video-shared-recording-composer-20261220
       - main
+      - feat/zenora-viewer-cache-send-gif-20261225
       - feat/zenora-in-chat-search-api-integration-20261223
       - feat/zenora-client-media-derivatives-phase2-20261224
       - fix/zenora-media-preview-200px-chatlist-30-20261224
@@ -219,6 +220,11 @@ jobs:
           lib/features/chat/models/zenora_reaction_policy_refresh.dart
           lib/features/chat/view/widget/message_tile_widget.dart
           lib/features/chat/view/widget/gif_media_preview.dart
+          lib/features/chat/view/widget/zenora_media_viewer.dart
+          lib/features/user/view/widget/zenora_profile_photo_viewer.dart
+          lib/features/chat/view/widget/video_note_player_widget.dart
+          lib/features/chat/view/widget/attachment_gallery_sheet.dart
+          lib/features/chat/view/widget/bottom_input_bar_widget.dart
           lib/features/chat/view/widget/gif_message_widget.dart
           lib/features/chat/view/widget/emoji_picker_widget.dart
           test/features/chat/utils/gif_content_test.dart
