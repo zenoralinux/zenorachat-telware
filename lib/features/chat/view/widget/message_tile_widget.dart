@@ -1613,6 +1613,7 @@ class MessageTileWidget extends ConsumerWidget {
             downloadUrl: gifContent.downloadUrl,
             thumbnailUrl: gifContent.thumbnailUrl,
             uploadId: gifContent.uploadId ?? 0,
+            sizeBytes: gifContent.sizeBytes ?? 0,
             gifWidth: gifContent.gifWidth ?? 0,
             gifHeight: gifContent.gifHeight ?? 0,
             autoDownload: messageModel.id == null,
