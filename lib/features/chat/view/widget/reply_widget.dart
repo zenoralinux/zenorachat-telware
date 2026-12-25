@@ -163,7 +163,7 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
-                            color: headerAccent,
+                            color: isReplyOrEdit ? headerAccent : Palette.primary,
                           ),
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
