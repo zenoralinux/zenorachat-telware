@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -348,14 +349,42 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
   void initState() {
     super.initState();
     _localPath = (widget.item['filePath'] ?? widget.item['file_path'] ?? '').toString();
-    if (_localPath!.isEmpty || !File(_localPath!).existsSync()) _localPath = null;
+    if (_localPath!.isEmpty || !File(_localPath!).existsSync()) {
+      _localPath = null;
+      unawaited(_restoreCachedMedia());
+    }
+  }
+
+  Future<void> _restoreCachedMedia() async {
+    if (_uploadId <= 0 || _downloadUrl.isEmpty) return;
+    try {
+      final path = await ZenoraApiClient.instance.cachedProtectedMediaPath(
+        url: _downloadUrl,
+        cacheKey: _cacheKey,
+        fileName: _fileName,
+      );
+      if (!mounted || path == null) return;
+      setState(() => _localPath = path);
+      widget.onDownloaded(_uploadId, path);
+    } catch (error) {
+      debugPrint('Zenora photo cache restore failed: $error');
+    }
   }
 
   @override
   void didUpdateWidget(covariant _ZenoraPhotoTile oldWidget) {
     super.didUpdateWidget(oldWidget);
     final path = (widget.item['filePath'] ?? widget.item['file_path'] ?? '').toString();
-    if (path.isNotEmpty && File(path).existsSync()) _localPath = path;
+    if (path.isNotEmpty && File(path).existsSync()) {
+      _localPath = path;
+    } else if (oldWidget.messageKey != widget.messageKey ||
+        oldWidget.item['uploadId'] != widget.item['uploadId'] ||
+        oldWidget.item['upload_id'] != widget.item['upload_id'] ||
+        oldWidget.item['downloadUrl'] != widget.item['downloadUrl'] ||
+        oldWidget.item['download_url'] != widget.item['download_url']) {
+      _localPath = null;
+      unawaited(_restoreCachedMedia());
+    }
   }
 
   @override
