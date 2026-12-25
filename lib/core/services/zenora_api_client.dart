@@ -1934,6 +1934,7 @@ class ZenoraApiClient {
       cancelToken: cancelToken,
       onProgress: onUploadProgress,
       mediaKind: 'gif',
+      originalFileName: fileName,
       derivatives: derivatives,
     );
     try {
@@ -1970,6 +1971,7 @@ class ZenoraApiClient {
   Future<Map<String, dynamic>> sendVideoAsGifMessage({
     required int roomId,
     required String filePath,
+    String? fileName,
     String caption = '',
     int replyToId = 0,
     CancelToken? cancelToken,
