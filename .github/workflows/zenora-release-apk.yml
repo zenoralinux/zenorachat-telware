@@ -25,6 +25,7 @@ on:
       - fix/zenora-back-gesture-media-anchor-gradient-20261225
       - fix/zenora-chat-scroll-back-skeleton-greeting-sticker-20261225
       - fix/zenora-chat-back-reply-gesture-arbitration-20261225
+      - feat/zenora-reply-accent-sticker-outline-skeleton-20261225
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
@@ -1260,6 +1261,8 @@ jobs:
           flutter test test/features/chat/utils/zenora_media_preview_cache_test.dart
           flutter test test/features/chat/widgets/zenora_swipe_to_reply_test.dart
           flutter test test/features/chat/widgets/zenora_chat_gesture_arbitration_test.dart
+          flutter test test/features/chat/utils/zenora_reply_header_style_test.dart
+          flutter test test/features/chat/utils/sticker_models_test.dart
 
       - name: Build release APK
         id: apk

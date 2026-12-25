@@ -5,6 +5,7 @@ import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import '../../../../core/models/message_model.dart';
 import '../../../../core/models/user_model.dart';
 import '../../../../core/theme/palette.dart';
+import '../../utils/zenora_reply_header_style.dart';
 import '../../enum/message_enums.dart';
 import '../../view_model/chats_view_model.dart';
 
@@ -74,13 +75,18 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
         ? message.searchSenderDisplayName?.trim()
         : null;
 
+    final headerBackground = isReplyOrEdit
+        ? zenoraReplyHeaderBackgroundColor(widget.accentColor, surfaceColor: Palette.trinary)
+        : Palette.trinary;
+    final headerForeground = isReplyOrEdit ? widget.accentColor : Palette.primary;
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: isReplyOrEdit ? widget.onTap : null,
       child: Padding(
       padding: const EdgeInsets.only(bottom: 1),
       child: Container(
-        color: Palette.trinary,
+        color: headerBackground,
         padding: const EdgeInsets.all(10),
         child: Row(
           children: [
@@ -116,7 +122,7 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
-                            color: widget.accentColor,
+                            color: headerForeground,
                           ),
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
@@ -149,7 +155,7 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: widget.accentColor,
+                          color: headerForeground,
                         ),
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,

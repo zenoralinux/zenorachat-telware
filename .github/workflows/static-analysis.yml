@@ -9,6 +9,7 @@ on:
       - fix/zenora-back-gesture-media-anchor-gradient-20261225
       - fix/zenora-chat-scroll-back-skeleton-greeting-sticker-20261225
       - fix/zenora-chat-back-reply-gesture-arbitration-20261225
+      - feat/zenora-reply-accent-sticker-outline-skeleton-20261225
   pull_request:
     types: [opened, synchronize, reopened]
 jobs:
