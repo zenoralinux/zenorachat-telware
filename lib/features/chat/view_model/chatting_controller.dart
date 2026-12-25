@@ -326,6 +326,17 @@ class ChattingController {
     return nextRetryAt <= DateTime.now().millisecondsSinceEpoch;
   }
 
+  /// Durable final failure check used by the outgoing message metadata UI.
+  /// Transfer flags on media content are intentionally transient in Hive.
+  bool hasFinalMediaSendFailure(String chatId, String localMessageId) {
+    final state = _readMediaRetryState(chatId, localMessageId);
+    final attempts = int.tryParse((state['attempt_count'] ?? 0).toString()) ?? 0;
+    final nextRetryAt = int.tryParse((state['next_retry_at'] ?? 0).toString()) ?? 0;
+    return attempts >= _maxAutomaticMediaAttempts &&
+        nextRetryAt == 0 &&
+        (state['last_error'] ?? '').toString().trim().isNotEmpty;
+  }
+
   Future<void> _clearAutomaticMediaRetry(String chatId, String localMessageId) async {
     if (!Hive.isBoxOpen('zenora-session')) return;
     await Hive.box('zenora-session')
@@ -337,6 +348,7 @@ class ChattingController {
     required String localMessageId,
     required int attemptNumber,
     required String error,
+    int? statusCode,
   }) async {
     final upper = error.toUpperCase();
     const permanentMarkers = <String>[
@@ -347,7 +359,9 @@ class ChattingController {
       'FILE_NOT_FOUND', 'UNAUTHORIZED', 'HTTP 401', 'HTTP 403', 'HTTP 413',
       'HTTP 415', 'HTTP 422',
     ];
-    final permanent = permanentMarkers.any(upper.contains);
+    final permanentStatus = statusCode != null &&
+        <int>{400, 401, 403, 404, 413, 415, 422}.contains(statusCode);
+    final permanent = permanentStatus || permanentMarkers.any(upper.contains);
     final canRetry = !permanent && attemptNumber < _maxAutomaticMediaAttempts;
     final retryDelay = canRetry
         ? _automaticMediaRetryDelays[(attemptNumber - 1)
