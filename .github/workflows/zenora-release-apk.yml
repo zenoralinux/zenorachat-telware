@@ -642,12 +642,21 @@ jobs:
             lib/features/chat/view/widget/gif_media_preview.dart \
             lib/features/chat/repository/chat_remote_repository.dart \
             lib/features/chat/view_model/chatting_controller.dart \
+             lib/features/chat/view/widget/zenora_voice_message_widget.dart \
+             lib/features/chat/view/widget/zenora_music_message_widget.dart \
+             lib/features/chat/view/widget/video_note_player_widget.dart \
+             lib/features/chat/view/widget/document_message_widget.dart \
+             lib/features/chat/view/widget/zenora_telegram_media_action.dart \
+             lib/features/chat/view/widget/reply_widget.dart \
+             lib/core/services/zenora_outbox_retry_policy.dart \
+             test/features/chat/zenora_outbox_retry_policy_test.dart \
             test/core/services/media/zenora_media_processor_test.dart \
             test/features/chat/utils/zenora_media_bubble_layout_test.dart \
             test/features/chat/utils/zenora_media_aspect_ratio_test.dart \
             test/features/chat/utils/zenora_media_preview_policy_test.dart \
             lib/features/chat/utils/zenora_media_thumbnail_url.dart \
             test/features/chat/utils/zenora_media_thumbnail_url_test.dart
+           flutter test test/features/chat/zenora_outbox_retry_policy_test.dart
           flutter test test/core/services/media/zenora_media_processor_test.dart
           flutter test test/features/chat/utils/zenora_media_bubble_layout_test.dart
           flutter test test/features/chat/utils/zenora_media_aspect_ratio_test.dart
