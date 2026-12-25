@@ -174,7 +174,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
     if (_hasLocalFile(item)) return;
     final url = _downloadUrl(item);
     final uploadId = _uploadId(item);
-    if (url.isEmpty || uploadId <= 0) return;
+    if (url.isEmpty || (uploadId <= 0 && widget.messageKey.trim().isEmpty)) return;
 
     final kind = _isGif(item) ? 'gif' : (_isVideo(item) ? 'video' : 'photo');
     final keys = <String>[
@@ -197,7 +197,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
         setState(() => _items[_index] = restored);
         final id = _messageId(restored);
         if (id <= 0 || widget.messageId <= 0 || id == widget.messageId) {
-          widget.onDownloaded?.call(uploadId, path);
+          if (uploadId > 0) widget.onDownloaded?.call(uploadId, path);
         }
         if (_isVideo(restored)) await _prepareCurrentVideo();
         return;
@@ -426,6 +426,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
       _downloadProgress = null;
       _dragOffset = 0;
       _draggingToClose = false;
+      _photoZoomed = false;
     });
     _prepareCurrentVideo();
     unawaited(_restoreCachedMediaForCurrent());
