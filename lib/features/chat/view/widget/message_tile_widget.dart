@@ -351,13 +351,20 @@ class MessageTileWidget extends ConsumerWidget {
     return () => callback(targetId, accent);
   }
 
-  bool get _hasFinalUploadError {
-    if (messageModel.id != null) return false;
+  bool _hasFinalUploadError(WidgetRef ref) {
+    if (messageModel.id != null || messageModel.localId.isEmpty || chatId.isEmpty) {
+      return false;
+    }
     final content = messageModel.content;
-    return content is ImageContent && content.uploadFailed ||
+    final contentFailure = content is ImageContent && content.uploadFailed ||
         content is VideoContent && content.uploadFailed ||
         content is AudioContent && content.uploadFailed ||
         content is DocumentContent && content.uploadFailed;
+    return contentFailure ||
+        ref.read(chattingControllerProvider).hasFinalMediaSendFailure(
+          chatId,
+          messageModel.localId,
+        );
   }
 
   void _retryFailedMessage(WidgetRef ref) {
@@ -389,7 +396,7 @@ class MessageTileWidget extends ConsumerWidget {
   }
 
   void _showFailedMessageActions(BuildContext context, WidgetRef ref) {
-    if (!_hasFinalUploadError) return;
+    if (!_hasFinalUploadError(ref)) return;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Palette.secondary,
@@ -426,7 +433,7 @@ class MessageTileWidget extends ConsumerWidget {
     required Color color,
     required bool keyStatus,
   }) {
-    if (_hasFinalUploadError) {
+    if (_hasFinalUploadError(ref)) {
       return GestureDetector(
         onTap: () => _showFailedMessageActions(context, ref),
         child: Semantics(
