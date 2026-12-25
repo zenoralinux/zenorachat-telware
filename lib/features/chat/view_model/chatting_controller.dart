@@ -4539,6 +4539,7 @@ class ChattingController {
       final result = await _remoteRepository.sendPhotoAlbum(
         chatId: normalizedChatId,
         filePaths: filePaths,
+        clientMessageId: operationLocalId,
         caption: caption,
         replyToMessageId: replyToMessageId,
         durationsSeconds: durationsSeconds,
