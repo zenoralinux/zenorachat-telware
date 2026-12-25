@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:visibility_detector/visibility_detector.dart';
@@ -114,6 +116,54 @@ void main() {
     await tester.pump();
     expect(retried, isTrue);
     expect(find.text('NETWORK_TIMEOUT'), findsOneWidget);
+  });
+
+
+  testWidgets('a downloaded paused Video Note does not show a download icon',
+      (WidgetTester tester) async {
+    late Directory directory;
+    late File file;
+    await tester.runAsync(() async {
+      directory = await Directory.systemTemp.createTemp('zenora-video-note-local-');
+      file = File('${directory.path}/downloaded-note.mp4');
+      await file.writeAsBytes(<int>[0, 1, 2, 3, 4]);
+    });
+
+    addTearDown(() async {
+      await tester.runAsync(() async {
+        if (await directory.exists()) {
+          await directory.delete(recursive: true);
+        }
+      });
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: VideoNotePlayerWidget(
+              filePath: file.path,
+              fileName: 'downloaded-note.mp4',
+              downloadUrl: 'https://example.test/downloaded-note.mp4',
+              thumbnailUrl: null,
+              duration: 12,
+              onDownloadTap: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is ZenoraTelegramMediaActionIcon &&
+            widget.icon == ZenoraTelegramMediaActionType.download &&
+            !widget.showProgress,
+      ),
+      findsNothing,
+    );
   });
 
 }
