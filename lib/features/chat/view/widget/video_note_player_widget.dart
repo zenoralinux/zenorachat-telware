@@ -578,7 +578,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
           behavior: HitTestBehavior.opaque,
           // Upload and failed states are controlled exclusively by the centre
           // action. Disable parent playback/seek recognizers so they cannot
-          // compete with the cancel/retry button in the gesture arena.
+          // compete with the cancel/error control in the gesture arena.
           onTap: widget.isUploading || widget.uploadFailed ? null : _handleSurfaceTap,
           onPanUpdate: widget.isUploading || widget.uploadFailed ? null : _handleScrubUpdate,
           onDoubleTapDown: widget.isUploading || widget.uploadFailed ? null : _handleDoubleTapDown,

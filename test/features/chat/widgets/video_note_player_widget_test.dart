@@ -91,7 +91,7 @@ void main() {
     expect(cancelled, isTrue);
   });
 
-  testWidgets('failed video-note upload can be retried from its bubble',
+  testWidgets('failed video-note upload shows a non-interactive error state',
       (WidgetTester tester) async {
     var retried = false;
     await tester.pumpWidget(
@@ -112,9 +112,27 @@ void main() {
         ),
       ),
     );
-    await tester.tapAt(tester.getCenter(find.byKey(const ValueKey<String>('video-note-center-action'))));
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is ZenoraTelegramMediaActionIcon &&
+            widget.icon == ZenoraTelegramMediaActionType.error,
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<IconButton>(
+        find.byKey(const ValueKey<String>('video-note-center-action')),
+      ).onPressed,
+      isNull,
+    );
+    await tester.tapAt(
+      tester.getCenter(
+        find.byKey(const ValueKey<String>('video-note-center-action')),
+      ),
+    );
     await tester.pump();
-    expect(retried, isTrue);
+    expect(retried, isFalse);
     expect(find.text('NETWORK_TIMEOUT'), findsOneWidget);
   });
 
