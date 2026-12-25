@@ -3092,6 +3092,21 @@ class ChattingController {
       );
       await _clearAutomaticMediaRetry(normalizedChatId, operationLocalId);
       return true;
+    } catch (error, stackTrace) {
+      if (!cancelToken.isCancelled) {
+        debugPrint('Zenora video note send failed: $error');
+        debugPrint(stackTrace.toString());
+        await _handleAutomaticMediaFailure(
+          chatId: normalizedChatId,
+          localMessageId: operationLocalId,
+          attemptNumber: attemptNumber,
+          error: error is ZenoraApiException ? error.message : 'Video Note upload failed.',
+          statusCode: error is ZenoraApiException ? error.statusCode : null,
+        );
+      } else {
+        await _persistCurrentZenoraChats();
+      }
+      return false;
     } finally {
       _videoNoteSendInProgress.remove(operationKey);
       _videoNoteUploadCancelTokens.remove(operationKey);
