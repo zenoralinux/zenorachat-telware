@@ -1508,6 +1508,99 @@ class ChattingController {
     }
   }
 
+  /// Sends a gallery video converted to silent MP4 using the GIF message type.
+  /// The local pending bubble is reconciled against the canonical server message.
+  Future<bool> sendVideoAsGifMessage({
+    required String chatId,
+    required String filePath,
+    required String fileName,
+    required int durationSeconds,
+    String caption = '',
+    String? replyToMessageId,
+  }) async {
+    final normalizedChatId = chatId.trim();
+    final roomId = int.tryParse(normalizedChatId) ?? 0;
+    if (roomId <= 0 || filePath.trim().isEmpty || USE_MOCK_DATA) return false;
+
+    final notifier = _ref.read(chatsViewModelProvider.notifier);
+    final chat = notifier.getChatById(normalizedChatId);
+    if (chat == null || !chat.canSendMessages) return false;
+
+    final operationKey = '$normalizedChatId:${filePath.hashCode}';
+    if (!_gifSendInProgress.add(operationKey)) return false;
+
+    final pending = notifier.addSentMessage(
+      content: GIFContent(
+        filePath: filePath,
+        fileName: fileName,
+        uploadId: 0,
+        mime: 'video/mp4',
+        duration: durationSeconds,
+      ),
+      chatId: normalizedChatId,
+      msgType: MessageType.normal,
+      msgContentType: MessageContentType.GIF,
+      parentMessageId: replyToMessageId,
+      isForward: false,
+    );
+    try {
+      await _localRepository.setChats(
+        _ref.read(chatsViewModelProvider),
+        _ref.read(userProvider)!.id!,
+      );
+      final replyToId = int.tryParse(replyToMessageId ?? '') ?? 0;
+      final payload = await ZenoraApiClient.instance.sendVideoAsGifMessage(
+        roomId: roomId,
+        filePath: filePath,
+        caption: caption,
+        replyToId: replyToId,
+      );
+      final rawMessage = payload['message'];
+      if (rawMessage is! Map) {
+        throw const ZenoraApiException('GIF_SEND_ACK_INVALID', 502);
+      }
+      final messageId = int.tryParse(
+            (rawMessage['message_id'] ?? rawMessage['id'] ?? '').toString(),
+          ) ?? 0;
+      if (messageId <= 0) {
+        throw const ZenoraApiException('GIF_SEND_ACK_INVALID', 502);
+      }
+      notifier.updateMsgId(
+        newMsgId: messageId.toString(),
+        msgLocalId: pending.msgLocalId,
+        chatId: normalizedChatId,
+        isAppropriate: true,
+      );
+      await _localRepository.setChats(
+        _ref.read(chatsViewModelProvider),
+        _ref.read(userProvider)!.id!,
+      );
+      final refreshed = await loadOldMsgs(
+        chatId: normalizedChatId,
+        count: 8,
+        pageMsgId: '',
+        afterMessageId: messageId > 1 ? messageId - 1 : null,
+      );
+      if (!refreshed) unawaited(syncNewMessages(chatId: normalizedChatId));
+      return true;
+    } catch (error, stackTrace) {
+      debugPrint('Zenora gallery GIF send failed: $error');
+      debugPrint(stackTrace.toString());
+      notifier.removeLocalMessage(normalizedChatId, pending.msgLocalId);
+      try {
+        await _localRepository.setChats(
+          _ref.read(chatsViewModelProvider),
+          _ref.read(userProvider)!.id!,
+        );
+      } catch (persistError) {
+        debugPrint('Failed to persist removed pending GIF message: $persistError');
+      }
+      return false;
+    } finally {
+      _gifSendInProgress.remove(operationKey);
+    }
+  }
+
   /// Sends one catalogue sticker through the native Zenora API contract.
   /// The message is reconciled from server history rather than synthesised
   /// locally, preserving the canonical sender, timestamp and media metadata.
