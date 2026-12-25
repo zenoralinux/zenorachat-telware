@@ -17,6 +17,7 @@ class GifMessageWidget extends StatelessWidget {
     this.uploadId = 0,
     this.gifWidth = 0,
     this.gifHeight = 0,
+    this.sizeBytes = 0,
     this.autoDownload = false,
   });
 
@@ -29,6 +30,7 @@ class GifMessageWidget extends StatelessWidget {
   final int uploadId;
   final int gifWidth;
   final int gifHeight;
+  final int sizeBytes;
   final bool autoDownload;
 
   @override
@@ -73,6 +75,7 @@ class GifMessageWidget extends StatelessWidget {
                 downloadUrl: downloadUrl,
                 previewUrl: thumbnailUrl,
                 uploadId: uploadId,
+                sizeBytes: sizeBytes,
                 fit: BoxFit.cover,
                 enableTapToPause: false,
                 autoDownload: autoDownload,
