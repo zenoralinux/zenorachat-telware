@@ -914,7 +914,7 @@ jobs:
           grep -Fq 'messageModel.localId.isNotEmpty ? messageModel.localId' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'Future<bool> _sendSavedGifMessage(GifItem gif)' lib/features/chat/view/screens/thread_screen.dart
           grep -Fq 'onTap: () {}' lib/features/chat/view/widget/gif_message_widget.dart
-          grep -Fq "final operationKey = '\$normalizedChatId:\$uploadId';" lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'final operationKey = _outboxKey(normalizedChatId, operationLocalId);' lib/features/chat/view_model/chatting_controller.dart
           grep -Fq 'autoDownload: true' lib/features/chat/view/widget/emoji_picker_widget.dart
           grep -Fq 'SliverMasonryGrid.count' lib/features/chat/view/widget/emoji_picker_widget.dart
           grep -Fq 'crossAxisCount: 3' lib/features/chat/view/widget/emoji_picker_widget.dart
