@@ -288,8 +288,15 @@ class ChattingController {
     var attempts = int.tryParse((state['attempt_count'] ?? 0).toString()) ?? 0;
     if (attempts >= _maxAutomaticMediaAttempts) {
       final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
-      final pending = chat?.messages.where((message) =>
-          message.localId == localMessageId && message.id == null).firstOrNull;
+      MessageModel? pending;
+      if (chat != null) {
+        for (final candidate in chat.messages) {
+          if (candidate.localId == localMessageId && candidate.id == null) {
+            pending = candidate;
+            break;
+          }
+        }
+      }
       final content = pending?.content;
       final stillFailed = content is ImageContent ? content.uploadFailed
           : content is VideoContent ? content.uploadFailed
@@ -361,10 +368,15 @@ class ChattingController {
 
     final notifier = _ref.read(chatsViewModelProvider.notifier);
     final chat = notifier.getChatById(chatId);
-    final message = chat?.messages.cast<MessageModel?>().firstWhere(
-          (item) => item?.localId == localMessageId,
-          orElse: () => null,
-        );
+    MessageModel? message;
+    if (chat != null) {
+      for (final candidate in chat.messages) {
+        if (candidate.localId == localMessageId) {
+          message = candidate;
+          break;
+        }
+      }
+    }
     final content = message?.content;
     final showFinalError = !canRetry;
     if (content is ImageContent) {
@@ -3063,6 +3075,7 @@ class ChattingController {
         isAppropriate: true,
         replyPreview: replyPreview,
       );
+      await _clearAutomaticMediaRetry(normalizedChatId, operationLocalId);
       return true;
     } finally {
       _videoNoteSendInProgress.remove(operationKey);
@@ -4041,6 +4054,14 @@ class ChattingController {
     final document = pending.first.content as DocumentContent;
     final path = (document.filePath ?? '').trim();
     if (path.isEmpty) return;
+    _ref.read(chatsViewModelProvider.notifier).updateDocumentUploadState(
+      chatId: chatId,
+      localMessageId: localMessageId,
+      progress: 0,
+      isUploading: false,
+      uploadFailed: false,
+      clearUploadError: true,
+    );
     unawaited(_sendPendingZenoraDocumentMessage(
       chatId: chatId,
       localMessageId: localMessageId,
@@ -4365,6 +4386,14 @@ class ChattingController {
           .map((item) => int.tryParse((item['duration'] ?? '0').toString()) ?? 0)
           .toList(growable: false);
       if (paths.length != image.mediaItems!.length) return;
+      _ref.read(chatsViewModelProvider.notifier).updateImageUploadState(
+        chatId: chatId,
+        localMessageId: localMessageId,
+        progress: 0,
+        isUploading: false,
+        uploadFailed: false,
+        clearUploadError: true,
+      );
       unawaited(sendPhotoAlbum(
         chatId: chatId,
         filePaths: paths,
