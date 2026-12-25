@@ -1682,6 +1682,7 @@ class MessageTileWidget extends ConsumerWidget {
           onDownloadTap: onDownloadTap,
           filePath: messageModel.content?.toJson()["filePath"],
           url: messageModel.content?.toJson()["stickerUrl"],
+          previewUrl: messageModel.content?.toJson()["stickerPreviewUrl"],
           stickerName: messageModel.content?.toJson()["stickerName"] ?? '',
           onOpenPack: () {
             final stickerName =

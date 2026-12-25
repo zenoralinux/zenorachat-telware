@@ -670,13 +670,22 @@ class GIFContent extends MessageContent {
 
 @HiveType(typeId: 22)
 class StickerContent extends MessageContent {
-  StickerContent({super.mediaUrl, super.fileName, super.filePath});
+  /// Ephemeral API metadata; older Hive records remain readable without it.
+  final String? previewUrl;
+
+  StickerContent({
+    super.mediaUrl,
+    super.fileName,
+    super.filePath,
+    this.previewUrl,
+  });
 
   @override
   Map<String, dynamic> toJson() => {
         'stickerUrl': super.mediaUrl,
         'stickerName': super.fileName,
         'filePath': super.filePath,
+        'stickerPreviewUrl': previewUrl,
       };
 
   @override
@@ -684,11 +693,13 @@ class StickerContent extends MessageContent {
     String? stickerUrl,
     String? stickerName,
     String? filePath,
+    String? previewUrl,
   }) {
     return StickerContent(
       mediaUrl: stickerUrl ?? super.mediaUrl,
       fileName: stickerName ?? super.fileName,
       filePath: filePath ?? super.filePath,
+      previewUrl: previewUrl ?? this.previewUrl,
     );
   }
 

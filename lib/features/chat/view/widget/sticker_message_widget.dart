@@ -7,11 +7,13 @@ import 'package:video_player/video_player.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/download_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/sticker_media_preview.dart';
 
 class StickerMessageWidget extends StatefulWidget {
   final String? filePath;
   final String stickerName;
   final String? url;
+  final String? previewUrl;
   final void Function(String?) onDownloadTap;
   final VoidCallback? onOpenPack;
 
@@ -20,6 +22,7 @@ class StickerMessageWidget extends StatefulWidget {
     this.filePath,
     required this.onDownloadTap,
     this.url,
+    this.previewUrl,
     required this.stickerName,
     this.onOpenPack,
   });
@@ -102,16 +105,10 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
 
   Widget _buildDownloadControl() {
     if (_isDownloading) {
-      return const SizedBox(
+      return SizedBox(
         width: 200,
         height: 200,
-        child: Center(
-          child: SizedBox(
-            width: 34,
-            height: 34,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
-          ),
-        ),
+        child: StickerShapeSkeleton(previewUrl: widget.previewUrl),
       );
     }
 
@@ -141,7 +138,10 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
     final extension = stickerExtensionFromPath(path);
 
     if (extension == 'webm') {
-      return _StickerWebmPlayer(filePath: path);
+      return _StickerWebmPlayer(
+        filePath: path,
+        previewUrl: widget.previewUrl,
+      );
     }
 
     if (extension == 'tgs') {
@@ -165,21 +165,34 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
 
     // Flutter's image codec renders static raster stickers and animates
     // supported GIF/WebP payloads without routing them through Lottie.
-    return Image.file(
-      File(path),
+    return SizedBox(
       width: 200,
       height: 200,
-      fit: BoxFit.contain,
-      gaplessPlayback: true,
-      filterQuality: FilterQuality.medium,
-      errorBuilder: (context, error, stackTrace) {
-        debugPrint('Sticker image decode failed: $error');
-        return const SizedBox(
-          width: 200,
-          height: 200,
-          child: Center(child: Icon(Icons.broken_image_outlined)),
-        );
-      },
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          StickerShapeSkeleton(previewUrl: widget.previewUrl),
+          Image.file(
+            File(path),
+            fit: BoxFit.contain,
+            gaplessPlayback: true,
+            filterQuality: FilterQuality.medium,
+            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+              return AnimatedOpacity(
+                opacity: wasSynchronouslyLoaded || frame != null ? 1 : 0,
+                duration: const Duration(milliseconds: 180),
+                child: child,
+              );
+            },
+            errorBuilder: (context, error, stackTrace) {
+              debugPrint('Sticker image decode failed: $error');
+              return const Center(
+                child: Icon(Icons.broken_image_outlined),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 
@@ -207,8 +220,12 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
 /// texture path drops.
 class _StickerWebmPlayer extends StatefulWidget {
   final String filePath;
+  final String? previewUrl;
 
-  const _StickerWebmPlayer({required this.filePath});
+  const _StickerWebmPlayer({
+    required this.filePath,
+    this.previewUrl,
+  });
 
   @override
   State<_StickerWebmPlayer> createState() => _StickerWebmPlayerState();
@@ -291,35 +308,36 @@ class _StickerWebmPlayerState extends State<_StickerWebmPlayer> {
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
-    if (_hasError) {
-      return const SizedBox(
-        width: 200,
-        height: 200,
-        child: Center(child: Icon(Icons.broken_image_outlined)),
-      );
-    }
-    if (!_isReady || controller == null || !controller.value.isInitialized) {
-      return const SizedBox(
-        width: 200,
-        height: 200,
-        child: Center(
-          child: SizedBox(
-            width: 28,
-            height: 28,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ),
-      );
-    }
+    late final Widget content;
+    late final String stateKey;
 
-    final ratio = controller.value.aspectRatio;
-    return SizedBox(
-      width: 200,
-      height: 200,
-      child: Center(
+    if (_hasError) {
+      content = widget.previewUrl?.isNotEmpty == true
+          ? StickerShapeSkeleton(previewUrl: widget.previewUrl)
+          : const Center(child: Icon(Icons.broken_image_outlined));
+      stateKey = 'error';
+    } else if (!_isReady || controller == null || !controller.value.isInitialized) {
+      content = StickerShapeSkeleton(previewUrl: widget.previewUrl);
+      stateKey = 'skeleton';
+    } else {
+      final ratio = controller.value.aspectRatio;
+      content = Center(
         child: AspectRatio(
           aspectRatio: ratio.isFinite && ratio > 0 ? ratio : 1,
           child: VideoPlayer(controller),
+        ),
+      );
+      stateKey = 'video';
+    }
+
+    return SizedBox(
+      width: 200,
+      height: 200,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 180),
+        child: SizedBox.expand(
+          key: ValueKey<String>('sticker-webm-$stateKey'),
+          child: content,
         ),
       ),
     );
