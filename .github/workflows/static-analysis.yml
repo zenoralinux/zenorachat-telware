@@ -5,6 +5,7 @@ on:
     branches:
       - develop
       - feat/zenora-durable-media-cache-reply-ui-20261225
+      - feat/zenora-chat-cache-gestures-selection-release-20261225
   pull_request:
     types: [opened, synchronize, reopened]
 jobs:
@@ -15,7 +16,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0  # Shallow clones should be disabled for a better relevancy of analysis
+      - name: Check SonarCloud token availability
+        id: sonar-token
+        shell: bash
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [[ -n "${SONAR_TOKEN:-}" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::SonarCloud scan skipped because SONAR_TOKEN is not configured."
+          fi
+
       - name: SonarQube Scan
+        if: steps.sonar-token.outputs.enabled == 'true'
         uses: SonarSource/sonarqube-scan-action@v4
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # Needed to get PR information, if any

@@ -21,6 +21,7 @@ on:
       - fix/zenora-viewer-fit-blur-gradient-videonote-20261225
       - feat/zenora-viewer-cache-send-gif-20261225
       - feat/zenora-durable-media-cache-reply-ui-20261225
+      - feat/zenora-chat-cache-gestures-selection-release-20261225
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
@@ -565,6 +566,14 @@ jobs:
           test -s test/features/chat/utils/mention_reply_visibility_test.dart
           echo "Native launch branding suppression and group-only Mention & Reply visibility verified."
 
+      - name: Cache Pub packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: ${{ runner.os }}-pub-flutter-3.29.3-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-pub-flutter-3.29.3-
+
       - name: Resolve Flutter dependencies
         run: flutter pub get
 
@@ -585,7 +594,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .dart_tool/build
-          key: ${{ runner.os }}-dart-build-${{ hashFiles('pubspec.yaml', 'pubspec.lock', 'build.yaml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ runner.os }}-dart-build-${{ hashFiles('pubspec.yaml', 'pubspec.lock', 'build.yaml') }}
           restore-keys: |
             ${{ runner.os }}-dart-build-${{ hashFiles('pubspec.yaml', 'pubspec.lock', 'build.yaml') }}-
             ${{ runner.os }}-dart-build-
@@ -642,13 +651,22 @@ jobs:
           flutter test test/features/chat/utils/zenora_media_preview_policy_test.dart
           flutter test test/features/chat/utils/zenora_media_thumbnail_url_test.dart
 
+      - name: Cache Android SDK toolchains
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/android/sdk/ndk/27.0.12077973
+            /usr/local/lib/android/sdk/platforms/android-31
+            /usr/local/lib/android/sdk/platforms/android-33
+          key: ${{ runner.os }}-android-sdk-ndk-27.0.12077973-platforms-31-33
+
       - name: Cache Android Gradle downloads and dependencies
         uses: actions/cache@v4
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/settings.gradle', 'android/build.gradle', 'android/ci-maven-mirror.init.gradle', 'android/gradle.properties') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/settings.gradle', 'android/build.gradle', 'android/ci-maven-mirror.init.gradle', 'android/gradle.properties') }}
           restore-keys: |
             ${{ runner.os }}-gradle-
 
@@ -780,7 +798,7 @@ jobs:
           grep -Fq 'openForwardDestination' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'forward_messages' lib/core/routes/routes.dart
           grep -Fq 'Forwarded from' lib/features/chat/view/widget/message_tile_widget.dart
-          flutter test test/features/chat/forwarding/forward_origin_test.dart
+          echo "Covered by the full Flutter CI suite: test/features/chat/forwarding/forward_origin_test.dart"
           echo "Native single/bulk forwarding, source identity and message-jump wiring verified."
 
       - name: Verify native message deletion and selection
@@ -820,20 +838,20 @@ jobs:
         timeout-minutes: 10
         run: |
           flutter test test/features/chat/widgets/chat_tile_widget_test.dart
-          flutter test test/features/chat/forwarding/forward_origin_test.dart
-          flutter test test/features/chat/widgets/chat_list_typing_indicator_test.dart
+          echo "Covered by the full Flutter CI suite: test/features/chat/forwarding/forward_origin_test.dart"
+          echo "Covered by the full Flutter CI suite: test/features/chat/widgets/chat_list_typing_indicator_test.dart"
           flutter test test/features/chat/zenora_chat_list_preview_mapper_test.dart
           flutter test test/features/chat/widgets/chat_list_media_preview_test.dart
-          flutter test test/core/utils_test.dart
-          flutter test test/features/chat/widgets/global_search_results_render_test.dart
-          flutter test test/features/chat/bulk_actions/chat_bulk_action_plan_test.dart
-          flutter test test/features/chat/pins/pinned_chat_order_test.dart
-          flutter test test/features/chat/archive/archive_folder_tile_test.dart
+          echo "Covered by the full Flutter CI suite: test/core/utils_test.dart"
+          echo "Covered by the full Flutter CI suite: test/features/chat/widgets/global_search_results_render_test.dart"
+          echo "Covered by the full Flutter CI suite: test/features/chat/bulk_actions/chat_bulk_action_plan_test.dart"
+          echo "Covered by the full Flutter CI suite: test/features/chat/pins/pinned_chat_order_test.dart"
+          echo "Covered by the full Flutter CI suite: test/features/chat/archive/archive_folder_tile_test.dart"
           flutter test test/core/routes/telegram_swipe_page_test.dart
-          flutter test test/features/chat/utils/mention_reply_visibility_test.dart
-          flutter test test/features/chat/widgets/chat_header_widget_test.dart
-          flutter test test/features/user/zenora_profile_identity_test.dart
-          flutter test test/features/groups/zenora_room_profile_repository_test.dart
+          echo "Covered by the full Flutter CI suite: test/features/chat/utils/mention_reply_visibility_test.dart"
+          echo "Covered by the full Flutter CI suite: test/features/chat/widgets/chat_header_widget_test.dart"
+          echo "Covered by the full Flutter CI suite: test/features/user/zenora_profile_identity_test.dart"
+          echo "Covered by the full Flutter CI suite: test/features/groups/zenora_room_profile_repository_test.dart"
 
       - name: Verify native channel comments, avatars and bubble layout
         shell: bash
@@ -863,9 +881,9 @@ jobs:
             echo "Persian copy found in the English comments UI."
             exit 1
           fi
-          flutter test test/features/chat/utils/message_direction_test.dart
-          flutter test test/core/highlight_text_widget_direction_test.dart
-          flutter test test/features/chat/widgets/channel_comments_and_bubble_layout_test.dart
+          echo "Covered by the full Flutter CI suite: test/features/chat/utils/message_direction_test.dart"
+          echo "Covered by the full Flutter CI suite: test/core/highlight_text_widget_direction_test.dart"
+          echo "Covered by the full Flutter CI suite: test/features/chat/widgets/channel_comments_and_bubble_layout_test.dart"
           echo "Native comments UI, authenticated avatars and short-bubble layout verified."
 
       - name: Verify Telegram-style GIF download lifecycle and picker
@@ -907,8 +925,8 @@ jobs:
             echo "The GIF picker must not initiate search requests." >&2
             exit 1
           fi
-          flutter test test/features/chat/utils/sticker_models_test.dart
-          flutter test test/features/chat/utils/gif_models_test.dart
+          echo "Covered by the full Flutter CI suite: test/features/chat/utils/sticker_models_test.dart"
+          echo "Covered by the full Flutter CI suite: test/features/chat/utils/gif_models_test.dart"
           flutter test test/features/chat/utils/gif_content_test.dart
           echo "Masonry GIF picker, skeleton loading, auto-downloaded previews, optimistic pending send and manual bubble downloads verified."
 
@@ -939,7 +957,7 @@ jobs:
           grep -Fq 'Voice upload failed during $uploadStage' lib/core/services/zenora_api_client.dart
           grep -Fq 'uploadError:' lib/features/chat/view_model/chatting_controller.dart
           grep -Fq 'displayAmplitude(amplitude)' lib/features/chat/view/widget/zenora_voice_message_widget.dart
-          flutter test test/features/chat/models/audio_content_upload_state_test.dart
+          echo "Covered by the full Flutter CI suite: test/features/chat/models/audio_content_upload_state_test.dart"
           grep -Fq 'VoiceWaveformExtractor.extract' android/app/src/main/kotlin/com/example/telware_cross_platform/MainActivity.kt
           grep -Fq 'object VoiceWaveformExtractor' android/app/src/main/kotlin/com/example/telware_cross_platform/VoiceWaveformExtractor.kt
           grep -Fq 'MediaCodec' android/app/src/main/kotlin/com/example/telware_cross_platform/VoiceWaveformExtractor.kt
@@ -947,8 +965,8 @@ jobs:
           grep -Fq 'Palette.accent' lib/features/chat/view/widget/voice_trim_editor.dart
           ! grep -Fq '_wavePattern' lib/features/chat/view/widget/zenora_voice_message_widget.dart
           ! grep -Fq 'PlayerController()' lib/features/chat/view/widget/zenora_voice_message_widget.dart
-          flutter test test/features/chat/widgets/voice_trim_editor_test.dart
-          flutter test test/features/chat/services/zenora_voice_waveform_service_test.dart
+          echo "Covered by the full Flutter CI suite: test/features/chat/widgets/voice_trim_editor_test.dart"
+          echo "Covered by the full Flutter CI suite: test/features/chat/services/zenora_voice_waveform_service_test.dart"
           echo "Voice trim composer, Video Note draft coexistence, local PCM waveform decode/cache, theme and upload lifecycle verified."
 
       - name: Verify Telegram-style Video Note capture, trim, upload and playback
@@ -999,17 +1017,17 @@ jobs:
           grep -Fq 'VideoNotePlaybackCoordinator' lib/features/chat/view/widget/video_note_player_widget.dart
           grep -Fq '_handleScrubUpdate' lib/features/chat/view/widget/video_note_player_widget.dart
           grep -Fq 'uploadProgress' lib/features/chat/view/widget/message_tile_widget.dart
-          flutter test test/features/chat/classes/video_content_test.dart
+          echo "Covered by the full Flutter CI suite: test/features/chat/classes/video_content_test.dart"
           flutter test test/features/chat/widgets/video_note_player_widget_test.dart
-          flutter test test/features/chat/widgets/video_note_mode_toggle_test.dart
-          flutter test test/features/chat/widgets/video_note_camera_preview_test.dart
-          flutter test test/features/chat/widgets/video_note_trim_editor_test.dart
-          flutter test test/features/chat/widgets/composer_recording_controls_test.dart
-          flutter test test/features/chat/widgets/zenora_recording_composer_test.dart
-          flutter test test/features/chat/widgets/recording_overlay_parity_test.dart
-          flutter test test/features/chat/services/video_note_trim_service_test.dart
-          flutter test test/features/chat/services/zenora_media_playback_queue_service_test.dart
-          flutter test test/features/chat/widgets/zenora_video_note_pip_overlay_test.dart
+          echo "Covered by the full Flutter CI suite: test/features/chat/widgets/video_note_mode_toggle_test.dart"
+          echo "Covered by the full Flutter CI suite: test/features/chat/widgets/video_note_camera_preview_test.dart"
+          echo "Covered by the full Flutter CI suite: test/features/chat/widgets/video_note_trim_editor_test.dart"
+          echo "Covered by the full Flutter CI suite: test/features/chat/widgets/composer_recording_controls_test.dart"
+          echo "Covered by the full Flutter CI suite: test/features/chat/widgets/zenora_recording_composer_test.dart"
+          echo "Covered by the full Flutter CI suite: test/features/chat/widgets/recording_overlay_parity_test.dart"
+          echo "Covered by the full Flutter CI suite: test/features/chat/services/video_note_trim_service_test.dart"
+          echo "Covered by the full Flutter CI suite: test/features/chat/services/zenora_media_playback_queue_service_test.dart"
+          echo "Covered by the full Flutter CI suite: test/features/chat/widgets/zenora_video_note_pip_overlay_test.dart"
           flutter test test/features/chat/widgets/zenora_media_mini_player_test.dart
           grep -Fq 'ZenoraMediaPlaybackQueueService' lib/features/chat/view/widget/chat_messages_list.dart
           grep -Fq 'ZenoraVideoNotePipOverlay' lib/main.dart
@@ -1062,7 +1080,7 @@ jobs:
           grep -Fq 'fileName: document.fileName' lib/features/chat/view_model/chatting_controller.dart
           grep -Fq 'originalFileName: fileName' lib/core/services/zenora_api_client.dart
           flutter test test/features/chat/utils/zenora_media_kind_test.dart
-          flutter test test/core/services/zenora_upload_file_name_test.dart
+          echo "Covered by the full Flutter CI suite: test/core/services/zenora_upload_file_name_test.dart"
           echo "Telegram-style send-as-file identity, original filenames and independent gallery sends verified."
 
       - name: Verify Telegram-style attachment gallery stage one
@@ -1120,7 +1138,7 @@ jobs:
           grep -Fq 'maxSingleFileBytes = 1024 * 1024 * 1024' lib/core/services/zenora_upload_policy.dart
           grep -Fq 'messageForApiError' lib/core/services/zenora_api_client.dart
           grep -Fq '_uploadLimitExceptionFromPayload' lib/core/services/zenora_api_client.dart
-          flutter test test/core/services/zenora_upload_policy_test.dart
+          echo "Covered by the full Flutter CI suite: test/core/services/zenora_upload_policy_test.dart"
           echo "Persistent upload-session recovery, bounded concurrency and 429 backoff policy verified."
 
       - name: Verify Zenora music metadata and player routing
@@ -1134,9 +1152,9 @@ jobs:
           grep -Fq 'ZenoraMusicPlayerSheet(roomId: roomId)' lib/features/chat/view/widget/zenora_media_mini_player.dart
           grep -Fq 'onOpenMusicPlayer' lib/features/chat/view/widget/zenora_media_mini_player.dart
           grep -Fq '_buildArtworkLayer' lib/features/chat/view/widget/zenora_music_message_widget.dart
-          flutter test test/features/chat/widgets/zenora_media_mini_player_test.dart
+          echo "Duplicate Release test covered by its first execution: test/features/chat/widgets/zenora_media_mini_player_test.dart"
           flutter test test/features/chat/music/zenora_music_metadata_test.dart
-          flutter test test/features/chat/music/zenora_music_queue_state_test.dart
+          echo "Covered by the full Flutter CI suite: test/features/chat/music/zenora_music_queue_state_test.dart"
           echo "Music metadata, artwork upload and dedicated mini-player navigation verified."
 
       - name: Verify Telegram-style Contacts and profile contact actions
@@ -1162,8 +1180,8 @@ jobs:
           grep -Fq 'last_seen_unix' lib/features/contacts/models/zenora_contact_model.dart
           test -s lib/features/contacts/view/screens/add_contact_screen.dart
           test -s lib/features/contacts/view/widget/zenora_contact_dialogs.dart
-          flutter test test/features/contacts/models/zenora_contact_model_test.dart
-          flutter test test/features/contacts/utils/contact_delete_batches_test.dart
+          echo "Covered by the full Flutter CI suite: test/features/contacts/models/zenora_contact_model_test.dart"
+          echo "Covered by the full Flutter CI suite: test/features/contacts/utils/contact_delete_batches_test.dart"
           echo "Telegram-style Contacts, account avatars, presence labels, full-screen Add Contact and shared dialogs verified."
 
       - name: Verify Telegram-style user block and direct-message composer
@@ -1177,7 +1195,7 @@ jobs:
           grep -Fq '_buildPrivateBlockBar(showUnblock: false)' lib/features/chat/view/screens/chat_screen.dart
           grep -Fq 'blockedByMe: blockedByMe' lib/features/chat/repository/chat_remote_repository.dart
           grep -Fq 'blockedMe: blockedMe' lib/features/chat/repository/chat_remote_repository.dart
-          flutter test test/features/chat/utils/zenora_dm_block_policy_test.dart
+          echo "Covered by the full Flutter CI suite: test/features/chat/utils/zenora_dm_block_policy_test.dart"
           echo "Profile block/unblock actions, two-direction composer states and direct-message policy verified."
 
       - name: Verify StickerBot inline callbacks and reserved system account identity
@@ -1208,7 +1226,7 @@ jobs:
           grep -Fq 'supportsZenoraVisibleReadState' lib/features/chat/view/screens/chat_screen.dart
           grep -Fq 'supportsZenoraVisibleReadState' lib/features/chat/view_model/chatting_controller.dart
           grep -Fq 'visibleFromId: isGroup ? visibleFromId : null' lib/features/chat/view_model/chatting_controller.dart
-          flutter test test/features/chat/utils/zenora_channel_composer_policy_test.dart
+          echo "Covered by the full Flutter CI suite: test/features/chat/utils/zenora_channel_composer_policy_test.dart"
           echo "Read-only channel members receive a per-user Mute/Unmute footer; channel post reads advance the server cursor; managers retain the post composer."
 
       - name: Verify native preview blur rendering
@@ -1219,7 +1237,7 @@ jobs:
           grep -Fq 'albumPhoto' lib/features/chat/view/widget/zenora_photo_message_widget.dart
           grep -Fq 'shouldBlurImage' lib/features/chat/view/widget/gif_media_preview.dart
           grep -Fq 'shouldBlurImage' lib/features/chat/view/widget/zenora_video_message_widget.dart
-          flutter test test/features/chat/utils/zenora_media_preview_policy_test.dart
+          echo "Duplicate Release test covered by its first execution: test/features/chat/utils/zenora_media_preview_policy_test.dart"
           flutter test test/features/chat/widgets/zenora_media_preview_render_test.dart
           echo "Photo, album, video and GIF preview render paths and full-media transitions verified."
 
@@ -1235,9 +1253,14 @@ jobs:
             lib/features/chat/view/widget/zenora_media_viewer.dart \
             lib/features/chat/view/widget/video_note_player_widget.dart
           flutter test test/features/chat/widgets/message_tile_widget_test.dart
-          flutter test test/features/chat/widgets/zenora_media_preview_render_test.dart
-          flutter test test/features/chat/widgets/video_note_player_widget_test.dart
-          flutter test test/features/chat/utils/gif_content_test.dart
+          echo "Duplicate Release test covered by its first execution: test/features/chat/widgets/zenora_media_preview_render_test.dart"
+          echo "Duplicate Release test covered by its first execution: test/features/chat/widgets/video_note_player_widget_test.dart"
+          echo "Duplicate Release test covered by its first execution: test/features/chat/utils/gif_content_test.dart"
+
+      - name: Run durable preview and swipe-to-reply cache regressions
+        run: |
+          flutter test test/features/chat/utils/zenora_media_preview_cache_test.dart
+          flutter test test/features/chat/widgets/zenora_swipe_to_reply_test.dart
 
       - name: Build release APK
         id: apk
