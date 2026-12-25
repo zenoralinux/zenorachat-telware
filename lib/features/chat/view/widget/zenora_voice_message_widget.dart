@@ -15,6 +15,12 @@ import 'package:telware_cross_platform/features/chat/services/zenora_voice_wavef
 class ZenoraVoiceMessageWidget extends StatefulWidget {
   final String roomId;
   final String messageId;
+  final String? messageTimestamp;
+  final bool isPinned;
+  final bool isSentByMe;
+  final IconData? messageState;
+  final bool hasReadReceipt;
+  final bool showMessageStatus;
   final String? filePath;
   final String? fileName;
   final String? url;
@@ -32,6 +38,12 @@ class ZenoraVoiceMessageWidget extends StatefulWidget {
     required this.roomId,
     required this.messageId,
     required this.onDownloadTap,
+    this.messageTimestamp,
+    this.isPinned = false,
+    this.isSentByMe = false,
+    this.messageState,
+    this.hasReadReceipt = false,
+    this.showMessageStatus = false,
     this.filePath,
     this.fileName,
     this.url,
@@ -559,7 +571,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                 ),
                 const SizedBox(height: 1),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
                       _formatTime(displayDuration),
@@ -570,6 +582,32 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                         fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
+                    if (widget.showMessageStatus)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (widget.isPinned) ...[
+                            Transform.rotate(
+                              angle: 45 * (math.pi / 180),
+                              child: const Icon(Icons.push_pin_rounded, size: 11, color: Colors.white),
+                            ),
+                            const SizedBox(width: 3),
+                          ],
+                          if ((widget.messageTimestamp ?? '').isNotEmpty)
+                            Text(
+                              widget.messageTimestamp!,
+                              style: const TextStyle(color: Colors.white, fontSize: 10),
+                            ),
+                          if (widget.isSentByMe && widget.messageState != null) ...[
+                            const SizedBox(width: 4),
+                            Icon(
+                              widget.messageState!,
+                              size: 12,
+                              color: widget.hasReadReceipt ? const Color(0xFF4DA3FF) : Colors.white,
+                            ),
+                          ],
+                        ],
+                      ),
                   ],
                 ),
                 if (widget.uploadFailed &&
