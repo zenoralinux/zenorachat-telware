@@ -662,6 +662,7 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
             ),
           ),
           ),
+        ),
         ],
       ),
     );
