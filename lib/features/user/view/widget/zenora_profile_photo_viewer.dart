@@ -174,7 +174,7 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
       if (!_draggingToDismiss) _controlsBeforeDrag = _controlsVisible;
       _draggingToDismiss = true;
       _controlsVisible = false;
-      _dragOffset = (_dragOffset + details.delta.dy).clamp(-620.0, 620.0);
+      _dragOffset = (_dragOffset + details.delta.dy).clamp(-620.0, 620.0).toDouble();
     });
   }
 
