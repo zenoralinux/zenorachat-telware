@@ -1219,8 +1219,8 @@ class MessageTileWidget extends ConsumerWidget {
                     ParentMessage(
                       parentMessage: parentMessage,
                       replyPreview: messageModel.replyPreview,
-                      onTap: _replyPreviewTap(),
-                      accentColor: _replyPreviewAccentColor(),
+                      onTap: _replyPreviewTap(ref.read(userProvider)?.id ?? ''),
+                      accentColor: _replyPreviewAccentColor(ref.read(userProvider)?.id ?? ''),
                     ),
                   Builder(
                     builder: (mediaContext) {
