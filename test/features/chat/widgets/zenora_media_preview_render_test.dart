@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_photo_message_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/gif_media_preview.dart';
 
 const _onePixelPng = <int>[
   137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82,
@@ -145,4 +147,96 @@ void main() {
     expect(find.byType(ImageFiltered), findsNothing);
     expect(find.byType(Image), findsOneWidget);
   });
+
+  testWidgets('Media Viewer blurs static photo previews but not a local full image',
+      (tester) async {
+    final localFile = await _createTempImageFile(
+      tester,
+      directoryPrefix: 'zenora-viewer-full-photo-',
+      fileName: 'viewer-full-photo.png',
+    );
+
+    Widget viewer({required String filePath}) => MaterialApp(
+          home: ZenoraMediaViewer(
+            items: <Map<String, dynamic>>[
+              <String, dynamic>{
+                'uploadId': 12,
+                'fileName': 'viewer-photo.jpg',
+                'mime': 'image/jpeg',
+                'mediaKind': 'photo',
+                'thumbnailUrl': 'https://example.test/viewer-photo-preview.jpg',
+                'filePath': filePath,
+              },
+            ],
+            initialIndex: 0,
+            caption: '',
+            senderName: 'Test',
+            timestamp: DateTime.utc(2026, 12, 24),
+            messageKey: 'viewer-preview-test',
+          ),
+        );
+
+    await tester.pumpWidget(viewer(filePath: ''));
+    expect(find.byType(ImageFiltered), findsOneWidget);
+
+    await tester.pumpWidget(viewer(filePath: localFile.path));
+    expect(find.byType(ImageFiltered), findsNothing);
+
+    final pageViewSize = tester.getSize(find.byType(PageView));
+    final interactiveViewerSize = tester.getSize(find.byType(InteractiveViewer));
+    expect(interactiveViewerSize, pageViewSize);
+  });
+
+  testWidgets('Media Viewer blurs video posters with the shared motion effect',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ZenoraMediaViewer(
+          items: <Map<String, dynamic>>[
+            <String, dynamic>{
+              'uploadId': 13,
+              'fileName': 'viewer-video.mp4',
+              'mime': 'video/mp4',
+              'mediaKind': 'video',
+              'thumbnailUrl': 'https://example.test/viewer-video-poster.jpg',
+              'filePath': '',
+            },
+          ],
+          initialIndex: 0,
+          caption: '',
+          senderName: 'Test',
+          timestamp: DateTime.utc(2026, 12, 24),
+          messageKey: 'viewer-video-preview-test',
+        ),
+      ),
+    );
+
+    expect(find.byType(ImageFiltered), findsOneWidget);
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+  });
+
+  testWidgets('video-backed GIF metadata still labels the media as GIF',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 280,
+            height: 180,
+            child: GifMediaPreview(
+              url: 'https://example.test/animation.mp4',
+              mime: 'video/mp4',
+              fileName: 'animation.mp4',
+              sizeBytes: 2 * 1024 * 1024,
+              manualDownload: true,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('GIF  ·  2.0 MB'), findsOneWidget);
+    expect(find.textContaining('VIDEO'), findsNothing);
+  });
+
 }
