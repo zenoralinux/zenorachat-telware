@@ -285,8 +285,21 @@ class ChattingController {
     final box = Hive.box('zenora-session');
     final key = _mediaRetryStorageKey(chatId, localMessageId);
     final state = _readMediaRetryState(chatId, localMessageId);
-    final attempts = int.tryParse((state['attempt_count'] ?? 0).toString()) ?? 0;
-    if (attempts >= _maxAutomaticMediaAttempts) return 0;
+    var attempts = int.tryParse((state['attempt_count'] ?? 0).toString()) ?? 0;
+    if (attempts >= _maxAutomaticMediaAttempts) {
+      final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+      final pending = chat?.messages.where((message) =>
+          message.localId == localMessageId && message.id == null).firstOrNull;
+      final content = pending?.content;
+      final stillFailed = content is ImageContent ? content.uploadFailed
+          : content is VideoContent ? content.uploadFailed
+          : content is AudioContent ? content.uploadFailed
+          : content is DocumentContent ? content.uploadFailed
+          : false;
+      // Manual Retry clears the failed UI state before invoking this method.
+      if (stillFailed) return 0;
+      attempts = 0;
+    }
     final nextAttempt = attempts + 1;
     await box.put(key, <String, dynamic>{
       ...state,
@@ -338,7 +351,7 @@ class ChattingController {
       final state = _readMediaRetryState(chatId, localMessageId);
       await Hive.box('zenora-session').put(key, <String, dynamic>{
         ...state,
-        'attempt_count': attemptNumber,
+        'attempt_count': canRetry ? attemptNumber : _maxAutomaticMediaAttempts,
         'next_retry_at': canRetry
             ? DateTime.now().add(retryDelay).millisecondsSinceEpoch
             : 0,
