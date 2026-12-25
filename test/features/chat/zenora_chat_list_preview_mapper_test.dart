@@ -180,6 +180,31 @@ void main() {
       expect(sticker!.content!.getContent(), 'Sticker');
     });
 
+    test('retains the GIF upload identity for durable chat-list caching', () {
+      final message = map({
+        'last_message_id': 53,
+        'last_message_sender_user_id': 9,
+        'last_message_body': ':gif:assets/reaction.gif',
+        'last_message_time': '2026-12-16T10:09:00Z',
+        'last_message_preview': {
+          'kind': 'gif',
+          'chat_list_thumbnail_url': '/uploads/gif-poster.jpg',
+          'attachments': [
+            {
+              'upload_id': 93,
+              'kind': 'gif',
+              'mime': 'image/gif',
+              'chat_list_thumbnail_url': '/uploads/gif-poster.jpg',
+            },
+          ],
+        },
+      });
+
+      final gif = message!.content! as GIFContent;
+      expect(gif.uploadId, 93);
+      expect(gif.thumbnailUrl, 'https://zenora.test//uploads/gif-poster.jpg');
+    });
+
     test('maps forwarded origin display name into a dedicated field', () {
       final message = map({
         'last_message_id': 52,

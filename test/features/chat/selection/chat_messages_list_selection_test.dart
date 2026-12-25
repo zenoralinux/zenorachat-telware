@@ -144,6 +144,30 @@ void main() {
       expect(find.text('selected:2'), findsOneWidget);
     });
 
+    testWidgets('selected row tint spans the full width with square edges',
+        (tester) async {
+      await tester.view.setPhysicalSize(const Size(420, 800));
+      await tester.view.setDevicePixelRatio(1);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(const _SelectionHost());
+      await tester.pumpAndSettle();
+      final first = find.byKey(_rowKey(_message('1', 'First message')));
+      await tester.longPress(first);
+      await tester.pumpAndSettle();
+
+      final rowRect = tester.getRect(first);
+      final animated = tester.widgetList<AnimatedContainer>(
+        find.descendant(of: first, matching: find.byType(AnimatedContainer)),
+      ).first;
+      final decoration = animated.decoration! as BoxDecoration;
+
+      expect(rowRect.left, closeTo(0, 0.5));
+      expect(rowRect.right, closeTo(420, 0.5));
+      expect(decoration.borderRadius, isNull);
+    });
+
     testWidgets('selection mode consumes bubble taps instead of opening message actions',
         (tester) async {
       await tester.pumpWidget(const _SelectionHost());
