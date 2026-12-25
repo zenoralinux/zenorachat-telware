@@ -9,6 +9,8 @@ import 'package:telware_cross_platform/core/services/zenora_media_transfer_manag
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:video_player/video_player.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_media_preview_policy.dart';
 
 typedef ZenoraPhotoDownloaded = void Function(int uploadId, String filePath);
 
@@ -525,37 +527,91 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
     }
   }
 
+  bool _isGif(Map<String, dynamic> item) {
+    final explicit = _text(item['mediaKind'] ?? item['media_kind']).toLowerCase();
+    final mime = _text(item['mime'] ?? item['mime_type']).toLowerCase();
+    return item['is_gif'] == true || explicit == 'gif' || mime == 'image/gif';
+  }
+
+  Widget _buildPreviewPage({
+    required String localPath,
+    required String thumbnailUrl,
+    required bool useMotionEffect,
+  }) {
+    final hasFullMedia = localPath.trim().isNotEmpty &&
+        File(localPath).existsSync();
+    final page = _ZenoraViewerPhotoPage(
+      localPath: localPath,
+      thumbnailUrl: thumbnailUrl,
+      onTap: _toggleChrome,
+    );
+    final shouldBlur = ZenoraMediaPreviewPolicy.shouldBlurImage(
+      previewUrl: thumbnailUrl,
+      fullMediaVisible: hasFullMedia,
+    );
+
+    return useMotionEffect
+        ? ZenoraMediaPreviewEffect.motion(
+            enabled: shouldBlur,
+            child: page,
+          )
+        : ZenoraMediaPreviewEffect.photo(
+            enabled: shouldBlur,
+            child: page,
+          );
+  }
+
   Widget _buildCurrentMedia(int index) {
     final item = _items[index];
+    final thumbnailUrl = _text(
+      item['thumbnailUrl'] ??
+          item['thumbnail_url'] ??
+          item['message_thumbnail_url'],
+    );
+
     if (_isVideo(item)) {
       final path = _localPath(item);
       final currentController = index == _index ? _videoController : null;
-      if (currentController != null && currentController.value.isInitialized &&
+      if (currentController != null &&
+          currentController.value.isInitialized &&
           path == _videoControllerPath) {
-        return GestureDetector(
-          onTap: _toggleChrome,
-          child: Center(
-            child: FittedBox(
-              fit: _videoFit,
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            return GestureDetector(
+              onTap: _toggleChrome,
               child: SizedBox(
-                width: currentController.value.size.width,
-                height: currentController.value.size.height,
-                child: VideoPlayer(currentController),
+                width: constraints.maxWidth,
+                height: constraints.maxHeight,
+                child: ClipRect(
+                  child: FittedBox(
+                    fit: _videoFit,
+                    clipBehavior: Clip.hardEdge,
+                    child: SizedBox(
+                      width: currentController.value.size.width,
+                      height: currentController.value.size.height,
+                      child: VideoPlayer(currentController),
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ),
+            );
+          },
         );
       }
-      return _ZenoraViewerPhotoPage(
+
+      // Until the full video is decoded, the viewer paints the poster only.
+      // Keep that poster on the same motion-preview blur path as the bubble.
+      return _buildPreviewPage(
         localPath: '',
-        thumbnailUrl: _text(item['thumbnailUrl'] ?? item['thumbnail_url'] ?? item['message_thumbnail_url']),
-        onTap: _toggleChrome,
+        thumbnailUrl: thumbnailUrl,
+        useMotionEffect: true,
       );
     }
-    return _ZenoraViewerPhotoPage(
+
+    return _buildPreviewPage(
       localPath: _localPath(item),
-      thumbnailUrl: _thumbnailUrl(item),
-      onTap: _toggleChrome,
+      thumbnailUrl: thumbnailUrl,
+      useMotionEffect: _isGif(item),
     );
   }
 
@@ -889,7 +945,8 @@ class _ZenoraViewerPhotoPageState extends State<_ZenoraViewerPhotoPage> {
 
   @override
   Widget build(BuildContext context) {
-    final localFile = widget.localPath.trim().isNotEmpty && File(widget.localPath).existsSync();
+    final localFile =
+        widget.localPath.trim().isNotEmpty && File(widget.localPath).existsSync();
     final image = localFile
         ? Image.file(File(widget.localPath), fit: BoxFit.contain)
         : widget.thumbnailUrl.trim().isNotEmpty
@@ -898,24 +955,45 @@ class _ZenoraViewerPhotoPageState extends State<_ZenoraViewerPhotoPage> {
                 fit: BoxFit.contain,
                 loadingBuilder: (context, child, progress) {
                   if (progress == null) return child;
-                  return const Center(child: CircularProgressIndicator(color: Colors.white70));
+                  return const Center(
+                    child: CircularProgressIndicator(color: Colors.white70),
+                  );
                 },
                 errorBuilder: (_, __, ___) => const Center(
-                  child: Icon(Icons.broken_image_outlined, color: Colors.white38, size: 48),
+                  child: Icon(
+                    Icons.broken_image_outlined,
+                    color: Colors.white38,
+                    size: 48,
+                  ),
                 ),
               )
-            : const Center(child: Icon(Icons.image_outlined, color: Colors.white38, size: 48));
+            : const Center(
+                child: Icon(Icons.image_outlined, color: Colors.white38, size: 48),
+              );
 
-    return GestureDetector(
-      onTap: widget.onTap,
-      child: Center(
-        child: InteractiveViewer(
-          transformationController: _transform,
-          minScale: 1,
-          maxScale: 5,
-          child: image,
-        ),
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final height = constraints.maxHeight;
+        return GestureDetector(
+          onTap: widget.onTap,
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: InteractiveViewer(
+              transformationController: _transform,
+              minScale: 1,
+              maxScale: 5,
+              clipBehavior: Clip.hardEdge,
+              child: SizedBox(
+                width: width,
+                height: height,
+                child: image,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
