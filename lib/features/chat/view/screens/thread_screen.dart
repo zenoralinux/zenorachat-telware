@@ -474,6 +474,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           await client.sendDocumentMessage(
             roomId: _discussionRoomId,
             filePath: filePath,
+            clientMessageId: _newCommentOperationId('comment-file'),
             caption: text,
             replyToId: _discussionRootMessageId,
             channelThreadChannelRoomId: channelRoomId,
@@ -968,6 +969,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           await client.sendPhotoAlbum(
             roomId: _discussionRoomId,
             filePaths: filePaths,
+            clientMessageId: _newCommentOperationId('comment-album'),
             caption: caption ?? _messageController.text.trim(),
             replyToId: _discussionRootMessageId,
             durationsSeconds: durationsSeconds,
