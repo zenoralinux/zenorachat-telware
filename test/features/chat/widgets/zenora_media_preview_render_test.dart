@@ -158,6 +158,7 @@ void main() {
 
     Widget viewer({required String filePath}) => MaterialApp(
           home: ZenoraMediaViewer(
+            key: ValueKey<String>(filePath),
             items: <Map<String, dynamic>>[
               <String, dynamic>{
                 'uploadId': 12,
