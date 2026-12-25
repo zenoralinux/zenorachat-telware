@@ -19,6 +19,7 @@ on:
       - feat/zenora-telegram-media-action-controls-20261225
       - fix/zenora-telegram-media-metadata-bubble-parity-20261225
       - fix/zenora-viewer-fit-blur-gradient-videonote-20261225
+      - feat/zenora-viewer-cache-send-gif-20261225
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
@@ -1400,6 +1401,10 @@ jobs:
           - Voice messages place timestamp, pin and outgoing read state beside the duration; media contents are clipped to the bubble radius.
           - Media Viewer photo downloads can be cancelled from the center control; chat and viewer keep separate ring rotation and transition timings.
           - Media Viewer now reuses the same photo and motion preview blur policies as chat bubbles, while downloaded full media remains sharp.
+          - Media Viewer and Profile Viewer support upward/downward swipe dismissal, reveal the underlying page as the scrim fades, and hide chrome while dragging; photo dismissal is disabled while zoomed.
+          - Photo, video, GIF and Video Note bubbles/viewer now restore verified files from the durable local cache after app restart; cache hits no longer require a new transfer.
+          - Gallery offers Send as GIF for one selected video; Media3 converts it locally to silent H.264 MP4 before it is sent as an animated GIF message.
+          - Companion Web/API permission compatibility branch: fix/zenora-gif-upload-room-permissions-20261225.
           - Media Viewer constrains photos and video playback to the actual viewer viewport before zooming, keeping the complete image visible on first open.
           - Video Note download state is based on a verified local file; downloaded paused notes no longer show a misleading download icon.
           - Video-backed GIF previews always display the GIF label, and regular video size badges are positioned at the top-left.
