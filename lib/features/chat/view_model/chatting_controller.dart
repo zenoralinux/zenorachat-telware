@@ -2928,6 +2928,13 @@ class ChattingController {
 
     final operationKey = '$normalizedChatId:$operationLocalId';
     if (!_videoNoteSendInProgress.add(operationKey)) return false;
+    final attemptNumber = await _beginAutomaticMediaAttempt(
+      chatId: normalizedChatId, localMessageId: operationLocalId,
+    );
+    if (attemptNumber == 0) {
+      _videoNoteSendInProgress.remove(operationKey);
+      return false;
+    }
     final cancelToken = CancelToken();
     _videoNoteUploadCancelTokens[operationKey] = cancelToken;
     _videoNoteUploadLastProgress.remove(operationKey);
@@ -3099,6 +3106,13 @@ class ChattingController {
     if (USE_MOCK_DATA) return;
     final operationKey = '$chatId:$localMessageId';
     if (!_voiceSendInProgress.add(operationKey)) return;
+    final attemptNumber = await _beginAutomaticMediaAttempt(
+      chatId: chatId, localMessageId: localMessageId,
+    );
+    if (attemptNumber == 0) {
+      _voiceSendInProgress.remove(operationKey);
+      return;
+    }
 
     final cancelToken = CancelToken();
     _voiceUploadCancelTokens[operationKey] = cancelToken;
@@ -3340,6 +3354,13 @@ class ChattingController {
     if (USE_MOCK_DATA) return false;
     final operationKey = '$chatId:$localMessageId';
     if (!_videoSendInProgress.add(operationKey)) return false;
+    final attemptNumber = await _beginAutomaticMediaAttempt(
+      chatId: chatId, localMessageId: localMessageId,
+    );
+    if (attemptNumber == 0) {
+      _videoSendInProgress.remove(operationKey);
+      return false;
+    }
     final cancelToken = CancelToken();
     _videoUploadCancelTokens[operationKey] = cancelToken;
     _videoUploadLastProgress.remove(operationKey);
@@ -3747,6 +3768,13 @@ class ChattingController {
 
     final operationKey = '$normalizedChatId:$localMessageId';
     if (!_documentSendInProgress.add(operationKey)) return false;
+    final attemptNumber = await _beginAutomaticMediaAttempt(
+      chatId: normalizedChatId, localMessageId: localMessageId,
+    );
+    if (attemptNumber == 0) {
+      _documentSendInProgress.remove(operationKey);
+      return false;
+    }
     final cancelToken = CancelToken();
     _documentUploadCancelTokens[operationKey] = cancelToken;
     _documentUploadLastProgress.remove(operationKey);
@@ -4023,6 +4051,13 @@ class ChattingController {
     if (USE_MOCK_DATA) return false;
     final operationKey = '$chatId:$localMessageId';
     if (!_photoSendInProgress.add(operationKey)) return false;
+    final attemptNumber = await _beginAutomaticMediaAttempt(
+      chatId: chatId, localMessageId: localMessageId,
+    );
+    if (attemptNumber == 0) {
+      _photoSendInProgress.remove(operationKey);
+      return false;
+    }
     final cancelToken = CancelToken();
     _photoUploadCancelTokens[operationKey] = cancelToken;
     _photoUploadLastProgress.remove(operationKey);
@@ -4348,6 +4383,13 @@ class ChattingController {
 
     final albumOperationKey = '$normalizedChatId:$operationLocalId';
     if (!_albumSendInProgress.add(albumOperationKey)) return false;
+    final attemptNumber = await _beginAutomaticMediaAttempt(
+      chatId: normalizedChatId, localMessageId: operationLocalId,
+    );
+    if (attemptNumber == 0) {
+      _albumSendInProgress.remove(albumOperationKey);
+      return false;
+    }
     final cancelToken = CancelToken();
     _albumUploadCancelTokens[albumOperationKey] = cancelToken;
     _albumUploadLastProgress.remove(albumOperationKey);
