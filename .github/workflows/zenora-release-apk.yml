@@ -20,6 +20,7 @@ on:
       - fix/zenora-telegram-media-metadata-bubble-parity-20261225
       - fix/zenora-viewer-fit-blur-gradient-videonote-20261225
       - feat/zenora-viewer-cache-send-gif-20261225
+      - feat/zenora-durable-media-cache-reply-ui-20261225
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
