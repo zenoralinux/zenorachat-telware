@@ -85,6 +85,19 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler { call, result ->
             val arguments = call.arguments as? Map<*, *>
             when (call.method) {
+                "prepareGifVideo" -> {
+                    val input = arguments?.get("inputPath") as? String
+                    val output = arguments?.get("outputPath") as? String
+                    if (input.isNullOrBlank() || output.isNullOrBlank()) {
+                        result.error(
+                            "GIF_VIDEO_ARGUMENTS_INVALID",
+                            "An input video and output MP4 path are required.",
+                            null
+                        )
+                    } else {
+                        prepareVideoAsGif(input, output, result)
+                    }
+                }
                 "trimVideo" -> {
                     val input = arguments?.get("inputPath") as? String
                     val output = arguments?.get("outputPath") as? String
@@ -410,6 +423,83 @@ class MainActivity : FlutterActivity() {
             result.error(
                 "VIDEO_NOTE_MERGE_FAILED",
                 error.message ?: "Unable to merge Video Note camera segments.",
+                null
+            )
+        }
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun prepareVideoAsGif(
+        inputPath: String,
+        outputPath: String,
+        result: MethodChannel.Result
+    ) {
+        val input = File(inputPath)
+        if (!input.isFile || input.length() <= 0L) {
+            result.error(
+                "GIF_VIDEO_INPUT_MISSING",
+                "The selected source video is missing or empty.",
+                null
+            )
+            return
+        }
+
+        val output = File(outputPath)
+        output.parentFile?.mkdirs()
+        if (output.exists() && !output.delete()) {
+            result.error(
+                "GIF_VIDEO_OUTPUT_UNAVAILABLE",
+                "The temporary MP4 output could not be replaced.",
+                null
+            )
+            return
+        }
+
+        try {
+            // Telegram-style animations are H.264 MP4 videos without an audio track.
+            val edited = EditedMediaItem.Builder(
+                MediaItem.fromUri(Uri.fromFile(input))
+            )
+                .setRemoveAudio(true)
+                .build()
+            val transformer = Transformer.Builder(this)
+                .setVideoMimeType(MimeTypes.VIDEO_H264)
+                .addListener(object : Transformer.Listener {
+                    override fun onCompleted(
+                        composition: Composition,
+                        exportResult: ExportResult
+                    ) {
+                        if (output.isFile && output.length() > 0L) {
+                            result.success(output.absolutePath)
+                        } else {
+                            result.error(
+                                "GIF_VIDEO_EXPORT_EMPTY",
+                                "The silent MP4 conversion produced an empty file.",
+                                null
+                            )
+                        }
+                    }
+
+                    override fun onError(
+                        composition: Composition,
+                        exportResult: ExportResult,
+                        exportException: ExportException
+                    ) {
+                        if (output.exists()) output.delete()
+                        result.error(
+                            "GIF_VIDEO_EXPORT_FAILED",
+                            exportException.message ?: "Media3 could not prepare the animation.",
+                            null
+                        )
+                    }
+                })
+                .build()
+            transformer.start(edited, output.absolutePath)
+        } catch (error: Exception) {
+            if (output.exists()) output.delete()
+            result.error(
+                "GIF_VIDEO_EXPORT_FAILED",
+                error.message ?: "Unable to prepare the animation.",
                 null
             )
         }
