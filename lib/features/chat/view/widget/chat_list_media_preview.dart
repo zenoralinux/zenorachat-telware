@@ -75,12 +75,12 @@ class ChatListMediaPreview extends StatelessWidget {
               ),
             );
           }
-          final entry = entries[index];
+          final entry = index < entries.length ? entries[index] : null;
           return Padding(
             padding: EdgeInsetsDirectional.only(start: index == 0 ? 0 : 2),
             child: _ChatListPreviewThumbnail(
-              imageUrl: entry.url,
-              cacheKey: entry.cacheKey,
+              imageUrl: entry?.url ?? '',
+              cacheKey: entry?.cacheKey ?? '',
               size: size,
               loadBytes: loadBytes,
             ),
