@@ -10,10 +10,14 @@ class ParentMessage extends StatelessWidget {
     super.key,
     required this.parentMessage,
     this.replyPreview,
+    this.onTap,
+    this.accentColor,
   });
 
   final MessageModel? parentMessage;
   final Map<String, dynamic>? replyPreview;
+  final VoidCallback? onTap;
+  final Color? accentColor;
 
   String get _status => (replyPreview?['status'] ?? '').toString().trim();
 
@@ -138,17 +142,23 @@ class ParentMessage extends StatelessWidget {
             '')
         .toString();
 
+    final accent = accentColor ?? Colors.white;
     final showMediaSummary = !unavailable && mediaLabel.isNotEmpty;
     final showBody = !unavailable &&
         text.isNotEmpty &&
         (!showMediaSummary || text.toLowerCase() != mediaLabel.toLowerCase());
 
-    return Container(
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: unavailable ? null : onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.15),
         borderRadius: BorderRadius.circular(6),
-        border: const Border(
-          left: BorderSide(color: Colors.white, width: 4.0),
+        border: Border(
+          left: BorderSide(color: accent, width: 4.0),
         ),
         shape: BoxShape.rectangle,
       ),
@@ -161,7 +171,7 @@ class ParentMessage extends StatelessWidget {
           if (!unavailable)
             SenderNameWidget(
               replyId.isEmpty ? 'reply-parent' : 'reply-parent-$replyId',
-              Colors.white,
+              accent,
               showInfo: true,
               isSentByMe: false,
               userId: senderId,
@@ -173,7 +183,7 @@ class ParentMessage extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(_mediaIcon, color: Colors.white70, size: 15),
+                Icon(_mediaIcon, color: accent, size: 15),
                 const SizedBox(width: 5),
                 Flexible(
                   child: Text(
@@ -227,6 +237,8 @@ class ParentMessage extends StatelessWidget {
               style: TextStyle(color: Colors.white70, fontSize: 12),
             ),
         ],
+      ),
+        ),
       ),
     );
   }

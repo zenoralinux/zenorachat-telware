@@ -55,6 +55,8 @@ class ChatMessagesList extends ConsumerStatefulWidget {
     this.onReact,
     this.onReactionDetails,
     this.onBotStart,
+    this.onOpenReplyPreview,
+    this.highlightedMessageColor,
   });
 
   final ScrollController scrollController;
@@ -84,6 +86,8 @@ class ChatMessagesList extends ConsumerStatefulWidget {
   final Future<void> Function(MessageModel message, String emoji)? onReact;
   final void Function(MessageModel message)? onReactionDetails;
   final VoidCallback? onBotStart;
+  final void Function(String messageId, Color accentColor)? onOpenReplyPreview;
+  final Color? highlightedMessageColor;
 
   @override
   ConsumerState<ConsumerStatefulWidget> createState() =>
@@ -275,6 +279,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
               (widget.type != ChatType.group || isGroupStart),
           groupPosition: groupPosition,
           bubbleRepaint: widget.scrollController,
+          onOpenReplyPreview: widget.onOpenReplyPreview,
           nameColor: senderNameColor,
           highlights: widget.messageMatches[index] ?? const [MapEntry(0, 0)],
           onDownloadTap: (String? filePath) {
@@ -325,7 +330,13 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
         Widget displayTile = isHighlighted
             ? DecoratedBox(
                 decoration: BoxDecoration(
-                  color: Colors.amber.withOpacity(0.18),
+                  color: (widget.highlightedMessageColor ?? Colors.amber)
+                      .withOpacity(0.18),
+                  border: Border.all(
+                    color: (widget.highlightedMessageColor ?? Colors.amber)
+                        .withOpacity(0.72),
+                    width: 1,
+                  ),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Padding(

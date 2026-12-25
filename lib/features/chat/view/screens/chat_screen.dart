@@ -134,6 +134,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   String? _highlightedReactionEmoji;
   final Map<String, GlobalKey> _messageKeys = <String, GlobalKey>{};
   String? _highlightedPinnedMessageId;
+  Color? _highlightedPinnedMessageAccentColor;
   late String _chosenAnimation;
   MessageModel? replyMessage;
   MessageModel? editMessage;
@@ -3228,12 +3229,30 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                       onReact: _isRoomPreview ? null : _onMessageReaction,
                                       onReactionDetails: _isRoomPreview ? null : _openReactionDetails,
                                       onBotStart: _isRoomPreview ? null : _startBotConversation,
+                                      onOpenReplyPreview: (messageId, accentColor) {
+                                        unawaited(_jumpToPinnedMessageId(
+                                          messageId,
+                                          highlightColor: accentColor,
+                                        ));
+                                      },
+                                      highlightedMessageColor:
+                                          _highlightedPinnedMessageAccentColor,
                                     ),
                         ),
                         if (replyMessage != null)
                           ReplyEditFieldHeader(
                             message: replyMessage!,
                             isReplyOrEdit: true,
+                            accentColor: _replyAccentColor(replyMessage!),
+                            onTap: () {
+                              final targetId = replyMessage?.id ?? '';
+                              if (targetId.trim().isNotEmpty) {
+                                unawaited(_jumpToPinnedMessageId(
+                                  targetId,
+                                  highlightColor: _replyAccentColor(replyMessage!),
+                                ));
+                              }
+                            },
                             onDiscard: () {
                               setState(() {
                                 replyMessage = null;
@@ -4131,6 +4150,28 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     return _messageKeys[messageId]?.currentContext;
   }
 
+  Color _replyAccentColor(MessageModel message) {
+    final senderType = (message.searchSenderType ?? '').trim().toLowerCase();
+    final senderRoomId = (message.searchSenderRoomId ?? '').trim();
+    if (senderType == 'channel') {
+      final roomId = senderRoomId.isNotEmpty
+          ? senderRoomId
+          : (chatModel.type == ChatType.channel
+              ? (chatModel.id ?? widget.chatId)
+              : '');
+      if (roomId.isNotEmpty) {
+        return ZenoraAvatarAccent.forIdentityKey('channel:$roomId');
+      }
+    }
+    if (chatModel.type == ChatType.channel) {
+      return ZenoraAvatarAccent.forChat(
+        type: 'channel',
+        roomId: chatModel.id ?? widget.chatId,
+      );
+    }
+    return ZenoraAvatarAccent.forUserId(message.senderId);
+  }
+
   Future<void> _jumpToPinnedMessage(MessageModel message) async {
     final id = message.id;
     if (id == null || id.isEmpty) return;
@@ -4141,6 +4182,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     String messageId, {
     bool forceAroundFetch = false,
     bool preserveSearch = false,
+    Color? highlightColor,
   }) async {
     final numericId = int.tryParse(messageId);
     final roomId = chatModel.id ?? widget.chatId;
@@ -4153,7 +4195,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     }
 
     _pinnedHighlightTimer?.cancel();
-    setState(() => _highlightedPinnedMessageId = messageId);
+    setState(() {
+      _highlightedPinnedMessageId = messageId;
+      _highlightedPinnedMessageAccentColor = highlightColor;
+    });
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return false;
 
@@ -4181,7 +4226,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     targetContext ??= await _buildLazyMessageTargetContext(messageId);
     if (!mounted) return false;
     if (targetContext == null) {
-      setState(() => _highlightedPinnedMessageId = null);
+      setState(() {
+        _highlightedPinnedMessageId = null;
+        _highlightedPinnedMessageAccentColor = null;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('This message is no longer available.')),
       );
@@ -4190,7 +4238,12 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
     _pinnedHighlightTimer?.cancel();
     _pinnedHighlightTimer = Timer(const Duration(seconds: 2), () {
-      if (mounted) setState(() => _highlightedPinnedMessageId = null);
+      if (mounted) {
+        setState(() {
+          _highlightedPinnedMessageId = null;
+          _highlightedPinnedMessageAccentColor = null;
+        });
+      }
     });
     await Scrollable.ensureVisible(
       targetContext,

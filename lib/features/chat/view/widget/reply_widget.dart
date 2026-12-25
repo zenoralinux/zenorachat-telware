@@ -12,12 +12,16 @@ class ReplyEditFieldHeader extends ConsumerStatefulWidget {
   final Function() onDiscard;
   final MessageModel message;
   final bool isReplyOrEdit;
+  final VoidCallback? onTap;
+  final Color accentColor;
 
   const ReplyEditFieldHeader({
     super.key,
     required this.message,
     required this.onDiscard,
     required this.isReplyOrEdit,
+    this.onTap,
+    this.accentColor = Palette.primary,
   });
 
   @override
@@ -70,7 +74,10 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
         ? message.searchSenderDisplayName?.trim()
         : null;
 
-    return Padding(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: isReplyOrEdit ? widget.onTap : null,
+      child: Padding(
       padding: const EdgeInsets.only(bottom: 1),
       child: Container(
         color: Palette.trinary,
@@ -78,10 +85,11 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
         child: Row(
           children: [
             isReplyOrEdit
-                ? const Icon(Icons.reply, color: Palette.primary)
+                ? Icon(Icons.reply, color: widget.accentColor)
                 : const Icon(Icons.edit, color: Palette.primary),
             const SizedBox(width: 10),
-            if (isReplyOrEdit) const Icon(Icons.person),
+            if (isReplyOrEdit)
+              Icon(Icons.person, color: widget.accentColor),
             if (isReplyOrEdit) const SizedBox(width: 10),
             Expanded(
               child: FutureBuilder<UserModel?>(
@@ -105,10 +113,10 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
                       children: [
                         Text(
                           isReplyOrEdit ? "Reply to Unknown User" : "Edit Message",
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
-                            color: Palette.primary,
+                            color: widget.accentColor,
                           ),
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
@@ -138,10 +146,10 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
                     children: [
                       Text(
                         isReplyOrEdit ? "Reply to $userName" : "Edit Message",
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: Palette.primary,
+                          color: widget.accentColor,
                         ),
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,
@@ -173,6 +181,7 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
