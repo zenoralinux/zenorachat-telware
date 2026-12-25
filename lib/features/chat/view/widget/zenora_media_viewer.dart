@@ -103,6 +103,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
   double _dragOffset = 0;
   bool _draggingToClose = false;
   bool _controlsBeforeDrag = true;
+  bool _photoZoomed = false;
   VideoPlayerController? _videoController;
   String _videoControllerPath = '';
   bool _videoInitializing = false;
@@ -602,6 +603,11 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
       localPath: localPath,
       thumbnailUrl: thumbnailUrl,
       onTap: _toggleChrome,
+      onZoomChanged: (zoomed) {
+        if (mounted && _photoZoomed != zoomed) {
+          setState(() => _photoZoomed = zoomed);
+        }
+      },
     );
     final shouldBlur = ZenoraMediaPreviewPolicy.shouldBlurImage(
       previewUrl: thumbnailUrl,
@@ -703,8 +709,8 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
           bottom: true,
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
-            onVerticalDragUpdate: _onVerticalDragUpdate,
-            onVerticalDragEnd: _onVerticalDragEnd,
+            onVerticalDragUpdate: _photoZoomed ? null : _onVerticalDragUpdate,
+            onVerticalDragEnd: _photoZoomed ? null : _onVerticalDragEnd,
             child: Transform.translate(
               offset: Offset(0, _dragOffset),
               child: Opacity(
@@ -988,11 +994,13 @@ class _ZenoraViewerPhotoPage extends StatefulWidget {
   final String localPath;
   final String thumbnailUrl;
   final VoidCallback onTap;
+  final ValueChanged<bool> onZoomChanged;
 
   const _ZenoraViewerPhotoPage({
     required this.localPath,
     required this.thumbnailUrl,
     required this.onTap,
+    required this.onZoomChanged,
   });
 
   @override
@@ -1003,7 +1011,19 @@ class _ZenoraViewerPhotoPageState extends State<_ZenoraViewerPhotoPage> {
   final TransformationController _transform = TransformationController();
 
   @override
+  void initState() {
+    super.initState();
+    _transform.addListener(_handleTransformChanged);
+  }
+
+  void _handleTransformChanged() {
+    final zoomed = _transform.value.getMaxScaleOnAxis() > 1.01;
+    widget.onZoomChanged(zoomed);
+  }
+
+  @override
   void dispose() {
+    _transform.removeListener(_handleTransformChanged);
     _transform.dispose();
     super.dispose();
   }
