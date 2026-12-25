@@ -300,7 +300,7 @@ class MessageTileWidget extends ConsumerWidget {
     return formatter.format(timestamp);
   }
 
-  Color _replyPreviewAccentColor() {
+  Color _replyPreviewAccentColor(String currentUserId) {
     final preview = messageModel.replyPreview ?? const <String, dynamic>{};
     final parent = parentMessage;
     final senderType = (preview['sender_type'] ??
@@ -328,12 +328,17 @@ class MessageTileWidget extends ConsumerWidget {
     if (chat?.type == ChatType.channel) {
       return ZenoraAvatarAccent.forChat(type: 'channel', roomId: chatId);
     }
-    return ZenoraAvatarAccent.forUserId(
-      preview['sender_id'] ?? parent?.senderId ?? messageModel.senderId,
-    );
+    final targetSenderId =
+        (preview['sender_id'] ?? parent?.senderId ?? messageModel.senderId)
+            .toString()
+            .trim();
+    if (currentUserId.isNotEmpty && targetSenderId == currentUserId) {
+      return Palette.primary;
+    }
+    return ZenoraAvatarAccent.forUserId(targetSenderId);
   }
 
-  VoidCallback? _replyPreviewTap() {
+  VoidCallback? _replyPreviewTap(String currentUserId) {
     final callback = onOpenReplyPreview;
     if (callback == null) return null;
     final targetId = (messageModel.replyPreview?['message_id'] ??
@@ -342,7 +347,7 @@ class MessageTileWidget extends ConsumerWidget {
         .toString()
         .trim();
     if ((int.tryParse(targetId) ?? 0) <= 0) return null;
-    final accent = _replyPreviewAccentColor();
+    final accent = _replyPreviewAccentColor(currentUserId);
     return () => callback(targetId, accent);
   }
 
@@ -392,8 +397,8 @@ class MessageTileWidget extends ConsumerWidget {
           ParentMessage(
             parentMessage: parentMessage,
             replyPreview: messageModel.replyPreview,
-            onTap: _replyPreviewTap(),
-            accentColor: _replyPreviewAccentColor(),
+            onTap: _replyPreviewTap(ref.read(userProvider)?.id ?? ''),
+            accentColor: _replyPreviewAccentColor(ref.read(userProvider)?.id ?? ''),
           ),
         if (text.trim().isNotEmpty)
           isBotStartCommand && onBotStart != null
