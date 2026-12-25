@@ -10,6 +10,7 @@ on:
       - fix/zenora-chat-scroll-back-skeleton-greeting-sticker-20261225
       - fix/zenora-chat-back-reply-gesture-arbitration-20261225
       - feat/zenora-reply-accent-sticker-outline-skeleton-20261225
+      - feat/zenora-optimistic-media-retry-telegram-error-20261226
   pull_request:
     types: [opened, synchronize, reopened]
 jobs:
