@@ -104,6 +104,7 @@ class ChattingController {
   final Set<String> _stickerSendInProgress = <String>{};
   final Set<String> _gifSendInProgress = <String>{};
   final Set<String> _albumSendInProgress = <String>{};
+  final Map<String, Timer> _mediaRetryTimers = <String, Timer>{};
   final Set<String> _textEditInProgress = <String>{};
   final Set<String> _groupReadStateSyncInProgress = <String>{};
   final Map<String, Future<void>> _reactionRequestQueues =
@@ -338,9 +339,100 @@ class ChattingController {
   }
 
   Future<void> _clearAutomaticMediaRetry(String chatId, String localMessageId) async {
+    final key = '$chatId:$localMessageId';
+    _mediaRetryTimers.remove(key)?.cancel();
     if (!Hive.isBoxOpen('zenora-session')) return;
     await Hive.box('zenora-session')
         .delete(_mediaRetryStorageKey(chatId, localMessageId));
+  }
+
+  void _scheduleAutomaticMediaRetry({
+    required String chatId,
+    required String localMessageId,
+    required Duration delay,
+  }) {
+    final key = '$chatId:$localMessageId';
+    _mediaRetryTimers.remove(key)?.cancel();
+    _mediaRetryTimers[key] = Timer(delay, () {
+      _mediaRetryTimers.remove(key);
+      if (_isAutomaticMediaRetryDue(chatId, localMessageId)) {
+        unawaited(_retryPendingZenoraMediaMessage(
+          chatId: chatId,
+          localMessageId: localMessageId,
+        ));
+      }
+    });
+  }
+
+  Future<void> _retryPendingZenoraMediaMessage({
+    required String chatId,
+    required String localMessageId,
+  }) async {
+    final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
+    if (chat == null) return;
+    MessageModel? pending;
+    for (final candidate in chat.messages) {
+      if (candidate.localId == localMessageId && candidate.id == null) {
+        pending = candidate;
+        break;
+      }
+    }
+    if (pending == null) return;
+    final content = pending.content;
+    if (content is ImageContent) {
+      final items = content.mediaItems ?? const <Map<String, dynamic>>[];
+      if (items.length > 1) {
+        final paths = items
+            .map((item) => (item['filePath'] ?? item['file_path'] ?? '').toString().trim())
+            .toList(growable: false);
+        final durations = items
+            .map((item) => int.tryParse((item['duration'] ?? '0').toString()) ?? 0)
+            .toList(growable: false);
+        if (paths.every((path) => path.isNotEmpty)) {
+          await sendPhotoAlbum(
+            chatId: chatId,
+            filePaths: paths,
+            caption: content.caption ?? '',
+            replyToMessageId: pending.parentMessage,
+            durationsSeconds: durations,
+            localMessageId: localMessageId,
+          );
+        }
+      } else {
+        await _sendPendingZenoraPhotoMessage(
+          chatId: chatId,
+          localMessageId: localMessageId,
+        );
+      }
+    } else if (content is VideoContent && content.isVideoNote) {
+      final path = (content.filePath ?? '').trim();
+      if (path.isNotEmpty) {
+        await sendVideoNote(
+          chatId: chatId,
+          filePath: path,
+          fileName: content.fileName,
+          caption: content.caption ?? '',
+          durationSeconds: content.duration ?? 0,
+          replyToMessageId: pending.parentMessage,
+          localMessageId: localMessageId,
+        );
+      }
+    } else if (content is VideoContent) {
+      await _sendPendingZenoraVideoMessage(
+        chatId: chatId,
+        localMessageId: localMessageId,
+      );
+    } else if (content is AudioContent) {
+      await _sendPendingZenoraVoiceMessage(
+        chatId: chatId,
+        localMessageId: localMessageId,
+      );
+    } else if (content is DocumentContent) {
+      await _sendPendingZenoraDocumentMessage(
+        chatId: chatId,
+        localMessageId: localMessageId,
+      );
+    }
   }
 
   Future<void> _handleAutomaticMediaFailure({
@@ -420,6 +512,15 @@ class ChattingController {
       );
     }
     await _persistCurrentZenoraChats();
+    if (canRetry) {
+      _scheduleAutomaticMediaRetry(
+        chatId: chatId,
+        localMessageId: localMessageId,
+        delay: retryDelay,
+      );
+    } else {
+      _mediaRetryTimers.remove('$chatId:$localMessageId')?.cancel();
+    }
   }
 
 
