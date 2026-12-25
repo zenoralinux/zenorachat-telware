@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart';
+import 'package:telware_cross_platform/core/gestures/zenora_horizontal_gesture_policy.dart';
 
 /// Telegram-style horizontal reply gesture, scoped to the message bubble.
 ///
@@ -84,12 +86,27 @@ class _ZenoraSwipeToReplyState extends State<ZenoraSwipeToReply> {
         ? Duration.zero
         : const Duration(milliseconds: 180);
 
-    return GestureDetector(
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+
+    return RawGestureDetector(
       behavior: HitTestBehavior.deferToChild,
-      onHorizontalDragStart: widget.enabled ? _handleStart : null,
-      onHorizontalDragUpdate: widget.enabled ? _handleUpdate : null,
-      onHorizontalDragEnd: widget.enabled ? _handleEnd : null,
-      onHorizontalDragCancel: widget.enabled ? _handleCancel : null,
+      gestures: widget.enabled
+          ? <Type, GestureRecognizerFactory>{
+              _ZenoraReplyGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<
+                      _ZenoraReplyGestureRecognizer>(
+                () => _ZenoraReplyGestureRecognizer(isRtl: isRtl),
+                (recognizer) {
+                  recognizer
+                    ..isRtl = isRtl
+                    ..onStart = _handleStart
+                    ..onUpdate = _handleUpdate
+                    ..onEnd = _handleEnd
+                    ..onCancel = _handleCancel;
+                },
+              ),
+            }
+          : const <Type, GestureRecognizerFactory>{},
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -132,5 +149,74 @@ class _ZenoraSwipeToReplyState extends State<ZenoraSwipeToReply> {
         ],
       ),
     );
+  }
+}
+
+
+/// A horizontal recognizer that only accepts the logical Reply direction.
+///
+/// Rejecting the opposite direction before calling the superclass is
+/// important: that pointer is then free for the Route-level Back recognizer.
+/// Vertical gestures remain governed by Flutter's normal horizontal-drag
+/// slop/axis arbitration and continue to reach the chat ListView.
+class _ZenoraReplyGestureRecognizer extends HorizontalDragGestureRecognizer {
+  _ZenoraReplyGestureRecognizer({required this.isRtl})
+      : super(debugOwner: 'ZenoraSwipeToReply');
+
+  bool isRtl;
+  final Map<int, Offset> _pointerDownPositions = <int, Offset>{};
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    _pointerDownPositions[event.pointer] = event.position;
+    super.addAllowedPointer(event);
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerMoveEvent) {
+      final start = _pointerDownPositions[event.pointer];
+      if (start != null) {
+        final delta = event.position - start;
+        final isHorizontal =
+            ZenoraHorizontalGesturePolicy.isHorizontalIntent(delta);
+        final isMovingAwayFromReply =
+            !ZenoraHorizontalGesturePolicy.isReplyDirection(
+          delta,
+          isRtl: isRtl,
+        );
+
+        // Do not consume a Back-direction drag and then finish as a no-op.
+        if (isHorizontal && isMovingAwayFromReply) {
+          _pointerDownPositions.remove(event.pointer);
+          resolvePointer(event.pointer, GestureDisposition.rejected);
+          return;
+        }
+      }
+    }
+
+    super.handleEvent(event);
+
+    if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _pointerDownPositions.remove(event.pointer);
+    }
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    _pointerDownPositions.remove(pointer);
+    super.didStopTrackingLastPointer(pointer);
+  }
+
+  @override
+  void rejectGesture(int pointer) {
+    _pointerDownPositions.remove(pointer);
+    super.rejectGesture(pointer);
+  }
+
+  @override
+  void dispose() {
+    _pointerDownPositions.clear();
+    super.dispose();
   }
 }
