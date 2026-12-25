@@ -954,6 +954,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
             ),
           ),
           ),
+        ),
         ],
       ),
     );
