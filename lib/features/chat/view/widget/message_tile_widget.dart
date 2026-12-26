@@ -29,6 +29,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_video_me
 import 'package:telware_cross_platform/features/chat/view/widget/parent_message.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sender_name_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_message_widget.dart';
+import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/gif_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_pack_sheet.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_player_widget.dart';
@@ -394,6 +395,7 @@ class MessageTileWidget extends ConsumerWidget {
             replyPreview: messageModel.replyPreview,
             onTap: _replyPreviewTap(),
             accentColor: _replyPreviewAccentColor(),
+            isOutgoing: isSentByMe,
           ),
         if (text.trim().isNotEmpty)
           isBotStartCommand && onBotStart != null
@@ -1216,6 +1218,7 @@ class MessageTileWidget extends ConsumerWidget {
                       replyPreview: messageModel.replyPreview,
                       onTap: _replyPreviewTap(),
                       accentColor: _replyPreviewAccentColor(),
+            isOutgoing: isSentByMe,
                     ),
                   Builder(
                     builder: (mediaContext) {
@@ -1683,6 +1686,10 @@ class MessageTileWidget extends ConsumerWidget {
           filePath: messageModel.content?.toJson()["filePath"],
           url: messageModel.content?.toJson()["stickerUrl"],
           stickerName: messageModel.content?.toJson()["stickerName"] ?? '',
+          previewUrl: (messageModel.content is StickerContent
+                  ? (messageModel.content as StickerContent).previewUrl
+                  : null) ??
+              stickerPreviewUrlFromMediaUrl(messageModel.content?.getMediaURL()),
           onOpenPack: () {
             final stickerName =
                 (messageModel.content?.toJson()["stickerName"] ?? '').toString();
