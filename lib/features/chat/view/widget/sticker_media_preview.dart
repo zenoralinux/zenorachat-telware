@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/sticker_alpha_skeleton.dart';
 
 /// Small lazy media renderer shared by the composer and sticker-pack sheet.
 class StickerMediaPreview extends StatefulWidget {
@@ -11,11 +12,13 @@ class StickerMediaPreview extends StatefulWidget {
     required this.url,
     this.animated = false,
     this.fit = BoxFit.contain,
+    this.placeholderUrl,
   });
 
   final String url;
   final bool animated;
   final BoxFit fit;
+  final String? placeholderUrl;
 
   @override
   State<StickerMediaPreview> createState() => _StickerMediaPreviewState();
@@ -98,13 +101,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview> {
     if (widget.animated) {
       final controller = _controller;
       if (!_ready || controller == null || !controller.value.isInitialized) {
-        return const Center(
-          child: SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 1.8),
-          ),
-        );
+        return StickerAlphaSkeleton(previewUrl: widget.placeholderUrl ?? '');
       }
       return FittedBox(
         fit: widget.fit,
@@ -122,13 +119,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview> {
       filterQuality: FilterQuality.medium,
       loadingBuilder: (context, child, progress) {
         if (progress == null) return child;
-        return const Center(
-          child: SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 1.8),
-          ),
-        );
+        return StickerAlphaSkeleton(previewUrl: widget.placeholderUrl ?? '');
       },
       errorBuilder: (_, __, ___) => const Center(
         child: Icon(Icons.broken_image_outlined, color: Palette.accentText),
