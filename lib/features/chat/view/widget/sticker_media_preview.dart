@@ -21,6 +21,7 @@ class StickerMediaPreview extends StatefulWidget {
     this.fit = BoxFit.contain,
     this.placeholderUrl,
     this.cacheIdentity = '',
+    this.enabled = true,
   });
 
   final String url;
@@ -31,6 +32,7 @@ class StickerMediaPreview extends StatefulWidget {
   /// Use the exact sticker token passed to StickerMessageWidget (for example
   /// "pack-name/sticker.webp") so every surface resolves to the same cache key.
   final String cacheIdentity;
+  final bool enabled;
 
   @override
   State<StickerMediaPreview> createState() => _StickerMediaPreviewState();
@@ -56,7 +58,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       WidgetsBinding.instance.lifecycleState == null ||
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
-  bool get _canRender => _visible && _appIsActive;
+  bool get _canRender => widget.enabled && _visible && _appIsActive;
 
   @override
   void initState() {
@@ -71,6 +73,8 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
         oldWidget.animated != widget.animated ||
         oldWidget.cacheIdentity != widget.cacheIdentity) {
       _resetMedia();
+      _syncMedia();
+    } else if (oldWidget.enabled != widget.enabled) {
       _syncMedia();
     }
   }
@@ -120,7 +124,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   void _syncMedia() {
     if (!_canRender || widget.url.trim().isEmpty || _failed) {
       _StickerVideoPlaybackPool.cancel(this);
-      if (!_visible || !_appIsActive || !widget.animated) {
+      if (!widget.enabled || !_visible || !_appIsActive || !widget.animated) {
         unawaited(_disposeController());
       }
       return;
@@ -353,7 +357,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   @override
   Widget build(BuildContext context) {
     final Widget media;
-    if (widget.url.trim().isEmpty || !_visible || !_appIsActive) {
+    if (widget.url.trim().isEmpty || !widget.enabled || !_visible || !_appIsActive) {
       media = _placeholder();
     } else {
       media = widget.animated
