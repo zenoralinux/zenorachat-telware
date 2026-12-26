@@ -650,18 +650,10 @@ class _StickerMediaPlaybackCoordinator {
         if (batchRevision == _revision) break;
       }
     } finally {
+      // Every visibility change increments _revision. The loop above consumes
+      // those changes before exiting, so an unconditional follow-up timer here
+      // would create a permanent playback scheduling loop on tall grids.
       _processing = false;
-      if (_appActive &&
-          _visible.isNotEmpty &&
-          _settleTimer == null &&
-          _revision > 0) {
-        // A visibility update may have arrived while the previous batch was
-        // completing. Schedule one fresh pass instead of losing that update.
-        final selected = _visible.values.toList()..sort();
-        if (selected.length > _maxActivePlayers) {
-          _scheduleBatch(pauseVisible: false);
-        }
-      }
     }
   }
 }

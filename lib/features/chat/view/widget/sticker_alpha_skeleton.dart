@@ -85,7 +85,6 @@ class _StickerAlphaSkeletonState extends State<StickerAlphaSkeleton>
   @override
   Widget build(BuildContext context) {
     final path = (widget.previewPath ?? '').trim();
-    final url = widget.previewUrl.trim();
     final Widget image;
     if (path.isNotEmpty && File(path).existsSync()) {
       image = _shimmerImage(FileImage(File(path)));
