@@ -75,6 +75,9 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
         oldWidget.animated != widget.animated ||
         oldWidget.cacheIdentity != widget.cacheIdentity) {
       _resetMedia();
+      _StickerVideoPlaybackPool.updateVisibility(
+        this, _visible && widget.animated && widget.enabled && _appIsActive, _visibleFraction,
+      );
       _syncMedia();
     } else if (oldWidget.enabled != widget.enabled) {
       _StickerVideoPlaybackPool.updateVisibility(
@@ -172,6 +175,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       for (var attempt = 0; attempt < 3 && path == null; attempt++) {
         try {
           path = await _ensureCached();
+          if (path == null) lastError = const FormatException('Sticker download returned no file');
         } catch (error) {
           lastError = error;
           if (attempt < 2) await Future<void>.delayed(Duration(milliseconds: 350 * (attempt + 1)));
@@ -242,11 +246,6 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
 
       await next.setLooping(true);
       await next.setVolume(0);
-      _StickerVideoPlaybackPool.markPrepared(this, () async {
-        final current = _controller;
-        if (!mounted || !widget.enabled || !_visible || !_appIsActive || current == null || !current.value.isInitialized) return;
-        await current.play();
-      });
       if (!mounted || generation != _requestGeneration ||
           !identical(_controller, next) || !_canRender) {
         await next.dispose();
@@ -257,6 +256,11 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       setState(() {
         _ready = true;
         _failed = false;
+      });
+      _StickerVideoPlaybackPool.markPrepared(this, () async {
+        final current = _controller;
+        if (!mounted || !widget.enabled || !_visible || !_appIsActive || current == null || !current.value.isInitialized) return;
+        await current.play();
       });
       _StickerVideoPlaybackPool.requestSynchronizedStart(this);
     } catch (error) {
