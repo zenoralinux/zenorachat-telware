@@ -2127,6 +2127,20 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     return true;
   }
 
+  Future<bool> _sendLocalStickerMessage({required String filePath, required String fileName, required WidgetRef ref}) async {
+    if (_isRoomPreview || editMessage != null || !chatModel.canSendMessages) return false;
+    final sent = await ref.read(chattingControllerProvider).sendLocalStickerMessage(
+      chatId: chatModel.id ?? widget.chatId,
+      filePath: filePath,
+      fileName: fileName,
+      replyToMessageId: replyMessage?.id,
+    );
+    if (!sent) { showToastMessage('Failed to send sticker'); return false; }
+    if (mounted && replyMessage != null) setState(() => replyMessage = null);
+    _unreferenceMessages();
+    return true;
+  }
+
   Future<bool> _sendStickerMessage(String stickerName) async {
     if (_isRoomPreview || editMessage != null || !chatModel.canSendMessages) {
       return false;
@@ -3444,6 +3458,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             chatID: chatID,
                             sendMessage: _sendMessage,
                             onSendSticker: _sendStickerMessage,
+                            onSendLocalSticker: _sendLocalStickerMessage,
                             onSendGif: _sendSavedGifMessage,
                             onSendVideoAsGif: _sendVideoAsGif,
                             sendAlbum: _sendPhotoAlbum,

@@ -115,6 +115,7 @@ class ZenoraStickerPreviewService {
   static Future<String?> saveRenderedPreview({
     required String sourcePath,
     required Uint8List pngBytes,
+    bool requireTransparency = false,
   }) async {
     if (sourcePath.trim().isEmpty ||
         pngBytes.isEmpty ||
@@ -125,8 +126,19 @@ class ZenoraStickerPreviewService {
 
     try {
       final decoded = img.decodePng(pngBytes);
-      if (decoded == null || decoded.width <= 0 || decoded.height <= 0) {
-        return null;
+      if (decoded == null || decoded.width <= 0 || decoded.height <= 0) return null;
+      if (requireTransparency) {
+        var transparent = false;
+        var visible = false;
+        for (var y = 0; y < decoded.height && !(transparent && visible); y += 2) {
+          for (var x = 0; x < decoded.width; x += 2) {
+            final alpha = decoded.getPixel(x, y).a;
+            if (alpha < 250) transparent = true;
+            if (alpha > 5) visible = true;
+            if (transparent && visible) break;
+          }
+        }
+        if (!transparent || !visible) return null;
       }
 
       final bounded = _resizeToMaxEdge(decoded, maxPreviewEdge);
@@ -172,7 +184,7 @@ class ZenoraStickerPreviewService {
   /// entries; size and modification time invalidate previews when replaced.
   static Future<String> _sourceKey(File source) async {
     final stat = await source.stat();
-    final identity = source.absolute.path + '|' +
+    final identity = 'preview-v2|' + source.absolute.path + '|' +
         stat.size.toString() + '|' +
         stat.modified.microsecondsSinceEpoch.toString();
     var hash = 0x811c9dc5;

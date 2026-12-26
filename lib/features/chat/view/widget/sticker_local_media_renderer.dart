@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:fvp/fvp.dart';
 import 'package:lottie/lottie.dart';
 import 'package:video_player/video_player.dart';
 import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
@@ -142,11 +143,15 @@ class _StickerLocalMediaRendererState extends State<StickerLocalMediaRenderer> {
       setState(() => _videoInitialized = true);
       await next.play();
 
-      // Let FVP paint its real first decoded frame into the Flutter texture.
+      // Scene.toImage() omits TextureLayer pixels; capture FVP's decoded RGBA frame.
       await WidgetsBinding.instance.endOfFrame;
       if (_previewPath == null) {
-        await Future<void>.delayed(const Duration(milliseconds: 90));
-        final captured = await _captureRenderedFrame(generation);
+        String? captured;
+        for (var attempt = 0; attempt < 5 && captured == null; attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          if (!mounted || generation != _generation) return;
+          captured = await _captureVideoSnapshot(next);
+        }
         if (!mounted || generation != _generation) return;
         if (captured != null) {
           setState(() => _previewPath = captured);
@@ -171,6 +176,31 @@ class _StickerLocalMediaRendererState extends State<StickerLocalMediaRenderer> {
       }
       await next?.dispose();
       if (identical(_videoController, next)) _videoController = null;
+    }
+  }
+
+  Future<String?> _captureVideoSnapshot(VideoPlayerController controller) async {
+    try {
+      final size = controller.value.size;
+      final width = size.width.round();
+      final height = size.height.round();
+      if (width <= 0 || height <= 0 || width * height > 4 * 1024 * 1024) return null;
+      final rgba = await controller.snapshot(width: width, height: height);
+      if (rgba == null || rgba.length != width * height * 4) return null;
+      final completer = Completer<ui.Image>();
+      ui.decodeImageFromPixels(rgba, width, height, ui.PixelFormat.rgba8888, completer.complete);
+      final image = await completer.future;
+      try {
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        if (data == null || data.lengthInBytes == 0) return null;
+        final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+        return ZenoraStickerPreviewService.saveRenderedPreview(
+          sourcePath: widget.filePath, pngBytes: bytes, requireTransparency: true,
+        );
+      } finally { image.dispose(); }
+    } catch (error) {
+      debugPrint('FVP WEBM sticker snapshot failed: $error');
+      return null;
     }
   }
 

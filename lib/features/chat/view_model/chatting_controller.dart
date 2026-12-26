@@ -1675,6 +1675,36 @@ class ChattingController {
   }
 
 
+  /// Sends one local WEBP/WEBM sticker selected from the device gallery.
+  Future<bool> sendLocalStickerMessage({required String chatId, required String filePath, required String fileName, String? replyToMessageId}) async {
+    final normalizedChatId = chatId.trim();
+    final roomId = int.tryParse(normalizedChatId) ?? 0;
+    final name = fileName.trim();
+    final lower = name.toLowerCase();
+    if (roomId <= 0 || !(lower.endsWith('.webp') || lower.endsWith('.webm'))) return false;
+    final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(normalizedChatId);
+    if (chat == null || !chat.canSendMessages) return false;
+    final operationKey = '$normalizedChatId:local-sticker:$name';
+    if (!_stickerSendInProgress.add(operationKey)) return false;
+    try {
+      final replyToId = int.tryParse(replyToMessageId ?? '') ?? 0;
+      final payload = await ZenoraApiClient.instance.sendStickerAssetMessage(
+        roomId: roomId, filePath: filePath, fileName: name, replyToId: replyToId,
+      );
+      final rawMessage = payload['message'];
+      if (rawMessage is! Map) throw const ZenoraApiException('STICKER_SEND_ACK_INVALID', 502);
+      final messageId = int.tryParse((rawMessage['message_id'] ?? rawMessage['id'] ?? '').toString()) ?? 0;
+      if (messageId <= 0) throw const ZenoraApiException('STICKER_SEND_ACK_INVALID', 502);
+      final refreshed = await loadOldMsgs(chatId: normalizedChatId, count: 8, pageMsgId: '', afterMessageId: messageId > 1 ? messageId - 1 : 0);
+      if (!refreshed) unawaited(syncNewMessages(chatId: normalizedChatId));
+      return true;
+    } catch (error, stackTrace) {
+      debugPrint('Zenora local sticker send failed: $error');
+      debugPrint(stackTrace.toString());
+      return false;
+    } finally { _stickerSendInProgress.remove(operationKey); }
+  }
+
   /// Sends the exact local greeting TGS asset currently shown on an empty
   /// conversation. The upload is linked as a sticker message, never a document.
   Future<bool> sendGreetingStickerMessage({

@@ -36,6 +36,7 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
   final String? chatID;
   final Future<bool> Function(String stickerName) onSendSticker;
   final Future<bool> Function(GifItem gif) onSendGif;
+  final Future<bool> Function({required String filePath, required String fileName, required WidgetRef ref})? onSendLocalSticker;
   final Future<bool> Function({
     required String filePath,
     required String fileName,
@@ -80,6 +81,7 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
     required this.controller,
     required this.onSendSticker,
     required this.onSendGif,
+    this.onSendLocalSticker,
     this.onSendVideoAsGif,
     required this.unreferenceMessages,
     required this.editMessage,
@@ -688,12 +690,15 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
         final mimeType =
             (asset.mimeType ?? lookupMimeType(localPath) ?? '').toLowerCase();
+        final lowerName = fileName.toLowerCase();
+        final isWebm = mimeType == 'video/webm' || lowerName.endsWith('.webm');
+        final isWebp = mimeType == 'image/webp' || lowerName.endsWith('.webp');
         final String contentType;
-        if (asset.type == AssetType.video) {
+        if (asset.type == AssetType.video || isWebm) {
           contentType = 'video';
         } else if (mimeType == 'image/gif') {
           contentType = 'GIF';
-        } else if (asset.type == AssetType.image) {
+        } else if (asset.type == AssetType.image || isWebp) {
           contentType = 'image';
         } else {
           await File(localPath).delete();
@@ -785,6 +790,34 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
     if (selected.isEmpty) {
       showToastMessage('No supported media could be prepared');
+      return;
+    }
+
+    if (result.sendAsSticker) {
+      if (selected.length != 1 || widget.onSendLocalSticker == null) {
+        showToastMessage('Send as Sticker requires one WEBP or WEBM file.');
+        return;
+      }
+      final item = selected.single;
+      final path = item['path'] as String;
+      final name = item['fileName'] as String;
+      final lowerName = name.toLowerCase();
+      final mimeType = (item['mime'] as String? ?? lookupMimeType(path) ?? '').toLowerCase();
+      final valid = (lowerName.endsWith('.webp') && mimeType == 'image/webp') ||
+          (lowerName.endsWith('.webm') && mimeType == 'video/webm');
+      if (!valid) {
+        showToastMessage('Only valid WEBP or WEBM stickers can be sent.');
+        return;
+      }
+      try {
+        final sent = await widget.onSendLocalSticker!(filePath: path, fileName: name, ref: ref);
+        if (sent && mounted) setState(() {});
+      } finally {
+        try {
+          final temporary = File(path);
+          if (await temporary.exists()) await temporary.delete();
+        } catch (_) {}
+      }
       return;
     }
 

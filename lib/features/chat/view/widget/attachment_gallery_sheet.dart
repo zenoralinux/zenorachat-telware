@@ -16,7 +16,7 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/selection_check_indicator.dart';
 
-enum _AttachmentGallerySendAction { asGif, asFile, withoutGrouping }
+enum _AttachmentGallerySendAction { asGif, asSticker, asFile, withoutGrouping }
 enum _AttachmentTab { gallery, music, files }
 
 class GalleryCapturedMedia {
@@ -69,6 +69,7 @@ class AttachmentGalleryResult {
     this.sendAsFile = false,
     this.sendWithoutGrouping = false,
     this.sendAsGif = false,
+    this.sendAsSticker = false,
   });
 
   final List<AssetEntity> assets;
@@ -78,6 +79,7 @@ class AttachmentGalleryResult {
   final bool sendAsFile;
   final bool sendWithoutGrouping;
   final bool sendAsGif;
+  final bool sendAsSticker;
 }
 
 Future<AttachmentGalleryResult?> showZenoraAttachmentGallery(
@@ -929,6 +931,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
 
   Future<void> _submitSelection({
     bool sendAsGif = false,
+    bool sendAsSticker = false,
     bool sendAsFile = false,
     bool sendWithoutGrouping = false,
   }) async {
@@ -950,6 +953,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
         sendAsFile: sendAsFile,
         sendWithoutGrouping: sendWithoutGrouping,
         sendAsGif: sendAsGif,
+        sendAsSticker: sendAsSticker,
       ),
     );
   }
@@ -961,6 +965,17 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
       _capturedMedia.isEmpty &&
       _selectedFiles.isEmpty &&
       _selectedMusicAssets.isEmpty;
+
+  bool get _canSendAsSticker {
+    if (_selectedCount != 1 || _selectedAssets.length != 1 ||
+        _capturedMedia.isNotEmpty || _selectedFiles.isNotEmpty ||
+        _selectedMusicAssets.isNotEmpty) return false;
+    final asset = _selectedAssets.single;
+    final mime = (asset.mimeType ?? '').toLowerCase();
+    final name = (asset.title ?? '').toLowerCase();
+    return mime == 'image/webp' || mime == 'video/webm' ||
+        name.endsWith('.webp') || name.endsWith('.webm');
+  }
 
   Widget _buildHeader() {
     return Padding(
@@ -1054,6 +1069,9 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 case _AttachmentGallerySendAction.asGif:
                   _submitSelection(sendAsGif: true);
                   break;
+                case _AttachmentGallerySendAction.asSticker:
+                  _submitSelection(sendAsSticker: true);
+                  break;
                 case _AttachmentGallerySendAction.asFile:
                   _submitSelection(sendAsFile: true);
                   break;
@@ -1077,6 +1095,16 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                       ),
                     ],
                   ),
+                ),
+              if (_canSendAsSticker)
+                PopupMenuItem<_AttachmentGallerySendAction>(
+                  value: _AttachmentGallerySendAction.asSticker,
+                  height: 50,
+                  child: const Row(children: [
+                    Icon(Icons.emoji_emotions_outlined, size: 20, color: Palette.accentText),
+                    SizedBox(width: 12),
+                    Text('Send as Sticker', style: TextStyle(color: Palette.primaryText, fontSize: 14)),
+                  ]),
                 ),
               PopupMenuItem<_AttachmentGallerySendAction>(
                 value: _AttachmentGallerySendAction.asFile,
