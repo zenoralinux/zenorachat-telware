@@ -1153,9 +1153,11 @@ class ChatRemoteRepository {
             break;
           case 'sticker':
             contentType = MessageContentType.sticker;
+            final stickerPreviewUrl = client.resolvePublicUrl(row['sticker_preview_url']);
             content = StickerContent(
               mediaUrl: mediaUrl.isEmpty ? null : mediaUrl,
               fileName: _stickerTokenFromRow(row, rawBody, rawFileName),
+              previewUrl: stickerPreviewUrl.isEmpty ? null : stickerPreviewUrl,
             );
             break;
           default:
@@ -1517,9 +1519,11 @@ class ChatRemoteRepository {
         break;
       case 'sticker':
         contentType = MessageContentType.sticker;
+        final stickerPreviewUrl = client.resolvePublicUrl(row['sticker_preview_url']);
         content = StickerContent(
           mediaUrl: fileUrl.isEmpty ? null : fileUrl,
           fileName: _stickerTokenFromRow(row, body, rawName),
+          previewUrl: stickerPreviewUrl.isEmpty ? null : stickerPreviewUrl,
         );
         break;
       default:
