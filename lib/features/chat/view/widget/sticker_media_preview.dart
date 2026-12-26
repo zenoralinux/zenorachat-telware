@@ -6,6 +6,7 @@ import 'package:video_player/video_player.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
+import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
 
 /// Sticker renderer shared by the picker and pack sheet.
 ///
@@ -306,7 +307,10 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   }
 
   Widget _placeholder() {
-    final preview = (widget.placeholderUrl ?? '').trim();
+    final suppliedPreview = (widget.placeholderUrl ?? '').trim();
+    final preview = suppliedPreview.isNotEmpty
+        ? suppliedPreview
+        : (widget.animated ? stickerPreviewUrlFromMediaUrl(widget.url) : widget.url);
     if (preview.isNotEmpty) {
       return Image.network(
         preview,
