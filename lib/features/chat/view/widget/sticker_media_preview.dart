@@ -124,9 +124,8 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     if (widget.animated) {
       _StickerMediaPlaybackCoordinator.register(this, _viewportTop);
     } else {
-      unawaited(_ensureCached().catchError((Object error) {
+      unawaited(_ensureCached().then<void>((_) {}).catchError((Object error) {
         debugPrint('Static sticker cache load failed: $error');
-        return null;
       }));
     }
   }
