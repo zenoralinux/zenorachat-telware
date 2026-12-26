@@ -394,6 +394,7 @@ class MessageTileWidget extends ConsumerWidget {
             replyPreview: messageModel.replyPreview,
             onTap: _replyPreviewTap(),
             accentColor: _replyPreviewAccentColor(),
+            isOutgoing: isSentByMe,
           ),
         if (text.trim().isNotEmpty)
           isBotStartCommand && onBotStart != null
@@ -1216,6 +1217,7 @@ class MessageTileWidget extends ConsumerWidget {
                       replyPreview: messageModel.replyPreview,
                       onTap: _replyPreviewTap(),
                       accentColor: _replyPreviewAccentColor(),
+                      isOutgoing: isSentByMe,
                     ),
                   Builder(
                     builder: (mediaContext) {
