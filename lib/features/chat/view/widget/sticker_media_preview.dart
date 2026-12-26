@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:video_player/video_player.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 
@@ -41,7 +41,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   static const double _minimumVisibleFraction = .08;
 
   VideoPlayerController? _controller;
-  ScrollPosition? _scrollPosition;
+  final Key _visibilityKey = UniqueKey();
   Future<String?>? _cacheFuture;
   String? _cachedPath;
   bool _visible = false;
@@ -66,20 +66,13 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _bindScrollPosition();
-    _scheduleVisibilityCheck();
-  }
-
-  @override
   void didUpdateWidget(covariant StickerMediaPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.url != widget.url ||
         oldWidget.animated != widget.animated ||
         oldWidget.cacheIdentity != widget.cacheIdentity) {
       _resetMedia();
-      _scheduleVisibilityCheck();
+      _syncMedia();
     }
   }
 
@@ -93,56 +86,17 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     _failed = false;
   }
 
-  void _bindScrollPosition() {
-    final next = Scrollable.maybeOf(context)?.position;
-    if (identical(next, _scrollPosition)) return;
-    _scrollPosition?.removeListener(_scheduleVisibilityCheck);
-    _scrollPosition = next;
-    _scrollPosition?.addListener(_scheduleVisibilityCheck);
-  }
+  void _handleVisibilityChanged(VisibilityInfo info) {
+    final visible = info.visibleFraction >= _minimumVisibleFraction;
+    if (visible == _visible) return;
 
-  void _scheduleVisibilityCheck() {
-    if (_visibilityCheckScheduled || !mounted) return;
-    _visibilityCheckScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _visibilityCheckScheduled = false;
-      if (mounted) _updateVisibility();
-    });
-  }
-
-  void _updateVisibility() {
-    var visible = true;
-    final scrollable = Scrollable.maybeOf(context);
-    final object = context.findRenderObject();
-
-    if (scrollable != null && object is RenderBox && object.hasSize) {
-      try {
-        final viewport = RenderAbstractViewport.of(object);
-        if (viewport is RenderBox && viewport.hasSize) {
-          final topLeft = object.localToGlobal(
-            Offset.zero,
-            ancestor: viewport,
-          );
-          final itemRect = topLeft & object.size;
-          final visibleRect = itemRect.intersect(Offset.zero & viewport.size);
-          final itemArea = itemRect.width * itemRect.height;
-          final visibleArea = visibleRect.isEmpty
-              ? 0.0
-              : visibleRect.width * visibleRect.height;
-          visible = itemArea <= 0 ||
-              visibleArea / itemArea >= _minimumVisibleFraction;
-        }
-      } catch (_) {
-        // If a non-standard scrollable cannot expose its viewport, keep the
-        // sticker usable rather than permanently suppressing its preview.
-        visible = true;
-      }
+    setState(() => _visible = visible);
+    if (visible) {
+      _syncMedia();
+    } else {
+      _StickerVideoPlaybackPool.cancel(this);
+      unawaited(_disposeController());
     }
-
-    if (visible != _visible) {
-      setState(() => _visible = visible);
-    }
-    _syncMedia();
   }
 
   Future<String?> _ensureCached() {
@@ -215,7 +169,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     } finally {
       _loading = false;
       if (mounted && generation != _requestGeneration) {
-        _scheduleVisibilityCheck();
+        _syncMedia();
       }
     }
   }
@@ -284,7 +238,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       if (_controller == null) _releaseDecoderSlot();
       if (mounted && ((generation != _requestGeneration) ||
           (_canRender && widget.animated && _controller == null && !_failed))) {
-        _scheduleVisibilityCheck();
+        _syncMedia();
       }
     }
   }
@@ -307,7 +261,6 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _scheduleVisibilityCheck();
       _syncMedia();
     } else {
       _StickerVideoPlaybackPool.cancel(this);
@@ -393,8 +346,6 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _scrollPosition?.removeListener(_scheduleVisibilityCheck);
-    _scrollPosition = null;
     _StickerVideoPlaybackPool.cancel(this);
     unawaited(_disposeController());
     super.dispose();
@@ -402,11 +353,19 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
 
   @override
   Widget build(BuildContext context) {
-    if (widget.url.trim().isEmpty) return _placeholder();
-    if (!_visible || !_appIsActive) return _placeholder();
-    return widget.animated
-        ? _buildAnimatedSticker()
-        : _buildStaticSticker();
+    final Widget media;
+    if (widget.url.trim().isEmpty || !_visible || !_appIsActive) {
+      media = _placeholder();
+    } else {
+      media = widget.animated
+          ? _buildAnimatedSticker()
+          : _buildStaticSticker();
+    }
+    return VisibilityDetector(
+      key: _visibilityKey,
+      onVisibilityChanged: _handleVisibilityChanged,
+      child: media,
+    );
   }
 }
 
