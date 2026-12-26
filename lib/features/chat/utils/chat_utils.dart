@@ -216,7 +216,40 @@ int _stableStickerHash(String value) {
 }
 
 Future<String?> _downloadAndCacheSticker(String url, String? originalFileName) async {
+  final cacheIdentity = '$url|\${originalFileName?.trim() ?? ''}';
+  final cacheHash = _stableStickerHash(cacheIdentity).toRadixString(16);
+
   try {
+    final directory = Directory(
+      '\${(await getApplicationSupportDirectory()).path}/zenora-stickers',
+    );
+    await directory.create(recursive: true);
+
+    // Check the durable cache before touching the network. The extension is
+    // determined from the validated payload, so probe only the supported
+    // sticker formats that this cache can store.
+    const cachedExtensions = <String>[
+      'webm', 'tgs', 'png', 'webp', 'gif', 'jpg', 'json',
+    ];
+    for (final extension in cachedExtensions) {
+      final cached = File('\${directory.path}/sticker_$cacheHash.$extension');
+      if (!await cached.exists()) continue;
+      try {
+        if (await cached.length() > 0) {
+          final cachedBytes = await cached.readAsBytes();
+          if (detectStickerExtension(cachedBytes) == extension) {
+            return cached.path;
+          }
+        }
+        await cached.delete();
+      } catch (error) {
+        debugPrint('Invalid sticker cache entry removed: $error');
+        try {
+          if (await cached.exists()) await cached.delete();
+        } catch (_) {}
+      }
+    }
+
     final bytes = await _downloadMediaBytes(url)
         .timeout(const Duration(seconds: 45));
     if (bytes == null || bytes.isEmpty) return null;
@@ -227,17 +260,8 @@ Future<String?> _downloadAndCacheSticker(String url, String? originalFileName) a
       return null;
     }
 
-    final directory = Directory(
-      '${(await getApplicationSupportDirectory()).path}/zenora-stickers',
-    );
-    await directory.create(recursive: true);
-
-    final cacheIdentity = '$url|${originalFileName?.trim() ?? ''}';
-    final cacheName =
-        'sticker_${_stableStickerHash(cacheIdentity).toRadixString(16)}.$extension';
-    final destination = File('${directory.path}/$cacheName');
-
-    if (await destination.exists()) {
+    final destination = File('\${directory.path}/sticker_$cacheHash.$extension');
+    if (await destination.exists() && await destination.length() > 0) {
       final existingBytes = await destination.readAsBytes();
       if (detectStickerExtension(existingBytes) == extension) {
         return destination.path;
@@ -245,21 +269,25 @@ Future<String?> _downloadAndCacheSticker(String url, String? originalFileName) a
     }
 
     final temporary = File(
-      '${destination.path}.${DateTime.now().microsecondsSinceEpoch}.part',
+      '\${destination.path}.\${DateTime.now().microsecondsSinceEpoch}.part',
     );
-    await temporary.writeAsBytes(bytes, flush: true);
-
-    final writtenBytes = await temporary.readAsBytes();
-    if (detectStickerExtension(writtenBytes) != extension) {
-      await temporary.delete();
-      return null;
+    try {
+      await temporary.writeAsBytes(bytes, flush: true);
+      final writtenBytes = await temporary.readAsBytes();
+      if (detectStickerExtension(writtenBytes) != extension) {
+        throw const FormatException('Sticker cache validation failed');
+      }
+      if (await destination.exists()) await destination.delete();
+      final savedFile = await temporary.rename(destination.path);
+      return savedFile.path;
+    } catch (_) {
+      if (await temporary.exists()) {
+        try {
+          await temporary.delete();
+        } catch (_) {}
+      }
+      rethrow;
     }
-
-    if (await destination.exists()) {
-      await destination.delete();
-    }
-    final savedFile = await temporary.rename(destination.path);
-    return savedFile.path;
   } catch (error) {
     debugPrint('Sticker download/cache failed: $error');
     return null;
