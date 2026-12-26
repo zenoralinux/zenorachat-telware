@@ -194,10 +194,11 @@ class StickerRepository {
     // favorites, Recent or installed-pack flags from an unscoped snapshot.
     if (_accountScope == 'guest') return null;
     try {
+      final supportDirectory = await getApplicationSupportDirectory();
       final directory = Directory(
-        '@@{(await getApplicationSupportDirectory()).path}/zenora-stickers',
+        supportDirectory.path + '/zenora-stickers',
       );
-      final legacyFile = File('@@{directory.path}/catalog-v1.json');
+      final legacyFile = File(directory.path + '/catalog-v1.json');
       if (!await legacyFile.exists() || await legacyFile.length() <= 0) {
         return null;
       }
