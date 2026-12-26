@@ -13,10 +13,21 @@ import 'package:telware_cross_platform/features/chat/models/sticker_models.dart'
 /// can open the picker offline. Pending preference changes are retained until
 /// the authenticated API accepts them.
 class StickerRepository {
-  final ZenoraApiClient _client;
+  final ZenoraApiClient? _client;
 
-  StickerRepository({ZenoraApiClient? client})
-      : _client = client ?? ZenoraApiClient.instance;
+  StickerRepository({ZenoraApiClient? client}) : _client = client;
+
+  // Resolve the authenticated singleton lazily. Reading a complete local
+  // catalog must work before dotenv/Hive/network services are initialized.
+  ZenoraApiClient get _apiClient => _client ?? ZenoraApiClient.instance;
+
+  String _resolveMediaUrl(String raw) {
+    final value = raw.trim();
+    if (value.isEmpty) return '';
+    final parsed = Uri.tryParse(value);
+    if (parsed != null && parsed.hasScheme) return value;
+    return _apiClient.resolvePublicUrl(value);
+  }
 
   static const int _cacheVersion = 1;
 
@@ -32,10 +43,8 @@ class StickerRepository {
     return StickerItem(
       name: sticker.name,
       displayName: sticker.displayName,
-      url: _client.resolvePublicUrl(sticker.url),
-      previewUrl: sticker.previewUrl.isEmpty
-          ? ''
-          : _client.resolvePublicUrl(sticker.previewUrl),
+      url: _resolveMediaUrl(sticker.url),
+      previewUrl: _resolveMediaUrl(sticker.previewUrl),
       packSlug: sticker.packSlug,
       packTitle: sticker.packTitle,
     );
@@ -151,7 +160,7 @@ class StickerRepository {
 
   Future<StickerCatalog> loadCatalog() async {
     try {
-      final payload = await _client.fetchStickerCatalog();
+      final payload = await _apiClient.fetchStickerCatalog();
       final parsed = _resolveCatalog(StickerCatalog.fromMap(payload));
       final cached = await _readSnapshot();
       var preferences = parsed.preferences;
@@ -161,7 +170,7 @@ class StickerRepository {
       // preference snapshot after the catalog request proves connectivity.
       if (cached?.pendingPreferences == true) {
         try {
-          final synced = await _client.saveStickerPreferences(
+          final synced = await _apiClient.saveStickerPreferences(
             favorites: cached!.catalog.preferences.favorites,
             enabledPacks: cached.catalog.preferences.enabledPacks,
           );
@@ -201,7 +210,7 @@ class StickerRepository {
     StickerPreferences preferences,
   ) async {
     try {
-      final payload = await _client.saveStickerPreferences(
+      final payload = await _apiClient.saveStickerPreferences(
         favorites: preferences.favorites,
         enabledPacks: preferences.enabledPacks,
       );
@@ -243,7 +252,7 @@ class StickerRepository {
     required String stickerName,
     int replyToId = 0,
   }) {
-    return _client.sendStickerMessage(
+    return _apiClient.sendStickerMessage(
       roomId: roomId,
       stickerName: stickerName,
       replyToId: replyToId,
