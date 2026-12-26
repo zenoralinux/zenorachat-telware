@@ -49,7 +49,6 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   double _viewportTop = double.infinity;
   bool _visible = false;
   bool _ready = false;
-  bool _failed = false;
 
   bool get _appIsActive =>
       WidgetsBinding.instance.lifecycleState == null ||
@@ -62,7 +61,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       ? widget.cacheIdentity.trim()
       : widget.url.trim();
 
-  String get _assetKey => '$_identity::\${widget.url.trim()}';
+  String get _assetKey => '$_identity::' + widget.url.trim();
 
   @override
   void initState() {
@@ -92,7 +91,6 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     _assetFuture = null;
     _cachedPath = null;
     _ready = false;
-    _failed = false;
     _controllerInitialization = null;
     final oldController = _controller;
     _controller = null;
@@ -117,8 +115,6 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       if (widget.animated) unawaited(_pauseController());
       return;
     }
-
-    _failed = false;
     if (widget.animated) {
       _StickerMediaPlaybackCoordinator.register(this, _viewportTop);
     } else {
@@ -148,7 +144,6 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       if (mounted && path != _cachedPath) {
         setState(() {
           _cachedPath = path;
-          _failed = false;
         });
       } else {
         _cachedPath = path;
@@ -167,7 +162,6 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     try {
       final path = await _ensureCached();
       if (path == null || !_canPrepare) {
-        if (mounted && path == null) setState(() => _failed = true);
         return;
       }
 
@@ -191,7 +185,6 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       }
     } catch (error) {
       debugPrint('Animated sticker preparation failed: $error');
-      if (mounted) setState(() => _failed = true);
     }
   }
 
@@ -219,7 +212,6 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       }
       setState(() {
         _ready = true;
-        _failed = false;
       });
     } catch (_) {
       if (identical(_controller, next)) {
@@ -239,7 +231,6 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       if (!controller.value.isPlaying) await controller.play();
     } catch (error) {
       debugPrint('Animated sticker playback failed: $error');
-      if (mounted) setState(() => _failed = true);
     }
   }
 
@@ -438,7 +429,7 @@ class _StickerMediaAssetLoadQueue {
             request.identity,
           );
         } catch (error) {
-          debugPrint('Sticker asset load attempt \${attempt + 1} failed: $error');
+          debugPrint('Sticker asset load attempt ' + (attempt + 1).toString() + ' failed: ' + error.toString());
         }
 
         if (cachedPath != null &&
