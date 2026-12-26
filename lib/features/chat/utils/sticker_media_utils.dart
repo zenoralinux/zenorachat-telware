@@ -109,9 +109,11 @@ String stickerPreviewUrlFromMediaUrl(String? mediaUrl) {
       !RegExp(r'\.(webp|webm)$', caseSensitive: false).hasMatch(uri.path)) {
     return '';
   }
-  return uri.replace(
+  return Uri(
+    scheme: uri.scheme,
+    userInfo: uri.userInfo,
+    host: uri.host,
+    port: uri.hasPort ? uri.port : null,
     path: '${uri.path}.preview.webp',
-    query: null,
-    fragment: null,
   ).toString();
 }
