@@ -1277,6 +1277,10 @@ jobs:
       - name: Build release APK
         id: apk
         timeout-minutes: 45
+        env:
+          # FVP 0.32.1 supports this mirror override. SourceForge returned an
+          # empty archive in CI; pin the matching MDK SDK release on GitHub.
+          FVP_DEPS_URL: https://github.com/wang-bin/mdk-sdk/releases/download/v0.32.0
         shell: bash
         run: |
           set -euo pipefail
