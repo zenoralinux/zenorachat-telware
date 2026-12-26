@@ -49,7 +49,6 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   bool _failed = false;
   bool _loading = false;
   bool _initializing = false;
-  bool _visibilityCheckScheduled = false;
   bool _hasDecoderSlot = false;
   int _requestGeneration = 0;
 
