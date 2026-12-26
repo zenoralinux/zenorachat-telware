@@ -7,11 +7,13 @@ import 'package:video_player/video_player.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/download_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/sticker_alpha_skeleton.dart';
 
 class StickerMessageWidget extends StatefulWidget {
   final String? filePath;
   final String stickerName;
   final String? url;
+  final String? previewUrl;
   final void Function(String?) onDownloadTap;
   final VoidCallback? onOpenPack;
 
@@ -20,6 +22,7 @@ class StickerMessageWidget extends StatefulWidget {
     this.filePath,
     required this.onDownloadTap,
     this.url,
+    this.previewUrl,
     required this.stickerName,
     this.onOpenPack,
   });
@@ -31,6 +34,7 @@ class StickerMessageWidget extends StatefulWidget {
 class _StickerMessageWidgetState extends State<StickerMessageWidget> {
   String? _filePath;
   bool _isDownloading = false;
+  bool _stickerCompositionReady = false;
 
   String? _existingPath(String? path) {
     if (path == null || path.isEmpty) return null;
@@ -51,6 +55,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.filePath != widget.filePath || oldWidget.url != widget.url) {
       _filePath = _existingPath(widget.filePath);
+      _stickerCompositionReady = false;
       if (_filePath == null && widget.url?.isNotEmpty == true) {
         _scheduleAutomaticDownload();
       }
@@ -101,38 +106,33 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
   }
 
   Widget _buildDownloadControl() {
-    if (_isDownloading) {
-      return const SizedBox(
-        width: 200,
-        height: 200,
-        child: Center(
-          child: SizedBox(
-            width: 34,
-            height: 34,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
-          ),
-        ),
-      );
-    }
-
     return SizedBox(
       width: 200,
       height: 200,
-      child: Center(
-        child: DownloadWidget(
-          onTap: (path) {
-            if (path != null && File(path).existsSync()) {
-              setState(() {
-                _filePath = path;
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(
+            child: StickerAlphaSkeleton(previewUrl: widget.previewUrl ?? ''),
+          ),
+          if (!_isDownloading)
+            Center(
+              child: DownloadWidget(
+                onTap: (path) {
+                  if (path != null && File(path).existsSync()) {
+                    setState(() {
+                      _filePath = path;
                     });
-            }
-            widget.onDownloadTap(path);
-          },
-          url: widget.url,
-          fileName: widget.stickerName,
-          color: Colors.white,
-          downloadOverride: downloadAndSaveStickerFile,
-        ),
+                  }
+                  widget.onDownloadTap(path);
+                },
+                url: widget.url,
+                fileName: widget.stickerName,
+                color: Colors.white,
+                downloadOverride: downloadAndSaveStickerFile,
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -141,25 +141,49 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
     final extension = stickerExtensionFromPath(path);
 
     if (extension == 'webm') {
-      return _StickerWebmPlayer(filePath: path);
+      return _StickerWebmPlayer(filePath: path, previewUrl: widget.previewUrl ?? '');
     }
 
     if (extension == 'tgs') {
-      return Lottie.file(
-        File(path),
-        width: 200,
-        height: 200,
-        fit: BoxFit.contain,
-        decoder: LottieComposition.decodeGZip,
+      return Stack(
+        alignment: Alignment.center,
+        children: [
+          if (!_stickerCompositionReady)
+            StickerAlphaSkeleton(previewUrl: widget.previewUrl ?? ''),
+          Lottie.file(
+            File(path),
+            width: 200,
+            height: 200,
+            fit: BoxFit.contain,
+            decoder: LottieComposition.decodeGZip,
+            onLoaded: (_) {
+              if (mounted && !_stickerCompositionReady) {
+                setState(() => _stickerCompositionReady = true);
+              }
+            },
+          ),
+        ],
       );
     }
 
     if (extension == 'json') {
-      return Lottie.file(
-        File(path),
-        width: 200,
-        height: 200,
-        fit: BoxFit.contain,
+      return Stack(
+        alignment: Alignment.center,
+        children: [
+          if (!_stickerCompositionReady)
+            StickerAlphaSkeleton(previewUrl: widget.previewUrl ?? ''),
+          Lottie.file(
+            File(path),
+            width: 200,
+            height: 200,
+            fit: BoxFit.contain,
+            onLoaded: (_) {
+              if (mounted && !_stickerCompositionReady) {
+                setState(() => _stickerCompositionReady = true);
+              }
+            },
+          ),
+        ],
       );
     }
 
@@ -172,6 +196,12 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
       fit: BoxFit.contain,
       gaplessPlayback: true,
       filterQuality: FilterQuality.medium,
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        if (frame == null && !wasSynchronouslyLoaded) {
+          return StickerAlphaSkeleton(previewUrl: widget.previewUrl ?? '');
+        }
+        return child;
+      },
       errorBuilder: (context, error, stackTrace) {
         debugPrint('Sticker image decode failed: $error');
         return const SizedBox(
@@ -207,8 +237,9 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
 /// texture path drops.
 class _StickerWebmPlayer extends StatefulWidget {
   final String filePath;
+  final String previewUrl;
 
-  const _StickerWebmPlayer({required this.filePath});
+  const _StickerWebmPlayer({required this.filePath, required this.previewUrl});
 
   @override
   State<_StickerWebmPlayer> createState() => _StickerWebmPlayerState();
@@ -299,17 +330,7 @@ class _StickerWebmPlayerState extends State<_StickerWebmPlayer> {
       );
     }
     if (!_isReady || controller == null || !controller.value.isInitialized) {
-      return const SizedBox(
-        width: 200,
-        height: 200,
-        child: Center(
-          child: SizedBox(
-            width: 28,
-            height: 28,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ),
-      );
+      return StickerAlphaSkeleton(previewUrl: widget.previewUrl);
     }
 
     final ratio = controller.value.aspectRatio;
