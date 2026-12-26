@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/utils/message_text_direction.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
@@ -12,12 +13,14 @@ class ParentMessage extends StatelessWidget {
     this.replyPreview,
     this.onTap,
     this.accentColor,
+    this.isOutgoing = false,
   });
 
   final MessageModel? parentMessage;
   final Map<String, dynamic>? replyPreview;
   final VoidCallback? onTap;
   final Color? accentColor;
+  final bool isOutgoing;
 
   String get _status => (replyPreview?['status'] ?? '').toString().trim();
 
@@ -143,6 +146,10 @@ class ParentMessage extends StatelessWidget {
         .toString();
 
     final accent = accentColor ?? Colors.white;
+    final bubbleBase = isOutgoing
+        ? const Color(0xFF607DEB)
+        : Palette.secondary;
+    final replySurface = Color.alphaBlend(accent.withOpacity(0.11), bubbleBase);
     final showMediaSummary = !unavailable && mediaLabel.isNotEmpty;
     final showBody = !unavailable &&
         text.isNotEmpty &&
@@ -155,7 +162,7 @@ class ParentMessage extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
         child: Container(
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.15),
+        color: replySurface,
         borderRadius: BorderRadius.circular(6),
         border: Border(
           left: BorderSide(color: accent, width: 4.0),
