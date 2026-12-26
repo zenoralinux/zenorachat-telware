@@ -188,34 +188,86 @@ class StickerRepository {
     }
   }
 
+  Future<_StickerCatalogSnapshot?> _migrateLegacyCatalog() async {
+    // The v1 file was global and may contain another account's offline
+    // preferences. Reuse only the shared public pack catalogue; never migrate
+    // favorites, Recent or installed-pack flags from an unscoped snapshot.
+    if (_accountScope == 'guest') return null;
+    try {
+      final directory = Directory(
+        '@@{(await getApplicationSupportDirectory()).path}/zenora-stickers',
+      );
+      final legacyFile = File('@@{directory.path}/catalog-v1.json');
+      if (!await legacyFile.exists() || await legacyFile.length() <= 0) {
+        return null;
+      }
+      final decoded = jsonDecode(await legacyFile.readAsString());
+      if (decoded is! Map ||
+          int.tryParse((decoded['version'] ?? '').toString()) != 1 ||
+          decoded['catalog'] is! Map) {
+        return null;
+      }
+      final rawCatalog = (decoded['catalog'] as Map).map(
+        (key, value) => MapEntry(key.toString(), value),
+      );
+      final legacyCatalog = StickerCatalog.fromMap(rawCatalog);
+      if (legacyCatalog.packs.isEmpty && legacyCatalog.stickers.isEmpty) {
+        return null;
+      }
+      final migrated = _resolveCatalog(
+        _withPreferences(
+          legacyCatalog,
+          const StickerPreferences(),
+        ),
+      );
+      await _writeCatalog(
+        migrated,
+        pendingPreferences: false,
+      );
+      debugPrint(
+        'Migrated the shared sticker catalogue to account scope $_accountScope without legacy preferences.',
+      );
+      return _StickerCatalogSnapshot(
+        catalog: migrated,
+        pendingPreferences: false,
+      );
+    } catch (error) {
+      debugPrint('Legacy sticker catalogue migration skipped: $error');
+      return null;
+    }
+  }
+
   Future<_StickerCatalogSnapshot?> _readSnapshot() async {
     try {
       final file = await _catalogCacheFile();
-      if (!await file.exists() || await file.length() <= 0) return null;
+      if (!await file.exists() || await file.length() <= 0) {
+        return _migrateLegacyCatalog();
+      }
       final decoded = jsonDecode(await file.readAsString());
-      if (decoded is! Map) return null;
+      if (decoded is! Map) return _migrateLegacyCatalog();
       final version = int.tryParse((decoded['version'] ?? '').toString());
       if (version != _cacheVersion ||
           decoded['account_scope'] != _accountScope) {
-        return null;
+        return _migrateLegacyCatalog();
       }
       final rawCatalog = decoded['catalog'];
-      if (rawCatalog is! Map) return null;
+      if (rawCatalog is! Map) return _migrateLegacyCatalog();
       final normalized = rawCatalog.map(
         (key, value) => MapEntry(key.toString(), value),
       );
       final parsed = StickerCatalog.fromMap(normalized);
-      if (parsed.packs.isEmpty && parsed.stickers.isEmpty) return null;
+      if (parsed.packs.isEmpty && parsed.stickers.isEmpty) {
+        return _migrateLegacyCatalog();
+      }
       return _StickerCatalogSnapshot(
         catalog: _resolveCatalog(parsed),
         pendingPreferences: decoded['pending_preferences'] == true,
       );
     } catch (error) {
-      debugPrint('Sticker catalog cache read failed: $error');
-      return null;
+      debugPrint('Sticker catalogue cache read failed: $error');
+      return _migrateLegacyCatalog();
     }
   }
-
   /// Returns the last valid account-scoped catalogue without contacting the API.
   Future<StickerCatalog?> loadCachedCatalog() async {
     return (await _readSnapshot())?.catalog;

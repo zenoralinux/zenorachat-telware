@@ -151,4 +151,69 @@ void main() {
     expect(accountA, isNotNull);
     expect(accountB, isNull);
   });
+
+  test('migrates the shared v1 pack catalogue without copying unscoped preferences', () async {
+    final cacheDirectory = Directory('${supportDirectory.path}/zenora-stickers');
+    await cacheDirectory.create(recursive: true);
+    final legacyFile = File('${cacheDirectory.path}/catalog-v1.json');
+    await legacyFile.writeAsString(jsonEncode({
+      'version': 1,
+      'saved_at': '2026-12-25T12:00:00Z',
+      'pending_preferences': true,
+      'catalog': {
+        'packs': [
+          {
+            'slug': 'animals',
+            'title': 'Animals',
+            'stickers': [
+              {
+                'name': 'animals/cat.webp',
+                'display_name': 'Cat',
+                'url': 'https://example.test/uploads/stickers/animals/cat.webp',
+                'preview_url': 'https://example.test/uploads/stickers/animals/cat.webp.preview.webp',
+                'pack_slug': 'animals',
+                'pack_title': 'Animals',
+              },
+            ],
+          },
+        ],
+        'stickers': [
+          {
+            'name': 'animals/cat.webp',
+            'display_name': 'Cat',
+            'url': 'https://example.test/uploads/stickers/animals/cat.webp',
+            'preview_url': 'https://example.test/uploads/stickers/animals/cat.webp.preview.webp',
+            'pack_slug': 'animals',
+            'pack_title': 'Animals',
+          },
+        ],
+        'preferences': {
+          'favorites': ['animals/cat.webp'],
+          'recent': ['animals/cat.webp'],
+          'enabled_packs': ['animals'],
+        },
+      },
+    }), flush: true);
+
+    final catalog = await StickerRepository(
+      accountIdProvider: () => 'account-b',
+    ).loadCachedCatalog();
+
+    expect(catalog, isNotNull);
+    expect(catalog!.packs.single.slug, 'animals');
+    expect(catalog.stickers.single.name, 'animals/cat.webp');
+    expect(catalog.preferences.favorites, isEmpty);
+    expect(catalog.preferences.recent, isEmpty);
+    expect(catalog.preferences.enabledPacks, isEmpty);
+
+    final migratedFile = File(
+      '${cacheDirectory.path}/catalog-v2-account-b.json',
+    );
+    expect(await migratedFile.exists(), isTrue);
+    final migratedPayload =
+        jsonDecode(await migratedFile.readAsString()) as Map;
+    expect(migratedPayload['account_scope'], 'account-b');
+    expect(migratedPayload['pending_preferences'], isFalse);
+  });
+
 }
