@@ -30,6 +30,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/parent_message.
 import 'package:telware_cross_platform/features/chat/view/widget/sender_name_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
+import 'package:telware_cross_platform/features/chat/utils/reply_preview_style.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/gif_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_pack_sheet.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_player_widget.dart';
@@ -301,6 +302,13 @@ class MessageTileWidget extends ConsumerWidget {
     return formatter.format(timestamp);
   }
 
+  bool get _useReplyPreviewIdentityAccent =>
+      shouldUseReplyPreviewIdentityAccent(
+        isOutgoing: isSentByMe,
+        isChannel: chat?.type == ChatType.channel,
+        isChannelGroupMirror: messageModel.isChannelGroupMirror,
+      );
+
   Color _replyPreviewAccentColor() {
     final preview = messageModel.replyPreview ?? const <String, dynamic>{};
     final parent = parentMessage;
@@ -395,6 +403,7 @@ class MessageTileWidget extends ConsumerWidget {
             replyPreview: messageModel.replyPreview,
             onTap: _replyPreviewTap(),
             accentColor: _replyPreviewAccentColor(),
+            useIdentityAccent: _useReplyPreviewIdentityAccent,
             isOutgoing: isSentByMe,
           ),
         if (text.trim().isNotEmpty)
@@ -1218,6 +1227,7 @@ class MessageTileWidget extends ConsumerWidget {
                       replyPreview: messageModel.replyPreview,
                       onTap: _replyPreviewTap(),
                       accentColor: _replyPreviewAccentColor(),
+            useIdentityAccent: _useReplyPreviewIdentityAccent,
             isOutgoing: isSentByMe,
                     ),
                   Builder(
