@@ -17,6 +17,7 @@ class ZenoraStickerPreviewService {
   ZenoraStickerPreviewService._();
 
   static const int maxPreviewEdge = 200;
+  static const int _cacheVersion = 2;
   static const int maxPreviewBytes = 1024 * 1024;
   static const int _cacheSoftLimitBytes = 48 * 1024 * 1024;
   static const int _cacheTargetBytes = 40 * 1024 * 1024;
@@ -38,9 +39,11 @@ class ZenoraStickerPreviewService {
         await destination.delete();
         return null;
       }
+      final decoded = img.decodePng(bytes);
       final width = _readPngDimension(bytes, 16);
       final height = _readPngDimension(bytes, 20);
-      if (width <= 0 || height <= 0 ||
+      if (decoded == null || !_hasVisiblePixels(decoded) ||
+          width <= 0 || height <= 0 ||
           math.max(width, height) > maxPreviewEdge) {
         await destination.delete();
         return null;
@@ -110,7 +113,35 @@ class ZenoraStickerPreviewService {
     return _encodeRasterStickerPreview(sourceBytes);
   }
 
-  /// Persists a PNG captured from a Flutter renderer (WEBM or Lottie/TGS).
+  /// Converts an RGBA frame returned by FVP into an alpha-preserving PNG.
+  static Future<String?> saveRgbaPreview({
+    required String sourcePath,
+    required int width,
+    required int height,
+    required Uint8List rgbaBytes,
+  }) async {
+    if (width <= 0 || height <= 0 ||
+        rgbaBytes.lengthInBytes != width * height * 4) {
+      return null;
+    }
+    try {
+      final frame = img.Image.fromBytes(
+        width: width,
+        height: height,
+        bytes: rgbaBytes.buffer,
+        bytesOffset: rgbaBytes.offsetInBytes,
+        numChannels: 4,
+        order: img.ChannelOrder.rgba,
+      );
+      final pngBytes = Uint8List.fromList(img.encodePng(frame, level: 8));
+      return saveRenderedPreview(sourcePath: sourcePath, pngBytes: pngBytes);
+    } catch (error) {
+      debugPrint('FVP WEBM snapshot conversion failed: $error');
+      return null;
+    }
+  }
+
+  /// Persists a PNG captured from a Flutter renderer (Lottie/TGS) or FVP.
   /// The image is validated and bounded before it reaches the disk cache.
   static Future<String?> saveRenderedPreview({
     required String sourcePath,
@@ -125,7 +156,8 @@ class ZenoraStickerPreviewService {
 
     try {
       final decoded = img.decodePng(pngBytes);
-      if (decoded == null || decoded.width <= 0 || decoded.height <= 0) {
+      if (decoded == null || decoded.width <= 0 || decoded.height <= 0 ||
+          !_hasVisiblePixels(decoded)) {
         return null;
       }
 
@@ -172,8 +204,9 @@ class ZenoraStickerPreviewService {
   /// entries; size and modification time invalidate previews when replaced.
   static Future<String> _sourceKey(File source) async {
     final stat = await source.stat();
-    final identity = source.absolute.path + '|' +
-        stat.size.toString() + '|' +
+    final identity = 'preview-v$_cacheVersion|' +
+        source.absolute.path + '|' +
+        stat.size.toString() + '|'
         stat.modified.microsecondsSinceEpoch.toString();
     var hash = 0x811c9dc5;
     for (final byte in utf8.encode(identity)) {
@@ -217,6 +250,13 @@ class ZenoraStickerPreviewService {
     } catch (error) {
       debugPrint('Sticker preview cache cleanup skipped: $error');
     }
+  }
+
+  static bool _hasVisiblePixels(img.Image image) {
+    for (final pixel in image) {
+      if (pixel.a > 0) return true;
+    }
+    return false;
   }
 
   static bool _hasPngSignature(List<int> bytes) {
