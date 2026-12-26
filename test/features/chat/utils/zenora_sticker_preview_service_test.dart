@@ -8,7 +8,13 @@ void main() {
   group('ZenoraStickerPreviewService local raster previews', () {
     test('keeps transparent pixels and bounds the first frame to 200px', () {
       final source = img.Image(width: 400, height: 200, numChannels: 4);
-      source.setPixelRgba(20, 20, 255, 40, 80, 255);
+      // Use a solid region instead of a single pixel: downsampling averages
+      // source samples, so a one-pixel opaque dot should become antialiased.
+      for (var y = 40; y < 80; y++) {
+        for (var x = 40; x < 80; x++) {
+          source.setPixelRgba(x, y, 255, 40, 80, 255);
+        }
+      }
       final sourceBytes = Uint8List.fromList(img.encodePng(source));
 
       final previewBytes =
@@ -20,7 +26,7 @@ void main() {
       expect(preview!.width, 200);
       expect(preview.height, 100);
       expect(preview.getPixel(0, 0).a.toInt(), 0);
-      expect(preview.getPixel(10, 10).a.toInt(), 255);
+      expect(preview.getPixel(30, 30).a.toInt(), 255);
     });
 
     test('rejects invalid bytes rather than creating a generic placeholder', () {
