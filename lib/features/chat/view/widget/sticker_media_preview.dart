@@ -513,7 +513,10 @@ class _StickerMediaPlaybackCoordinator {
   static void register(_StickerMediaPreviewState state, double viewportTop) {
     final wasVisible = _visible.containsKey(state);
     _visible[state] = viewportTop;
-    if (!wasVisible) _scheduleBatch();
+    // New tiles join the next sequential preparation pass without interrupting
+    // players that are still inside the viewport. On the first open, no player
+    // is active yet, so the complete initial visible set still starts together.
+    if (!wasVisible) _scheduleBatch(pauseVisible: false);
   }
 
   static void updatePriority(
