@@ -14,6 +14,7 @@ on:
       - feat/zenora-durable-media-cache-reply-ui-20261225
       - feat/zenora-chat-cache-gestures-selection-release-20261225
       - fix/zenora-chat-back-reply-gesture-arbitration-20261225
+      - fix/zenora-sticker-visibility-cache-playback-20261226
       - feat/zenora-in-chat-search-api-integration-20261223
       - feat/zenora-client-media-derivatives-phase2-20261224
       - fix/zenora-media-preview-200px-chatlist-30-20261224
