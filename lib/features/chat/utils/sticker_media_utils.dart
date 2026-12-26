@@ -94,3 +94,24 @@ String? stickerExtensionFromPath(String? path) {
   }
   return null;
 }
+
+ 
+/// Returns the alpha-preserving sidecar preview for public sticker-pack files.
+/// Protected media URLs and unrelated assets deliberately fall back to the
+/// local silhouette placeholder instead of guessing an endpoint.
+String stickerPreviewUrlFromMediaUrl(String? mediaUrl) {
+  final raw = (mediaUrl ?? '').trim();
+  if (raw.isEmpty) return '';
+  final uri = Uri.tryParse(raw);
+  if (uri == null ||
+      !uri.hasScheme ||
+      !uri.path.contains('/stickers/') ||
+      !RegExp(r'\.(webp|webm)$', caseSensitive: false).hasMatch(uri.path)) {
+    return '';
+  }
+  return uri.replace(
+    path: '${uri.path}.preview.webp',
+    query: null,
+    fragment: null,
+  ).toString();
+}
