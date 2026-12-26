@@ -83,3 +83,39 @@ void main() {
     });
   });
 }
+
+
+group('stickerPreviewUrlFromMediaUrl', () {
+  test('maps public WebP stickers to the sidecar preview', () {
+    expect(
+      stickerPreviewUrlFromMediaUrl(
+        'https://example.test/telegram/uploads/stickers/animals/cat.webp',
+      ),
+      'https://example.test/telegram/uploads/stickers/animals/cat.webp.preview.webp',
+    );
+  });
+
+  test('maps public WebM stickers to the sidecar preview', () {
+    expect(
+      stickerPreviewUrlFromMediaUrl(
+        'https://example.test/uploads/stickers/animals/cat.webm?old=1',
+      ),
+      'https://example.test/uploads/stickers/animals/cat.webm.preview.webp',
+    );
+  });
+
+  test('does not guess protected-media or unrelated paths', () {
+    expect(
+      stickerPreviewUrlFromMediaUrl(
+        'https://example.test/telegram/api/media_download.php?id=42',
+      ),
+      isEmpty,
+    );
+    expect(
+      stickerPreviewUrlFromMediaUrl(
+        'https://example.test/uploads/photos/cat.webp',
+      ),
+      isEmpty,
+    );
+  });
+});
