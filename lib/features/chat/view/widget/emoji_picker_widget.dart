@@ -93,7 +93,10 @@ class EmojiPickerWidget extends StatelessWidget {
                       ),
                       onEmojiSelected: onEmojiSelected,
                     ),
-                    _StickerPickerPanel(onStickerSelected: onStickerSelected),
+                    _StickerPickerPanel(
+                      onStickerSelected: onStickerSelected,
+                      enabled: emojiShowing,
+                    ),
                     _GifPickerPanel(onGifSelected: onGifSelected),
                   ],
                 ),
@@ -129,9 +132,13 @@ class EmojiPickerWidget extends StatelessWidget {
 }
 
 class _StickerPickerPanel extends StatefulWidget {
-  const _StickerPickerPanel({required this.onStickerSelected});
+  const _StickerPickerPanel({
+    required this.onStickerSelected,
+    required this.enabled,
+  });
 
   final Future<bool> Function(String stickerName) onStickerSelected;
+  final bool enabled;
 
   @override
   State<_StickerPickerPanel> createState() => _StickerPickerPanelState();
@@ -423,6 +430,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                         url: section.preview!.previewUrl,
                         animated: false,
                         cacheIdentity: section.preview!.name,
+                        enabled: widget.enabled,
                       ),
                     )
                   : Icon(
@@ -491,6 +499,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                           animated: sticker.isAnimatedVideo,
                           placeholderUrl: sticker.previewUrl,
                           cacheIdentity: sticker.name,
+                          enabled: widget.enabled,
                         ),
                       ),
                     ),
