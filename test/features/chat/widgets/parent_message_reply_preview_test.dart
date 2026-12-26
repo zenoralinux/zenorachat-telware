@@ -6,8 +6,11 @@ import 'package:telware_cross_platform/features/chat/view/widget/parent_message.
 void main() {
   Future<void> pumpReplyPreview(
     WidgetTester tester,
-    Map<String, dynamic> preview,
-  ) async {
+    Map<String, dynamic> preview, {
+    bool isOutgoing = false,
+    bool useIdentityAccent = true,
+    Color? accentColor,
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
@@ -17,6 +20,9 @@ void main() {
               child: ParentMessage(
                 parentMessage: null,
                 replyPreview: preview,
+                isOutgoing: isOutgoing,
+                useIdentityAccent: useIdentityAccent,
+                accentColor: accentColor,
               ),
             ),
           ),
@@ -75,4 +81,40 @@ void main() {
     expect(find.text('Voice message'), findsNothing);
     expect(find.text('Video message'), findsNothing);
   });
+  testWidgets('outgoing reply headers use white neutral styling', (tester) async {
+    await pumpReplyPreview(
+      tester,
+      <String, dynamic>{
+        'status': 'available',
+        'message_id': 413,
+        'sender_id': 29,
+        'sender_display_name': 'Jordan',
+        'text': 'Voice message',
+        'media_kind': 'voice',
+      },
+      isOutgoing: true,
+      useIdentityAccent: false,
+      accentColor: Colors.deepOrange,
+    );
+
+    final replyContainer = tester.widget<Container>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Container &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration as BoxDecoration).border != null,
+      ),
+    );
+    final decoration = replyContainer.decoration as BoxDecoration;
+    final border = decoration.border as Border;
+
+    expect(border.left.color, Colors.white);
+    expect(decoration.color, Colors.white.withOpacity(0.11));
+    expect(tester.widget<Text>(find.text('Jordan')).style?.color, Colors.white);
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.mic_rounded)).color,
+      Colors.white,
+    );
+  });
+
 }
