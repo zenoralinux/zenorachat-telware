@@ -526,8 +526,10 @@ class _StickerMediaPlaybackCoordinator {
   static void unregister(_StickerMediaPreviewState state) {
     final wasVisible = _visible.remove(state) != null;
     if (wasVisible) {
+      // Only the tile leaving the viewport is paused. Remaining visible
+      // players keep running; their synchronized start is not disturbed.
       unawaited(state._pauseController());
-      _scheduleBatch();
+      _scheduleBatch(pauseVisible: false);
     }
   }
 
@@ -546,11 +548,13 @@ class _StickerMediaPlaybackCoordinator {
     }
   }
 
-  static void _scheduleBatch() {
+  static void _scheduleBatch({bool pauseVisible = true}) {
     _revision++;
     _settleTimer?.cancel();
-    for (final state in _visible.keys.toList(growable: false)) {
-      unawaited(state._pauseController());
+    if (pauseVisible) {
+      for (final state in _visible.keys.toList(growable: false)) {
+        unawaited(state._pauseController());
+      }
     }
     _settleTimer = Timer(const Duration(milliseconds: 120), () {
       _settleTimer = null;
