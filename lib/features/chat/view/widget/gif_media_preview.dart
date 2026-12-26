@@ -11,6 +11,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_pr
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_cached_media_preview.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_preview_policy.dart';
+import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:video_player/video_player.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
@@ -116,8 +117,11 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     final path = (widget.filePath ?? '').toLowerCase();
     return mime.startsWith('video/') ||
         name.endsWith('.mp4') ||
+        name.endsWith('.webm') ||
         url.endsWith('.mp4') ||
-        path.endsWith('.mp4');
+        url.endsWith('.webm') ||
+        path.endsWith('.mp4') ||
+        path.endsWith('.webm');
   }
 
   bool get _appIsActive =>
@@ -297,6 +301,27 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
 
     final protectedUrl = _downloadSource;
     if (protectedUrl.isEmpty) return null;
+
+    final lowerName = widget.fileName.toLowerCase();
+    final lowerUrlPath = Uri.tryParse(protectedUrl)?.path.toLowerCase() ?? '';
+    final isStickerPayload = lowerName.endsWith('.webp') ||
+        lowerName.endsWith('.webm') ||
+        lowerUrlPath.endsWith('.webp') ||
+        lowerUrlPath.endsWith('.webm');
+    if (isStickerPayload) {
+      final path = await downloadAndSaveStickerFile(
+        protectedUrl,
+        widget.fileName,
+        cacheIdentity: widget.fileName.isNotEmpty
+            ? widget.fileName
+            : protectedUrl,
+      );
+      if (path != null && await File(path).exists() && await File(path).length() > 0) {
+        _downloadedPath = path;
+        return path;
+      }
+      throw const FormatException('Sticker media download did not produce a valid file');
+    }
 
     final cacheKey = _cacheKey.isNotEmpty
         ? _cacheKey

@@ -81,6 +81,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
       final path = await downloadAndSaveStickerFile(
         widget.url,
         widget.stickerName,
+        cacheIdentity: widget.stickerName,
       );
       if (!mounted) return;
 

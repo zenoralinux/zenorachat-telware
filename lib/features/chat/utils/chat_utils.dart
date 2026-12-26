@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'package:faker/faker.dart';
@@ -205,6 +206,8 @@ Future<String?> _downloadAndCacheVideoNoteFile(
 // page or an unsupported payload as a successfully downloaded sticker.
 final Map<String, Future<String?>> _stickerDownloadsInFlight =
     <String, Future<String?>>{};
+int _activeStickerDownloads = 0;
+final List<Completer<void>> _stickerDownloadWaiters = <Completer<void>>[];
 
 int _stableStickerHash(String value) {
   var hash = 0x811c9dc5;
@@ -215,63 +218,130 @@ int _stableStickerHash(String value) {
   return hash;
 }
 
-Future<String?> _downloadAndCacheSticker(String url, String? originalFileName) async {
-  try {
-    final bytes = await _downloadMediaBytes(url)
-        .timeout(const Duration(seconds: 45));
-    if (bytes == null || bytes.isEmpty) return null;
+Future<void> _acquireStickerDownloadSlot() async {
+  if (_activeStickerDownloads < 3) {
+    _activeStickerDownloads++;
+    return;
+  }
+  final waiter = Completer<void>();
+  _stickerDownloadWaiters.add(waiter);
+  await waiter.future;
+}
 
-    final extension = detectStickerExtension(bytes);
-    if (extension == null) {
-      debugPrint('Unsupported or invalid sticker payload from $url');
-      return null;
+void _releaseStickerDownloadSlot() {
+  if (_stickerDownloadWaiters.isNotEmpty) {
+    final next = _stickerDownloadWaiters.removeAt(0);
+    if (!next.isCompleted) {
+      next.complete();
+      return;
     }
+  }
+  _activeStickerDownloads = (_activeStickerDownloads - 1).clamp(0, 3);
+}
 
+String _stickerCacheIdentity(
+  String url,
+  String? originalFileName,
+  String? requestedIdentity,
+) {
+  final identity = (requestedIdentity ?? '').trim();
+  if (identity.isNotEmpty) return identity;
+  return '${url.trim()}|${(originalFileName ?? '').trim()}';
+}
+
+Future<String?> _downloadAndCacheSticker(
+  String url,
+  String? originalFileName,
+  String identity,
+) async {
+  await _acquireStickerDownloadSlot();
+  try {
     final directory = Directory(
       '${(await getApplicationSupportDirectory()).path}/zenora-stickers',
     );
     await directory.create(recursive: true);
 
-    final cacheIdentity = '$url|${originalFileName?.trim() ?? ''}';
-    final cacheName =
-        'sticker_${_stableStickerHash(cacheIdentity).toRadixString(16)}.$extension';
-    final destination = File('${directory.path}/$cacheName');
+    final uri = Uri.tryParse(url);
+    final rawName = (originalFileName ?? '').trim().isNotEmpty
+        ? originalFileName!.trim()
+        : (uri?.pathSegments.isNotEmpty == true ? uri!.pathSegments.last : '');
+    final expectedExtension = stickerExtensionFromPath(rawName);
+    final cachePrefix =
+        'sticker_${_stableStickerHash(identity).toRadixString(16)}';
 
-    if (await destination.exists()) {
-      final existingBytes = await destination.readAsBytes();
-      if (detectStickerExtension(existingBytes) == extension) {
-        return destination.path;
+    // Reuse a complete, verified file before opening any network request.
+    if (expectedExtension != null) {
+      final cached = File('${directory.path}/$cachePrefix.$expectedExtension');
+      if (await cached.exists() && await cached.length() > 0) {
+        try {
+          final bytes = await cached.readAsBytes();
+          if (detectStickerExtension(bytes) == expectedExtension) {
+            return cached.path;
+          }
+        } catch (_) {}
       }
+    } else {
+      for (final extension in const <String>['webp', 'webm', 'tgs', 'json', 'gif', 'png', 'jpg']) {
+        final cached = File('${directory.path}/$cachePrefix.$extension');
+        if (!await cached.exists() || await cached.length() <= 0) continue;
+        try {
+          final bytes = await cached.readAsBytes();
+          if (detectStickerExtension(bytes) == extension) return cached.path;
+        } catch (_) {}
+      }
+    }
+
+    final bytes = await _downloadMediaBytes(url)
+        .timeout(const Duration(seconds: 45));
+    if (bytes == null || bytes.isEmpty) return null;
+
+    final extension = detectStickerExtension(bytes);
+    if (extension == null || (expectedExtension != null && extension != expectedExtension)) {
+      debugPrint('Unsupported or mismatched sticker payload from $url');
+      return null;
+    }
+
+    final destination = File('${directory.path}/$cachePrefix.$extension');
+    if (await destination.exists() && await destination.length() > 0) {
+      try {
+        if (detectStickerExtension(await destination.readAsBytes()) == extension) {
+          return destination.path;
+        }
+      } catch (_) {}
     }
 
     final temporary = File(
       '${destination.path}.${DateTime.now().microsecondsSinceEpoch}.part',
     );
-    await temporary.writeAsBytes(bytes, flush: true);
-
-    final writtenBytes = await temporary.readAsBytes();
-    if (detectStickerExtension(writtenBytes) != extension) {
-      await temporary.delete();
-      return null;
+    try {
+      await temporary.writeAsBytes(bytes, flush: true);
+      final writtenBytes = await temporary.readAsBytes();
+      if (detectStickerExtension(writtenBytes) != extension) {
+        throw const FormatException('Sticker cache verification failed');
+      }
+      if (await destination.exists()) await destination.delete();
+      return (await temporary.rename(destination.path)).path;
+    } catch (_) {
+      if (await temporary.exists()) {
+        try { await temporary.delete(); } catch (_) {}
+      }
+      rethrow;
     }
-
-    if (await destination.exists()) {
-      await destination.delete();
-    }
-    final savedFile = await temporary.rename(destination.path);
-    return savedFile.path;
   } catch (error) {
     debugPrint('Sticker download/cache failed: $error');
     return null;
+  } finally {
+    _releaseStickerDownloadSlot();
   }
 }
 
-/// Downloads a sticker once per URL and stores it in application support
-/// storage so the cached file survives chat navigation and app restarts.
+/// Resolves all sticker consumers to the same durable file. The optional
+/// identity should be the canonical pack token or server media identifier.
 Future<String?> downloadAndSaveStickerFile(
   String? url,
-  String? originalFileName,
-) async {
+  String? originalFileName, {
+  String? cacheIdentity,
+}) async {
   if (url == null || url.trim().isEmpty) return null;
 
   var resolvedUrl = url.trim();
@@ -280,20 +350,28 @@ Future<String?> downloadAndSaveStickerFile(
     if (resolvedUrl.isEmpty) return null;
   }
 
-  final existingTask = _stickerDownloadsInFlight[resolvedUrl];
+  final identity = _stickerCacheIdentity(
+    resolvedUrl,
+    originalFileName,
+    cacheIdentity,
+  );
+  final existingTask = _stickerDownloadsInFlight[identity];
   if (existingTask != null) return existingTask;
 
-  final task = _downloadAndCacheSticker(resolvedUrl, originalFileName);
-  _stickerDownloadsInFlight[resolvedUrl] = task;
+  final task = _downloadAndCacheSticker(
+    resolvedUrl,
+    originalFileName,
+    identity,
+  );
+  _stickerDownloadsInFlight[identity] = task;
   try {
     return await task;
   } finally {
-    if (identical(_stickerDownloadsInFlight[resolvedUrl], task)) {
-      _stickerDownloadsInFlight.remove(resolvedUrl);
+    if (identical(_stickerDownloadsInFlight[identity], task)) {
+      _stickerDownloadsInFlight.remove(identity);
     }
   }
 }
-
 
 Future<void> downloadFile(String url, String fileName) async {
   final status = await Permission.storage.request();

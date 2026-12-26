@@ -417,8 +417,12 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                   ? Padding(
                       padding: const EdgeInsets.all(5),
                       child: StickerMediaPreview(
+                        key: ValueKey<String>('sticker-selector-${section.preview!.name}'),
                         url: section.preview!.url,
+                        fileName: section.preview!.name,
+                        cacheIdentity: section.preview!.name,
                         animated: section.preview!.isAnimatedVideo,
+                        placeholderUrl: section.preview!.previewUrl,
                       ),
                     )
                   : Icon(
@@ -483,8 +487,12 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                       child: Padding(
                         padding: const EdgeInsets.all(7),
                         child: StickerMediaPreview(
+                          key: ValueKey<String>('sticker-${sticker.name}'),
                           url: sticker.url,
+                          fileName: sticker.name,
+                          cacheIdentity: sticker.name,
                           animated: sticker.isAnimatedVideo,
+                          placeholderUrl: sticker.previewUrl,
                         ),
                       ),
                     ),
@@ -572,6 +580,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                     : CustomScrollView(
                         key: _viewportKey,
                         controller: _contentScrollController,
+                        cacheExtent: 420,
                         slivers: <Widget>[
                           for (final section in sections) ...<Widget>[
                             SliverToBoxAdapter(
@@ -726,8 +735,12 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
                       child: preview == null
                           ? const Icon(Icons.sticky_note_2_outlined)
                           : StickerMediaPreview(
+                              key: ValueKey<String>('sticker-pack-${preview.name}'),
                               url: preview.url,
+                              fileName: preview.name,
+                              cacheIdentity: preview.name,
                               animated: preview.isAnimatedVideo,
+                              placeholderUrl: preview.previewUrl,
                             ),
                     ),
                     title: Text(pack.title, maxLines: 1, overflow: TextOverflow.ellipsis),
