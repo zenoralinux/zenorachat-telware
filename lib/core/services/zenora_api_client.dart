@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -760,6 +761,95 @@ class ZenoraApiClient {
     }
     return payload;
   }
+ 
+  /// Registers a personal sticker once. A hash-only preflight means an
+  /// already-known asset is reused without sending its source or poster again.
+  Future<Map<String, dynamic>> ensureStickerAsset({
+    required String filePath,
+    required String fileName,
+    required String previewPath,
+  }) async {
+    final source = File(filePath);
+    final preview = File(previewPath);
+    if (!await source.exists() || await source.length() <= 0 ||
+        !await preview.exists() || await preview.length() <= 0) {
+      throw const ZenoraApiException('STICKER_ASSET_FILE_MISSING', 404);
+    }
+    final safeName = fileName.trim().replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    if (!RegExp(r'^[A-Za-z0-9_-]{1,96}[.](?:tgs|webp|webm)$', caseSensitive: false)
+        .hasMatch(safeName)) {
+      throw const ZenoraApiException('INVALID_STICKER_ASSET', 422);
+    }
+    if (await preview.length() > 1024 * 1024) {
+      throw const ZenoraApiException('STICKER_PREVIEW_TOO_LARGE', 413);
+    }
+    final digest = await sha256.bind(source.openRead()).first;
+    final hash = digest.toString();
+    var csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) csrf = await getCsrfToken();
+
+    Future<Map<String, dynamic>> request(FormData data) async {
+      final response = await dio.post(
+        'sticker_asset_register.php',
+        data: data,
+        options: _zenoraCsrfFormOptions(csrf),
+      );
+      final payload = _asStringMap(response.data);
+      if (payload['ok'] != true) {
+        throw ZenoraApiException(
+          (payload['error'] ?? 'STICKER_ASSET_REGISTER_FAILED').toString(),
+          response.statusCode ?? 502,
+        );
+      }
+      return payload;
+    }
+
+    final existing = await request(FormData.fromMap(<String, dynamic>{
+      'asset_sha256': hash,
+    }));
+    if (existing['found'] == true) return existing;
+
+    return request(FormData.fromMap(<String, dynamic>{
+      'asset_sha256': hash,
+      'sticker': await MultipartFile.fromFile(source.path, filename: safeName),
+      'preview': await MultipartFile.fromFile(
+        preview.path, filename: 'sticker-preview.png',
+      ),
+    }));
+  }
+
+  /// Sends by the canonical server-side asset ID. The server resolves the ID
+  /// to its permanent token and attaches the existing upload record.
+  Future<Map<String, dynamic>> sendStickerAssetById({
+    required int roomId,
+    required int stickerAssetId,
+    int replyToId = 0,
+  }) async {
+    if (roomId <= 0 || stickerAssetId <= 0 || replyToId < 0) {
+      throw const ZenoraApiException('INVALID_STICKER_ASSET_ID', 422);
+    }
+    var csrf = await _getSavedCsrf();
+    if (csrf.isEmpty) csrf = await getCsrfToken();
+    final response = await dio.post(
+      'message_send.php',
+      data: FormData.fromMap(<String, dynamic>{
+        'room_id': roomId,
+        'body': '',
+        'reply_to_id': replyToId,
+        'sticker_asset_id': stickerAssetId,
+      }),
+      options: _zenoraCsrfFormOptions(csrf),
+    );
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true || payload['message'] is! Map) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'STICKER_SEND_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return payload;
+  }
+
 
   /// Persists sticker favourites and installed packs using Zenora Web's API.
   Future<Map<String, dynamic>> saveStickerPreferences({

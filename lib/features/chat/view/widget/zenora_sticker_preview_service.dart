@@ -1,12 +1,16 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:flutter/widgets.dart';
+import 'package:video_player/video_player.dart';
 
 /// Creates and stores alpha-preserving sticker previews on the device.
 ///
@@ -99,6 +103,73 @@ class ZenoraStickerPreviewService {
     } catch (error) {
       debugPrint('Local raster sticker preview generation failed: $error');
       return null;
+    }
+  }
+
+  /// Ensures a locally captured, alpha-preserving poster exists for upload.
+  /// WEBP is decoded directly; WEBM is captured from the FVP RGBA frame;
+  /// TGS reuses the Lottie frame already captured by StickerLocalMediaRenderer.
+  static Future<String?> ensureUploadablePreview(String sourcePath) async {
+    final cached = await cachedPreviewPath(sourcePath);
+    if (cached != null) return cached;
+    final extension = p.extension(sourcePath).toLowerCase();
+    if (const <String>{'.webp', '.png', '.gif', '.jpg', '.jpeg', '.bmp'}
+        .contains(extension)) {
+      return ensureRasterPreview(sourcePath);
+    }
+    if (extension == '.webm') return _ensureVideoPreview(sourcePath);
+    // TGS previews are produced by the real Lottie renderer. Do not invent a
+    // white/opaque placeholder when no rendered frame has been captured yet.
+    return null;
+  }
+
+  static Future<String?> _ensureVideoPreview(String sourcePath) async {
+    final source = File(sourcePath);
+    if (!await source.exists() || await source.length() <= 0) return null;
+    VideoPlayerController? controller;
+    try {
+      controller = VideoPlayerController.file(source);
+      await controller.initialize();
+      if (!controller.value.isInitialized) return null;
+      final size = controller.value.size;
+      final width = size.width.round();
+      final height = size.height.round();
+      if (width <= 0 || height <= 0 || width * height > 4 * 1024 * 1024) return null;
+      await controller.setLooping(true);
+      await controller.setVolume(0);
+      await controller.play();
+      await WidgetsBinding.instance.endOfFrame;
+      for (var attempt = 0; attempt < 5; attempt++) {
+        if (attempt > 0) {
+          await Future<void>.delayed(const Duration(milliseconds: 120));
+        }
+        final rgba = await controller.snapshot(width: width, height: height);
+        if (rgba == null || rgba.length != width * height * 4) continue;
+        final completer = Completer<ui.Image>();
+        ui.decodeImageFromPixels(
+          rgba, width, height, ui.PixelFormat.rgba8888, completer.complete,
+        );
+        final image = await completer.future;
+        try {
+          final data = await image.toByteData(format: ui.ImageByteFormat.png);
+          if (data == null || data.lengthInBytes == 0) continue;
+          final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+          final saved = await saveRenderedPreview(
+            sourcePath: sourcePath,
+            pngBytes: bytes,
+            requireTransparency: true,
+          );
+          if (saved != null) return saved;
+        } finally {
+          image.dispose();
+        }
+      }
+      return null;
+    } catch (error) {
+      debugPrint('Local WEBM sticker preview capture failed: $error');
+      return null;
+    } finally {
+      await controller?.dispose();
     }
   }
 

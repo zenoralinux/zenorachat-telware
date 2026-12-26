@@ -245,6 +245,7 @@ class _StickerPackDetailState extends State<_StickerPackDetail> {
                               child: StickerMediaPreview(
                                 url: sticker.url,
                                 stickerName: sticker.name,
+                                previewUrl: sticker.previewUrl,
                                 width: 80,
                                 height: 80,
                               ),

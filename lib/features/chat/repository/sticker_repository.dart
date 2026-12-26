@@ -16,6 +16,8 @@ class StickerRepository {
     // URLs only after the authenticated API client/environment is initialized.
     StickerItem resolveSticker(StickerItem sticker) {
       return StickerItem(
+        id: sticker.id,
+        sha256: sticker.sha256,
         name: sticker.name,
         displayName: sticker.displayName,
         url: _client.resolvePublicUrl(sticker.url),

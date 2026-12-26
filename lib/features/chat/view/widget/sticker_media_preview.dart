@@ -5,13 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_local_media_renderer.dart';
 
-/// Downloads a sticker into the durable local cache and renders only that file.
-/// The pack grid never depends on a server-generated preview URL.
+/// Prefer the immutable server-side poster for pack tiles. The original source
+/// is downloaded only as a backwards-compatible fallback when no poster exists.
 class StickerMediaPreview extends StatefulWidget {
   const StickerMediaPreview({
     super.key,
     required this.url,
     required this.stickerName,
+    this.previewUrl = '',
     this.width = 80,
     this.height = 80,
     this.fit = BoxFit.contain,
@@ -19,6 +20,7 @@ class StickerMediaPreview extends StatefulWidget {
 
   final String url;
   final String stickerName;
+  final String previewUrl;
   final double width;
   final double height;
   final BoxFit fit;
@@ -35,19 +37,28 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview> {
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    if (widget.previewUrl.isEmpty) unawaited(_load());
   }
 
   @override
   void didUpdateWidget(covariant StickerMediaPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.url != widget.url ||
-        oldWidget.stickerName != widget.stickerName) {
-      unawaited(_load());
+        oldWidget.stickerName != widget.stickerName ||
+        oldWidget.previewUrl != widget.previewUrl) {
+      if (widget.previewUrl.isNotEmpty) {
+        setState(() {
+          _filePath = null;
+          _failed = false;
+        });
+      } else {
+        unawaited(_load());
+      }
     }
   }
 
   Future<void> _load() async {
+    if (widget.previewUrl.isNotEmpty) return;
     final generation = ++_generation;
     setState(() {
       _filePath = null;
@@ -82,6 +93,22 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview> {
   @override
   Widget build(BuildContext context) {
     final path = _filePath;
+    if (widget.previewUrl.isNotEmpty) {
+      return Image.network(
+        widget.previewUrl,
+        width: widget.width,
+        height: widget.height,
+        fit: widget.fit,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, error, stackTrace) => const Center(
+          child: Icon(Icons.broken_image_outlined),
+        ),
+        loadingBuilder: (context, child, progress) {
+          if (progress == null) return child;
+          return SizedBox(width: widget.width, height: widget.height);
+        },
+      );
+    }
     if (_failed) {
       return SizedBox(
         width: widget.width,

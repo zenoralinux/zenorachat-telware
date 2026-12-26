@@ -184,6 +184,7 @@ on:
       - feat/zenora-chat-branding-hide-stories-20261217
       - fix/zenora-splash-hidden-group-only-mention-reply-20261217
       - feat/zenora-native-message-forwarding-20261217
+      - feat/zenora-stable-sticker-assets-20261226
   workflow_dispatch:
 
 permissions:

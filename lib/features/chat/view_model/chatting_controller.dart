@@ -17,6 +17,7 @@ import 'package:telware_cross_platform/core/providers/token_provider.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/services/socket_service.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_sticker_preview_service.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/services/media/zenora_media_processor.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_repository.dart';
@@ -1675,34 +1676,70 @@ class ChattingController {
   }
 
 
-  /// Sends one local WEBP/WEBM sticker selected from the device gallery.
+  /// Registers a local sticker in the account library once, then sends its
+  /// stable server asset ID. The same content selected in any room reuses it.
   Future<bool> sendLocalStickerMessage({required String chatId, required String filePath, required String fileName, String? replyToMessageId}) async {
     final normalizedChatId = chatId.trim();
     final roomId = int.tryParse(normalizedChatId) ?? 0;
     final name = fileName.trim();
     final lower = name.toLowerCase();
-    if (roomId <= 0 || !(lower.endsWith('.webp') || lower.endsWith('.webm'))) return false;
-    final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(normalizedChatId);
+    if (roomId <= 0 ||
+        !(lower.endsWith('.webp') || lower.endsWith('.webm') || lower.endsWith('.tgs'))) {
+      return false;
+    }
+    final chat = _ref.read(chatsViewModelProvider.notifier)
+        .getChatById(normalizedChatId);
     if (chat == null || !chat.canSendMessages) return false;
-    final operationKey = '$normalizedChatId:local-sticker:$name';
+    final operationKey = '$normalizedChatId:local-sticker:$filePath';
     if (!_stickerSendInProgress.add(operationKey)) return false;
     try {
+      final previewPath = await ZenoraStickerPreviewService
+          .ensureUploadablePreview(filePath);
+      if (previewPath == null) {
+        throw const ZenoraApiException('STICKER_PREVIEW_GENERATION_FAILED', 422);
+      }
+      final asset = await ZenoraApiClient.instance.ensureStickerAsset(
+        filePath: filePath,
+        fileName: name,
+        previewPath: previewPath,
+      );
+      final assetId = int.tryParse(
+        (asset['sticker_asset_id'] ?? asset['asset_id'] ?? asset['id'] ?? '').toString(),
+      ) ?? 0;
+      if (assetId <= 0) {
+        throw const ZenoraApiException('STICKER_ASSET_ACK_INVALID', 502);
+      }
       final replyToId = int.tryParse(replyToMessageId ?? '') ?? 0;
-      final payload = await ZenoraApiClient.instance.sendStickerAssetMessage(
-        roomId: roomId, filePath: filePath, fileName: name, replyToId: replyToId,
+      final payload = await ZenoraApiClient.instance.sendStickerAssetById(
+        roomId: roomId,
+        stickerAssetId: assetId,
+        replyToId: replyToId,
       );
       final rawMessage = payload['message'];
-      if (rawMessage is! Map) throw const ZenoraApiException('STICKER_SEND_ACK_INVALID', 502);
-      final messageId = int.tryParse((rawMessage['message_id'] ?? rawMessage['id'] ?? '').toString()) ?? 0;
-      if (messageId <= 0) throw const ZenoraApiException('STICKER_SEND_ACK_INVALID', 502);
-      final refreshed = await loadOldMsgs(chatId: normalizedChatId, count: 8, pageMsgId: '', afterMessageId: messageId > 1 ? messageId - 1 : 0);
+      if (rawMessage is! Map) {
+        throw const ZenoraApiException('STICKER_SEND_ACK_INVALID', 502);
+      }
+      final messageId = int.tryParse(
+        (rawMessage['message_id'] ?? rawMessage['id'] ?? '').toString(),
+      ) ?? 0;
+      if (messageId <= 0) {
+        throw const ZenoraApiException('STICKER_SEND_ACK_INVALID', 502);
+      }
+      final refreshed = await loadOldMsgs(
+        chatId: normalizedChatId,
+        count: 8,
+        pageMsgId: '',
+        afterMessageId: messageId > 1 ? messageId - 1 : 0,
+      );
       if (!refreshed) unawaited(syncNewMessages(chatId: normalizedChatId));
       return true;
     } catch (error, stackTrace) {
       debugPrint('Zenora local sticker send failed: $error');
       debugPrint(stackTrace.toString());
       return false;
-    } finally { _stickerSendInProgress.remove(operationKey); }
+    } finally {
+      _stickerSendInProgress.remove(operationKey);
+    }
   }
 
   /// Sends the exact local greeting TGS asset currently shown on an empty

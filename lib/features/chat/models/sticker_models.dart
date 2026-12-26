@@ -11,7 +11,7 @@ bool isSendableZenoraStickerToken(String value) {
       token.split('/').length >= 2 &&
       token.split('/').every((part) => part.isNotEmpty && part != '.' && part != '..') &&
       allowedMatch?.group(0) == token &&
-      (lowerToken.endsWith('.webp') || lowerToken.endsWith('.webm'));
+      (lowerToken.endsWith('.webp') || lowerToken.endsWith('.webm') || lowerToken.endsWith('.tgs'));
 }
 
 /// Restricts greeting uploads to a known bundled TGS asset. Never accept an
@@ -25,6 +25,9 @@ bool isSendableZenoraGreetingStickerAsset(String rawPath) {
   return match?.group(0) == path;
 }
 class StickerItem {
+  /// Stable database identity; independent from a chat or message.
+  final String id;
+  final String sha256;
   final String name;
   final String displayName;
   final String url;
@@ -33,6 +36,8 @@ class StickerItem {
   final String packTitle;
 
   const StickerItem({
+    this.id = '',
+    this.sha256 = '',
     required this.name,
     required this.displayName,
     required this.url,
@@ -43,6 +48,8 @@ class StickerItem {
 
   factory StickerItem.fromMap(Map<String, dynamic> map) {
     return StickerItem(
+      id: (map['sticker_asset_id'] ?? map['asset_id'] ?? map['id'] ?? '').toString().trim(),
+      sha256: (map['sha256'] ?? '').toString().trim(),
       name: (map['name'] ?? '').toString().trim(),
       displayName: (map['display_name'] ?? '').toString().trim(),
       url: (map['url'] ?? '').toString().trim(),
