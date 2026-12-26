@@ -81,7 +81,9 @@ void main() {
     expect(find.text('Voice message'), findsNothing);
     expect(find.text('Video message'), findsNothing);
   });
-  testWidgets('outgoing reply headers use white neutral styling', (tester) async {
+
+  testWidgets(
+      'outgoing reply headers use white neutral styling', (tester) async {
     await pumpReplyPreview(
       tester,
       <String, dynamic>{
@@ -110,11 +112,13 @@ void main() {
 
     expect(border.left.color, Colors.white);
     expect(decoration.color, Colors.white.withOpacity(0.11));
-    expect(tester.widget<Text>(find.text('Jordan')).style?.color, Colors.white);
+    expect(
+      tester.widget<Text>(find.text('Jordan')).style?.color,
+      Colors.white,
+    );
     expect(
       tester.widget<Icon>(find.byIcon(Icons.mic_rounded)).color,
       Colors.white,
     );
   });
-
 }
