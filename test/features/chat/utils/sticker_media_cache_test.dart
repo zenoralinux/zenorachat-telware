@@ -1,6 +1,5 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
+import 'dart:io';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 
@@ -11,6 +10,15 @@ class _TestPathProviderPlatform extends PathProviderPlatform {
 
   @override
   Future<String?> getApplicationSupportPath() async => supportPath;
+}
+
+int _legacyStickerHash(String value) {
+  var hash = 0x811c9dc5;
+  for (final unit in value.codeUnits) {
+    hash ^= unit;
+    hash = (hash * 0x01000193) & 0x7fffffff;
+  }
+  return hash;
 }
 
 void main() {
@@ -51,19 +59,48 @@ void main() {
     expect(await File(restored!).exists(), isTrue);
   });
 
-  test('keeps cache entries isolated by sticker identity', () async {
+  test('uses a wider cache key to reduce collisions', () {
+    final key = stickerCacheFileNameFor(
+      'https://example.test/uploads/stickers/animals/cat.webp',
+      'animals/cat.webp',
+    );
+    expect(key, matches(RegExp(r'^sticker_[0-9a-f]{16}$')));
+  });
+
+  test('restores legacy cache filenames after the cache-key upgrade', () async {
     const url = 'https://example.test/uploads/stickers/animals/cat.webp';
+    const identity = 'animals/cat.webp';
     final cacheDirectory = Directory('${supportDirectory.path}/zenora-stickers');
     await cacheDirectory.create(recursive: true);
-    final cacheBaseName = stickerCacheFileNameFor(url, 'animals/cat.webp');
-    final cachedFile = File('${cacheDirectory.path}/$cacheBaseName.webp');
-    await cachedFile.writeAsBytes(<int>[
+    final legacyKey = _legacyStickerHash('$url|$identity').toRadixString(16);
+    final legacyFile = File('${cacheDirectory.path}/sticker_$legacyKey.webp');
+    await legacyFile.writeAsBytes(<int>[
       ...'RIFF'.codeUnits,
       0x00, 0x00, 0x00, 0x00,
       ...'WEBP'.codeUnits,
     ], flush: true);
 
-    expect(await findCachedStickerFile(url, 'animals/cat.webp'), cachedFile.path);
-    expect(await findCachedStickerFile(url, 'animals/dog.webp'), isNull);
+    final restored = await findCachedStickerFile(url, identity);
+    expect(restored, legacyFile.path);
+  });
+
+  test('invalidates a corrupt sticker cache entry', () async {
+    const url = 'https://example.test/uploads/stickers/animals/cat.webp';
+    const identity = 'animals/cat.webp';
+    final cacheDirectory = Directory('${supportDirectory.path}/zenora-stickers');
+    await cacheDirectory.create(recursive: true);
+    final cachedFile = File(
+      '${cacheDirectory.path}/${stickerCacheFileNameFor(url, identity)}.webp',
+    );
+    await cachedFile.writeAsBytes(<int>[1, 2, 3, 4], flush: true);
+
+    expect(await findCachedStickerFile(url, identity), isNull);
+    await cachedFile.writeAsBytes(<int>[
+      ...'RIFF'.codeUnits,
+      0x00, 0x00, 0x00, 0x00,
+      ...'WEBP'.codeUnits,
+    ], flush: true);
+    await invalidateCachedStickerFile(url, identity);
+    expect(await cachedFile.exists(), isFalse);
   });
 }

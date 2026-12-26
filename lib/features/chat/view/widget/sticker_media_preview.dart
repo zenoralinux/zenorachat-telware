@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:collection';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -9,29 +8,30 @@ import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_alpha_skeleton.dart';
 
-/// Shared sticker renderer for the picker and pack sheet.
-///
-/// Asset loading is coordinated independently from widget visibility. A
-/// completed file remains in the durable sticker cache even if its grid cell
-/// is recycled by a lazy sliver. WebM decoders are prepared in viewport order
-/// and started as one batch after every currently visible WebM is ready.
+/// Shared sticker renderer for chat bubbles, Sticker Picker, pack tabs and
+/// pack details. Downloads are delegated to the process-wide cache scheduler
+/// in chat_utils.dart; animated playback is bounded by one app-wide coordinator.
 class StickerMediaPreview extends StatefulWidget {
   const StickerMediaPreview({
     super.key,
     required this.url,
+    this.filePath,
     this.animated = false,
     this.fit = BoxFit.contain,
     this.placeholderUrl,
     this.cacheIdentity = '',
     this.enabled = true,
+    this.onFileReady,
   });
 
   final String url;
+  final String? filePath;
   final bool animated;
   final BoxFit fit;
   final String? placeholderUrl;
   final String cacheIdentity;
   final bool enabled;
+  final ValueChanged<String>? onFileReady;
 
   @override
   State<StickerMediaPreview> createState() => _StickerMediaPreviewState();
@@ -43,8 +43,6 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
 
   VideoPlayerController? _controller;
   final Key _visibilityKey = UniqueKey();
-  Object _loadOwner = Object();
-  Object _posterLoadOwner = Object();
   Future<String?>? _assetFuture;
   Future<String?>? _posterFuture;
   Future<void>? _controllerInitialization;
@@ -53,6 +51,9 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   double _viewportTop = double.infinity;
   bool _visible = false;
   bool _ready = false;
+  bool _mediaFailed = false;
+  int _retryCount = 0;
+  Timer? _retryTimer;
 
   bool get _appIsActive =>
       WidgetsBinding.instance.lifecycleState == null ||
@@ -61,21 +62,22 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   bool get _canPrepare =>
       mounted && widget.enabled && _visible && _appIsActive;
 
-  String get _identity => widget.cacheIdentity.trim().isNotEmpty
-      ? widget.cacheIdentity.trim()
-      : widget.url.trim();
+  String get _identity {
+    final supplied = widget.cacheIdentity.trim();
+    if (supplied.isNotEmpty) return supplied;
+    final url = widget.url.trim();
+    if (url.isNotEmpty) return url;
+    return (widget.filePath ?? '').trim();
+  }
 
-  String get _assetKey => '$_identity::${widget.url.trim()}';
+  String get _mediaUrl => widget.url.trim();
 
   String get _posterUrl {
     final supplied = (widget.placeholderUrl ?? '').trim();
     if (supplied.isNotEmpty) return supplied;
-    return widget.animated
-        ? stickerPreviewUrlFromMediaUrl(widget.url)
-        : widget.url.trim();
+    if (widget.animated) return stickerPreviewUrlFromMediaUrl(_mediaUrl);
+    return _mediaUrl;
   }
-
-  String get _posterCacheKey => 'poster::$_identity::$_posterUrl';
 
   @override
   void initState() {
@@ -87,21 +89,28 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   @override
   void didUpdateWidget(covariant StickerMediaPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.url != widget.url ||
+    final providedPath = (widget.filePath ?? '').trim();
+    final providedPathIsCurrent =
+        providedPath.isNotEmpty && providedPath == _cachedPath;
+    final sourceChanged = oldWidget.url != widget.url ||
         oldWidget.animated != widget.animated ||
-        oldWidget.cacheIdentity != widget.cacheIdentity) {
+        oldWidget.cacheIdentity != widget.cacheIdentity ||
+        (oldWidget.filePath != widget.filePath && !providedPathIsCurrent);
+
+    if (sourceChanged) {
       _resetMedia();
       unawaited(_restoreCachedFiles());
       _syncEligibility();
       return;
     }
+
     if (oldWidget.placeholderUrl != widget.placeholderUrl) {
-      _StickerMediaAssetLoadQueue.cancelPending(_posterLoadOwner);
-      _posterLoadOwner = Object();
       _posterFuture = null;
       _cachedPosterPath = null;
       unawaited(_restoreCachedFiles());
-      if (_canPrepare && _posterUrl.isNotEmpty && _posterUrl != widget.url.trim()) {
+      if (_canPrepare &&
+          _posterUrl.isNotEmpty &&
+          _posterUrl != _mediaUrl) {
         unawaited(_ensurePosterCached());
       }
     }
@@ -111,26 +120,29 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   }
 
   void _resetMedia() {
-    _StickerMediaAssetLoadQueue.cancelPending(_loadOwner);
-    _StickerMediaAssetLoadQueue.cancelPending(_posterLoadOwner);
-    _StickerMediaPlaybackCoordinator.unregister(this);
-    _loadOwner = Object();
-    _posterLoadOwner = Object();
+    _retryTimer?.cancel();
+    _retryTimer = null;
     _assetFuture = null;
     _posterFuture = null;
     _cachedPath = null;
     _cachedPosterPath = null;
     _ready = false;
+    _mediaFailed = false;
+    _retryCount = 0;
     _controllerInitialization = null;
     final oldController = _controller;
     _controller = null;
     if (oldController != null) unawaited(oldController.dispose());
+    _StickerMediaPlaybackCoordinator.unregister(this);
   }
 
   void _handleVisibilityChanged(VisibilityInfo info) {
+    final previousTop = _viewportTop;
     _viewportTop = info.visibleBounds.top;
-    _StickerMediaAssetLoadQueue.updatePriority(_loadOwner, _viewportTop);
-    _StickerMediaAssetLoadQueue.updatePriority(_posterLoadOwner, _viewportTop);
+    updateStickerDownloadPriority(_mediaUrl, _identity, _viewportTop);
+    if (_posterUrl != _mediaUrl) {
+      updateStickerDownloadPriority(_posterUrl, _identity, _viewportTop);
+    }
 
     final nextVisible = info.visibleFraction >= _minimumVisibleFraction;
     if (nextVisible == _visible) {
@@ -141,29 +153,34 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     }
 
     setState(() => _visible = nextVisible);
+    if (!nextVisible && previousTop != double.infinity) {
+      _retryTimer?.cancel();
+      _retryTimer = null;
+    }
     _syncEligibility();
   }
 
   void _syncEligibility() {
     if (!_canPrepare) {
-      _StickerMediaAssetLoadQueue.cancelPending(_loadOwner);
-      _StickerMediaAssetLoadQueue.cancelPending(_posterLoadOwner);
       _StickerMediaPlaybackCoordinator.unregister(this);
       if (widget.animated) unawaited(_pauseController());
       return;
     }
-    if (_posterUrl.isNotEmpty && _posterUrl != widget.url.trim()) {
-      unawaited(_ensurePosterCached().then<void>((_) {}).catchError((Object error) {
-        debugPrint('Sticker poster cache load failed: $error');
-      }));
+
+    if (_posterUrl.isNotEmpty && _posterUrl != _mediaUrl) {
+      unawaited(_ensurePosterCached());
     }
+
     if (widget.animated) {
       _StickerMediaPlaybackCoordinator.register(this, _viewportTop);
     } else {
-      unawaited(_ensureCached().then<void>((_) {}).catchError((Object error) {
-        debugPrint('Static sticker cache load failed: $error');
-      }));
+      unawaited(_ensureCached());
     }
+  }
+
+  void _notifyFileReady(String path) {
+    if (!mounted || path.isEmpty) return;
+    widget.onFileReady?.call(path);
   }
 
   Future<String?> _ensureCached() {
@@ -172,26 +189,36 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       return Future<String?>.value(currentPath);
     }
 
+    final providedPath = (widget.filePath ?? '').trim();
+    if (providedPath.isNotEmpty && File(providedPath).existsSync()) {
+      _cachedPath = providedPath;
+      _notifyFileReady(providedPath);
+      return Future<String?>.value(providedPath);
+    }
+
+    if (_mediaUrl.isEmpty) return Future<String?>.value(null);
+
     final existing = _assetFuture;
     if (existing != null) return existing;
 
-    final requestOwner = _loadOwner;
-    final task = _StickerMediaAssetLoadQueue.load(
-      owner: requestOwner,
-      url: widget.url,
-      identity: _identity,
-      cacheKey: _assetKey,
-      priority: _viewportTop,
-    );
     late final Future<String?> resolvedTask;
-    resolvedTask = task.then((path) {
-      if (path == null || !File(path).existsSync() || !identical(_loadOwner, requestOwner)) return null;
-      if (mounted && path != _cachedPath) {
-        setState(() {
-          _cachedPath = path;
-        });
-      } else {
-        _cachedPath = path;
+    resolvedTask = downloadAndSaveStickerFile(
+      _mediaUrl,
+      _identity,
+      priority: _viewportTop,
+    ).then((path) {
+      if (path == null ||
+          path.isEmpty ||
+          !File(path).existsSync() ||
+          !mounted) {
+        if (_canPrepare) _scheduleRetry();
+        return null;
+      }
+      if (path != _cachedPath) {
+        setState(() => _cachedPath = path);
+        _retryCount = 0;
+        _mediaFailed = false;
+        _notifyFileReady(path);
       }
       return path;
     }).whenComplete(() {
@@ -202,14 +229,20 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   }
 
   Future<void> _restoreCachedFiles() async {
-    final mediaOwner = _loadOwner;
-    final posterOwner = _posterLoadOwner;
-    final mediaUrl = widget.url.trim();
+    final mediaUrl = _mediaUrl;
     final identity = _identity;
     final posterUrl = _posterUrl;
+    final providedPath = (widget.filePath ?? '').trim();
 
     try {
-      final mediaPath = await findCachedStickerFile(mediaUrl, identity);
+      final suppliedPath = providedPath.isNotEmpty &&
+              await File(providedPath).exists()
+          ? providedPath
+          : null;
+      final mediaPath = suppliedPath ??
+          (mediaUrl.isEmpty
+              ? null
+              : await findCachedStickerFile(mediaUrl, identity));
       String? posterPath;
       if (posterUrl.isNotEmpty) {
         posterPath = posterUrl == mediaUrl
@@ -218,14 +251,24 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       }
 
       if (!mounted ||
-          !identical(_loadOwner, mediaOwner) ||
-          !identical(_posterLoadOwner, posterOwner)) return;
+          mediaUrl != _mediaUrl ||
+          identity != _identity ||
+          posterUrl != _posterUrl) {
+        return;
+      }
 
-      if (mediaPath != _cachedPath || posterPath != _cachedPosterPath) {
+      if (mediaPath != _cachedPath ||
+          posterPath != _cachedPosterPath) {
         setState(() {
           _cachedPath = mediaPath;
           _cachedPosterPath = posterPath;
         });
+      }
+      if (mediaPath != null) _notifyFileReady(mediaPath);
+      if (_canPrepare && widget.animated && mediaPath != null) {
+        _StickerMediaPlaybackCoordinator.register(this, _viewportTop);
+      } else if (_canPrepare && !widget.animated && mediaPath == null) {
+        unawaited(_ensureCached());
       }
     } catch (error) {
       debugPrint('Sticker media cache restore failed: $error');
@@ -235,7 +278,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   Future<String?> _ensurePosterCached() {
     final posterUrl = _posterUrl;
     if (posterUrl.isEmpty) return Future<String?>.value(null);
-    if (posterUrl == widget.url.trim()) return _ensureCached();
+    if (posterUrl == _mediaUrl) return _ensureCached();
 
     final existingPath = (_cachedPosterPath ?? '').trim();
     if (existingPath.isNotEmpty && File(existingPath).existsSync()) {
@@ -244,23 +287,20 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     final existing = _posterFuture;
     if (existing != null) return existing;
 
-    final requestOwner = _posterLoadOwner;
-    final task = _StickerMediaAssetLoadQueue.load(
-      owner: requestOwner,
-      url: posterUrl,
-      identity: _identity,
-      cacheKey: _posterCacheKey,
-      priority: _viewportTop,
-    );
     late final Future<String?> resolvedTask;
-    resolvedTask = task.then((path) {
+    resolvedTask = downloadAndSaveStickerFile(
+      posterUrl,
+      _identity,
+      priority: _viewportTop,
+    ).then((path) {
       if (path == null ||
+          path.isEmpty ||
           !File(path).existsSync() ||
-          !identical(_posterLoadOwner, requestOwner)) return null;
-      if (mounted && path != _cachedPosterPath) {
+          !mounted) {
+        return null;
+      }
+      if (path != _cachedPosterPath) {
         setState(() => _cachedPosterPath = path);
-      } else {
-        _cachedPosterPath = path;
       }
       return path;
     }).whenComplete(() {
@@ -270,14 +310,32 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     return resolvedTask;
   }
 
+  void _scheduleRetry() {
+    if (!_canPrepare || _retryTimer != null || _retryCount >= 1) {
+      if (_retryCount >= 1 && mounted && !_mediaFailed) {
+        setState(() => _mediaFailed = true);
+      }
+      return;
+    }
+    _retryCount++;
+    _retryTimer = Timer(const Duration(seconds: 3), () {
+      _retryTimer = null;
+      if (!_canPrepare || !mounted) return;
+      _assetFuture = null;
+      if (widget.animated) {
+        unawaited(_prepareForSynchronizedPlayback());
+      } else {
+        unawaited(_ensureCached());
+      }
+    });
+  }
+
   Future<void> _prepareForSynchronizedPlayback() async {
-    if (!_canPrepare || !widget.animated) return;
+    if (!_canPrepare || !widget.animated || _mediaFailed) return;
 
     try {
       final path = await _ensureCached();
-      if (path == null || !_canPrepare) {
-        return;
-      }
+      if (path == null || !_canPrepare) return;
 
       final controller = _controller;
       if (controller != null && controller.value.isInitialized) return;
@@ -299,6 +357,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       }
     } catch (error) {
       debugPrint('Animated sticker preparation failed: $error');
+      await _handleCorruptMedia();
     }
   }
 
@@ -324,9 +383,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
         await next.dispose();
         return;
       }
-      setState(() {
-        _ready = true;
-      });
+      setState(() => _ready = true);
     } catch (_) {
       if (identical(_controller, next)) {
         _controller = null;
@@ -337,6 +394,22 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     }
   }
 
+  Future<void> _handleCorruptMedia() async {
+    final failedPath = _cachedPath;
+    _controller = null;
+    _ready = false;
+    if (failedPath != null && _mediaUrl.isNotEmpty) {
+      await invalidateCachedStickerFile(_mediaUrl, _identity);
+    }
+    if (!mounted) return;
+    setState(() {
+      _cachedPath = null;
+      _mediaFailed = false;
+    });
+    _assetFuture = null;
+    _scheduleRetry();
+  }
+
   Future<void> _playPreparedController() async {
     if (!_canPrepare || !_ready) return;
     final controller = _controller;
@@ -345,6 +418,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       if (!controller.value.isPlaying) await controller.play();
     } catch (error) {
       debugPrint('Animated sticker playback failed: $error');
+      await _handleCorruptMedia();
     }
   }
 
@@ -355,6 +429,18 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       if (controller.value.isPlaying) await controller.pause();
     } catch (error) {
       debugPrint('Animated sticker pause failed: $error');
+    }
+  }
+
+  Future<void> _releaseController() async {
+    final controller = _controller;
+    _controller = null;
+    _ready = false;
+    if (mounted && controller != null) setState(() {});
+    if (controller != null) {
+      try {
+        await controller.dispose();
+      } catch (_) {}
     }
   }
 
@@ -371,7 +457,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
 
   Widget _placeholder() {
     final posterPath = _cachedPosterPath ??
-        (_posterUrl == widget.url.trim() ? _cachedPath : null);
+        (_posterUrl == _mediaUrl ? _cachedPath : null);
     return StickerAlphaSkeleton(
       previewUrl: _posterUrl,
       previewPath: posterPath,
@@ -379,11 +465,19 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     );
   }
 
+  void _handleStaticDecodeError(Object error) {
+    debugPrint('Sticker image decode failed: $error');
+    if (_mediaFailed) return;
+    _mediaFailed = true;
+    final path = _cachedPath;
+    if (path != null && _mediaUrl.isNotEmpty) {
+      unawaited(invalidateCachedStickerFile(_mediaUrl, _identity));
+    }
+    if (mounted) setState(() {});
+  }
+
   Widget _buildStaticSticker() {
-    final path = (_cachedPath ??
-            _StickerMediaAssetLoadQueue.cachedPathFor(_assetKey) ??
-            '')
-        .trim();
+    final path = (_cachedPath ?? '').trim();
     if (path.isNotEmpty && File(path).existsSync()) {
       return Image.file(
         File(path),
@@ -394,7 +488,10 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
           if (frame == null && !wasSynchronouslyLoaded) return _placeholder();
           return child;
         },
-        errorBuilder: (_, __, ___) => _placeholder(),
+        errorBuilder: (_, error, __) {
+          _handleStaticDecodeError(error);
+          return _placeholder();
+        },
       );
     }
     return _placeholder();
@@ -421,9 +518,8 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
 
   @override
   void dispose() {
+    _retryTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
-    _StickerMediaAssetLoadQueue.cancelPending(_loadOwner);
-    _StickerMediaAssetLoadQueue.cancelPending(_posterLoadOwner);
     _StickerMediaPlaybackCoordinator.unregister(this);
     final controller = _controller;
     _controller = null;
@@ -434,14 +530,15 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   @override
   Widget build(BuildContext context) {
     final Widget media;
-    if (widget.url.trim().isEmpty) {
-      media = _placeholder();
+    if (_mediaFailed) {
+      media = const SizedBox(
+        width: 200,
+        height: 200,
+        child: Center(child: Icon(Icons.broken_image_outlined)),
+      );
     } else if (widget.animated) {
-      // A paused decoder keeps its last frame visible when a cell leaves the
-      // viewport; visibility affects playback, never the rendered content.
       media = _buildAnimatedSticker();
     } else {
-      // Keep loaded raster stickers rendered while their cells are off-screen.
       media = _buildStaticSticker();
     }
 
@@ -453,159 +550,11 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   }
 }
 
-/// Bounded, viewport-prioritized asset loading. A transfer that has already
-/// started is allowed to finish and populate the durable cache after its cell
-/// scrolls away; only requests that have not started can be withdrawn.
-class _StickerMediaAssetLoadQueue {
-  static const int _maxConcurrentLoads = 3;
-  static const List<Duration> _retryDelays = <Duration>[
-    Duration(milliseconds: 350),
-    Duration(milliseconds: 900),
-  ];
-
-  static final Map<Object, _StickerAssetLoadRequest> _requests =
-      <Object, _StickerAssetLoadRequest>{};
-  static final List<_StickerAssetLoadRequest> _pending =
-      <_StickerAssetLoadRequest>[];
-  static const int _knownPathCapacity = 384;
-  static final LinkedHashMap<String, String> _knownPaths = LinkedHashMap<String, String>();
-  static int _activeLoads = 0;
-  static int _sequence = 0;
-
-  static String? cachedPathFor(String cacheKey) {
-    final path = _knownPaths.remove(cacheKey);
-    if (path == null || !File(path).existsSync()) return null;
-    _knownPaths[cacheKey] = path;
-    return path;
-  }
-
-  static Future<String?> load({
-    required Object owner,
-    required String url,
-    required String identity,
-    required String cacheKey,
-    required double priority,
-  }) {
-    final knownPath = _knownPaths.remove(cacheKey);
-    if (knownPath != null && File(knownPath).existsSync()) {
-      _knownPaths[cacheKey] = knownPath;
-      return Future<String?>.value(knownPath);
-    }
-
-    final existing = _requests[owner];
-    if (existing != null) {
-      existing.priority = priority;
-      return existing.completer.future;
-    }
-
-    final request = _StickerAssetLoadRequest(
-      owner: owner,
-      url: url,
-      identity: identity,
-      cacheKey: cacheKey,
-      priority: priority,
-      sequence: _sequence++,
-    );
-    _requests[owner] = request;
-    _pending.add(request);
-    _pump();
-    return request.completer.future;
-  }
-
-  static void updatePriority(Object owner, double priority) {
-    final request = _requests[owner];
-    if (request == null || request.started) return;
-    request.priority = priority;
-  }
-
-  static void cancelPending(Object owner) {
-    final request = _requests[owner];
-    if (request == null || request.started) return;
-    _pending.remove(request);
-    _requests.remove(owner);
-    if (!request.completer.isCompleted) request.completer.complete(null);
-    _pump();
-  }
-
-  static void _pump() {
-    while (_activeLoads < _maxConcurrentLoads && _pending.isNotEmpty) {
-      _pending.sort((a, b) {
-        final byViewport = a.priority.compareTo(b.priority);
-        return byViewport != 0 ? byViewport : a.sequence.compareTo(b.sequence);
-      });
-      final request = _pending.removeAt(0);
-      if (_requests[request.owner] != request) continue;
-      request.started = true;
-      _activeLoads++;
-      unawaited(_run(request));
-    }
-  }
-
-  static Future<void> _run(_StickerAssetLoadRequest request) async {
-    String? cachedPath;
-    try {
-      for (var attempt = 0; attempt <= _retryDelays.length; attempt++) {
-        try {
-          cachedPath = await downloadAndSaveStickerFile(
-            request.url,
-            request.identity,
-          );
-        } catch (error) {
-          debugPrint('Sticker asset load attempt ' + (attempt + 1).toString() + ' failed: ' + error.toString());
-        }
-
-        if (cachedPath != null &&
-            cachedPath!.isNotEmpty &&
-            await File(cachedPath!).exists()) {
-          _knownPaths.remove(request.cacheKey);
-          _knownPaths[request.cacheKey] = cachedPath!;
-          while (_knownPaths.length > _knownPathCapacity) {
-            _knownPaths.remove(_knownPaths.keys.first);
-          }
-          break;
-        }
-        cachedPath = null;
-        if (attempt < _retryDelays.length) {
-          await Future<void>.delayed(_retryDelays[attempt]);
-        }
-      }
-    } finally {
-      if (_requests[request.owner] == request) {
-        _requests.remove(request.owner);
-      }
-      if (!request.completer.isCompleted) {
-        request.completer.complete(cachedPath);
-      }
-      _activeLoads = (_activeLoads - 1).clamp(0, _maxConcurrentLoads).toInt();
-      _pump();
-    }
-  }
-}
-
-class _StickerAssetLoadRequest {
-  _StickerAssetLoadRequest({
-    required this.owner,
-    required this.url,
-    required this.identity,
-    required this.cacheKey,
-    required this.priority,
-    required this.sequence,
-  });
-
-  final Object owner;
-  final String url;
-  final String identity;
-  final String cacheKey;
-  final int sequence;
-  final Completer<String?> completer = Completer<String?>();
-  double priority;
-  bool started = false;
-}
-
-/// Coordinates all currently visible WebM cells. When visibility changes, the
-/// visible batch is paused, newly visible files/controllers are prepared one
-/// by one from top to bottom, and the complete ready set is started together.
+/// One playback budget for the entire app, including chat, Picker and pack
+/// sheets. Only the three nearest visible WebM stickers own active decoders.
 class _StickerMediaPlaybackCoordinator {
+  static const int _maxActivePlayers = 3;
+
   static final Map<_StickerMediaPreviewState, double> _visible =
       <_StickerMediaPreviewState, double>{};
   static Timer? _settleTimer;
@@ -616,9 +565,6 @@ class _StickerMediaPlaybackCoordinator {
   static void register(_StickerMediaPreviewState state, double viewportTop) {
     final wasVisible = _visible.containsKey(state);
     _visible[state] = viewportTop;
-    // New tiles join the next sequential preparation pass without interrupting
-    // players that are still inside the viewport. On the first open, no player
-    // is active yet, so the complete initial visible set still starts together.
     if (!wasVisible) _scheduleBatch(pauseVisible: false);
   }
 
@@ -626,15 +572,18 @@ class _StickerMediaPlaybackCoordinator {
     _StickerMediaPreviewState state,
     double viewportTop,
   ) {
-    if (_visible.containsKey(state)) _visible[state] = viewportTop;
+    final previous = _visible[state];
+    if (previous == null) return;
+    _visible[state] = viewportTop;
+    if ((previous - viewportTop).abs() >= 48) {
+      _scheduleBatch(pauseVisible: false);
+    }
   }
 
   static void unregister(_StickerMediaPreviewState state) {
     final wasVisible = _visible.remove(state) != null;
     if (wasVisible) {
-      // Only the tile leaving the viewport is paused. Remaining visible
-      // players keep running; their synchronized start is not disturbed.
-      unawaited(state._pauseController());
+      unawaited(state._releaseController());
       _scheduleBatch(pauseVisible: false);
     }
   }
@@ -677,16 +626,22 @@ class _StickerMediaPlaybackCoordinator {
         final ordered = _visible.entries.toList(growable: false)
           ..sort((a, b) => a.value.compareTo(b.value));
 
-        for (final entry in ordered) {
+        for (var index = 0; index < ordered.length; index++) {
           if (batchRevision != _revision) break;
-          if (!entry.key._canPrepare) continue;
-          await entry.key._prepareForSynchronizedPlayback();
+          final state = ordered[index].key;
+          if (index >= _maxActivePlayers || !state._canPrepare) {
+            await state._releaseController();
+            continue;
+          }
+          await state._prepareForSynchronizedPlayback();
         }
 
         if (!_appActive) break;
         if (batchRevision != _revision) continue;
 
-        final readyStates = _visible.keys
+        final readyStates = ordered
+            .take(_maxActivePlayers)
+            .map((entry) => entry.key)
             .where((state) => state._canPrepare)
             .toList(growable: false);
         await Future.wait(
@@ -696,6 +651,17 @@ class _StickerMediaPlaybackCoordinator {
       }
     } finally {
       _processing = false;
+      if (_appActive &&
+          _visible.isNotEmpty &&
+          _settleTimer == null &&
+          _revision > 0) {
+        // A visibility update may have arrived while the previous batch was
+        // completing. Schedule one fresh pass instead of losing that update.
+        final selected = _visible.values.toList()..sort();
+        if (selected.length > _maxActivePlayers) {
+          _scheduleBatch(pauseVisible: false);
+        }
+      }
     }
   }
 }

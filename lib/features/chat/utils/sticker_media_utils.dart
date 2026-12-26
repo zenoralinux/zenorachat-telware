@@ -109,11 +109,8 @@ String stickerPreviewUrlFromMediaUrl(String? mediaUrl) {
       !RegExp(r'\.(webp|webm)$', caseSensitive: false).hasMatch(uri.path)) {
     return '';
   }
-  return Uri(
-    scheme: uri.scheme,
-    userInfo: uri.userInfo,
-    host: uri.host,
-    port: uri.hasPort ? uri.port : null,
-    path: '${uri.path}.preview.webp',
-  ).toString();
+  // Preserve query and fragment parameters because some deployments return
+  // signed public media URLs. Rebuilding the URI from host/path alone drops
+  // those parameters and makes the poster unavailable.
+  return uri.replace(path: '${uri.path}.preview.webp').toString();
 }

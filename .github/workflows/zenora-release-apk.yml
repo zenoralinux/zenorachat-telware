@@ -29,6 +29,7 @@ on:
       - fix/zenora-animated-sticker-picker-playback-20261226
       - fix/zenora-sticker-visibility-cache-playback-20261226
       - fix/zenora-sticker-offline-cache-poster-skeleton-20261226
+      - feat/zenora-unified-sticker-engine-20261226
       - fix/zenora-sticker-visibility-cache-playback-20261226
       - fix/zenora-reply-accent-alpha-sticker-skeleton-20261226
       - feat/zenora-attachment-files-music-picker-20261222
@@ -623,6 +624,14 @@ jobs:
       - name: Generate Riverpod and other Dart sources
         timeout-minutes: 5
         run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Run unified sticker engine regression tests
+        timeout-minutes: 10
+        run: |
+          flutter test test/features/chat/utils/sticker_models_test.dart
+          flutter test test/features/chat/utils/sticker_media_cache_test.dart
+          flutter test test/features/chat/utils/sticker_catalog_offline_test.dart
+          flutter test test/features/chat/utils/sticker_preview_url_test.dart
 
       - name: Run Telegram media action controls widget test
         run: flutter test test/features/chat/widgets/zenora_telegram_media_action_test.dart
@@ -1369,9 +1378,10 @@ jobs:
           NOTES_FILE="$RUNNER_TEMP/zenora-release-notes.md"
           cat > "$NOTES_FILE" <<'NOTES'
           Zenora chat Android arm64-v8a release.
-          - Sticker catalog and account preferences are cached atomically on-device. Previously loaded packs and downloaded sticker files remain available after app restart in offline mode; queued preference changes sync after connectivity returns.
-          - Sticker media and static poster files use a verified persistent cache with stable URL/identity keys. Picker cells recover cached paths after Sliver recycling; visible WebM players are prepared sequentially and started as one batch.
-          - Sticker pack tabs, manager rows and chat bubbles share the same alpha-preserving shimmer skeleton. Pack icons prefer server-generated static posters and restore local poster files offline.
+          - Sticker catalog and preferences are cached atomically per authenticated account. Offline favorite and pack changes are serialized and replay only for the account that created them; Recent stays local and survives app restarts.
+          - One shared sticker engine serves chat bubbles, Sticker Picker, pack tabs and pack details. A de-duplicated priority queue caps sticker transfers at three concurrent downloads, streams files to disk, validates payload signatures and preserves previous cache entries across upgrades.
+          - Sticker posters and originals share the persistent cache; skeletons never create their own network requests. Cache restoration is offline-first, legacy media filenames remain readable, corrupt assets can be invalidated, and old entries are pruned with a disk LRU budget.
+          - WebM sticker playback is coordinated app-wide with a three-decoder budget, viewport prioritization, pause/release on scroll-out and app lifecycle handling. Chat bubbles use the same alpha-preserving renderer and loading behavior as picker cells.
           - Companion Web/API poster branch: fix/zenora-sticker-pack-poster-backfill-20261226 (merge and deploy to expose preview_url and backfill existing pack posters).
           - Full-screen Back and in-bubble Reply arbitrate by direction before gesture acceptance: Back-direction swipes pop the route, Reply-direction swipes reply, and vertical scrolling remains available in LTR and RTL.
           - Chat history shows an offline-independent skeleton during initial loading, a retry state on failure, and the empty greeting only after a successful empty response; cached messages remain visible.

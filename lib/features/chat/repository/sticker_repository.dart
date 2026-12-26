@@ -1,24 +1,51 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-
+import 'package:hive/hive.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/chat/models/sticker_models.dart';
 
 /// Native repository for the same sticker endpoints used by Zenora Web.
 ///
-/// The catalog is persisted independently of widget state so a fresh process
-/// can open the picker offline. Pending preference changes are retained until
-/// the authenticated API accepts them.
+/// The local catalogue is account-scoped and persisted independently of
+/// widget state. Offline preference mutations are serialized and replayed
+/// only for the account that created them.
 class StickerRepository {
   final ZenoraApiClient? _client;
+  final String _accountScope;
 
-  StickerRepository({ZenoraApiClient? client}) : _client = client;
+  static final Map<String, Future<void>> _mutationTails =
+      <String, Future<void>>{};
+
+  StickerRepository({
+    ZenoraApiClient? client,
+    String Function()? accountIdProvider,
+  })  : _client = client,
+        _accountScope = _resolveAccountScope(accountIdProvider);
+
+  static String _resolveAccountScope(String Function()? accountIdProvider) {
+    String raw = '';
+    try {
+      raw = accountIdProvider?.call() ?? '';
+    } catch (_) {}
+    if (raw.trim().isEmpty) {
+      try {
+        if (Hive.isBoxOpen('auth-user')) {
+          raw = Hive.box<UserModel>('auth-user').get('user')?.id.toString() ?? '';
+        }
+      } catch (_) {}
+    }
+    final normalized = raw.trim().replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    if (normalized.isEmpty) return 'guest';
+    return normalized.length > 64 ? normalized.substring(0, 64) : normalized;
+  }
 
   // Resolve the authenticated singleton lazily. Reading a complete local
-  // catalog must work before dotenv/Hive/network services are initialized.
+  // catalogue must not depend on dotenv having initialized the API client.
   ZenoraApiClient get _apiClient => _client ?? ZenoraApiClient.instance;
 
   String _resolveMediaUrl(String raw) {
@@ -26,17 +53,31 @@ class StickerRepository {
     if (value.isEmpty) return '';
     final parsed = Uri.tryParse(value);
     if (parsed != null && parsed.hasScheme) return value;
-    return _apiClient.resolvePublicUrl(value);
+
+    String baseUrl;
+    try {
+      baseUrl = _apiClient.webBaseUrl;
+    } catch (_) {
+      // The app's production default is also used by the API client. This
+      // fallback keeps old relative catalogue paths usable before dotenv.
+      baseUrl = 'https://miladalizadw.ir/telegram/';
+    }
+    if (!baseUrl.endsWith('/')) baseUrl = '$baseUrl/';
+    final base = Uri.parse(baseUrl);
+    if (value.startsWith('/')) return base.origin + value;
+    return base.resolve(value.replaceFirst(RegExp(r'^\./'), '')).toString();
   }
 
-  static const int _cacheVersion = 1;
+  static const int _cacheVersion = 2;
 
   Future<File> _catalogCacheFile() async {
     final directory = Directory(
       '${(await getApplicationSupportDirectory()).path}/zenora-stickers',
     );
     await directory.create(recursive: true);
-    return File('${directory.path}/catalog-v$_cacheVersion.json');
+    return File(
+      '${directory.path}/catalog-v$_cacheVersion-$_accountScope.json',
+    );
   }
 
   StickerItem _resolveSticker(StickerItem sticker) {
@@ -102,22 +143,41 @@ class StickerRepository {
         'preferences': _preferencesToMap(catalog.preferences),
       };
 
+  Future<T> _serializeMutation<T>(Future<T> Function() action) async {
+    final previous = _mutationTails[_accountScope] ?? Future<void>.value();
+    final release = Completer<void>();
+    final pending = release.future;
+    _mutationTails[_accountScope] = pending;
+    try {
+      await previous;
+      return await action();
+    } finally {
+      if (!release.isCompleted) release.complete();
+      if (identical(_mutationTails[_accountScope], pending)) {
+        _mutationTails.remove(_accountScope);
+      }
+    }
+  }
+
   Future<void> _writeCatalog(
     StickerCatalog catalog, {
     required bool pendingPreferences,
   }) async {
     final file = await _catalogCacheFile();
-    final temporary = File('${file.path}.tmp');
+    final temporary = File(
+      '${file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp',
+    );
     final payload = <String, dynamic>{
       'version': _cacheVersion,
+      'account_scope': _accountScope,
       'saved_at': DateTime.now().toUtc().toIso8601String(),
       'pending_preferences': pendingPreferences,
       'catalog': _catalogToMap(catalog),
     };
     try {
       await temporary.writeAsString(jsonEncode(payload), flush: true);
-      // Rename within the same directory so readers see either the previous
-      // complete catalog or the new complete catalog, never a partial file.
+      // A unique temporary file avoids collisions between concurrent readers
+      // and writers. Rename stays on the same filesystem and commits atomically.
       await temporary.rename(file.path);
     } catch (error) {
       try {
@@ -135,8 +195,12 @@ class StickerRepository {
       final decoded = jsonDecode(await file.readAsString());
       if (decoded is! Map) return null;
       final version = int.tryParse((decoded['version'] ?? '').toString());
+      if (version != _cacheVersion ||
+          decoded['account_scope'] != _accountScope) {
+        return null;
+      }
       final rawCatalog = decoded['catalog'];
-      if (version != _cacheVersion || rawCatalog is! Map) return null;
+      if (rawCatalog is! Map) return null;
       final normalized = rawCatalog.map(
         (key, value) => MapEntry(key.toString(), value),
       );
@@ -152,8 +216,7 @@ class StickerRepository {
     }
   }
 
-  /// Returns the last valid catalog immediately without contacting the API.
-  /// The picker uses this before starting its background refresh.
+  /// Returns the last valid account-scoped catalogue without contacting the API.
   Future<StickerCatalog?> loadCachedCatalog() async {
     return (await _readSnapshot())?.catalog;
   }
@@ -161,54 +224,60 @@ class StickerRepository {
   Future<StickerCatalog> loadCatalog() async {
     try {
       final payload = await _apiClient.fetchStickerCatalog();
-      final parsed = _resolveCatalog(StickerCatalog.fromMap(payload));
-      final cached = await _readSnapshot();
-      var preferences = parsed.preferences;
-      var pendingPreferences = false;
+      return await _serializeMutation(() async {
+        final parsed = _resolveCatalog(StickerCatalog.fromMap(payload));
+        final cached = await _readSnapshot();
+        var preferences = parsed.preferences.copyWith(
+          recent: cached?.catalog.preferences.recent ??
+              parsed.preferences.recent,
+        );
+        var pendingPreferences = false;
 
-      // If the user changed pack/favorite settings offline, replay that
-      // preference snapshot after the catalog request proves connectivity.
-      if (cached?.pendingPreferences == true) {
-        try {
-          final synced = await _apiClient.saveStickerPreferences(
-            favorites: cached!.catalog.preferences.favorites,
-            enabledPacks: cached.catalog.preferences.enabledPacks,
-          );
-          final raw = synced['preferences'];
-          if (raw is Map) {
-            preferences = StickerPreferences.fromMap(
-              raw.map((key, value) => MapEntry(key.toString(), value)),
+        // Only this account's pending settings can be replayed. Keep Recent
+        // locally because it is not part of the server preference endpoint.
+        if (cached?.pendingPreferences == true) {
+          try {
+            final synced = await _apiClient.saveStickerPreferences(
+              favorites: cached!.catalog.preferences.favorites,
+              enabledPacks: cached.catalog.preferences.enabledPacks,
             );
-          } else {
-            preferences = cached.catalog.preferences;
+            final raw = synced['preferences'];
+            if (raw is Map) {
+              final serverPreferences = StickerPreferences.fromMap(
+                raw.map((key, value) => MapEntry(key.toString(), value)),
+              );
+              preferences = serverPreferences.copyWith(
+                recent: cached.catalog.preferences.recent,
+              );
+            } else {
+              preferences = cached.catalog.preferences;
+              pendingPreferences = true;
+            }
+          } catch (error) {
+            debugPrint('Pending sticker preferences will be retried: $error');
+            preferences = cached!.catalog.preferences;
             pendingPreferences = true;
           }
-        } catch (error) {
-          debugPrint('Pending sticker preferences will be retried: $error');
-          preferences = cached!.catalog.preferences;
-          pendingPreferences = true;
         }
-      }
 
-      final result = _withPreferences(parsed, preferences);
-      await _writeCatalog(
-        result,
-        pendingPreferences: pendingPreferences,
-      );
-      return result;
+        final result = _withPreferences(parsed, preferences);
+        await _writeCatalog(
+          result,
+          pendingPreferences: pendingPreferences,
+        );
+        return result;
+      });
     } catch (error) {
       final cached = await loadCachedCatalog();
       if (cached != null) {
-        debugPrint('Using offline sticker catalog: $error');
+        debugPrint('Using offline sticker catalogue: $error');
         return cached;
       }
       rethrow;
     }
   }
 
-  Future<StickerPreferences> savePreferences(
-    StickerPreferences preferences,
-  ) async {
+  Future<StickerPreferences> _savePreferences(StickerPreferences preferences) async {
     try {
       final payload = await _apiClient.saveStickerPreferences(
         favorites: preferences.favorites,
@@ -221,10 +290,13 @@ class StickerRepository {
           502,
         );
       }
-      final saved = StickerPreferences.fromMap(
+      final rawSaved = StickerPreferences.fromMap(
         raw.map((key, value) => MapEntry(key.toString(), value)),
       );
       final snapshot = await _readSnapshot();
+      final saved = rawSaved.copyWith(
+        recent: snapshot?.catalog.preferences.recent ?? preferences.recent,
+      );
       if (snapshot != null) {
         await _writeCatalog(
           _withPreferences(snapshot.catalog, saved),
@@ -236,8 +308,8 @@ class StickerRepository {
       final snapshot = await _readSnapshot();
       if (snapshot == null) rethrow;
 
-      // Keep local controls usable offline; loadCatalog() retries this exact
-      // preference snapshot the next time the server becomes reachable.
+      // Preserve the local preference snapshot and retry it after connectivity
+      // returns. The snapshot file is isolated by authenticated account ID.
       await _writeCatalog(
         _withPreferences(snapshot.catalog, preferences),
         pendingPreferences: true,
@@ -245,6 +317,83 @@ class StickerRepository {
       debugPrint('Sticker preferences queued for offline sync: $error');
       return preferences;
     }
+  }
+
+  Future<StickerPreferences> savePreferences(
+    StickerPreferences preferences,
+  ) {
+    return _serializeMutation(() => _savePreferences(preferences));
+  }
+
+  Future<StickerPreferences> setFavorite(
+    String stickerName, {
+    required bool favorite,
+  }) {
+    return _serializeMutation(() async {
+      final snapshot = await _readSnapshot();
+      if (snapshot == null) {
+        throw const ZenoraApiException('STICKER_CATALOG_NOT_CACHED', 409);
+      }
+      final favorites = List<String>.from(
+        snapshot.catalog.preferences.favorites,
+      );
+      if (favorite) {
+        favorites.remove(stickerName);
+        favorites.insert(0, stickerName);
+        if (favorites.length > 100) favorites.removeLast();
+      } else {
+        favorites.remove(stickerName);
+      }
+      final current = snapshot.catalog.preferences;
+      return _savePreferences(current.copyWith(favorites: favorites));
+    });
+  }
+
+  Future<StickerPreferences> setPackEnabled(
+    String packSlug, {
+    required bool enabled,
+  }) {
+    return _serializeMutation(() async {
+      final snapshot = await _readSnapshot();
+      if (snapshot == null) {
+        throw const ZenoraApiException('STICKER_CATALOG_NOT_CACHED', 409);
+      }
+      final packs = List<String>.from(
+        snapshot.catalog.preferences.enabledPacks,
+      );
+      if (enabled) {
+        if (!packs.contains(packSlug)) packs.add(packSlug);
+      } else {
+        packs.remove(packSlug);
+      }
+      final current = snapshot.catalog.preferences;
+      return _savePreferences(current.copyWith(enabledPacks: packs));
+    });
+  }
+
+  /// Recent stickers are device-local UI state; updating them must not make an
+  /// API request or mark the server preference snapshot as pending.
+  Future<StickerPreferences> recordRecentSticker(String stickerName) {
+    return _serializeMutation(() async {
+      final normalized = stickerName.trim();
+      final snapshot = await _readSnapshot();
+      if (snapshot == null || normalized.isEmpty) {
+        return snapshot?.catalog.preferences ?? const StickerPreferences();
+      }
+      final recent = <String>[
+        normalized,
+        ...snapshot.catalog.preferences.recent.where(
+          (item) => item != normalized,
+        ),
+      ].take(40).toList(growable: false);
+      final preferences =
+          snapshot.catalog.preferences.copyWith(recent: recent);
+      await _writeCatalog(
+        _withPreferences(snapshot.catalog, preferences),
+        pendingPreferences: snapshot.pendingPreferences,
+      );
+      return preferences;
+    });
   }
 
   Future<Map<String, dynamic>> sendSticker({

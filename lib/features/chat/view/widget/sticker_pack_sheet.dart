@@ -1,9 +1,28 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/models/sticker_models.dart';
 import 'package:telware_cross_platform/features/chat/repository/sticker_repository.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_media_preview.dart';
 import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
+
+Future<StickerCatalog> _loadPackCatalogForDisplay(
+  StickerRepository repository,
+) async {
+  final cached = await repository.loadCachedCatalog();
+  if (cached != null) {
+    // Show the last complete catalogue immediately. Refresh it without
+    // blocking the sheet's first frame.
+    unawaited(
+      repository.loadCatalog().then<void>((_) {}).catchError((Object error) {
+        debugPrint('Sticker pack catalogue refresh failed: $error');
+      }),
+    );
+    return cached;
+  }
+  return repository.loadCatalog();
+}
 
 class StickerPackSheet {
   static Future<void> show({
@@ -12,7 +31,7 @@ class StickerPackSheet {
     required Future<bool> Function(String stickerName) onSendSticker,
   }) async {
     final repository = StickerRepository();
-    final catalogFuture = repository.loadCatalog();
+    final catalogFuture = _loadPackCatalogForDisplay(repository);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -110,15 +129,10 @@ class _StickerPackDetailState extends State<_StickerPackDetail> {
     if (_saving) return;
     setState(() => _saving = true);
     final enabled = _preferences.enabledPacks.contains(widget.pack.slug);
-    final next = List<String>.from(_preferences.enabledPacks);
-    if (enabled) {
-      next.remove(widget.pack.slug);
-    } else {
-      next.add(widget.pack.slug);
-    }
     try {
-      final saved = await widget.repository.savePreferences(
-        _preferences.copyWith(enabledPacks: next),
+      final saved = await widget.repository.setPackEnabled(
+        widget.pack.slug,
+        enabled: !enabled,
       );
       if (mounted) setState(() => _preferences = saved);
     } catch (error) {
@@ -139,6 +153,12 @@ class _StickerPackDetailState extends State<_StickerPackDetail> {
       final sent = await widget.onSendSticker(sticker.name);
       if (!mounted) return;
       if (sent) {
+        try {
+          await widget.repository.recordRecentSticker(sticker.name);
+        } catch (error) {
+          debugPrint('Could not persist recent sticker: $error');
+        }
+        if (!mounted) return;
         Navigator.of(context).pop();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(

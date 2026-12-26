@@ -239,8 +239,12 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
   List<StickerItem> _itemsForTokens(List<String> tokens) {
     final catalog = _catalog;
     if (catalog == null) return const <StickerItem>[];
+    final allStickers = <StickerItem>[
+      ...catalog.stickers,
+      for (final pack in catalog.packs) ...pack.stickers,
+    ];
     final byName = <String, StickerItem>{
-      for (final item in catalog.stickers) item.name: item,
+      for (final item in allStickers) item.name: item,
     };
     return tokens
         .map((token) => byName[token])
@@ -376,16 +380,11 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
   Future<void> _toggleFavorite(StickerItem sticker) async {
     if (_saving) return;
     setState(() => _saving = true);
-    final favorites = List<String>.from(_preferences.favorites);
-    if (favorites.contains(sticker.name)) {
-      favorites.remove(sticker.name);
-    } else {
-      favorites.insert(0, sticker.name);
-      if (favorites.length > 100) favorites.removeLast();
-    }
+    final currentlyFavorite = _preferences.favorites.contains(sticker.name);
     try {
-      final saved = await _repository.savePreferences(
-        _preferences.copyWith(favorites: favorites),
+      final saved = await _repository.setFavorite(
+        sticker.name,
+        favorite: !currentlyFavorite,
       );
       if (mounted) {
         setState(() {
@@ -408,11 +407,20 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
     if (_saving) return;
     final sent = await widget.onStickerSelected(sticker.name);
     if (!mounted || !sent) return;
+
     final recent = <String>[
       sticker.name,
       ..._preferences.recent.where((item) => item != sticker.name),
     ].take(40).toList(growable: false);
     setState(() => _preferences = _preferences.copyWith(recent: recent));
+    try {
+      final saved = await _repository.recordRecentSticker(sticker.name);
+      if (mounted) {
+        setState(() => _preferences = _preferences.copyWith(recent: saved.recent));
+      }
+    } catch (error) {
+      debugPrint('Could not persist recent sticker: $error');
+    }
   }
 
   Future<void> _openPackManager() async {
@@ -708,15 +716,10 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
     if (_savingSlugs.contains(pack.slug)) return;
     setState(() => _savingSlugs.add(pack.slug));
     final enabled = _preferences.enabledPacks.contains(pack.slug);
-    final nextPacks = List<String>.from(_preferences.enabledPacks);
-    if (enabled) {
-      nextPacks.remove(pack.slug);
-    } else {
-      nextPacks.add(pack.slug);
-    }
     try {
-      final saved = await widget.repository.savePreferences(
-        _preferences.copyWith(enabledPacks: nextPacks),
+      final saved = await widget.repository.setPackEnabled(
+        pack.slug,
+        enabled: !enabled,
       );
       if (mounted) setState(() => _preferences = saved);
     } catch (error) {

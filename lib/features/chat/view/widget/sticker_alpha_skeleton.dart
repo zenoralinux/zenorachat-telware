@@ -89,8 +89,6 @@ class _StickerAlphaSkeletonState extends State<StickerAlphaSkeleton>
     final Widget image;
     if (path.isNotEmpty && File(path).existsSync()) {
       image = _shimmerImage(FileImage(File(path)));
-    } else if (url.isNotEmpty) {
-      image = _shimmerImage(NetworkImage(url));
     } else {
       image = _fallback();
     }

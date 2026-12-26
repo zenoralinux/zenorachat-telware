@@ -12,6 +12,7 @@ on:
       - main
       - fix/zenora-sticker-visibility-cache-playback-20261226
       - fix/zenora-sticker-offline-cache-poster-skeleton-20261226
+      - feat/zenora-unified-sticker-engine-20261226
       - feat/zenora-viewer-cache-send-gif-20261225
       - feat/zenora-durable-media-cache-reply-ui-20261225
       - feat/zenora-chat-cache-gestures-selection-release-20261225
@@ -165,6 +166,7 @@ jobs:
           flutter test test/features/chat/utils/sticker_models_test.dart
           flutter test test/features/chat/utils/sticker_media_cache_test.dart
           flutter test test/features/chat/utils/sticker_catalog_offline_test.dart
+          flutter test test/features/chat/utils/sticker_preview_url_test.dart
           flutter test test/features/chat/utils/gif_models_test.dart
           flutter test test/features/chat/utils/gif_content_test.dart
 

@@ -3,11 +3,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
-import 'package:video_player/video_player.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/download_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_alpha_skeleton.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/sticker_media_preview.dart';
 
 class StickerMessageWidget extends StatefulWidget {
   final String? filePath;
@@ -48,6 +48,21 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
     return stickerPreviewUrlFromMediaUrl(rawUrl);
   }
 
+  String? get _expectedExtension {
+    final fromName = stickerExtensionFromPath(widget.stickerName);
+    if (fromName != null) return fromName;
+    final uri = Uri.tryParse((widget.url ?? '').trim());
+    return stickerExtensionFromPath(uri?.path);
+  }
+
+  bool get _usesSharedRenderer => const <String>{
+        'webm',
+        'webp',
+        'gif',
+        'png',
+        'jpg',
+      }.contains(_expectedExtension);
+
   Widget _skeleton() => StickerAlphaSkeleton(
         previewUrl: _effectivePreviewUrl,
         previewPath: _previewPath,
@@ -58,13 +73,12 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
     final url = _effectivePreviewUrl;
     if (url.isEmpty) return;
     try {
-      var path = await findCachedStickerFile(url, widget.stickerName);
-      if (path == null) {
-        // Persist the alpha poster too; a future bubble can then render its
-        // real silhouette even when the network is unavailable.
-        path = await downloadAndSaveStickerFile(url, widget.stickerName);
+      // Only restore here; the shared renderer owns any missing-poster
+      // request, so the bubble and Picker never issue parallel downloads.
+      final path = await findCachedStickerFile(url, widget.stickerName);
+      if (!mounted || generation != _previewGeneration || path == _previewPath) {
+        return;
       }
-      if (!mounted || generation != _previewGeneration || path == _previewPath) return;
       if (path != null && File(path).existsSync()) {
         setState(() => _previewPath = path);
       }
@@ -83,7 +97,9 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
     super.initState();
     _filePath = _existingPath(widget.filePath);
     unawaited(_restoreCachedPreview());
-    if (_filePath == null && widget.url?.isNotEmpty == true) {
+    if (!_usesSharedRenderer &&
+        _filePath == null &&
+        widget.url?.isNotEmpty == true) {
       _scheduleAutomaticDownload();
     }
   }
@@ -99,7 +115,9 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
       _previewPath = null;
       _stickerCompositionReady = false;
       unawaited(_restoreCachedPreview());
-      if (_filePath == null && widget.url?.isNotEmpty == true) {
+      if (!_usesSharedRenderer &&
+          _filePath == null &&
+          widget.url?.isNotEmpty == true) {
         _scheduleAutomaticDownload();
       }
     }
@@ -116,14 +134,12 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
   Future<void> _downloadSticker() async {
     if (_isDownloading || widget.url?.trim().isNotEmpty != true) return;
 
-    setState(() {
-      _isDownloading = true;
-    });
-
+    setState(() => _isDownloading = true);
     try {
       final path = await downloadAndSaveStickerFile(
         widget.url,
         widget.stickerName,
+        priority: 0,
       );
       if (!mounted) return;
 
@@ -134,17 +150,11 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
         });
         widget.onDownloadTap(path);
       } else {
-        setState(() {
-          _isDownloading = false;
-        });
+        setState(() => _isDownloading = false);
       }
     } catch (error) {
       debugPrint('Automatic sticker download failed: $error');
-      if (mounted) {
-        setState(() {
-          _isDownloading = false;
-        });
-      }
+      if (mounted) setState(() => _isDownloading = false);
     }
   }
 
@@ -155,17 +165,13 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Positioned.fill(
-            child: _skeleton(),
-          ),
+          Positioned.fill(child: _skeleton()),
           if (!_isDownloading)
             Center(
               child: DownloadWidget(
                 onTap: (path) {
                   if (path != null && File(path).existsSync()) {
-                    setState(() {
-                      _filePath = path;
-                    });
+                    setState(() => _filePath = path);
                   }
                   widget.onDownloadTap(path);
                 },
@@ -180,224 +186,79 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
     );
   }
 
-  Widget _buildSticker(String path) {
-    final extension = stickerExtensionFromPath(path);
-
-    if (extension == 'webm') {
-      return _StickerWebmPlayer(
-        filePath: path,
-        previewUrl: _effectivePreviewUrl,
-        previewPath: _previewPath,
-      );
-    }
-
-    if (extension == 'tgs') {
-      return Stack(
-        alignment: Alignment.center,
-        children: [
-          if (!_stickerCompositionReady)
-            _skeleton(),
-          Lottie.file(
-            File(path),
-            width: 200,
-            height: 200,
-            fit: BoxFit.contain,
-            decoder: LottieComposition.decodeGZip,
-            onLoaded: (_) {
-              if (mounted && !_stickerCompositionReady) {
-                setState(() => _stickerCompositionReady = true);
-              }
-            },
-          ),
-        ],
-      );
-    }
-
-    if (extension == 'json') {
-      return Stack(
-        alignment: Alignment.center,
-        children: [
-          if (!_stickerCompositionReady)
-            _skeleton(),
-          Lottie.file(
-            File(path),
-            width: 200,
-            height: 200,
-            fit: BoxFit.contain,
-            onLoaded: (_) {
-              if (mounted && !_stickerCompositionReady) {
-                setState(() => _stickerCompositionReady = true);
-              }
-            },
-          ),
-        ],
-      );
-    }
-
-    // Flutter's image codec renders static raster stickers and animates
-    // supported GIF/WebP payloads without routing them through Lottie.
-    return Image.file(
-      File(path),
-      width: 200,
-      height: 200,
+  Widget _buildSharedRenderer(String? path) {
+    return StickerMediaPreview(
+      key: ValueKey<String>('chat-sticker:${widget.stickerName}:${widget.url ?? ''}'),
+      url: (widget.url ?? '').trim(),
+      filePath: path,
+      animated: _expectedExtension == 'webm',
+      placeholderUrl: _effectivePreviewUrl,
+      cacheIdentity: widget.stickerName,
       fit: BoxFit.contain,
-      gaplessPlayback: true,
-      filterQuality: FilterQuality.medium,
-      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-        if (frame == null && !wasSynchronouslyLoaded) {
-          return _skeleton();
-        }
-        return child;
-      },
-      errorBuilder: (context, error, stackTrace) {
-        debugPrint('Sticker image decode failed: $error');
-        return const SizedBox(
-          width: 200,
-          height: 200,
-          child: Center(child: Icon(Icons.broken_image_outlined)),
-        );
+      onFileReady: (readyPath) {
+        if (!mounted || readyPath == _filePath) return;
+        setState(() => _filePath = readyPath);
+        widget.onDownloadTap(readyPath);
       },
     );
+  }
+
+  Widget _buildLottieSticker(String path, String extension) {
+    final file = File(path);
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        if (!_stickerCompositionReady) _skeleton(),
+        Lottie.file(
+          file,
+          width: 200,
+          height: 200,
+          fit: BoxFit.contain,
+          decoder: extension == 'tgs' ? LottieComposition.decodeGZip : null,
+          onLoaded: (_) {
+            if (mounted && !_stickerCompositionReady) {
+              setState(() => _stickerCompositionReady = true);
+            }
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSticker(String path) {
+    final extension = stickerExtensionFromPath(path) ?? _expectedExtension;
+    if (const <String>{'tgs', 'json'}.contains(extension)) {
+      return _buildLottieSticker(path, extension!);
+    }
+    return _buildSharedRenderer(path);
   }
 
   @override
   Widget build(BuildContext context) {
     final path = _existingPath(_filePath ?? widget.filePath);
+    final bool sharedRenderer = _usesSharedRenderer;
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(15),
-      child: path == null
-          ? _buildDownloadControl()
-          : GestureDetector(
+      child: sharedRenderer
+          ? GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: widget.onOpenPack,
-              child: _buildSticker(path),
-            ),
+              child: _buildSharedRenderer(path),
+            )
+          : path == null
+              ? _buildDownloadControl()
+              : GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: widget.onOpenPack,
+                  child: _buildSticker(path),
+                ),
     );
-  }
-}
-
-
-/// A silent, looping WebM renderer for Telegram-style animated stickers.
-/// FVP is registered as the Android video_player backend in main.dart; it
-/// preserves the VP8/VP9 alpha channel that Android's standard ExoPlayer
-/// texture path drops.
-class _StickerWebmPlayer extends StatefulWidget {
-  final String filePath;
-  final String previewUrl;
-  final String? previewPath;
-
-  const _StickerWebmPlayer({
-    required this.filePath,
-    required this.previewUrl,
-    this.previewPath,
-  });
-
-  @override
-  State<_StickerWebmPlayer> createState() => _StickerWebmPlayerState();
-}
-
-class _StickerWebmPlayerState extends State<_StickerWebmPlayer> {
-  VideoPlayerController? _controller;
-  bool _isReady = false;
-  bool _hasError = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _initialize();
-  }
-
-  @override
-  void didUpdateWidget(covariant _StickerWebmPlayer oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.filePath != widget.filePath) {
-      _initialize();
-    }
-  }
-
-  Future<void> _initialize() async {
-    final previous = _controller;
-    _controller = null;
-    _isReady = false;
-    _hasError = false;
-    await previous?.dispose();
-
-    if (!mounted) return;
-
-    final next = VideoPlayerController.file(File(widget.filePath));
-    _controller = next;
-
-    try {
-      await next.initialize();
-      if (!mounted || !identical(_controller, next)) {
-        await next.dispose();
-        return;
-      }
-
-      await next.setLooping(true);
-      await next.setVolume(0);
-      await next.play();
-
-      if (!mounted || !identical(_controller, next)) {
-        await next.dispose();
-        return;
-      }
-
-      setState(() {
-        _isReady = true;
-      });
-    } catch (error) {
-      debugPrint('Animated WebM sticker initialization failed: $error');
-      if (mounted && identical(_controller, next)) {
-        setState(() {
-          _hasError = true;
-        });
-      }
-      await next.dispose();
-      if (identical(_controller, next)) {
-        _controller = null;
-      }
-    }
   }
 
   @override
   void dispose() {
-    final controller = _controller;
-    _controller = null;
-    if (controller != null) {
-      unawaited(controller.dispose());
-    }
+    _previewGeneration++;
     super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = _controller;
-    if (_hasError) {
-      return const SizedBox(
-        width: 200,
-        height: 200,
-        child: Center(child: Icon(Icons.broken_image_outlined)),
-      );
-    }
-    if (!_isReady || controller == null || !controller.value.isInitialized) {
-      return StickerAlphaSkeleton(
-        previewUrl: widget.previewUrl,
-        previewPath: widget.previewPath,
-      );
-    }
-
-    final ratio = controller.value.aspectRatio;
-    return SizedBox(
-      width: 200,
-      height: 200,
-      child: Center(
-        child: AspectRatio(
-          aspectRatio: ratio.isFinite && ratio > 0 ? ratio : 1,
-          child: VideoPlayer(controller),
-        ),
-      ),
-    );
   }
 }
