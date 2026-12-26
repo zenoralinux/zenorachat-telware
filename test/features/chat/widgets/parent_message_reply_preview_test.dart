@@ -83,7 +83,7 @@ void main() {
   });
 
   testWidgets(
-      'outgoing reply headers use white neutral styling', (tester) async {
+      'outgoing reply headers use white foreground over a dark translucent surface', (tester) async {
     await pumpReplyPreview(
       tester,
       <String, dynamic>{
@@ -111,7 +111,7 @@ void main() {
     final border = decoration.border as Border;
 
     expect(border.left.color, Colors.white);
-    expect(decoration.color, Colors.white.withOpacity(0.11));
+    expect(decoration.color, const Color(0x38000000));
     expect(
       tester.widget<Text>(find.text('Jordan')).style?.color,
       Colors.white,
