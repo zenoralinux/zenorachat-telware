@@ -670,13 +670,16 @@ class GIFContent extends MessageContent {
 
 @HiveType(typeId: 22)
 class StickerContent extends MessageContent {
-  StickerContent({super.mediaUrl, super.fileName, super.filePath});
+  StickerContent({super.mediaUrl, super.fileName, super.filePath, this.previewUrl});
+
+  final String? previewUrl;
 
   @override
   Map<String, dynamic> toJson() => {
         'stickerUrl': super.mediaUrl,
         'stickerName': super.fileName,
         'filePath': super.filePath,
+        'previewUrl': previewUrl,
       };
 
   @override
@@ -684,11 +687,13 @@ class StickerContent extends MessageContent {
     String? stickerUrl,
     String? stickerName,
     String? filePath,
+    String? previewUrl,
   }) {
     return StickerContent(
       mediaUrl: stickerUrl ?? super.mediaUrl,
       fileName: stickerName ?? super.fileName,
       filePath: filePath ?? super.filePath,
+      previewUrl: previewUrl ?? this.previewUrl,
     );
   }
 
