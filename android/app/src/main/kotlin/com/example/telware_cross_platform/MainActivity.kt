@@ -7,6 +7,8 @@ import android.media.MediaMuxer
 import android.graphics.Bitmap
 import android.net.Uri
 import android.media.MediaMetadataRetriever
+import android.media.MediaScannerConnection
+import android.os.Environment
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
@@ -23,11 +25,13 @@ import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.max
 import kotlin.math.min
 
 class MainActivity : FlutterActivity() {
     private val trimExecutor = Executors.newSingleThreadExecutor()
+    private val galleryIndexExecutor = Executors.newSingleThreadExecutor()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -76,6 +80,17 @@ class MainActivity : FlutterActivity() {
                 } finally {
                     try { retriever.release() } catch (_: Exception) {}
                 }
+            }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "zenora/gallery_index"
+        ).setMethodCallHandler { call, result ->
+            if (call.method != "indexStickerMedia") {
+                result.notImplemented()
+            } else {
+                indexStickerMedia(result)
             }
         }
 
@@ -227,6 +242,73 @@ class MainActivity : FlutterActivity() {
                             null
                         )
                     }
+                }
+            }
+        }
+    }
+
+    /**
+     * Ask Android's MediaStore scanner to index WEBP/WEBM files in shared media
+     * folders. PhotoManager reads from MediaStore, so this repairs missing or
+     * stale MIME entries without copying user media into app-private storage.
+     */
+    private fun indexStickerMedia(result: MethodChannel.Result) {
+        val preferences = getSharedPreferences("zenora_gallery_index", MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val lastScan = preferences.getLong("last_sticker_scan_ms", 0L)
+        if (now - lastScan < 5 * 60 * 1000L) {
+            result.success(0)
+            return
+        }
+
+        galleryIndexExecutor.execute {
+            try {
+                val roots = listOf(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM),
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                )
+                val candidates = linkedMapOf<String, File>()
+                for (root in roots) {
+                    if (!root.isDirectory) continue
+                    for (file in root.walkTopDown().maxDepth(5)) {
+                        if (candidates.size >= 300) break
+                        if (!file.isFile) continue
+                        val extension = file.extension.lowercase()
+                        if (extension == "webp" || extension == "webm") {
+                            candidates[file.absolutePath] = file
+                        }
+                    }
+                    if (candidates.size >= 300) break
+                }
+
+                if (candidates.isEmpty()) {
+                    runOnUiThread { result.success(0) }
+                    return@execute
+                }
+
+                preferences.edit().putLong("last_sticker_scan_ms", now).apply()
+                val paths = candidates.values.map { it.absolutePath }.toTypedArray()
+                val mimeTypes = candidates.values.map {
+                    if (it.extension.equals("webp", ignoreCase = true)) "image/webp" else "video/webm"
+                }.toTypedArray()
+                val pending = AtomicInteger(paths.size)
+                val indexed = AtomicInteger(0)
+
+                MediaScannerConnection.scanFile(this, paths, mimeTypes) { _, uri ->
+                    if (uri != null) indexed.incrementAndGet()
+                    if (pending.decrementAndGet() == 0) {
+                        runOnUiThread { result.success(indexed.get()) }
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    result.error(
+                        "GALLERY_MEDIA_INDEX_FAILED",
+                        error.message ?: "Unable to index WEBP/WEBM gallery media.",
+                        null
+                    )
                 }
             }
         }
@@ -612,6 +694,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         trimExecutor.shutdown()
+        galleryIndexExecutor.shutdown()
         super.onDestroy()
     }
 }
