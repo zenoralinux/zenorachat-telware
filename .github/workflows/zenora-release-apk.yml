@@ -865,7 +865,7 @@ jobs:
           grep -Fq 'music_message' lib/core/services/zenora_api_client.dart
           grep -Fq 'Leave a comment' lib/features/chat/view/widget/announcement_message_extention.dart
           grep -Fq 'downloadAvatarBytes(rawUrl)' lib/features/chat/view/widget/announcement_message_extention.dart
-          grep -Fq "'v': '4'" lib/core/services/zenora_api_client.dart
+          grep -Fq '_avatarCacheVersion.toString()' lib/core/services/zenora_api_client.dart
           grep -Fq 'CrossAxisAlignment.stretch' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'CrossAxisAlignment.end' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'alignment: Alignment.centerLeft' lib/features/chat/view/widget/message_tile_widget.dart
