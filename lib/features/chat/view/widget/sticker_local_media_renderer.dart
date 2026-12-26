@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:fvp/fvp.dart';
 import 'package:lottie/lottie.dart';
 import 'package:video_player/video_player.dart';
 import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
@@ -13,8 +15,8 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_sticker_
 /// Shared local renderer used by chat bubbles and the sticker-pack grid.
 ///
 /// WEBP/GIF/PNG previews are decoded locally. WEBM frames are captured from
-/// FVP's real transparent video texture; TGS/JSON frames are captured from
-/// Lottie's Flutter renderer. Both animated formats therefore preserve alpha.
+/// FVP's RGBA snapshot API (not a Flutter TextureLayer repaint boundary),
+/// while TGS/JSON frames are captured from Lottie's Flutter renderer.
 class StickerLocalMediaRenderer extends StatefulWidget {
   const StickerLocalMediaRenderer({
     super.key,
@@ -142,11 +144,11 @@ class _StickerLocalMediaRendererState extends State<StickerLocalMediaRenderer> {
       setState(() => _videoInitialized = true);
       await next.play();
 
-      // Let FVP paint its real first decoded frame into the Flutter texture.
+      // Wait until FVP has decoded a frame, then snapshot its RGBA buffer.
+      // TextureLayer contents are not part of RenderRepaintBoundary.toImage().
       await WidgetsBinding.instance.endOfFrame;
       if (_previewPath == null) {
-        await Future<void>.delayed(const Duration(milliseconds: 90));
-        final captured = await _captureRenderedFrame(generation);
+        final captured = await _captureVideoSnapshot(next, generation);
         if (!mounted || generation != _generation) return;
         if (captured != null) {
           setState(() => _previewPath = captured);
@@ -201,6 +203,46 @@ class _StickerLocalMediaRendererState extends State<StickerLocalMediaRenderer> {
         setState(() => _compositionReady = true);
       }
     }
+  }
+
+  Future<String?> _captureVideoSnapshot(
+    VideoPlayerController controller,
+    int generation,
+  ) async {
+    final sourceSize = controller.value.size;
+    final sourceWidth = sourceSize.width.round();
+    final sourceHeight = sourceSize.height.round();
+    if (sourceWidth <= 0 || sourceHeight <= 0) return null;
+
+    final scale = math.min(
+      1.0,
+      ZenoraStickerPreviewService.maxPreviewEdge /
+          math.max(sourceWidth, sourceHeight),
+    );
+    final width = math.max(1, (sourceWidth * scale).round());
+    final height = math.max(1, (sourceHeight * scale).round());
+
+    for (var attempt = 0; attempt < 4; attempt++) {
+      if (!mounted || generation != _generation) return null;
+      try {
+        final rgba = await controller.snapshot(width: width, height: height);
+        if (rgba != null && rgba.lengthInBytes == width * height * 4) {
+          final saved = await ZenoraStickerPreviewService.saveRgbaPreview(
+            sourcePath: widget.filePath,
+            width: width,
+            height: height,
+            rgbaBytes: rgba,
+          );
+          if (saved != null) return saved;
+        }
+      } catch (error) {
+        debugPrint('FVP WEBM frame snapshot attempt ${attempt + 1} failed: $error');
+      }
+      await Future<void>.delayed(
+        Duration(milliseconds: 65 + (attempt * 45)),
+      );
+    }
+    return null;
   }
 
   Future<String?> _captureRenderedFrame(int generation) async {
@@ -322,15 +364,12 @@ class _StickerLocalMediaRendererState extends State<StickerLocalMediaRenderer> {
         alignment: Alignment.center,
         children: [
           Opacity(
-            // A non-zero opacity keeps the texture painted and capturable.
-            // RepaintBoundary is inside this parent, so capture retains alpha.
+            // Keep the decoded video texture alive while the local alpha
+            // skeleton is visible. Preview capture is handled by FVP snapshot().
             opacity: _videoReady ? 1 : 0.001,
-            child: RepaintBoundary(
-              key: _captureKey,
-              child: AspectRatio(
-                aspectRatio: ratio.isFinite && ratio > 0 ? ratio : 1,
-                child: VideoPlayer(controller),
-              ),
+            child: AspectRatio(
+              aspectRatio: ratio.isFinite && ratio > 0 ? ratio : 1,
+              child: VideoPlayer(controller),
             ),
           ),
           if (!_videoReady && _previewPath != null)
