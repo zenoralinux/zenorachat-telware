@@ -14,6 +14,7 @@ class ParentMessage extends StatelessWidget {
     this.onTap,
     this.accentColor,
     this.isOutgoing = false,
+    this.useIdentityAccent = true,
   });
 
   final MessageModel? parentMessage;
@@ -21,6 +22,7 @@ class ParentMessage extends StatelessWidget {
   final VoidCallback? onTap;
   final Color? accentColor;
   final bool isOutgoing;
+  final bool useIdentityAccent;
 
   String get _status => (replyPreview?['status'] ?? '').toString().trim();
 
@@ -145,11 +147,17 @@ class ParentMessage extends StatelessWidget {
             '')
         .toString();
 
-    final accent = accentColor ?? Colors.white;
+    // Outgoing private/group bubbles already carry a strong gradient. Keep
+    // their reply header independent from the sender identity accent and use
+    // white as the neutral foreground/stripe with a subtle white surface.
+    final accent =
+        useIdentityAccent ? (accentColor ?? Colors.white) : Colors.white;
     final bubbleBase = isOutgoing
         ? const Color(0xFF607DEB)
         : Palette.secondary;
-    final replySurface = Color.alphaBlend(accent.withOpacity(0.11), bubbleBase);
+    final replySurface = useIdentityAccent
+        ? Color.alphaBlend(accent.withOpacity(0.11), bubbleBase)
+        : Colors.white.withOpacity(0.11);
     final showMediaSummary = !unavailable && mediaLabel.isNotEmpty;
     final showBody = !unavailable &&
         text.isNotEmpty &&
