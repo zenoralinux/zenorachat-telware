@@ -40,6 +40,48 @@ class ZenoraAvatarAccent {
     return forIdentityKey(key);
   }
 
+  /// Resolves the stable identity key used for a message sender's name and avatar.
+  ///
+  /// A channel post mirrored into a group must use the source channel room ID,
+  /// never the original author's user ID or the containing group's room ID.
+  /// If the server omits that source ID, use one stable channel fallback rather
+  /// than allowing a per-build random avatar color.
+  static String? identityKeyForMessageSender({
+    required String roomType,
+    required Object? roomId,
+    required Object? senderId,
+    Object? senderType,
+    Object? senderRoomId,
+    bool isChannelGroupMirror = false,
+  }) {
+    final normalizedRoomType = roomType.trim().toLowerCase();
+    final normalizedSenderType =
+        (senderType ?? '').toString().trim().toLowerCase();
+    final sourceRoomId = (senderRoomId ?? '').toString().trim();
+    final currentRoomId = (roomId ?? '').toString().trim();
+
+    if (normalizedSenderType == 'channel' || isChannelGroupMirror) {
+      final channelRoomId = sourceRoomId.isNotEmpty && sourceRoomId != '0'
+          ? sourceRoomId
+          : normalizedRoomType == 'channel' &&
+                  currentRoomId.isNotEmpty &&
+                  currentRoomId != '0'
+              ? currentRoomId
+              : '';
+      return channelRoomId.isEmpty ? 'channel:unknown' : 'channel:$channelRoomId';
+    }
+
+    if (normalizedRoomType == 'channel') {
+      return currentRoomId.isEmpty || currentRoomId == '0'
+          ? 'channel:unknown'
+          : 'channel:$currentRoomId';
+    }
+
+    final normalizedSenderId = (senderId ?? '').toString().trim();
+    if (normalizedSenderId.isEmpty || normalizedSenderId == '0') return null;
+    return normalizedSenderId;
+  }
+
   /// Computes the exact palette entry for an already-normalized web key.
   static Color forIdentityKey(String identityKey) {
     final key = identityKey.isEmpty ? 'unknown' : identityKey;
