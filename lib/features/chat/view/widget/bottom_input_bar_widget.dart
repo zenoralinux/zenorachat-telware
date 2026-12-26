@@ -839,6 +839,37 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       return;
     }
 
+    if (result.sendAsSticker) {
+      if (selected.length != 1) {
+        showToastMessage('Send as Sticker requires exactly one WebP or WebM file.');
+        return;
+      }
+      final item = selected.single;
+      final fileName = (item['fileName'] as String?) ?? '';
+      final lowerName = fileName.toLowerCase();
+      if (!lowerName.endsWith('.webp') && !lowerName.endsWith('.webm')) {
+        showToastMessage('Only WebP and WebM files can be sent as stickers.');
+        return;
+      }
+      final path = item['path'] as String;
+      final file = File(path);
+      if (!await file.exists() || await file.length() <= 0) {
+        showToastMessage('The selected sticker file is missing.');
+        return;
+      }
+      await widget.sendMessage(
+        ref: ref,
+        contentType: 'sticker',
+        fileName: fileName,
+        filePath: path,
+        caption: null,
+        clearReplyAfterSend: true,
+      );
+      mediaFiles.add(path);
+      if (mounted) setState(() {});
+      return;
+    }
+
     final albumCapable = selected.every((item) =>
         item['contentType'] == 'image' || item['contentType'] == 'video');
 

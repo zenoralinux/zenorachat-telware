@@ -1675,6 +1675,79 @@ class ChattingController {
   }
 
 
+  /// Uploads a selected WebP/WebM file through the authenticated sticker path.
+  Future<bool> sendStickerFileMessage({
+    required String chatId,
+    required String filePath,
+    required String fileName,
+    String? replyToMessageId,
+  }) async {
+    final normalizedChatId = chatId.trim();
+    final roomId = int.tryParse(normalizedChatId) ?? 0;
+    final safeName = fileName.trim();
+    final lowerName = safeName.toLowerCase();
+    if (roomId <= 0 ||
+        (!lowerName.endsWith('.webp') && !lowerName.endsWith('.webm'))) {
+      return false;
+    }
+    final file = File(filePath);
+    if (!await file.exists() || await file.length() <= 0) return false;
+
+    final chat = _ref.read(chatsViewModelProvider.notifier)
+        .getChatById(normalizedChatId);
+    if (chat == null || !chat.canSendMessages) return false;
+
+    final operationKey = '$normalizedChatId:file-sticker:$filePath';
+    if (!_stickerSendInProgress.add(operationKey)) return false;
+    try {
+      if (USE_MOCK_DATA) {
+        await sendMsg(
+          content: StickerContent(fileName: safeName, filePath: filePath),
+          msgType: MessageType.normal,
+          contentType: MessageContentType.sticker,
+          chatType: chat.type,
+          chatModel: chat,
+          parentMessgeId: replyToMessageId,
+          encryptionKey: chat.encryptionKey,
+          initializationVector: chat.initializationVector,
+        );
+        return true;
+      }
+
+      final replyToId = int.tryParse(replyToMessageId ?? '') ?? 0;
+      final payload = await ZenoraApiClient.instance.sendStickerAssetMessage(
+        roomId: roomId,
+        filePath: filePath,
+        fileName: safeName,
+        replyToId: replyToId,
+      );
+      final rawMessage = payload['message'];
+      if (rawMessage is! Map) {
+        throw const ZenoraApiException('STICKER_SEND_ACK_INVALID', 502);
+      }
+      final messageId = int.tryParse(
+            (rawMessage['message_id'] ?? rawMessage['id'] ?? '').toString(),
+          ) ?? 0;
+      if (messageId <= 0) {
+        throw const ZenoraApiException('STICKER_SEND_ACK_INVALID', 502);
+      }
+      final refreshed = await loadOldMsgs(
+        chatId: normalizedChatId,
+        count: 8,
+        pageMsgId: '',
+        afterMessageId: messageId > 1 ? messageId - 1 : 0,
+      );
+      if (!refreshed) unawaited(syncNewMessages(chatId: normalizedChatId));
+      return true;
+    } catch (error, stackTrace) {
+      debugPrint('Zenora gallery sticker send failed: $error');
+      debugPrint(stackTrace.toString());
+      return false;
+    } finally {
+      _stickerSendInProgress.remove(operationKey);
+    }
+  }
+
   /// Sends the exact local greeting TGS asset currently shown on an empty
   /// conversation. The upload is linked as a sticker message, never a document.
   Future<bool> sendGreetingStickerMessage({

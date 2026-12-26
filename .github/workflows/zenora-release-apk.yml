@@ -26,6 +26,7 @@ on:
       - fix/zenora-chat-scroll-back-skeleton-greeting-sticker-20261225
       - fix/zenora-chat-back-reply-gesture-arbitration-20261225
       - fix/zenora-outgoing-reply-header-white-20261226
+      - feat/zenora-unified-sticker-cache-picker-gallery-20261226
       - fix/zenora-reply-accent-alpha-sticker-skeleton-20261226
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
@@ -1353,6 +1354,9 @@ jobs:
           - In-chat Search uses the same authenticated Zenora search API as Web and Global Search, with room scoping, sender/date/content filters, paged results, result-list navigation and message highlighting.
           - Global search user and in-chat result rows load protected profile avatars through the authenticated session, use stable Zenora identity-color fallbacks, and show privacy-filtered online / last-seen status.
           - Public groups and channels remain discoverable, but their message history is searchable only by members, owners and authorized admins. Non-members open the existing room preview and Join / Request-to-join flow.
+          - Sticker Picker and chat sticker bubbles share one persistent token-keyed WebP/WebM/TGS cache; completed files are reused after scrolling or reopening, concurrent requests are deduplicated and background fetch concurrency is bounded.
+          - Sticker Picker previews load only for visible/recycled grid cells, with at most two animated sticker decoders active at once and a simple fixed-size placeholder while media is prepared.
+          - Sticker files selected from Gallery or Attach Files can be sent as native WebP/WebM sticker messages through the authenticated chunk-upload path; file signatures are checked before upload.
           - Attachment Gallery displays photos and videos together, orders newest first and provides a dedicated folder selector.
           - Gallery includes a live in-grid Camera tile for photos and videos, with flash, front/rear switching and mixed selection.
           - Camera preview does not request microphone access; microphone permission is requested only when starting a video recording.

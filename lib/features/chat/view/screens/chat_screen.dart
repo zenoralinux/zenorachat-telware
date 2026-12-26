@@ -1822,6 +1822,27 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }) async {
     if (_isRoomPreview) return;
 
+    if (contentType.trim().toLowerCase() == 'sticker') {
+      if (filePath == null || filePath.trim().isEmpty) {
+        showToastMessage('Sticker file is missing');
+        return;
+      }
+      final sent = await ref.read(chattingControllerProvider).sendStickerFileMessage(
+        chatId: chatModel.id ?? '',
+        filePath: filePath,
+        fileName: fileName ?? filePath.split('/').last,
+        replyToMessageId: replyMessage?.id,
+      );
+      if (!sent) {
+        showToastMessage('Failed to send sticker');
+        return;
+      }
+      _messageController.clear();
+      _updateDraft(true);
+      if (clearReplyAfterSend != false) _unreferenceMessages();
+      return;
+    }
+
     // Snapshot the selected reply before any asynchronous work. A reply to a
     // locally pending message has no durable server ID yet and must not silently
     // degrade into a normal message.

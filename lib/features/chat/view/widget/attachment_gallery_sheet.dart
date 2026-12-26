@@ -16,7 +16,7 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/selection_check_indicator.dart';
 
-enum _AttachmentGallerySendAction { asGif, asFile, withoutGrouping }
+enum _AttachmentGallerySendAction { asGif, asFile, asSticker, withoutGrouping }
 enum _AttachmentTab { gallery, music, files }
 
 class GalleryCapturedMedia {
@@ -69,6 +69,7 @@ class AttachmentGalleryResult {
     this.sendAsFile = false,
     this.sendWithoutGrouping = false,
     this.sendAsGif = false,
+    this.sendAsSticker = false,
   });
 
   final List<AssetEntity> assets;
@@ -78,6 +79,7 @@ class AttachmentGalleryResult {
   final bool sendAsFile;
   final bool sendWithoutGrouping;
   final bool sendAsGif;
+  final bool sendAsSticker;
 }
 
 Future<AttachmentGalleryResult?> showZenoraAttachmentGallery(
@@ -930,6 +932,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
   Future<void> _submitSelection({
     bool sendAsGif = false,
     bool sendAsFile = false,
+    bool sendAsSticker = false,
     bool sendWithoutGrouping = false,
   }) async {
     if (_selectedCount == 0) return;
@@ -950,9 +953,38 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
         sendAsFile: sendAsFile,
         sendWithoutGrouping: sendWithoutGrouping,
         sendAsGif: sendAsGif,
+        sendAsSticker: sendAsSticker,
       ),
     );
   }
+
+  bool _isStickerCandidate(String fileName, String mime) {
+    final name = fileName.trim().toLowerCase();
+    final type = mime.trim().toLowerCase().split(';').first;
+    if (name.endsWith('.webp')) {
+      return type.isEmpty || type == 'image/webp' || type == 'application/octet-stream';
+    }
+    if (name.endsWith('.webm')) {
+      return type.isEmpty || type == 'video/webm' || type == 'application/octet-stream';
+    }
+    return false;
+  }
+
+  bool get _canSendAsSticker => _selectedCount == 1 &&
+      _capturedMedia.isEmpty &&
+      _selectedMusicAssets.isEmpty &&
+      ((_selectedAssets.length == 1 &&
+              _selectedFiles.isEmpty &&
+              _isStickerCandidate(
+                _selectedAssets.single.title ?? '',
+                _selectedAssets.single.mimeType ?? '',
+              )) ||
+          (_selectedFiles.length == 1 &&
+              _selectedAssets.isEmpty &&
+              _isStickerCandidate(
+                _selectedFiles.single.fileName,
+                _selectedFiles.single.mime,
+              )));
 
   bool get _canSendAsGif =>
       _selectedCount == 1 &&
@@ -1057,6 +1089,9 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 case _AttachmentGallerySendAction.asFile:
                   _submitSelection(sendAsFile: true);
                   break;
+                case _AttachmentGallerySendAction.asSticker:
+                  _submitSelection(sendAsSticker: true);
+                  break;
                 case _AttachmentGallerySendAction.withoutGrouping:
                   _submitSelection(sendWithoutGrouping: true);
                   break;
@@ -1075,6 +1110,18 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                         'Send as GIF',
                         style: TextStyle(color: Palette.primaryText, fontSize: 14),
                       ),
+                    ],
+                  ),
+                ),
+              if (_canSendAsSticker)
+                PopupMenuItem<_AttachmentGallerySendAction>(
+                  value: _AttachmentGallerySendAction.asSticker,
+                  height: 50,
+                  child: const Row(
+                    children: [
+                      Icon(Icons.sticky_note_2_outlined, size: 20, color: Palette.accentText),
+                      SizedBox(width: 12),
+                      Text('Send as Sticker', style: TextStyle(color: Palette.primaryText, fontSize: 14)),
                     ],
                   ),
                 ),
@@ -1451,6 +1498,45 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildFilesHeader() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 12, 8, 8),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Text('Files', style: TextStyle(
+              color: Palette.primaryText, fontSize: 18, fontWeight: FontWeight.w700,
+            )),
+          ),
+          PopupMenuButton<_AttachmentGallerySendAction>(
+            tooltip: 'More send options',
+            enabled: !_isLoading && _canSendAsSticker,
+            color: Palette.trinary,
+            onSelected: (action) {
+              if (action == _AttachmentGallerySendAction.asSticker) {
+                _submitSelection(sendAsSticker: true);
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem<_AttachmentGallerySendAction>(
+                value: _AttachmentGallerySendAction.asSticker,
+                child: Row(children: [
+                  Icon(Icons.sticky_note_2_outlined, size: 20, color: Palette.accentText),
+                  SizedBox(width: 12),
+                  Text('Send as Sticker', style: TextStyle(color: Palette.primaryText, fontSize: 14)),
+                ]),
+              ),
+            ],
+            child: const SizedBox(
+              width: 40, height: 40,
+              child: Icon(Icons.more_vert_rounded, color: Palette.accentText, size: 23),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -2292,20 +2378,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 else if (_activeTab == _AttachmentTab.music)
                   _buildMusicHeader()
                 else
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Files',
-                        style: TextStyle(
-                          color: Palette.primaryText,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
+                  _buildFilesHeader(),
                 Expanded(
                   child: switch (_activeTab) {
                     _AttachmentTab.gallery => _buildGalleryBody(scrollController),
