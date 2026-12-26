@@ -1227,8 +1227,8 @@ class MessageTileWidget extends ConsumerWidget {
                       replyPreview: messageModel.replyPreview,
                       onTap: _replyPreviewTap(),
                       accentColor: _replyPreviewAccentColor(),
-            useIdentityAccent: _useReplyPreviewIdentityAccent,
-            isOutgoing: isSentByMe,
+                      useIdentityAccent: _useReplyPreviewIdentityAccent,
+                      isOutgoing: isSentByMe,
                     ),
                   Builder(
                     builder: (mediaContext) {
