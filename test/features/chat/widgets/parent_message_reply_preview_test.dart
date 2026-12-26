@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/parent_message.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/sender_name_widget.dart';
 
 void main() {
   Future<void> pumpReplyPreview(
