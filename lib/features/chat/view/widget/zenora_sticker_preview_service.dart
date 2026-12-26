@@ -119,8 +119,16 @@ class ZenoraStickerPreviewService {
       return ensureRasterPreview(sourcePath);
     }
     if (extension == '.webm') return _ensureVideoPreview(sourcePath);
-    // TGS previews are produced by the real Lottie renderer. Do not invent a
-    // white/opaque placeholder when no rendered frame has been captured yet.
+    // TGS uses Lottie's actual transparent render tree. The Files tab hosts
+    // StickerLocalMediaRenderer while the selected row is visible; wait for
+    // that first frame to be captured before uploading the asset.
+    if (extension == '.tgs') {
+      for (var attempt = 0; attempt < 30; attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        final rendered = await cachedPreviewPath(sourcePath);
+        if (rendered != null) return rendered;
+      }
+    }
     return null;
   }
 

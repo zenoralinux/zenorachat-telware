@@ -795,7 +795,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
     if (result.sendAsSticker) {
       if (selected.length != 1 || widget.onSendLocalSticker == null) {
-        showToastMessage('Send as Sticker requires one WEBP or WEBM file.');
+        showToastMessage('Send as Sticker requires one WEBP, WEBM or TGS file.');
         return;
       }
       final item = selected.single;
@@ -804,9 +804,10 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       final lowerName = name.toLowerCase();
       final mimeType = (item['mime'] as String? ?? lookupMimeType(path) ?? '').toLowerCase();
       final valid = (lowerName.endsWith('.webp') && mimeType == 'image/webp') ||
-          (lowerName.endsWith('.webm') && mimeType == 'video/webm');
+          (lowerName.endsWith('.webm') && mimeType == 'video/webm') ||
+          lowerName.endsWith('.tgs');
       if (!valid) {
-        showToastMessage('Only valid WEBP or WEBM stickers can be sent.');
+        showToastMessage('Only valid WEBP, WEBM or TGS stickers can be sent.');
         return;
       }
       try {

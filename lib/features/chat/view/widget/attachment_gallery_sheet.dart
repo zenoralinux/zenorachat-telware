@@ -15,6 +15,7 @@ import 'package:photo_manager/photo_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/selection_check_indicator.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/sticker_local_media_renderer.dart';
 
 enum _AttachmentGallerySendAction { asGif, asSticker, asFile, withoutGrouping }
 enum _AttachmentTab { gallery, music, files }
@@ -967,9 +968,14 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
       _selectedMusicAssets.isEmpty;
 
   bool get _canSendAsSticker {
-    if (_selectedCount != 1 || _selectedAssets.length != 1 ||
-        _capturedMedia.isNotEmpty || _selectedFiles.isNotEmpty ||
+    if (_selectedCount != 1 || _capturedMedia.isNotEmpty ||
         _selectedMusicAssets.isNotEmpty) return false;
+    if (_selectedFiles.length == 1) {
+      final name = _selectedFiles.single.fileName.toLowerCase();
+      return name.endsWith('.webp') || name.endsWith('.webm') ||
+          name.endsWith('.tgs');
+    }
+    if (_selectedAssets.length != 1 || _selectedFiles.isNotEmpty) return false;
     final asset = _selectedAssets.single;
     final mime = (asset.mimeType ?? '').toLowerCase();
     final name = (asset.title ?? '').toLowerCase();
@@ -1919,7 +1925,16 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 color: color,
                 borderRadius: BorderRadius.circular(9),
               ),
-              child: Icon(_fileIcon(file), color: Colors.white, size: 22),
+              child: file.fileName.toLowerCase().endsWith('.tgs')
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(9),
+                      child: StickerLocalMediaRenderer(
+                        filePath: file.path,
+                        width: 44,
+                        height: 44,
+                      ),
+                    )
+                  : Icon(_fileIcon(file), color: Colors.white, size: 22),
             ),
             const SizedBox(width: 12),
             Expanded(
