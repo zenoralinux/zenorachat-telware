@@ -1259,6 +1259,15 @@ jobs:
           echo "Duplicate Release test covered by its first execution: test/features/chat/widgets/video_note_player_widget_test.dart"
           echo "Duplicate Release test covered by its first execution: test/features/chat/utils/gif_content_test.dart"
 
+      - name: Analyze sticker picker media lifecycle
+        run: |
+          flutter analyze --no-fatal-warnings --no-fatal-infos \
+            lib/features/chat/view/widget/sticker_media_preview.dart \
+            lib/features/chat/view/widget/emoji_picker_widget.dart \
+            lib/features/chat/view/widget/sticker_pack_sheet.dart \
+            lib/features/chat/repository/sticker_repository.dart \
+            lib/features/chat/utils/chat_utils.dart
+
       - name: Run durable preview and swipe-to-reply cache regressions
         run: |
           flutter test test/features/chat/utils/zenora_media_preview_cache_test.dart
