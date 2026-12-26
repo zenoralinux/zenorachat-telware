@@ -257,20 +257,19 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
 
         final senderId = tileMessage.senderId.trim();
         final roomId = (widget.chat?.id ?? widget.chatId ?? '').trim();
-        final channelAccentIdentity =
-            roomId.isEmpty ? '' : 'channel:$roomId';
-        final hasUserIdentity = senderId.isNotEmpty && senderId != '0';
-        final senderNameColor = widget.type == ChatType.channel &&
-                channelAccentIdentity.isNotEmpty
-            ? ZenoraAvatarAccent.forIdentityKey(channelAccentIdentity)
-            : widget.type == ChatType.group && hasUserIdentity
-                ? ZenoraAvatarAccent.forUserId(senderId)
-                : Palette.primary;
-        final senderAvatarIdentity = widget.type == ChatType.channel
-            ? (channelAccentIdentity.isEmpty ? null : channelAccentIdentity)
-            : widget.type == ChatType.group && hasUserIdentity
-                ? senderId
-                : null;
+        final senderIdentityKey =
+            ZenoraAvatarAccent.identityKeyForMessageSender(
+          roomType: widget.type.type,
+          roomId: roomId,
+          senderId: senderId,
+          senderType: tileMessage.searchSenderType,
+          senderRoomId: tileMessage.searchSenderRoomId,
+          isChannelGroupMirror: tileMessage.isChannelGroupMirror,
+        );
+        final senderNameColor = senderIdentityKey == null
+            ? Palette.primary
+            : ZenoraAvatarAccent.forIdentityKey(senderIdentityKey);
+        final senderAvatarIdentity = senderIdentityKey;
 
         final messageTile = MessageTileWidget(
           key: ValueKey(
