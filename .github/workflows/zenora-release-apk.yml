@@ -25,6 +25,7 @@ on:
       - fix/zenora-back-gesture-media-anchor-gradient-20261225
       - fix/zenora-chat-scroll-back-skeleton-greeting-sticker-20261225
       - fix/zenora-chat-back-reply-gesture-arbitration-20261225
+      - fix/zenora-reply-preview-accent-direction-20261227
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
@@ -1242,6 +1243,7 @@ jobs:
         run: |
           set -euo pipefail
           flutter analyze --no-fatal-warnings --no-fatal-infos \
+            lib/features/chat/view/widget/parent_message.dart \
             lib/features/chat/view/widget/message_tile_widget.dart \
             lib/features/chat/view/widget/gif_message_widget.dart \
             lib/features/chat/view/widget/gif_media_preview.dart \
@@ -1251,6 +1253,7 @@ jobs:
             lib/features/chat/utils/zenora_media_timeline_anchor.dart \
             lib/features/chat/view/widget/video_note_player_widget.dart
           flutter test test/features/chat/widgets/message_tile_widget_test.dart
+          flutter test test/features/chat/widgets/parent_message_reply_preview_test.dart
           echo "Duplicate Release test covered by its first execution: test/features/chat/widgets/zenora_media_preview_render_test.dart"
           echo "Duplicate Release test covered by its first execution: test/features/chat/widgets/video_note_player_widget_test.dart"
           echo "Duplicate Release test covered by its first execution: test/features/chat/utils/gif_content_test.dart"
@@ -1436,6 +1439,7 @@ jobs:
           - Video-backed GIF previews always display the GIF label, and regular video size badges are positioned at the top-left.
           - Outgoing message bubbles use the requested violet-to-blue gradient: #7C3AED, #4F46E5 and #2563EB.
           - Voice waveform seeking and Video Note playback progress remain separate from transfer progress.
+          - Incoming reply previews use the original sender's Zenora profile accent as a subtle tinted surface; outgoing previews retain the existing translucent white surface and render the sender, body, media icon and metadata in white.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
           NOTES
