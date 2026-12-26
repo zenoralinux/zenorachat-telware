@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -61,7 +62,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       ? widget.cacheIdentity.trim()
       : widget.url.trim();
 
-  String get _assetKey => '$_identity::' + widget.url.trim();
+  String get _assetKey => '$_identity::${widget.url.trim()}';
 
   @override
   void initState() {
@@ -102,7 +103,12 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     _StickerMediaAssetLoadQueue.updatePriority(_loadOwner, _viewportTop);
 
     final nextVisible = info.visibleFraction >= _minimumVisibleFraction;
-    if (nextVisible == _visible) return;
+    if (nextVisible == _visible) {
+      if (widget.animated && nextVisible) {
+        _StickerMediaPlaybackCoordinator.updatePriority(this, _viewportTop);
+      }
+      return;
+    }
 
     setState(() => _visible = nextVisible);
     _syncEligibility();
@@ -118,7 +124,10 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     if (widget.animated) {
       _StickerMediaPlaybackCoordinator.register(this, _viewportTop);
     } else {
-      unawaited(_ensureCached());
+      unawaited(_ensureCached().catchError((Object error) {
+        debugPrint('Static sticker cache load failed: $error');
+        return null;
+      }));
     }
   }
 
@@ -131,8 +140,9 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     final existing = _assetFuture;
     if (existing != null) return existing;
 
+    final requestOwner = _loadOwner;
     final task = _StickerMediaAssetLoadQueue.load(
-      owner: _loadOwner,
+      owner: requestOwner,
       url: widget.url,
       identity: _identity,
       cacheKey: _assetKey,
@@ -140,7 +150,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     );
     late final Future<String?> resolvedTask;
     resolvedTask = task.then((path) {
-      if (path == null || !File(path).existsSync()) return null;
+      if (path == null || !File(path).existsSync() || !identical(_loadOwner, requestOwner)) return null;
       if (mounted && path != _cachedPath) {
         setState(() {
           _cachedPath = path;
@@ -259,7 +269,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     final suppliedPreview = (widget.placeholderUrl ?? '').trim();
     final preview = suppliedPreview.isNotEmpty
         ? suppliedPreview
-        : stickerPreviewUrlFromMediaUrl(widget.url);
+        : (widget.animated ? stickerPreviewUrlFromMediaUrl(widget.url) : widget.url);
     if (preview.isNotEmpty) {
       return Image.network(
         preview,
@@ -354,7 +364,8 @@ class _StickerMediaAssetLoadQueue {
       <Object, _StickerAssetLoadRequest>{};
   static final List<_StickerAssetLoadRequest> _pending =
       <_StickerAssetLoadRequest>[];
-  static final Map<String, String> _knownPaths = <String, String>{};
+  static const int _knownPathCapacity = 384;
+  static final LinkedHashMap<String, String> _knownPaths = LinkedHashMap<String, String>();
   static int _activeLoads = 0;
   static int _sequence = 0;
 
@@ -365,8 +376,9 @@ class _StickerMediaAssetLoadQueue {
     required String cacheKey,
     required double priority,
   }) {
-    final knownPath = _knownPaths[cacheKey];
+    final knownPath = _knownPaths.remove(cacheKey);
     if (knownPath != null && File(knownPath).existsSync()) {
+      _knownPaths[cacheKey] = knownPath;
       return Future<String?>.value(knownPath);
     }
 
@@ -435,7 +447,11 @@ class _StickerMediaAssetLoadQueue {
         if (cachedPath != null &&
             cachedPath!.isNotEmpty &&
             await File(cachedPath!).exists()) {
+          _knownPaths.remove(request.cacheKey);
           _knownPaths[request.cacheKey] = cachedPath!;
+          while (_knownPaths.length > _knownPathCapacity) {
+            _knownPaths.remove(_knownPaths.keys.first);
+          }
           break;
         }
         cachedPath = null;
