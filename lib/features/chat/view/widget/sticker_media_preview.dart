@@ -6,6 +6,7 @@ import 'package:video_player/video_player.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
+import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
 
 /// Shared sticker renderer for the picker and pack sheet.
 ///
@@ -141,8 +142,8 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       cacheKey: _assetKey,
       priority: _viewportTop,
     );
-    _assetFuture = task;
-    return task.then((path) {
+    late final Future<String?> resolvedTask;
+    resolvedTask = task.then((path) {
       if (path == null || !File(path).existsSync()) return null;
       if (mounted && path != _cachedPath) {
         setState(() {
@@ -154,8 +155,10 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       }
       return path;
     }).whenComplete(() {
-      if (identical(_assetFuture, task)) _assetFuture = null;
+      if (identical(_assetFuture, resolvedTask)) _assetFuture = null;
     });
+    _assetFuture = resolvedTask;
+    return resolvedTask;
   }
 
   Future<void> _prepareForSynchronizedPlayback() async {
@@ -262,7 +265,10 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   }
 
   Widget _placeholder() {
-    final preview = (widget.placeholderUrl ?? '').trim();
+    final suppliedPreview = (widget.placeholderUrl ?? '').trim();
+    final preview = suppliedPreview.isNotEmpty
+        ? suppliedPreview
+        : stickerPreviewUrlFromMediaUrl(widget.url);
     if (preview.isNotEmpty) {
       return Image.network(
         preview,
@@ -453,7 +459,7 @@ class _StickerMediaAssetLoadQueue {
       if (!request.completer.isCompleted) {
         request.completer.complete(cachedPath);
       }
-      _activeLoads = (_activeLoads - 1).clamp(0, _maxConcurrentLoads);
+      _activeLoads = (_activeLoads - 1).clamp(0, _maxConcurrentLoads).toInt();
       _pump();
     }
   }
