@@ -418,7 +418,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                       padding: const EdgeInsets.all(5),
                       child: StickerMediaPreview(
                         url: section.preview!.url,
-                        animated: section.preview!.isAnimatedVideo,
+                        stickerName: section.preview!.name,
                       ),
                     )
                   : Icon(
@@ -484,7 +484,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                         padding: const EdgeInsets.all(7),
                         child: StickerMediaPreview(
                           url: sticker.url,
-                          animated: sticker.isAnimatedVideo,
+                          stickerName: sticker.name,
                         ),
                       ),
                     ),
@@ -727,7 +727,7 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
                           ? const Icon(Icons.sticky_note_2_outlined)
                           : StickerMediaPreview(
                               url: preview.url,
-                              animated: preview.isAnimatedVideo,
+                              stickerName: preview.name,
                             ),
                     ),
                     title: Text(pack.title, maxLines: 1, overflow: TextOverflow.ellipsis),
