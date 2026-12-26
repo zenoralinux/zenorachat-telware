@@ -847,7 +847,38 @@ class ZenoraApiClient {
       '_',
     );
     final validName = RegExp(
-      r'^[A-Za-z0-9._-]{1,96}\\.(?:tgs|webp|webm)
+      r'^[A-Za-z0-9._-]{1,96}\.(?:tgs|webp|webm)$',
+      caseSensitive: false,
+    ).hasMatch(safeName);
+    if (roomId <= 0 || replyToId < 0 || !validName) {
+      throw const ZenoraApiException('INVALID_STICKER_ASSET', 422);
+    }
+
+    final file = File(filePath);
+    if (!await file.exists() || await file.length() <= 0) {
+      throw const ZenoraApiException('STICKER_ASSET_MISSING', 404);
+    }
+    final extension = safeName.substring(safeName.lastIndexOf('.') + 1).toLowerCase();
+    final signature = await file.openRead(0, 12).fold<List<int>>(
+      <int>[],
+      (bytes, chunk) => bytes..addAll(chunk),
+    );
+    final validSignature = switch (extension) {
+      'tgs' => signature.length >= 2 && signature[0] == 0x1f && signature[1] == 0x8b,
+      'webp' => signature.length >= 12 &&
+          signature[0] == 0x52 && signature[1] == 0x49 &&
+          signature[2] == 0x46 && signature[3] == 0x46 &&
+          signature[8] == 0x57 && signature[9] == 0x45 &&
+          signature[10] == 0x42 && signature[11] == 0x50,
+      'webm' => signature.length >= 4 &&
+          signature[0] == 0x1a && signature[1] == 0x45 &&
+          signature[2] == 0xdf && signature[3] == 0xa3,
+      _ => false,
+    };
+    if (!validSignature) {
+      throw const ZenoraApiException('INVALID_STICKER_ASSET', 422);
+    }
+
     if (csrf.isEmpty) csrf = await getCsrfToken();
     final token = _newZenoraUploadToken();
     final uploaded = await _uploadZenoraChunkedMedia(
