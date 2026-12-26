@@ -182,6 +182,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
         await _initializeVideo(path);
       }
     } catch (error) {
+      if (widget.animated) _StickerVideoPlaybackPool.markUnavailable(this);
       debugPrint('Sticker preview cache load failed: $error');
       if (mounted && generation == _requestGeneration && _canRender) {
         setState(() => _failed = true);
@@ -235,7 +236,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       await next.setVolume(0);
       _StickerVideoPlaybackPool.markPrepared(this, () async {
         final current = _controller;
-        if (!mounted || !_visible || !_appIsActive || current == null || !current.value.isInitialized) return;
+        if (!mounted || !widget.enabled || !_visible || !_appIsActive || current == null || !current.value.isInitialized) return;
         await current.play();
       });
       if (!mounted || generation != _requestGeneration ||
@@ -251,6 +252,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       });
       _StickerVideoPlaybackPool.requestSynchronizedStart(this);
     } catch (error) {
+      _StickerVideoPlaybackPool.markUnavailable(this);
       debugPrint('Animated sticker preview initialization failed: $error');
       if (mounted && generation == _requestGeneration && _canRender) {
         setState(() => _failed = true);
@@ -395,6 +397,7 @@ class _StickerVideoPlaybackPool {
   static Object? _preparing;
   static final List<_StickerVideoPlaybackWaiter> _waiting = <_StickerVideoPlaybackWaiter>[];
   static final Set<Object> _visible = <Object>{};
+  static final Set<Object> _awaitingPreparation = <Object>{};
   static final Map<Object, Future<void> Function()> _prepared = <Object, Future<void> Function()>{};
   static bool _startScheduled = false;
 
@@ -416,16 +419,24 @@ class _StickerVideoPlaybackPool {
   static void updateVisibility(Object owner, bool visible, double priority) {
     if (visible) {
       _visible.add(owner);
+      if (!_prepared.containsKey(owner)) _awaitingPreparation.add(owner);
       final index = _waiting.indexWhere((item) => identical(item.owner, owner));
       if (index >= 0) { _waiting[index].priority = priority; _waiting.sort((a, b) => b.priority.compareTo(a.priority)); }
       if (_prepared.containsKey(owner)) requestSynchronizedStart(owner);
     } else {
       _visible.remove(owner);
+      _awaitingPreparation.remove(owner);
     }
   }
 
   static void markPrepared(Object owner, Future<void> Function() start) {
     _prepared[owner] = start;
+    _awaitingPreparation.remove(owner);
+    _scheduleBatchStart();
+  }
+
+  static void markUnavailable(Object owner) {
+    _awaitingPreparation.remove(owner);
     _scheduleBatchStart();
   }
 
@@ -434,6 +445,7 @@ class _StickerVideoPlaybackPool {
   }
 
   static void finishPreparation(Object owner) {
+    _awaitingPreparation.remove(owner);
     if (identical(_preparing, owner)) _preparing = null;
     _grantNext();
     _scheduleBatchStart();
@@ -452,11 +464,11 @@ class _StickerVideoPlaybackPool {
   }
 
   static void _scheduleBatchStart() {
-    if (_startScheduled || _preparing != null || _waiting.isNotEmpty) return;
+    if (_startScheduled || _preparing != null || _waiting.isNotEmpty || _awaitingPreparation.isNotEmpty) return;
     _startScheduled = true;
     Future<void>.delayed(const Duration(milliseconds: 90), () async {
       _startScheduled = false;
-      if (_preparing != null || _waiting.isNotEmpty) return;
+      if (_preparing != null || _waiting.isNotEmpty || _awaitingPreparation.isNotEmpty) return;
       final batch = _visible.where(_prepared.containsKey).map((owner) => _prepared[owner]!).toList(growable: false);
       await Future.wait(batch.map((start) async { try { await start(); } catch (_) {} }));
     });
@@ -464,6 +476,7 @@ class _StickerVideoPlaybackPool {
 
   static void cancel(Object owner) {
     _visible.remove(owner);
+    _awaitingPreparation.remove(owner);
     _prepared.remove(owner);
     final index = _waiting.indexWhere((item) => identical(item.owner, owner));
     if (index >= 0) { final waiter = _waiting.removeAt(index); if (!waiter.completer.isCompleted) waiter.completer.complete(false); }
