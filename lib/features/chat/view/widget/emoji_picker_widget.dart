@@ -16,7 +16,6 @@ import 'package:telware_cross_platform/features/chat/repository/sticker_reposito
 import 'package:telware_cross_platform/features/chat/repository/gif_repository.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_media_preview.dart';
 import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
-import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_pack_sheet.dart';
 
 import 'package:telware_cross_platform/features/chat/view/widget/gif_media_preview.dart';
@@ -422,16 +421,10 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
 
   Widget _selectorButton(_StickerSection section) {
     final active = _collection == section.keyName;
-    final sticker = section.preview;
-    final previewUrl = sticker == null ? '' : _stickerPackStaticPreviewUrl(sticker);
     final previewSticker = section.preview;
     final packPreviewUrl = previewSticker == null
         ? ''
-        : (previewSticker.previewUrl.trim().isNotEmpty
-            ? previewSticker.previewUrl.trim()
-            : (previewSticker.isAnimatedVideo
-                ? stickerPreviewUrlFromMediaUrl(previewSticker.url)
-                : previewSticker.url));
+        : _stickerPackStaticPreviewUrl(previewSticker);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Tooltip(
