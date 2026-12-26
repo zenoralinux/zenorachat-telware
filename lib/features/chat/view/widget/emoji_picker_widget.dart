@@ -15,6 +15,7 @@ import 'package:telware_cross_platform/features/chat/models/gif_models.dart';
 import 'package:telware_cross_platform/features/chat/repository/sticker_repository.dart';
 import 'package:telware_cross_platform/features/chat/repository/gif_repository.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_media_preview.dart';
+import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_pack_sheet.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/gif_media_preview.dart';
 
@@ -407,6 +408,14 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
 
   Widget _selectorButton(_StickerSection section) {
     final active = _collection == section.keyName;
+    final previewSticker = section.preview;
+    final packPreviewUrl = previewSticker == null
+        ? ''
+        : (previewSticker.previewUrl.trim().isNotEmpty
+            ? previewSticker.previewUrl.trim()
+            : (previewSticker.isAnimatedVideo
+                ? stickerPreviewUrlFromMediaUrl(previewSticker.url)
+                : previewSticker.url));
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Tooltip(
@@ -420,16 +429,16 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
             child: SizedBox(
               width: 43,
               height: 43,
-              child: section.preview != null
+              child: packPreviewUrl.isNotEmpty
                   ? Padding(
                       padding: const EdgeInsets.all(5),
                       child: StickerMediaPreview(
                         // Pack tabs always use a server-generated static
                         // first-frame preview. Never create a video decoder
                         // for the small strip of pack icons.
-                        url: section.preview!.previewUrl,
+                        url: packPreviewUrl,
                         animated: false,
-                        cacheIdentity: section.preview!.name,
+                        cacheIdentity: previewSticker!.name,
                         enabled: widget.enabled,
                       ),
                     )
@@ -741,8 +750,14 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
                       child: preview == null
                           ? const Icon(Icons.sticky_note_2_outlined)
                           : StickerMediaPreview(
-                              url: preview.url,
-                              animated: preview.isAnimatedVideo,
+                              url: preview.previewUrl.trim().isNotEmpty
+                                  ? preview.previewUrl.trim()
+                                  : (preview.isAnimatedVideo
+                                      ? stickerPreviewUrlFromMediaUrl(preview.url)
+                                      : preview.url),
+                              animated: false,
+                              cacheIdentity: preview.name,
+                              placeholderUrl: preview.previewUrl,
                             ),
                     ),
                     title: Text(pack.title, maxLines: 1, overflow: TextOverflow.ellipsis),
