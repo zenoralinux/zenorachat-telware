@@ -16,7 +16,7 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/selection_check_indicator.dart';
 
-enum _AttachmentGallerySendAction { asGif, asFile, withoutGrouping }
+enum _AttachmentGallerySendAction { asGif, asSticker, asFile, withoutGrouping }
 enum _AttachmentTab { gallery, music, files }
 
 class GalleryCapturedMedia {
@@ -69,6 +69,7 @@ class AttachmentGalleryResult {
     this.sendAsFile = false,
     this.sendWithoutGrouping = false,
     this.sendAsGif = false,
+    this.sendAsSticker = false,
   });
 
   final List<AssetEntity> assets;
@@ -78,6 +79,7 @@ class AttachmentGalleryResult {
   final bool sendAsFile;
   final bool sendWithoutGrouping;
   final bool sendAsGif;
+  final bool sendAsSticker;
 }
 
 Future<AttachmentGalleryResult?> showZenoraAttachmentGallery(
@@ -116,6 +118,8 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
 
   static const MethodChannel _localMediaChannel =
       MethodChannel('zenora/local_media');
+  static const MethodChannel _galleryIndexChannel =
+      MethodChannel('zenora/gallery_index');
   static const int _musicPageSize = 60;
   static const int _recentFilesLimit = 20;
   static const String _previewRoomId = '__attachment_preview__';
@@ -345,6 +349,21 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
           _assets = <AssetEntity>[];
         });
         return;
+      }
+
+      if (Platform.isAndroid) {
+        try {
+          final indexed = await _galleryIndexChannel.invokeMethod<int>(
+            'indexStickerMedia',
+          );
+          if ((indexed ?? 0) > 0) {
+            debugPrint('Indexed ${indexed} WEBP/WEBM gallery media files.');
+          }
+        } catch (error) {
+          // MediaStore scanning is an Android fallback; PhotoManager remains
+          // the source of truth when the platform scanner is unavailable.
+          debugPrint('WEBP/WEBM gallery indexing skipped: $error');
+        }
       }
 
       final albums = await PhotoManager.getAssetPathList(
@@ -929,6 +948,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
 
   Future<void> _submitSelection({
     bool sendAsGif = false,
+    bool sendAsSticker = false,
     bool sendAsFile = false,
     bool sendWithoutGrouping = false,
   }) async {
@@ -950,6 +970,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
         sendAsFile: sendAsFile,
         sendWithoutGrouping: sendWithoutGrouping,
         sendAsGif: sendAsGif,
+        sendAsSticker: sendAsSticker,
       ),
     );
   }
@@ -961,6 +982,23 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
       _capturedMedia.isEmpty &&
       _selectedFiles.isEmpty &&
       _selectedMusicAssets.isEmpty;
+
+  bool _isWebpOrWebmStickerCandidate(AssetEntity asset) {
+    final mime = (asset.mimeType ?? '').toLowerCase().trim();
+    final name = (asset.title ?? '').toLowerCase().trim();
+    return mime == 'image/webp' ||
+        mime == 'video/webm' ||
+        name.endsWith('.webp') ||
+        name.endsWith('.webm');
+  }
+
+  bool get _canSendAsSticker =>
+      _selectedCount == 1 &&
+      _selectedAssets.length == 1 &&
+      _capturedMedia.isEmpty &&
+      _selectedFiles.isEmpty &&
+      _selectedMusicAssets.isEmpty &&
+      _isWebpOrWebmStickerCandidate(_selectedAssets.single);
 
   Widget _buildHeader() {
     return Padding(
@@ -1054,6 +1092,9 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 case _AttachmentGallerySendAction.asGif:
                   _submitSelection(sendAsGif: true);
                   break;
+                case _AttachmentGallerySendAction.asSticker:
+                  _submitSelection(sendAsSticker: true);
+                  break;
                 case _AttachmentGallerySendAction.asFile:
                   _submitSelection(sendAsFile: true);
                   break;
@@ -1073,6 +1114,21 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                       SizedBox(width: 12),
                       Text(
                         'Send as GIF',
+                        style: TextStyle(color: Palette.primaryText, fontSize: 14),
+                      ),
+                    ],
+                  ),
+                ),
+              if (_canSendAsSticker)
+                PopupMenuItem<_AttachmentGallerySendAction>(
+                  value: _AttachmentGallerySendAction.asSticker,
+                  height: 50,
+                  child: const Row(
+                    children: [
+                      Icon(Icons.sticky_note_2_outlined, size: 20, color: Palette.accentText),
+                      SizedBox(width: 12),
+                      Text(
+                        'Send as sticker',
                         style: TextStyle(color: Palette.primaryText, fontSize: 14),
                       ),
                     ],
