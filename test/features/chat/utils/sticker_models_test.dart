@@ -60,5 +60,68 @@ void main() {
       expect(catalog.installedPacks.single.title, 'Animals');
       expect(catalog.findPackForSticker('animals/cat.webp')?.title, 'Animals');
     });
+
+    test('prefers a server poster over the first animated source', () {
+      final catalog = StickerCatalog.fromMap({
+        'packs': [
+          {
+            'slug': 'mixed',
+            'title': 'Mixed',
+            'stickers': [
+              {
+                'name': 'mixed/loop.webm',
+                'display_name': 'Loop',
+                'url': 'https://example.test/uploads/stickers/mixed/loop.webm',
+                'preview_url': 'https://example.test/uploads/stickers/mixed/loop.preview.webp',
+                'pack_slug': 'mixed',
+                'pack_title': 'Mixed',
+              },
+              {
+                'name': 'mixed/static.webp',
+                'display_name': 'Static',
+                'url': 'https://example.test/uploads/stickers/mixed/static.webp',
+                'pack_slug': 'mixed',
+                'pack_title': 'Mixed',
+              },
+            ],
+          },
+        ],
+        'stickers': [],
+      });
+
+      expect(catalog.packs.single.previewSticker?.name, 'mixed/loop.webm');
+      expect(catalog.packs.single.previewSticker?.previewUrl,
+          'https://example.test/uploads/stickers/mixed/loop.preview.webp');
+    });
+
+    test('falls back to a static WebP pack icon before a WebM source', () {
+      final catalog = StickerCatalog.fromMap({
+        'packs': [
+          {
+            'slug': 'mixed',
+            'title': 'Mixed',
+            'stickers': [
+              {
+                'name': 'mixed/loop.webm',
+                'display_name': 'Loop',
+                'url': 'https://example.test/uploads/stickers/mixed/loop.webm',
+                'pack_slug': 'mixed',
+                'pack_title': 'Mixed',
+              },
+              {
+                'name': 'mixed/static.webp',
+                'display_name': 'Static',
+                'url': 'https://example.test/uploads/stickers/mixed/static.webp',
+                'pack_slug': 'mixed',
+                'pack_title': 'Mixed',
+              },
+            ],
+          },
+        ],
+        'stickers': [],
+      });
+
+      expect(catalog.packs.single.previewSticker?.name, 'mixed/static.webp');
+    });
   });
 }

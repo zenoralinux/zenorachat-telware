@@ -11,6 +11,7 @@ on:
       - fix/zenora-voice-video-shared-recording-composer-20261220
       - main
       - fix/zenora-sticker-visibility-cache-playback-20261226
+      - fix/zenora-sticker-offline-cache-poster-skeleton-20261226
       - feat/zenora-viewer-cache-send-gif-20261225
       - feat/zenora-durable-media-cache-reply-ui-20261225
       - feat/zenora-chat-cache-gestures-selection-release-20261225
@@ -162,6 +163,8 @@ jobs:
       - name: Run Zenora sticker and GIF API model regression tests
         run: |
           flutter test test/features/chat/utils/sticker_models_test.dart
+          flutter test test/features/chat/utils/sticker_media_cache_test.dart
+          flutter test test/features/chat/utils/sticker_catalog_offline_test.dart
           flutter test test/features/chat/utils/gif_models_test.dart
           flutter test test/features/chat/utils/gif_content_test.dart
 
@@ -219,6 +222,7 @@ jobs:
           lib/features/chat/utils/chat_utils.dart
           lib/features/chat/view/widget/download_widget.dart
           lib/features/chat/view/widget/sticker_message_widget.dart
+          lib/features/chat/repository/sticker_repository.dart
           lib/features/chat/view/widget/chat_messages_list.dart
           lib/features/chat/utils/message_identity.dart
           lib/features/chat/view/screens/chat_screen.dart
@@ -282,6 +286,7 @@ jobs:
           lib/features/chat/view/widget/gif_message_widget.dart
           lib/features/chat/repository/sticker_repository.dart
           lib/features/chat/view/widget/sticker_media_preview.dart
+          lib/features/chat/view/widget/sticker_alpha_skeleton.dart
           lib/features/chat/view/widget/sticker_pack_sheet.dart
           lib/features/chat/view/widget/emoji_picker_widget.dart
           lib/features/chat/view/widget/attachment_gallery_sheet.dart

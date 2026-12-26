@@ -1,18 +1,25 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
-/// Uses the transparent preview itself as an alpha mask for a Telegram-like
-/// shimmer. Transparent pixels stay transparent; no square backdrop is drawn.
+/// Shared alpha-masked shimmer used by sticker bubbles, picker cells and pack
+/// thumbnails. A verified local poster is preferred so the same skeleton can
+/// resolve offline after the media widget has been recreated.
 class StickerAlphaSkeleton extends StatefulWidget {
   const StickerAlphaSkeleton({
     super.key,
     required this.previewUrl,
+    this.previewPath,
     this.width = 200,
     this.height = 200,
+    this.fit = BoxFit.contain,
   });
 
   final String previewUrl;
+  final String? previewPath;
   final double width;
   final double height;
+  final BoxFit fit;
 
   @override
   State<StickerAlphaSkeleton> createState() => _StickerAlphaSkeletonState();
@@ -53,32 +60,44 @@ class _StickerAlphaSkeletonState extends State<StickerAlphaSkeleton>
         ),
       );
 
+  Widget _shimmerImage(ImageProvider<Object> imageProvider) {
+    return Image(
+      image: imageProvider,
+      fit: widget.fit,
+      filterQuality: FilterQuality.low,
+      gaplessPlayback: true,
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        if (frame == null && !wasSynchronouslyLoaded) return _fallback();
+        return AnimatedBuilder(
+          animation: _animation,
+          child: child,
+          builder: (context, image) => ShaderMask(
+            blendMode: BlendMode.srcIn,
+            shaderCallback: (bounds) => _gradient().createShader(bounds),
+            child: image,
+          ),
+        );
+      },
+      errorBuilder: (context, error, stackTrace) => _fallback(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final path = (widget.previewPath ?? '').trim();
     final url = widget.previewUrl.trim();
-    if (url.isEmpty) return _fallback();
+    final Widget image;
+    if (path.isNotEmpty && File(path).existsSync()) {
+      image = _shimmerImage(FileImage(File(path)));
+    } else if (url.isNotEmpty) {
+      image = _shimmerImage(NetworkImage(url));
+    } else {
+      image = _fallback();
+    }
     return SizedBox(
       width: widget.width,
       height: widget.height,
-      child: Image.network(
-        url,
-        fit: BoxFit.contain,
-        filterQuality: FilterQuality.low,
-        gaplessPlayback: true,
-        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-          if (frame == null && !wasSynchronouslyLoaded) return _fallback();
-          return AnimatedBuilder(
-            animation: _animation,
-            child: child,
-            builder: (context, image) => ShaderMask(
-              blendMode: BlendMode.srcIn,
-              shaderCallback: (bounds) => _gradient().createShader(bounds),
-              child: image,
-            ),
-          );
-        },
-        errorBuilder: (context, error, stackTrace) => _fallback(),
-      ),
+      child: image,
     );
   }
 }
@@ -100,7 +119,10 @@ class _StickerSilhouettePainter extends CustomPainter {
       ..cubicTo(w * 0.19, h * 0.87, w * 0.08, h * 0.67, w * 0.19, h * 0.52)
       ..cubicTo(w * 0.07, h * 0.34, w * 0.28, h * 0.16, w * 0.50, h * 0.12)
       ..close();
-    canvas.drawPath(path, Paint()..shader = gradient.createShader(Offset.zero & size));
+    canvas.drawPath(
+      path,
+      Paint()..shader = gradient.createShader(Offset.zero & size),
+    );
   }
 
   @override
