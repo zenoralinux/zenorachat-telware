@@ -190,29 +190,49 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
     super.dispose();
   }
 
+  void _applyCatalog(StickerCatalog catalog) {
+    if (!mounted) return;
+    setState(() {
+      _catalog = catalog;
+      _preferences = catalog.preferences;
+      _loading = false;
+      _error = null;
+      _refreshSectionOrder();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncActiveCollection());
+  }
+
   Future<void> _load() async {
     if (mounted) {
       setState(() {
-        _loading = true;
+        _loading = _catalog == null;
         _error = null;
       });
     }
+
+    // Render the last complete catalog immediately. A network failure must
+    // never replace an already usable picker with an empty error panel.
+    try {
+      final cached = await _repository.loadCachedCatalog();
+      if (cached != null && mounted && _catalog == null) {
+        _applyCatalog(cached);
+      }
+    } catch (error) {
+      debugPrint('Sticker picker offline catalog restore failed: $error');
+    }
+
     try {
       final catalog = await _repository.loadCatalog();
-      if (!mounted) return;
-      setState(() {
-        _catalog = catalog;
-        _preferences = catalog.preferences;
-        _loading = false;
-        _refreshSectionOrder();
-      });
-      WidgetsBinding.instance.addPostFrameCallback((_) => _syncActiveCollection());
+      _applyCatalog(catalog);
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = error.toString();
+        _error = _catalog == null ? error.toString() : null;
       });
+      if (_catalog != null) {
+        debugPrint('Sticker catalog refresh failed; cached catalog retained: $error');
+      }
     }
   }
 
@@ -442,12 +462,12 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                   ? Padding(
                       padding: const EdgeInsets.all(5),
                       child: StickerMediaPreview(
-                        // Pack tabs always use a server-generated static
-                        // first-frame preview. Never create a video decoder
-                        // for the small strip of pack icons.
+                        key: ValueKey<String>('pack-tab:${previewSticker!.name}'),
+                        // Pack tabs use the same persistent image cache as
+                        // sticker tiles and never create WebM decoders.
                         url: packPreviewUrl,
                         animated: false,
-                        cacheIdentity: previewSticker!.name,
+                        cacheIdentity: previewSticker.name,
                         enabled: widget.enabled,
                       ),
                     )
@@ -513,6 +533,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                       child: Padding(
                         padding: const EdgeInsets.all(7),
                         child: StickerMediaPreview(
+                          key: ValueKey<String>('picker:${sticker.name}'),
                           url: sticker.url,
                           animated: sticker.isAnimatedVideo,
                           placeholderUrl: sticker.previewUrl.trim().isNotEmpty
@@ -762,6 +783,7 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
                               _stickerPackStaticPreviewUrl(preview).isEmpty
                           ? const Icon(Icons.sticky_note_2_outlined)
                           : StickerMediaPreview(
+                              key: ValueKey<String>('pack-manager:${preview.name}'),
                               url: _stickerPackStaticPreviewUrl(preview),
                               animated: false,
                               cacheIdentity: preview.name,

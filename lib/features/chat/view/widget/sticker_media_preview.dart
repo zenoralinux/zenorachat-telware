@@ -5,9 +5,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:visibility_detector/visibility_detector.dart';
-import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/sticker_alpha_skeleton.dart';
 
 /// Shared sticker renderer for the picker and pack sheet.
 ///
@@ -44,9 +44,12 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   VideoPlayerController? _controller;
   final Key _visibilityKey = UniqueKey();
   Object _loadOwner = Object();
+  Object _posterLoadOwner = Object();
   Future<String?>? _assetFuture;
+  Future<String?>? _posterFuture;
   Future<void>? _controllerInitialization;
   String? _cachedPath;
+  String? _cachedPosterPath;
   double _viewportTop = double.infinity;
   bool _visible = false;
   bool _ready = false;
@@ -64,10 +67,21 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
 
   String get _assetKey => '$_identity::${widget.url.trim()}';
 
+  String get _posterUrl {
+    final supplied = (widget.placeholderUrl ?? '').trim();
+    if (supplied.isNotEmpty) return supplied;
+    return widget.animated
+        ? stickerPreviewUrlFromMediaUrl(widget.url)
+        : widget.url.trim();
+  }
+
+  String get _posterCacheKey => 'poster::$_identity::$_posterUrl';
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(_restoreCachedFiles());
   }
 
   @override
@@ -77,8 +91,19 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
         oldWidget.animated != widget.animated ||
         oldWidget.cacheIdentity != widget.cacheIdentity) {
       _resetMedia();
+      unawaited(_restoreCachedFiles());
       _syncEligibility();
       return;
+    }
+    if (oldWidget.placeholderUrl != widget.placeholderUrl) {
+      _StickerMediaAssetLoadQueue.cancelPending(_posterLoadOwner);
+      _posterLoadOwner = Object();
+      _posterFuture = null;
+      _cachedPosterPath = null;
+      unawaited(_restoreCachedFiles());
+      if (_canPrepare && _posterUrl.isNotEmpty && _posterUrl != widget.url.trim()) {
+        unawaited(_ensurePosterCached());
+      }
     }
     if (oldWidget.enabled != widget.enabled) {
       _syncEligibility();
@@ -87,10 +112,14 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
 
   void _resetMedia() {
     _StickerMediaAssetLoadQueue.cancelPending(_loadOwner);
+    _StickerMediaAssetLoadQueue.cancelPending(_posterLoadOwner);
     _StickerMediaPlaybackCoordinator.unregister(this);
     _loadOwner = Object();
+    _posterLoadOwner = Object();
     _assetFuture = null;
+    _posterFuture = null;
     _cachedPath = null;
+    _cachedPosterPath = null;
     _ready = false;
     _controllerInitialization = null;
     final oldController = _controller;
@@ -101,6 +130,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   void _handleVisibilityChanged(VisibilityInfo info) {
     _viewportTop = info.visibleBounds.top;
     _StickerMediaAssetLoadQueue.updatePriority(_loadOwner, _viewportTop);
+    _StickerMediaAssetLoadQueue.updatePriority(_posterLoadOwner, _viewportTop);
 
     final nextVisible = info.visibleFraction >= _minimumVisibleFraction;
     if (nextVisible == _visible) {
@@ -117,9 +147,15 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   void _syncEligibility() {
     if (!_canPrepare) {
       _StickerMediaAssetLoadQueue.cancelPending(_loadOwner);
+      _StickerMediaAssetLoadQueue.cancelPending(_posterLoadOwner);
       _StickerMediaPlaybackCoordinator.unregister(this);
       if (widget.animated) unawaited(_pauseController());
       return;
+    }
+    if (_posterUrl.isNotEmpty && _posterUrl != widget.url.trim()) {
+      unawaited(_ensurePosterCached().then<void>((_) {}).catchError((Object error) {
+        debugPrint('Sticker poster cache load failed: $error');
+      }));
     }
     if (widget.animated) {
       _StickerMediaPlaybackCoordinator.register(this, _viewportTop);
@@ -162,6 +198,75 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       if (identical(_assetFuture, resolvedTask)) _assetFuture = null;
     });
     _assetFuture = resolvedTask;
+    return resolvedTask;
+  }
+
+  Future<void> _restoreCachedFiles() async {
+    final mediaOwner = _loadOwner;
+    final posterOwner = _posterLoadOwner;
+    final mediaUrl = widget.url.trim();
+    final identity = _identity;
+    final posterUrl = _posterUrl;
+
+    try {
+      final mediaPath = await findCachedStickerFile(mediaUrl, identity);
+      String? posterPath;
+      if (posterUrl.isNotEmpty) {
+        posterPath = posterUrl == mediaUrl
+            ? mediaPath
+            : await findCachedStickerFile(posterUrl, identity);
+      }
+
+      if (!mounted ||
+          !identical(_loadOwner, mediaOwner) ||
+          !identical(_posterLoadOwner, posterOwner)) return;
+
+      if (mediaPath != _cachedPath || posterPath != _cachedPosterPath) {
+        setState(() {
+          _cachedPath = mediaPath;
+          _cachedPosterPath = posterPath;
+        });
+      }
+    } catch (error) {
+      debugPrint('Sticker media cache restore failed: $error');
+    }
+  }
+
+  Future<String?> _ensurePosterCached() {
+    final posterUrl = _posterUrl;
+    if (posterUrl.isEmpty) return Future<String?>.value(null);
+    if (posterUrl == widget.url.trim()) return _ensureCached();
+
+    final existingPath = (_cachedPosterPath ?? '').trim();
+    if (existingPath.isNotEmpty && File(existingPath).existsSync()) {
+      return Future<String?>.value(existingPath);
+    }
+    final existing = _posterFuture;
+    if (existing != null) return existing;
+
+    final requestOwner = _posterLoadOwner;
+    final task = _StickerMediaAssetLoadQueue.load(
+      owner: requestOwner,
+      url: posterUrl,
+      identity: _identity,
+      cacheKey: _posterCacheKey,
+      priority: _viewportTop,
+    );
+    late final Future<String?> resolvedTask;
+    resolvedTask = task.then((path) {
+      if (path == null ||
+          !File(path).existsSync() ||
+          !identical(_posterLoadOwner, requestOwner)) return null;
+      if (mounted && path != _cachedPosterPath) {
+        setState(() => _cachedPosterPath = path);
+      } else {
+        _cachedPosterPath = path;
+      }
+      return path;
+    }).whenComplete(() {
+      if (identical(_posterFuture, resolvedTask)) _posterFuture = null;
+    });
+    _posterFuture = resolvedTask;
     return resolvedTask;
   }
 
@@ -265,22 +370,13 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   }
 
   Widget _placeholder() {
-    final suppliedPreview = (widget.placeholderUrl ?? '').trim();
-    final preview = suppliedPreview.isNotEmpty
-        ? suppliedPreview
-        : (widget.animated ? stickerPreviewUrlFromMediaUrl(widget.url) : widget.url);
-    if (preview.isNotEmpty) {
-      return Image.network(
-        preview,
-        fit: widget.fit,
-        gaplessPlayback: true,
-        filterQuality: FilterQuality.low,
-        errorBuilder: (_, __, ___) => ColoredBox(
-          color: Palette.secondary.withOpacity(.28),
-        ),
-      );
-    }
-    return ColoredBox(color: Palette.secondary.withOpacity(.28));
+    final posterPath = _cachedPosterPath ??
+        (_posterUrl == widget.url.trim() ? _cachedPath : null);
+    return StickerAlphaSkeleton(
+      previewUrl: _posterUrl,
+      previewPath: posterPath,
+      fit: widget.fit,
+    );
   }
 
   Widget _buildStaticSticker() {
@@ -294,6 +390,10 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
         fit: widget.fit,
         gaplessPlayback: true,
         filterQuality: FilterQuality.medium,
+        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+          if (frame == null && !wasSynchronouslyLoaded) return _placeholder();
+          return child;
+        },
         errorBuilder: (_, __, ___) => _placeholder(),
       );
     }
@@ -323,6 +423,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _StickerMediaAssetLoadQueue.cancelPending(_loadOwner);
+    _StickerMediaAssetLoadQueue.cancelPending(_posterLoadOwner);
     _StickerMediaPlaybackCoordinator.unregister(this);
     final controller = _controller;
     _controller = null;
@@ -372,8 +473,10 @@ class _StickerMediaAssetLoadQueue {
   static int _sequence = 0;
 
   static String? cachedPathFor(String cacheKey) {
-    final path = _knownPaths[cacheKey];
-    return path != null && File(path).existsSync() ? path : null;
+    final path = _knownPaths.remove(cacheKey);
+    if (path == null || !File(path).existsSync()) return null;
+    _knownPaths[cacheKey] = path;
+    return path;
   }
 
   static Future<String?> load({

@@ -89,6 +89,17 @@ class StickerPack {
       stickers.where((sticker) => sticker.isSendable).toList(growable: false);
 
   StickerItem? get previewSticker {
+    // Prefer a server-provided static poster, then a native WebP sticker.
+    // This avoids selecting a WebM source as a tiny tab icon when a pack
+    // already contains a directly renderable image.
+    for (final sticker in stickers) {
+      if (sticker.isSendable && sticker.previewUrl.trim().isNotEmpty) {
+        return sticker;
+      }
+    }
+    for (final sticker in stickers) {
+      if (sticker.isSendable && !sticker.isAnimatedVideo) return sticker;
+    }
     for (final sticker in stickers) {
       if (sticker.isSendable) return sticker;
     }

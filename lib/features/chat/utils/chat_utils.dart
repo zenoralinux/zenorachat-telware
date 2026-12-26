@@ -215,40 +215,77 @@ int _stableStickerHash(String value) {
   return hash;
 }
 
-Future<String?> _downloadAndCacheSticker(String url, String? originalFileName) async {
-  final cacheIdentity = '$url|${originalFileName?.trim() ?? ''}';
+/// Stable filename component used by both the durable cache and its tests.
+String stickerCacheFileNameFor(String url, String? originalFileName) {
+  final cacheIdentity = '${url.trim()}|${originalFileName?.trim() ?? ''}';
   final cacheHash = _stableStickerHash(cacheIdentity).toRadixString(16);
+  return 'sticker_$cacheHash';
+}
+
+const List<String> _stickerCacheExtensions = <String>[
+  'webm', 'tgs', 'png', 'webp', 'gif', 'jpg', 'json',
+];
+
+Future<String> _stickerCacheDirectoryPath() async =>
+    '${(await getApplicationSupportDirectory()).path}/zenora-stickers';
+
+Future<bool> _hasValidStickerSignature(File file, String expectedExtension) async {
+  try {
+    if (!await file.exists() || await file.length() <= 0) return false;
+    final handle = await file.open(mode: FileMode.read);
+    try {
+      // The supported signatures and JSON discriminator are all within the
+      // first 4 KiB. Avoid reading multi-megabyte WebM files just to validate
+      // a cache hit.
+      final header = await handle.read(4096);
+      return detectStickerExtension(header) == expectedExtension;
+    } finally {
+      await handle.close();
+    }
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Finds a previously downloaded sticker without making any network request.
+/// It intentionally uses the same URL + stable-name hash as the writer so a
+/// recycled widget or a fresh app process can recover a cache hit offline.
+Future<String?> findCachedStickerFile(
+  String? url,
+  String? originalFileName,
+) async {
+  if (url == null || url.trim().isEmpty) return null;
+  var resolvedUrl = url.trim();
+  if (!resolvedUrl.startsWith('http')) {
+    resolvedUrl = ZenoraApiClient.instance.resolvePublicUrl(resolvedUrl);
+    if (resolvedUrl.isEmpty) return null;
+  }
+
+  final cacheBaseName = stickerCacheFileNameFor(resolvedUrl, originalFileName);
+  final directory = Directory(await _stickerCacheDirectoryPath());
+
+  for (final extension in _stickerCacheExtensions) {
+    final cached = File('${directory.path}/$cacheBaseName.$extension');
+    if (!await cached.exists()) continue;
+    if (await _hasValidStickerSignature(cached, extension)) {
+      return cached.path;
+    }
+    try {
+      await cached.delete();
+    } catch (_) {}
+  }
+  return null;
+}
+
+Future<String?> _downloadAndCacheSticker(String url, String? originalFileName) async {
+  final existing = await findCachedStickerFile(url, originalFileName);
+  if (existing != null) return existing;
+
+  final cacheBaseName = stickerCacheFileNameFor(url, originalFileName);
 
   try {
-    final directory = Directory(
-      '${(await getApplicationSupportDirectory()).path}/zenora-stickers',
-    );
+    final directory = Directory(await _stickerCacheDirectoryPath());
     await directory.create(recursive: true);
-
-    // Check the durable cache before touching the network. The extension is
-    // determined from the validated payload, so probe only the supported
-    // sticker formats that this cache can store.
-    const cachedExtensions = <String>[
-      'webm', 'tgs', 'png', 'webp', 'gif', 'jpg', 'json',
-    ];
-    for (final extension in cachedExtensions) {
-      final cached = File('${directory.path}/sticker_$cacheHash.$extension');
-      if (!await cached.exists()) continue;
-      try {
-        if (await cached.length() > 0) {
-          final cachedBytes = await cached.readAsBytes();
-          if (detectStickerExtension(cachedBytes) == extension) {
-            return cached.path;
-          }
-        }
-        await cached.delete();
-      } catch (error) {
-        debugPrint('Invalid sticker cache entry removed: $error');
-        try {
-          if (await cached.exists()) await cached.delete();
-        } catch (_) {}
-      }
-    }
 
     final bytes = await _downloadMediaBytes(url)
         .timeout(const Duration(seconds: 45));
@@ -260,12 +297,9 @@ Future<String?> _downloadAndCacheSticker(String url, String? originalFileName) a
       return null;
     }
 
-    final destination = File('${directory.path}/sticker_$cacheHash.$extension');
-    if (await destination.exists() && await destination.length() > 0) {
-      final existingBytes = await destination.readAsBytes();
-      if (detectStickerExtension(existingBytes) == extension) {
-        return destination.path;
-      }
+    final destination = File('${directory.path}/$cacheBaseName.$extension');
+    if (await _hasValidStickerSignature(destination, extension)) {
+      return destination.path;
     }
 
     final temporary = File(
@@ -308,16 +342,20 @@ Future<String?> downloadAndSaveStickerFile(
     if (resolvedUrl.isEmpty) return null;
   }
 
-  final existingTask = _stickerDownloadsInFlight[resolvedUrl];
+  final requestKey = '$resolvedUrl|${originalFileName?.trim() ?? ''}';
+  final cached = await findCachedStickerFile(resolvedUrl, originalFileName);
+  if (cached != null) return cached;
+
+  final existingTask = _stickerDownloadsInFlight[requestKey];
   if (existingTask != null) return existingTask;
 
   final task = _downloadAndCacheSticker(resolvedUrl, originalFileName);
-  _stickerDownloadsInFlight[resolvedUrl] = task;
+  _stickerDownloadsInFlight[requestKey] = task;
   try {
     return await task;
   } finally {
-    if (identical(_stickerDownloadsInFlight[resolvedUrl], task)) {
-      _stickerDownloadsInFlight.remove(resolvedUrl);
+    if (identical(_stickerDownloadsInFlight[requestKey], task)) {
+      _stickerDownloadsInFlight.remove(requestKey);
     }
   }
 }

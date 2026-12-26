@@ -35,6 +35,43 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
   String? _filePath;
   bool _isDownloading = false;
   bool _stickerCompositionReady = false;
+  String? _previewPath;
+  int _previewGeneration = 0;
+
+  String get _effectivePreviewUrl {
+    final supplied = (widget.previewUrl ?? '').trim();
+    if (supplied.isNotEmpty) return supplied;
+    final rawUrl = (widget.url ?? '').trim();
+    if (rawUrl.toLowerCase().split('?').first.endsWith('.webp')) {
+      return rawUrl;
+    }
+    return stickerPreviewUrlFromMediaUrl(rawUrl);
+  }
+
+  Widget _skeleton() => StickerAlphaSkeleton(
+        previewUrl: _effectivePreviewUrl,
+        previewPath: _previewPath,
+      );
+
+  Future<void> _restoreCachedPreview() async {
+    final generation = ++_previewGeneration;
+    final url = _effectivePreviewUrl;
+    if (url.isEmpty) return;
+    try {
+      var path = await findCachedStickerFile(url, widget.stickerName);
+      if (path == null) {
+        // Persist the alpha poster too; a future bubble can then render its
+        // real silhouette even when the network is unavailable.
+        path = await downloadAndSaveStickerFile(url, widget.stickerName);
+      }
+      if (!mounted || generation != _previewGeneration || path == _previewPath) return;
+      if (path != null && File(path).existsSync()) {
+        setState(() => _previewPath = path);
+      }
+    } catch (error) {
+      debugPrint('Sticker bubble preview cache lookup failed: $error');
+    }
+  }
 
   String? _existingPath(String? path) {
     if (path == null || path.isEmpty) return null;
@@ -45,6 +82,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
   void initState() {
     super.initState();
     _filePath = _existingPath(widget.filePath);
+    unawaited(_restoreCachedPreview());
     if (_filePath == null && widget.url?.isNotEmpty == true) {
       _scheduleAutomaticDownload();
     }
@@ -53,9 +91,14 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
   @override
   void didUpdateWidget(covariant StickerMessageWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.filePath != widget.filePath || oldWidget.url != widget.url) {
+    if (oldWidget.filePath != widget.filePath ||
+        oldWidget.url != widget.url ||
+        oldWidget.previewUrl != widget.previewUrl ||
+        oldWidget.stickerName != widget.stickerName) {
       _filePath = _existingPath(widget.filePath);
+      _previewPath = null;
       _stickerCompositionReady = false;
+      unawaited(_restoreCachedPreview());
       if (_filePath == null && widget.url?.isNotEmpty == true) {
         _scheduleAutomaticDownload();
       }
@@ -113,7 +156,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
         alignment: Alignment.center,
         children: [
           Positioned.fill(
-            child: StickerAlphaSkeleton(previewUrl: widget.previewUrl ?? ''),
+            child: _skeleton(),
           ),
           if (!_isDownloading)
             Center(
@@ -141,7 +184,11 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
     final extension = stickerExtensionFromPath(path);
 
     if (extension == 'webm') {
-      return _StickerWebmPlayer(filePath: path, previewUrl: widget.previewUrl ?? '');
+      return _StickerWebmPlayer(
+        filePath: path,
+        previewUrl: _effectivePreviewUrl,
+        previewPath: _previewPath,
+      );
     }
 
     if (extension == 'tgs') {
@@ -149,7 +196,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
         alignment: Alignment.center,
         children: [
           if (!_stickerCompositionReady)
-            StickerAlphaSkeleton(previewUrl: widget.previewUrl ?? ''),
+            _skeleton(),
           Lottie.file(
             File(path),
             width: 200,
@@ -171,7 +218,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
         alignment: Alignment.center,
         children: [
           if (!_stickerCompositionReady)
-            StickerAlphaSkeleton(previewUrl: widget.previewUrl ?? ''),
+            _skeleton(),
           Lottie.file(
             File(path),
             width: 200,
@@ -198,7 +245,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
       filterQuality: FilterQuality.medium,
       frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
         if (frame == null && !wasSynchronouslyLoaded) {
-          return StickerAlphaSkeleton(previewUrl: widget.previewUrl ?? '');
+          return _skeleton();
         }
         return child;
       },
@@ -238,8 +285,13 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
 class _StickerWebmPlayer extends StatefulWidget {
   final String filePath;
   final String previewUrl;
+  final String? previewPath;
 
-  const _StickerWebmPlayer({required this.filePath, required this.previewUrl});
+  const _StickerWebmPlayer({
+    required this.filePath,
+    required this.previewUrl,
+    this.previewPath,
+  });
 
   @override
   State<_StickerWebmPlayer> createState() => _StickerWebmPlayerState();
@@ -330,7 +382,10 @@ class _StickerWebmPlayerState extends State<_StickerWebmPlayer> {
       );
     }
     if (!_isReady || controller == null || !controller.value.isInitialized) {
-      return StickerAlphaSkeleton(previewUrl: widget.previewUrl);
+      return StickerAlphaSkeleton(
+        previewUrl: widget.previewUrl,
+        previewPath: widget.previewPath,
+      );
     }
 
     final ratio = controller.value.aspectRatio;

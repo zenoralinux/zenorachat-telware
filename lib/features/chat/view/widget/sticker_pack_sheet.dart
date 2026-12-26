@@ -244,6 +244,7 @@ class _StickerPackDetailState extends State<_StickerPackDetail> {
                             child: Padding(
                               padding: const EdgeInsets.all(7),
                               child: StickerMediaPreview(
+                                key: ValueKey<String>('pack-detail:${sticker.name}'),
                                 url: sticker.url,
                                 animated: sticker.isAnimatedVideo,
                                 placeholderUrl: sticker.previewUrl.isNotEmpty

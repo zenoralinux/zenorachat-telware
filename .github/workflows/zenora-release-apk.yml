@@ -28,6 +28,7 @@ on:
       - fix/zenora-outgoing-reply-header-white-20261226
       - fix/zenora-animated-sticker-picker-playback-20261226
       - fix/zenora-sticker-visibility-cache-playback-20261226
+      - fix/zenora-sticker-offline-cache-poster-skeleton-20261226
       - fix/zenora-sticker-visibility-cache-playback-20261226
       - fix/zenora-reply-accent-alpha-sticker-skeleton-20261226
       - feat/zenora-attachment-files-music-picker-20261222
@@ -849,6 +850,8 @@ jobs:
           flutter test test/core/routes/telegram_swipe_page_test.dart
           flutter test test/features/chat/utils/chat_history_presentation_test.dart
           flutter test test/features/chat/models/sticker_models_test.dart
+          flutter test test/features/chat/utils/sticker_media_cache_test.dart
+          flutter test test/features/chat/utils/sticker_catalog_offline_test.dart
           flutter test test/features/chat/utils/zenora_media_timeline_anchor_test.dart
           echo "Covered by the full Flutter CI suite: test/features/chat/utils/mention_reply_visibility_test.dart"
           echo "Covered by the full Flutter CI suite: test/features/chat/widgets/chat_header_widget_test.dart"
@@ -1265,10 +1268,15 @@ jobs:
         run: |
           flutter analyze --no-fatal-warnings --no-fatal-infos \
             lib/features/chat/view/widget/sticker_media_preview.dart \
+            lib/features/chat/view/widget/sticker_alpha_skeleton.dart \
+            lib/features/chat/view/widget/sticker_message_widget.dart \
             lib/features/chat/view/widget/emoji_picker_widget.dart \
             lib/features/chat/view/widget/sticker_pack_sheet.dart \
+            lib/features/chat/models/sticker_models.dart \
             lib/features/chat/repository/sticker_repository.dart \
-            lib/features/chat/utils/chat_utils.dart
+            lib/features/chat/utils/chat_utils.dart \
+            test/features/chat/utils/sticker_media_cache_test.dart \
+            test/features/chat/utils/sticker_catalog_offline_test.dart
 
       - name: Run durable preview and swipe-to-reply cache regressions
         run: |
@@ -1361,8 +1369,10 @@ jobs:
           NOTES_FILE="$RUNNER_TEMP/zenora-release-notes.md"
           cat > "$NOTES_FILE" <<'NOTES'
           Zenora chat Android arm64-v8a release.
-          - Sticker picker downloads are viewport-prioritized with bounded concurrency; all visible WebM stickers are prepared sequentially and then started together. Off-screen players pause while retaining their last frame and durable cache.
-          - Sticker pack selector and manager icons use static poster images instead of opening video decoders; the companion API backfills missing pack posters in bounded batches.
+          - Sticker catalog and account preferences are cached atomically on-device. Previously loaded packs and downloaded sticker files remain available after app restart in offline mode; queued preference changes sync after connectivity returns.
+          - Sticker media and static poster files use a verified persistent cache with stable URL/identity keys. Picker cells recover cached paths after Sliver recycling; visible WebM players are prepared sequentially and started as one batch.
+          - Sticker pack tabs, manager rows and chat bubbles share the same alpha-preserving shimmer skeleton. Pack icons prefer server-generated static posters and restore local poster files offline.
+          - Companion Web/API poster branch: fix/zenora-sticker-pack-poster-backfill-20261226 (merge and deploy to expose preview_url and backfill existing pack posters).
           - Full-screen Back and in-bubble Reply arbitrate by direction before gesture acceptance: Back-direction swipes pop the route, Reply-direction swipes reply, and vertical scrolling remains available in LTR and RTL.
           - Chat history shows an offline-independent skeleton during initial loading, a retry state on failure, and the empty greeting only after a successful empty response; cached messages remain visible.
           - Tapping the empty-chat greeting sends that exact bundled TGS as a sticker through the authenticated chunk-upload path, retaining server room permissions and upload-size limits.
