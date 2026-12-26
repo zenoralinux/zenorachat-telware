@@ -417,8 +417,12 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                   ? Padding(
                       padding: const EdgeInsets.all(5),
                       child: StickerMediaPreview(
-                        url: section.preview!.url,
-                        animated: section.preview!.isAnimatedVideo,
+                        // Pack tabs always use a server-generated static
+                        // first-frame preview. Never create a video decoder
+                        // for the small strip of pack icons.
+                        url: section.preview!.previewUrl,
+                        animated: false,
+                        cacheIdentity: section.preview!.name,
                       ),
                     )
                   : Icon(
@@ -485,6 +489,8 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                         child: StickerMediaPreview(
                           url: sticker.url,
                           animated: sticker.isAnimatedVideo,
+                          placeholderUrl: sticker.previewUrl,
+                          cacheIdentity: sticker.name,
                         ),
                       ),
                     ),
