@@ -246,6 +246,7 @@ class _StickerPackDetailState extends State<_StickerPackDetail> {
                                 url: sticker.url,
                                 animated: sticker.isAnimatedVideo,
                                 placeholderUrl: sticker.previewUrl,
+                                cacheIdentity: sticker.name,
                               ),
                             ),
                           ),
