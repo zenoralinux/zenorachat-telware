@@ -27,6 +27,8 @@ on:
       - fix/zenora-chat-back-reply-gesture-arbitration-20261225
       - fix/zenora-outgoing-reply-header-white-20261226
       - fix/zenora-animated-sticker-picker-playback-20261226
+      - fix/zenora-sticker-visibility-cache-playback-20261226
+      - fix/zenora-sticker-visibility-cache-playback-20261226
       - fix/zenora-reply-accent-alpha-sticker-skeleton-20261226
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
@@ -1359,6 +1361,8 @@ jobs:
           NOTES_FILE="$RUNNER_TEMP/zenora-release-notes.md"
           cat > "$NOTES_FILE" <<'NOTES'
           Zenora chat Android arm64-v8a release.
+          - Sticker picker downloads are viewport-prioritized with bounded concurrency; all visible WebM stickers are prepared sequentially and then started together. Off-screen players pause while retaining their last frame and durable cache.
+          - Sticker pack selector and manager icons use static poster images instead of opening video decoders; the companion API backfills missing pack posters in bounded batches.
           - Full-screen Back and in-bubble Reply arbitrate by direction before gesture acceptance: Back-direction swipes pop the route, Reply-direction swipes reply, and vertical scrolling remains available in LTR and RTL.
           - Chat history shows an offline-independent skeleton during initial loading, a retry state on failure, and the empty greeting only after a successful empty response; cached messages remain visible.
           - Tapping the empty-chat greeting sends that exact bundled TGS as a sticker through the authenticated chunk-upload path, retaining server room permissions and upload-size limits.

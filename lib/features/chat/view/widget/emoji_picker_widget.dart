@@ -15,8 +15,22 @@ import 'package:telware_cross_platform/features/chat/models/gif_models.dart';
 import 'package:telware_cross_platform/features/chat/repository/sticker_repository.dart';
 import 'package:telware_cross_platform/features/chat/repository/gif_repository.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_media_preview.dart';
+import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_pack_sheet.dart';
+
 import 'package:telware_cross_platform/features/chat/view/widget/gif_media_preview.dart';
+
+String _stickerPackStaticPreviewUrl(StickerItem sticker) {
+  final supplied = sticker.previewUrl.trim();
+  if (supplied.isNotEmpty) return supplied;
+
+  final sidecar = stickerPreviewUrlFromMediaUrl(sticker.url);
+  if (sidecar.isNotEmpty) return sidecar;
+
+  // Static WebP files are already suitable for a pack icon. WebM files must
+  // never be passed to Image.network as though they were still images.
+  return sticker.isAnimatedVideo ? '' : sticker.url;
+}
 
 class EmojiPickerWidget extends StatelessWidget {
   EmojiPickerWidget({
@@ -407,6 +421,10 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
 
   Widget _selectorButton(_StickerSection section) {
     final active = _collection == section.keyName;
+    final previewSticker = section.preview;
+    final packPreviewUrl = previewSticker == null
+        ? ''
+        : _stickerPackStaticPreviewUrl(previewSticker);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Tooltip(
@@ -420,16 +438,16 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
             child: SizedBox(
               width: 43,
               height: 43,
-              child: section.preview != null
+              child: packPreviewUrl.isNotEmpty
                   ? Padding(
                       padding: const EdgeInsets.all(5),
                       child: StickerMediaPreview(
                         // Pack tabs always use a server-generated static
                         // first-frame preview. Never create a video decoder
                         // for the small strip of pack icons.
-                        url: section.preview!.previewUrl,
+                        url: packPreviewUrl,
                         animated: false,
-                        cacheIdentity: section.preview!.name,
+                        cacheIdentity: previewSticker!.name,
                         enabled: widget.enabled,
                       ),
                     )
@@ -497,7 +515,9 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                         child: StickerMediaPreview(
                           url: sticker.url,
                           animated: sticker.isAnimatedVideo,
-                          placeholderUrl: sticker.previewUrl,
+                          placeholderUrl: sticker.previewUrl.trim().isNotEmpty
+                              ? sticker.previewUrl
+                              : stickerPreviewUrlFromMediaUrl(sticker.url),
                           cacheIdentity: sticker.name,
                           enabled: widget.enabled,
                         ),
@@ -738,11 +758,13 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
                     leading: SizedBox(
                       width: 48,
                       height: 48,
-                      child: preview == null
+                      child: preview == null ||
+                              _stickerPackStaticPreviewUrl(preview).isEmpty
                           ? const Icon(Icons.sticky_note_2_outlined)
                           : StickerMediaPreview(
-                              url: preview.url,
-                              animated: preview.isAnimatedVideo,
+                              url: _stickerPackStaticPreviewUrl(preview),
+                              animated: false,
+                              cacheIdentity: preview.name,
                             ),
                     ),
                     title: Text(pack.title, maxLines: 1, overflow: TextOverflow.ellipsis),
