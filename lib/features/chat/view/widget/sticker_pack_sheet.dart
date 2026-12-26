@@ -3,6 +3,7 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/models/sticker_models.dart';
 import 'package:telware_cross_platform/features/chat/repository/sticker_repository.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_media_preview.dart';
+import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
 
 class StickerPackSheet {
   static Future<void> show({
@@ -245,7 +246,9 @@ class _StickerPackDetailState extends State<_StickerPackDetail> {
                               child: StickerMediaPreview(
                                 url: sticker.url,
                                 animated: sticker.isAnimatedVideo,
-                                placeholderUrl: sticker.previewUrl,
+                                placeholderUrl: sticker.previewUrl.isNotEmpty
+                                    ? sticker.previewUrl
+                                    : stickerPreviewUrlFromMediaUrl(sticker.url),
                                 cacheIdentity: sticker.name,
                               ),
                             ),
