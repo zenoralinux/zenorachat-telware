@@ -758,17 +758,13 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
                     leading: SizedBox(
                       width: 48,
                       height: 48,
-                      child: preview == null
+                      child: preview == null ||
+                              _stickerPackStaticPreviewUrl(preview).isEmpty
                           ? const Icon(Icons.sticky_note_2_outlined)
                           : StickerMediaPreview(
-                              url: preview.previewUrl.trim().isNotEmpty
-                                  ? preview.previewUrl.trim()
-                                  : (preview.isAnimatedVideo
-                                      ? stickerPreviewUrlFromMediaUrl(preview.url)
-                                      : preview.url),
+                              url: _stickerPackStaticPreviewUrl(preview),
                               animated: false,
                               cacheIdentity: preview.name,
-                              placeholderUrl: preview.previewUrl,
                             ),
                     ),
                     title: Text(pack.title, maxLines: 1, overflow: TextOverflow.ellipsis),
