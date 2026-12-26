@@ -51,6 +51,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   bool _initializing = false;
   bool _visibilityCheckScheduled = false;
   bool _hasDecoderSlot = false;
+  int _requestGeneration = 0;
 
   bool get _appIsActive =>
       WidgetsBinding.instance.lifecycleState == null ||
@@ -83,14 +84,13 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   }
 
   void _resetMedia() {
+    _requestGeneration++;
     _StickerVideoPlaybackPool.cancel(this);
     unawaited(_disposeController());
     _cachedPath = null;
     _cacheFuture = null;
     _ready = false;
     _failed = false;
-    _loading = false;
-    _initializing = false;
   }
 
   void _bindScrollPosition() {
@@ -193,12 +193,13 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   Future<void> _loadIntoSharedCache() async {
     if (_loading || !_canRender || widget.url.trim().isEmpty) return;
     _loading = true;
+    final generation = _requestGeneration;
     try {
       final path = await _ensureCached();
       if (path == null || !await File(path).exists()) {
         throw const FormatException('Sticker cache did not produce a local file');
       }
-      if (!mounted) return;
+      if (!mounted || generation != _requestGeneration) return;
       setState(() {
         _cachedPath = path;
         _failed = false;
@@ -208,11 +209,14 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       }
     } catch (error) {
       debugPrint('Sticker preview cache load failed: $error');
-      if (mounted && _canRender) {
+      if (mounted && generation == _requestGeneration && _canRender) {
         setState(() => _failed = true);
       }
     } finally {
       _loading = false;
+      if (mounted && generation != _requestGeneration) {
+        _scheduleVisibilityCheck();
+      }
     }
   }
 
@@ -226,13 +230,14 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     }
 
     _initializing = true;
+    final generation = _requestGeneration;
     VideoPlayerController? next;
     try {
       final granted = await _StickerVideoPlaybackPool.acquire(this);
       if (!granted) return;
       _hasDecoderSlot = true;
 
-      if (!mounted || !_canRender) {
+      if (!mounted || !_canRender || generation != _requestGeneration) {
         _releaseDecoderSlot();
         return;
       }
@@ -245,6 +250,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       _controller = next;
       await next.initialize();
       if (!mounted ||
+          generation != _requestGeneration ||
           !identical(_controller, next) ||
           !_canRender) {
         await next.dispose();
@@ -255,7 +261,8 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       await next.setLooping(true);
       await next.setVolume(0);
       await next.play();
-      if (!mounted || !identical(_controller, next) || !_canRender) {
+      if (!mounted || generation != _requestGeneration ||
+          !identical(_controller, next) || !_canRender) {
         await next.dispose();
         if (identical(_controller, next)) _controller = null;
         return;
@@ -267,7 +274,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       });
     } catch (error) {
       debugPrint('Animated sticker preview initialization failed: $error');
-      if (mounted && _canRender) {
+      if (mounted && generation == _requestGeneration && _canRender) {
         setState(() => _failed = true);
       }
       await next?.dispose();
@@ -275,8 +282,8 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     } finally {
       _initializing = false;
       if (_controller == null) _releaseDecoderSlot();
-      if (mounted && _canRender && widget.animated &&
-          _controller == null && !_failed) {
+      if (mounted && ((generation != _requestGeneration) ||
+          (_canRender && widget.animated && _controller == null && !_failed))) {
         _scheduleVisibilityCheck();
       }
     }
