@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/mock/constants_mock.dart';
@@ -32,12 +34,48 @@ class DownloadWidget extends StatefulWidget {
 class DownloadWidgetState extends State<DownloadWidget> {
   bool _isDownloading = false;
   double? _downloadProgress;
+  int _restoreGeneration = 0;
+
   @override
   void initState() {
     super.initState();
+    _restoreLocalCache();
+  }
+
+  @override
+  void didUpdateWidget(covariant DownloadWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url ||
+        oldWidget.fileName != widget.fileName ||
+        oldWidget.downloadOverride != widget.downloadOverride ||
+        oldWidget.downloadWithProgress != widget.downloadWithProgress) {
+      unawaited(_restoreLocalCache());
+    }
+  }
+
+  Future<void> _restoreLocalCache() async {
+    final generation = ++_restoreGeneration;
+    // Custom download paths own their cache contracts (stickers and protected
+    // music transfers). The generic persistent resolver is for legacy media.
+    if (widget.downloadOverride != null ||
+        widget.downloadWithProgress != null ||
+        USE_MOCK_DATA) {
+      return;
+    }
+    try {
+      final path = await cachedLegacyMediaFilePath(
+        widget.url,
+        widget.fileName,
+      );
+      if (!mounted || generation != _restoreGeneration || path == null) return;
+      widget.onTap(path);
+    } catch (error) {
+      debugPrint('Legacy download widget cache restore failed: $error');
+    }
   }
 
   Future<void> _handelTap() async {
+    _restoreGeneration++;
     if (_isDownloading) {
       widget.onCancel?.call();
       return;

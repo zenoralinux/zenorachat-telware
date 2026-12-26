@@ -1288,6 +1288,8 @@ jobs:
           grep -Fq 'zenora-offline/gifs' lib/features/chat/repository/gif_repository.dart
           grep -Fq 'zenora-offline/contacts' lib/features/contacts/repository/zenora_contacts_repository.dart
           grep -Fq 'storyContent: previous.storyContent' lib/features/stories/repository/contacts_local_repository.dart
+          grep -Fq 'cachedLegacyMediaFilePath' lib/features/chat/utils/chat_utils.dart
+          grep -Fq 'zenora-legacy-media' lib/features/chat/utils/chat_utils.dart
           flutter test test/features/chat/utils/sticker_media_utils_test.dart
 
       - name: Build release APK
@@ -1473,6 +1475,7 @@ jobs:
           - Message merges preserve valid local paths for audio, documents, video, stickers, emoji and GIFs as well as photos/albums; DocumentContent now persists its download metadata in Hive.
           - Contacts directory and prior people-search pages use account-scoped offline indexes, and Stories hydrate the last Hive snapshot before refreshing the server. Cached story image bytes and seen state survive metadata refreshes.
           - Protected full-media cache is bounded by an LRU policy, and cache indexes are isolated by the authenticated account scope.
+          - Legacy image and video fallback bubbles now resolve the persistent account-scoped media cache before a network transfer; missing local video paths expose the download action instead of a permanent initialization spinner.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
           NOTES

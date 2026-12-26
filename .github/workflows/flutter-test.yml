@@ -385,3 +385,4 @@ jobs:
           lib/features/stories/repository/contacts_local_repository.dart
           lib/features/stories/view_model/contact_view_model.dart
           test/features/chat/utils/sticker_media_utils_test.dart
+          lib/features/chat/view/widget/video_player_widget.dart
