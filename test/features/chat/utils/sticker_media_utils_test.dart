@@ -82,10 +82,8 @@ void main() {
       expect(stickerExtensionFromPath(null), isNull);
     });
   });
-}
 
-
-group('stickerPreviewUrlFromMediaUrl', () {
+  group('stickerPreviewUrlFromMediaUrl', () {
   test('maps public WebP stickers to the sidecar preview', () {
     expect(
       stickerPreviewUrlFromMediaUrl(
@@ -119,3 +117,4 @@ group('stickerPreviewUrlFromMediaUrl', () {
     );
   });
 });
+}
