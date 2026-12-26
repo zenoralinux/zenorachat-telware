@@ -74,7 +74,7 @@ String _legacyMediaCacheFileName(String url, String? originalFileName) {
   final extension = validSuffix ? '.' + suffix : '.bin';
   final identity = url + '|' + (originalFileName ?? '').trim();
   return 'media_' +
-      _stableStickerHash(identity).toRadixString(16) +
+      _videoNoteCacheHash(identity).toRadixString(16) +
       extension;
 }
 
@@ -581,13 +581,6 @@ String getRandomLottieAnimation() {
 
   // Return the randomly chosen Lottie animation path
   return lottieAnimations[randomIndex];
-}
-)
-              .hasMatch(rawName.substring(dot + 1))
-      ? '.${rawName.substring(dot + 1).toLowerCase()}'
-      : '.bin';
-  final identity = '$url|${(originalFileName ?? '').trim()}';
-  return 'media_${_stableStickerHash(identity).toRadixString(16)}$extension';
 }
 
 Future<Directory> _legacyMediaCacheDirectory() async {
