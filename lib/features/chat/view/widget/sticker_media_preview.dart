@@ -285,7 +285,10 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   }
 
   Widget _buildStaticSticker() {
-    final path = (_cachedPath ?? '').trim();
+    final path = (_cachedPath ??
+            _StickerMediaAssetLoadQueue.cachedPathFor(_assetKey) ??
+            '')
+        .trim();
     if (path.isNotEmpty && File(path).existsSync()) {
       return Image.file(
         File(path),
@@ -368,6 +371,11 @@ class _StickerMediaAssetLoadQueue {
   static final LinkedHashMap<String, String> _knownPaths = LinkedHashMap<String, String>();
   static int _activeLoads = 0;
   static int _sequence = 0;
+
+  static String? cachedPathFor(String cacheKey) {
+    final path = _knownPaths[cacheKey];
+    return path != null && File(path).existsSync() ? path : null;
+  }
 
   static Future<String?> load({
     required Object owner,
