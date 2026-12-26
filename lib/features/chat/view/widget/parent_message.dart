@@ -12,12 +12,14 @@ class ParentMessage extends StatelessWidget {
     this.replyPreview,
     this.onTap,
     this.accentColor,
+    this.isOutgoing = false,
   });
 
   final MessageModel? parentMessage;
   final Map<String, dynamic>? replyPreview;
   final VoidCallback? onTap;
   final Color? accentColor;
+  final bool isOutgoing;
 
   String get _status => (replyPreview?['status'] ?? '').toString().trim();
 
@@ -142,7 +144,7 @@ class ParentMessage extends StatelessWidget {
             '')
         .toString();
 
-    final accent = accentColor ?? Colors.white;
+    final accent = isOutgoing ? Colors.white : (accentColor ?? Colors.white);
     final showMediaSummary = !unavailable && mediaLabel.isNotEmpty;
     final showBody = !unavailable &&
         text.isNotEmpty &&
