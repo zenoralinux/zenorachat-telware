@@ -323,7 +323,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       if (!_canPrepare || !mounted) return;
       _assetFuture = null;
       if (widget.animated) {
-        unawaited(_prepareForSynchronizedPlayback());
+        _StickerMediaPlaybackCoordinator.refresh();
       } else {
         unawaited(_ensureCached());
       }
@@ -468,11 +468,21 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   void _handleStaticDecodeError(Object error) {
     debugPrint('Sticker image decode failed: $error');
     if (_mediaFailed) return;
-    _mediaFailed = true;
     final path = _cachedPath;
-    if (path != null && _mediaUrl.isNotEmpty) {
-      unawaited(invalidateCachedStickerFile(_mediaUrl, _identity));
-    }
+    _mediaFailed = true;
+    unawaited(() async {
+      if (path != null && _mediaUrl.isNotEmpty) {
+        await invalidateCachedStickerFile(_mediaUrl, _identity);
+      }
+      if (!mounted) return;
+      setState(() {
+        _cachedPath = null;
+        _mediaFailed = false;
+      });
+      _assetFuture = null;
+      _retryCount = 0;
+      _scheduleRetry();
+    }());
     if (mounted) setState(() {});
   }
 
@@ -586,6 +596,11 @@ class _StickerMediaPlaybackCoordinator {
       unawaited(state._releaseController());
       _scheduleBatch(pauseVisible: false);
     }
+  }
+
+  static void refresh() {
+    if (!_appActive) return;
+    _scheduleBatch(pauseVisible: false);
   }
 
   static void setAppActive(bool active) {
