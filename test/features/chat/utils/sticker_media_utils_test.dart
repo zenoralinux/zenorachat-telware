@@ -82,4 +82,36 @@ void main() {
       expect(stickerExtensionFromPath(null), isNull);
     });
   });
+
+  group('stickerCacheFileStem', () {
+    test('uses a stable identity across launches', () {
+      final first = stickerCacheFileStem(
+        url: 'https://cdn.example.test/sticker.webp',
+        originalFileName: 'animals/cat.webp',
+      );
+      final second = stickerCacheFileStem(
+        url: 'https://cdn.example.test/sticker.webp',
+        originalFileName: 'animals/cat.webp',
+      );
+      expect(first, second);
+      expect(first, startsWith('sticker_'));
+    });
+
+    test('isolates changed URLs and sticker filenames', () {
+      final first = stickerCacheFileStem(
+        url: 'https://cdn.example.test/sticker.webp',
+        originalFileName: 'animals/cat.webp',
+      );
+      final changedUrl = stickerCacheFileStem(
+        url: 'https://cdn.example.test/sticker-v2.webp',
+        originalFileName: 'animals/cat.webp',
+      );
+      final changedName = stickerCacheFileStem(
+        url: 'https://cdn.example.test/sticker.webp',
+        originalFileName: 'animals/dog.webp',
+      );
+      expect(changedUrl, isNot(first));
+      expect(changedName, isNot(first));
+    });
+  });
 }

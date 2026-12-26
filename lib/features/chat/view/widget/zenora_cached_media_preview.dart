@@ -59,7 +59,11 @@ class ZenoraMediaPreviewCache {
 
     try {
       final support = await getApplicationSupportDirectory();
-      final directory = Directory('${support.path}/zenora-media-previews');
+      final accountScope =
+          await ZenoraApiClient.instance.offlineCacheScope();
+      final directory = Directory(
+        '${support.path}/zenora-media-previews/$accountScope',
+      );
       await directory.create(recursive: true);
       final destination = File(
         '${directory.path}/${cacheFileNameFor(url: normalizedUrl, cacheKey: cacheKey)}',

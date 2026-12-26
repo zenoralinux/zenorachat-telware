@@ -1,4 +1,9 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:dio/dio.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/contacts/models/zenora_contact_model.dart';
 import 'package:telware_cross_platform/features/contacts/utils/contact_delete_batches.dart';
@@ -39,9 +44,78 @@ class ZenoraContactsRepository {
     );
   }
 
+  Future<File> _offlineCacheFile(String key) async {
+    final scope = await _api.offlineCacheScope();
+    final support = await getApplicationSupportDirectory();
+    final directory = Directory('${support.path}/zenora-offline/contacts');
+    await directory.create(recursive: true);
+    return File('${directory.path}/$key-$scope.json');
+  }
+
+  Future<Map<String, dynamic>?> _readOfflineMap(String key) async {
+    try {
+      final file = await _offlineCacheFile(key);
+      if (!await file.exists() || await file.length() <= 0) return null;
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is! Map) return null;
+      return decoded.map((key, value) => MapEntry(key.toString(), value));
+    } catch (error) {
+      debugPrint('Zenora contacts offline cache read failed: $error');
+      return null;
+    }
+  }
+
+  Future<void> _writeOfflineMap(
+    String key,
+    Map<String, dynamic> payload,
+  ) async {
+    try {
+      final file = await _offlineCacheFile(key);
+      final temporary = File(
+        '${file.path}.${DateTime.now().microsecondsSinceEpoch}.part',
+      );
+      await temporary.writeAsString(jsonEncode(payload), flush: true);
+      if (await file.exists()) await file.delete();
+      await temporary.rename(file.path);
+    } catch (error) {
+      debugPrint('Zenora contacts offline cache write failed: $error');
+    }
+  }
+
+  Future<void> _deleteOfflineIndexes() async {
+    try {
+      final scope = await _api.offlineCacheScope();
+      final support = await getApplicationSupportDirectory();
+      final directory = Directory('${support.path}/zenora-offline/contacts');
+      if (!await directory.exists()) return;
+      await for (final entity in directory.list(followLinks: false)) {
+        if (entity is File && entity.path.contains('-$scope.json')) {
+          await entity.delete();
+        }
+      }
+    } catch (error) {
+      debugPrint('Zenora contacts offline cache invalidation failed: $error');
+    }
+  }
+
+  List<ZenoraContact> _parseContacts(dynamic raw) {
+    return _list(raw)
+        .map(_map)
+        .map(
+          (row) => ZenoraContact.fromMap(
+            row,
+            resolveAvatar: _api.avatarThumbnailUrl,
+          ),
+        )
+        .where((contact) =>
+            contact.userId > 0 && !contact.isReservedSystemAccount)
+        .toList(growable: false);
+  }
+
   void invalidateCache() {
     _contactsCache = null;
     _contactsCacheAt = null;
+    unawaited(_deleteOfflineIndexes());
   }
 
   Future<List<ZenoraContact>> fetchContacts({
@@ -56,29 +130,30 @@ class ZenoraContactsRepository {
       return List<ZenoraContact>.unmodifiable(cached);
     }
 
-    final response = await _api.dio.get(
-      'contacts_list.php',
-      options: Options(headers: const {'Cache-Control': 'no-cache'}),
-    );
-    final payload = _map(response.data);
-    if (payload['ok'] != true) {
-      throw _apiError(payload, response.statusCode, 'CONTACTS_FETCH_FAILED');
-    }
+    try {
+      final response = await _api.dio.get(
+        'contacts_list.php',
+        options: Options(headers: const {'Cache-Control': 'no-cache'}),
+      );
+      final payload = _map(response.data);
+      if (payload['ok'] != true || payload['contacts'] is! List) {
+        throw _apiError(payload, response.statusCode, 'CONTACTS_FETCH_FAILED');
+      }
 
-    final contacts = _list(payload['contacts'])
-        .map(_map)
-        .map(
-          (row) => ZenoraContact.fromMap(
-            row,
-            resolveAvatar: _api.avatarThumbnailUrl,
-          ),
-        )
-        .where((contact) =>
-            contact.userId > 0 && !contact.isReservedSystemAccount)
-        .toList(growable: false);
-    _contactsCache = contacts;
-    _contactsCacheAt = DateTime.now();
-    return List<ZenoraContact>.unmodifiable(contacts);
+      final contacts = _parseContacts(payload['contacts']);
+      _contactsCache = contacts;
+      _contactsCacheAt = DateTime.now();
+      await _writeOfflineMap('directory', payload);
+      return List<ZenoraContact>.unmodifiable(contacts);
+    } catch (error) {
+      final disk = await _readOfflineMap('directory');
+      if (disk == null || disk['contacts'] is! List) rethrow;
+      final contacts = _parseContacts(disk['contacts']);
+      _contactsCache = contacts;
+      _contactsCacheAt = DateTime.now();
+      debugPrint('Using offline Zenora contacts directory: $error');
+      return List<ZenoraContact>.unmodifiable(contacts);
+    }
   }
 
   Future<ZenoraContact?> findContact(
@@ -99,31 +174,31 @@ class ZenoraContactsRepository {
   }) async {
     final normalized = query.trim().replaceFirst(RegExp(r'^@'), '');
     if (normalized.length < 2) return const <ZenoraContact>[];
-    final response = await _api.dio.get(
-      'search.php',
-      queryParameters: <String, dynamic>{
-        'q': normalized,
-        'scope': 'people',
-        'limit': limit.clamp(1, 30),
-      },
-      options: Options(headers: const {'Cache-Control': 'no-cache'}),
-    );
-    final payload = _map(response.data);
-    if (payload['ok'] != true) {
-      throw _apiError(payload, response.statusCode, 'PEOPLE_SEARCH_FAILED');
+    final searchKey = 'people-search-${normalized.toLowerCase().replaceAll(RegExp(r'[^a-z0-9_-]+'), '_')}-${limit.clamp(1, 30)}';
+    try {
+      final response = await _api.dio.get(
+        'search.php',
+        queryParameters: <String, dynamic>{
+          'q': normalized,
+          'scope': 'people',
+          'limit': limit.clamp(1, 30),
+        },
+        options: Options(headers: const {'Cache-Control': 'no-cache'}),
+      );
+      final payload = _map(response.data);
+      if (payload['ok'] != true) {
+        throw _apiError(payload, response.statusCode, 'PEOPLE_SEARCH_FAILED');
+      }
+      final results = _map(payload['results']);
+      final users = _list(results['users']);
+      await _writeOfflineMap(searchKey, <String, dynamic>{'users': users});
+      return _parseContacts(users);
+    } catch (error) {
+      final cached = await _readOfflineMap(searchKey);
+      if (cached == null || cached['users'] is! List) rethrow;
+      debugPrint('Using offline people search results: $error');
+      return _parseContacts(cached['users']);
     }
-    final results = _map(payload['results']);
-    return _list(results['users'])
-        .map(_map)
-        .map(
-          (row) => ZenoraContact.fromMap(
-            row,
-            resolveAvatar: _api.avatarThumbnailUrl,
-          ),
-        )
-        .where((contact) =>
-            contact.userId > 0 && !contact.isReservedSystemAccount)
-        .toList(growable: false);
   }
 
   Future<Map<String, dynamic>> _postForm(

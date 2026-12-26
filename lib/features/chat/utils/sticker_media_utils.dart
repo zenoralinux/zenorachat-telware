@@ -71,6 +71,21 @@ String? detectStickerExtension(Uint8List bytes) {
   return null;
 }
 
+/// Returns a stable on-disk cache stem for one sticker URL and filename.
+/// The URL is part of the identity so refreshed assets cannot reuse stale bytes.
+String stickerCacheFileStem({
+  required String url,
+  required String? originalFileName,
+}) {
+  final identity = '${url.trim()}|${(originalFileName ?? '').trim()}';
+  var hash = 0x811c9dc5;
+  for (final unit in identity.codeUnits) {
+    hash ^= unit;
+    hash = (hash * 0x01000193) & 0x7fffffff;
+  }
+  return 'sticker_${hash.toRadixString(16)}';
+}
+
 /// Returns a normalized extension for files already stored in the local cache.
 String? stickerExtensionFromPath(String? path) {
   final normalized = (path ?? '').trim().toLowerCase();

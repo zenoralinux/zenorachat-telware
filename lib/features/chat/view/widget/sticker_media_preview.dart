@@ -1,10 +1,15 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:lottie/lottie.dart';
 import 'package:video_player/video_player.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
+import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
 
-/// Small lazy media renderer shared by the composer and sticker-pack sheet.
+/// Small lazy local-first renderer shared by the composer and sticker-pack sheet.
+/// A visible preview is persisted once and subsequently rendered from disk.
 class StickerMediaPreview extends StatefulWidget {
   const StickerMediaPreview({
     super.key,
@@ -23,15 +28,16 @@ class StickerMediaPreview extends StatefulWidget {
 
 class _StickerMediaPreviewState extends State<StickerMediaPreview> {
   VideoPlayerController? _controller;
+  String? _filePath;
   bool _ready = false;
+  bool _loading = true;
   bool _failed = false;
+  int _generation = 0;
 
   @override
   void initState() {
     super.initState();
-    if (widget.animated && widget.url.isNotEmpty) {
-      unawaited(_initialize());
-    }
+    unawaited(_loadLocalFirst());
   }
 
   @override
@@ -39,51 +45,101 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.url != widget.url ||
         oldWidget.animated != widget.animated) {
-      unawaited(_disposeController());
-      _ready = false;
-      _failed = false;
-      if (widget.animated && widget.url.isNotEmpty) {
-        unawaited(_initialize());
-      }
+      unawaited(_loadLocalFirst());
     }
   }
 
-  Future<void> _initialize() async {
-    VideoPlayerController? next;
+  String _fileNameFromUrl() {
+    final uri = Uri.tryParse(widget.url);
+    final name = uri?.pathSegments.isNotEmpty == true
+        ? uri!.pathSegments.last
+        : 'sticker';
+    return name.isEmpty ? 'sticker' : name;
+  }
+
+  Future<void> _loadLocalFirst() async {
+    final generation = ++_generation;
+    await _disposeController();
+    if (!mounted || generation != _generation) return;
+    setState(() {
+      _filePath = null;
+      _ready = false;
+      _loading = true;
+      _failed = false;
+    });
+
     try {
-      final uri = Uri.tryParse(widget.url);
-      if (uri == null || !uri.hasScheme) {
-        throw const FormatException('Invalid sticker URL');
-      }
-      next = VideoPlayerController.networkUrl(uri);
-      _controller = next;
-      await next.initialize();
-      if (!mounted || !identical(_controller, next)) {
-        await next.dispose();
+      // downloadAndSaveStickerFile checks the durable app-support cache before
+      // issuing a network request. This also handles first-time pack previews.
+      final path = await downloadAndSaveStickerFile(
+        widget.url,
+        _fileNameFromUrl(),
+      );
+      if (!mounted || generation != _generation) return;
+      if (path == null || !await File(path).exists()) {
+        setState(() {
+          _loading = false;
+          _failed = true;
+        });
         return;
       }
-      await next.setLooping(true);
-      await next.setVolume(0);
-      await next.play();
-      if (mounted) setState(() => _ready = true);
-    } catch (error) {
-      debugPrint('Sticker preview initialization failed: $error');
-      if (mounted && identical(_controller, next)) {
-        setState(() => _failed = true);
+
+      final extension = stickerExtensionFromPath(path);
+      if (extension == 'webm') {
+        final next = VideoPlayerController.file(File(path));
+        _controller = next;
+        await next.initialize();
+        if (!mounted || generation != _generation ||
+            !identical(_controller, next)) {
+          await next.dispose();
+          return;
+        }
+        await next.setLooping(true);
+        await next.setVolume(0);
+        await next.play();
+        if (!mounted || generation != _generation ||
+            !identical(_controller, next)) {
+          await next.dispose();
+          return;
+        }
+        setState(() {
+          _filePath = path;
+          _ready = true;
+          _loading = false;
+        });
+        return;
       }
-      await next?.dispose();
-      if (identical(_controller, next)) _controller = null;
+
+      setState(() {
+        _filePath = path;
+        _ready = true;
+        _loading = false;
+      });
+    } catch (error) {
+      debugPrint('Sticker preview local cache load failed: $error');
+      if (mounted && generation == _generation) {
+        setState(() {
+          _loading = false;
+          _failed = true;
+        });
+      }
+      await _disposeController();
     }
   }
 
   Future<void> _disposeController() async {
     final current = _controller;
     _controller = null;
-    if (current != null) await current.dispose();
+    if (current != null) {
+      try {
+        await current.dispose();
+      } catch (_) {}
+    }
   }
 
   @override
   void dispose() {
+    _generation++;
     unawaited(_disposeController());
     super.dispose();
   }
@@ -95,9 +151,27 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview> {
         child: Icon(Icons.broken_image_outlined, color: Palette.accentText),
       );
     }
-    if (widget.animated) {
+    if (_loading) {
+      return const Center(
+        child: SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(strokeWidth: 1.8),
+        ),
+      );
+    }
+
+    final path = _filePath;
+    if (path == null || !_ready) {
+      return const Center(
+        child: Icon(Icons.broken_image_outlined, color: Palette.accentText),
+      );
+    }
+
+    final extension = stickerExtensionFromPath(path);
+    if (extension == 'webm') {
       final controller = _controller;
-      if (!_ready || controller == null || !controller.value.isInitialized) {
+      if (controller == null || !controller.value.isInitialized) {
         return const Center(
           child: SizedBox(
             width: 18,
@@ -115,21 +189,21 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview> {
         ),
       );
     }
-    return Image.network(
-      widget.url,
+    if (extension == 'tgs') {
+      return Lottie.file(
+        File(path),
+        fit: widget.fit,
+        decoder: LottieComposition.decodeGZip,
+      );
+    }
+    if (extension == 'json') {
+      return Lottie.file(File(path), fit: widget.fit);
+    }
+    return Image.file(
+      File(path),
       fit: widget.fit,
       gaplessPlayback: true,
       filterQuality: FilterQuality.medium,
-      loadingBuilder: (context, child, progress) {
-        if (progress == null) return child;
-        return const Center(
-          child: SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 1.8),
-          ),
-        );
-      },
       errorBuilder: (_, __, ___) => const Center(
         child: Icon(Icons.broken_image_outlined, color: Palette.accentText),
       ),

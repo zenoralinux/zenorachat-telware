@@ -43,12 +43,40 @@ class ZenoraApiClient {
       <String, Future<Uint8List?>>{};
   static final Map<String, Future<Uint8List?>> _reactionAvatarBytesCache =
       <String, Future<Uint8List?>>{};
+  static int _avatarCacheVersion = 4;
+  static DateTime? _lastAvatarDiskPruneAt;
+  static DateTime? _lastProtectedMediaPruneAt;
+  static const int _maxAvatarDiskCacheBytes = 128 * 1024 * 1024;
+  static const int _maxProtectedMediaCacheBytes = 2 * 1024 * 1024 * 1024;
 
-  /// Clears in-memory avatar bytes after a profile photo mutation so Settings,
-  /// chat headers and profile screens cannot continue showing stale images.
+  static int _stableCacheHash(String value) {
+    var hash = 0x811c9dc5;
+    for (final unit in value.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 0x01000193) & 0x7fffffff;
+    }
+    return hash;
+  }
+
+  /// Clears memory entries and rotates the disk-cache namespace after a photo
+  /// mutation. Existing files are left for the bounded LRU pruner to remove.
   static void invalidateAvatarCache() {
+    _avatarCacheVersion++;
     _avatarBytesCache.clear();
     _reactionAvatarBytesCache.clear();
+    unawaited(_clearPersistentAvatarDiskCache());
+  }
+
+  static Future<void> _clearPersistentAvatarDiskCache() async {
+    try {
+      final support = await getApplicationSupportDirectory();
+      final directory = Directory('${support.path}/zenora-avatar-cache');
+      if (await directory.exists()) {
+        await directory.delete(recursive: true);
+      }
+    } catch (error) {
+      debugPrint('Zenora avatar disk cache invalidation failed: $error');
+    }
   }
 
   static const String _defaultWebBaseUrl =
@@ -124,6 +152,21 @@ class ZenoraApiClient {
 
   bool get hasAuthenticatedCookie =>
       (_cookies['zenorachat_auth'] ?? '').isNotEmpty;
+
+  /// A non-reversible per-account namespace for persistent offline indexes.
+  /// The account ID is preferred; a cookie-derived scope is used before the
+  /// first profile response has populated the stable account ID.
+  Future<String> offlineCacheScope() async {
+    await _ensureCookiesLoaded();
+    final accountId = _uploadAccountId.trim();
+    if (accountId.isNotEmpty) {
+      return _stableCacheHash('account:$accountId').toRadixString(16);
+    }
+    final identity =
+        (_cookies['zenorachat_auth'] ?? _cookies['PHPSESSID'] ?? '').trim();
+    if (identity.isEmpty) return 'anonymous';
+    return _stableCacheHash('session:$identity').toRadixString(16);
+  }
 
   Future<void> _ensureCookiesLoaded() async {
     if (_cookiesLoaded || !Hive.isBoxOpen('zenora-session')) return;
@@ -287,7 +330,10 @@ class ZenoraApiClient {
 
     final endpoint = Uri.parse(apiBaseUrl).resolve('avatar_thumbnail.php');
     return endpoint.replace(
-      queryParameters: <String, String>{'file': filename, 'v': '4'},
+      queryParameters: <String, String>{
+        'file': filename,
+        'v': _avatarCacheVersion.toString(),
+      },
     ).toString();
   }
 
@@ -308,7 +354,7 @@ class ZenoraApiClient {
 
   Future<Uint8List?> _loadAvatarBytes(String url) async {
     try {
-      final bytes = await downloadProtectedBytes(url);
+      final bytes = await _loadPersistentAvatarBytes(url, 'avatar');
       if (bytes == null) _avatarBytesCache.remove(url);
       return bytes;
     } catch (_) {
@@ -355,13 +401,117 @@ class ZenoraApiClient {
 
   Future<Uint8List?> _loadReactionAvatarBytes(String url) async {
     try {
-      final bytes = await downloadProtectedBytes(url);
+      final bytes = await _loadPersistentAvatarBytes(url, 'reaction');
       if (bytes == null) _reactionAvatarBytesCache.remove(url);
       return bytes;
     } catch (error) {
       _reactionAvatarBytesCache.remove(url);
       debugPrint('Zenora reaction avatar download failed: $error');
       return null;
+    }
+  }
+
+  bool _looksLikeAvatarImage(List<int> bytes) {
+    if (bytes.length < 8) return false;
+    final prefix = String.fromCharCodes(bytes.take(16)).trimLeft();
+    return !prefix.startsWith('<') &&
+        !prefix.startsWith('{') &&
+        !prefix.startsWith('[');
+  }
+
+  Future<Uint8List?> _loadPersistentAvatarBytes(
+    String url,
+    String kind,
+  ) async {
+    Directory? directory;
+    File? destination;
+    try {
+      final support = await getApplicationSupportDirectory();
+      directory = Directory('${support.path}/zenora-avatar-cache');
+      await directory.create(recursive: true);
+      final accountScope = await offlineCacheScope();
+      final identity =
+          '$accountScope|$kind|$_avatarCacheVersion|$url';
+      final key = _stableCacheHash(identity).toRadixString(16);
+      destination = File('${directory.path}/avatar_$key.img');
+
+      if (await destination.exists()) {
+        final stat = await destination.stat();
+        if (stat.size > 0) {
+          final cached = await destination.readAsBytes();
+          if (_looksLikeAvatarImage(cached)) {
+            try {
+              await destination.setLastModified(DateTime.now());
+            } catch (_) {}
+            return Uint8List.fromList(cached);
+          }
+        }
+        try {
+          await destination.delete();
+        } catch (_) {}
+      }
+
+      final bytes = await downloadProtectedBytes(url);
+      if (bytes == null || bytes.isEmpty || !_looksLikeAvatarImage(bytes)) {
+        return null;
+      }
+
+      final temporary = File(
+        '${destination.path}.${DateTime.now().microsecondsSinceEpoch}.part',
+      );
+      try {
+        await temporary.writeAsBytes(bytes, flush: true);
+        if (await destination.exists()) await destination.delete();
+        await temporary.rename(destination.path);
+      } catch (_) {
+        if (await temporary.exists()) {
+          try {
+            await temporary.delete();
+          } catch (_) {}
+        }
+      }
+      await _pruneAvatarDiskCache(directory, destination.path);
+      return bytes;
+    } catch (error) {
+      debugPrint('Zenora avatar disk cache failed: $error');
+      return null;
+    }
+  }
+
+  Future<void> _pruneAvatarDiskCache(
+    Directory directory,
+    String keepPath,
+  ) async {
+    final lastPrune = _lastAvatarDiskPruneAt;
+    if (lastPrune != null &&
+        DateTime.now().difference(lastPrune) < const Duration(hours: 6)) {
+      return;
+    }
+    _lastAvatarDiskPruneAt = DateTime.now();
+    try {
+      final entries = <({File file, int size, DateTime modified})>[];
+      var total = 0;
+      await for (final entity in directory.list(followLinks: false)) {
+        if (entity is! File || entity.path.endsWith('.part')) continue;
+        try {
+          final stat = await entity.stat();
+          entries.add((file: entity, size: stat.size, modified: stat.modified));
+          total += stat.size;
+        } catch (_) {}
+      }
+      if (total <= _maxAvatarDiskCacheBytes) return;
+      entries.sort((a, b) => a.modified.compareTo(b.modified));
+      for (final entry in entries) {
+        if (total <= _maxAvatarDiskCacheBytes || entry.file.path == keepPath) {
+          continue;
+        }
+        try {
+          await entry.file.delete();
+          total -= entry.size;
+        } catch (_) {}
+      }
+    } catch (error) {
+      debugPrint('Zenora avatar cache pruning skipped: $error');
     }
   }
 
@@ -532,6 +682,9 @@ class ZenoraApiClient {
     );
     final file = File(path);
     if (!await file.exists() || await file.length() <= 0) return null;
+    try {
+      await file.setLastModified(DateTime.now());
+    } catch (_) {}
     return path;
   }
 
@@ -566,9 +719,50 @@ class ZenoraApiClient {
         '.audio';
 
     final documents = await getApplicationDocumentsDirectory();
-    final cacheDirectory = Directory(documents.path + '/zenora-voice-cache');
+    final accountScope = await offlineCacheScope();
+    final cacheDirectory = Directory(
+      documents.path + '/zenora-voice-cache/' + accountScope,
+    );
     await cacheDirectory.create(recursive: true);
     return cacheDirectory.path + '/' + safeKey + extension;
+  }
+
+  Future<void> _pruneProtectedMediaCache(
+    Directory directory,
+    String keepPath,
+  ) async {
+    final lastPrune = _lastProtectedMediaPruneAt;
+    if (lastPrune != null &&
+        DateTime.now().difference(lastPrune) < const Duration(hours: 6)) {
+      return;
+    }
+    _lastProtectedMediaPruneAt = DateTime.now();
+    try {
+      final entries = <({File file, int size, DateTime modified})>[];
+      var total = 0;
+      await for (final entity in directory.list(followLinks: false)) {
+        if (entity is! File || entity.path.endsWith('.part')) continue;
+        try {
+          final stat = await entity.stat();
+          entries.add((file: entity, size: stat.size, modified: stat.modified));
+          total += stat.size;
+        } catch (_) {}
+      }
+      if (total <= _maxProtectedMediaCacheBytes) return;
+      entries.sort((a, b) => a.modified.compareTo(b.modified));
+      for (final entry in entries) {
+        if (total <= _maxProtectedMediaCacheBytes ||
+            entry.file.path == keepPath) {
+          continue;
+        }
+        try {
+          await entry.file.delete();
+          total -= entry.size;
+        } catch (_) {}
+      }
+    } catch (error) {
+      debugPrint('Zenora protected media cache pruning skipped: $error');
+    }
   }
 
   /// Downloads protected media to app storage. A cacheKey makes the final path
@@ -610,6 +804,8 @@ class ZenoraApiClient {
         }
         if (await destination.exists()) await destination.delete();
         await temporaryFile.rename(savePath);
+        final directory = destination.parent;
+        await _pruneProtectedMediaCache(directory, savePath);
         return savePath;
       } catch (_) {
         final partial = File(temporaryPath);
@@ -622,7 +818,10 @@ class ZenoraApiClient {
 
     // Backward-compatible random cache path for existing non-voice callers.
     final documents = await getApplicationDocumentsDirectory();
-    final cacheDirectory = Directory(documents.path + '/zenora-voice-cache');
+    final accountScope = await offlineCacheScope();
+    final cacheDirectory = Directory(
+      documents.path + '/zenora-voice-cache/' + accountScope,
+    );
     await cacheDirectory.create(recursive: true);
     final rawName = (fileName ?? '').trim().isNotEmpty
         ? fileName!.trim()

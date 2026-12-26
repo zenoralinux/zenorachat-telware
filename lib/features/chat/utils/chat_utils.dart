@@ -97,7 +97,10 @@ Future<String?> cachedVideoNotePath({
     return null;
   }
   final supportDirectory = await getApplicationSupportDirectory();
-  final cacheDirectory = Directory('${supportDirectory.path}/zenora-video-notes');
+  final accountScope = await ZenoraApiClient.instance.offlineCacheScope();
+  final cacheDirectory = Directory(
+    '${supportDirectory.path}/zenora-video-notes/$accountScope',
+  );
   final original = (originalFileName ?? '').trim();
   final rawExtension = original.contains('.')
       ? original.substring(original.lastIndexOf('.')).toLowerCase()
@@ -120,18 +123,21 @@ Future<String?> downloadAndCacheVideoNote({
 }) async {
   final normalizedUrl = url.trim();
   if (normalizedUrl.isEmpty) return null;
-  final existingTask = _videoNoteDownloadsInFlight[normalizedUrl];
+  final accountScope = await ZenoraApiClient.instance.offlineCacheScope();
+  final taskKey =
+      '$accountScope|$normalizedUrl|${(originalFileName ?? '').trim()}';
+  final existingTask = _videoNoteDownloadsInFlight[taskKey];
   if (existingTask != null) return existingTask;
 
   final task = _downloadAndCacheVideoNoteFile(
     normalizedUrl, originalFileName, cancelToken, onReceiveProgress,
   );
-  _videoNoteDownloadsInFlight[normalizedUrl] = task;
+  _videoNoteDownloadsInFlight[taskKey] = task;
   try {
     return await task;
   } finally {
-    if (identical(_videoNoteDownloadsInFlight[normalizedUrl], task)) {
-      _videoNoteDownloadsInFlight.remove(normalizedUrl);
+    if (identical(_videoNoteDownloadsInFlight[taskKey], task)) {
+      _videoNoteDownloadsInFlight.remove(taskKey);
     }
   }
 }
@@ -146,7 +152,10 @@ Future<String?> _downloadAndCacheVideoNoteFile(
   if (uri == null || !uri.hasScheme) return null;
 
   final supportDirectory = await getApplicationSupportDirectory();
-  final cacheDirectory = Directory('${supportDirectory.path}/zenora-video-notes');
+  final accountScope = await ZenoraApiClient.instance.offlineCacheScope();
+  final cacheDirectory = Directory(
+    '${supportDirectory.path}/zenora-video-notes/$accountScope',
+  );
   await cacheDirectory.create(recursive: true);
 
   final original = (originalFileName ?? '').trim();
@@ -201,22 +210,62 @@ Future<String?> _downloadAndCacheVideoNoteFile(
 }
 
 // Sticker payloads can be Telegram TGS (gzip-compressed Lottie), raw Lottie
-// JSON, or image formats. Keep a durable cache and never treat an HTTP error
-// page or an unsupported payload as a successfully downloaded sticker.
+// JSON, or image formats. Resolve the durable cache before touching the network.
 final Map<String, Future<String?>> _stickerDownloadsInFlight =
     <String, Future<String?>>{};
 
-int _stableStickerHash(String value) {
-  var hash = 0x811c9dc5;
-  for (final unit in value.codeUnits) {
-    hash ^= unit;
-    hash = (hash * 0x01000193) & 0x7fffffff;
+Future<String?> cachedStickerFilePath(
+  String? url,
+  String? originalFileName,
+) async {
+  if (url == null || url.trim().isEmpty) return null;
+  var resolvedUrl = url.trim();
+  if (!resolvedUrl.startsWith('http')) {
+    resolvedUrl = ZenoraApiClient.instance.resolvePublicUrl(resolvedUrl);
+    if (resolvedUrl.isEmpty) return null;
   }
-  return hash;
+  try {
+    final support = await getApplicationSupportDirectory();
+    final accountScope = await ZenoraApiClient.instance.offlineCacheScope();
+    final directory = Directory(
+      '${support.path}/zenora-stickers/$accountScope',
+    );
+    if (!await directory.exists()) return null;
+    final stem = stickerCacheFileStem(
+      url: resolvedUrl,
+      originalFileName: originalFileName,
+    );
+    await for (final entity in directory.list(followLinks: false)) {
+      if (entity is! File ||
+          !entity.uri.pathSegments.last.startsWith('$stem.')) {
+        continue;
+      }
+      try {
+        final bytes = await entity.readAsBytes();
+        final extension = detectStickerExtension(bytes);
+        if (extension != null &&
+            entity.path.toLowerCase().endsWith('.$extension') &&
+            bytes.isNotEmpty) {
+          return entity.path;
+        }
+      } catch (_) {
+        // A corrupt cache entry is ignored and removed before any network retry.
+      }
+      try {
+        await entity.delete();
+      } catch (_) {}
+    }
+  } catch (error) {
+    debugPrint('Sticker disk cache lookup failed: $error');
+  }
+  return null;
 }
 
 Future<String?> _downloadAndCacheSticker(String url, String? originalFileName) async {
   try {
+    final cached = await cachedStickerFilePath(url, originalFileName);
+    if (cached != null) return cached;
+
     final bytes = await _downloadMediaBytes(url)
         .timeout(const Duration(seconds: 45));
     if (bytes == null || bytes.isEmpty) return null;
@@ -227,23 +276,18 @@ Future<String?> _downloadAndCacheSticker(String url, String? originalFileName) a
       return null;
     }
 
+    final support = await getApplicationSupportDirectory();
+    final accountScope = await ZenoraApiClient.instance.offlineCacheScope();
     final directory = Directory(
-      '${(await getApplicationSupportDirectory()).path}/zenora-stickers',
+      '${support.path}/zenora-stickers/$accountScope',
     );
     await directory.create(recursive: true);
 
-    final cacheIdentity = '$url|${originalFileName?.trim() ?? ''}';
-    final cacheName =
-        'sticker_${_stableStickerHash(cacheIdentity).toRadixString(16)}.$extension';
-    final destination = File('${directory.path}/$cacheName');
-
-    if (await destination.exists()) {
-      final existingBytes = await destination.readAsBytes();
-      if (detectStickerExtension(existingBytes) == extension) {
-        return destination.path;
-      }
-    }
-
+    final stem = stickerCacheFileStem(
+      url: url,
+      originalFileName: originalFileName,
+    );
+    final destination = File('${directory.path}/$stem.$extension');
     final temporary = File(
       '${destination.path}.${DateTime.now().microsecondsSinceEpoch}.part',
     );
@@ -280,16 +324,22 @@ Future<String?> downloadAndSaveStickerFile(
     if (resolvedUrl.isEmpty) return null;
   }
 
-  final existingTask = _stickerDownloadsInFlight[resolvedUrl];
+  final cached = await cachedStickerFilePath(resolvedUrl, originalFileName);
+  if (cached != null) return cached;
+
+  final accountScope = await ZenoraApiClient.instance.offlineCacheScope();
+  final taskKey =
+      '$accountScope|$resolvedUrl|${(originalFileName ?? '').trim()}';
+  final existingTask = _stickerDownloadsInFlight[taskKey];
   if (existingTask != null) return existingTask;
 
   final task = _downloadAndCacheSticker(resolvedUrl, originalFileName);
-  _stickerDownloadsInFlight[resolvedUrl] = task;
+  _stickerDownloadsInFlight[taskKey] = task;
   try {
     return await task;
   } finally {
-    if (identical(_stickerDownloadsInFlight[resolvedUrl], task)) {
-      _stickerDownloadsInFlight.remove(resolvedUrl);
+    if (identical(_stickerDownloadsInFlight[taskKey], task)) {
+      _stickerDownloadsInFlight.remove(taskKey);
     }
   }
 }

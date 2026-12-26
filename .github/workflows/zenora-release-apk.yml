@@ -26,6 +26,7 @@ on:
       - fix/zenora-chat-scroll-back-skeleton-greeting-sticker-20261225
       - fix/zenora-chat-back-reply-gesture-arbitration-20261225
       - fix/zenora-reply-preview-accent-channel-mirror-20261227
+      - feat/zenora-offline-first-media-cache-20261227
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
@@ -1275,6 +1276,20 @@ jobs:
           flutter test test/features/chat/widgets/zenora_swipe_to_reply_test.dart
           flutter test test/features/chat/widgets/zenora_chat_gesture_arbitration_test.dart
 
+      - name: Verify offline-first media cache recovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'cachedStickerFilePath' lib/features/chat/utils/chat_utils.dart
+          grep -Fq 'VideoPlayerController.file' lib/features/chat/view/widget/sticker_media_preview.dart
+          grep -Fq 'offlineCacheScope' lib/core/services/zenora_api_client.dart
+          grep -Fq '_preserveLocalMediaPath' lib/features/chat/view_model/chats_view_model.dart
+          grep -Fq '_loadPersistentAvatarBytes' lib/core/services/zenora_api_client.dart
+          grep -Fq 'zenora-offline/gifs' lib/features/chat/repository/gif_repository.dart
+          grep -Fq 'zenora-offline/contacts' lib/features/contacts/repository/zenora_contacts_repository.dart
+          grep -Fq 'storyContent: previous.storyContent' lib/features/stories/repository/contacts_local_repository.dart
+          flutter test test/features/chat/utils/sticker_media_utils_test.dart
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
@@ -1452,6 +1467,12 @@ jobs:
           - Video-backed GIF previews always display the GIF label, and regular video size badges are positioned at the top-left.
           - Outgoing message bubbles use the requested violet-to-blue gradient: #7C3AED, #4F46E5 and #2563EB.
           - Voice waveform seeking and Video Note playback progress remain separate from transfer progress.
+          - Sticker files are resolved from persistent local storage before any network request; sticker-pack previews (WebM, TGS, Lottie JSON, WebP/GIF/raster) now use verified local files, and the per-account sticker catalogue is available offline after its first successful fetch.
+          - Saved GIF library and paged Tenor search results are stored per account and can be reopened offline; cached GIF media and poster previews remain separate from metadata indexes.
+          - Profile and reaction avatars use account-scoped persistent disk caching with bounded LRU cleanup; music artwork is rendered through the durable media-preview cache.
+          - Message merges preserve valid local paths for audio, documents, video, stickers, emoji and GIFs as well as photos/albums; DocumentContent now persists its download metadata in Hive.
+          - Contacts directory and prior people-search pages use account-scoped offline indexes, and Stories hydrate the last Hive snapshot before refreshing the server. Cached story image bytes and seen state survive metadata refreshes.
+          - Protected full-media cache is bounded by an LRU policy, and cache indexes are isolated by the authenticated account scope.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
           NOTES

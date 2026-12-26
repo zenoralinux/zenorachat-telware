@@ -45,15 +45,39 @@ class ContactViewModel extends StateNotifier<ContactViewModelState> {
       state = state.copyWith(contacts: const <ContactModel>[], isLoading: false);
       return;
     }
+
+    // Hydrate the last successful Stories snapshot before attempting network.
+    // Previously a cold offline launch waited for the remote repository and
+    // left the persisted stories and their downloaded image bytes undisplayed.
+    final localContacts = _contactsLocalRepository.getAllContactsFromHive();
+    if (localContacts.isNotEmpty) {
+      state = state.copyWith(
+        contacts: List<ContactModel>.unmodifiable(localContacts),
+        isLoading: true,
+      );
+    } else {
+      state = state.copyWith(isLoading: true);
+    }
+
     try {
-      List<ContactModel> usersFromBackEnd = await _contactsRemoteRepository.fetchContactsStoriesFromBackend();
-      ContactModel? myUser = await _contactsRemoteRepository.fetchMyStoriesFromBackend();
-      if(myUser != null) usersFromBackEnd.add(myUser);
+      final usersFromBackEnd =
+          await _contactsRemoteRepository.fetchContactsStoriesFromBackend();
+      final myUser = await _contactsRemoteRepository.fetchMyStoriesFromBackend();
+      if (myUser != null) usersFromBackEnd.add(myUser);
       await _contactsLocalRepository.saveContactsToHive(usersFromBackEnd);
       final contacts = _contactsLocalRepository.getAllContactsFromHive();
-      state = state.copyWith(contacts: List.from(contacts), isLoading: false);
-    } catch (e) {
-      state = state.copyWith(isLoading: false);
+      state = state.copyWith(
+        contacts: List<ContactModel>.unmodifiable(contacts),
+        isLoading: false,
+      );
+    } catch (error) {
+      debugPrint('Stories refresh failed; retaining local snapshot: $error');
+      state = state.copyWith(
+        contacts: localContacts.isNotEmpty
+            ? List<ContactModel>.unmodifiable(localContacts)
+            : state.contacts,
+        isLoading: false,
+      );
     }
   }
 

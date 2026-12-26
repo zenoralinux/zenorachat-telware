@@ -20,18 +20,48 @@ class ContactsLocalRepository {
   ContactsLocalRepository(this._userBox);
 
   Future<void> saveContactsToHive(List<ContactModel> contacts) async {
-    for (ContactModel contact in contacts) {
+    for (final contact in contacts) {
       final existingContact = _userBox.get(contact.userId);
-      if (existingContact == null ||
-          contact != existingContact ||
-          existingContact.userImage == null) {
-        if (existingContact!= null &&
-            contact.userImage == null &&
-            existingContact.userImage != null &&
-            existingContact.userImageUrl == contact.userImageUrl) { //the difference is the existing has teh image bytes only
-          contact.userImage=existingContact.userImage;
+      if (existingContact != null &&
+          contact == existingContact &&
+          existingContact.userImage != null) {
+        continue;
+      }
+
+      final previousStories = <String, StoryModel>{
+        if (existingContact != null)
+          for (final story in existingContact.stories) story.storyId: story,
+      };
+      final mergedStories = contact.stories.map((story) {
+        final previous = previousStories[story.storyId];
+        if (previous == null ||
+            previous.storyContent == null ||
+            previous.storyContentUrl != story.storyContentUrl) {
+          return story;
         }
-        await _saveContactImageInHive(contact);
+        // Keep bytes downloaded in an earlier session and the local seen state
+        // while accepting fresh server metadata for the same story identity.
+        return story.copyWith(
+          storyContent: previous.storyContent,
+          isSeen: story.isSeen || previous.isSeen,
+        );
+      }).toList(growable: false);
+
+      final retainedAvatar = existingContact != null &&
+              existingContact.userImageUrl == contact.userImageUrl
+          ? (contact.userImage ?? existingContact.userImage)
+          : contact.userImage;
+      final mergedContact = contact.copyWith(
+        stories: mergedStories,
+        userImage: retainedAvatar,
+      );
+
+      // Reuse a previously downloaded avatar when its URL has not changed;
+      // only fetch image bytes when the account actually needs a new one.
+      if (retainedAvatar != null) {
+        await _userBox.put(contact.userId, mergedContact);
+      } else {
+        await _saveContactImageInHive(mergedContact);
       }
     }
   }

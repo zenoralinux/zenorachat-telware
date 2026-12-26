@@ -14,6 +14,7 @@ on:
       - feat/zenora-durable-media-cache-reply-ui-20261225
       - feat/zenora-chat-cache-gestures-selection-release-20261225
       - fix/zenora-chat-back-reply-gesture-arbitration-20261225
+      - feat/zenora-offline-first-media-cache-20261227
       - feat/zenora-in-chat-search-api-integration-20261223
       - feat/zenora-client-media-derivatives-phase2-20261224
       - fix/zenora-media-preview-200px-chatlist-30-20261224
@@ -162,6 +163,7 @@ jobs:
           flutter test test/features/chat/utils/sticker_models_test.dart
           flutter test test/features/chat/utils/gif_models_test.dart
           flutter test test/features/chat/utils/gif_content_test.dart
+          flutter test test/features/chat/utils/sticker_media_utils_test.dart
 
       - name: Run reaction model, sync and UI regression tests
         run: |
@@ -375,3 +377,11 @@ jobs:
           lib/features/chat/view/widget/floating_menu_overlay.dart
           test/features/chat/reactions/message_reaction_model_test.dart
           test/features/chat/reactions/zenora_reaction_policy_test.dart
+          lib/features/chat/utils/sticker_media_utils.dart
+          lib/features/chat/repository/sticker_repository.dart
+          lib/features/chat/view/widget/sticker_media_preview.dart
+          lib/features/chat/repository/gif_repository.dart
+          lib/features/contacts/repository/zenora_contacts_repository.dart
+          lib/features/stories/repository/contacts_local_repository.dart
+          lib/features/stories/view_model/contact_view_model.dart
+          test/features/chat/utils/sticker_media_utils_test.dart

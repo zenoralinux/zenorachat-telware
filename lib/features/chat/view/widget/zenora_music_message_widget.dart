@@ -9,6 +9,7 @@ import 'package:telware_cross_platform/core/services/zenora_media_transfer_manag
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_cached_media_preview.dart';
 
 class ZenoraMusicMessageWidget extends StatefulWidget {
   const ZenoraMusicMessageWidget({
@@ -321,10 +322,12 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
     final artworkUrl = widget.artworkUrl.trim();
     if (artworkUrl.isNotEmpty) {
       return Positioned.fill(
-        child: Image.network(
-          artworkUrl,
+        child: ZenoraCachedMediaPreview(
+          url: artworkUrl,
+          cacheKey: 'music-artwork-${widget.roomId}-${widget.messageId}',
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => const SizedBox.expand(),
+          placeholder: const SizedBox.expand(),
+          errorPlaceholder: const SizedBox.expand(),
         ),
       );
     }

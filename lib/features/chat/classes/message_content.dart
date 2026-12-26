@@ -207,11 +207,15 @@ class AudioContent extends MessageContent {
 // For Document Messages (PDFs, Docs and other attachments).
 @HiveType(typeId: 17)
 class DocumentContent extends MessageContent {
-  // Server metadata is reconstructed from the message API and is deliberately
-  // kept outside the persisted Hive fields for adapter compatibility.
+  // Additive fields let downloaded documents reopen offline after Hive restores
+  // the message. Existing type IDs remain unchanged.
+  @HiveField(3)
   final String? downloadUrl;
+  @HiveField(4)
   final String? storedName;
+  @HiveField(5)
   final String? mime;
+  @HiveField(6)
   final int? sizeBytes;
 
   // Transfer state is ephemeral; it must never survive an app restart as an

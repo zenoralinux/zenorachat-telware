@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/cupertino.dart';
@@ -134,6 +136,34 @@ class ChatsViewModel extends _$ChatsViewModel {
     ];
   }
 
+  String? _existingLocalMediaPath(MessageContent? content) {
+    final path = (content?.filePath ?? '').trim();
+    if (path.isEmpty) return null;
+    try {
+      final file = File(path);
+      if (file.existsSync() && file.lengthSync() > 0) return path;
+    } catch (_) {}
+    return null;
+  }
+
+  MessageContent _preserveLocalMediaPath(
+    MessageContent previous,
+    MessageContent incoming,
+  ) {
+    if (previous.runtimeType != incoming.runtimeType) return incoming;
+    final path = _existingLocalMediaPath(previous);
+    if (path == null) return incoming;
+
+    if (incoming is AudioContent) return incoming.copyWith(filePath: path);
+    if (incoming is DocumentContent) return incoming.copyWith(filePath: path);
+    if (incoming is VideoContent) return incoming.copyWith(filePath: path);
+    if (incoming is StickerContent) return incoming.copyWith(filePath: path);
+    if (incoming is EmojiContent) return incoming.copyWith(filePath: path);
+    if (incoming is GIFContent) return incoming.copyWith(filePath: path);
+    if (incoming is ImageContent) return incoming.copyWith(filePath: path);
+    return incoming;
+  }
+
   List<MessageModel> _mergeZenoraMessages(
     List<MessageModel> existing,
     List<MessageModel> incoming,
@@ -159,9 +189,14 @@ class ChatsViewModel extends _$ChatsViewModel {
           final localPathsByUploadId = <String, String>{};
           for (final item in oldItems) {
             final uploadId = (item['uploadId'] ?? item['upload_id'] ?? '').toString();
-            final path = (item['filePath'] ?? item['file_path'] ?? '').toString();
+            final path = (item['filePath'] ?? item['file_path'] ?? '').toString().trim();
             if (uploadId.isNotEmpty && path.isNotEmpty) {
-              localPathsByUploadId[uploadId] = path;
+              try {
+                final file = File(path);
+                if (file.existsSync() && file.lengthSync() > 0) {
+                  localPathsByUploadId[uploadId] = path;
+                }
+              } catch (_) {}
             }
           }
           final nextItems = (newContent.mediaItems ?? <Map<String, dynamic>>[])
@@ -176,15 +211,14 @@ class ChatsViewModel extends _$ChatsViewModel {
             return next;
           }).toList();
           if (nextItems.length == 1 && (nextItems.first['filePath'] ?? '').toString().isEmpty) {
-            final localPath = (oldContent.filePath ?? '').trim();
-            if (localPath.isNotEmpty) nextItems.first['filePath'] = localPath;
+            final localPath = _existingLocalMediaPath(oldContent);
+            if (localPath != null) nextItems.first['filePath'] = localPath;
           }
           final mergedMessage = message.copyWith(
             localId: existing.localId.isNotEmpty ? existing.localId : message.localId,
             content: newContent.copyWith(
-              filePath: (oldContent.filePath ?? '').trim().isNotEmpty
-                  ? oldContent.filePath
-                  : newContent.filePath,
+              filePath: _existingLocalMediaPath(oldContent) ??
+                  newContent.filePath,
               mediaItems: nextItems.isNotEmpty ? nextItems : newContent.mediaItems,
             ),
           );
@@ -192,17 +226,25 @@ class ChatsViewModel extends _$ChatsViewModel {
         } else if (existing.content is GIFContent && message.content is GIFContent) {
           final oldContent = existing.content as GIFContent;
           final newContent = message.content as GIFContent;
-          final localPath = (oldContent.filePath ?? '').trim();
+          final localPath = _existingLocalMediaPath(oldContent);
           final mergedMessage = message.copyWith(
             localId: existing.localId.isNotEmpty ? existing.localId : message.localId,
-            content: newContent.copyWith(
-              filePath: localPath.isNotEmpty ? oldContent.filePath : newContent.filePath,
-            ),
+            content: localPath == null
+                ? newContent
+                : newContent.copyWith(filePath: localPath),
           );
           merged[index] = mergedMessage.preserveReactionSnapshotFrom(existing);
         } else {
+          final preservedContent = existing.content != null &&
+                  message.content != null
+              ? _preserveLocalMediaPath(
+                  existing.content!,
+                  message.content!,
+                )
+              : message.content;
           final mergedMessage = message.copyWith(
             localId: existing.localId.isNotEmpty ? existing.localId : message.localId,
+            content: preservedContent,
           );
           merged[index] = mergedMessage.preserveReactionSnapshotFrom(existing);
         }
