@@ -4284,25 +4284,17 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   Color _replyAccentColor(MessageModel message) {
-    final senderType = (message.searchSenderType ?? '').trim().toLowerCase();
-    final senderRoomId = (message.searchSenderRoomId ?? '').trim();
-    if (senderType == 'channel') {
-      final roomId = senderRoomId.isNotEmpty
-          ? senderRoomId
-          : (chatModel.type == ChatType.channel
-              ? (chatModel.id ?? widget.chatId)
-              : '');
-      if (roomId.isNotEmpty) {
-        return ZenoraAvatarAccent.forIdentityKey('channel:$roomId');
-      }
-    }
-    if (chatModel.type == ChatType.channel) {
-      return ZenoraAvatarAccent.forChat(
-        type: 'channel',
-        roomId: chatModel.id ?? widget.chatId,
-      );
-    }
-    return ZenoraAvatarAccent.forUserId(message.senderId);
+    final identityKey = ZenoraAvatarAccent.identityKeyForMessageSender(
+      roomType: chatModel.getChatTypeString(),
+      roomId: chatModel.id ?? widget.chatId,
+      senderId: message.senderId,
+      senderType: message.searchSenderType,
+      senderRoomId: message.searchSenderRoomId,
+      isChannelGroupMirror: message.isChannelGroupMirror,
+    );
+    return identityKey == null
+        ? ZenoraAvatarAccent.forUserId(message.senderId)
+        : ZenoraAvatarAccent.forIdentityKey(identityKey);
   }
 
   Future<void> _jumpToPinnedMessage(MessageModel message) async {
