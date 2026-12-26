@@ -25,6 +25,7 @@ on:
       - fix/zenora-back-gesture-media-anchor-gradient-20261225
       - fix/zenora-chat-scroll-back-skeleton-greeting-sticker-20261225
       - fix/zenora-chat-back-reply-gesture-arbitration-20261225
+      - fix/zenora-reply-preview-accent-channel-mirror-20261227
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
@@ -1238,6 +1239,19 @@ jobs:
           flutter test test/features/chat/widgets/zenora_media_preview_render_test.dart
           echo "Photo, album, video and GIF preview render paths and full-media transitions verified."
 
+      - name: Verify sender identity colors and directional reply previews
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter analyze --no-fatal-warnings --no-fatal-infos \
+            lib/core/theme/zenora_avatar_accent.dart \
+            lib/features/chat/view/widget/chat_messages_list.dart \
+            lib/features/chat/view/widget/parent_message.dart \
+            lib/features/chat/view/widget/message_tile_widget.dart \
+            lib/features/chat/view/screens/chat_screen.dart
+          flutter test test/core/theme/zenora_avatar_accent_test.dart
+          flutter test test/features/chat/widgets/parent_message_reply_preview_test.dart
+
       - name: Analyze media metadata and bubble status parity
         run: |
           set -euo pipefail
@@ -1343,6 +1357,8 @@ jobs:
           cat > "$NOTES_FILE" <<'NOTES'
           Zenora chat Android arm64-v8a release.
           - Full-screen Back and in-bubble Reply arbitrate by direction before gesture acceptance: Back-direction swipes pop the route, Reply-direction swipes reply, and vertical scrolling remains available in LTR and RTL.
+          - Received reply headers retain the original sender or source channel profile accent. Outgoing reply headers use the existing translucent white surface with white title, icon and leading accent.
+          - Channel posts mirrored into groups use the source channel room identity for sender-name and avatar accents, rather than the original author ID or group room ID.
           - Chat history shows an offline-independent skeleton during initial loading, a retry state on failure, and the empty greeting only after a successful empty response; cached messages remain visible.
           - Tapping the empty-chat greeting sends that exact bundled TGS as a sticker through the authenticated chunk-upload path, retaining server room permissions and upload-size limits.
           - Updated the Android launcher icon and native/Flutter splash screens to the Zenora chat brand.
