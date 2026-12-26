@@ -26,6 +26,7 @@ on:
       - fix/zenora-chat-scroll-back-skeleton-greeting-sticker-20261225
       - fix/zenora-chat-back-reply-gesture-arbitration-20261225
       - fix/zenora-outgoing-reply-header-white-20261226
+      - feat/zenora-local-sticker-preview-engine-20261226
       - fix/zenora-reply-accent-alpha-sticker-skeleton-20261226
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
@@ -1212,7 +1213,10 @@ jobs:
           grep -Fq 'isReservedSystemAccount' lib/features/user/view/screens/user_profile_screen.dart
           grep -Fq 'subtitleColor' lib/features/chat/view/widget/chat_header_widget.dart
           test -s lib/features/chat/view/widget/stickerbot_inline_keyboard.dart
+          flutter test test/features/chat/utils/zenora_sticker_preview_service_test.dart
+          flutter test test/features/chat/widgets/sticker_alpha_skeleton_test.dart
           echo "StickerBot inline callbacks, Telegram-style Start CTA and system-account presence labels verified."
+          echo "Local sticker previews decode/capture on-device with transparent alpha preserved."
 
       - name: Verify Telegram-style channel Mute/Unmute and read-state
         shell: bash
@@ -1410,6 +1414,7 @@ jobs:
           - Privacy and Security now includes native Change Password and Delete Account flows, governed by server settings.
           - Service Notification and Sticker Bot are excluded from native contact search, saved contact lists and profile contact actions; their private usernames remain hidden.
           - Sticker Bot inline keyboards render as translucent blurred controls outside the message bubble, preserve every button in a row and refresh the replaced message immediately after callbacks.
+          - Sticker WEBP/GIF, WEBM and TGS previews are generated and cached locally on-device; the shimmer uses each sticker's real alpha silhouette and never requests a server preview derivative.
           - Tapping a Sticker Bot /start message re-sends the command through the authenticated message API; the initial Start action remains available before the first conversation message.
           - Private chat Clear History uses the existing message-delete APIs in bounded pages while keeping the conversation. Delete Chat uses the existing one-sided/two-sided chat-delete contract and leaves groups/channels through the same authoritative bulk action.
           - Photo, video and GIF message bubbles preserve each media's original aspect ratio while keeping the existing per-kind width limits stable.

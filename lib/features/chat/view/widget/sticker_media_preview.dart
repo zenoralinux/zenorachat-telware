@@ -1,129 +1,103 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:video_player/video_player.dart';
-import 'package:telware_cross_platform/core/theme/palette.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/sticker_alpha_skeleton.dart';
+import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/sticker_local_media_renderer.dart';
 
-/// Small lazy media renderer shared by the composer and sticker-pack sheet.
+/// Downloads a sticker into the durable local cache and renders only that file.
+/// The pack grid never depends on a server-generated preview URL.
 class StickerMediaPreview extends StatefulWidget {
   const StickerMediaPreview({
     super.key,
     required this.url,
-    this.animated = false,
+    required this.stickerName,
+    this.width = 80,
+    this.height = 80,
     this.fit = BoxFit.contain,
-    this.placeholderUrl,
   });
 
   final String url;
-  final bool animated;
+  final String stickerName;
+  final double width;
+  final double height;
   final BoxFit fit;
-  final String? placeholderUrl;
 
   @override
   State<StickerMediaPreview> createState() => _StickerMediaPreviewState();
 }
 
 class _StickerMediaPreviewState extends State<StickerMediaPreview> {
-  VideoPlayerController? _controller;
-  bool _ready = false;
+  String? _filePath;
   bool _failed = false;
+  int _generation = 0;
 
   @override
   void initState() {
     super.initState();
-    if (widget.animated && widget.url.isNotEmpty) {
-      unawaited(_initialize());
-    }
+    unawaited(_load());
   }
 
   @override
   void didUpdateWidget(covariant StickerMediaPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.url != widget.url ||
-        oldWidget.animated != widget.animated) {
-      unawaited(_disposeController());
-      _ready = false;
-      _failed = false;
-      if (widget.animated && widget.url.isNotEmpty) {
-        unawaited(_initialize());
-      }
+        oldWidget.stickerName != widget.stickerName) {
+      unawaited(_load());
     }
   }
 
-  Future<void> _initialize() async {
-    VideoPlayerController? next;
+  Future<void> _load() async {
+    final generation = ++_generation;
+    setState(() {
+      _filePath = null;
+      _failed = false;
+    });
+
     try {
-      final uri = Uri.tryParse(widget.url);
-      if (uri == null || !uri.hasScheme) {
-        throw const FormatException('Invalid sticker URL');
-      }
-      next = VideoPlayerController.networkUrl(uri);
-      _controller = next;
-      await next.initialize();
-      if (!mounted || !identical(_controller, next)) {
-        await next.dispose();
+      final path = await downloadAndSaveStickerFile(
+        widget.url,
+        widget.stickerName,
+      );
+      if (!mounted || generation != _generation) return;
+      if (path == null || !await File(path).exists()) {
+        setState(() => _failed = true);
         return;
       }
-      await next.setLooping(true);
-      await next.setVolume(0);
-      await next.play();
-      if (mounted) setState(() => _ready = true);
+      setState(() => _filePath = path);
     } catch (error) {
-      debugPrint('Sticker preview initialization failed: $error');
-      if (mounted && identical(_controller, next)) {
+      debugPrint('Sticker pack local download failed: $error');
+      if (mounted && generation == _generation) {
         setState(() => _failed = true);
       }
-      await next?.dispose();
-      if (identical(_controller, next)) _controller = null;
     }
-  }
-
-  Future<void> _disposeController() async {
-    final current = _controller;
-    _controller = null;
-    if (current != null) await current.dispose();
   }
 
   @override
   void dispose() {
-    unawaited(_disposeController());
+    _generation++;
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.url.isEmpty || _failed) {
-      return const Center(
-        child: Icon(Icons.broken_image_outlined, color: Palette.accentText),
+    final path = _filePath;
+    if (_failed) {
+      return SizedBox(
+        width: widget.width,
+        height: widget.height,
+        child: const Center(child: Icon(Icons.broken_image_outlined)),
       );
     }
-    if (widget.animated) {
-      final controller = _controller;
-      if (!_ready || controller == null || !controller.value.isInitialized) {
-        return StickerAlphaSkeleton(previewUrl: widget.placeholderUrl ?? '');
-      }
-      return FittedBox(
-        fit: widget.fit,
-        child: SizedBox(
-          width: controller.value.size.width,
-          height: controller.value.size.height,
-          child: VideoPlayer(controller),
-        ),
-      );
+    if (path == null) {
+      // No fabricated fixed silhouette while the original is not on-device.
+      return SizedBox(width: widget.width, height: widget.height);
     }
-    return Image.network(
-      widget.url,
+    return StickerLocalMediaRenderer(
+      filePath: path,
+      width: widget.width,
+      height: widget.height,
       fit: widget.fit,
-      gaplessPlayback: true,
-      filterQuality: FilterQuality.medium,
-      loadingBuilder: (context, child, progress) {
-        if (progress == null) return child;
-        return StickerAlphaSkeleton(previewUrl: widget.placeholderUrl ?? '');
-      },
-      errorBuilder: (_, __, ___) => const Center(
-        child: Icon(Icons.broken_image_outlined, color: Palette.accentText),
-      ),
     );
   }
 }
