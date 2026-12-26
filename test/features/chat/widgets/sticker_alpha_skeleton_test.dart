@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_alpha_skeleton.dart';
 
 void main() {
-  testWidgets('does not draw a fabricated shape without a local preview',
+  testWidgets('keeps transparent space without a local preview',
       (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
@@ -13,7 +13,22 @@ void main() {
       ),
     );
 
-    expect(find.byType(CustomPaint), findsNothing);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    final skeleton = find.byType(StickerAlphaSkeleton);
+    expect(tester.getSize(skeleton), const Size(200, 200));
+    expect(
+      find.descendant(of: skeleton, matching: find.byType(Image)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: skeleton, matching: find.byType(ShaderMask)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: skeleton,
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsNothing,
+    );
   });
 }

@@ -24,10 +24,38 @@ class StickerAlphaSkeleton extends StatefulWidget {
 
 class _StickerAlphaSkeletonState extends State<StickerAlphaSkeleton>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _animation = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1250),
-  )..repeat();
+  late final AnimationController _animation;
+  bool _hasLocalPreview = false;
+
+  bool _previewExists(String? rawPath) {
+    final path = rawPath?.trim() ?? '';
+    return path.isNotEmpty && File(path).existsSync();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _hasLocalPreview = _previewExists(widget.previewPath);
+    _animation = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1250),
+    );
+    if (_hasLocalPreview) _animation.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant StickerAlphaSkeleton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextHasPreview = _previewExists(widget.previewPath);
+    if (nextHasPreview == _hasLocalPreview) return;
+
+    _hasLocalPreview = nextHasPreview;
+    if (_hasLocalPreview) {
+      _animation.repeat();
+    } else {
+      _animation.stop();
+    }
+  }
 
   @override
   void dispose() {
@@ -52,7 +80,7 @@ class _StickerAlphaSkeletonState extends State<StickerAlphaSkeleton>
   @override
   Widget build(BuildContext context) {
     final path = widget.previewPath?.trim() ?? '';
-    if (path.isEmpty || !File(path).existsSync()) {
+    if (!_hasLocalPreview || path.isEmpty) {
       return SizedBox(width: widget.width, height: widget.height);
     }
 
