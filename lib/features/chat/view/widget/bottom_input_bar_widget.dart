@@ -688,12 +688,17 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
         final mimeType =
             (asset.mimeType ?? lookupMimeType(localPath) ?? '').toLowerCase();
+        final lowerName = fileName.toLowerCase();
         final String contentType;
-        if (asset.type == AssetType.video) {
+        if (asset.type == AssetType.video ||
+            mimeType == 'video/webm' ||
+            lowerName.endsWith('.webm')) {
           contentType = 'video';
-        } else if (mimeType == 'image/gif') {
+        } else if (mimeType == 'image/gif' || lowerName.endsWith('.gif')) {
           contentType = 'GIF';
-        } else if (asset.type == AssetType.image) {
+        } else if (asset.type == AssetType.image ||
+            mimeType == 'image/webp' ||
+            lowerName.endsWith('.webp')) {
           contentType = 'image';
         } else {
           await File(localPath).delete();
@@ -785,6 +790,42 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
     if (selected.isEmpty) {
       showToastMessage('No supported media could be prepared');
+      return;
+    }
+
+    if (result.sendAsSticker) {
+      if (selected.length != 1) {
+        showToastMessage('Send as sticker requires exactly one WEBP or WEBM file.');
+        return;
+      }
+      final item = selected.single;
+      final stickerPath = item['path'] as String;
+      final stickerName = (item['fileName'] as String).trim();
+      final lowerName = stickerName.toLowerCase();
+      final isWebp = lowerName.endsWith('.webp');
+      final isWebm = lowerName.endsWith('.webm');
+      final expectedType = isWebm ? 'video' : 'image';
+      if ((!isWebp && !isWebm) || item['contentType'] != expectedType) {
+        showToastMessage('Only valid WEBP images and WEBM videos can be sent as stickers.');
+        return;
+      }
+      try {
+        await widget.sendMessage(
+          ref: ref,
+          contentType: 'sticker',
+          fileName: stickerName,
+          filePath: stickerPath,
+          isMusic: false,
+          caption: null,
+          clearReplyAfterSend: false,
+        );
+        mediaFiles.add(stickerPath);
+        widget.unreferenceMessages();
+        if (mounted) setState(() {});
+      } catch (error) {
+        debugPrint('Gallery sticker upload failed: $error');
+        showToastMessage('Could not send this file as a sticker.');
+      }
       return;
     }
 
