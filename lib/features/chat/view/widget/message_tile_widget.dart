@@ -317,20 +317,19 @@ class MessageTileWidget extends ConsumerWidget {
         .toString()
         .trim();
 
-    if (senderType == 'channel') {
-      final roomId = senderRoomId.isNotEmpty
-          ? senderRoomId
-          : (chat?.type == ChatType.channel ? chatId : '');
-      if (roomId.isNotEmpty) {
-        return ZenoraAvatarAccent.forIdentityKey('channel:$roomId');
-      }
-    }
-    if (chat?.type == ChatType.channel) {
-      return ZenoraAvatarAccent.forChat(type: 'channel', roomId: chatId);
-    }
-    return ZenoraAvatarAccent.forUserId(
-      preview['sender_id'] ?? parent?.senderId ?? messageModel.senderId,
+    final senderId =
+        preview['sender_id'] ?? parent?.senderId ?? messageModel.senderId;
+    final identityKey = ZenoraAvatarAccent.identityKeyForMessageSender(
+      roomType: chat?.getChatTypeString() ?? '',
+      roomId: chat?.id ?? chatId,
+      senderId: senderId,
+      senderType: senderType,
+      senderRoomId: senderRoomId,
+      isChannelGroupMirror: parent?.isChannelGroupMirror == true,
     );
+    return identityKey == null
+        ? ZenoraAvatarAccent.forUserId(senderId)
+        : ZenoraAvatarAccent.forIdentityKey(identityKey);
   }
 
   VoidCallback? _replyPreviewTap() {
@@ -394,6 +393,7 @@ class MessageTileWidget extends ConsumerWidget {
             replyPreview: messageModel.replyPreview,
             onTap: _replyPreviewTap(),
             accentColor: _replyPreviewAccentColor(),
+            isOutgoing: isSentByMe,
           ),
         if (text.trim().isNotEmpty)
           isBotStartCommand && onBotStart != null
@@ -1216,6 +1216,7 @@ class MessageTileWidget extends ConsumerWidget {
                       replyPreview: messageModel.replyPreview,
                       onTap: _replyPreviewTap(),
                       accentColor: _replyPreviewAccentColor(),
+                      isOutgoing: isSentByMe,
                     ),
                   Builder(
                     builder: (mediaContext) {
