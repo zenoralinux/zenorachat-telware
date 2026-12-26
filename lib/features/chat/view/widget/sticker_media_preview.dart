@@ -63,7 +63,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview> {
         return;
       }
     }
-    _activeVideoDecoders = (_activeVideoDecoders - 1).clamp(0, _maxActiveVideoDecoders);
+    _activeVideoDecoders = (_activeVideoDecoders - 1).clamp(0, _maxActiveVideoDecoders).toInt();
   }
 
   String get _resolvedFileName {

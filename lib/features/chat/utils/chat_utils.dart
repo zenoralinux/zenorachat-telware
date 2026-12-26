@@ -236,7 +236,7 @@ void _releaseStickerDownloadSlot() {
       return;
     }
   }
-  _activeStickerDownloads = (_activeStickerDownloads - 1).clamp(0, 3);
+  _activeStickerDownloads = (_activeStickerDownloads - 1).clamp(0, 3).toInt();
 }
 
 String _stickerCacheIdentity(
