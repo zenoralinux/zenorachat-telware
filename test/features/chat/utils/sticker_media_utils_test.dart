@@ -98,7 +98,7 @@ void main() {
       stickerPreviewUrlFromMediaUrl(
         'https://example.test/uploads/stickers/animals/cat.webm?old=1',
       ),
-      'https://example.test/uploads/stickers/animals/cat.webm.preview.webp',
+      'https://example.test/uploads/stickers/animals/cat.webm.preview.webp?old=1',
     );
   });
 

@@ -632,6 +632,7 @@ jobs:
           flutter test test/features/chat/utils/sticker_media_cache_test.dart
           flutter test test/features/chat/utils/sticker_catalog_offline_test.dart
           flutter test test/features/chat/utils/sticker_preview_url_test.dart
+          flutter test test/features/chat/utils/sticker_media_utils_test.dart
 
       - name: Run Telegram media action controls widget test
         run: flutter test test/features/chat/widgets/zenora_telegram_media_action_test.dart
