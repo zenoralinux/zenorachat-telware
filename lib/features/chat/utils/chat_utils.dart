@@ -62,10 +62,21 @@ String _legacyMediaCacheFileName(String url, String? originalFileName) {
       ? originalFileName!.trim()
       : (storedName.isNotEmpty ? storedName : pathName);
   final dot = rawName.lastIndexOf('.');
-  final extension = dot > 0 &&
-          dot < rawName.length - 1 &&
-          RegExp(r'^[A-Za-z0-9]{1,10}
-
+  final suffix = dot > 0 && dot < rawName.length - 1
+      ? rawName.substring(dot + 1).toLowerCase()
+      : '';
+  final validSuffix = suffix.isNotEmpty &&
+      suffix.length <= 10 &&
+      suffix.codeUnits.every((unit) =>
+          (unit >= 48 && unit <= 57) ||
+          (unit >= 65 && unit <= 90) ||
+          (unit >= 97 && unit <= 122));
+  final extension = validSuffix ? '.' + suffix : '.bin';
+  final identity = url + '|' + (originalFileName ?? '').trim();
+  return 'media_' +
+      _stableStickerHash(identity).toRadixString(16) +
+      extension;
+}
 
 // Video Notes use a durable application-support cache and a disk-streamed
 // authenticated download. This avoids holding large recordings in RAM.
