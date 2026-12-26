@@ -25,6 +25,7 @@ on:
       - fix/zenora-back-gesture-media-anchor-gradient-20261225
       - fix/zenora-chat-scroll-back-skeleton-greeting-sticker-20261225
       - fix/zenora-chat-back-reply-gesture-arbitration-20261225
+      - fix/zenora-outgoing-reply-header-white-20261226
       - fix/zenora-reply-accent-alpha-sticker-skeleton-20261226
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
@@ -1042,6 +1043,7 @@ jobs:
           grep -Fq 'await widget.sendMessage(' lib/features/chat/view/widget/bottom_input_bar_widget.dart
           grep -Fq 'Original message is unavailable' lib/features/chat/view/widget/parent_message.dart
           flutter test test/features/chat/widgets/parent_message_reply_preview_test.dart
+          flutter test test/features/chat/utils/reply_preview_style_test.dart
           echo "Voice and Video Note replies render from server previews and remain selected until send acknowledgement."
 
       - name: Verify Telegram-style media upload lifecycle
