@@ -47,6 +47,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   Future<String?>? _cacheFuture;
   String? _cachedPath;
   bool _visible = false;
+  double _visibleFraction = 0;
   bool _ready = false;
   bool _failed = false;
   bool _loading = false;
@@ -91,14 +92,21 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
 
   void _handleVisibilityChanged(VisibilityInfo info) {
     final visible = info.visibleFraction >= _minimumVisibleFraction;
-    if (visible == _visible) return;
-
+    _visibleFraction = info.visibleFraction;
+    if (visible == _visible) {
+      _StickerVideoPlaybackPool.updateVisibility(this, visible, _visibleFraction);
+      return;
+    }
     setState(() => _visible = visible);
+    _StickerVideoPlaybackPool.updateVisibility(this, visible, _visibleFraction);
     if (visible) {
       _syncMedia();
     } else {
-      _StickerVideoPlaybackPool.cancel(this);
-      unawaited(_disposeController());
+      // Pause without destroying the prepared controller or its last frame.
+      final controller = _controller;
+      if (controller != null && controller.value.isInitialized) {
+        unawaited(controller.pause());
+      }
     }
   }
 
@@ -122,23 +130,19 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   }
 
   void _syncMedia() {
-    if (!_canRender || widget.url.trim().isEmpty || _failed) {
-      _StickerVideoPlaybackPool.cancel(this);
-      if (!widget.enabled || !_visible || !_appIsActive || !widget.animated) {
-        unawaited(_disposeController());
-      }
+    if (!widget.enabled || !_visible || !_appIsActive || widget.url.trim().isEmpty) {
+      if (widget.animated && _controller != null) unawaited(_controller!.pause());
       return;
     }
+    if (_failed) _failed = false;
 
     final localPath = (_cachedPath ?? '').trim();
     if (localPath.isNotEmpty && File(localPath).existsSync()) {
       if (widget.animated) {
         if (_controller == null && !_initializing) {
           unawaited(_initializeVideo(localPath));
-        } else if (_ready &&
-            _controller != null &&
-            !_controller!.value.isPlaying) {
-          unawaited(_controller!.play());
+        } else if (_ready && _controller != null) {
+          _StickerVideoPlaybackPool.requestSynchronizedStart(this);
         }
       }
       return;
@@ -151,8 +155,21 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     if (_loading || !_canRender || widget.url.trim().isEmpty) return;
     _loading = true;
     final generation = _requestGeneration;
+    var downloadSlot = false;
     try {
-      final path = await _ensureCached();
+      await _StickerMediaDownloadQueue.acquire(this, _visibleFraction);
+      downloadSlot = true;
+      String? path;
+      Object? lastError;
+      for (var attempt = 0; attempt < 3 && path == null; attempt++) {
+        try {
+          path = await _ensureCached();
+        } catch (error) {
+          lastError = error;
+          if (attempt < 2) await Future<void>.delayed(Duration(milliseconds: 350 * (attempt + 1)));
+        }
+      }
+      if (path == null && lastError != null) throw lastError;
       if (path == null || !await File(path).exists()) {
         throw const FormatException('Sticker cache did not produce a local file');
       }
@@ -170,10 +187,9 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
         setState(() => _failed = true);
       }
     } finally {
+      if (downloadSlot) _StickerMediaDownloadQueue.release(this);
       _loading = false;
-      if (mounted && generation != _requestGeneration) {
-        _syncMedia();
-      }
+      if (mounted && generation != _requestGeneration) _syncMedia();
     }
   }
 
@@ -190,7 +206,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     final generation = _requestGeneration;
     VideoPlayerController? next;
     try {
-      final granted = await _StickerVideoPlaybackPool.acquire(this);
+      final granted = await _StickerVideoPlaybackPool.acquire(this, _visibleFraction);
       if (!granted) return;
       _hasDecoderSlot = true;
 
@@ -217,7 +233,11 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
 
       await next.setLooping(true);
       await next.setVolume(0);
-      await next.play();
+      _StickerVideoPlaybackPool.markPrepared(this, () async {
+        final current = _controller;
+        if (!mounted || !_visible || !_appIsActive || current == null || !current.value.isInitialized) return;
+        await current.play();
+      });
       if (!mounted || generation != _requestGeneration ||
           !identical(_controller, next) || !_canRender) {
         await next.dispose();
@@ -229,6 +249,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
         _ready = true;
         _failed = false;
       });
+      _StickerVideoPlaybackPool.requestSynchronizedStart(this);
     } catch (error) {
       debugPrint('Animated sticker preview initialization failed: $error');
       if (mounted && generation == _requestGeneration && _canRender) {
@@ -238,6 +259,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       if (identical(_controller, next)) _controller = null;
     } finally {
       _initializing = false;
+      _StickerVideoPlaybackPool.finishPreparation(this);
       if (_controller == null) _releaseDecoderSlot();
       if (mounted && ((generation != _requestGeneration) ||
           (_canRender && widget.animated && _controller == null && !_failed))) {
@@ -249,7 +271,6 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   void _releaseDecoderSlot() {
     if (!_hasDecoderSlot) return;
     _hasDecoderSlot = false;
-    _StickerVideoPlaybackPool.release(this);
   }
 
   Future<void> _disposeController() async {
@@ -266,8 +287,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     if (state == AppLifecycleState.resumed) {
       _syncMedia();
     } else {
-      _StickerVideoPlaybackPool.cancel(this);
-      unawaited(_disposeController());
+      if (_controller != null) unawaited(_controller!.pause());
       if (mounted) setState(() {});
     }
   }
@@ -326,11 +346,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       );
     }
     final controller = _controller;
-    if (!_visible ||
-        !_appIsActive ||
-        !_ready ||
-        controller == null ||
-        !controller.value.isInitialized) {
+    if (!_ready || controller == null || !controller.value.isInitialized) {
       return _placeholder();
     }
 
@@ -357,7 +373,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   @override
   Widget build(BuildContext context) {
     final Widget media;
-    if (widget.url.trim().isEmpty || !widget.enabled || !_visible || !_appIsActive) {
+    if (widget.url.trim().isEmpty) {
       media = _placeholder();
     } else {
       media = widget.animated
@@ -372,47 +388,127 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   }
 }
 
-/// One bounded decoder queue shared by every sticker preview in the app.
-/// Network transfers are intentionally not tied to this pool: an off-screen
-/// widget releases its decoder but the completed file remains in disk cache.
+/// Serial preparation coordinator. Visible WebM stickers are initialized one
+/// by one, prioritized by visibility fraction, then started in one batch.
+/// Controllers are paused, not destroyed, when their cells leave the viewport.
 class _StickerVideoPlaybackPool {
-  static const int _maxActive = 3;
-  static final Set<Object> _active = <Object>{};
-  static final List<_StickerVideoPlaybackWaiter> _waiting =
-      <_StickerVideoPlaybackWaiter>[];
+  static Object? _preparing;
+  static final List<_StickerVideoPlaybackWaiter> _waiting = <_StickerVideoPlaybackWaiter>[];
+  static final Set<Object> _visible = <Object>{};
+  static final Map<Object, Future<void> Function()> _prepared = <Object, Future<void> Function()>{};
+  static bool _startScheduled = false;
 
-  static Future<bool> acquire(Object owner) {
-    if (_active.contains(owner)) return Future<bool>.value(true);
-    if (_active.length < _maxActive) {
-      _active.add(owner);
-      return Future<bool>.value(true);
+  static Future<bool> acquire(Object owner, double priority) {
+    if (identical(_preparing, owner)) return Future<bool>.value(true);
+    if (_preparing == null) { _preparing = owner; return Future<bool>.value(true); }
+    final index = _waiting.indexWhere((item) => identical(item.owner, owner));
+    if (index >= 0) {
+      _waiting[index].priority = priority;
+      _waiting.sort((a, b) => b.priority.compareTo(a.priority));
+      return _waiting[index].completer.future;
     }
     final completer = Completer<bool>();
-    _waiting.add(_StickerVideoPlaybackWaiter(owner, completer));
+    _waiting.add(_StickerVideoPlaybackWaiter(owner, completer, priority));
+    _waiting.sort((a, b) => b.priority.compareTo(a.priority));
     return completer.future;
   }
 
-  static void cancel(Object owner) {
-    final index = _waiting.indexWhere((item) => identical(item.owner, owner));
-    if (index < 0) return;
-    final waiter = _waiting.removeAt(index);
-    if (!waiter.completer.isCompleted) waiter.completer.complete(false);
+  static void updateVisibility(Object owner, bool visible, double priority) {
+    if (visible) {
+      _visible.add(owner);
+      final index = _waiting.indexWhere((item) => identical(item.owner, owner));
+      if (index >= 0) { _waiting[index].priority = priority; _waiting.sort((a, b) => b.priority.compareTo(a.priority)); }
+      if (_prepared.containsKey(owner)) requestSynchronizedStart(owner);
+    } else {
+      _visible.remove(owner);
+    }
   }
 
-  static void release(Object owner) {
-    if (!_active.remove(owner)) return;
-    while (_active.length < _maxActive && _waiting.isNotEmpty) {
+  static void markPrepared(Object owner, Future<void> Function() start) {
+    _prepared[owner] = start;
+    _scheduleBatchStart();
+  }
+
+  static void requestSynchronizedStart(Object owner) {
+    if (_prepared.containsKey(owner) && _visible.contains(owner)) _scheduleBatchStart();
+  }
+
+  static void finishPreparation(Object owner) {
+    if (identical(_preparing, owner)) _preparing = null;
+    _grantNext();
+    _scheduleBatchStart();
+  }
+
+  static void _grantNext() {
+    if (_preparing != null) return;
+    while (_waiting.isNotEmpty) {
       final waiter = _waiting.removeAt(0);
       if (waiter.completer.isCompleted) continue;
-      _active.add(waiter.owner);
+      if (!_visible.contains(waiter.owner)) { waiter.completer.complete(false); continue; }
+      _preparing = waiter.owner;
       waiter.completer.complete(true);
+      return;
     }
+  }
+
+  static void _scheduleBatchStart() {
+    if (_startScheduled || _preparing != null || _waiting.isNotEmpty) return;
+    _startScheduled = true;
+    Future<void>.delayed(const Duration(milliseconds: 90), () async {
+      _startScheduled = false;
+      if (_preparing != null || _waiting.isNotEmpty) return;
+      final batch = _visible.where(_prepared.containsKey).map((owner) => _prepared[owner]!).toList(growable: false);
+      await Future.wait(batch.map((start) async { try { await start(); } catch (_) {} }));
+    });
+  }
+
+  static void cancel(Object owner) {
+    _visible.remove(owner);
+    _prepared.remove(owner);
+    final index = _waiting.indexWhere((item) => identical(item.owner, owner));
+    if (index >= 0) { final waiter = _waiting.removeAt(index); if (!waiter.completer.isCompleted) waiter.completer.complete(false); }
+    if (identical(_preparing, owner)) _preparing = null;
+    _grantNext();
   }
 }
 
 class _StickerVideoPlaybackWaiter {
-  const _StickerVideoPlaybackWaiter(this.owner, this.completer);
-
+  _StickerVideoPlaybackWaiter(this.owner, this.completer, this.priority);
   final Object owner;
   final Completer<bool> completer;
+  double priority;
+}
+
+/// Bounds sticker transfers and gives the most visible cells priority.
+class _StickerMediaDownloadQueue {
+  static const int _maxConcurrent = 3;
+  static int _active = 0;
+  static final List<_StickerDownloadWaiter> _waiting = <_StickerDownloadWaiter>[];
+
+  static Future<void> acquire(Object owner, double priority) {
+    if (_active < _maxConcurrent) { _active++; return Future<void>.value(); }
+    final existing = _waiting.indexWhere((item) => identical(item.owner, owner));
+    if (existing >= 0) return _waiting[existing].completer.future;
+    final completer = Completer<void>();
+    _waiting.add(_StickerDownloadWaiter(owner, completer, priority));
+    _waiting.sort((a, b) => b.priority.compareTo(a.priority));
+    return completer.future;
+  }
+
+  static void release(Object owner) {
+    if (_active > 0) _active--;
+    while (_active < _maxConcurrent && _waiting.isNotEmpty) {
+      final next = _waiting.removeAt(0);
+      if (next.completer.isCompleted) continue;
+      _active++;
+      next.completer.complete();
+    }
+  }
+}
+
+class _StickerDownloadWaiter {
+  _StickerDownloadWaiter(this.owner, this.completer, this.priority);
+  final Object owner;
+  final Completer<void> completer;
+  final double priority;
 }
