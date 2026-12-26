@@ -86,7 +86,7 @@ void main() {
       ).first,
     );
     final decoration = replyContainer.decoration! as BoxDecoration;
-    expect(decoration.border!.left.color, accent);
+    expect((decoration.border! as Border).left.color, accent);
     expect(decoration.color, Colors.white.withOpacity(0.15));
     expect(tester.widget<Text>(find.text('Taylor')).style!.color, accent);
     expect(tester.widget<Icon>(find.byIcon(Icons.photo_rounded)).color, accent);
@@ -115,7 +115,7 @@ void main() {
       ).first,
     );
     final decoration = replyContainer.decoration! as BoxDecoration;
-    expect(decoration.border!.left.color, Colors.white);
+    expect((decoration.border! as Border).left.color, Colors.white);
     expect(decoration.color, Colors.white.withOpacity(0.15));
     expect(tester.widget<Text>(find.text('Jordan')).style!.color, Colors.white);
     expect(tester.widget<Icon>(find.byIcon(Icons.photo_rounded)).color, Colors.white);
