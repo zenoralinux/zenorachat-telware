@@ -147,17 +147,17 @@ class ParentMessage extends StatelessWidget {
             '')
         .toString();
 
-    // Outgoing private/group bubbles already carry a strong gradient. Keep
-    // their reply header independent from the sender identity accent and use
-    // white as the neutral foreground/stripe with a subtle white surface.
+    // Outgoing private/group bubbles use white as the neutral foreground
+    // and stripe. Their reply preview sits on a dark translucent scrim so
+    // white text remains readable while the real bubble gradient shows through.
     final accent =
         useIdentityAccent ? (accentColor ?? Colors.white) : Colors.white;
-    final bubbleBase = isOutgoing
-        ? const Color(0xFF607DEB)
-        : Palette.secondary;
-    final replySurface = useIdentityAccent
-        ? Color.alphaBlend(accent.withOpacity(0.11), bubbleBase)
-        : Colors.white.withOpacity(0.11);
+    final replySurface = isOutgoing && !useIdentityAccent
+        ? const Color(0x38000000)
+        : Color.alphaBlend(
+            accent.withOpacity(0.11),
+            Palette.secondary,
+          );
     final showMediaSummary = !unavailable && mediaLabel.isNotEmpty;
     final showBody = !unavailable &&
         text.isNotEmpty &&
