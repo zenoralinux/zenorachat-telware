@@ -316,9 +316,23 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     }
   }
 
-  Widget _placeholder() => ColoredBox(
-        color: Palette.secondary.withOpacity(.28),
+  Widget _placeholder() {
+    final preview = (widget.placeholderUrl ?? '').trim();
+    if (preview.isNotEmpty) {
+      return Image.network(
+        preview,
+        fit: widget.fit,
+        gaplessPlayback: true,
+        filterQuality: FilterQuality.low,
+        errorBuilder: (_, __, ___) => ColoredBox(
+          color: Palette.secondary.withOpacity(.28),
+        ),
       );
+    }
+    return ColoredBox(
+      color: Palette.secondary.withOpacity(.28),
+    );
+  }
 
   Widget _buildStaticSticker() {
     final path = (_cachedPath ?? '').trim();
