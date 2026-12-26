@@ -842,7 +842,7 @@ class ZenoraApiClient {
     required String fileName,
     int replyToId = 0,
   }) async {
-    final safeName = fileName.trim();
+    final safeName = fileName.trim().replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
     final validName = RegExp(r'^[A-Za-z0-9_-]{1,96}[.](?:tgs|webp|webm)
     if (roomId <= 0 || replyToId < 0 || !validName) {
       throw const ZenoraApiException('INVALID_STICKER_ASSET', 422);
