@@ -206,7 +206,7 @@ class ZenoraStickerPreviewService {
     final stat = await source.stat();
     final identity = 'preview-v$_cacheVersion|' +
         source.absolute.path + '|' +
-        stat.size.toString() + '|'
+        stat.size.toString() + '|' +
         stat.modified.microsecondsSinceEpoch.toString();
     var hash = 0x811c9dc5;
     for (final byte in utf8.encode(identity)) {
