@@ -12,12 +12,14 @@ class ParentMessage extends StatelessWidget {
     this.replyPreview,
     this.onTap,
     this.accentColor,
+    this.isOutgoing = false,
   });
 
   final MessageModel? parentMessage;
   final Map<String, dynamic>? replyPreview;
   final VoidCallback? onTap;
   final Color? accentColor;
+  final bool isOutgoing;
 
   String get _status => (replyPreview?['status'] ?? '').toString().trim();
 
@@ -143,6 +145,11 @@ class ParentMessage extends StatelessWidget {
         .toString();
 
     final accent = accentColor ?? Colors.white;
+    final railColor = isOutgoing ? Colors.white : accent;
+    final surfaceColor = isOutgoing
+        ? Colors.white.withOpacity(0.15)
+        : accent.withOpacity(0.22);
+    const contentColor = Colors.white;
     final showMediaSummary = !unavailable && mediaLabel.isNotEmpty;
     final showBody = !unavailable &&
         text.isNotEmpty &&
@@ -154,11 +161,12 @@ class ParentMessage extends StatelessWidget {
         onTap: unavailable ? null : onTap,
         borderRadius: BorderRadius.circular(6),
         child: Container(
+      key: const ValueKey<String>('parent-message-reply-preview'),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.15),
+        color: surfaceColor,
         borderRadius: BorderRadius.circular(6),
         border: Border(
-          left: BorderSide(color: accent, width: 4.0),
+          left: BorderSide(color: railColor, width: 4.0),
         ),
         shape: BoxShape.rectangle,
       ),
@@ -171,7 +179,7 @@ class ParentMessage extends StatelessWidget {
           if (!unavailable)
             SenderNameWidget(
               replyId.isEmpty ? 'reply-parent' : 'reply-parent-$replyId',
-              accent,
+              contentColor,
               showInfo: true,
               isSentByMe: false,
               userId: senderId,
@@ -183,7 +191,7 @@ class ParentMessage extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(_mediaIcon, color: accent, size: 15),
+                Icon(_mediaIcon, color: contentColor, size: 15),
                 const SizedBox(width: 5),
                 Flexible(
                   child: Text(
