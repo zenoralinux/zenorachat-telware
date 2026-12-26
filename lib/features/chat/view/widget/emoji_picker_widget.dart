@@ -16,8 +16,22 @@ import 'package:telware_cross_platform/features/chat/repository/sticker_reposito
 import 'package:telware_cross_platform/features/chat/repository/gif_repository.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_media_preview.dart';
 import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
+import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_pack_sheet.dart';
+
 import 'package:telware_cross_platform/features/chat/view/widget/gif_media_preview.dart';
+
+String _stickerPackStaticPreviewUrl(StickerItem sticker) {
+  final supplied = sticker.previewUrl.trim();
+  if (supplied.isNotEmpty) return supplied;
+
+  final sidecar = stickerPreviewUrlFromMediaUrl(sticker.url);
+  if (sidecar.isNotEmpty) return sidecar;
+
+  // Static WebP files are already suitable for a pack icon. WebM files must
+  // never be passed to Image.network as though they were still images.
+  return sticker.isAnimatedVideo ? '' : sticker.url;
+}
 
 class EmojiPickerWidget extends StatelessWidget {
   EmojiPickerWidget({
@@ -408,6 +422,8 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
 
   Widget _selectorButton(_StickerSection section) {
     final active = _collection == section.keyName;
+    final sticker = section.preview;
+    final previewUrl = sticker == null ? '' : _stickerPackStaticPreviewUrl(sticker);
     final previewSticker = section.preview;
     final packPreviewUrl = previewSticker == null
         ? ''
@@ -506,7 +522,9 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                         child: StickerMediaPreview(
                           url: sticker.url,
                           animated: sticker.isAnimatedVideo,
-                          placeholderUrl: sticker.previewUrl,
+                          placeholderUrl: sticker.previewUrl.trim().isNotEmpty
+                              ? sticker.previewUrl
+                              : stickerPreviewUrlFromMediaUrl(sticker.url),
                           cacheIdentity: sticker.name,
                           enabled: widget.enabled,
                         ),
