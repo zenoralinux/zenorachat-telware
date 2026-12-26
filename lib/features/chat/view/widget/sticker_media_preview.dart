@@ -76,6 +76,9 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
       _resetMedia();
       _syncMedia();
     } else if (oldWidget.enabled != widget.enabled) {
+      _StickerVideoPlaybackPool.updateVisibility(
+        this, _visible && widget.enabled && widget.animated && _appIsActive, _visibleFraction,
+      );
       _syncMedia();
     }
   }
@@ -94,11 +97,15 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
     final visible = info.visibleFraction >= _minimumVisibleFraction;
     _visibleFraction = info.visibleFraction;
     if (visible == _visible) {
-      _StickerVideoPlaybackPool.updateVisibility(this, visible, _visibleFraction);
+      _StickerVideoPlaybackPool.updateVisibility(
+        this, visible && widget.animated && widget.enabled && _appIsActive, _visibleFraction,
+      );
       return;
     }
     setState(() => _visible = visible);
-    _StickerVideoPlaybackPool.updateVisibility(this, visible, _visibleFraction);
+    _StickerVideoPlaybackPool.updateVisibility(
+      this, visible && widget.animated && widget.enabled && _appIsActive, _visibleFraction,
+    );
     if (visible) {
       _syncMedia();
     } else {
@@ -287,8 +294,12 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _StickerVideoPlaybackPool.updateVisibility(
+        this, _visible && widget.animated && widget.enabled, _visibleFraction,
+      );
       _syncMedia();
     } else {
+      _StickerVideoPlaybackPool.updateVisibility(this, false, _visibleFraction);
       if (_controller != null) unawaited(_controller!.pause());
       if (mounted) setState(() {});
     }
