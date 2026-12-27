@@ -208,6 +208,8 @@ class _ZenoraAutoDownloadTask {
   bool queued = false;
   bool running = false;
   bool failed = false;
+  int retryCount = 0;
+  DateTime? retryAfter;
   bool cancelledByPolicy = false;
   String lastDecision = '';
 }
@@ -412,7 +414,14 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
         }
       }
       if (!existing.running && !existing.queued) {
+        final retryAfter = existing.retryAfter;
+        if (existing.failed &&
+            retryAfter != null &&
+            DateTime.now().isBefore(retryAfter)) {
+          return;
+        }
         existing.failed = false;
+        existing.retryAfter = null;
         await _enqueueIfAllowed(existing);
       }
       return;
@@ -457,6 +466,12 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
     if (task.running || task.queued || !_tasks.containsKey(task.key)) return;
     if (!task.isMounted()) {
       _tasks.remove(task.key);
+      return;
+    }
+    final retryAfter = task.retryAfter;
+    if (task.failed &&
+        retryAfter != null &&
+        DateTime.now().isBefore(retryAfter)) {
       return;
     }
     if (!await _isAllowed(task)) return;
@@ -523,10 +538,22 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
         );
       } else {
         task.failed = true;
+        task.retryCount++;
+        final retryDelaySeconds = switch (task.retryCount) {
+          1 => 5,
+          2 => 10,
+          3 => 20,
+          4 => 40,
+          5 => 80,
+          _ => 300,
+        };
+        task.retryAfter =
+            DateTime.now().add(Duration(seconds: retryDelaySeconds));
         task.lastDecision = 'download_failed';
         debugPrint(
           '[Zenora auto-download] download failed key=${task.key} '
-          'type=${task.mediaType} network=$_networkType error=$error',
+          'type=${task.mediaType} network=$_networkType '
+          'retryIn=${retryDelaySeconds}s error=$error',
         );
       }
     } finally {
@@ -562,7 +589,6 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
           } catch (_) {}
         }
       } else {
-        task.failed = false;
         await _enqueueIfAllowed(task);
       }
     }
