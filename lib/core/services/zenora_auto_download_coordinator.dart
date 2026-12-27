@@ -154,19 +154,26 @@ class ZenoraAutoDownloadSettings {
     return (isVideo ? videoMb : fileMb) * 1024 * 1024;
   }
 
-  bool allows(String mediaType, int sizeBytes, String network) {
-    if (network == 'offline' || networkEnabled[network] != true) return false;
-    if (mediaEnabled[network]?[mediaType] != true) return false;
-    if (mediaType == 'photo') return true;
+  String rejectionReason(String mediaType, int sizeBytes, String network) {
+    if (network == 'offline' || network.isEmpty) return 'network_offline';
+    if (networkEnabled[network] != true) return 'network_disabled';
+    if (mediaEnabled[network]?[mediaType] != true) return 'media_disabled';
+    if (mediaType == 'photo') return 'allowed';
 
     final maxBytes = maxBytesFor(mediaType, network);
-    if (maxBytes <= 0) return false;
+    if (maxBytes <= 0) return 'media_type_unsupported';
 
-    // Voice messages are small and stay eligible when the server omits size.
-    // Unknown-size videos and documents remain manual to avoid unexpected data.
-    if (sizeBytes <= 0) return mediaType == 'voice';
-    return sizeBytes <= maxBytes;
+    // Voice messages are small and remain eligible when the API omits size.
+    // Unknown-size videos and documents stay manual to avoid unexpected data.
+    if (sizeBytes <= 0) {
+      return mediaType == 'voice' ? 'allowed' : 'unknown_size';
+    }
+    if (sizeBytes > maxBytes) return 'size_over_limit';
+    return 'allowed';
   }
+
+  bool allows(String mediaType, int sizeBytes, String network) =>
+      rejectionReason(mediaType, sizeBytes, network) == 'allowed';
 }
 
 class _ZenoraAutoDownloadTask {
@@ -189,6 +196,7 @@ class _ZenoraAutoDownloadTask {
   bool running = false;
   bool failed = false;
   bool cancelledByPolicy = false;
+  String lastDecision = '';
 }
 
 /// App-wide automatic download coordinator with local policy, network
@@ -212,17 +220,36 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
       <String, _ZenoraAutoDownloadTask>{};
   final Queue<String> _queue = Queue<String>();
   StreamSubscription<dynamic>? _networkSubscription;
-  String _networkType = 'mobile';
+  String _networkType = 'offline';
+  String _networkDiagnostic = 'Network state has not been checked yet.';
+  DateTime? _lastNetworkCheck;
   int _activeCount = 0;
   bool _initialized = false;
   Future<void>? _initializing;
+  Timer? _retryTimer;
 
   bool get isInitialized => _initialized;
   String get currentNetworkType => _networkType;
+  int get activeCount => _activeCount;
+  int get pendingCount => _queue.length;
+  int get trackedTaskCount => _tasks.length;
+  String get networkDiagnostic => _networkDiagnostic;
+  DateTime? get lastNetworkCheck => _lastNetworkCheck;
+
+  String get diagnosticSnapshot =>
+      'network=$_networkType active=$_activeCount pending=${_queue.length} '
+      'tracked=${_tasks.length} lastCheck=${_lastNetworkCheck?.toIso8601String() ?? 'never'} '
+      'networkDiagnostic=$_networkDiagnostic';
 
   Future<void> initialize() {
     if (_initialized) return Future<void>.value();
-    return _initializing ??= _initialize();
+    final pending = _initializing;
+    if (pending != null) return pending;
+    final future = _initialize();
+    _initializing = future;
+    return future.whenComplete(() {
+      if (identical(_initializing, future)) _initializing = null;
+    });
   }
 
   Future<void> _initialize() async {
@@ -236,14 +263,25 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
         final next = _normalizeNetwork(value);
         if (next != _networkType) {
           _networkType = next;
+          _networkDiagnostic = 'Native network event: $next';
+          _lastNetworkCheck = DateTime.now();
+          debugPrint('[Zenora auto-download] network changed: $next');
           unawaited(_reevaluateAll());
         }
       },
       onError: (Object error) {
-        debugPrint('[Zenora auto-download] network event stream failed: $error');
+        _networkDiagnostic = 'Network event stream failed: $error';
+        debugPrint('[Zenora auto-download] $_networkDiagnostic');
+        unawaited(refreshNetworkType());
       },
     );
     _initialized = true;
+    _retryTimer ??= Timer.periodic(const Duration(seconds: 25), (_) {
+      // Re-read native connectivity and retry failed/previously blocked
+      // tasks. This also covers OEMs that occasionally omit network callbacks.
+      unawaited(refreshNetworkType());
+    });
+    debugPrint('[Zenora auto-download] initialized: $diagnosticSnapshot');
   }
 
   String _normalizeNetwork(dynamic value) {
@@ -259,13 +297,29 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
     try {
       final result = await _networkMethod.invokeMethod<String>('getNetworkType');
       _networkType = _normalizeNetwork(result);
+      _networkDiagnostic = 'Native connectivity returned $_networkType';
+      _lastNetworkCheck = DateTime.now();
     } catch (error) {
-      // Fail closed when native connectivity cannot be inspected. Never
-      // guess a metered network and start a transfer without a known policy.
+      // Fail closed rather than silently treating an unknown network as Wi-Fi.
       _networkType = 'offline';
-      debugPrint('[Zenora auto-download] network detection fallback: $error');
+      _networkDiagnostic = 'Network inspection failed: $error';
+      _lastNetworkCheck = DateTime.now();
+      debugPrint('[Zenora auto-download] $_networkDiagnostic');
     }
     if (notify) await _reevaluateAll();
+  }
+
+  /// Records a concrete skip reason from the central message scanner.
+  void reportSkipped({
+    required String roomId,
+    required String messageId,
+    required String mediaType,
+    required String reason,
+  }) {
+    debugPrint(
+      '[Zenora auto-download] skipped room=$roomId message=$messageId '
+      'type=$mediaType reason=$reason network=$_networkType',
+    );
   }
 
   Future<ZenoraAutoDownloadSettings> loadSettings() async {
@@ -353,9 +407,22 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
   }
 
   Future<bool> _isAllowed(_ZenoraAutoDownloadTask task) async {
-    if (!task.isMounted()) return false;
+    if (!task.isMounted()) {
+      task.lastDecision = 'task_owner_unavailable';
+      return false;
+    }
     final settings = await loadSettings();
-    return settings.allows(task.mediaType, task.sizeBytes, _networkType);
+    final reason =
+        settings.rejectionReason(task.mediaType, task.sizeBytes, _networkType);
+    if (reason != task.lastDecision) {
+      task.lastDecision = reason;
+      debugPrint(
+        '[Zenora auto-download] decision key=${task.key} '
+        'type=${task.mediaType} size=${task.sizeBytes} '
+        'network=$_networkType decision=$reason',
+      );
+    }
+    return reason == 'allowed';
   }
 
   Future<void> _enqueueIfAllowed(_ZenoraAutoDownloadTask task) async {
@@ -392,7 +459,11 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
       if (!task.cancelledByPolicy) _tasks.remove(task.key);
     } catch (error) {
       task.failed = true;
-      debugPrint('[Zenora auto-download] ' + task.mediaType + ' ' + task.key + ' failed: ' + error.toString());
+      task.lastDecision = 'download_failed';
+      debugPrint(
+        '[Zenora auto-download] download failed key=${task.key} '
+        'type=${task.mediaType} network=$_networkType error=$error',
+      );
     } finally {
       task.running = false;
       _activeCount = (_activeCount - 1).clamp(0, _maxConcurrent).toInt();
