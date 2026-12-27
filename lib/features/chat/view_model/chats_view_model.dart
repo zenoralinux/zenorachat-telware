@@ -200,13 +200,45 @@ class ChatsViewModel extends _$ChatsViewModel {
             ),
           );
           merged[index] = mergedMessage.preserveReactionSnapshotFrom(existing);
+        } else if (existing.content is VideoContent && message.content is VideoContent) {
+          final oldContent = existing.content as VideoContent;
+          final newContent = message.content as VideoContent;
+          final localPath = (oldContent.filePath ?? '').trim();
+          final mergedMessage = message.copyWith(
+            localId: existing.localId.isNotEmpty ? existing.localId : message.localId,
+            content: newContent.copyWith(
+              filePath: localPath.isNotEmpty ? oldContent.filePath : newContent.filePath,
+            ),
+          );
+          merged[index] = mergedMessage.preserveReactionSnapshotFrom(existing);
+        } else if (existing.content is AudioContent && message.content is AudioContent) {
+          final oldContent = existing.content as AudioContent;
+          final newContent = message.content as AudioContent;
+          final localPath = (oldContent.filePath ?? '').trim();
+          final mergedMessage = message.copyWith(
+            localId: existing.localId.isNotEmpty ? existing.localId : message.localId,
+            content: newContent.copyWith(
+              filePath: localPath.isNotEmpty ? oldContent.filePath : newContent.filePath,
+            ),
+          );
+          merged[index] = mergedMessage.preserveReactionSnapshotFrom(existing);
+        } else if (existing.content is DocumentContent && message.content is DocumentContent) {
+          final oldContent = existing.content as DocumentContent;
+          final newContent = message.content as DocumentContent;
+          final localPath = (oldContent.filePath ?? '').trim();
+          final mergedMessage = message.copyWith(
+            localId: existing.localId.isNotEmpty ? existing.localId : message.localId,
+            content: newContent.copyWith(
+              filePath: localPath.isNotEmpty ? oldContent.filePath : newContent.filePath,
+            ),
+          );
+          merged[index] = mergedMessage.preserveReactionSnapshotFrom(existing);
         } else {
           final mergedMessage = message.copyWith(
             localId: existing.localId.isNotEmpty ? existing.localId : message.localId,
           );
           merged[index] = mergedMessage.preserveReactionSnapshotFrom(existing);
-        }
-      }
+        }      }
     }
     // The Zenora history API paginates by message ID and returns each page
     // in ascending ID order. Keep persisted messages on that same canonical
