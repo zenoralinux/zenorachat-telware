@@ -229,6 +229,26 @@ class ZenoraDataStorageManager {
     return <String, dynamic>{};
   }
 
+  bool _asBool(dynamic value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    switch ((value ?? '').toString().trim().toLowerCase()) {
+      case 'true':
+      case '1':
+      case 'yes':
+      case 'on':
+        return true;
+      case 'false':
+      case '0':
+      case 'no':
+      case 'off':
+      case '':
+        return false;
+      default:
+        return false;
+    }
+  }
+
   Map<String, dynamic> _merge(
     Map<String, dynamic> base,
     Map<String, dynamic> override,
@@ -401,24 +421,36 @@ class ZenoraDataStorageManager {
 
   Future<String> networkProfile() async {
     final state = await getNetworkState();
-    // A connected captive portal or unknown VPN underlay is not a usable
-    // automatic-download network.
     if (state.containsKey('connected') && state['connected'] != true) {
       return 'unknown';
     }
     if (state.containsKey('validated') && state['validated'] != true) {
       return 'unknown';
     }
+
     final transport = (state['transport'] ?? 'unknown').toString();
     final underlay =
         (state['underlyingTransport'] ?? transport).toString();
-    if (state['vpnActive'] == true &&
-        !const <String>{'wifi', 'mobile', 'roaming'}.contains(underlay)) {
-      return 'unknown';
+    final vpnActive = state['vpnActive'] == true;
+
+    // Prefer Android's exact underlying transport whenever it is available.
+    if (underlay == 'roaming' ||
+        transport == 'roaming' ||
+        state['roaming'] == true) {
+      return 'roaming';
     }
-    if (transport == 'roaming' || state['roaming'] == true) return 'roaming';
-    if (transport == 'wifi') return 'wifi';
-    if (transport == 'mobile') return 'mobile';
+    if (underlay == 'wifi' || underlay == 'mobile') return underlay;
+    if (transport == 'wifi' || transport == 'mobile') return transport;
+
+    // Some Android VPN providers hide their physical underlay from
+    // ConnectivityManager. A validated active VPN is still usable: Android's
+    // active-network metered flag gives the safest available Wi-Fi/mobile
+    // classification. Metered is intentionally treated as mobile (the more
+    // conservative profile), never as Wi-Fi. When it cannot be read, fail
+    // closed and let the queue retry after the next connectivity event.
+    if (vpnActive && state['metered'] is bool) {
+      return state['metered'] == true ? 'mobile' : 'wifi';
+    }
     return 'unknown';
   }
 
@@ -507,9 +539,9 @@ class ZenoraDataStorageManager {
     final settings = await loadSettings();
     final auto = _asMap(settings['autoDownload']);
     final profile = _asMap(auto[network]);
-    if (profile['enabled'] != true) return 'network_disabled:$network';
-    if (profile[media] != true) return 'media_disabled:$media';
-    if (profile[chat] != true) return 'chat_disabled:$chat';
+    if (!_asBool(profile['enabled'])) return 'network_disabled:$network';
+    if (!_asBool(profile[media])) return 'media_disabled:$media';
+    if (!_asBool(profile[chat])) return 'chat_disabled:$chat';
 
     final limits = _asMap(profile['limits']);
     final maxBytes = int.tryParse((limits[media] ?? 0).toString()) ?? 0;
