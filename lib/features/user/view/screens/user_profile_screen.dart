@@ -527,7 +527,12 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     final ownerId = _profileUserId();
     if (ownerId <= 0 || _profileBusy) return;
     try {
-      final photos = await _profileRepository.fetchProfilePhotos(ownerId);
+      // Reuse the gallery metadata loaded with the profile. Only fetch on
+      // demand when the background profile load has not populated the cache.
+      var photos = List<Map<String, dynamic>>.from(_profilePhotos);
+      if (photos.isEmpty) {
+        photos = await _profileRepository.fetchProfilePhotos(ownerId);
+      }
       if (!mounted) return;
       if (!_isCurrentUser && photos.isEmpty) return;
       var currentIndex = photos.indexWhere((photo) {
