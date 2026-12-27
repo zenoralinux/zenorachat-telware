@@ -120,9 +120,9 @@ class _WifiMediaScreenState extends State<WifiMediaScreen> {
     controller.dispose();
     if (value == null || value < 0) return;
     final updated = Map<String, dynamic>.from(_profile);
-    final limits = _map(updated['limits']);
-    limits[media] = (value * 1024 * 1024).round();
-    updated['limits'] = limits;
+    final updatedLimits = _map(updated['limits']);
+    updatedLimits[media] = (value * 1024 * 1024).round();
+    updated['limits'] = updatedLimits;
     updated['preset'] = _manager.detectAutoDownloadPreset(updated);
     await _manager.saveAutoDownloadProfile(_network, updated);
     await _load();
