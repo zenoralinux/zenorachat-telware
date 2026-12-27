@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
@@ -145,7 +147,7 @@ void main() {
       expect(plan.every((item) => item.downloadUrl == _protected), isTrue);
     });
 
-    test('does not select outgoing private messages', () {
+    test('includes outgoing private messages for other signed-in devices', () {
       final incoming = _message(
         id: '20',
         senderId: '2',
@@ -160,7 +162,7 @@ void main() {
       );
 
       expect(_plan(<MessageModel>[incoming, outgoing]).map((x) => x.messageId),
-          <String>['20']);
+          <String>['20', '21']);
     });
 
     test('channel posts are incoming for auto-download even when authored by current user', () {
@@ -199,7 +201,7 @@ void main() {
       expect(plan.single.messageId, '31');
     });
 
-    test('group includes other members and excludes current user messages', () {
+    test('group includes incoming and outgoing messages', () {
       final incoming = _message(
         id: '32',
         senderId: '2',
@@ -218,7 +220,17 @@ void main() {
         roomType: ChatType.group,
       );
 
-      expect(plan.map((item) => item.messageId), <String>['32']);
+      expect(plan.map((item) => item.messageId), <String>['32', '33']);
+    });
+
+    test('recognizes a complete local media file so it is not downloaded twice', () async {
+      final directory = await Directory.systemTemp.createTemp('zenora-local-media-');
+      addTearDown(() => directory.delete(recursive: true));
+      final file = File('${directory.path}/sent-photo.jpg');
+      await file.writeAsBytes(<int>[1, 2, 3], flush: true);
+      expect(ZenoraAutoDownloadScanner.hasValidLocalFile(file.path), isTrue);
+      expect(ZenoraAutoDownloadScanner.hasValidLocalFile('${directory.path}/missing.jpg'), isFalse);
+      expect(ZenoraAutoDownloadScanner.hasValidLocalFile(''), isFalse);
     });
 
     test('ordinary rooms do not plan until the authenticated user is known', () {
