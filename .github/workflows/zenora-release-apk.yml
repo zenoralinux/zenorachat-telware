@@ -1309,7 +1309,6 @@ jobs:
           set -euo pipefail
           flutter analyze --no-fatal-warnings --no-fatal-infos \
             lib/core/services/zenora_auto_download_coordinator.dart \
-            lib/core/services/zenora_auto_download_message_scheduler.dart \
             lib/core/services/zenora_media_transfer_manager.dart \
             lib/core/services/zenora_data_storage_manager.dart \
             lib/features/chat/utils/zenora_auto_download_media.dart \
