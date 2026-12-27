@@ -353,7 +353,6 @@ class ZenoraAutoDownloadCoordinator {
       () => unawaited(_drain()),
     );
   }
-}
 
   /// Releases native and app-lifecycle listeners when the service is torn
   /// down in tests or during an explicit application shutdown.
