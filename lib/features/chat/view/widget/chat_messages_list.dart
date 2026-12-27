@@ -1,5 +1,7 @@
 // ignore_for_file: must_be_immutable
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
@@ -12,6 +14,7 @@ import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_auto_download_scanner.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_media_playback_queue_service.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_video_note_playback_service.dart';
@@ -99,12 +102,43 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
   void initState() {
     super.initState();
     _syncMediaQueue();
+    _scanAutoDownloads();
   }
 
   @override
   void didUpdateWidget(covariant ChatMessagesList oldWidget) {
     super.didUpdateWidget(oldWidget);
     _syncMediaQueue();
+    _scanAutoDownloads();
+  }
+
+  void _scanAutoDownloads() {
+    final roomId = (widget.chat?.id ?? widget.chatId ?? '').trim();
+    if (roomId.isEmpty || widget.messages.isEmpty) return;
+    final currentUserId = ref.read(userProvider)?.id ?? '';
+    unawaited(ZenoraAutoDownloadScanner.instance.scan(
+      roomId: roomId,
+      roomType: widget.type,
+      currentUserId: currentUserId,
+      messages: List<MessageModel>.unmodifiable(widget.messages),
+      onDownloaded: (candidate, filePath) {
+        final controller = ref.read(chattingControllerProvider);
+        if (candidate.updateMediaItemPath && candidate.uploadId > 0) {
+          controller.updateMessageMediaItemFilePath(
+            candidate.roomId,
+            candidate.messageId,
+            candidate.uploadId,
+            filePath,
+          );
+        } else {
+          controller.editMessageFilePath(
+            candidate.roomId,
+            candidate.messageId,
+            filePath,
+          );
+        }
+      },
+    ));
   }
 
   void _syncMediaQueue() {
