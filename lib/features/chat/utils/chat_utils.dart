@@ -36,6 +36,11 @@ Future<Uint8List?> _downloadMediaBytes(String url) async {
     debugPrint('Failed to download file. Status code: ${response.statusCode}');
     return null;
   }
+  unawaited(ZenoraDataUsageService.instance.recordBytes(
+    direction: 'received',
+    category: ZenoraDataUsageService.categoryForCachePath(uri.path),
+    bytes: response.bodyBytes.length,
+  ));
   return response.bodyBytes;
 }
 
