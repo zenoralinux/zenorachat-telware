@@ -195,10 +195,10 @@ class ZenoraApiClient {
     final rawHeader = request.headers['content-length'];
     final fromHeader = int.tryParse((rawHeader ?? '').toString()) ?? 0;
     if (fromHeader > 0) return fromHeader;
-    final fromRequest = request.contentLength;
-    if (fromRequest > 0) return fromRequest;
     final body = request.data;
     if (body is FormData && body.length > 0) return body.length;
+    if (body is List<int>) return body.length;
+    if (body is String) return utf8.encode(body).length;
     return 0;
   }
 
