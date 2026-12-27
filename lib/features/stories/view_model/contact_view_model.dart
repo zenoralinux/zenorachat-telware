@@ -46,6 +46,8 @@ class ContactViewModel extends StateNotifier<ContactViewModelState> {
       return;
     }
 
+    await _contactsLocalRepository.ensureAccountScope();
+
     // Hydrate the last successful Stories snapshot before attempting network.
     // Previously a cold offline launch waited for the remote repository and
     // left the persisted stories and their downloaded image bytes undisplayed.

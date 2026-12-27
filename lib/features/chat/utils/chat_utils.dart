@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../core/services/zenora_api_client.dart';
+import '../../../core/services/zenora_offline_cache_utils.dart';
 import 'sticker_media_utils.dart';
 
 bool _isZenoraProtectedUrl(Uri uri) {
@@ -40,8 +41,9 @@ Future<Uint8List?> _downloadMediaBytes(String url) async {
 
 final Map<String, Future<String?>> _legacyMediaDownloadsInFlight =
     <String, Future<String?>>{};
-DateTime? _lastLegacyMediaPruneAt;
 const int _maxLegacyMediaCacheBytes = 512 * 1024 * 1024;
+const int _maxStickerCacheBytes = 256 * 1024 * 1024;
+const int _maxVideoNoteCacheBytes = 1024 * 1024 * 1024;
 
 String? _resolveLegacyMediaUrl(String? rawUrl) {
   if (rawUrl == null || rawUrl.trim().isEmpty) return null;
@@ -204,6 +206,8 @@ Future<String?> _downloadAndCacheVideoNoteFile(
     }
     if (await destination.exists()) await destination.delete();
     final saved = await temporary.rename(destination.path);
+    await pruneZenoraDiskCache(directory: cacheDirectory,
+      maxBytes: _maxVideoNoteCacheBytes, keepPath: saved.path);
     return saved.path;
   } catch (_) {
     if (await temporary.exists()) {
@@ -272,7 +276,10 @@ Future<String?> _downloadAndCacheSticker(String url, String? originalFileName) a
 
     final bytes = await _downloadMediaBytes(url)
         .timeout(const Duration(seconds: 45));
-    if (bytes == null || bytes.isEmpty) return null;
+    if (bytes == null || bytes.isEmpty || bytes.length > 16 * 1024 * 1024) {
+      debugPrint('Sticker payload exceeded the 16 MB cache safety limit.');
+      return null;
+    }
 
     final extension = detectStickerExtension(bytes);
     if (extension == null) {
@@ -307,6 +314,8 @@ Future<String?> _downloadAndCacheSticker(String url, String? originalFileName) a
       await destination.delete();
     }
     final savedFile = await temporary.rename(destination.path);
+    await pruneZenoraDiskCache(directory: directory,
+      maxBytes: _maxStickerCacheBytes, keepPath: savedFile.path);
     return savedFile.path;
   } catch (error) {
     debugPrint('Sticker download/cache failed: $error');
@@ -617,42 +626,9 @@ Future<String?> cachedLegacyMediaFilePath(
   }
 }
 
-Future<void> _pruneLegacyMediaCache(
-  Directory directory,
-  String keepPath,
-) async {
-  final lastPrune = _lastLegacyMediaPruneAt;
-  if (lastPrune != null &&
-      DateTime.now().difference(lastPrune) < const Duration(hours: 6)) {
-    return;
-  }
-  _lastLegacyMediaPruneAt = DateTime.now();
-  try {
-    final entries = <({File file, int size, DateTime modified})>[];
-    var total = 0;
-    await for (final entity in directory.list(followLinks: false)) {
-      if (entity is! File || entity.path.endsWith('.part')) continue;
-      try {
-        final stat = await entity.stat();
-        entries.add((file: entity, size: stat.size, modified: stat.modified));
-        total += stat.size;
-      } catch (_) {}
-    }
-    if (total <= _maxLegacyMediaCacheBytes) return;
-    entries.sort((a, b) => a.modified.compareTo(b.modified));
-    for (final entry in entries) {
-      if (total <= _maxLegacyMediaCacheBytes || entry.file.path == keepPath) {
-        continue;
-      }
-      try {
-        await entry.file.delete();
-        total -= entry.size;
-      } catch (_) {}
-    }
-  } catch (error) {
-    debugPrint('Legacy media cache pruning skipped: $error');
-  }
-}
+Future<void> _pruneLegacyMediaCache(Directory directory, String keepPath) =>
+    pruneZenoraDiskCache(directory: directory,
+      maxBytes: _maxLegacyMediaCacheBytes, keepPath: keepPath);
 
 Future<String?> _downloadAndCacheLegacyMedia(
   String url,
@@ -661,10 +637,6 @@ Future<String?> _downloadAndCacheLegacyMedia(
   try {
     final cached = await cachedLegacyMediaFilePath(url, originalFileName);
     if (cached != null) return cached;
-    final bytes = await _downloadMediaBytes(url)
-        .timeout(const Duration(seconds: 45));
-    if (bytes == null || bytes.isEmpty) return null;
-
     final directory = await _legacyMediaCacheDirectory();
     final destination = File(
       '${directory.path}/${_legacyMediaCacheFileName(url, originalFileName)}',
@@ -673,8 +645,14 @@ Future<String?> _downloadAndCacheLegacyMedia(
       '${destination.path}.${DateTime.now().microsecondsSinceEpoch}.part',
     );
     try {
-      await temporary.writeAsBytes(bytes, flush: true);
-      if (await temporary.length() <= 0) {
+      final response = await ZenoraApiClient.instance.downloadMediaFile(
+        url: url, savePath: temporary.path,
+      ).timeout(const Duration(minutes: 16));
+      final contentType = (response.headers.value('content-type') ?? '').split(';').first.trim().toLowerCase();
+      if (contentType == 'text/html' || contentType == 'application/json' || contentType == 'text/json') {
+        throw const ZenoraApiException('The downloaded response is not a media file.', 415);
+      }
+      if (!await temporary.exists() || await temporary.length() <= 0) {
         throw StateError('Downloaded legacy media file is empty.');
       }
       if (await destination.exists()) await destination.delete();

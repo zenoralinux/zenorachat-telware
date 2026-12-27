@@ -15,6 +15,7 @@ on:
       - feat/zenora-chat-cache-gestures-selection-release-20261225
       - fix/zenora-chat-back-reply-gesture-arbitration-20261225
       - feat/zenora-offline-first-media-cache-20261227
+      - fix/zenora-offline-cache-hardening-20261227
       - feat/zenora-in-chat-search-api-integration-20261223
       - feat/zenora-client-media-derivatives-phase2-20261224
       - fix/zenora-media-preview-200px-chatlist-30-20261224
@@ -190,6 +191,7 @@ jobs:
       - name: Run tests
         run: |
           flutter test --coverage
+          flutter test test/core/services/zenora_offline_cache_utils_test.dart
           flutter test test/features/chat/utils/zenora_media_kind_test.dart
           flutter test test/core/services/zenora_upload_file_name_test.dart
           flutter test test/core/services/media/zenora_media_processor_test.dart

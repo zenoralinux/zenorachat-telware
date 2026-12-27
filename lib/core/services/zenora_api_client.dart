@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:mime/mime.dart';
 import 'package:telware_cross_platform/core/services/zenora_upload_policy.dart';
 import 'package:telware_cross_platform/core/services/zenora_upload_file_name.dart';
+import 'package:telware_cross_platform/core/services/zenora_offline_cache_utils.dart';
 import 'package:telware_cross_platform/core/services/media/zenora_media_processor.dart';
 import 'package:telware_cross_platform/core/services/media/zenora_media_upload_bundle.dart';
 
@@ -44,8 +45,6 @@ class ZenoraApiClient {
   static final Map<String, Future<Uint8List?>> _reactionAvatarBytesCache =
       <String, Future<Uint8List?>>{};
   static int _avatarCacheVersion = 4;
-  static DateTime? _lastAvatarDiskPruneAt;
-  static DateTime? _lastProtectedMediaPruneAt;
   static const int _maxAvatarDiskCacheBytes = 128 * 1024 * 1024;
   static const int _maxProtectedMediaCacheBytes = 2 * 1024 * 1024 * 1024;
 
@@ -175,6 +174,7 @@ class ZenoraApiClient {
         await _sessionBox.delete('cookies');
         await _sessionBox.delete('csrf');
         await _sessionBox.delete(_uploadAccountBoxKey);
+        await _sessionBox.delete('stories_cache_scope');
         _clearSessionPending = false;
       }
       if (_pendingCookieWrite) {
@@ -482,37 +482,8 @@ class ZenoraApiClient {
     Directory directory,
     String keepPath,
   ) async {
-    final lastPrune = _lastAvatarDiskPruneAt;
-    if (lastPrune != null &&
-        DateTime.now().difference(lastPrune) < const Duration(hours: 6)) {
-      return;
-    }
-    _lastAvatarDiskPruneAt = DateTime.now();
-    try {
-      final entries = <({File file, int size, DateTime modified})>[];
-      var total = 0;
-      await for (final entity in directory.list(followLinks: false)) {
-        if (entity is! File || entity.path.endsWith('.part')) continue;
-        try {
-          final stat = await entity.stat();
-          entries.add((file: entity, size: stat.size, modified: stat.modified));
-          total += stat.size;
-        } catch (_) {}
-      }
-      if (total <= _maxAvatarDiskCacheBytes) return;
-      entries.sort((a, b) => a.modified.compareTo(b.modified));
-      for (final entry in entries) {
-        if (total <= _maxAvatarDiskCacheBytes || entry.file.path == keepPath) {
-          continue;
-        }
-        try {
-          await entry.file.delete();
-          total -= entry.size;
-        } catch (_) {}
-      }
-    } catch (error) {
-      debugPrint('Zenora avatar cache pruning skipped: $error');
-    }
+    await pruneZenoraDiskCache(directory: directory,
+      maxBytes: _maxAvatarDiskCacheBytes, keepPath: keepPath);
   }
 
   Future<Map<String, dynamic>> login({
@@ -660,6 +631,31 @@ class ZenoraApiClient {
     );
   }
 
+  /// Streams media to disk. Trusted Zenora URLs use the authenticated client;
+  /// third-party URLs use an isolated Dio instance with no Zenora cookies.
+  Future<Response<dynamic>> downloadMediaFile({
+    required String url, required String savePath, CancelToken? cancelToken,
+    void Function(int received, int total)? onReceiveProgress,
+  }) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null || !uri.hasScheme || !uri.hasAuthority ||
+        (uri.scheme != 'https' && uri.scheme != 'http')) {
+      throw const ZenoraApiException('Invalid media download URL.', 400);
+    }
+    final trusted = _isTrustedZenoraUri(uri);
+    final downloader = trusted ? dio : Dio(BaseOptions(
+      connectTimeout: const Duration(seconds: 20),
+      receiveTimeout: const Duration(minutes: 15),
+      followRedirects: true,
+      headers: const {'Accept': 'image/*,video/*,audio/*,application/octet-stream'},
+    ));
+    return downloader.downloadUri(uri, savePath, cancelToken: cancelToken,
+      onReceiveProgress: onReceiveProgress, deleteOnError: true,
+      options: Options(followRedirects: !trusted,
+        receiveTimeout: const Duration(minutes: 15),
+        validateStatus: (status) => status != null && status >= 200 && status < 300));
+  }
+
   /// Returns a previously downloaded protected asset for a stable message key.
   Future<String?> cachedProtectedMediaPath({
     required String url,
@@ -717,6 +713,7 @@ class ZenoraApiClient {
     final extension = validExtension(rawName) ??
         validExtension(storedName) ??
         '.audio';
+    final urlScopedKey = zenoraProtectedMediaCacheKey(cacheKey: safeKey, url: url);
 
     final documents = await getApplicationDocumentsDirectory();
     final accountScope = await offlineCacheScope();
@@ -724,45 +721,15 @@ class ZenoraApiClient {
       documents.path + '/zenora-voice-cache/' + accountScope,
     );
     await cacheDirectory.create(recursive: true);
-    return cacheDirectory.path + '/' + safeKey + extension;
+    return cacheDirectory.path + '/' + urlScopedKey + extension;
   }
 
   Future<void> _pruneProtectedMediaCache(
     Directory directory,
     String keepPath,
   ) async {
-    final lastPrune = _lastProtectedMediaPruneAt;
-    if (lastPrune != null &&
-        DateTime.now().difference(lastPrune) < const Duration(hours: 6)) {
-      return;
-    }
-    _lastProtectedMediaPruneAt = DateTime.now();
-    try {
-      final entries = <({File file, int size, DateTime modified})>[];
-      var total = 0;
-      await for (final entity in directory.list(followLinks: false)) {
-        if (entity is! File || entity.path.endsWith('.part')) continue;
-        try {
-          final stat = await entity.stat();
-          entries.add((file: entity, size: stat.size, modified: stat.modified));
-          total += stat.size;
-        } catch (_) {}
-      }
-      if (total <= _maxProtectedMediaCacheBytes) return;
-      entries.sort((a, b) => a.modified.compareTo(b.modified));
-      for (final entry in entries) {
-        if (total <= _maxProtectedMediaCacheBytes ||
-            entry.file.path == keepPath) {
-          continue;
-        }
-        try {
-          await entry.file.delete();
-          total -= entry.size;
-        } catch (_) {}
-      }
-    } catch (error) {
-      debugPrint('Zenora protected media cache pruning skipped: $error');
-    }
+    await pruneZenoraDiskCache(directory: directory,
+      maxBytes: _maxProtectedMediaCacheBytes, keepPath: keepPath);
   }
 
   /// Downloads protected media to app storage. A cacheKey makes the final path
@@ -4763,6 +4730,15 @@ class ZenoraApiClient {
     }
   }
 
+  /// Stable Stories Hive scope that does not switch from the session cookie
+  /// to a numeric account ID partway through an authenticated session.
+  Future<String> offlineCacheSessionScope() async {
+    await _ensureCookiesLoaded();
+    final identity = (_cookies['zenorachat_auth'] ?? _cookies['PHPSESSID'] ?? '').trim();
+    if (identity.isEmpty) return 'anonymous';
+    return _stableCacheHash('session:$identity').toRadixString(16);
+  }
+
   Future<void> clearSession() async {
     // Cleanup must run while the old account's PHP cookie is still available.
     try {
@@ -4778,6 +4754,7 @@ class ZenoraApiClient {
       await _sessionBox.delete('cookies');
       await _sessionBox.delete('csrf');
       await _sessionBox.delete(_uploadAccountBoxKey);
+      await _sessionBox.delete('stories_cache_scope');
       _clearSessionPending = false;
       _cookiesLoaded = true;
     } else {

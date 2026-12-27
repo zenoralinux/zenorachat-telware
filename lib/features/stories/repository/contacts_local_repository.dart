@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:telware_cross_platform/features/stories/models/contact_model.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import '../models/story_model.dart';
 import '../utils/utils_functions.dart';
 
@@ -19,7 +20,43 @@ class ContactsLocalRepository {
 
   ContactsLocalRepository(this._userBox);
 
+  String? _activeAccountScope;
+  Future<void>? _scopeTask;
+
+  /// Stories still use a legacy Hive box. Bind its rows to the PHP session
+  /// identity and clear unowned/previous-account snapshots before any read.
+  Future<void> ensureAccountScope() async {
+    final scope = await ZenoraApiClient.instance.offlineCacheSessionScope();
+    if (_activeAccountScope == scope) return;
+    final pending = _scopeTask;
+    if (pending != null) {
+      await pending;
+      if (_activeAccountScope == scope) return;
+    }
+    final task = _applyAccountScope(scope);
+    _scopeTask = task;
+    try {
+      await task;
+    } finally {
+      if (identical(_scopeTask, task)) _scopeTask = null;
+    }
+  }
+
+  Future<void> _applyAccountScope(String scope) async {
+    final sessionBox = Hive.isBoxOpen('zenora-session')
+        ? Hive.box<String>('zenora-session')
+        : await Hive.openBox<String>('zenora-session');
+    final previous = sessionBox.get('stories_cache_scope');
+    // No owner marker means legacy rows were never account-bound: discard once.
+    if (previous != scope) {
+      await _userBox.clear();
+      await sessionBox.put('stories_cache_scope', scope);
+    }
+    _activeAccountScope = scope;
+  }
+
   Future<void> saveContactsToHive(List<ContactModel> contacts) async {
+    await ensureAccountScope();
     for (final contact in contacts) {
       final existingContact = _userBox.get(contact.userId);
       if (existingContact != null &&
@@ -79,11 +116,13 @@ class ContactsLocalRepository {
   }
 
   Future<List<StoryModel>> getContactStoriesFromHive(String userId) async {
+    await ensureAccountScope();
     final contact = _userBox.get(userId);
     return contact?.stories ?? [];
   }
 
   Future<ContactModel?> getContactFromHive(String userId) async {
+    await ensureAccountScope();
     return _userBox.get(userId);
   }
 
@@ -92,11 +131,13 @@ class ContactsLocalRepository {
   }
 
   Future<void> deleteContactFromHive(String userId) async {
-    final box = await Hive.openBox<ContactModel>('contacts');
+    await ensureAccountScope();
+    final box = Hive.box<ContactModel>('contacts');
     await box.delete(userId);
   }
 
   Future<void> updateContactInHive(ContactModel updatedContact) async {
+    await ensureAccountScope();
     try {
       final existingContact = _userBox.get(updatedContact.userId);
 

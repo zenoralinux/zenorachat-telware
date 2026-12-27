@@ -10,6 +10,7 @@ on:
       - fix/zenora-chat-scroll-back-skeleton-greeting-sticker-20261225
       - fix/zenora-chat-back-reply-gesture-arbitration-20261225
       - feat/zenora-offline-first-media-cache-20261227
+      - fix/zenora-offline-cache-hardening-20261227
   pull_request:
     types: [opened, synchronize, reopened]
 jobs:

@@ -27,6 +27,7 @@ on:
       - fix/zenora-chat-back-reply-gesture-arbitration-20261225
       - fix/zenora-reply-preview-accent-channel-mirror-20261227
       - feat/zenora-offline-first-media-cache-20261227
+      - fix/zenora-offline-cache-hardening-20261227
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
@@ -1290,7 +1291,12 @@ jobs:
           grep -Fq 'storyContent: previous.storyContent' lib/features/stories/repository/contacts_local_repository.dart
           grep -Fq 'cachedLegacyMediaFilePath' lib/features/chat/utils/chat_utils.dart
           grep -Fq 'zenora-legacy-media' lib/features/chat/utils/chat_utils.dart
+          grep -Fq 'downloadMediaFile' lib/core/services/zenora_api_client.dart
+          grep -Fq 'offlineCacheSessionScope' lib/core/services/zenora_api_client.dart
+          grep -Fq 'zenoraProtectedMediaCacheKey' lib/core/services/zenora_api_client.dart
+          grep -Fq 'zenoraScopedTransferKey' lib/core/services/zenora_media_transfer_manager.dart
           flutter test test/features/chat/utils/sticker_media_utils_test.dart
+          flutter test test/core/services/zenora_offline_cache_utils_test.dart
 
       - name: Build release APK
         id: apk

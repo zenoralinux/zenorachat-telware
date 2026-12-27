@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_offline_cache_utils.dart';
 
 /// Durable disk cache for static media previews (photo thumbnails and video/GIF posters).
 ///
@@ -143,32 +144,11 @@ class ZenoraMediaPreviewCache {
     Directory directory, {
     required String keepPath,
   }) async {
-    try {
-      final files = <File>[];
-      await for (final entity in directory.list(followLinks: false)) {
-        if (entity is File && !entity.path.endsWith('.part')) files.add(entity);
-      }
-      final entries = <({File file, int size, DateTime modified})>[];
-      var total = 0;
-      for (final file in files) {
-        try {
-          final stat = await file.stat();
-          entries.add((file: file, size: stat.size, modified: stat.modified));
-          total += stat.size;
-        } catch (_) {}
-      }
-      if (total <= _maxCacheBytes) return;
-      entries.sort((a, b) => a.modified.compareTo(b.modified));
-      for (final entry in entries) {
-        if (total <= _maxCacheBytes || entry.file.path == keepPath) continue;
-        try {
-          await entry.file.delete();
-          total -= entry.size;
-        } catch (_) {}
-      }
-    } catch (error) {
-      debugPrint('Zenora media preview cache pruning skipped: $error');
-    }
+    await pruneZenoraDiskCache(
+      directory: directory,
+      maxBytes: _maxCacheBytes,
+      keepPath: keepPath,
+    );
   }
 }
 

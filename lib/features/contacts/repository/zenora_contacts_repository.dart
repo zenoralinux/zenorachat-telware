@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_offline_cache_utils.dart';
 import 'package:telware_cross_platform/features/contacts/models/zenora_contact_model.dart';
 import 'package:telware_cross_platform/features/contacts/utils/contact_delete_batches.dart';
 
@@ -78,6 +79,11 @@ class ZenoraContactsRepository {
       await temporary.writeAsString(jsonEncode(payload), flush: true);
       if (await file.exists()) await file.delete();
       await temporary.rename(file.path);
+      await pruneZenoraDiskCache(
+        directory: file.parent,
+        maxBytes: 64 * 1024 * 1024,
+        keepPath: file.path,
+      );
     } catch (error) {
       debugPrint('Zenora contacts offline cache write failed: $error');
     }
@@ -175,7 +181,11 @@ class ZenoraContactsRepository {
   }) async {
     final normalized = query.trim().replaceFirst(RegExp(r'^@'), '');
     if (normalized.length < 2) return const <ZenoraContact>[];
-    final searchKey = 'people-search-${normalized.toLowerCase().replaceAll(RegExp(r'[^a-z0-9_-]+'), '_')}-${limit.clamp(1, 30)}';
+    final normalizedLimit = limit.clamp(1, 30).toInt();
+    final searchKey = zenoraOfflineSearchCacheKey(
+      namespace: 'people-search',
+      identity: '${normalized.toLowerCase()}|$normalizedLimit',
+    );
     try {
       final response = await _api.dio.get(
         'search.php',

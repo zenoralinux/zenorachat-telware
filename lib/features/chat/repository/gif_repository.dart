@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:path_provider/path_provider.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_offline_cache_utils.dart';
 import 'package:telware_cross_platform/features/chat/models/gif_models.dart';
 
 /// Account-scoped GIF library and Tenor search backed by the existing Zenora API.
@@ -13,15 +14,6 @@ class GifRepository {
 
   GifRepository({ZenoraApiClient? client})
       : _client = client ?? ZenoraApiClient.instance;
-
-  int _hash(String value) {
-    var hash = 0x811c9dc5;
-    for (final unit in value.codeUnits) {
-      hash ^= unit;
-      hash = (hash * 0x01000193) & 0x7fffffff;
-    }
-    return hash;
-  }
 
   Future<File> _cacheFile(String key) async {
     final scope = await _client.offlineCacheScope();
@@ -53,6 +45,11 @@ class GifRepository {
       await temporary.writeAsString(jsonEncode(payload), flush: true);
       if (await file.exists()) await file.delete();
       await temporary.rename(file.path);
+      await pruneZenoraDiskCache(
+        directory: file.parent,
+        maxBytes: 64 * 1024 * 1024,
+        keepPath: file.path,
+      );
     } catch (error) {
       debugPrint('GIF offline index write failed: $error');
     }
@@ -109,7 +106,10 @@ class GifRepository {
     final normalizedQuery = query.trim();
     final normalizedCursor = (cursor ?? '').trim();
     final normalizedLimit = limit.clamp(1, 40).toInt();
-    final key = 'search-${_hash('$normalizedQuery|$normalizedCursor|$normalizedLimit').toRadixString(16)}';
+    final key = zenoraOfflineSearchCacheKey(
+      namespace: 'search',
+      identity: '$normalizedQuery|$normalizedCursor|$normalizedLimit',
+    );
 
     Map<String, dynamic> payload;
     try {
