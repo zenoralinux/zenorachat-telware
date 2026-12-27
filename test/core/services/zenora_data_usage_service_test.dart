@@ -43,6 +43,19 @@ void main() {
     });
   });
 
+  group('Upload media type mapping', () {
+    test('maps chunk registry media kinds to usage categories', () {
+      expect(ZenoraDataUsageService.categoryForMediaKind('photo'), 'photos');
+      expect(ZenoraDataUsageService.categoryForMediaKind('video_note'), 'videos');
+      expect(ZenoraDataUsageService.categoryForMediaKind('voice'), 'voice');
+      expect(ZenoraDataUsageService.categoryForMediaKind('music'), 'music');
+      expect(ZenoraDataUsageService.categoryForMediaKind('gif'), 'gifs');
+      expect(ZenoraDataUsageService.categoryForMediaKind('document'), 'files');
+      expect(ZenoraDataUsageService.categoryForMediaKind('sticker'), 'stickers');
+      expect(ZenoraDataUsageService.categoryForMediaKind('unknown'), isEmpty);
+    });
+  });
+
   group('Zenora cache classification', () {
     test('categorizes known durable cache filename patterns', () {
       expect(
