@@ -147,6 +147,91 @@ class ZenoraRoomProfileRepository {
     );
   }
 
+  /// Loads the full group/channel photo gallery. The response is privacy- and
+  /// membership-filtered by the Web API; client-side state is never trusted.
+  Future<List<Map<String, dynamic>>> fetchRoomProfilePhotos(int roomId) async {
+    if (roomId <= 0) throw const ZenoraApiException('ROOM_ID_REQUIRED', 422);
+    final response = await _client.dio.get(
+      'room_profile_photos_list.php',
+      queryParameters: <String, dynamic>{'room_id': roomId},
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final payload = _asMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'ROOM_PROFILE_PHOTOS_LOAD_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return _listOfMaps(payload['photos']);
+  }
+
+  /// Uploads a cropped photo into the room gallery. The Web API atomically
+  /// promotes the new image to the canonical room avatar.
+  Future<List<Map<String, dynamic>>> uploadRoomProfilePhoto(
+    int roomId,
+    File file, {
+    void Function(int sentBytes, int totalBytes)? onSendProgress,
+  }) async {
+    if (roomId <= 0) throw const ZenoraApiException('ROOM_ID_REQUIRED', 422);
+    if (!await file.exists() || await file.length() <= 0) {
+      throw const ZenoraApiException('The selected photo is empty.', 422);
+    }
+    final csrf = await _client.getCsrfToken();
+    final response = await _client.dio.post(
+      'room_profile_photos_upload.php',
+      data: FormData.fromMap(<String, dynamic>{
+        'room_id': roomId,
+        'photo': await MultipartFile.fromFile(
+          file.path,
+          filename: file.uri.pathSegments.isEmpty
+              ? 'room-profile-photo.jpg'
+              : file.uri.pathSegments.last,
+        ),
+      }),
+      options: Options(headers: <String, String>{'X-CSRF-Token': csrf}),
+      onSendProgress: onSendProgress,
+    );
+    final payload = _asMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'ROOM_PROFILE_PHOTO_UPLOAD_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    ZenoraApiClient.invalidateAvatarCache();
+    return _listOfMaps(payload['photos']);
+  }
+
+  Future<void> setRoomProfilePhotoAsCurrent(int roomId, int photoId) =>
+      _postRoomPhotoAction('room_profile_photos_set_current.php', roomId, photoId);
+
+  Future<void> deleteRoomProfilePhoto(int roomId, int photoId) =>
+      _postRoomPhotoAction('room_profile_photos_delete.php', roomId, photoId);
+
+  Future<void> _postRoomPhotoAction(String endpoint, int roomId, int photoId) async {
+    if (roomId <= 0 || photoId <= 0) {
+      throw const ZenoraApiException('ROOM_PROFILE_PHOTO_ID_INVALID', 422);
+    }
+    final csrf = await _client.getCsrfToken();
+    final response = await _client.dio.post(
+      endpoint,
+      data: FormData.fromMap(<String, dynamic>{
+        'room_id': roomId,
+        'photo_id': photoId,
+      }),
+      options: Options(headers: <String, String>{'X-CSRF-Token': csrf}),
+    );
+    final payload = _asMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'ROOM_PROFILE_PHOTO_UPDATE_FAILED').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    ZenoraApiClient.invalidateAvatarCache();
+  }
+
   Future<Map<String, dynamic>> updateVisibility({
     required int roomId,
     required String visibility,
