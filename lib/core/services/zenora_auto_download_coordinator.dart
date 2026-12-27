@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:collection';
 
@@ -8,84 +7,96 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:hive/hive.dart';
 
-/// Local-only policy. It is not synchronized to Web or user-profile API settings.
+/// Local-only policy shared by mobile data, Wi-Fi and roaming.
+/// It is not synchronized to Web or user-profile API settings.
 class ZenoraAutoDownloadSettings {
   ZenoraAutoDownloadSettings({
-    Map<String, bool>? networkEnabled,
-    Map<String, Map<String, bool>>? mediaEnabled,
-    Map<String, int>? presets,
-  })  : networkEnabled = networkEnabled ?? _defaultNetworks,
-        mediaEnabled = mediaEnabled ?? _defaultMedia,
-        presets = presets ?? _defaultPresets;
+    this.enabled = true,
+    Map<String, bool>? mediaEnabled,
+    int preset = 0,
+  })  : mediaEnabled = Map<String, bool>.from(
+          mediaEnabled ?? _defaultMedia,
+        ),
+        preset = preset.clamp(0, 2).toInt();
 
-  static final Map<String, bool> _defaultNetworks = <String, bool>{
-    'mobile': true,
-    'wifi': true,
-    'roaming': true,
-  };
-
-  static final Map<String, bool> _defaultMediaForNetwork = <String, bool>{
+  static const Map<String, bool> _defaultMedia = <String, bool>{
     'photo': true,
     'video': true,
     'videoNote': true,
     'gif': true,
-    'file': true,
     'voice': true,
     'music': false,
+    'file': true,
   };
 
-  static final Map<String, Map<String, bool>> _defaultMedia =
-      <String, Map<String, bool>>{
-    'mobile': Map<String, bool>.from(_defaultMediaForNetwork),
-    'wifi': Map<String, bool>.from(_defaultMediaForNetwork),
-    'roaming': <String, bool>{
-      ..._defaultMediaForNetwork,
-      'video': false,
-      'videoNote': false,
-      'gif': false,
-      'file': false,
-      'music': false,
-    },
-  };
-
-  static final Map<String, int> _defaultPresets = <String, int>{
-    'mobile': 0,
-    'wifi': 0,
-    'roaming': 0,
-  };
-
-  final Map<String, bool> networkEnabled;
-  final Map<String, Map<String, bool>> mediaEnabled;
-  final Map<String, int> presets;
+  final bool enabled;
+  final Map<String, bool> mediaEnabled;
+  final int preset;
 
   factory ZenoraAutoDownloadSettings.defaults() =>
       ZenoraAutoDownloadSettings();
 
   factory ZenoraAutoDownloadSettings.fromMap(Map<dynamic, dynamic>? raw) {
-    final defaults = ZenoraAutoDownloadSettings.defaults();
+    final rawMedia = _asMap(raw?['mediaEnabled']);
+    return ZenoraAutoDownloadSettings(
+      enabled: _asBool(raw?['enabled'], true),
+      mediaEnabled: <String, bool>{
+        for (final entry in _defaultMedia.entries)
+          entry.key: _asBool(rawMedia[entry.key], entry.value),
+      },
+      preset: _asInt(raw?['preset'], 0).clamp(0, 2).toInt(),
+    );
+  }
+
+  /// Migrate the former mobile/Wi-Fi/roaming profiles into one profile.
+  /// Media switches are merged with OR across enabled legacy profiles, and
+  /// the smallest selected size preset is retained to avoid raising data use.
+  factory ZenoraAutoDownloadSettings.fromLegacyMap(
+    Map<dynamic, dynamic>? raw,
+  ) {
     final rawNetworks = _asMap(raw?['networkEnabled']);
     final rawMedia = _asMap(raw?['mediaEnabled']);
     final rawPresets = _asMap(raw?['presets']);
+    const networks = <String>['mobile', 'wifi', 'roaming'];
+
+    final enabledNetworks = networks
+        .where((network) => _asBool(rawNetworks[network], true))
+        .toList(growable: false);
+    final mergeNetworks =
+        enabledNetworks.isEmpty ? networks : enabledNetworks;
+
+    final mergedMedia = <String, bool>{};
+    for (final media in _defaultMedia.keys) {
+      mergedMedia[media] = mergeNetworks.any((network) {
+        final networkDefaults = network == 'roaming'
+            ? const <String, bool>{
+                'photo': true,
+                'video': false,
+                'videoNote': false,
+                'gif': false,
+                'voice': true,
+                'music': false,
+                'file': false,
+              }
+            : _defaultMedia;
+        final profile = _asMap(rawMedia[network]);
+        return _asBool(profile[media], networkDefaults[media] ?? false);
+      });
+    }
+
+    var conservativePreset = 0;
+    if (enabledNetworks.isNotEmpty) {
+      conservativePreset = 2;
+      for (final network in enabledNetworks) {
+        final value = _asInt(rawPresets[network], 0).clamp(0, 2).toInt();
+        if (value < conservativePreset) conservativePreset = value;
+      }
+    }
 
     return ZenoraAutoDownloadSettings(
-      networkEnabled: <String, bool>{
-        for (final entry in defaults.networkEnabled.entries)
-          entry.key: _asBool(rawNetworks[entry.key], entry.value),
-      },
-      mediaEnabled: <String, Map<String, bool>>{
-        for (final network in defaults.mediaEnabled.entries)
-          network.key: <String, bool>{
-            for (final media in network.value.entries)
-              media.key: _asBool(
-                _asMap(rawMedia[network.key])[media.key],
-                media.value,
-              ),
-          },
-      },
-      presets: <String, int>{
-        for (final entry in defaults.presets.entries)
-          entry.key: _asInt(rawPresets[entry.key], entry.value).clamp(0, 2).toInt(),
-      },
+      enabled: enabledNetworks.isNotEmpty,
+      mediaEnabled: mergedMedia,
+      preset: conservativePreset,
     );
   }
 
@@ -97,7 +108,9 @@ class ZenoraAutoDownloadSettings {
   static bool _asBool(dynamic value, bool fallback) {
     if (value is bool) return value;
     if (value is num) return value != 0;
-    if (value is String) return value == '1' || value.toLowerCase() == 'true';
+    if (value is String) {
+      return value == '1' || value.toLowerCase() == 'true';
+    }
     return fallback;
   }
 
@@ -105,67 +118,54 @@ class ZenoraAutoDownloadSettings {
       value is num ? value.toInt() : int.tryParse('$value') ?? fallback;
 
   Map<String, dynamic> toMap() => <String, dynamic>{
-        'networkEnabled': Map<String, bool>.from(networkEnabled),
-        'mediaEnabled': <String, Map<String, bool>>{
-          for (final entry in mediaEnabled.entries)
-            entry.key: Map<String, bool>.from(entry.value),
-        },
-        'presets': Map<String, int>.from(presets),
+        'schemaVersion': 2,
+        'enabled': enabled,
+        'mediaEnabled': Map<String, bool>.from(mediaEnabled),
+        'preset': preset,
       };
 
   ZenoraAutoDownloadSettings copyWith({
-    Map<String, bool>? networkEnabled,
-    Map<String, Map<String, bool>>? mediaEnabled,
-    Map<String, int>? presets,
+    bool? enabled,
+    Map<String, bool>? mediaEnabled,
+    int? preset,
   }) =>
       ZenoraAutoDownloadSettings(
-        networkEnabled: networkEnabled ?? Map<String, bool>.from(this.networkEnabled),
-        mediaEnabled: mediaEnabled ?? <String, Map<String, bool>>{
-          for (final entry in this.mediaEnabled.entries)
-            entry.key: Map<String, bool>.from(entry.value),
-        },
-        presets: presets ?? Map<String, int>.from(this.presets),
+        enabled: enabled ?? this.enabled,
+        mediaEnabled: mediaEnabled ?? this.mediaEnabled,
+        preset: preset ?? this.preset,
       );
 
-  Map<String, bool> mediaForNetwork(String network) =>
-      Map<String, bool>.from(mediaEnabled[network] ?? _defaultMediaForNetwork);
-
-  int maxBytesFor(String mediaType, String network) {
-    final preset = (presets[network] ?? 0).clamp(0, 2).toInt();
-    final isVideo = mediaType == 'video' ||
-        mediaType == 'videoNote' ||
-        mediaType == 'gif';
-    final isFile = mediaType == 'file' || mediaType == 'music';
+  int maxBytesFor(String mediaType) {
+    final level = preset.clamp(0, 2).toInt();
+    const videoMegabytes = <int>[10, 30, 200];
+    const fileMegabytes = <int>[1, 10, 100];
 
     if (mediaType == 'voice') return 20 * 1024 * 1024;
-    if (!isVideo && !isFile) return 0;
-
-    const videoMobile = <int>[10, 30, 200];
-    const videoWifi = <int>[15, 50, 500];
-    const fileMobile = <int>[1, 10, 100];
-    const fileWifi = <int>[3, 20, 1000];
-    const videoRoaming = <int>[2, 5, 10];
-    const fileRoaming = <int>[1, 2, 3];
-
-    if (network == 'roaming') {
-      return (isVideo ? videoRoaming[preset] : fileRoaming[preset]) * 1024 * 1024;
+    if (mediaType == 'video' ||
+        mediaType == 'videoNote' ||
+        mediaType == 'gif') {
+      return videoMegabytes[level] * 1024 * 1024;
     }
-    final videoMb = network == 'wifi' ? videoWifi[preset] : videoMobile[preset];
-    final fileMb = network == 'wifi' ? fileWifi[preset] : fileMobile[preset];
-    return (isVideo ? videoMb : fileMb) * 1024 * 1024;
+    if (mediaType == 'file' || mediaType == 'music') {
+      return fileMegabytes[level] * 1024 * 1024;
+    }
+    return 0;
   }
 
+  /// The network parameter is only used to pause while fully offline.
+  /// Mobile data, Wi-Fi, Ethernet and roaming all use the same policy.
   String rejectionReason(String mediaType, int sizeBytes, String network) {
     if (network == 'offline' || network.isEmpty) return 'network_offline';
-    if (networkEnabled[network] != true) return 'network_disabled';
-    if (mediaEnabled[network]?[mediaType] != true) return 'media_disabled';
+    if (!enabled) return 'downloads_disabled';
+    if (mediaEnabled[mediaType] != true) return 'media_disabled';
     if (mediaType == 'photo') return 'allowed';
 
-    final maxBytes = maxBytesFor(mediaType, network);
+    final maxBytes = maxBytesFor(mediaType);
     if (maxBytes <= 0) return 'media_type_unsupported';
 
-    // Voice messages are small and remain eligible when the API omits size.
-    // Unknown-size videos and documents stay manual to avoid unexpected data.
+    // Voice remains eligible when older API records omit the file size.
+    // Videos and documents with unknown sizes stay manual to prevent
+    // unexpectedly downloading large files.
     if (sizeBytes <= 0) {
       return mediaType == 'voice' ? 'allowed' : 'unknown_size';
     }
@@ -177,23 +177,12 @@ class ZenoraAutoDownloadSettings {
       rejectionReason(mediaType, sizeBytes, network) == 'allowed';
 }
 
-class _ZenoraAttachedDownload {
-  const _ZenoraAttachedDownload({
-    required this.download,
-    required this.isMounted,
-  });
-
-  final Future<void> Function() download;
-  final bool Function() isMounted;
-}
-
 class _ZenoraAutoDownloadTask {
   _ZenoraAutoDownloadTask({
     required this.key,
     required this.mediaType,
     required this.sizeBytes,
     required this.download,
-    required this.isMounted,
     this.cancel,
   });
 
@@ -201,10 +190,8 @@ class _ZenoraAutoDownloadTask {
   final String mediaType;
   final int sizeBytes;
   final Future<void> Function() download;
-  final bool Function() isMounted;
   final VoidCallback? cancel;
-  final List<_ZenoraAttachedDownload> attachedDownloads =
-      <_ZenoraAttachedDownload>[];
+
   bool queued = false;
   bool running = false;
   bool failed = false;
@@ -214,8 +201,8 @@ class _ZenoraAutoDownloadTask {
   String lastDecision = '';
 }
 
-/// App-wide automatic download coordinator with local policy, network
-/// observation, a bounded queue and re-evaluation after connectivity changes.
+/// App-wide automatic download coordinator. The message scanner is the only
+/// owner of automatic jobs; row widgets only render the resulting media state.
 class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
   ZenoraAutoDownloadCoordinator._();
 
@@ -223,7 +210,8 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
       ZenoraAutoDownloadCoordinator._();
 
   static const String _settingsBoxName = 'zenora-auto-download-settings';
-  static const String _settingsKey = 'policy-v1';
+  static const String _settingsKey = 'policy-v2';
+  static const String _legacySettingsKey = 'policy-v1';
   static const MethodChannel _networkMethod =
       MethodChannel('zenora/autodownload_network');
   static const EventChannel _networkEvents =
@@ -279,9 +267,9 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
         final next = _normalizeNetwork(value);
         if (next != _networkType) {
           _networkType = next;
-          _networkDiagnostic = 'Native network event: $next';
+          _networkDiagnostic = 'Native connectivity event: $next';
           _lastNetworkCheck = DateTime.now();
-          debugPrint('[Zenora auto-download] network changed: $next');
+          debugPrint('[Zenora auto-download] connectivity changed: $next');
           unawaited(_reevaluateAll());
         }
       },
@@ -293,8 +281,7 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
     );
     _initialized = true;
     _retryTimer ??= Timer.periodic(const Duration(seconds: 25), (_) {
-      // Re-read native connectivity and retry failed/previously blocked
-      // tasks. This also covers OEMs that occasionally omit network callbacks.
+      // Refresh connectivity and retry failed or previously offline jobs.
       unawaited(refreshNetworkType());
     });
     debugPrint('[Zenora auto-download] initialized: $diagnosticSnapshot');
@@ -302,11 +289,15 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
 
   String _normalizeNetwork(dynamic value) {
     final normalized = (value ?? '').toString().trim().toLowerCase();
-    if (normalized == 'wifi' || normalized == 'mobile' ||
-        normalized == 'roaming' || normalized == 'offline') {
-      return normalized;
+    if (normalized.isEmpty ||
+        normalized == 'offline' ||
+        normalized == 'none' ||
+        normalized == 'unknown') {
+      return 'offline';
     }
-    return 'offline';
+    // Network class is deliberately discarded: roaming and mobile data use
+    // exactly the same policy as Wi-Fi.
+    return 'online';
   }
 
   Future<void> refreshNetworkType({bool notify = true}) async {
@@ -316,7 +307,6 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
       _networkDiagnostic = 'Native connectivity returned $_networkType';
       _lastNetworkCheck = DateTime.now();
     } catch (error) {
-      // Fail closed rather than silently treating an unknown network as Wi-Fi.
       _networkType = 'offline';
       _networkDiagnostic = 'Network inspection failed: $error';
       _lastNetworkCheck = DateTime.now();
@@ -325,7 +315,6 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
     if (notify) await _reevaluateAll();
   }
 
-  /// Records a concrete skip reason from the central message scanner.
   void reportSkipped({
     required String roomId,
     required String messageId,
@@ -334,14 +323,28 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
   }) {
     debugPrint(
       '[Zenora auto-download] skipped room=$roomId message=$messageId '
-      'type=$mediaType reason=$reason network=$_networkType',
+      'type=$mediaType reason=$reason connectivity=$_networkType',
     );
   }
 
   Future<ZenoraAutoDownloadSettings> loadSettings() async {
     if (!Hive.isBoxOpen(_settingsBoxName)) await initialize();
-    final raw = Hive.box<Map>(_settingsBoxName).get(_settingsKey);
-    return ZenoraAutoDownloadSettings.fromMap(raw);
+    final box = Hive.box<Map>(_settingsBoxName);
+
+    final current = box.get(_settingsKey);
+    if (current is Map) return ZenoraAutoDownloadSettings.fromMap(current);
+
+    final legacy = box.get(_legacySettingsKey);
+    if (legacy is Map) {
+      final migrated = ZenoraAutoDownloadSettings.fromLegacyMap(legacy);
+      await box.put(_settingsKey, migrated.toMap());
+      debugPrint('[Zenora auto-download] migrated legacy network profiles to unified policy-v2');
+      return migrated;
+    }
+
+    final defaults = ZenoraAutoDownloadSettings.defaults();
+    await box.put(_settingsKey, defaults.toMap());
+    return defaults;
   }
 
   Future<void> _saveSettings(ZenoraAutoDownloadSettings settings) async {
@@ -350,35 +353,21 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
     await _reevaluateAll();
   }
 
-  Future<void> setNetworkEnabled(String network, bool enabled) async {
+  Future<void> setEnabled(bool enabled) async {
     final settings = await loadSettings();
-    final values = Map<String, bool>.from(settings.networkEnabled)
-      ..[network] = enabled;
-    await _saveSettings(settings.copyWith(networkEnabled: values));
+    await _saveSettings(settings.copyWith(enabled: enabled));
   }
 
-  Future<void> setMediaEnabled(
-    String network,
-    String mediaType,
-    bool enabled,
-  ) async {
+  Future<void> setMediaEnabled(String mediaType, bool enabled) async {
     final settings = await loadSettings();
-    final values = <String, Map<String, bool>>{
-      for (final entry in settings.mediaEnabled.entries)
-        entry.key: Map<String, bool>.from(entry.value),
-    };
-    final networkValues = Map<String, bool>.from(
-      values[network] ?? ZenoraAutoDownloadSettings.defaults().mediaForNetwork(network),
-    )..[mediaType] = enabled;
-    values[network] = networkValues;
+    final values = Map<String, bool>.from(settings.mediaEnabled)
+      ..[mediaType] = enabled;
     await _saveSettings(settings.copyWith(mediaEnabled: values));
   }
 
-  Future<void> setPreset(String network, int preset) async {
+  Future<void> setPreset(int preset) async {
     final settings = await loadSettings();
-    final values = Map<String, int>.from(settings.presets)
-      ..[network] = preset.clamp(0, 2).toInt();
-    await _saveSettings(settings.copyWith(presets: values));
+    await _saveSettings(settings.copyWith(preset: preset.clamp(0, 2).toInt()));
   }
 
   Future<void> resetSettings() async {
@@ -390,29 +379,14 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
     required String mediaType,
     required int sizeBytes,
     required Future<void> Function() download,
-    required bool Function() isMounted,
     VoidCallback? cancel,
-    bool attachToExisting = true,
   }) async {
     if (!_initialized) await initialize();
     final key = cacheKey.trim();
-    if (key.isEmpty || !isMounted() || _manuallyCancelledKeys.contains(key)) {
-      return;
-    }
+    if (key.isEmpty || _manuallyCancelledKeys.contains(key)) return;
 
     final existing = _tasks[key];
     if (existing != null) {
-      if (attachToExisting) {
-        final observer = _ZenoraAttachedDownload(
-          download: download,
-          isMounted: isMounted,
-        );
-        if (existing.running) {
-          if (isMounted()) _attachToRunningTask(existing, observer);
-        } else {
-          existing.attachedDownloads.add(observer);
-        }
-      }
       if (!existing.running && !existing.queued) {
         final retryAfter = existing.retryAfter;
         if (existing.failed &&
@@ -426,6 +400,7 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
       }
       return;
     }
+
     if (_tasks.length >= _maxPending) {
       debugPrint('[Zenora auto-download] pending queue limit reached');
       return;
@@ -436,7 +411,6 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
       mediaType: mediaType,
       sizeBytes: sizeBytes,
       download: download,
-      isMounted: isMounted,
       cancel: cancel,
     );
     _tasks[key] = task;
@@ -444,10 +418,6 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
   }
 
   Future<bool> _isAllowed(_ZenoraAutoDownloadTask task) async {
-    if (!task.isMounted()) {
-      task.lastDecision = 'task_owner_unavailable';
-      return false;
-    }
     final settings = await loadSettings();
     final reason =
         settings.rejectionReason(task.mediaType, task.sizeBytes, _networkType);
@@ -456,7 +426,7 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
       debugPrint(
         '[Zenora auto-download] decision key=${task.key} '
         'type=${task.mediaType} size=${task.sizeBytes} '
-        'network=$_networkType decision=$reason',
+        'connectivity=$_networkType decision=$reason',
       );
     }
     return reason == 'allowed';
@@ -464,10 +434,6 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
 
   Future<void> _enqueueIfAllowed(_ZenoraAutoDownloadTask task) async {
     if (task.running || task.queued || !_tasks.containsKey(task.key)) return;
-    if (!task.isMounted()) {
-      _tasks.remove(task.key);
-      return;
-    }
     final retryAfter = task.retryAfter;
     if (task.failed &&
         retryAfter != null &&
@@ -478,19 +444,6 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
     task.queued = true;
     _queue.addLast(task.key);
     _pumpQueue();
-  }
-
-  void _attachToRunningTask(
-    _ZenoraAutoDownloadTask task,
-    _ZenoraAttachedDownload observer,
-  ) {
-    if (!observer.isMounted()) return;
-    unawaited(observer.download().catchError((Object error) {
-      debugPrint(
-        '[Zenora auto-download] widget progress attachment failed '
-        'key=${task.key}: $error',
-      );
-    }));
   }
 
   void _pumpQueue() {
@@ -511,15 +464,7 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
         task.cancelledByPolicy = true;
         return;
       }
-      final primaryDownload = task.download();
-      final observers = List<_ZenoraAttachedDownload>.from(
-        task.attachedDownloads,
-      );
-      task.attachedDownloads.clear();
-      for (final observer in observers) {
-        _attachToRunningTask(task, observer);
-      }
-      await primaryDownload;
+      await task.download();
       if (!task.cancelledByPolicy) _tasks.remove(task.key);
     } catch (error) {
       if (task.cancelledByPolicy) {
@@ -527,15 +472,11 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
         task.lastDecision = 'cancelled_by_policy';
       } else if (error is DioException &&
           error.type == DioExceptionType.cancel) {
-        // A user pressed the cancel control. Do not retry this transfer in
-        // the periodic retry sweep unless a fresh task is scheduled later.
         task.failed = false;
         task.lastDecision = 'cancelled_by_user';
         _manuallyCancelledKeys.add(task.key);
         _tasks.remove(task.key);
-        debugPrint(
-          '[Zenora auto-download] user cancelled key=${task.key}',
-        );
+        debugPrint('[Zenora auto-download] user cancelled key=${task.key}');
       } else {
         task.failed = true;
         task.retryCount++;
@@ -552,7 +493,7 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
         task.lastDecision = 'download_failed';
         debugPrint(
           '[Zenora auto-download] download failed key=${task.key} '
-          'type=${task.mediaType} network=$_networkType '
+          'type=${task.mediaType} connectivity=$_networkType '
           'retryIn=${retryDelaySeconds}s error=$error',
         );
       }
@@ -561,13 +502,7 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
       _activeCount = (_activeCount - 1).clamp(0, _maxConcurrent).toInt();
       if (task.cancelledByPolicy) {
         task.cancelledByPolicy = false;
-        if (!task.isMounted()) {
-          _tasks.remove(task.key);
-        } else {
-          unawaited(_enqueueIfAllowed(task));
-        }
-      } else if (!task.isMounted()) {
-        _tasks.remove(task.key);
+        unawaited(_enqueueIfAllowed(task));
       }
       _pumpQueue();
     }
@@ -577,10 +512,6 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
     if (!_initialized) return;
     final tasks = List<_ZenoraAutoDownloadTask>.from(_tasks.values);
     for (final task in tasks) {
-      if (!task.isMounted()) {
-        if (!task.running) _tasks.remove(task.key);
-        continue;
-      }
       if (task.running) {
         if (!await _isAllowed(task)) {
           task.cancelledByPolicy = true;
