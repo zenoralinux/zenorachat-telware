@@ -290,6 +290,7 @@ class ZenoraDataUsageService {
 
   Future<void> pruneCache() async {
     final policy = await loadCachePolicy();
+    if (policy.keepDays <= 0 && policy.maxCacheBytes <= 0) return;
     final files = await _cacheFiles();
     if (files.isEmpty) return;
     final expiry = policy.keepDays > 0 ? DateTime.now().subtract(Duration(days: policy.keepDays)) : null;
