@@ -122,8 +122,11 @@ class ZenoraDataUsageService {
 
   Future<String> _activeNetwork() async {
     final coordinator = ZenoraAutoDownloadCoordinator.instance;
+    // Usage metrics run from the global HTTP interceptor, including during
+    // login and in tests before Hive is bootstrapped. Do not initialize the
+    // auto-download engine here: that engine owns settings persistence and
+    // must be initialized only by the app lifecycle.
     try {
-      await coordinator.initialize();
       if (coordinator.currentNetworkType == 'offline') {
         await coordinator.refreshNetworkType(notify: false);
       }
