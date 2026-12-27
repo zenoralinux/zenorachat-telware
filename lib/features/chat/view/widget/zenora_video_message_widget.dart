@@ -6,7 +6,6 @@ import 'package:dio/dio.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
-import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_cached_media_preview.dart';
@@ -263,18 +262,8 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
     super.dispose();
   }
 
-  void _scheduleAutoDownload() {
-    if (!widget.autoDownloadEligible || widget.content.isUploading ||
-        widget.content.uploadFailed || _hasLocalFile || _downloadUrl.isEmpty) return;
-    unawaited(ZenoraAutoDownloadCoordinator.instance.schedule(
-      cacheKey: _cacheKey,
-      mediaType: 'video',
-      sizeBytes: _size,
-      isMounted: () => mounted,
-      download: _downloadAutomatically,
-      cancel: () => ZenoraMediaTransferManager.instance.cancel(_cacheKey),
-    ));
-  }
+  // Automatic jobs are scheduled by the central message scanner only.
+  void _scheduleAutoDownload() {}
 
   Future<void> _downloadAutomatically() async {
     if (_hasLocalFile) return;
