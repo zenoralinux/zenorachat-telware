@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -8,7 +7,6 @@ import 'package:telware_cross_platform/core/services/zenora_auto_download_coordi
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
-import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:telware_cross_platform/features/chat/utils/message_direction.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_kind.dart';
@@ -125,7 +123,7 @@ class ZenoraAutoDownloadScanner {
             if (kind != 'photo' && kind != 'image' && kind != 'video') continue;
             final mediaType = kind == 'video' ? 'video' : 'photo';
             final uploadId = _asInt(item['uploadId'] ?? item['upload_id']);
-            final cacheKey = '\${mediaType}_\${messageId}_$uploadId';
+            final cacheKey = '${mediaType}_${messageId}_$uploadId';
             final itemPath = (item['filePath'] ?? item['file_path'] ?? '').toString();
             final url = _protectedDownloadUrl(
               downloadUrl: (item['downloadUrl'] ?? item['download_url'])?.toString(),
@@ -151,7 +149,7 @@ class ZenoraAutoDownloadScanner {
           plan.add(ZenoraAutoDownloadCandidate(
             roomId: normalizedRoomId,
             messageId: messageId,
-            cacheKey: 'photo_\${messageId}_$uploadId',
+            cacheKey: 'photo_${messageId}_$uploadId',
             mediaType: 'photo',
             downloadUrl: _protectedDownloadUrl(
               downloadUrl: content.downloadUrl,
@@ -175,7 +173,7 @@ class ZenoraAutoDownloadScanner {
         plan.add(ZenoraAutoDownloadCandidate(
           roomId: normalizedRoomId,
           messageId: messageId,
-          cacheKey: isVideoNote ? 'video-note:$roomMessageKey' : 'video_\${messageId}_$uploadId',
+          cacheKey: isVideoNote ? 'video-note:$roomMessageKey' : 'video_${messageId}_$uploadId',
           mediaType: isVideoNote ? 'videoNote' : 'video',
           downloadUrl: _protectedDownloadUrl(
             downloadUrl: content.downloadUrl,
@@ -196,7 +194,7 @@ class ZenoraAutoDownloadScanner {
         if (content.isUploading || content.uploadFailed) continue;
         final isMusic = content.isMusic == true;
         final cacheKey = isMusic
-            ? 'music-\${_safeMusicPart(normalizedRoomId)}-\${_safeMusicPart(messageId)}'
+            ? 'music-${_safeMusicPart(normalizedRoomId)}-${_safeMusicPart(messageId)}'
             : 'voice-$normalizedRoomId-$messageId';
         plan.add(ZenoraAutoDownloadCandidate(
           roomId: normalizedRoomId,
@@ -285,8 +283,8 @@ class ZenoraAutoDownloadScanner {
       }
       debugPrint(
         '[Zenora auto-download] scan room=$normalizedRoomId '
-        'messages=\${messages.length} candidates=\${plan.length} '
-        '\${ZenoraAutoDownloadCoordinator.instance.diagnosticSnapshot}',
+        'messages=${messages.length} candidates=${plan.length} '
+        '${ZenoraAutoDownloadCoordinator.instance.diagnosticSnapshot}',
       );
     } catch (error, stackTrace) {
       debugPrint('[Zenora auto-download] scan failed: $error');
@@ -326,7 +324,7 @@ class ZenoraAutoDownloadScanner {
         return;
       }
     } catch (error) {
-      debugPrint('[Zenora auto-download] cache lookup failed key=\${candidate.cacheKey}: $error');
+      debugPrint('[Zenora auto-download] cache lookup failed key=${candidate.cacheKey}: $error');
     }
 
     final videoNoteToken = candidate.videoNote ? CancelToken() : null;
@@ -345,7 +343,7 @@ class ZenoraAutoDownloadScanner {
             originalFileName: candidate.fileName,
             cancelToken: videoNoteToken!,
             onReceiveProgress: (received, total) {
-              debugPrint('[Zenora auto-download] video-note progress key=\${candidate.cacheKey} received=$received total=$total');
+              debugPrint('[Zenora auto-download] video-note progress key=${candidate.cacheKey} received=$received total=$total');
             },
           );
           if (!_hasFile(path)) throw StateError('Video Note automatic download returned no file.');
