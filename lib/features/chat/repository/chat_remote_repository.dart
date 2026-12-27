@@ -501,6 +501,9 @@ class ChatRemoteRepository {
           final bytes = await downloadImage(url);
           if (bytes != null) {
             _roomListAvatarCache[cacheKey] = bytes;
+            while (_roomListAvatarCache.length > 512) {
+              _roomListAvatarCache.remove(_roomListAvatarCache.keys.first);
+            }
             chat.photoBytes = bytes;
           }
         } catch (error) {
@@ -522,7 +525,10 @@ class ChatRemoteRepository {
         try {
           final bytes = await downloadImage(url);
           if (bytes != null) {
-            _roomListAvatarCache[url] = bytes;
+            _roomListAvatarCache[cacheKey] = bytes;
+            while (_roomListAvatarCache.length > 512) {
+              _roomListAvatarCache.remove(_roomListAvatarCache.keys.first);
+            }
             user.photoBytes = bytes;
           }
         } catch (error) {

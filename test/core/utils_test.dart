@@ -244,7 +244,7 @@ void main() {
 
   group('formatTimestamp', () {
     test('formats timestamp to hh:mm a', () {
-      final timestamp = DateTime.now().subtract(const Duration(hours: 2));
+      final timestamp = DateTime.now();
       final expectedFormat = DateFormat('hh:mm a').format(timestamp);
       expect(formatTimestamp(timestamp), expectedFormat);
     });

@@ -353,7 +353,11 @@ class ZenoraApiClient {
         rethrow;
       }
     }
-    final pending = _loadPersistentAvatarBytes(url, 'avatar');
+    final pending = _loadPersistentAvatarBytes(
+      url,
+      'avatar',
+      accountScope: scope,
+    );
     _avatarBytesCache[cacheIdentity] = pending;
     while (_avatarBytesCache.length > 256) {
       _avatarBytesCache.remove(_avatarBytesCache.keys.first);
@@ -403,7 +407,11 @@ class ZenoraApiClient {
         return null;
       }
     }
-    final pending = _loadPersistentAvatarBytes(url, 'reaction');
+    final pending = _loadPersistentAvatarBytes(
+      url,
+      'reaction',
+      accountScope: scope,
+    );
     _reactionAvatarBytesCache[cacheIdentity] = pending;
     while (_reactionAvatarBytesCache.length > 256) {
       _reactionAvatarBytesCache.remove(_reactionAvatarBytesCache.keys.first);
@@ -429,15 +437,15 @@ class ZenoraApiClient {
 
   Future<Uint8List?> _loadPersistentAvatarBytes(
     String url,
-    String kind,
-  ) async {
+    String kind, {
+    required String accountScope,
+  }) async {
     Directory? directory;
     File? destination;
     try {
       final support = await getApplicationSupportDirectory();
       directory = Directory('${support.path}/zenora-avatar-cache');
       await directory.create(recursive: true);
-      final accountScope = await offlineCacheScope();
       final identity =
           '$accountScope|$kind|$_avatarCacheVersion|$url';
       final key = _stableCacheHash(identity).toRadixString(16);
