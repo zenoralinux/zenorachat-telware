@@ -23,6 +23,10 @@ class ZenoraDataStorageManager {
   Map<String, dynamic>? _cachedNetwork;
   DateTime? _networkFetchedAt;
   Future<void> _usageWriteTail = Future<void>.value();
+  final StreamController<void> _settingsChanges =
+      StreamController<void>.broadcast();
+
+  Stream<void> get settingsChanges => _settingsChanges.stream;
 
   static Map<String, dynamic> _profile({
     required bool enabled,
@@ -278,6 +282,7 @@ class ZenoraDataStorageManager {
     }
     current[parts.last] = value;
     await _saveSettings();
+    _settingsChanges.add(null);
   }
 
   Future<void> setProfileValue(
@@ -291,11 +296,17 @@ class ZenoraDataStorageManager {
     final settings = await loadSettings();
     settings['autoDownload'] = defaults()['autoDownload'];
     await _saveSettings();
+    _settingsChanges.add(null);
   }
 
   void invalidateNetworkStateCache() {
     _cachedNetwork = null;
     _networkFetchedAt = null;
+  }
+
+  void updateNetworkState(Map<String, dynamic> state) {
+    _cachedNetwork = Map<String, dynamic>.from(state);
+    _networkFetchedAt = DateTime.now();
   }
 
   Future<Map<String, dynamic>> getNetworkState({bool force = false}) async {
@@ -379,28 +390,51 @@ class ZenoraDataStorageManager {
     }
   }
 
-  /// Unknown/offline networks are denied; explicit user downloads do not use this policy.
-  Future<bool> shouldAutoDownload({
+  /// Returns a stable reason when automatic download policy rejects an item.
+  ///
+  /// A missing size is not treated as an oversized file. The coordinator
+  /// checks Content-Length or cumulative received bytes during the transfer,
+  /// then aborts as soon as the configured limit is exceeded.
+  Future<String?> autoDownloadBlockReason({
     required String mediaType,
     String chatType = 'private',
     int sizeBytes = 0,
   }) async {
     final network = await networkProfile();
-    if (!<String>{'wifi', 'mobile', 'roaming'}.contains(network)) return false;
+    if (!<String>{'wifi', 'mobile', 'roaming'}.contains(network)) {
+      return 'network_unavailable:$network';
+    }
+
     final settings = await loadSettings();
     final auto = _asMap(settings['autoDownload']);
     final profile = _asMap(auto[network]);
-    if (profile['enabled'] != true) return false;
+    if (profile['enabled'] != true) return 'network_disabled:$network';
 
     final media = _normalizeMediaType(mediaType);
-    if (profile[media] != true) return false;
-    if (profile[_normalizeChatType(chatType)] != true) return false;
+    if (profile[media] != true) return 'media_disabled:$media';
+
+    final chat = _normalizeChatType(chatType);
+    if (profile[chat] != true) return 'chat_disabled:$chat';
 
     final limits = _asMap(profile['limits']);
     final maxBytes = int.tryParse((limits[media] ?? 0).toString()) ?? 0;
-    if (maxBytes > 0 && (sizeBytes <= 0 || sizeBytes > maxBytes)) return false;
-    return true;
+    if (maxBytes > 0 && sizeBytes > maxBytes) {
+      return 'size_limit:$maxBytes';
+    }
+    return null;
   }
+
+  Future<bool> shouldAutoDownload({
+    required String mediaType,
+    String chatType = 'private',
+    int sizeBytes = 0,
+  }) async =>
+      await autoDownloadBlockReason(
+        mediaType: mediaType,
+        chatType: chatType,
+        sizeBytes: sizeBytes,
+      ) ==
+      null;
 
   Future<bool> isAutoplayEnabled(String mediaType) async {
     final settings = await loadSettings();
