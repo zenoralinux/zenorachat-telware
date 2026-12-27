@@ -30,6 +30,7 @@ on:
       - fix/zenora-offline-cache-hardening-20261227
       - feat/zenora-data-storage-telegram-parity-20261227
       - feat/zenora-telegram-data-storage-usage-parity-20261227 # Telegram-style Data/Storage parity release and compile fix and unit-test fix
+      - fix/zenora-auto-download-network-queue-20261227 # automatic download network and pending-queue fix
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
