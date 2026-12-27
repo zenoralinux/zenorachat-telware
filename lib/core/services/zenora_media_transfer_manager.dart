@@ -129,7 +129,7 @@ class ZenoraMediaTransferManager {
         .toList(growable: false);
     var cancelled = false;
     for (final transfer in matches) {
-      transfer.owners.remove(owner);
+      transfer.detachOwner(owner, reason);
       cancelled = true;
       if (transfer.owners.isEmpty) _cancelTransfer(transfer, reason);
     }
@@ -243,7 +243,7 @@ class ZenoraMediaTransferManager {
       }
       transfer.ownerListeners.clear();
       transfer.ownerCompleters.clear();
-      _running = (_running - 1).clamp(0, _maxParallelDownloads);
+      _running = (_running - 1).clamp(0, _maxParallelDownloads).toInt();
       if (isLarge) _runningLargeFile = false;
       _pump();
     }

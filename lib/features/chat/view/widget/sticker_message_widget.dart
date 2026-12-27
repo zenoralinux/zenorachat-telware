@@ -81,6 +81,17 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
   Future<void> _queueAutomaticStickerDownload() async {
     final url = _protectedDownloadUrl();
     if (url.isEmpty) return;
+
+    // Preserve the established sticker-specific offline cache. Existing
+    // validated TGS/WebM/WebP files are restored before entering the network queue.
+    final cached = await cachedStickerFilePath(widget.url, widget.stickerName);
+    if (!mounted) return;
+    if (cached != null && File(cached).existsSync()) {
+      setState(() => _filePath = cached);
+      widget.onDownloadTap(cached);
+      return;
+    }
+
     await ZenoraAutoDownloadCoordinator.schedule(
       url: url,
       cacheKey: (widget.cacheKey ?? '').trim().isNotEmpty

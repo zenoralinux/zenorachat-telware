@@ -801,28 +801,47 @@ class MainActivity : FlutterActivity() {
             val activeCapabilities = active?.let {
                 connectivity.getNetworkCapabilities(it)
             }
-
-            // When a VPN is the active route, Android reports TRANSPORT_VPN.
-            // Inspect available non-VPN internet networks to classify its
-            // underlying Wi-Fi/cellular transport instead of returning "other".
+            val vpnActive = activeCapabilities?.hasTransport(
+                NetworkCapabilities.TRANSPORT_VPN
+            ) == true
             val activeIsPhysical = activeCapabilities != null && (
                 activeCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
                     activeCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
                 )
-            val physicalCapabilities = if (activeIsPhysical) {
-                activeCapabilities
-            } else {
-                connectivity.allNetworks.asSequence()
-                    .filter { it != active }
-                    .mapNotNull { network ->
-                        connectivity.getNetworkCapabilities(network)
-                    }
-                    .filter { capabilities ->
-                        !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
-                            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                            (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-                                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR))
-                    }
+
+            val physicalCandidates = connectivity.allNetworks.asSequence()
+                .filter { it != active }
+                .mapNotNull { network ->
+                    connectivity.getNetworkCapabilities(network)
+                }
+                .filter { capabilities ->
+                    !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                        (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR))
+                }
+                .toList()
+
+            val validatedCandidates = physicalCandidates.filter {
+                it.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            }
+            val candidateTransports = validatedCandidates.map {
+                when {
+                    it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                    it.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"
+                    else -> "unknown"
+                }
+            }.distinct()
+            // Android's public API does not expose a guaranteed VPN-to-network
+            // underlay mapping. When multiple physical transports are equally
+            // plausible, fail closed instead of silently choosing Wi-Fi.
+            val ambiguousVpnUnderlay = vpnActive && candidateTransports.size > 1
+
+            val physicalCapabilities = when {
+                activeIsPhysical -> activeCapabilities
+                ambiguousVpnUnderlay -> null
+                else -> (if (validatedCandidates.isNotEmpty()) validatedCandidates
+                         else physicalCandidates)
                     .sortedWith(
                         compareByDescending<NetworkCapabilities> {
                             it.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
@@ -830,11 +849,23 @@ class MainActivity : FlutterActivity() {
                             it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
                         }
                     )
-                    .firstOrNull() ?: activeCapabilities
+                    .firstOrNull()
             }
 
             if (physicalCapabilities == null) {
-                mapOf("transport" to "none", "roaming" to false)
+                mapOf(
+                    "transport" to "unknown",
+                    "underlyingTransport" to "unknown",
+                    "roaming" to false,
+                    "connected" to (vpnActive && activeCapabilities?.hasCapability(
+                        NetworkCapabilities.NET_CAPABILITY_INTERNET
+                    ) == true),
+                    "validated" to (vpnActive && activeCapabilities?.hasCapability(
+                        NetworkCapabilities.NET_CAPABILITY_VALIDATED
+                    ) == true && !ambiguousVpnUnderlay),
+                    "metered" to connectivity.isActiveNetworkMetered,
+                    "vpnActive" to vpnActive
+                )
             } else {
                 val isWifi = physicalCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
                 val isCellular = physicalCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
@@ -847,10 +878,30 @@ class MainActivity : FlutterActivity() {
                     isCellular -> "mobile"
                     else -> "unknown"
                 }
-                mapOf("transport" to transport, "roaming" to roaming)
+                mapOf(
+                    "transport" to transport,
+                    "underlyingTransport" to transport,
+                    "roaming" to roaming,
+                    "connected" to physicalCapabilities.hasCapability(
+                        NetworkCapabilities.NET_CAPABILITY_INTERNET
+                    ),
+                    "validated" to physicalCapabilities.hasCapability(
+                        NetworkCapabilities.NET_CAPABILITY_VALIDATED
+                    ),
+                    "metered" to connectivity.isActiveNetworkMetered,
+                    "vpnActive" to vpnActive
+                )
             }
         } catch (_: Exception) {
-            mapOf("transport" to "unknown", "roaming" to false)
+            mapOf(
+                "transport" to "unknown",
+                "underlyingTransport" to "unknown",
+                "roaming" to false,
+                "connected" to false,
+                "validated" to false,
+                "metered" to true,
+                "vpnActive" to false
+            )
         }
     }
 

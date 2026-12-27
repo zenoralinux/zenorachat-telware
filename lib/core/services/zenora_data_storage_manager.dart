@@ -323,7 +323,7 @@ class ZenoraDataStorageManager {
     String key,
     dynamic value,
   ) =>
-      setValue('autoDownload.' + network + '.' + key);
+      setValue('autoDownload.' + network + '.' + key, value);
 
   /// Writes a complete network profile and emits one event. Applying a preset
   /// must be atomic so active transfers never observe a half-updated profile.
