@@ -4395,8 +4395,9 @@ class ChattingController {
     String chatId,
     String messageId,
     int uploadId,
-    String filePath,
-  ) {
+    String filePath, {
+    int? mediaItemIndex,
+  }) {
     final chat = _ref.read(chatsViewModelProvider.notifier).getChatById(chatId);
     if (chat == null) return;
     final index = chat.messages.indexWhere(
@@ -4421,8 +4422,16 @@ class ChattingController {
     final items = (current.mediaItems ?? <Map<String, dynamic>>[])
         .map((item) => Map<String, dynamic>.from(item))
         .toList();
-    var itemIndex = items.indexWhere((item) =>
-        int.tryParse((item['uploadId'] ?? item['upload_id'] ?? '0').toString()) == uploadId);
+    var itemIndex = uploadId > 0
+        ? items.indexWhere((item) =>
+            int.tryParse((item['uploadId'] ?? item['upload_id'] ?? '0').toString()) == uploadId)
+        : -1;
+    if (itemIndex < 0 &&
+        mediaItemIndex != null &&
+        mediaItemIndex >= 0 &&
+        mediaItemIndex < items.length) {
+      itemIndex = mediaItemIndex;
+    }
     if (itemIndex < 0 && items.length == 1) itemIndex = 0;
     if (itemIndex < 0 || itemIndex >= items.length) return;
     items[itemIndex]['filePath'] = filePath;
