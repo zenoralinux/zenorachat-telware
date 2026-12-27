@@ -10,6 +10,7 @@ import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/core/services/zenora_data_storage_manager.dart';
 import 'package:telware_cross_platform/core/theme/app_theme.dart';
 import 'package:telware_cross_platform/features/auth/view_model/auth_view_model.dart';
@@ -74,6 +75,9 @@ Future<void> init() async {
   await dotenv.load(fileName: "lib/.env");
   await ZenoraDataStorageManager.instance.loadSettings();
   await ZenoraApiClient.instance.applyStoredProxySettings();
+  // Start the persistent auto-download queue and native network listener before
+  // the user opens a conversation so restored requests can resume immediately.
+  await ZenoraAutoDownloadCoordinator.initialize();
 }
 
 class ZenoraChat extends ConsumerStatefulWidget {
