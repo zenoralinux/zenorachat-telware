@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:telware_cross_platform/core/services/zenora_data_usage_service.dart';
 import 'package:socket_io_client/socket_io_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:telware_cross_platform/core/constants/server_constants.dart';
@@ -107,15 +108,32 @@ class SocketService {
   }
 
   void on(String event, Function(dynamic data) callback) {
-    _socket.on(event, callback);
+    _socket.on(event, (dynamic data) {
+      unawaited(ZenoraDataUsageService.instance.recordPayload(
+        direction: 'received',
+        category: 'messages',
+        payload: data,
+      ));
+      callback(data);
+    });
   }
 
   void emit(String event, dynamic data) {
+    unawaited(ZenoraDataUsageService.instance.recordPayload(
+      direction: 'sent',
+      category: 'messages',
+      payload: data,
+    ));
     _socket.emit(event, data);
   }
 
   void emitWithAck(String event, dynamic data,
       {required Function(dynamic data) ackCallback}) {
+    unawaited(ZenoraDataUsageService.instance.recordPayload(
+      direction: 'sent',
+      category: 'messages',
+      payload: data,
+    ));
     _socket.emitWithAck(event, data, ack: ackCallback);
   }
 
