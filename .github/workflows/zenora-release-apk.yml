@@ -29,6 +29,7 @@ on:
       - fix/zenora-autodownload-engine-network-policy-20261227
       - fix/zenora-autodownload-central-engine-retry-20261227
       - fix/zenora-autodownload-visible-only-saved-private-defaults-off-20261227
+      - feat/zenora-data-storage-usage-and-outgoing-autodownload-20261227
       - fix/zenora-reply-accent-alpha-sticker-skeleton-20261226
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
@@ -1449,6 +1450,12 @@ jobs:
           - Video-backed GIF previews always display the GIF label, and regular video size badges are positioned at the top-left.
           - Outgoing message bubbles use the requested violet-to-blue gradient: #7C3AED, #4F46E5 and #2563EB.
           - Voice waveform seeking and Video Note playback progress remain separate from transfer progress.
+          - Visible-only Auto Download now includes outgoing media on devices that do not already have a valid local file; sender-side existing files are reused instead of downloaded again.
+          - Audio, video and document cache paths are preserved when message history is refreshed, preventing duplicate downloads after synchronization.
+          - Data & Storage now reports persisted sent and received usage by network and media type, including tracked HTTP, Socket.IO and media transfers.
+          - Storage Usage measures managed media caches, supports selective clearing, Keep Media retention and a maximum cache size; upload-processing derivatives are counted but protected from automatic eviction.
+          - Removed the inactive Save to Gallery, Streaming, Calls, Proxy and Delete All Cloud Drafts sections from Data & Storage.
+          - Usage counters are app-level estimates; Android-wide totals, third-party traffic and WebRTC call media are not included.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
           NOTES
