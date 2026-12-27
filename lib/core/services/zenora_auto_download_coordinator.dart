@@ -266,9 +266,7 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
       (dynamic value) {
         final next = _normalizeNetwork(value);
         if (next != _networkType) {
-          _networkType = next;
-          _networkDiagnostic = 'Native connectivity event: $next';
-          _lastNetworkCheck = DateTime.now();
+          _setNetworkType(next, 'Native connectivity event: $next');
           debugPrint('[Zenora auto-download] connectivity changed: $next');
           unawaited(_reevaluateAll());
         }
@@ -300,16 +298,29 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
     return 'online';
   }
 
+  void _setNetworkType(String next, String diagnostic) {
+    final previous = _networkType;
+    _networkType = next;
+    _networkDiagnostic = diagnostic;
+    _lastNetworkCheck = DateTime.now();
+
+    // A real reconnect should not wait out a stale failure backoff. Keep
+    // normal exponential backoff for failures while connectivity is stable.
+    if (previous == 'offline' && next == 'online') {
+      for (final task in _tasks.values) {
+        task.failed = false;
+        task.retryAfter = null;
+      }
+    }
+  }
+
   Future<void> refreshNetworkType({bool notify = true}) async {
     try {
       final result = await _networkMethod.invokeMethod<String>('getNetworkType');
-      _networkType = _normalizeNetwork(result);
-      _networkDiagnostic = 'Native connectivity returned $_networkType';
-      _lastNetworkCheck = DateTime.now();
+      final next = _normalizeNetwork(result);
+      _setNetworkType(next, 'Native connectivity returned $next');
     } catch (error) {
-      _networkType = 'offline';
-      _networkDiagnostic = 'Network inspection failed: $error';
-      _lastNetworkCheck = DateTime.now();
+      _setNetworkType('offline', 'Network inspection failed: $error');
       debugPrint('[Zenora auto-download] $_networkDiagnostic');
     }
     if (notify) await _reevaluateAll();
