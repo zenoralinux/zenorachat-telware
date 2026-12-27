@@ -1,21 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:telware_cross_platform/core/models/user_model.dart';
-import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
-import 'dart:async';
+import 'package:telware_cross_platform/core/services/zenora_data_usage_service.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
-import 'package:telware_cross_platform/core/utils.dart';
-import 'package:telware_cross_platform/features/auth/view/widget/confirmation_dialog.dart';
-import 'package:telware_cross_platform/features/user/view/screens/invites_permissions_screen.dart';
-import 'package:telware_cross_platform/features/user/view/screens/blocked_users.dart';
-import 'package:telware_cross_platform/features/user/view/screens/last_seen_privacy_screen.dart';
-import 'package:telware_cross_platform/features/user/view/screens/phone_privacy_screen.dart';
-import 'package:telware_cross_platform/features/user/view/screens/profile_photo_privacy_screen.dart';
-import 'package:telware_cross_platform/features/user/view/screens/self_destruct_screen.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_toggle_switch_widget.dart';
@@ -27,40 +19,21 @@ class DataAndStorageScreen extends ConsumerStatefulWidget {
   const DataAndStorageScreen({super.key});
 
   @override
-  ConsumerState<DataAndStorageScreen> createState() =>
-      _DataAndStorageScreen();
+  ConsumerState<DataAndStorageScreen> createState() => _DataAndStorageScreenState();
 }
 
-class _DataAndStorageScreen extends ConsumerState<DataAndStorageScreen> {
-  final List<Map<String, dynamic>> profileSections = [
-    {
-      "title": "Disk and network usage",
-      "options": [
-        {
-          "icon": Icons.data_usage,
-          "text": 'Storage Usage',
-          "trailing": "62.4 MB",
-        },
-        {
-          "icon": Icons.analytics_outlined,
-          "text": 'Data Usage',
-          "trailing": "854.1 MB",
-        },
-      ],
-    }
-  ];
+class _DataAndStorageScreenState extends ConsumerState<DataAndStorageScreen> {
   bool mobileMedia = false;
   bool wifiMedia = false;
   bool roamingMedia = false;
-  bool privateChats = false;
-  bool groups = false;
-  bool channels = false;
-  bool streamVideos = true;
+  String _storageSummary = 'Calculating…';
+  String _dataSummary = 'Calculating…';
 
   @override
   void initState() {
     super.initState();
     _loadAutoDownloadSettings();
+    _loadUsageSummaries();
   }
 
   Future<void> _loadAutoDownloadSettings() async {
@@ -73,6 +46,28 @@ class _DataAndStorageScreen extends ConsumerState<DataAndStorageScreen> {
     });
   }
 
+  Future<void> _loadUsageSummaries() async {
+    try {
+      final values = await Future.wait<Object>([
+        ZenoraDataUsageService.instance.loadStorageUsage(),
+        ZenoraDataUsageService.instance.loadDataUsage(),
+      ]);
+      if (!mounted) return;
+      final storage = values[0] as ZenoraStorageUsageSnapshot;
+      final data = values[1] as ZenoraDataUsageSnapshot;
+      setState(() {
+        _storageSummary = ZenoraDataUsageService.formatBytes(storage.totalBytes);
+        _dataSummary = ZenoraDataUsageService.formatBytes(data.totalBytes);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _storageSummary = 'Unavailable';
+        _dataSummary = 'Unavailable';
+      });
+    }
+  }
+
   Future<void> _resetAutoDownloadSettings() async {
     await ZenoraAutoDownloadCoordinator.instance.resetSettings();
     await _loadAutoDownloadSettings();
@@ -81,155 +76,84 @@ class _DataAndStorageScreen extends ConsumerState<DataAndStorageScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const ToolbarWidget(
-        title: "Data and Storage",
-      ),
+      appBar: const ToolbarWidget(title: 'Data and Storage'),
       body: SingleChildScrollView(
-          child: Column(
-            children: [
-              ...List.generate(profileSections.length, (index) {
-                final section = profileSections[index];
-                final title = section["title"] ?? "";
-                final options = section["options"];
-                final trailing = section["trailing"] ?? "";
-                return Column(
-                  children: [
-                    SettingsSection(
-                      title: title,
-                      settingsOptions: options,
-                      trailing: trailing,
-                    ),
-                    const SizedBox(height: Dimensions.sectionGaps),
-                  ],
-                );
-              }),
-              SettingsSection(
-                title: "Automatic media download",
-                settingsOptions: [],
-                actions: [
-                  SettingsToggleSwitchWidget(
-                    text: 'When using mobile data',
-                    subtext: mobileMedia ? 'Photos, Videos (10 MB), Files (1 MB)' : 'Disabled',
-                    isChecked: mobileMedia,
-                    onToggle: (value) {
-                      setState(() => mobileMedia = value);
-                      unawaited(ZenoraAutoDownloadCoordinator.instance
-                          .setNetworkEnabled('mobile', value));
-                    },
-                    onTap: (_) => context.push(Routes.wifiMediaScreen, extra: 'mobile'),
-                    oneFunction: false,
-                  ),
-                  SettingsToggleSwitchWidget(
-                    text: 'When connected to Wi-Fi',
-                    subtext: wifiMedia ? 'Photos, Videos (15 MB), Files (3 MB)' : 'Disabled',
-                    isChecked: wifiMedia,
-                    onToggle: (value) {
-                      setState(() => wifiMedia = value);
-                      unawaited(ZenoraAutoDownloadCoordinator.instance
-                          .setNetworkEnabled('wifi', value));
-                    },
-                    onTap: (_) => context.push(Routes.wifiMediaScreen, extra: 'wifi'),
-                    oneFunction: false,
-                  ),
-                  SettingsToggleSwitchWidget(
-                    text: 'When roaming',
-                    subtext: roamingMedia ? 'Photos' : 'Disabled',
-                    isChecked: roamingMedia,
-                    onToggle: (value) {
-                      setState(() => roamingMedia = value);
-                      unawaited(ZenoraAutoDownloadCoordinator.instance
-                          .setNetworkEnabled('roaming', value));
-                    },
-                    onTap: (_) => context.push(Routes.wifiMediaScreen, extra: 'roaming'),
-                    oneFunction: false,
-                  ),
-                  SettingsOptionWidget(
-                    text: 'Reset Auto-Download Settings',
-                    color: Palette.error,
-                    showDivider: false,
-                    onTap: _resetAutoDownloadSettings,
-                  )
-                ],
-              ),
-              const SizedBox(height: Dimensions.sectionGaps),
-              SettingsSection(
-                title: "Save to Gallery",
-                settingsOptions: [],
-                actions: [
-                  SettingsToggleSwitchWidget(
-                    text: 'Private Chats',
-                    subtext: privateChats ? 'On' : 'Off',
-                    isChecked: privateChats,
-                    onToggle: (value) => setState(() {
-                      privateChats = value;
-                    }),
-                    onTap: (_) => showToastMessage("Coming soon"),
-                    oneFunction: false,
-                  ),
-                  SettingsToggleSwitchWidget(
-                    text: 'Groups',
-                    subtext: groups ? 'On' : 'Off',
-                    isChecked: groups,
-                    onToggle: (value) => setState(() {
-                      groups = value;
-                    }),
-                    onTap: (_) => showToastMessage("Coming soon"),
-                    oneFunction: false,
-                  ),
-                  SettingsToggleSwitchWidget(
-                    text: 'Channels',
-                    subtext: channels ? 'On' : 'Off',
-                    isChecked: channels,
-                    onToggle: (value) => setState(() {
-                      channels = value;
-                    }),
-                    onTap: (_) => showToastMessage("Coming soon"),
-                    oneFunction: false,
-                    showDivider: false,
-                  ),
-                ],
-              ),
-              const SizedBox(height: Dimensions.sectionGaps),
-              SettingsSection(
-                title: "Streaming",
-                settingsOptions: [],
-                actions: [
-                  SettingsToggleSwitchWidget(
-                    text: 'Stream Videos and Audio Files',
-                    isChecked: streamVideos,
-                    onToggle: (value) => setState(() {
-                      streamVideos = value;
-                    }),
-                    oneFunction: true,
-                    showDivider: false,
-                  ),
-                ],
-                trailing: "When possible, TelWare will start playing videos and music right away, without"
-                    " waiting for the files to fully download.",
-              ),
-              const SizedBox(height: Dimensions.sectionGaps),
-              const SettingsSection(
-                title: "Calls",
-                settingsOptions: [{
-                  "text": 'Use Less Data for Calls',
-                  "trailing": "Never"
-                }],
-              ),
-              const SizedBox(height: Dimensions.sectionGaps),
-              const SettingsSection(
-                title: "Proxy",
-                settingsOptions: [{
-                  "text": 'Proxy Settings',
-                }],
-              ),
-              const SizedBox(height: Dimensions.sectionGaps),
-              const SettingsSection(
-                settingsOptions: [{
-                  "text": 'Delete All Cloud Drafts',
-                }],
-              ),
-            ],
-          )),
+        child: Column(
+          children: [
+            SettingsSection(
+              title: 'Disk and network usage',
+              settingsOptions: const [],
+              actions: [
+                SettingsOptionWidget(
+                  icon: Icons.storage_outlined,
+                  text: 'Storage Usage',
+                  trailing: _storageSummary,
+                  onTap: () async {
+                    await context.push(Routes.storageUsageScreen);
+                    if (mounted) _loadUsageSummaries();
+                  },
+                ),
+                SettingsOptionWidget(
+                  icon: Icons.analytics_outlined,
+                  text: 'Data Usage',
+                  trailing: _dataSummary,
+                  showDivider: false,
+                  onTap: () async {
+                    await context.push(Routes.dataUsageScreen);
+                    if (mounted) _loadUsageSummaries();
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: Dimensions.sectionGaps),
+            SettingsSection(
+              title: 'Automatic media download',
+              settingsOptions: const [],
+              actions: [
+                SettingsToggleSwitchWidget(
+                  text: 'When using mobile data',
+                  subtext: mobileMedia ? 'Configured' : 'Disabled',
+                  isChecked: mobileMedia,
+                  onToggle: (value) {
+                    setState(() => mobileMedia = value);
+                    unawaited(ZenoraAutoDownloadCoordinator.instance.setNetworkEnabled('mobile', value));
+                  },
+                  onTap: (_) => context.push(Routes.wifiMediaScreen, extra: 'mobile'),
+                  oneFunction: false,
+                ),
+                SettingsToggleSwitchWidget(
+                  text: 'When connected to Wi-Fi',
+                  subtext: wifiMedia ? 'Configured' : 'Disabled',
+                  isChecked: wifiMedia,
+                  onToggle: (value) {
+                    setState(() => wifiMedia = value);
+                    unawaited(ZenoraAutoDownloadCoordinator.instance.setNetworkEnabled('wifi', value));
+                  },
+                  onTap: (_) => context.push(Routes.wifiMediaScreen, extra: 'wifi'),
+                  oneFunction: false,
+                ),
+                SettingsToggleSwitchWidget(
+                  text: 'When roaming',
+                  subtext: roamingMedia ? 'Configured' : 'Disabled',
+                  isChecked: roamingMedia,
+                  onToggle: (value) {
+                    setState(() => roamingMedia = value);
+                    unawaited(ZenoraAutoDownloadCoordinator.instance.setNetworkEnabled('roaming', value));
+                  },
+                  onTap: (_) => context.push(Routes.wifiMediaScreen, extra: 'roaming'),
+                  oneFunction: false,
+                ),
+                SettingsOptionWidget(
+                  text: 'Reset Auto-Download Settings',
+                  color: Palette.error,
+                  showDivider: false,
+                  onTap: _resetAutoDownloadSettings,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
