@@ -19,6 +19,7 @@ class ZenoraAutoDownloadMediaDescriptor {
     required this.sizeBytes,
     this.existingPath,
     this.uploadId = 0,
+    this.mediaItemIndex,
     this.updateMediaItemPath = false,
   });
 
@@ -30,6 +31,7 @@ class ZenoraAutoDownloadMediaDescriptor {
   final int sizeBytes;
   final String? existingPath;
   final int uploadId;
+  final int? mediaItemIndex;
   final bool updateMediaItemPath;
 }
 
@@ -151,7 +153,8 @@ List<ZenoraAutoDownloadMediaDescriptor> buildZenoraAutoDownloadDescriptors({
           sizeBytes: _intValue(item['sizeBytes'] ?? item['size_bytes']),
           existingPath: localPath.isEmpty ? null : localPath,
           uploadId: uploadId,
-          updateMediaItemPath: items.length > 1 && uploadId > 0,
+          mediaItemIndex: index,
+          updateMediaItemPath: items.length > 1,
         );
       }
       return descriptors;
