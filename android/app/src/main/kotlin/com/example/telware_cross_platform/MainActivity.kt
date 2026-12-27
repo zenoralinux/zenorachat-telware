@@ -1,5 +1,12 @@
 package com.example.telware_cross_platform
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.os.Build
+import android.telephony.TelephonyManager
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -19,6 +26,7 @@ import androidx.media3.transformer.Transformer
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.EventChannel
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -28,9 +36,112 @@ import kotlin.math.min
 
 class MainActivity : FlutterActivity() {
     private val trimExecutor = Executors.newSingleThreadExecutor()
+    private var autoDownloadNetworkCallback: ConnectivityManager.NetworkCallback? = null
+    private var autoDownloadNetworkSink: EventChannel.EventSink? = null
+
+    private fun currentAutoDownloadNetworkType(): String {
+        val connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = connectivity.activeNetwork ?: return "offline"
+        val capabilities = connectivity.getNetworkCapabilities(network) ?: return "offline"
+
+        if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                return if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING)) {
+                    "mobile"
+                } else {
+                    "roaming"
+                }
+            }
+            val roaming = try {
+                (getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager).isNetworkRoaming
+            } catch (_: SecurityException) {
+                false
+            } catch (_: Exception) {
+                false
+            }
+            return if (roaming) "roaming" else "mobile"
+        }
+
+        if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
+            return if (connectivity.isActiveNetworkMetered) "mobile" else "wifi"
+        }
+
+        // VPN and other transports inherit Android's metered-network decision.
+        return if (connectivity.isActiveNetworkMetered) "mobile" else "wifi"
+    }
+
+    private fun emitAutoDownloadNetworkType() {
+        val value = currentAutoDownloadNetworkType()
+        runOnUiThread { autoDownloadNetworkSink?.success(value) }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "zenora/autodownload_network"
+        ).setMethodCallHandler { call, result ->
+            if (call.method == "getNetworkType") {
+                result.success(currentAutoDownloadNetworkType())
+            } else {
+                result.notImplemented()
+            }
+        }
+
+        EventChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "zenora/autodownload_network_events"
+        ).setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                autoDownloadNetworkSink = events
+                val connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                val callback = object : ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: Network) {
+                        emitAutoDownloadNetworkType()
+                    }
+
+                    override fun onLost(network: Network) {
+                        emitAutoDownloadNetworkType()
+                    }
+
+                    override fun onCapabilitiesChanged(
+                        network: Network,
+                        networkCapabilities: NetworkCapabilities
+                    ) {
+                        emitAutoDownloadNetworkType()
+                    }
+                }
+                autoDownloadNetworkCallback = callback
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                        connectivity.registerDefaultNetworkCallback(callback)
+                    } else {
+                        val request = NetworkRequest.Builder()
+                            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                            .build()
+                        connectivity.registerNetworkCallback(request, callback)
+                    }
+                    events?.success(currentAutoDownloadNetworkType())
+                } catch (error: Exception) {
+                    events?.error("NETWORK_CALLBACK_UNAVAILABLE", error.message, null)
+                }
+            }
+
+            override fun onCancel(arguments: Any?) {
+                val callback = autoDownloadNetworkCallback
+                if (callback != null) {
+                    try {
+                        val connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                        connectivity.unregisterNetworkCallback(callback)
+                    } catch (_: Exception) {
+                    }
+                }
+                autoDownloadNetworkCallback = null
+                autoDownloadNetworkSink = null
+            }
+        })
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
