@@ -634,26 +634,56 @@ class ZenoraApiClient {
   /// Streams media to disk. Trusted Zenora URLs use the authenticated client;
   /// third-party URLs use an isolated Dio instance with no Zenora cookies.
   Future<Response<dynamic>> downloadMediaFile({
-    required String url, required String savePath, CancelToken? cancelToken,
+    required String url,
+    required String savePath,
+    CancelToken? cancelToken,
     void Function(int received, int total)? onReceiveProgress,
   }) async {
     final uri = Uri.tryParse(url);
-    if (uri == null || !uri.hasScheme || !uri.hasAuthority ||
+    if (uri == null ||
+        !uri.hasScheme ||
+        !uri.hasAuthority ||
         (uri.scheme != 'https' && uri.scheme != 'http')) {
       throw const ZenoraApiException('Invalid media download URL.', 400);
     }
-    final trusted = _isTrustedZenoraUri(uri);
-    final downloader = trusted ? dio : Dio(BaseOptions(
+
+    final commonOptions = Options(
+      receiveTimeout: const Duration(minutes: 15),
+      validateStatus: (status) => status != null && status >= 200 && status < 300,
+    );
+    if (_isTrustedZenoraUri(uri)) {
+      return dio.downloadUri(
+        uri,
+        savePath,
+        cancelToken: cancelToken,
+        onReceiveProgress: onReceiveProgress,
+        deleteOnError: true,
+        options: commonOptions.copyWith(followRedirects: false),
+      );
+    }
+
+    // Do not reuse the authenticated Dio instance for third-party hosts:
+    // redirect handling must never carry a manually injected Zenora cookie.
+    final externalDio = Dio(BaseOptions(
       connectTimeout: const Duration(seconds: 20),
       receiveTimeout: const Duration(minutes: 15),
       followRedirects: true,
-      headers: const {'Accept': 'image/*,video/*,audio/*,application/octet-stream'},
+      headers: const {
+        'Accept': 'image/*,video/*,audio/*,application/octet-stream',
+      },
     ));
-    return downloader.downloadUri(uri, savePath, cancelToken: cancelToken,
-      onReceiveProgress: onReceiveProgress, deleteOnError: true,
-      options: Options(followRedirects: !trusted,
-        receiveTimeout: const Duration(minutes: 15),
-        validateStatus: (status) => status != null && status >= 200 && status < 300));
+    try {
+      return await externalDio.downloadUri(
+        uri,
+        savePath,
+        cancelToken: cancelToken,
+        onReceiveProgress: onReceiveProgress,
+        deleteOnError: true,
+        options: commonOptions.copyWith(followRedirects: true),
+      );
+    } finally {
+      externalDio.close(force: false);
+    }
   }
 
   /// Returns a previously downloaded protected asset for a stable message key.

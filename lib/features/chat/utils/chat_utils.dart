@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:math';
 import 'package:faker/faker.dart';
-import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
@@ -13,31 +12,6 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../../core/services/zenora_api_client.dart';
 import '../../../core/services/zenora_offline_cache_utils.dart';
 import 'sticker_media_utils.dart';
-
-bool _isZenoraProtectedUrl(Uri uri) {
-  final client = ZenoraApiClient.instance;
-  final apiOrigin = Uri.parse(client.apiBaseUrl).origin;
-  final webOrigin = Uri.parse(client.webBaseUrl).origin;
-  return uri.hasScheme && uri.origin == apiOrigin && uri.origin == webOrigin;
-}
-
-Future<Uint8List?> _downloadMediaBytes(String url) async {
-  final uri = Uri.tryParse(url);
-  if (uri == null || !uri.hasScheme) return null;
-
-  if (_isZenoraProtectedUrl(uri)) {
-    // Zenora media endpoints can require the PHP session cookie. Never send
-    // that cookie to an arbitrary host; the client validates the exact origin.
-    return ZenoraApiClient.instance.downloadProtectedBytes(url);
-  }
-
-  final response = await http.get(uri);
-  if (response.statusCode != 200) {
-    debugPrint('Failed to download file. Status code: ${response.statusCode}');
-    return null;
-  }
-  return response.bodyBytes;
-}
 
 final Map<String, Future<String?>> _legacyMediaDownloadsInFlight =
     <String, Future<String?>>{};
@@ -270,55 +244,51 @@ Future<String?> cachedStickerFilePath(
 }
 
 Future<String?> _downloadAndCacheSticker(String url, String? originalFileName) async {
+  Directory? directory;
+  File? temporary;
   try {
     final cached = await cachedStickerFilePath(url, originalFileName);
     if (cached != null) return cached;
 
-    final bytes = await _downloadMediaBytes(url)
-        .timeout(const Duration(seconds: 45));
-    if (bytes == null || bytes.isEmpty || bytes.length > 16 * 1024 * 1024) {
-      debugPrint('Sticker payload exceeded the 16 MB cache safety limit.');
-      return null;
-    }
-
-    final extension = detectStickerExtension(bytes);
-    if (extension == null) {
-      debugPrint('Unsupported or invalid sticker payload from $url');
-      return null;
-    }
-
     final support = await getApplicationSupportDirectory();
     final accountScope = await ZenoraApiClient.instance.offlineCacheScope();
-    final directory = Directory(
-      '${support.path}/zenora-stickers/$accountScope',
-    );
+    directory = Directory('${support.path}/zenora-stickers/$accountScope');
     await directory.create(recursive: true);
+    final stem = stickerCacheFileStem(url: url, originalFileName: originalFileName);
+    temporary = File('${directory.path}/$stem.${DateTime.now().microsecondsSinceEpoch}.part');
 
-    final stem = stickerCacheFileStem(
+    await ZenoraApiClient.instance.downloadMediaFile(
       url: url,
-      originalFileName: originalFileName,
-    );
+      savePath: temporary.path,
+    ).timeout(const Duration(minutes: 3));
+
+    if (!await temporary.exists()) return null;
+    final size = await temporary.length();
+    if (size <= 0 || size > 16 * 1024 * 1024) {
+      throw const ZenoraApiException('Sticker payload exceeded the 16 MB cache safety limit.', 413);
+    }
+
+    // Stickers are intentionally bounded before decoding their signature.
+    final bytes = await temporary.readAsBytes();
+    final extension = detectStickerExtension(bytes);
+    if (extension == null) {
+      throw const ZenoraApiException('Unsupported or invalid sticker payload.', 415);
+    }
+
     final destination = File('${directory.path}/$stem.$extension');
-    final temporary = File(
-      '${destination.path}.${DateTime.now().microsecondsSinceEpoch}.part',
-    );
-    await temporary.writeAsBytes(bytes, flush: true);
-
-    final writtenBytes = await temporary.readAsBytes();
-    if (detectStickerExtension(writtenBytes) != extension) {
-      await temporary.delete();
-      return null;
-    }
-
-    if (await destination.exists()) {
-      await destination.delete();
-    }
+    if (await destination.exists()) await destination.delete();
     final savedFile = await temporary.rename(destination.path);
-    await pruneZenoraDiskCache(directory: directory,
-      maxBytes: _maxStickerCacheBytes, keepPath: savedFile.path);
+    await pruneZenoraDiskCache(
+      directory: directory,
+      maxBytes: _maxStickerCacheBytes,
+      keepPath: savedFile.path,
+    );
     return savedFile.path;
   } catch (error) {
     debugPrint('Sticker download/cache failed: $error');
+    if (temporary != null && await temporary.exists()) {
+      try { await temporary.delete(); } catch (_) {}
+    }
     return null;
   }
 }
@@ -372,26 +342,15 @@ Future<void> downloadFile(String url, String fileName) async {
       return;
     }
     final filePath = '${directory.path}/$fileName';
-    final uri = Uri.tryParse(url);
-    if (uri != null && uri.hasScheme && _isZenoraProtectedUrl(uri)) {
-      final bytes = await ZenoraApiClient.instance.downloadProtectedBytes(url);
-      if (bytes == null || bytes.isEmpty) {
-        debugPrint('Authenticated Zenora media download failed.');
-        return;
-      }
-      await File(filePath).writeAsBytes(bytes, flush: true);
-    } else {
-      final dio = Dio();
-      await dio.download(
-        url,
-        filePath,
-        onReceiveProgress: (received, total) {
-          if (total > 0) {
-            debugPrint('${(received / total * 100).toStringAsFixed(0)}%');
-          }
-        },
-      );
-    }
+    await ZenoraApiClient.instance.downloadMediaFile(
+      url: url,
+      savePath: filePath,
+      onReceiveProgress: (received, total) {
+        if (total > 0) {
+          debugPrint('${(received / total * 100).toStringAsFixed(0)}%');
+        }
+      },
+    );
     debugPrint('File downloaded to: $filePath');
   } catch (e) {
     debugPrint('Download error: $e');
