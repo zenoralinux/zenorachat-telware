@@ -860,9 +860,12 @@ class MainActivity : FlutterActivity() {
                     "connected" to (vpnActive && activeCapabilities?.hasCapability(
                         NetworkCapabilities.NET_CAPABILITY_INTERNET
                     ) == true),
+                    // Physical underlay ambiguity does not make the VPN's
+                    // validated Internet unusable. Dart classifies the profile
+                    // conservatively from isActiveNetworkMetered in this case.
                     "validated" to (vpnActive && activeCapabilities?.hasCapability(
                         NetworkCapabilities.NET_CAPABILITY_VALIDATED
-                    ) == true && !ambiguousVpnUnderlay),
+                    ) == true),
                     "metered" to connectivity.isActiveNetworkMetered,
                     "vpnActive" to vpnActive
                 )
