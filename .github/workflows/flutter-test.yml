@@ -16,6 +16,7 @@ on:
       - fix/zenora-chat-back-reply-gesture-arbitration-20261225
       - fix/zenora-autodownload-engine-network-policy-20261227
       - fix/zenora-autodownload-central-engine-retry-20261227
+      - feat/zenora-data-storage-usage-and-outgoing-autodownload-20261227
       - feat/zenora-in-chat-search-api-integration-20261223
       - feat/zenora-client-media-derivatives-phase2-20261224
       - fix/zenora-media-preview-200px-chatlist-30-20261224
@@ -281,6 +282,15 @@ jobs:
           test/features/chat/reactions/message_reaction_model_test.dart
           test/features/chat/reactions/zenora_reaction_policy_test.dart
           lib/core/services/zenora_auto_download_coordinator.dart
+          lib/core/services/zenora_data_usage_service.dart
+          lib/core/services/zenora_api_client.dart
+          lib/core/services/socket_service.dart
+          lib/main.dart
+          lib/core/routes/routes.dart
+          lib/features/user/view/screens/data_and_storage_screen.dart
+          lib/features/user/view/screens/data_usage_screen.dart
+          lib/features/user/view/screens/storage_usage_screen.dart
+          test/core/services/zenora_data_usage_service_test.dart
           lib/features/chat/services/zenora_auto_download_scanner.dart
           lib/features/chat/view/widget/chat_messages_list.dart
           test/core/services/zenora_auto_download_coordinator_test.dart
