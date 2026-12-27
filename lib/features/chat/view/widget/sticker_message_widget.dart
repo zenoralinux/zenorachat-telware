@@ -6,6 +6,7 @@ import 'package:lottie/lottie.dart';
 import 'package:video_player/video_player.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
+import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/download_widget.dart';
@@ -78,13 +79,47 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
     });
   }
 
+  String get _stickerCacheKey =>
+      (widget.cacheKey ?? '').trim().isNotEmpty
+          ? widget.cacheKey!.trim()
+          : 'sticker-' + widget.stickerName;
+
+  Future<String?> _downloadStickerManually(
+    String? rawUrl,
+    String? fileName,
+    void Function(int, int)? onProgress,
+  ) async {
+    final url = _protectedDownloadUrl();
+    if (url.isEmpty) return null;
+    return ZenoraMediaTransferManager.instance.download(
+      url: url,
+      fileName: (fileName ?? '').trim().isEmpty
+          ? widget.stickerName
+          : fileName!.trim(),
+      cacheKey: _stickerCacheKey,
+      owner: 'manual',
+      onProgress: onProgress,
+    );
+  }
+
+  Future<String?> _downloadStickerManuallyLegacy(
+    String? rawUrl,
+    String? fileName,
+  ) =>
+      _downloadStickerManually(rawUrl, fileName, null);
+
   Future<void> _queueAutomaticStickerDownload() async {
     final url = _protectedDownloadUrl();
     if (url.isEmpty) return;
 
-    // Preserve the established sticker-specific offline cache. Existing
-    // validated TGS/WebM/WebP files are restored before entering the network queue.
-    final cached = await cachedStickerFilePath(widget.url, widget.stickerName);
+    // Prefer the unified account-scoped cache, then fall back to sticker
+    // files written by previous app versions.
+    final cacheKey = _stickerCacheKey;
+    final cached = await ZenoraApiClient.instance.cachedProtectedMediaPath(
+      url: url,
+      cacheKey: cacheKey,
+      fileName: widget.stickerName,
+    ) ?? await cachedStickerFilePath(widget.url, widget.stickerName);
     if (!mounted) return;
     if (cached != null && File(cached).existsSync()) {
       setState(() => _filePath = cached);
@@ -94,9 +129,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
 
     await ZenoraAutoDownloadCoordinator.schedule(
       url: url,
-      cacheKey: (widget.cacheKey ?? '').trim().isNotEmpty
-          ? widget.cacheKey!.trim()
-          : 'sticker-' + widget.stickerName,
+      cacheKey: cacheKey,
       fileName: widget.stickerName,
       mediaType: 'sticker',
       chatType: widget.chatType,
@@ -141,7 +174,13 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
           url: widget.url,
           fileName: widget.stickerName,
           color: Colors.white,
-          downloadOverride: downloadAndSaveStickerFile,
+          downloadOverride: _downloadStickerManuallyLegacy,
+          downloadWithProgress: _downloadStickerManually,
+          onCancel: () => ZenoraMediaTransferManager.instance.cancel(
+            _stickerCacheKey,
+            owner: 'manual',
+            reason: 'Sticker download cancelled by user.',
+          ),
         ),
       ),
     );
