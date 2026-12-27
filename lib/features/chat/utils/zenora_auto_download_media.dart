@@ -65,6 +65,7 @@ List<ZenoraAutoDownloadMediaDescriptor> buildZenoraAutoDownloadDescriptors({
     required int sizeBytes,
     String? existingPath,
     int uploadId = 0,
+    int? mediaItemIndex,
     bool updateMediaItemPath = false,
   }) {
     if (url.trim().isEmpty) return;
@@ -78,6 +79,7 @@ List<ZenoraAutoDownloadMediaDescriptor> buildZenoraAutoDownloadDescriptors({
         sizeBytes: sizeBytes < 0 ? 0 : sizeBytes,
         existingPath: existingPath,
         uploadId: uploadId,
+        mediaItemIndex: mediaItemIndex,
         updateMediaItemPath: updateMediaItemPath,
       ),
     );
