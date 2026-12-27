@@ -9,7 +9,7 @@ import 'package:telware_cross_platform/core/view/widget/profile_avatar_widget.da
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_members_repository.dart';
 
 class AddMembersScreen extends StatefulWidget {
-  static const String route = '/create-group';
+  static const String route = '/add-members';
   final String chatId;
 
   const AddMembersScreen({super.key, required this.chatId});
