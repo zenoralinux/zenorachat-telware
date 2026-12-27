@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -39,11 +40,29 @@ class ZenoraAutoDownloadCandidate {
   final bool videoNote;
 }
 
+class _ZenoraAutoDownloadScanRequest {
+  const _ZenoraAutoDownloadScanRequest({
+    required this.roomId,
+    required this.roomType,
+    required this.currentUserId,
+    required this.messages,
+    required this.onDownloaded,
+  });
+
+  final String roomId;
+  final ChatType roomType;
+  final String currentUserId;
+  final List<MessageModel> messages;
+  final void Function(ZenoraAutoDownloadCandidate, String) onDownloaded;
+}
+
 /// Scans the complete message snapshot, independent of lazy list-row creation.
 class ZenoraAutoDownloadScanner {
   ZenoraAutoDownloadScanner._();
   static final ZenoraAutoDownloadScanner instance = ZenoraAutoDownloadScanner._();
   final Set<String> _scanningRooms = <String>{};
+  final Map<String, _ZenoraAutoDownloadScanRequest> _pendingScans =
+      <String, _ZenoraAutoDownloadScanRequest>{};
 
   static String _safeMusicPart(String value) {
     final cleaned = value.trim().replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_');
@@ -268,7 +287,20 @@ class ZenoraAutoDownloadScanner {
     required void Function(ZenoraAutoDownloadCandidate candidate, String filePath) onDownloaded,
   }) async {
     final normalizedRoomId = roomId.trim();
-    if (normalizedRoomId.isEmpty || !_scanningRooms.add(normalizedRoomId)) return;
+    if (normalizedRoomId.isEmpty) return;
+    final request = _ZenoraAutoDownloadScanRequest(
+      roomId: normalizedRoomId,
+      roomType: roomType,
+      currentUserId: currentUserId,
+      messages: List<MessageModel>.unmodifiable(messages),
+      onDownloaded: onDownloaded,
+    );
+    if (!_scanningRooms.add(normalizedRoomId)) {
+      // Retain the newest message snapshot so live messages arriving during
+      // a long scan are not lost when the current scan completes.
+      _pendingScans[normalizedRoomId] = request;
+      return;
+    }
     try {
       await ZenoraAutoDownloadCoordinator.instance.initialize();
       await ZenoraAutoDownloadCoordinator.instance.refreshNetworkType();
@@ -291,6 +323,16 @@ class ZenoraAutoDownloadScanner {
       debugPrint(stackTrace.toString());
     } finally {
       _scanningRooms.remove(normalizedRoomId);
+      final pending = _pendingScans.remove(normalizedRoomId);
+      if (pending != null) {
+        unawaited(scan(
+          roomId: pending.roomId,
+          roomType: pending.roomType,
+          currentUserId: pending.currentUserId,
+          messages: pending.messages,
+          onDownloaded: pending.onDownloaded,
+        ));
+      }
     }
   }
 
