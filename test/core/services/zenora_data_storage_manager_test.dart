@@ -84,7 +84,39 @@ void main() {
           chatType: 'private',
           sizeBytes: 0,
         ),
-        isFalse,
+        isTrue,
+        reason: 'Missing size metadata is verified during transfer, not denied up front.',
+      );
+    });
+
+    test('music, voice and Video Note aliases map to their policy categories', () async {
+      final manager = ZenoraDataStorageManager.instance;
+      await manager.setProfileValue('mobile', 'audio', true);
+      await manager.setProfileValue('mobile', 'videoNotes', true);
+
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'music',
+          chatType: 'private',
+          sizeBytes: 1024,
+        ),
+        isTrue,
+      );
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'voiceMessage',
+          chatType: 'private',
+          sizeBytes: 1024,
+        ),
+        isTrue,
+      );
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'video_note',
+          chatType: 'private',
+          sizeBytes: 1024,
+        ),
+        isTrue,
       );
     });
 
@@ -139,6 +171,24 @@ void main() {
       expect(
         await manager.shouldAutoDownload(
           mediaType: 'photo',
+          chatType: 'private',
+          sizeBytes: 1024,
+        ),
+        isFalse,
+      );
+
+      await manager.setProfileValue('roaming', 'enabled', true);
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'photo',
+          chatType: 'private',
+          sizeBytes: 1024,
+        ),
+        isTrue,
+      );
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'video',
           chatType: 'private',
           sizeBytes: 1024,
         ),
