@@ -106,6 +106,7 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
   }
 
   Future<void> _downloadAutomatically() async {
+    if (_hasLocalFile) return;
     await _downloadOrOpen();
     if (!_hasLocalFile) throw StateError('Automatic document download did not complete.');
   }

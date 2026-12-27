@@ -383,6 +383,7 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
   }
 
   Future<void> _downloadAutomatically() async {
+    if (_hasLocalFile) return;
     await _downloadOrCancel();
     if (!_hasLocalFile) throw StateError('Automatic photo download did not complete.');
   }

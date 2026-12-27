@@ -163,6 +163,10 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
   }
 
   Future<void> _downloadAutomatically() async {
+    final existing = (_localFilePath ?? '').trim();
+    if (_localFileReady && existing.isNotEmpty && await File(existing).exists()) {
+      return;
+    }
     await _downloadVoice();
     final path = (_localFilePath ?? '').trim();
     if (!_localFileReady || path.isEmpty || !await File(path).exists()) {

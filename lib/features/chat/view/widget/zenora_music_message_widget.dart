@@ -155,6 +155,8 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
   }
 
   Future<void> _downloadAutomatically() async {
+    final existing = (_localFilePath ?? '').trim();
+    if (existing.isNotEmpty && await File(existing).exists()) return;
     await _downloadMusic(autoPlayAfterDownload: false);
     final path = (_localFilePath ?? '').trim();
     if (path.isEmpty || !await File(path).exists()) {

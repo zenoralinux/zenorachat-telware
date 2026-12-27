@@ -277,6 +277,7 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
   }
 
   Future<void> _downloadAutomatically() async {
+    if (_hasLocalFile) return;
     await _downloadOrCancel();
     if (!_hasLocalFile) throw StateError('Automatic video download did not complete.');
   }

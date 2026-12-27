@@ -150,6 +150,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
   }
 
   Future<void> _downloadAutomatically() async {
+    if (_hasDownloadedFile) return;
     await _downloadVideoNote(playAfterDownload: false);
     if (!_hasDownloadedFile) {
       throw StateError('Automatic video message download did not complete.');
