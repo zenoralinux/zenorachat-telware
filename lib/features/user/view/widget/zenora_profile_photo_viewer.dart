@@ -639,7 +639,32 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
                   ),
                 Expanded(
                   child: _photos.isEmpty
-                      ? Center(
+                      ? _isLoadingGallery
+                          ? Stack(
+                              fit: StackFit.expand,
+                              alignment: Alignment.center,
+                              children: [
+                                if (widget.initialPreviewBytes != null)
+                                  Center(
+                                    child: Image.memory(
+                                      widget.initialPreviewBytes!,
+                                      fit: BoxFit.contain,
+                                      gaplessPlayback: true,
+                                    ),
+                                  ),
+                                const Center(
+                                  child: SizedBox(
+                                    width: 42,
+                                    height: 42,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white70,
+                                      strokeWidth: 2.5,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Center(
                           child: _canManagePhotos
                               ? Column(
                                   mainAxisSize: MainAxisSize.min,
