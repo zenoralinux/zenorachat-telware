@@ -202,6 +202,21 @@ class ZenoraApiClient {
     return 0;
   }
 
+  int _responseBodyBytes(Response response) {
+    final rawHeader = response.headers.value('content-length');
+    final fromHeader = int.tryParse((rawHeader ?? '').toString()) ?? 0;
+    if (fromHeader > 0) return fromHeader;
+    final data = response.data;
+    if (data == null) return 0;
+    if (data is List<int>) return data.length;
+    if (data is String) return utf8.encode(data).length;
+    try {
+      return utf8.encode(jsonEncode(data)).length;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   void _reportReceivedBytes(
     String url,
     int received,
@@ -5063,20 +5078,42 @@ class _ZenoraCookieInterceptor extends Interceptor {
         }
       } else if (requestPath.endsWith('/message_send.php') ||
           requestPath.endsWith('message_send.php')) {
-        final isTextOnly = (fields['media_kind'] ?? '').isEmpty &&
-            (fields['upload_id'] ?? '').isEmpty &&
-            (fields['sticker'] ?? '').isEmpty &&
-            (fields['body'] ?? '').trim().isNotEmpty;
-        final bytes = isTextOnly ? owner._requestBodyBytes(request) : 0;
+        final mediaKind = (fields['media_kind'] ?? '').toString();
+        final sticker = (fields['sticker'] ?? '').toString();
+        final category = sticker.isNotEmpty
+            ? 'stickers'
+            : mediaKind.isEmpty
+                ? 'messages'
+                : owner._networkUsageCategory(
+                    request.uri.toString(),
+                    mediaKind: mediaKind,
+                    fileName: fields['file_name'],
+                  );
+        final bytes = owner._requestBodyBytes(request);
         if (bytes > 0) {
           unawaited(
             ZenoraDataStorageManager.instance.recordTransfer(
               direction: 'sent',
               bytes: bytes,
-              category: 'messages',
+              category: category,
             ),
           );
         }
+      }
+    } else if (request.method == 'GET' &&
+        owner._isTrustedZenoraUri(request.uri) &&
+        !requestPath.endsWith('media_download.php') &&
+        !requestPath.contains('avatar') &&
+        RegExp(r'(message|room|chat|notification|search)').hasMatch(requestPath)) {
+      final bytes = owner._responseBodyBytes(response);
+      if (bytes > 0) {
+        unawaited(
+          ZenoraDataStorageManager.instance.recordTransfer(
+            direction: 'received',
+            bytes: bytes,
+            category: 'messages',
+          ),
+        );
       }
     }
     handler.next(response);

@@ -37,38 +37,9 @@ void main() {
     await session.put('zenora_upload_account_id', 'user-a');
     ZenoraDataStorageManager.instance.invalidateNetworkStateCache();
     await ZenoraDataStorageManager.instance.loadSettings(force: true);
-    test('records media transfers by direction, category and active network', () async {
-      final manager = ZenoraDataStorageManager.instance;
-      transport = 'wifi';
-      roaming = false;
-      manager.invalidateNetworkStateCache();
+  });
 
-      await manager.recordTransfer(direction: 'sent', bytes: 1200, category: 'video');
-      await manager.recordTransfer(direction: 'received', bytes: 3400, category: 'voice');
-      final stats = await manager.usageStatistics();
-      expect(stats['sent'], 1200);
-      expect(stats['received'], 3400);
-      final networks = (stats['networks'] as Map).cast<String, dynamic>();
-      final wifi = (networks['wifi'] as Map).cast<String, dynamic>();
-      expect(wifi['sent'], 1200);
-      expect(wifi['received'], 3400);
-      final categories = (wifi['categories'] as Map).cast<String, dynamic>();
-      final videos = (categories['videos'] as Map).cast<String, dynamic>();
-      final voice = (categories['voiceMessages'] as Map).cast<String, dynamic>();
-      expect(videos['sent'], 1200);
-      expect(voice['received'], 3400);
-    });
-
-    test('reset clears totals and per-network category breakdowns', () async {
-      final manager = ZenoraDataStorageManager.instance;
-      await manager.recordTransfer(direction: 'sent', bytes: 555, category: 'documents');
-      await manager.resetUsageStatistics();
-      final stats = await manager.usageStatistics();
-      expect(stats['sent'], 0);
-      expect(stats['received'], 0);
-      expect((stats['networks'] as Map), isEmpty);
-    });
-
+  tearDownAll
   });
 
   tearDownAll(() async {
@@ -252,5 +223,59 @@ void main() {
       expect(manager.valueAt('autoDownload.wifi.files'), isTrue);
       expect(manager.valueAt('autoDownload.roaming.enabled'), isFalse);
     });
+    test('records media transfers by direction, category and active network', () async {
+      final manager = ZenoraDataStorageManager.instance;
+      transport = 'wifi';
+      roaming = false;
+      manager.invalidateNetworkStateCache();
+
+      await manager.recordTransfer(direction: 'sent', bytes: 1200, category: 'video');
+      await manager.recordTransfer(direction: 'received', bytes: 3400, category: 'voice');
+      final stats = await manager.usageStatistics();
+      expect(stats['sent'], 1200);
+      expect(stats['received'], 3400);
+      final networks = (stats['networks'] as Map).cast<String, dynamic>();
+      final wifi = (networks['wifi'] as Map).cast<String, dynamic>();
+      expect(wifi['sent'], 1200);
+      expect(wifi['received'], 3400);
+      final categories = (wifi['categories'] as Map).cast<String, dynamic>();
+      final videos = (categories['videos'] as Map).cast<String, dynamic>();
+      final voice = (categories['voiceMessages'] as Map).cast<String, dynamic>();
+      expect(videos['sent'], 1200);
+      expect(voice['received'], 3400);
+    });
+
+    test('reset clears totals and per-network category breakdowns', () async {
+      final manager = ZenoraDataStorageManager.instance;
+      await manager.recordTransfer(direction: 'sent', bytes: 555, category: 'documents');
+      await manager.resetUsageStatistics();
+      final stats = await manager.usageStatistics();
+      expect(stats['sent'], 0);
+      expect(stats['received'], 0);
+      expect((stats['networks'] as Map), isEmpty);
+    });
+
+    test('concurrent transfer accounting does not lose increments', () async {
+      final manager = ZenoraDataStorageManager.instance;
+      await Future.wait(
+        List<Future<void>>.generate(
+          30,
+          (_) => manager.recordTransfer(
+            direction: 'sent',
+            bytes: 100,
+            category: 'messages',
+          ),
+        ),
+      );
+      final stats = await manager.usageStatistics();
+      expect(stats['sent'], 3000);
+      final networks = (stats['networks'] as Map).cast<String, dynamic>();
+      final mobile = (networks['mobile'] as Map).cast<String, dynamic>();
+      expect(mobile['sent'], 3000);
+      final categories = (mobile['categories'] as Map).cast<String, dynamic>();
+      final messages = (categories['messages'] as Map).cast<String, dynamic>();
+      expect(messages['sent'], 3000);
+    });
+
   });
 }

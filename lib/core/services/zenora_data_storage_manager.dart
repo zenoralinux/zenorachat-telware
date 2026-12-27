@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -21,6 +22,7 @@ class ZenoraDataStorageManager {
   Map<String, dynamic>? _settings;
   Map<String, dynamic>? _cachedNetwork;
   DateTime? _networkFetchedAt;
+  Future<void> _usageWriteTail = Future<void>.value();
 
   static Map<String, dynamic> _profile({
     required bool enabled,
@@ -749,12 +751,38 @@ class ZenoraDataStorageManager {
     }
   }
 
+  /// Serializes read-modify-write updates so concurrent upload/download progress
+  /// callbacks cannot overwrite each other's byte increments in Hive.
   Future<void> recordTransfer({
     required String direction,
     required int bytes,
     String category = 'other',
+  }) {
+    if (bytes <= 0 || !<String>{'sent', 'received'}.contains(direction)) {
+      return Future<void>.value();
+    }
+    final previous = _usageWriteTail;
+    final gate = Completer<void>();
+    _usageWriteTail = gate.future;
+    return () async {
+      try {
+        await previous;
+        await _recordTransfer(
+          direction: direction,
+          bytes: bytes,
+          category: category,
+        );
+      } finally {
+        if (!gate.isCompleted) gate.complete();
+      }
+    }();
+  }
+
+  Future<void> _recordTransfer({
+    required String direction,
+    required int bytes,
+    required String category,
   }) async {
-    if (bytes <= 0 || !<String>{'sent', 'received'}.contains(direction)) return;
     try {
       final scope = await accountScope();
       final box = await _settingsBox();
@@ -767,16 +795,16 @@ class ZenoraDataStorageManager {
               'received': 0,
               'networks': <String, dynamic>{},
             };
-      usage[direction] = (int.tryParse((usage[direction] ?? 0).toString()) ?? 0) + bytes;
+      usage[direction] =
+          (int.tryParse((usage[direction] ?? 0).toString()) ?? 0) + bytes;
       final state = await getNetworkState();
       final transport = (state['transport'] ?? 'unknown').toString();
       final network = state['roaming'] == true ? 'roaming' : transport;
       final normalizedCategory = _normalizeUsageCategory(category);
       final networks = _asMap(usage['networks']);
       final entry = _asMap(networks[network]);
-      entry[direction] = (int.tryParse((entry[direction] ?? 0).toString()) ?? 0) + bytes;
-      // Preserve flat totals for older app builds and add per-direction
-      // category totals for the expandable usage rows.
+      entry[direction] =
+          (int.tryParse((entry[direction] ?? 0).toString()) ?? 0) + bytes;
       entry[normalizedCategory] =
           (int.tryParse((entry[normalizedCategory] ?? 0).toString()) ?? 0) + bytes;
       final categoryTotals = _asMap(entry['categories']);
