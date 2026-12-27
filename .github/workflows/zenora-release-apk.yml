@@ -1267,6 +1267,20 @@ jobs:
           flutter test test/features/chat/widgets/zenora_swipe_to_reply_test.dart
           flutter test test/features/chat/widgets/zenora_chat_gesture_arbitration_test.dart
 
+      - name: Analyze and test unified automatic media download
+        run: |
+          set -euo pipefail
+          flutter analyze --no-fatal-warnings --no-fatal-infos \
+            lib/core/services/zenora_auto_download_coordinator.dart \
+            lib/features/chat/services/zenora_auto_download_scanner.dart \
+            lib/features/chat/view/widget/chat_messages_list.dart \
+            lib/features/chat/view/widget/message_tile_widget.dart \
+            lib/features/chat/view/widget/zenora_voice_message_widget.dart \
+            lib/features/user/view/screens/data_and_storage_screen.dart \
+            lib/features/user/view/screens/wifi_media_screen.dart
+          flutter test test/core/services/zenora_auto_download_coordinator_test.dart
+          flutter test test/features/chat/services/zenora_auto_download_scanner_test.dart
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
