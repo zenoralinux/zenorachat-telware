@@ -94,11 +94,12 @@ class ZenoraStorageCachePolicy {
 }
 
 class _ZenoraCacheFile {
-  const _ZenoraCacheFile({required this.file, required this.category, required this.bytes, required this.modified});
+  const _ZenoraCacheFile({required this.file, required this.category, required this.bytes, required this.modified, required this.deletable});
   final File file;
   final String category;
   final int bytes;
   final DateTime modified;
+  final bool deletable;
 }
 
 /// Local accounting and safe management of Zenora-owned media caches.
@@ -251,7 +252,17 @@ class ZenoraDataUsageService {
           try {
             final stat = await entity.stat();
             if (stat.type != FileSystemEntityType.file || stat.size <= 0) continue;
-            result.add(_ZenoraCacheFile(file: entity, category: categoryForCachePath(entity.path), bytes: stat.size, modified: stat.modified));
+            result.add(_ZenoraCacheFile(
+              file: entity,
+              category: entity.path.replaceAll('\\\\', '/').contains('/zenora_media_derivatives_v3/')
+                  ? 'other'
+                  : categoryForCachePath(entity.path),
+              bytes: stat.size,
+              modified: stat.modified,
+              // Processor derivatives may be streamed by an active upload.
+              // Count them, but never let cache eviction delete an in-use source.
+              deletable: !entity.path.replaceAll('\\\\', '/').contains('/zenora_media_derivatives_v3/'),
+            ));
           } catch (_) {}
         }
       } catch (error) {
@@ -277,7 +288,7 @@ class ZenoraDataUsageService {
     if (selected.isEmpty) return 0;
     var deletedBytes = 0;
     for (final item in await _cacheFiles()) {
-      if (!selected.contains(item.category)) continue;
+      if (!item.deletable || !selected.contains(item.category)) continue;
       try {
         await item.file.delete();
         deletedBytes += item.bytes;
@@ -291,7 +302,7 @@ class ZenoraDataUsageService {
   Future<void> pruneCache() async {
     final policy = await loadCachePolicy();
     if (policy.keepDays <= 0 && policy.maxCacheBytes <= 0) return;
-    final files = await _cacheFiles();
+    final files = (await _cacheFiles()).where((item) => item.deletable).toList();
     if (files.isEmpty) return;
     final expiry = policy.keepDays > 0 ? DateTime.now().subtract(Duration(days: policy.keepDays)) : null;
     var remaining = 0;
