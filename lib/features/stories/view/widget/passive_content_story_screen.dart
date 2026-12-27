@@ -27,7 +27,13 @@ class PassiveContent extends StatelessWidget {
   Widget build(BuildContext context) {
     return FutureBuilder<Uint8List?>(
       future: story.storyContent == null
-          ? downloadImage(story.storyContentUrl)
+          ? downloadImage(
+              story.storyContentUrl,
+              cacheKey: storyMediaCacheKey(
+                user?.userId ?? 'unknown',
+                story.storyId,
+              ),
+            )
           : Future.value(story.storyContent),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {

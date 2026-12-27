@@ -1,12 +1,16 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:telware_cross_platform/features/stories/models/contact_model.dart';
 import 'package:telware_cross_platform/core/feature_flags.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import '../models/story_model.dart';
 import '../repository/contacts_local_repository.dart';
 import '../repository/contacts_remote_repository.dart';
+import '../utils/utils_functions.dart';
 
 class ContactViewModelState {
   final List<ContactModel> contacts;
@@ -58,6 +62,7 @@ class ContactViewModel extends StateNotifier<ContactViewModelState> {
       contacts: List<ContactModel>.unmodifiable(localContacts),
       isLoading: true,
     );
+    _queueAutomaticStoryPreloads(localContacts);
 
     try {
       final usersFromBackEnd =
@@ -70,6 +75,7 @@ class ContactViewModel extends StateNotifier<ContactViewModelState> {
         contacts: List<ContactModel>.unmodifiable(contacts),
         isLoading: false,
       );
+      _queueAutomaticStoryPreloads(contacts);
     } catch (error) {
       debugPrint('Stories refresh failed; retaining local snapshot: $error');
       state = state.copyWith(
@@ -78,6 +84,68 @@ class ContactViewModel extends StateNotifier<ContactViewModelState> {
             : state.contacts,
         isLoading: false,
       );
+    }
+  }
+
+  void _queueAutomaticStoryPreloads(List<ContactModel> contacts) {
+    final client = ZenoraApiClient.instance;
+    final now = DateTime.now();
+    for (final contact in contacts) {
+      for (final story in contact.stories) {
+        if (story.storyContent != null ||
+            !now.isBefore(story.createdAt.add(const Duration(hours: 24)))) {
+          continue;
+        }
+        // Only same-origin uploaded Story media uses the authenticated
+        // protected-media endpoint. External links remain demand-loaded.
+        final protectedUrl =
+            client.mediaDownloadUrlFromPublicUrl(story.storyContentUrl);
+        if (protectedUrl.isEmpty) continue;
+        final uri = Uri.tryParse(protectedUrl);
+        final storedName =
+            (uri?.queryParameters['path'] ?? '').split('/').last;
+        final fileName = storedName.isEmpty ? 'story.jpg' : storedName;
+        final cacheKey = storyMediaCacheKey(contact.userId, story.storyId);
+        unawaited(() async {
+          try {
+            await ZenoraAutoDownloadCoordinator.schedule(
+              url: protectedUrl,
+              cacheKey: cacheKey,
+              fileName: fileName,
+              mediaType: 'stories',
+              chatType: 'private',
+              sizeBytes: 0,
+              onDownloaded: (path) {
+                unawaited(_persistPreloadedStory(
+                  contact.userId,
+                  story.storyId,
+                  path,
+                ));
+              },
+            );
+          } catch (error) {
+            debugPrint('Zenora Story preloader could not queue media: $error');
+          }
+        }());
+      }
+    }
+  }
+
+  Future<void> _persistPreloadedStory(
+    String userId,
+    String storyId,
+    String path,
+  ) async {
+    try {
+      final file = File(path);
+      if (!await file.exists() || await file.length() <= 0) return;
+      await _contactsLocalRepository.saveStoryImageLocally(
+        userId,
+        storyId,
+        await file.readAsBytes(),
+      );
+    } catch (error) {
+      debugPrint('Zenora Story preload cache persistence failed: $error');
     }
   }
 

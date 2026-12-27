@@ -933,7 +933,10 @@ class ZenoraApiClient {
     }
     final cacheDirectory = Directory(cacheDirectoryPath);
     await cacheDirectory.create(recursive: true);
-    return cacheDirectory.path + '/' + urlScopedKey + extension;
+    final diskKey = safeKey.startsWith('story-')
+        ? 'story_' + urlScopedKey
+        : urlScopedKey;
+    return cacheDirectory.path + '/' + diskKey + extension;
   }
 
   Future<void> _pruneProtectedMediaCache(
