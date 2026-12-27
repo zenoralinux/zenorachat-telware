@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
+import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_playback_service.dart';
@@ -83,8 +84,6 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<Duration?>? _durationSubscription;
   StreamSubscription<PlayerState>? _playerStateSubscription;
-  CancelToken? _downloadToken;
-
   String? _localFilePath;
   bool _localFileReady = false;
   bool _isDownloading = false;
@@ -158,7 +157,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
       sizeBytes: widget.sizeBytes,
       isMounted: () => mounted,
       download: _downloadAutomatically,
-      cancel: () => _downloadToken?.cancel('Automatic voice download cancelled.'),
+      cancel: () => ZenoraMediaTransferManager.instance.cancel(_cacheKey),
     ));
   }
 
@@ -280,7 +279,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
       return;
     }
     if (_isDownloading) {
-      _downloadToken?.cancel('Voice download cancelled by user.');
+      ZenoraMediaTransferManager.instance.cancel(_cacheKey);
       return;
     }
 
@@ -322,8 +321,6 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
     }
     if (_isDownloading) return;
 
-    final token = CancelToken();
-    _downloadToken = token;
     setState(() {
       _isDownloading = true;
       _receivedBytes = 0;
@@ -332,26 +329,28 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
     });
 
     try {
-      final savedPath = await ZenoraApiClient.instance.downloadProtectedMedia(
+      // Manual taps and centrally queued auto-downloads share one transfer.
+      // The manager attaches this widget's progress callback to an existing
+      // request instead of issuing a second network download.
+      final savedPath = await ZenoraMediaTransferManager.instance.download(
         url: url,
-        fileName: widget.fileName,
+        fileName: widget.fileName ?? 'voice.m4a',
         cacheKey: _cacheKey,
-        cancelToken: token,
-        onReceiveProgress: (received, total) {
-          if (!mounted || token.isCancelled) return;
+        onProgress: (received, total) {
+          if (!mounted) return;
           setState(() {
             _receivedBytes = received;
             _totalBytes = total;
           });
         },
       );
-      if (!mounted || token.isCancelled) return;
 
       final savedFile = File(savedPath);
       if (!await savedFile.exists() || await savedFile.length() <= 0) {
         throw StateError('The downloaded voice file is missing or empty.');
       }
 
+      if (!mounted) return;
       setState(() {
         _localFilePath = savedPath;
         _localFileReady = true;
@@ -360,7 +359,8 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
       widget.onDownloadTap(savedPath);
       unawaited(_extractVoiceWaveform(savedPath));
     } on DioException catch (error) {
-      if (!token.isCancelled && mounted) {
+      final cancelled = error.type == DioExceptionType.cancel;
+      if (!cancelled && mounted) {
         setState(() {
           _errorMessage = error.response?.statusCode == 404
               ? 'Voice file not found on the server.'
@@ -368,15 +368,14 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
         });
       }
     } catch (error) {
-      if (!token.isCancelled && mounted) {
+      if (mounted) {
         debugPrint('Zenora voice download failed: ' + error.toString());
         setState(() => _errorMessage = 'Download failed. Tap to retry.');
       }
     } finally {
-      if (mounted && identical(_downloadToken, token)) {
+      if (mounted) {
         setState(() {
           _isDownloading = false;
-          _downloadToken = null;
           _receivedBytes = 0;
           _totalBytes = 0;
         });
