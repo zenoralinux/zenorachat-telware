@@ -2,88 +2,165 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 
 void main() {
-  group('ZenoraAutoDownloadSettings', () {
-    test('mobile low preset enforces the video and document size limits', () {
+  group('ZenoraAutoDownloadSettings unified policy', () {
+    test('one size preset is applied identically to every network type', () {
       final settings = ZenoraAutoDownloadSettings.defaults();
-      expect(settings.allows('video', 10 * 1024 * 1024, 'mobile'), isTrue);
-      expect(settings.allows('video', 10 * 1024 * 1024 + 1, 'mobile'), isFalse);
-      expect(settings.allows('file', 1024 * 1024, 'mobile'), isTrue);
-      expect(settings.allows('file', 1024 * 1024 + 1, 'mobile'), isFalse);
+      for (final network in <String>['mobile', 'wifi', 'roaming', 'online']) {
+        expect(settings.allows('video', 10 * 1024 * 1024, network), isTrue);
+        expect(
+          settings.allows('video', 10 * 1024 * 1024 + 1, network),
+          isFalse,
+        );
+        expect(settings.allows('file', 1024 * 1024, network), isTrue);
+        expect(settings.allows('file', 1024 * 1024 + 1, network), isFalse);
+      }
     });
 
-    test('Wi-Fi low preset allows its larger limits', () {
+    test('photos do not depend on file-size metadata', () {
       final settings = ZenoraAutoDownloadSettings.defaults();
-      expect(settings.presets['wifi'], 0);
-      expect(settings.allows('video', 15 * 1024 * 1024, 'wifi'), isTrue);
-      expect(settings.allows('file', 3 * 1024 * 1024, 'wifi'), isTrue);
-      expect(settings.allows('video', 15 * 1024 * 1024 + 1, 'wifi'), isFalse);
+      for (final network in <String>['mobile', 'wifi', 'roaming']) {
+        expect(settings.allows('photo', 0, network), isTrue);
+        expect(settings.allows('photo', 900 * 1024 * 1024, network), isTrue);
+      }
     });
 
-    test('roaming defaults to photos and small voice only', () {
-      final settings = ZenoraAutoDownloadSettings.defaults();
-      expect(settings.allows('photo', 80 * 1024 * 1024, 'roaming'), isTrue);
-      expect(settings.allows('voice', 4 * 1024 * 1024, 'roaming'), isTrue);
-      expect(settings.allows('video', 1 * 1024 * 1024, 'roaming'), isFalse);
-      expect(settings.allows('file', 512 * 1024, 'roaming'), isFalse);
+    test('the single master switch blocks all media types', () {
+      final settings = ZenoraAutoDownloadSettings.defaults()
+          .copyWith(enabled: false);
+      for (final type in <String>[
+        'photo',
+        'video',
+        'videoNote',
+        'gif',
+        'voice',
+        'music',
+        'file',
+      ]) {
+        expect(settings.allows(type, 512 * 1024, 'wifi'), isFalse);
+      }
     });
 
-    test('media toggles are isolated by network profile', () {
-      final defaults = ZenoraAutoDownloadSettings.defaults();
-      final media = <String, Map<String, bool>>{
-        for (final entry in defaults.mediaEnabled.entries)
-          entry.key: Map<String, bool>.from(entry.value),
-      };
-      media['wifi']!['gif'] = false;
-      final settings = defaults.copyWith(mediaEnabled: media);
-      expect(settings.allows('gif', 1 * 1024 * 1024, 'wifi'), isFalse);
-      expect(settings.allows('gif', 1 * 1024 * 1024, 'mobile'), isTrue);
-    });
-
-    test('a disabled network blocks all automatic downloads', () {
+    test('one media toggle applies to mobile, Wi-Fi and roaming', () {
       final defaults = ZenoraAutoDownloadSettings.defaults();
       final settings = defaults.copyWith(
-        networkEnabled: <String, bool>{
-          ...defaults.networkEnabled,
-          'wifi': false,
+        mediaEnabled: <String, bool>{
+          ...defaults.mediaEnabled,
+          'gif': false,
         },
       );
-      expect(settings.allows('photo', 0, 'wifi'), isFalse);
+      for (final network in <String>['mobile', 'wifi', 'roaming']) {
+        expect(settings.allows('gif', 1 * 1024 * 1024, network), isFalse);
+        expect(settings.allows('photo', 0, network), isTrue);
+      }
     });
 
-    test('disabled media kinds are skipped', () {
-      final defaults = ZenoraAutoDownloadSettings.defaults();
-      final media = <String, Map<String, bool>>{
-        for (final entry in defaults.mediaEnabled.entries)
-          entry.key: Map<String, bool>.from(entry.value),
-      };
-      media['mobile']!['gif'] = false;
-      final settings = defaults.copyWith(mediaEnabled: media);
-      expect(settings.allows('gif', 1 * 1024 * 1024, 'mobile'), isFalse);
+    test('offline is the only network state that pauses the policy', () {
+      final settings = ZenoraAutoDownloadSettings.defaults();
+      expect(settings.allows('photo', 0, 'offline'), isFalse);
+      expect(settings.allows('photo', 0, 'mobile'), isTrue);
+      expect(settings.allows('photo', 0, 'wifi'), isTrue);
+      expect(settings.allows('photo', 0, 'roaming'), isTrue);
     });
 
-    test('unknown-size videos and files remain manual', () {
+    test('Low, Medium and High change the shared caps', () {
+      final low = ZenoraAutoDownloadSettings.defaults();
+      final medium = low.copyWith(preset: 1);
+      final high = low.copyWith(preset: 2);
+      const fileSize = 5 * 1024 * 1024;
+      expect(low.allows('file', fileSize, 'wifi'), isFalse);
+      expect(medium.allows('file', fileSize, 'mobile'), isTrue);
+      expect(high.allows('file', fileSize, 'roaming'), isTrue);
+    });
+
+    test('unknown-size voice remains eligible; unknown files and videos do not', () {
       final settings = ZenoraAutoDownloadSettings.defaults();
       expect(settings.allows('file', 0, 'wifi'), isFalse);
       expect(settings.allows('video', 0, 'mobile'), isFalse);
-      expect(settings.allows('voice', 0, 'mobile'), isTrue);
+      expect(settings.allows('voice', 0, 'roaming'), isTrue);
+    });
+
+    test('legacy settings merge enabled profiles and keep the lowest preset', () {
+      final migrated = ZenoraAutoDownloadSettings.fromLegacyMap(
+        <String, dynamic>{
+          'networkEnabled': <String, bool>{
+            'mobile': false,
+            'wifi': true,
+            'roaming': true,
+          },
+          'mediaEnabled': <String, dynamic>{
+            'mobile': <String, bool>{
+              'photo': true,
+              'video': true,
+              'videoNote': true,
+              'gif': true,
+              'voice': true,
+              'music': true,
+              'file': true,
+            },
+            'wifi': <String, bool>{
+              'photo': true,
+              'video': false,
+              'videoNote': false,
+              'gif': false,
+              'voice': true,
+              'music': false,
+              'file': true,
+            },
+            'roaming': <String, bool>{
+              'photo': true,
+              'video': true,
+              'videoNote': false,
+              'gif': true,
+              'voice': true,
+              'music': false,
+              'file': false,
+            },
+          },
+          'presets': <String, int>{
+            'mobile': 2,
+            'wifi': 1,
+            'roaming': 0,
+          },
+        },
+      );
+
+      expect(migrated.enabled, isTrue);
+      expect(migrated.mediaEnabled['video'], isTrue);
+      expect(migrated.mediaEnabled['gif'], isTrue);
+      expect(migrated.mediaEnabled['file'], isTrue);
+      expect(migrated.mediaEnabled['music'], isFalse);
+      expect(migrated.preset, 0);
+    });
+
+    test('all-disabled legacy profiles migrate to a disabled master switch', () {
+      final migrated = ZenoraAutoDownloadSettings.fromLegacyMap(
+        <String, dynamic>{
+          'networkEnabled': <String, bool>{
+            'mobile': false,
+            'wifi': false,
+            'roaming': false,
+          },
+          'mediaEnabled': <String, dynamic>{},
+          'presets': <String, int>{},
+        },
+      );
+      expect(migrated.enabled, isFalse);
     });
 
     test('policy survives a Map round-trip', () {
       final defaults = ZenoraAutoDownloadSettings.defaults();
-      final media = <String, Map<String, bool>>{
-        for (final entry in defaults.mediaEnabled.entries)
-          entry.key: Map<String, bool>.from(entry.value),
-      };
-      media['roaming']!['gif'] = true;
       final settings = defaults.copyWith(
-        networkEnabled: <String, bool>{...defaults.networkEnabled, 'roaming': false},
-        mediaEnabled: media,
-        presets: <String, int>{...defaults.presets, 'mobile': 2},
+        enabled: false,
+        mediaEnabled: <String, bool>{
+          ...defaults.mediaEnabled,
+          'music': true,
+        },
+        preset: 2,
       );
       final restored = ZenoraAutoDownloadSettings.fromMap(settings.toMap());
-      expect(restored.networkEnabled['roaming'], isFalse);
-      expect(restored.mediaEnabled['roaming']?['gif'], isTrue);
-      expect(restored.presets['mobile'], 2);
+      expect(restored.enabled, isFalse);
+      expect(restored.mediaEnabled['music'], isTrue);
+      expect(restored.preset, 2);
     });
   });
 }
