@@ -154,7 +154,13 @@ class ZenoraAutoDownloadScanner {
             final mediaType = kind == 'video' ? 'video' : 'photo';
             final uploadId = _asInt(item['uploadId'] ?? item['upload_id']);
             final cacheKey = '${mediaType}_${messageId}_$uploadId';
-            final itemPath = (item['filePath'] ?? item['file_path'] ?? '').toString();
+            final itemLocalPath =
+                (item['filePath'] ?? item['file_path'] ?? '').toString().trim();
+            final itemPath = itemLocalPath.isNotEmpty
+                ? itemLocalPath
+                : items.length == 1
+                    ? (content.filePath ?? '')
+                    : '';
             final url = _protectedDownloadUrl(
               downloadUrl: (item['downloadUrl'] ?? item['download_url'])?.toString(),
               mediaUrl: (item['fileUrl'] ?? item['file_url'])?.toString(),
