@@ -180,9 +180,16 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _requestAutoDownloadSync(ref.read(userProvider)?.id ?? '');
+  }
+
+  @override
   void didUpdateWidget(covariant ChatMessagesList oldWidget) {
     super.didUpdateWidget(oldWidget);
     _syncMediaQueue();
+    _requestAutoDownloadSync(ref.read(userProvider)?.id ?? '');
   }
 
   void _syncMediaQueue() {
@@ -242,8 +249,11 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(userProvider, (previous, next) {
+      final nextUserId = next?.id ?? '';
+      if (nextUserId.isNotEmpty) _requestAutoDownloadSync(nextUserId);
+    });
     final currentUserId = ref.watch(userProvider)?.id ?? '';
-    _requestAutoDownloadSync(currentUserId);
     // Index message relationships once per build. The previous per-row
     // indexWhere()/where() scans approached O(N^2) for long conversations.
     final messageIndexById = <String, int>{};
