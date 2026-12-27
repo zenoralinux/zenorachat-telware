@@ -41,6 +41,19 @@ class MainActivity : FlutterActivity() {
 
     private fun currentAutoDownloadNetworkType(): String {
         val connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            val legacyInfo = connectivity.activeNetworkInfo ?: return "offline"
+            if (legacyInfo.type == ConnectivityManager.TYPE_MOBILE) {
+                val roaming = try {
+                    (getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager).isNetworkRoaming
+                } catch (_: Exception) {
+                    false
+                }
+                return if (roaming) "roaming" else "mobile"
+            }
+            return if (connectivity.isActiveNetworkMetered) "mobile" else "wifi"
+        }
+
         val network = connectivity.activeNetwork ?: return "offline"
         val capabilities = connectivity.getNetworkCapabilities(network) ?: return "offline"
 

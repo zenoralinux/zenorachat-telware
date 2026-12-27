@@ -54,7 +54,7 @@ class _WifiMediaScreenState extends ConsumerState<WifiMediaScreen> {
       videoNotes = media['videoNote'] ?? true;
       music = media['music'] ?? false;
       preset = settings.presets[widget.network] ??
-          (widget.network == 'wifi' ? 1 : 0);
+          0;
     });
   }
 

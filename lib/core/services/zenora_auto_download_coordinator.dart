@@ -49,7 +49,7 @@ class ZenoraAutoDownloadSettings {
 
   static final Map<String, int> _defaultPresets = <String, int>{
     'mobile': 0,
-    'wifi': 1,
+    'wifi': 0,
     'roaming': 0,
   };
 
