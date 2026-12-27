@@ -1,4 +1,5 @@
 // ignore_for_file: avoid_manual_providers_as_generated_provider_dependency
+import 'dart:async';
 import 'dart:io';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -12,6 +13,7 @@ import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/providers/token_provider.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/features/auth/repository/auth_local_repository.dart';
 import 'package:telware_cross_platform/features/auth/repository/auth_remote_repository.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_security_repository.dart';
@@ -47,6 +49,7 @@ class AuthViewModel extends _$AuthViewModel {
       final user = mockUsers[0];
       ref.read(userProvider.notifier).update((_) => user);
       state = AuthState.authenticated;
+      unawaited(ZenoraAutoDownloadCoordinator.refreshPending());
       return;
     }
 
@@ -67,10 +70,12 @@ class AuthViewModel extends _$AuthViewModel {
         return;
       }
       state = AuthState.authenticated;
+      unawaited(ZenoraAutoDownloadCoordinator.refreshPending());
     }, (user) {
       ref.read(authLocalRepositoryProvider).setUser(user);
       ref.read(userProvider.notifier).update((_) => user);
       state = AuthState.authenticated;
+      unawaited(ZenoraAutoDownloadCoordinator.refreshPending());
     });
   }
 
@@ -322,6 +327,7 @@ class AuthViewModel extends _$AuthViewModel {
     state = AuthState.loading;
 
     if (USE_MOCK_DATA) {
+      await ZenoraAutoDownloadCoordinator.pauseForAccountChange();
       await Future.delayed(const Duration(seconds: 1));
       await ref.read(authLocalRepositoryProvider).deleteToken();
       ref.read(tokenProvider.notifier).update((_) => null);
@@ -384,6 +390,7 @@ class AuthViewModel extends _$AuthViewModel {
   }
 
   Future<void> _handleLogOutState() async {
+    await ZenoraAutoDownloadCoordinator.pauseForAccountChange();
     final currentUser = ref.read(userProvider);
     if (currentUser?.id != null && ref.read(tokenProvider) != null) {
       ref.read(chattingControllerProvider).clear();

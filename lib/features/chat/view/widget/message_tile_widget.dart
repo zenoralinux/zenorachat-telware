@@ -1874,6 +1874,7 @@ class MessageTileWidget extends ConsumerWidget {
           hasReadReceipt: messageModel.hasReadReceipt,
           showMessageStatus: showVoiceStatus,
           duration: audioContent is AudioContent ? audioContent.duration : null,
+          sizeBytes: audioContent is AudioContent ? (audioContent.sizeBytes ?? 0) : 0,
           filePath: audioContent?.toJson()["filePath"],
           fileName: audioContent?.toJson()["fileName"],
           url: audioContent is AudioContent ? audioContent.downloadUrl : null,

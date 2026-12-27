@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 import 'package:video_player/video_player.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/download_widget.dart';
@@ -14,6 +16,8 @@ class StickerMessageWidget extends StatefulWidget {
   final String? url;
   final void Function(String?) onDownloadTap;
   final VoidCallback? onOpenPack;
+  final String? cacheKey;
+  final String chatType;
 
   const StickerMessageWidget({
     super.key,
@@ -22,6 +26,8 @@ class StickerMessageWidget extends StatefulWidget {
     this.url,
     required this.stickerName,
     this.onOpenPack,
+    this.cacheKey,
+    this.chatType = 'unknown',
   });
 
   @override
@@ -57,47 +63,40 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
     }
   }
 
+  String _protectedDownloadUrl() {
+    final raw = (widget.url ?? '').trim();
+    if (raw.isEmpty) return '';
+    final uri = Uri.tryParse(raw);
+    if (uri != null && uri.path.endsWith('/media_download.php')) return raw;
+    return ZenoraApiClient.instance.mediaDownloadUrlFromPublicUrl(raw);
+  }
+
   void _scheduleAutomaticDownload() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _filePath == null && !_isDownloading) {
-        unawaited(_downloadSticker());
-      }
+      if (!mounted || _filePath != null || _isDownloading) return;
+      unawaited(_queueAutomaticStickerDownload());
     });
   }
 
-  Future<void> _downloadSticker() async {
-    if (_isDownloading || widget.url?.trim().isNotEmpty != true) return;
-
-    setState(() {
-      _isDownloading = true;
-    });
-
-    try {
-      final path = await downloadAndSaveStickerFile(
-        widget.url,
-        widget.stickerName,
-      );
-      if (!mounted) return;
-
-      if (path != null && File(path).existsSync()) {
-        setState(() {
-          _filePath = path;
-          _isDownloading = false;
-        });
+  Future<void> _queueAutomaticStickerDownload() async {
+    final url = _protectedDownloadUrl();
+    if (url.isEmpty) return;
+    await ZenoraAutoDownloadCoordinator.schedule(
+      url: url,
+      cacheKey: (widget.cacheKey ?? '').trim().isNotEmpty
+          ? widget.cacheKey!.trim()
+          : 'sticker-' + widget.stickerName,
+      fileName: widget.stickerName,
+      mediaType: 'sticker',
+      chatType: widget.chatType,
+      sizeBytes: 0,
+      existingPath: widget.filePath,
+      onDownloaded: (path) {
+        if (!mounted || !File(path).existsSync()) return;
+        setState(() => _filePath = path);
         widget.onDownloadTap(path);
-      } else {
-        setState(() {
-          _isDownloading = false;
-        });
-      }
-    } catch (error) {
-      debugPrint('Automatic sticker download failed: $error');
-      if (mounted) {
-        setState(() {
-          _isDownloading = false;
-        });
-      }
-    }
+      },
+    );
   }
 
   Widget _buildDownloadControl() {
