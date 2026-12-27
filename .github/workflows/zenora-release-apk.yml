@@ -1418,7 +1418,7 @@ jobs:
           NOTES_FILE="$RUNNER_TEMP/zenora-release-notes.md"
           cat > "$NOTES_FILE" <<'NOTES'
           Zenora chat Android arm64-v8a release.
-          - Automatic media downloads now scan the loaded conversation history centrally, resume persisted requests at app startup, normalize every media URL through one protected-download resolver, classify validated VPN networks conservatively, persist policy-block reasons and retry network-stalled queue entries.
+          - Automatic media downloads now scan the loaded conversation history centrally, resume persisted requests at app startup, normalize every media URL through one protected-download resolver, classify validated VPN networks conservatively, preserve roaming safety, persist policy-block reasons and retry network-stalled queue entries; mixed-album cache paths are restored by upload ID or stable attachment index.
           - Full-screen Back and in-bubble Reply arbitrate by direction before gesture acceptance: Back-direction swipes pop the route, Reply-direction swipes reply, and vertical scrolling remains available in LTR and RTL.
           - Received reply headers retain the original sender or source channel profile accent. Outgoing reply headers use the existing translucent white surface with white title, icon and leading accent.
           - Channel posts mirrored into groups use the source channel room identity for sender-name and avatar accents, rather than the original author ID or group room ID.
