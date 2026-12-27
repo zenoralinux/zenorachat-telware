@@ -252,7 +252,7 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
         normalized == 'roaming' || normalized == 'offline') {
       return normalized;
     }
-    return 'mobile';
+    return 'offline';
   }
 
   Future<void> refreshNetworkType({bool notify = true}) async {
@@ -260,9 +260,9 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
       final result = await _networkMethod.invokeMethod<String>('getNetworkType');
       _networkType = _normalizeNetwork(result);
     } catch (error) {
-      // Fail closed as mobile: Wi-Fi-only policy is never assumed when the
-      // native connectivity provider is unavailable.
-      _networkType = 'mobile';
+      // Fail closed when native connectivity cannot be inspected. Never
+      // guess a metered network and start a transfer without a known policy.
+      _networkType = 'offline';
       debugPrint('[Zenora auto-download] network detection fallback: $error');
     }
     if (notify) await _reevaluateAll();
