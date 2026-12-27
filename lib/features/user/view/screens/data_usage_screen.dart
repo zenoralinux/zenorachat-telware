@@ -125,7 +125,7 @@ class _DataUsageScreenState extends State<DataUsageScreen> {
               }),
             const SizedBox(height: 14),
             Text(
-              'Statistics are measured by ZenoraChat on this device. HTTP traffic and tracked media transfers are included; Android system totals and third-party app traffic are not.',
+              'Statistics are measured by ZenoraChat on this device. HTTP requests, Socket.IO payloads and tracked media transfers are included; Android system totals, third-party app traffic and WebRTC call media are not.',
               style: TextStyle(color: Palette.accentText, fontSize: 12, height: 1.4),
             ),
             const SizedBox(height: 18),
