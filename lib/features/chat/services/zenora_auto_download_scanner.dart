@@ -173,7 +173,6 @@ class ZenoraAutoDownloadScanner {
             downloadUrl: _protectedDownloadUrl(
               downloadUrl: content.downloadUrl,
               mediaUrl: content.mediaUrl,
-              storedName: content.storedName,
             ),
             fileName: content.fileName ?? 'photo.jpg',
             sizeBytes: content.sizeBytes ?? 0,
