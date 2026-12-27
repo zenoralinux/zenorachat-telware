@@ -19,6 +19,8 @@ class GifMessageWidget extends StatelessWidget {
     this.gifHeight = 0,
     this.sizeBytes = 0,
     this.autoDownload = false,
+    this.autoDownloadEligible = false,
+    this.onDownloaded,
   });
 
   final String url;
@@ -32,6 +34,8 @@ class GifMessageWidget extends StatelessWidget {
   final int gifHeight;
   final int sizeBytes;
   final bool autoDownload;
+  final bool autoDownloadEligible;
+  final void Function(String path)? onDownloaded;
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +83,8 @@ class GifMessageWidget extends StatelessWidget {
                 fit: BoxFit.cover,
                 enableTapToPause: false,
                 autoDownload: autoDownload,
+                autoDownloadEligible: autoDownloadEligible,
+                onDownloaded: onDownloaded,
                 manualDownload: !autoDownload,
               ),
             ),

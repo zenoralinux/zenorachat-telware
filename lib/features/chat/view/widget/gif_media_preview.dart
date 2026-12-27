@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
+import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_cached_media_preview.dart';
@@ -71,6 +72,7 @@ class GifMediaPreview extends StatefulWidget {
     this.fit = BoxFit.contain,
     this.enableTapToPause = false,
     this.autoDownload = false,
+    this.autoDownloadEligible = false,
     this.manualDownload = false,
     this.onDownloaded,
   });
@@ -86,6 +88,7 @@ class GifMediaPreview extends StatefulWidget {
   final BoxFit fit;
   final bool enableTapToPause;
   final bool autoDownload;
+  final bool autoDownloadEligible;
   final bool manualDownload;
   final void Function(String path)? onDownloaded;
 
@@ -156,7 +159,39 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    unawaited(_restoreCachedMedia());
+    unawaited(_restoreCachedMedia().then((_) => _scheduleAutoDownload()));
+  }
+
+  void _scheduleAutoDownload() {
+    final key = _cacheKey.isNotEmpty ? _cacheKey : 'gif-' + widget.uploadId.toString();
+    final local = (widget.filePath ?? '').trim();
+    final cached = (_downloadedPath ?? '').trim();
+    if (!widget.autoDownloadEligible ||
+        (local.isNotEmpty && File(local).existsSync()) ||
+        (cached.isNotEmpty && File(cached).existsSync()) ||
+        _downloadSource.isEmpty || _failed) return;
+    unawaited(ZenoraAutoDownloadCoordinator.instance.schedule(
+      cacheKey: key,
+      mediaType: 'gif',
+      sizeBytes: widget.sizeBytes,
+      isMounted: () => mounted,
+      download: _downloadAutomatically,
+      cancel: () => ZenoraMediaTransferManager.instance.cancel(key),
+    ));
+  }
+
+  Future<void> _downloadAutomatically() async {
+    final path = await _ensureDownloadedMedia();
+    if (path == null || !await File(path).exists()) {
+      throw StateError('Automatic GIF download did not complete.');
+    }
+    if (!mounted) return;
+    setState(() {
+      _downloadedPath = path;
+      _failed = false;
+    });
+    widget.onDownloaded?.call(path);
+    _syncPlayback();
   }
 
   Future<void> _restoreCachedMedia() async {
@@ -204,7 +239,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       _downloadedPath = null;
       _downloadFuture = null;
       unawaited(_disposeController());
-      unawaited(_restoreCachedMedia());
+      unawaited(_restoreCachedMedia().then((_) => _scheduleAutoDownload()));
       _scheduleVisibilityCheck();
     }
   }

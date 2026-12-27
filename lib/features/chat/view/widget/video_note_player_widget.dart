@@ -14,6 +14,7 @@ import 'package:telware_cross_platform/core/routes/zenora_route_observer.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_video_note_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
+import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 
 /// Native circular playback surface for Zenora Video Notes only.
 /// Regular videos, GIFs and stickers deliberately keep their own widgets.
@@ -28,6 +29,8 @@ class VideoNotePlayerWidget extends StatefulWidget {
   final String roomId;
   final String messageId;
   final int uploadId;
+  final int sizeBytes;
+  final bool autoDownloadEligible;
   final bool isUploading;
   final double uploadProgress;
   final bool uploadFailed;
@@ -48,6 +51,8 @@ class VideoNotePlayerWidget extends StatefulWidget {
     this.roomId = '',
     this.messageId = '',
     this.uploadId = 0,
+    this.sizeBytes = 0,
+    this.autoDownloadEligible = false,
     this.isUploading = false,
     this.uploadProgress = 0,
     this.uploadFailed = false,
@@ -127,7 +132,27 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
       _controller!.addListener(_handlePlayerChanged);
       _playback.attachOwner(_resolvedMessageKey);
     } else {
-      unawaited(_restoreOrInitializeLocalVideoNote());
+      unawaited(_restoreOrInitializeLocalVideoNote().then((_) => _scheduleAutoDownload()));
+    }
+  }
+
+  void _scheduleAutoDownload() {
+    if (!widget.autoDownloadEligible || widget.isUploading || widget.uploadFailed ||
+        _hasDownloadedFile || (widget.downloadUrl ?? '').trim().isEmpty) return;
+    unawaited(ZenoraAutoDownloadCoordinator.instance.schedule(
+      cacheKey: 'video-note:' + _resolvedMessageKey,
+      mediaType: 'videoNote',
+      sizeBytes: widget.sizeBytes,
+      isMounted: () => mounted,
+      download: _downloadAutomatically,
+      cancel: _cancelDownload,
+    ));
+  }
+
+  Future<void> _downloadAutomatically() async {
+    await _downloadVideoNote(playAfterDownload: false);
+    if (!_hasDownloadedFile) {
+      throw StateError('Automatic video message download did not complete.');
     }
   }
 
