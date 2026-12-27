@@ -91,7 +91,7 @@ List<ZenoraAutoDownloadMediaDescriptor> buildZenoraAutoDownloadDescriptors({
     final uploadId = content.uploadId ?? 0;
     add(
       url: url,
-      cacheKey: 'gif-\${_safeCachePart(roomId)}-\${_safeCachePart(messageId)}-$uploadId',
+      cacheKey: 'gif-' + _safeCachePart(roomId) + '-' + _safeCachePart(messageId) + '-' + uploadId.toString(),
       fileName: content.fileName ?? 'GIF',
       mediaType: 'gifs',
       sizeBytes: content.sizeBytes ?? 0,
@@ -137,7 +137,7 @@ List<ZenoraAutoDownloadMediaDescriptor> buildZenoraAutoDownloadDescriptors({
             (item['filePath'] ?? item['file_path'] ?? '').toString().trim();
         add(
           url: url,
-          cacheKey: '$prefix\${_safeCachePart(messageId)}_$stableId',
+          cacheKey: prefix + _safeCachePart(messageId) + '_' + stableId.toString(),
           fileName: fileName.isEmpty
               ? (mediaType == 'videos'
                   ? 'video.mp4'
@@ -163,7 +163,7 @@ List<ZenoraAutoDownloadMediaDescriptor> buildZenoraAutoDownloadDescriptors({
     );
     add(
       url: url,
-      cacheKey: 'photo_\${_safeCachePart(messageId)}_\${content.uploadId ?? 0}',
+      cacheKey: 'photo_' + _safeCachePart(messageId) + '_' + (content.uploadId ?? 0).toString(),
       fileName: content.fileName ?? 'photo.jpg',
       mediaType: 'photos',
       sizeBytes: content.sizeBytes ?? 0,
@@ -184,7 +184,7 @@ List<ZenoraAutoDownloadMediaDescriptor> buildZenoraAutoDownloadDescriptors({
     if (content.isVideoNote) {
       add(
         url: url,
-        cacheKey: 'video-note_\${roomId}:\${messageId}_$uploadId',
+        cacheKey: 'video-note_' + roomId + ':' + messageId + '_' + uploadId.toString(),
         fileName: content.fileName ?? 'video-note.mp4',
         mediaType: 'videoNotes',
         sizeBytes: content.sizeBytes ?? 0,
@@ -194,7 +194,7 @@ List<ZenoraAutoDownloadMediaDescriptor> buildZenoraAutoDownloadDescriptors({
     } else {
       add(
         url: url,
-        cacheKey: 'video_\${_safeCachePart(messageId)}_$uploadId',
+        cacheKey: 'video_' + _safeCachePart(messageId) + '_' + uploadId.toString(),
         fileName: content.fileName ?? 'video.mp4',
         mediaType: 'videos',
         sizeBytes: content.sizeBytes ?? 0,
