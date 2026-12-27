@@ -25,6 +25,7 @@ import 'package:telware_cross_platform/features/groups/repository/zenora_room_ac
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
 import 'package:telware_cross_platform/features/user/view/widget/profile_shared_content_tab.dart';
+import 'package:telware_cross_platform/features/user/view/widget/zenora_profile_photo_viewer.dart';
 
 class ChatInfoScreen extends ConsumerStatefulWidget {
   static const String route = '/chat-info';
@@ -569,6 +570,30 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
     context.push(Routes.addMembersScreen, extra: chat.id ?? '');
   }
 
+  Future<void> _openRoomPhotoGallery() async {
+    final roomId = int.tryParse(chat.id ?? '') ?? 0;
+    if (roomId <= 0 || !_isGroupOrChannel || !mounted) return;
+    await showZenoraProfilePhotoViewer(
+      context: context,
+      photos: const <Map<String, dynamic>>[],
+      initialIndex: 0,
+      title: chat.title,
+      ownerId: roomId,
+      isOwnProfile: false,
+      canManagePhotos: _canEditRoomInfo,
+      initialPreviewBytes: chat.photoBytes,
+      loadPhotos: () =>
+          _roomProfileRepository.fetchRoomProfilePhotos(roomId),
+      uploadPhoto: (file) =>
+          _roomProfileRepository.uploadRoomProfilePhoto(roomId, file),
+      setCurrentPhoto: (photoId) =>
+          _roomProfileRepository.setRoomProfilePhotoAsCurrent(roomId, photoId),
+      deletePhoto: (photoId) =>
+          _roomProfileRepository.deleteRoomProfilePhoto(roomId, photoId),
+      onChanged: _refreshRoomProfileInView,
+    );
+  }
+
   Future<void> _openMemberProfile(Map<String, dynamic> member) async {
     final userId = (member['id'] ?? '').toString().trim();
     final roomId = int.tryParse(chat.id ?? '') ?? 0;
@@ -695,6 +720,8 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                     displayName: chat.title,
                     substring: '$roomMemberCount members',
                     avatarIdentity: _chatProfileAvatarIdentity(),
+                    onPhotoTap:
+                        _isGroupOrChannel ? _openRoomPhotoGallery : null,
                   ),
                   centerTitle: true,
                   background: Container(
