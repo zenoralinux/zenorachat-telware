@@ -43,6 +43,8 @@ import 'package:telware_cross_platform/features/user/view/screens/change_email_s
 import 'package:telware_cross_platform/features/user/view/screens/change_number_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/change_username_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/data_and_storage_screen.dart';
+import 'package:telware_cross_platform/features/user/view/screens/data_usage_screen.dart';
+import 'package:telware_cross_platform/features/user/view/screens/storage_usage_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/invites_permissions_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/last_seen_privacy_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/phone_privacy_screen.dart';
@@ -126,6 +128,8 @@ class Routes {
   static const String roomRecentActionsScreen = RoomRecentActionsScreen.route;
   static const String captionScreen = CaptionScreen.route;
   static const String dataAndStorageScreen = DataAndStorageScreen.route;
+  static const String storageUsageScreen = StorageUsageScreen.route;
+  static const String dataUsageScreen = DataUsageScreen.route;
   static const String wifiMediaScreen = WifiMediaScreen.route;
 
   static TelegramSwipePage<void> _telegramPage(
@@ -738,6 +742,14 @@ class Routes {
           GoRoute(
             path: Routes.dataAndStorageScreen,
             pageBuilder: (context, state) => _telegramPage(state, const DataAndStorageScreen()),
+          ),
+          GoRoute(
+            path: Routes.storageUsageScreen,
+            pageBuilder: (context, state) => _telegramPage(state, const StorageUsageScreen()),
+          ),
+          GoRoute(
+            path: Routes.dataUsageScreen,
+            pageBuilder: (context, state) => _telegramPage(state, const DataUsageScreen()),
           ),
           GoRoute(
             path: Routes.wifiMediaScreen,
