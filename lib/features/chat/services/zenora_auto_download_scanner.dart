@@ -390,8 +390,6 @@ class ZenoraAutoDownloadScanner {
       cacheKey: candidate.cacheKey,
       mediaType: candidate.mediaType,
       sizeBytes: candidate.sizeBytes,
-      isMounted: () => true,
-      attachToExisting: false,
       cancel: candidate.videoNote
           ? () => activeVideoNoteToken?.cancel('Auto-download policy changed.')
           : () => ZenoraMediaTransferManager.instance.cancel(candidate.cacheKey),
