@@ -991,7 +991,7 @@ class _ZenoraStorageUsageScreenState extends State<ZenoraStorageUsageScreen> {
             Center(
               child: Text(
                 deviceTotal > 0
-                    ? 'ZenoraChat uses ${usedByAppPercent.toStringAsFixed(0)}% of your device storage.'
+                    ? 'Your ZenoraChat media cache uses ${usedByAppPercent.toStringAsFixed(0)}% of your device storage.'
                     : 'Local cache used by ZenoraChat on this device.',
                 style: const TextStyle(color: _muted, fontSize: 14),
                 textAlign: TextAlign.center,

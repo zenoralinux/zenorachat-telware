@@ -39,9 +39,6 @@ void main() {
     await ZenoraDataStorageManager.instance.loadSettings(force: true);
   });
 
-  tearDownAll
-  });
-
   tearDownAll(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);

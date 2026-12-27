@@ -170,8 +170,8 @@ class ZenoraApiClient {
     if (kind.contains('video') || kind.contains('gif')) return 'videos';
     if (kind.contains('music') || kind.contains('audio')) return 'music';
     if (kind.contains('document') || kind.contains('file')) return 'documents';
-    if (RegExp(r'\.(jpe?g|png|webp|avif|heic|gif)(?:[?# ]|$)').hasMatch(candidate)) return 'photos';
-    if (RegExp(r'\.(mp4|webm|mov|mkv|m4v|3gp|ogv)(?:[?# ]|$)').hasMatch(candidate)) return 'videos';
+    if (RegExp(r'\.(jpe?g|png|webp|avif|heic)(?:[?# ]|$)').hasMatch(candidate)) return 'photos';
+    if (RegExp(r'\.(mp4|webm|mov|mkv|m4v|3gp|ogv|gif)(?:[?# ]|$)').hasMatch(candidate)) return 'videos';
     if (RegExp(r'\.(mp3|m4a|aac|ogg|opus|wav|flac)(?:[?# ]|$)').hasMatch(candidate)) {
       return candidate.contains('voice') ? 'voiceMessages' : 'music';
     }

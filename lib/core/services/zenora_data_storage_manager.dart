@@ -579,9 +579,9 @@ class ZenoraDataStorageManager {
     }
     if (lower.contains('story') || name.startsWith('story_')) return 'stories';
     const images = <String>{
-      'jpg','jpeg','png','webp','gif','avif','bmp','heic','heif'
+      'jpg','jpeg','png','webp','avif','bmp','heic','heif'
     };
-    const videos = <String>{'mp4','webm','mov','mkv','ogv','3gp','m4v'};
+    const videos = <String>{'mp4','webm','mov','mkv','ogv','3gp','m4v','gif'};
     const audio = <String>{'mp3','m4a','aac','ogg','wav','flac','opus','audio'};
     const documents = <String>{
       'pdf','doc','docx','xls','xlsx','ppt','pptx','txt','rtf','zip',
