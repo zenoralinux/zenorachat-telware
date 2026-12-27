@@ -19,6 +19,7 @@ class ZenoraContactsRepository {
   final ZenoraApiClient _api = ZenoraApiClient.instance;
   List<ZenoraContact>? _contactsCache;
   DateTime? _contactsCacheAt;
+  String? _contactsCacheScope;
   static const Duration _cacheLifetime = Duration(seconds: 45);
 
   Map<String, dynamic> _map(dynamic value) {
@@ -122,12 +123,19 @@ class ZenoraContactsRepository {
   void invalidateCache() {
     _contactsCache = null;
     _contactsCacheAt = null;
+    _contactsCacheScope = null;
     unawaited(_deleteOfflineIndexes());
   }
 
   Future<List<ZenoraContact>> fetchContacts({
     bool forceRefresh = false,
   }) async {
+    final scope = await _api.offlineCacheScope();
+    if (_contactsCacheScope != scope) {
+      _contactsCache = null;
+      _contactsCacheAt = null;
+      _contactsCacheScope = scope;
+    }
     final cached = _contactsCache;
     final cachedAt = _contactsCacheAt;
     if (!forceRefresh &&

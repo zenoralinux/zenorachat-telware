@@ -339,26 +339,31 @@ class ZenoraApiClient {
 
   /// Downloads a protected avatar through the shared PHP-cookie session.
   /// Concurrent rows share one future and successful images stay in memory.
-  Future<Uint8List?> downloadAvatarBytes(dynamic rawAvatarPath) {
+  Future<Uint8List?> downloadAvatarBytes(dynamic rawAvatarPath) async {
     final url = avatarThumbnailUrl(rawAvatarPath);
-    if (url.isEmpty) return Future<Uint8List?>.value(null);
-    final cached = _avatarBytesCache[url];
-    if (cached != null) return cached;
-    final pending = _loadAvatarBytes(url);
-    _avatarBytesCache[url] = pending;
+    if (url.isEmpty) return null;
+    final scope = await offlineCacheScope();
+    final cacheIdentity = '$scope|$url';
+    final cached = _avatarBytesCache[cacheIdentity];
+    if (cached != null) {
+      try {
+        return await cached;
+      } catch (_) {
+        _avatarBytesCache.remove(cacheIdentity);
+        rethrow;
+      }
+    }
+    final pending = _loadPersistentAvatarBytes(url, 'avatar');
+    _avatarBytesCache[cacheIdentity] = pending;
     while (_avatarBytesCache.length > 256) {
       _avatarBytesCache.remove(_avatarBytesCache.keys.first);
     }
-    return pending;
-  }
-
-  Future<Uint8List?> _loadAvatarBytes(String url) async {
     try {
-      final bytes = await _loadPersistentAvatarBytes(url, 'avatar');
-      if (bytes == null) _avatarBytesCache.remove(url);
+      final bytes = await pending;
+      if (bytes == null) _avatarBytesCache.remove(cacheIdentity);
       return bytes;
     } catch (_) {
-      _avatarBytesCache.remove(url);
+      _avatarBytesCache.remove(cacheIdentity);
       rethrow;
     }
   }
@@ -384,28 +389,31 @@ class ZenoraApiClient {
 
   /// Downloads a reaction thumbnail with the persisted PHP session cookie.
   /// Repeated chips and detail rows share the same in-flight/cached bytes.
-  Future<Uint8List?> downloadReactionAvatarBytes(dynamic rawAvatarUrl) {
+  Future<Uint8List?> downloadReactionAvatarBytes(dynamic rawAvatarUrl) async {
     final url = reactionAvatarUrl(rawAvatarUrl);
-    if (url.isEmpty) return Future<Uint8List?>.value(null);
-
-    final cached = _reactionAvatarBytesCache[url];
-    if (cached != null) return cached;
-
-    final pending = _loadReactionAvatarBytes(url);
-    _reactionAvatarBytesCache[url] = pending;
+    if (url.isEmpty) return null;
+    final scope = await offlineCacheScope();
+    final cacheIdentity = '$scope|$url';
+    final cached = _reactionAvatarBytesCache[cacheIdentity];
+    if (cached != null) {
+      try {
+        return await cached;
+      } catch (_) {
+        _reactionAvatarBytesCache.remove(cacheIdentity);
+        return null;
+      }
+    }
+    final pending = _loadPersistentAvatarBytes(url, 'reaction');
+    _reactionAvatarBytesCache[cacheIdentity] = pending;
     while (_reactionAvatarBytesCache.length > 256) {
       _reactionAvatarBytesCache.remove(_reactionAvatarBytesCache.keys.first);
     }
-    return pending;
-  }
-
-  Future<Uint8List?> _loadReactionAvatarBytes(String url) async {
     try {
-      final bytes = await _loadPersistentAvatarBytes(url, 'reaction');
-      if (bytes == null) _reactionAvatarBytesCache.remove(url);
+      final bytes = await pending;
+      if (bytes == null) _reactionAvatarBytesCache.remove(cacheIdentity);
       return bytes;
     } catch (error) {
-      _reactionAvatarBytesCache.remove(url);
+      _reactionAvatarBytesCache.remove(cacheIdentity);
       debugPrint('Zenora reaction avatar download failed: $error');
       return null;
     }

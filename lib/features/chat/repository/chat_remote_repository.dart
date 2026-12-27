@@ -485,11 +485,13 @@ class ChatRemoteRepository {
     Iterable<UserModel> users,
   ) async {
     final tasks = <Future<void>>[];
+    final accountScope = await ZenoraApiClient.instance.offlineCacheScope();
 
     for (final chat in chats) {
       final url = chat.photo ?? '';
       if (url.isEmpty) continue;
-      final cachedBytes = _roomListAvatarCache[url];
+      final cacheKey = '$accountScope|$url';
+      final cachedBytes = _roomListAvatarCache[cacheKey];
       if (cachedBytes != null) {
         chat.photoBytes = cachedBytes;
         continue;
@@ -498,7 +500,7 @@ class ChatRemoteRepository {
         try {
           final bytes = await downloadImage(url);
           if (bytes != null) {
-            _roomListAvatarCache[url] = bytes;
+            _roomListAvatarCache[cacheKey] = bytes;
             chat.photoBytes = bytes;
           }
         } catch (error) {
@@ -510,7 +512,8 @@ class ChatRemoteRepository {
     for (final user in users) {
       final url = user.photo ?? '';
       if (url.isEmpty) continue;
-      final cachedBytes = _roomListAvatarCache[url];
+      final cacheKey = '$accountScope|$url';
+      final cachedBytes = _roomListAvatarCache[cacheKey];
       if (cachedBytes != null) {
         user.photoBytes = cachedBytes;
         continue;

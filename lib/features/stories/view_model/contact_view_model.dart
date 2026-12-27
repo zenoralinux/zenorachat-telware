@@ -52,14 +52,12 @@ class ContactViewModel extends StateNotifier<ContactViewModelState> {
     // Previously a cold offline launch waited for the remote repository and
     // left the persisted stories and their downloaded image bytes undisplayed.
     final localContacts = _contactsLocalRepository.getAllContactsFromHive();
-    if (localContacts.isNotEmpty) {
-      state = state.copyWith(
-        contacts: List<ContactModel>.unmodifiable(localContacts),
-        isLoading: true,
-      );
-    } else {
-      state = state.copyWith(isLoading: true);
-    }
+    // Clear any in-memory snapshot from a previous account even when the new
+    // account has no Stories or the network is currently unavailable.
+    state = state.copyWith(
+      contacts: List<ContactModel>.unmodifiable(localContacts),
+      isLoading: true,
+    );
 
     try {
       final usersFromBackEnd =
