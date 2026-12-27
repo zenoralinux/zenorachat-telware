@@ -26,7 +26,9 @@ ZenoraAutoDownloadScanner only considers message bubbles that remain at
 least 50% visible for 300 ms. Messages built in the ListView cache extent,
 messages outside the viewport, and messages merely loaded from history are
 not eligible. A queued task cannot start after its message leaves the viewport;
-a transfer that has already started is allowed to finish. An album is treated
+a transfer that has already started is allowed to finish. The central scanner
+and each media bubble use one shared transfer key with duplicate observer
+downloads disabled, so only one network transfer owns a key at a time. An album is treated
 as one visible bubble and its attachments share the same visibility gate.
 Saved Messages explicitly treats the current account's own posts as archive
 content. Ordinary private and group rooms require the authenticated user ID

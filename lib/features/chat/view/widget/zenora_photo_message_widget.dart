@@ -378,6 +378,9 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
       mediaType: _isVideo ? 'video' : 'photo',
       sizeBytes: sizeBytes,
       isMounted: () => downloadStarted || (mounted && widget.autoDownloadEligible),
+      // The central scanner and this bubble share one transfer key. Do not
+      // attach a second downloader to the same in-flight queue item.
+      attachToExisting: false,
       download: () async {
         downloadStarted = true;
         await _downloadAutomatically();

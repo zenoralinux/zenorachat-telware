@@ -159,6 +159,9 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
       mediaType: 'voice',
       sizeBytes: widget.sizeBytes,
       isMounted: () => downloadStarted || (mounted && widget.autoDownloadEligible),
+      // The central scanner and this bubble share one transfer key. Do not
+      // attach a second downloader to the same in-flight queue item.
+      attachToExisting: false,
       download: () async {
         downloadStarted = true;
         await _downloadAutomatically();
