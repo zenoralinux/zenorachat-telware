@@ -525,23 +525,19 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
 
   Future<void> _openProfilePhotoGallery() async {
     final ownerId = _profileUserId();
-    if (ownerId <= 0 || _profileBusy) return;
+    if (ownerId <= 0 || !mounted) return;
     try {
-      final photos = await _profileRepository.fetchProfilePhotos(ownerId);
-      if (!mounted) return;
-      if (!_isCurrentUser && photos.isEmpty) return;
-      var currentIndex = photos.indexWhere((photo) {
-        final value = photo['is_current'];
-        return value == true || value == 1 || value == '1';
-      });
-      if (currentIndex < 0) currentIndex = 0;
+      // Present the viewer immediately. Gallery metadata, thumbnails and full
+      // images load after the overlay is visible rather than blocking the tap.
       await showZenoraProfilePhotoViewer(
         context: context,
-        photos: photos,
-        initialIndex: currentIndex,
+        photos: const <Map<String, dynamic>>[],
+        initialIndex: 0,
         title: _displayName(),
         ownerId: ownerId,
         isOwnProfile: _isCurrentUser,
+        initialPreviewBytes: _user?.photoBytes,
+        loadPhotos: () => _profileRepository.fetchProfilePhotos(ownerId),
         onChanged: _loadProfileData,
       );
     } catch (error) {
