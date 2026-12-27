@@ -211,7 +211,7 @@ void main() {
       expect(plan.every((item) => item.updateMediaItemPath), isTrue);
     });
 
-    test('pending, failed and already-local messages are not scheduled', () {
+    test('pending and failed messages are not scheduled', () {
       final messages = <MessageModel>[
         _message(
           id: '50',
