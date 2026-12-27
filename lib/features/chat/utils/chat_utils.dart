@@ -219,6 +219,7 @@ Future<String?> cachedStickerFilePath(
     );
     await for (final entity in directory.list(followLinks: false)) {
       if (entity is! File ||
+          entity.path.endsWith('.part') ||
           !entity.uri.pathSegments.last.startsWith('$stem.')) {
         continue;
       }
