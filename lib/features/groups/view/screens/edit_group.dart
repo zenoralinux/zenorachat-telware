@@ -16,6 +16,7 @@ import 'package:telware_cross_platform/features/chat/models/zenora_reaction_poli
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_profile_repository.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_activity_repository.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_members_repository.dart';
+import 'package:telware_cross_platform/features/user/view/screens/zenora_profile_photo_crop_screen.dart';
 import 'package:telware_cross_platform/features/groups/view/screens/members_screen.dart';
 import 'package:telware_cross_platform/features/groups/view/widget/zenora_reaction_settings_sheet.dart';
 
@@ -264,31 +265,30 @@ class _EditGroupState extends ConsumerState<EditGroup> {
 
     final profile = _roomProfile!;
     final chatId = (profile['chat_id'] ?? '').toString().trim();
-    final profileChanged = name != _initialName ||
-        description != _initialDescription ||
-        _pendingAvatar != null;
-    if (!profileChanged) {
-      return;
-    }
+    final profileTextChanged =
+        name != _initialName || description != _initialDescription;
+    final avatarChanged = _pendingAvatar != null;
+    if (!profileTextChanged && !avatarChanged) return;
 
     setState(() => _isSaving = true);
     var aWriteSucceeded = false;
 
     try {
-      if (profileChanged) {
-        final avatarChanged = _pendingAvatar != null;
+      if (profileTextChanged) {
         await _repository.updateRoomProfile(
           roomId: roomId,
           name: name,
           chatId: chatId,
           bio: description,
-          avatar: _pendingAvatar,
+          avatar: null,
         );
         aWriteSucceeded = true;
-        if (avatarChanged) {
-          ZenoraApiClient.invalidateAvatarCache();
-          _pendingAvatar = null;
-        }
+      }
+      if (avatarChanged) {
+        await _repository.uploadRoomProfilePhoto(roomId, _pendingAvatar!);
+        aWriteSucceeded = true;
+        ZenoraApiClient.invalidateAvatarCache();
+        _pendingAvatar = null;
       }
 
       final latestProfile = await _repository.fetchRoomProfile(
@@ -356,14 +356,11 @@ class _EditGroupState extends ConsumerState<EditGroup> {
   Future<void> _pickRoomPhoto() async {
     if (!_canEditInfo || _isSaving) return;
     try {
-      final image = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 90,
-        maxWidth: 1600,
+      final file = await pickAndCropZenoraProfilePhoto(
+        context,
+        ImagePicker(),
       );
-      if (image == null || !mounted) return;
-
-      final file = File(image.path);
+      if (file == null || !mounted) return;
       final bytes = await file.readAsBytes();
       if (!mounted) return;
       setState(() {
@@ -371,8 +368,8 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         _avatarBytes = bytes;
       });
     } catch (error) {
-      debugPrint('[Zenora room editor] photo selection failed: $error');
-      if (mounted) _showMessage('Could not read the selected room photo.');
+      debugPrint('[Zenora room editor] photo selection/crop failed: $error');
+      if (mounted) _showMessage('Could not prepare the selected room photo.');
     }
   }
 
