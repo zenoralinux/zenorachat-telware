@@ -6,7 +6,9 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.content.ContentValues
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
@@ -33,6 +35,7 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.IOException
@@ -43,9 +46,28 @@ import kotlin.math.min
 
 class MainActivity : FlutterActivity() {
     private val trimExecutor = Executors.newSingleThreadExecutor()
+    private var networkEventSink: EventChannel.EventSink? = null
+    private var networkConnectivityManager: ConnectivityManager? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        EventChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "zenora/data_storage/connectivity"
+        ).setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                networkEventSink = events
+                registerNetworkCallback()
+                publishNetworkState()
+            }
+
+            override fun onCancel(arguments: Any?) {
+                unregisterNetworkCallback()
+                networkEventSink = null
+            }
+        })
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -67,29 +89,7 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "getNetworkState" -> {
-                    try {
-                        val connectivity = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
-                        val active = connectivity.activeNetwork
-                        val capabilities = active?.let { connectivity.getNetworkCapabilities(it) }
-                        if (capabilities == null) {
-                            result.success(mapOf("transport" to "none", "roaming" to false))
-                        } else {
-                            val isWifi = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
-                            val isCellular = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
-                            val roaming = isCellular &&
-                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
-                                !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING)
-                            val transport = when {
-                                isWifi -> "wifi"
-                                isCellular && roaming -> "roaming"
-                                isCellular -> "mobile"
-                                else -> "other"
-                            }
-                            result.success(mapOf("transport" to transport, "roaming" to roaming))
-                        }
-                    } catch (_: Exception) {
-                        result.success(mapOf("transport" to "unknown", "roaming" to false))
-                    }
+                    result.success(resolveNetworkState())
                 }
                 "getDeviceStorageInfo" -> {
                     try {
@@ -794,7 +794,116 @@ class MainActivity : FlutterActivity() {
         return saved
     }
 
+    private fun resolveNetworkState(): Map<String, Any> {
+        return try {
+            val connectivity = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+            val active = connectivity.activeNetwork
+            val activeCapabilities = active?.let {
+                connectivity.getNetworkCapabilities(it)
+            }
+
+            // When a VPN is the active route, Android reports TRANSPORT_VPN.
+            // Inspect available non-VPN internet networks to classify its
+            // underlying Wi-Fi/cellular transport instead of returning "other".
+            val activeIsPhysical = activeCapabilities != null && (
+                activeCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                    activeCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                )
+            val physicalCapabilities = if (activeIsPhysical) {
+                activeCapabilities
+            } else {
+                connectivity.allNetworks.asSequence()
+                    .filter { it != active }
+                    .mapNotNull { network ->
+                        connectivity.getNetworkCapabilities(network)
+                    }
+                    .filter { capabilities ->
+                        !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                            (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR))
+                    }
+                    .sortedWith(
+                        compareByDescending<NetworkCapabilities> {
+                            it.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                        }.thenByDescending {
+                            it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                        }
+                    )
+                    .firstOrNull() ?: activeCapabilities
+            }
+
+            if (physicalCapabilities == null) {
+                mapOf("transport" to "none", "roaming" to false)
+            } else {
+                val isWifi = physicalCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                val isCellular = physicalCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                val roaming = isCellular &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+                    !physicalCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING)
+                val transport = when {
+                    isWifi -> "wifi"
+                    isCellular && roaming -> "roaming"
+                    isCellular -> "mobile"
+                    else -> "unknown"
+                }
+                mapOf("transport" to transport, "roaming" to roaming)
+            }
+        } catch (_: Exception) {
+            mapOf("transport" to "unknown", "roaming" to false)
+        }
+    }
+
+    private fun registerNetworkCallback() {
+        if (networkCallback != null) return
+        try {
+            val connectivity = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+            networkConnectivityManager = connectivity
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    publishNetworkState()
+                }
+
+                override fun onLost(network: Network) {
+                    publishNetworkState()
+                }
+
+                override fun onCapabilitiesChanged(
+                    network: Network,
+                    networkCapabilities: NetworkCapabilities
+                ) {
+                    publishNetworkState()
+                }
+            }
+            networkCallback = callback
+            val request = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            connectivity.registerNetworkCallback(request, callback)
+        } catch (_: Exception) {
+            networkCallback = null
+        }
+    }
+
+    private fun unregisterNetworkCallback() {
+        val callback = networkCallback ?: return
+        try {
+            networkConnectivityManager?.unregisterNetworkCallback(callback)
+        } catch (_: Exception) {
+        } finally {
+            networkCallback = null
+            networkConnectivityManager = null
+        }
+    }
+
+    private fun publishNetworkState() {
+        runOnUiThread {
+            networkEventSink?.success(resolveNetworkState())
+        }
+    }
+
     override fun onDestroy() {
+        unregisterNetworkCallback()
         trimExecutor.shutdown()
         super.onDestroy()
     }
