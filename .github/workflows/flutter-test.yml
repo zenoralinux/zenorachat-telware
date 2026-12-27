@@ -144,6 +144,11 @@ jobs:
       - name: Generate Riverpod and mock sources
         run: dart run build_runner build --delete-conflicting-outputs
 
+      - name: Run central auto-download policy and message scanner tests
+        run: |
+          flutter test test/core/services/zenora_auto_download_coordinator_test.dart
+          flutter test test/features/chat/services/zenora_auto_download_scanner_test.dart
+
       - name: Run channel message direction regression tests
         run: flutter test test/features/chat/utils/message_direction_test.dart
 
@@ -275,6 +280,11 @@ jobs:
           lib/features/chat/models/zenora_reaction_policy.dart
           test/features/chat/reactions/message_reaction_model_test.dart
           test/features/chat/reactions/zenora_reaction_policy_test.dart
+          lib/core/services/zenora_auto_download_coordinator.dart
+          lib/features/chat/services/zenora_auto_download_scanner.dart
+          lib/features/chat/view/widget/chat_messages_list.dart
+          test/core/services/zenora_auto_download_coordinator_test.dart
+          test/features/chat/services/zenora_auto_download_scanner_test.dart
           lib/features/chat/models/sticker_models.dart
           lib/features/chat/models/gif_models.dart
           lib/features/chat/repository/gif_repository.dart
