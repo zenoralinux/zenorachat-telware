@@ -7,7 +7,6 @@ import 'package:open_file/open_file.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
-import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 
@@ -92,18 +91,8 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
     }
   }
 
-  void _scheduleAutoDownload() {
-    if (!widget.autoDownloadEligible || widget.isUploading || widget.uploadFailed ||
-        _hasLocalFile || (widget.url ?? '').trim().isEmpty) return;
-    unawaited(ZenoraAutoDownloadCoordinator.instance.schedule(
-      cacheKey: _cacheKey,
-      mediaType: 'file',
-      sizeBytes: widget.sizeBytes ?? 0,
-      isMounted: () => mounted,
-      download: _downloadAutomatically,
-      cancel: () => ZenoraMediaTransferManager.instance.cancel(_cacheKey),
-    ));
-  }
+  // Automatic jobs are scheduled by the central message scanner only.
+  void _scheduleAutoDownload() {}
 
   Future<void> _downloadAutomatically() async {
     if (_hasLocalFile) return;
