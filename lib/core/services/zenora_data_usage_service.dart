@@ -214,6 +214,8 @@ class ZenoraDataUsageService {
       Directory(documents.path + '/zenora-voice-cache'),
       Directory(support.path + '/zenora-media-previews'),
       Directory(support.path + '/zenora_media_derivatives_v3'),
+      Directory(support.path + '/zenora-video-notes'),
+      Directory(support.path + '/zenora-stickers'),
     ];
   }
 
