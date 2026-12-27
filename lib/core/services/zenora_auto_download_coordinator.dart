@@ -231,6 +231,7 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
 
   final Map<String, _ZenoraAutoDownloadTask> _tasks =
       <String, _ZenoraAutoDownloadTask>{};
+  final Set<String> _manuallyCancelledKeys = <String>{};
   final Queue<String> _queue = Queue<String>();
   StreamSubscription<dynamic>? _networkSubscription;
   String _networkType = 'offline';
@@ -393,7 +394,9 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
   }) async {
     if (!_initialized) await initialize();
     final key = cacheKey.trim();
-    if (key.isEmpty || !isMounted()) return;
+    if (key.isEmpty || !isMounted() || _manuallyCancelledKeys.contains(key)) {
+      return;
+    }
 
     final existing = _tasks[key];
     if (existing != null) {
@@ -513,6 +516,7 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
         // the periodic retry sweep unless a fresh task is scheduled later.
         task.failed = false;
         task.lastDecision = 'cancelled_by_user';
+        _manuallyCancelledKeys.add(task.key);
         _tasks.remove(task.key);
         debugPrint(
           '[Zenora auto-download] user cancelled key=${task.key}',
