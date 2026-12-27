@@ -6,7 +6,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
-import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
@@ -148,30 +147,9 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
     unawaited(_restoreCachedFile().then((_) => _scheduleAutoDownload()));
   }
 
-  void _scheduleAutoDownload() {
-    if (widget.isSentByMe || widget.isUploading || widget.uploadFailed ||
-        _localFileReady || (widget.url ?? '').trim().isEmpty) return;
-    unawaited(ZenoraAutoDownloadCoordinator.instance.schedule(
-      cacheKey: _cacheKey,
-      mediaType: 'voice',
-      sizeBytes: widget.sizeBytes,
-      isMounted: () => mounted,
-      download: _downloadAutomatically,
-      cancel: () => ZenoraMediaTransferManager.instance.cancel(_cacheKey),
-    ));
-  }
-
-  Future<void> _downloadAutomatically() async {
-    final existing = (_localFilePath ?? '').trim();
-    if (_localFileReady && existing.isNotEmpty && await File(existing).exists()) {
-      return;
-    }
-    await _downloadVoice();
-    final path = (_localFilePath ?? '').trim();
-    if (!_localFileReady || path.isEmpty || !await File(path).exists()) {
-      throw StateError('Automatic voice download did not complete.');
-    }
-  }
+  // The central message scanner owns automatic jobs. Row widgets must not
+  // submit work tied to ListView child lifecycle.
+  void _scheduleAutoDownload() {}
 
   @override
   void didUpdateWidget(covariant ZenoraVoiceMessageWidget oldWidget) {
