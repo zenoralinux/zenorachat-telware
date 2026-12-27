@@ -219,6 +219,14 @@ class ZenoraDataStorageManager {
     if (!force && _settings != null && _loadedScope == scope) {
       return _settings!;
     }
+    // Main initializes the session box before Data and Storage. In widget
+    // tests and pre-auth screens Hive may not be initialized at all; avoid
+    // opening a box there and serve safe in-memory defaults directly.
+    if (!Hive.isBoxOpen(_boxName) && !Hive.isBoxOpen('zenora-session')) {
+      _settings = defaults();
+      _loadedScope = scope;
+      return _settings!;
+    }
     try {
       final box = await _settingsBox();
       final saved = _asMap(box.get('settings:' + scope));

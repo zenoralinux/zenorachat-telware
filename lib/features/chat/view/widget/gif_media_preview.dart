@@ -262,8 +262,15 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   }
 
   Future<void> _syncPlaybackWithSettings() async {
-    final autoplayEnabled =
-        await ZenoraDataStorageManager.instance.isAutoplayEnabled('gifs');
+    var autoplayEnabled = true;
+    try {
+      autoplayEnabled =
+          await ZenoraDataStorageManager.instance.isAutoplayEnabled('gifs');
+    } catch (error) {
+      // Autoplay defaults to on for preview-only/test contexts without a
+      // persisted settings box. The player must not fail to render a GIF.
+      debugPrint('Zenora GIF autoplay setting unavailable; using default: $error');
+    }
     if (!mounted) return;
     if (!_canAnimate || !_appIsActive || !autoplayEnabled) {
       if (_controller != null) await _disposeController();
