@@ -205,7 +205,7 @@ class _StorageUsageScreenState extends State<StorageUsageScreen> {
             ),
             const SizedBox(height: 14),
             Text(
-              'Only Zenora-managed media cache folders are measured and cleared. Message history and server uploads remain untouched. In-progress partial downloads are excluded.',
+              'Only Zenora-managed media cache folders are measured. Download caches can be cleared; upload-processing derivatives are counted but retained to protect active transfers. Message history, server uploads and in-progress partial downloads are not cleared.',
               style: TextStyle(color: Palette.accentText, fontSize: 12, height: 1.4),
             ),
           ],
