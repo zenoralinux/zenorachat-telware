@@ -90,22 +90,33 @@ class ZenoraAutoDownloadScanner {
     required String? mediaUrl,
     String? storedName,
   }) {
-    final client = ZenoraApiClient.instance;
     String resolve(String? raw) {
       final value = (raw ?? '').trim();
       if (value.isEmpty) return '';
+      final parsed = Uri.tryParse(value);
+      // A complete protected URL needs no client initialization. This also
+      // keeps pure message planning independent of .env / network startup.
+      if (parsed != null &&
+          parsed.hasScheme &&
+          parsed.path.endsWith('/media_download.php')) {
+        return value;
+      }
+      final client = ZenoraApiClient.instance;
       final absolute = client.resolvePublicUrl(value);
       final uri = Uri.tryParse(absolute);
-      if (uri != null && uri.hasScheme && uri.path.endsWith('/media_download.php')) {
+      if (uri != null &&
+          uri.hasScheme &&
+          uri.path.endsWith('/media_download.php')) {
         return absolute;
       }
       return client.mediaDownloadUrlFromPublicUrl(absolute);
     }
+
     final direct = resolve(downloadUrl);
     if (direct.isNotEmpty) return direct;
     final public = resolve(mediaUrl);
     if (public.isNotEmpty) return public;
-    return client.mediaDownloadUrl(storedName);
+    return ZenoraApiClient.instance.mediaDownloadUrl(storedName);
   }
 
   static List<ZenoraAutoDownloadCandidate> buildPlan({
