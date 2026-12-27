@@ -379,7 +379,7 @@ class ZenoraAutoDownloadScanner {
       debugPrint('[Zenora auto-download] cache lookup failed key=${candidate.cacheKey}: $error');
     }
 
-    final videoNoteToken = candidate.videoNote ? CancelToken() : null;
+    CancelToken? activeVideoNoteToken;
     await coordinator.schedule(
       cacheKey: candidate.cacheKey,
       mediaType: candidate.mediaType,
@@ -387,20 +387,30 @@ class ZenoraAutoDownloadScanner {
       isMounted: () => true,
       attachToExisting: false,
       cancel: candidate.videoNote
-          ? () => videoNoteToken?.cancel('Auto-download policy changed.')
+          ? () => activeVideoNoteToken?.cancel('Auto-download policy changed.')
           : () => ZenoraMediaTransferManager.instance.cancel(candidate.cacheKey),
       download: () async {
         if (candidate.videoNote) {
-          final path = await downloadAndCacheVideoNote(
-            url: candidate.downloadUrl,
-            originalFileName: candidate.fileName,
-            cancelToken: videoNoteToken!,
-            onReceiveProgress: (received, total) {
-              debugPrint('[Zenora auto-download] video-note progress key=${candidate.cacheKey} received=$received total=$total');
-            },
-          );
-          if (!_hasFile(path)) throw StateError('Video Note automatic download returned no file.');
-          onDownloaded(candidate, path!);
+          // A policy cancellation invalidates its token permanently. Create
+          // a fresh token for every retry so a later allowed network can run.
+          final attemptToken = CancelToken();
+          activeVideoNoteToken = attemptToken;
+          try {
+            final path = await downloadAndCacheVideoNote(
+              url: candidate.downloadUrl,
+              originalFileName: candidate.fileName,
+              cancelToken: attemptToken,
+              onReceiveProgress: (received, total) {
+                debugPrint('[Zenora auto-download] video-note progress key=${candidate.cacheKey} received=$received total=$total');
+              },
+            );
+            if (!_hasFile(path)) throw StateError('Video Note automatic download returned no file.');
+            onDownloaded(candidate, path!);
+          } finally {
+            if (identical(activeVideoNoteToken, attemptToken)) {
+              activeVideoNoteToken = null;
+            }
+          }
           return;
         }
 
