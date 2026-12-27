@@ -1301,6 +1301,15 @@ jobs:
           flutter test test/features/chat/utils/sticker_media_utils_test.dart
           flutter test test/core/services/zenora_offline_cache_utils_test.dart
 
+      - name: Analyze and test automatic media download policies
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter analyze --no-fatal-warnings --no-fatal-infos \
+            lib/core/services/zenora_auto_download_coordinator.dart \
+            lib/core/services/zenora_data_storage_manager.dart
+          flutter test test/core/services/zenora_data_storage_manager_test.dart
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
