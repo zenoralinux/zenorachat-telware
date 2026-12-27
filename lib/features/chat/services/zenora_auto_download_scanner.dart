@@ -9,7 +9,6 @@ import 'package:telware_cross_platform/core/services/zenora_media_transfer_manag
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
-import 'package:telware_cross_platform/features/chat/utils/message_direction.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_kind.dart';
 
 @immutable
@@ -78,7 +77,7 @@ class ZenoraAutoDownloadScanner {
     return int.tryParse((value ?? '').toString()) ?? 0;
   }
 
-  static bool _hasFile(String? value) {
+  static bool hasValidLocalFile(String? value) {
     final path = (value ?? '').trim();
     if (path.isEmpty) return false;
     try {
@@ -141,17 +140,9 @@ class ZenoraAutoDownloadScanner {
     final plan = <ZenoraAutoDownloadCandidate>[];
 
     for (final message in messages) {
-      // Saved Messages is a personal archive: messages authored by the
-      // current account are incoming archive content in this room.
-      if (!isSavedMessages &&
-          isZenoraMessageOutgoing(
-            roomType: roomType,
-            senderId: message.senderId,
-            currentUserId: normalizedCurrentUserId,
-            isChannelGroupMirror: message.isChannelGroupMirror,
-          )) {
-        continue;
-      }
+      // Both incoming and outgoing posts are candidates. A valid local file
+      // is checked immediately before scheduling so the sender's device does
+      // not download its own upload again, while other signed-in devices can.
 
       final rawMessageId = (message.id ?? '').trim();
       final messageId = rawMessageId.isNotEmpty ? rawMessageId : message.localId.trim();
@@ -385,7 +376,7 @@ class ZenoraAutoDownloadScanner {
     bool Function() isMessageVisible,
   ) async {
     final coordinator = ZenoraAutoDownloadCoordinator.instance;
-    if (_hasFile(candidate.localPath)) return;
+    if (hasValidLocalFile(candidate.localPath)) return;
     if (candidate.downloadUrl.isEmpty) {
       coordinator.reportSkipped(
         roomId: candidate.roomId,
@@ -405,7 +396,7 @@ class ZenoraAutoDownloadScanner {
               cacheKey: candidate.cacheKey,
               fileName: candidate.fileName,
             );
-      if (_hasFile(cached)) {
+      if (hasValidLocalFile(cached)) {
         if (isMessageVisible()) onDownloaded(candidate, cached!);
         return;
       }
@@ -441,7 +432,7 @@ class ZenoraAutoDownloadScanner {
                 debugPrint('[Zenora auto-download] video-note progress key=${candidate.cacheKey} received=$received total=$total');
               },
             );
-            if (!_hasFile(path)) throw StateError('Video Note automatic download returned no file.');
+            if (!hasValidLocalFile(path)) throw StateError('Video Note automatic download returned no file.');
             onDownloaded(candidate, path!);
           } finally {
             if (identical(activeVideoNoteToken, attemptToken)) {
@@ -456,7 +447,7 @@ class ZenoraAutoDownloadScanner {
           fileName: candidate.fileName,
           cacheKey: candidate.cacheKey,
         );
-        if (!_hasFile(path)) throw StateError('Automatic download returned an invalid file.');
+        if (!hasValidLocalFile(path)) throw StateError('Automatic download returned an invalid file.');
         onDownloaded(candidate, path);
       },
     );
