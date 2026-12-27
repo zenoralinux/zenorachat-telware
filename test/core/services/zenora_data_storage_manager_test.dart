@@ -438,5 +438,50 @@ void main() {
       expect(profile['limits']['photos'], 7 * 1024 * 1024);
     });
 
+    test('Stories preloading obeys the network toggle and maximum size', () async {
+      final manager = ZenoraDataStorageManager.instance;
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'story',
+          chatType: 'private',
+          sizeBytes: 1024,
+        ),
+        isFalse,
+        reason: 'Mobile stories are disabled by the default profile.',
+      );
+
+      await manager.setProfileValue('mobile', 'stories', true);
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'stories',
+          chatType: 'private',
+          sizeBytes: 256,
+        ),
+        isTrue,
+      );
+
+      await manager.setProfileValue(
+        'mobile',
+        'limits.stories',
+        512,
+      );
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'stories',
+          chatType: 'private',
+          sizeBytes: 1024,
+        ),
+        isFalse,
+      );
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'stories',
+          chatType: 'private',
+          sizeBytes: 512,
+        ),
+        isTrue,
+      );
+    });
+
   });
 }

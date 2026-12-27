@@ -1316,7 +1316,11 @@ jobs:
             lib/features/chat/view/widget/gif_media_preview.dart \
             lib/features/chat/view/widget/sticker_message_widget.dart \
             lib/features/chat/view/widget/zenora_voice_message_widget.dart \
-            lib/features/auth/view_model/auth_view_model.dart
+            lib/features/auth/view_model/auth_view_model.dart \
+            lib/features/stories/view_model/contact_view_model.dart \
+            lib/features/stories/utils/utils_functions.dart \
+            lib/features/stories/view/widget/passive_content_story_screen.dart \
+            lib/core/services/zenora_api_client.dart
           flutter test test/core/services/zenora_data_storage_manager_test.dart
 
       - name: Build release APK
