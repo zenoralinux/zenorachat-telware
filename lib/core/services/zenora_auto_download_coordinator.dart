@@ -369,6 +369,7 @@ class ZenoraAutoDownloadCoordinator {
       while (_inFlight.length < _maxParallelDownloads) {
         final now = DateTime.now();
         final eligible = <_PendingZenoraAutoDownload>[];
+        var policyStateChanged = false;
         for (final item
             in List<_PendingZenoraAutoDownload>.from(_pending.values)) {
           if (eligible.length + _inFlight.length >= _maxParallelDownloads) break;
@@ -382,9 +383,19 @@ class ZenoraAutoDownloadCoordinator {
             chatType: item.chatType,
             sizeBytes: item.sizeBytes,
           );
-          item.lastBlockedReason = reason;
+          if (item.lastBlockedReason != reason) {
+            item.lastBlockedReason = reason;
+            policyStateChanged = true;
+            debugPrint(
+              'Zenora auto-download queued ${item.mediaType} '
+              '${item.cacheKey}: ${reason ?? 'eligible'}',
+            );
+          }
           if (reason == null) eligible.add(item);
         }
+        // Persist policy-blocked states too. They survive process death and
+        // make it possible to distinguish "not scheduled" from "waiting".
+        if (policyStateChanged) await _persistQueue();
         if (eligible.isEmpty) break;
         await _persistQueue();
         await Future.wait<void>(eligible.map(_attempt));
@@ -603,17 +614,34 @@ class ZenoraAutoDownloadCoordinator {
   static void _armRetryTimer() {
     _retryTimer?.cancel();
     DateTime? nextRetry;
+    final now = DateTime.now();
     for (final item in _pending.values) {
-      if (item.failures == 0) continue;
-      if (nextRetry == null || item.nextAttemptAt.isBefore(nextRetry)) {
-        nextRetry = item.nextAttemptAt;
+      if (item.failures > 0) {
+        if (nextRetry == null || item.nextAttemptAt.isBefore(nextRetry)) {
+          nextRetry = item.nextAttemptAt;
+        }
+        continue;
+      }
+
+      // Connectivity callbacks are the primary wake-up signal. This bounded
+      // fallback handles OEMs/VPN clients that fail to emit an EventChannel
+      // update after switching networks, so a valid pending item cannot sleep
+      // forever on a stale "unknown" network snapshot.
+      if ((item.lastBlockedReason ?? '').startsWith('network_unavailable:')) {
+        final fallbackRetry = now.add(const Duration(seconds: 20));
+        if (nextRetry == null || fallbackRetry.isBefore(nextRetry)) {
+          nextRetry = fallbackRetry;
+        }
       }
     }
     if (nextRetry == null) return;
     final delay = nextRetry.difference(DateTime.now());
     _retryTimer = Timer(
       delay.isNegative ? Duration.zero : delay,
-      () => unawaited(_drain()),
+      () {
+        ZenoraDataStorageManager.instance.invalidateNetworkStateCache();
+        unawaited(_drain());
+      },
     );
   }
 
