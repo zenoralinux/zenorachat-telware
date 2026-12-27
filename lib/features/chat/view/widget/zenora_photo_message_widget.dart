@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
+import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_kind.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
@@ -27,6 +28,7 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
   final ZenoraPhotoDownloaded? onMediaItemDownloaded;
   final VoidCallback? onForward;
   final bool isUploading;
+  final bool autoDownloadEligible;
   final double uploadProgress;
   final bool uploadFailed;
   final int uploadingMediaIndex;
@@ -45,6 +47,7 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
     this.onMediaItemDownloaded,
     this.onForward,
     this.isUploading = false,
+    this.autoDownloadEligible = false,
     this.uploadProgress = 0,
     this.uploadFailed = false,
     this.uploadingMediaIndex = 0,
@@ -149,6 +152,7 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
               onOpen: () => _openViewer(context, items, 0),
               onDownloaded: (uploadId, path) => onDownloadTap(path),
               isUploading: isUploading,
+              autoDownloadEligible: autoDownloadEligible,
               uploadProgress: uploadProgress,
               uploadFailed: uploadFailed,
               onCancelUpload: onCancelUpload,
@@ -178,6 +182,7 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
       return _ZenoraPhotoTile(
         item: items[index],
         messageKey: messageKey,
+        autoDownloadEligible: autoDownloadEligible,
         forceSquare: true,
         isUploading: isUploading && activeTileIndex == index,
         uploadProgress: uploadProgress,
@@ -259,6 +264,7 @@ class _ZenoraPhotoTile extends StatefulWidget {
   final VoidCallback onOpen;
   final ZenoraPhotoDownloaded onDownloaded;
   final bool isUploading;
+  final bool autoDownloadEligible;
   final double uploadProgress;
   final bool uploadFailed;
   final VoidCallback? onCancelUpload;
@@ -272,6 +278,7 @@ class _ZenoraPhotoTile extends StatefulWidget {
     required this.onDownloaded,
     this.remainderCount = 0,
     this.isUploading = false,
+    this.autoDownloadEligible = false,
     this.uploadProgress = 0,
     this.uploadFailed = false,
     this.onCancelUpload,
@@ -354,8 +361,30 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
     if (_localPath!.isEmpty || !File(_localPath!).existsSync()) {
       _localPath = null;
       _restoringCache = _downloadUrl.isNotEmpty;
-      unawaited(_restoreCachedMedia());
+      unawaited(_restoreCachedMedia().then((_) => _scheduleAutoDownload()));
+    } else {
+      _scheduleAutoDownload();
     }
+  }
+
+  void _scheduleAutoDownload() {
+    if (!widget.autoDownloadEligible || widget.isUploading || widget.uploadFailed ||
+        _hasLocalFile || _downloadUrl.isEmpty) return;
+    final rawSize = widget.item['sizeBytes'] ?? widget.item['size_bytes'] ?? 0;
+    final sizeBytes = int.tryParse(rawSize.toString()) ?? 0;
+    unawaited(ZenoraAutoDownloadCoordinator.instance.schedule(
+      cacheKey: _cacheKey,
+      mediaType: _isVideo ? 'video' : 'photo',
+      sizeBytes: sizeBytes,
+      isMounted: () => mounted,
+      download: _downloadAutomatically,
+      cancel: () => ZenoraMediaTransferManager.instance.cancel(_cacheKey),
+    ));
+  }
+
+  Future<void> _downloadAutomatically() async {
+    await _downloadOrCancel();
+    if (!_hasLocalFile) throw StateError('Automatic photo download did not complete.');
   }
 
   Future<void> _restoreCachedMedia() async {
@@ -395,7 +424,7 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
         oldWidget.item['download_url'] != widget.item['download_url']) {
       _localPath = null;
       _restoringCache = _downloadUrl.isNotEmpty;
-      unawaited(_restoreCachedMedia());
+      unawaited(_restoreCachedMedia().then((_) => _scheduleAutoDownload()));
     }
   }
 

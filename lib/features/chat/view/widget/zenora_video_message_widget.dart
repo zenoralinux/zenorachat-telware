@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
+import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_cached_media_preview.dart';
@@ -27,6 +28,7 @@ class ZenoraVideoMessageWidget extends StatefulWidget {
   final VoidCallback? onForward;
   final VoidCallback? onCancelUpload;
   final VoidCallback? onRetryUpload;
+  final bool autoDownloadEligible;
 
   const ZenoraVideoMessageWidget({
     super.key,
@@ -41,6 +43,7 @@ class ZenoraVideoMessageWidget extends StatefulWidget {
     this.onForward,
     this.onCancelUpload,
     this.onRetryUpload,
+    this.autoDownloadEligible = false,
   });
 
   @override
@@ -83,7 +86,7 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
     if (initial.isNotEmpty && File(initial).existsSync()) {
       _localPath = initial;
     } else {
-      _restoreCachedFile();
+      unawaited(_restoreCachedFile().then((_) => _scheduleAutoDownload()));
     }
     _probePosterDimensions();
     if (_hasLocalFile) {
@@ -258,6 +261,24 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
     _posterImageStream = null;
     _posterImageListener = null;
     super.dispose();
+  }
+
+  void _scheduleAutoDownload() {
+    if (!widget.autoDownloadEligible || widget.content.isUploading ||
+        widget.content.uploadFailed || _hasLocalFile || _downloadUrl.isEmpty) return;
+    unawaited(ZenoraAutoDownloadCoordinator.instance.schedule(
+      cacheKey: _cacheKey,
+      mediaType: 'video',
+      sizeBytes: _size,
+      isMounted: () => mounted,
+      download: _downloadAutomatically,
+      cancel: () => ZenoraMediaTransferManager.instance.cancel(_cacheKey),
+    ));
+  }
+
+  Future<void> _downloadAutomatically() async {
+    await _downloadOrCancel();
+    if (!_hasLocalFile) throw StateError('Automatic video download did not complete.');
   }
 
   Future<void> _restoreCachedFile() async {
