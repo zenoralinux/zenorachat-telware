@@ -32,6 +32,7 @@ on:
       - feat/zenora-telegram-data-storage-usage-parity-20261227 # Telegram-style Data/Storage parity release and compile fix and unit-test fix
       - fix/zenora-auto-download-network-queue-20261227 # automatic download network and pending-queue fix
       - fix/zenora-auto-download-unified-policy-20261227 # unified automatic media policy and persistent transfer scheduler
+      - fix/zenora-auto-download-end-to-end-20261227 # centralized media scanning, VPN policy and retry recovery
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
@@ -1308,8 +1309,12 @@ jobs:
           set -euo pipefail
           flutter analyze --no-fatal-warnings --no-fatal-infos \
             lib/core/services/zenora_auto_download_coordinator.dart \
+            lib/core/services/zenora_auto_download_message_scheduler.dart \
             lib/core/services/zenora_media_transfer_manager.dart \
             lib/core/services/zenora_data_storage_manager.dart \
+            lib/features/chat/utils/zenora_auto_download_media.dart \
+            lib/features/chat/view/widget/chat_messages_list.dart \
+            lib/main.dart \
             lib/features/user/view/screens/wifi_media_screen.dart \
             lib/features/chat/view/widget/message_tile_widget.dart \
             lib/features/chat/view/widget/gif_message_widget.dart \
@@ -1328,6 +1333,10 @@ jobs:
             lib/features/chat/utils/chat_utils.dart \
             lib/core/services/zenora_api_client.dart
           flutter test test/core/services/zenora_data_storage_manager_test.dart
+          flutter test test/features/chat/utils/zenora_auto_download_media_test.dart
+          grep -Fq 'buildZenoraAutoDownloadDescriptors' lib/features/chat/view/widget/chat_messages_list.dart
+          grep -Fq 'resolveProtectedMediaDownloadUrl' lib/core/services/zenora_api_client.dart
+          grep -Fq 'ZenoraAutoDownloadCoordinator.initialize' lib/main.dart
 
       - name: Build release APK
         id: apk
@@ -1410,6 +1419,7 @@ jobs:
           NOTES_FILE="$RUNNER_TEMP/zenora-release-notes.md"
           cat > "$NOTES_FILE" <<'NOTES'
           Zenora chat Android arm64-v8a release.
+          - Automatic media downloads now scan the loaded conversation history centrally, resume persisted requests at app startup, normalize every media URL through one protected-download resolver, classify validated VPN networks conservatively, persist policy-block reasons and retry network-stalled queue entries.
           - Full-screen Back and in-bubble Reply arbitrate by direction before gesture acceptance: Back-direction swipes pop the route, Reply-direction swipes reply, and vertical scrolling remains available in LTR and RTL.
           - Received reply headers retain the original sender or source channel profile accent. Outgoing reply headers use the existing translucent white surface with white title, icon and leading accent.
           - Channel posts mirrored into groups use the source channel room identity for sender-name and avatar accents, rather than the original author ID or group room ID.
