@@ -30,9 +30,9 @@ a transfer that has already started is allowed to finish. The central scanner
 and each media bubble use one shared transfer key with duplicate observer
 downloads disabled, so only one network transfer owns a key at a time. An album is treated
 as one visible bubble and its attachments share the same visibility gate.
-Saved Messages explicitly treats the current account's own posts as archive
-content. Ordinary private and group rooms require the authenticated user ID
-before outgoing/incoming direction is resolved. It plans photos, each item in
+Incoming and outgoing messages are both eligible. A valid local file is skipped
+before scheduling; this lets the sender avoid a duplicate transfer while other
+signed-in devices download the same outgoing media when it is first viewed. It plans photos, each item in
 a mixed album, videos, voice, music, documents, GIFs and video notes. Each
 planned task uses the same durable cache key as its media widget.
 
@@ -52,8 +52,9 @@ periodic re-evaluation path. Diagnostic logs identify the room, message,
 media kind, network and skip/failure decision.
 
 Automatic music and video-note downloads cache the file without starting
-playback. Outgoing messages are never auto-downloaded. Manual downloads
-remain available regardless of auto-download policy.
+playback. Outgoing media is downloaded only when the current device does not
+already have a valid local file. Manual downloads remain available regardless
+of auto-download policy.
 
 ## Tests
 
