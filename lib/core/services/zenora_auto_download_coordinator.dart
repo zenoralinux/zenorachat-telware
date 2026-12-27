@@ -7,12 +7,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:hive/hive.dart';
 
-/// Local-only automatic download policy. It is intentionally not synchronized
-/// with Zenora user-profile settings or any Web/API preference endpoint.
+/// Local-only policy. It is not synchronized to Web or user-profile API settings.
 class ZenoraAutoDownloadSettings {
   ZenoraAutoDownloadSettings({
     Map<String, bool>? networkEnabled,
-    Map<String, bool>? mediaEnabled,
+    Map<String, Map<String, bool>>? mediaEnabled,
     Map<String, int>? presets,
   })  : networkEnabled = networkEnabled ?? _defaultNetworks,
         mediaEnabled = mediaEnabled ?? _defaultMedia,
@@ -23,7 +22,8 @@ class ZenoraAutoDownloadSettings {
     'wifi': true,
     'roaming': true,
   };
-  static final Map<String, bool> _defaultMedia = <String, bool>{
+
+  static final Map<String, bool> _defaultMediaForNetwork = <String, bool>{
     'photo': true,
     'video': true,
     'videoNote': true,
@@ -32,6 +32,21 @@ class ZenoraAutoDownloadSettings {
     'voice': true,
     'music': false,
   };
+
+  static final Map<String, Map<String, bool>> _defaultMedia =
+      <String, Map<String, bool>>{
+    'mobile': Map<String, bool>.from(_defaultMediaForNetwork),
+    'wifi': Map<String, bool>.from(_defaultMediaForNetwork),
+    'roaming': <String, bool>{
+      ..._defaultMediaForNetwork,
+      'video': false,
+      'videoNote': false,
+      'gif': false,
+      'file': false,
+      'music': false,
+    },
+  };
+
   static final Map<String, int> _defaultPresets = <String, int>{
     'mobile': 0,
     'wifi': 1,
@@ -39,7 +54,7 @@ class ZenoraAutoDownloadSettings {
   };
 
   final Map<String, bool> networkEnabled;
-  final Map<String, bool> mediaEnabled;
+  final Map<String, Map<String, bool>> mediaEnabled;
   final Map<String, int> presets;
 
   factory ZenoraAutoDownloadSettings.defaults() =>
@@ -56,9 +71,15 @@ class ZenoraAutoDownloadSettings {
         for (final entry in defaults.networkEnabled.entries)
           entry.key: _asBool(rawNetworks[entry.key], entry.value),
       },
-      mediaEnabled: <String, bool>{
-        for (final entry in defaults.mediaEnabled.entries)
-          entry.key: _asBool(rawMedia[entry.key], entry.value),
+      mediaEnabled: <String, Map<String, bool>>{
+        for (final network in defaults.mediaEnabled.entries)
+          network.key: <String, bool>{
+            for (final media in network.value.entries)
+              media.key: _asBool(
+                _asMap(rawMedia[network.key])[media.key],
+                media.value,
+              ),
+          },
       },
       presets: <String, int>{
         for (final entry in defaults.presets.entries)
@@ -84,20 +105,29 @@ class ZenoraAutoDownloadSettings {
 
   Map<String, dynamic> toMap() => <String, dynamic>{
         'networkEnabled': Map<String, bool>.from(networkEnabled),
-        'mediaEnabled': Map<String, bool>.from(mediaEnabled),
+        'mediaEnabled': <String, Map<String, bool>>{
+          for (final entry in mediaEnabled.entries)
+            entry.key: Map<String, bool>.from(entry.value),
+        },
         'presets': Map<String, int>.from(presets),
       };
 
   ZenoraAutoDownloadSettings copyWith({
     Map<String, bool>? networkEnabled,
-    Map<String, bool>? mediaEnabled,
+    Map<String, Map<String, bool>>? mediaEnabled,
     Map<String, int>? presets,
   }) =>
       ZenoraAutoDownloadSettings(
         networkEnabled: networkEnabled ?? Map<String, bool>.from(this.networkEnabled),
-        mediaEnabled: mediaEnabled ?? Map<String, bool>.from(this.mediaEnabled),
+        mediaEnabled: mediaEnabled ?? <String, Map<String, bool>>{
+          for (final entry in this.mediaEnabled.entries)
+            entry.key: Map<String, bool>.from(entry.value),
+        },
         presets: presets ?? Map<String, int>.from(this.presets),
       );
+
+  Map<String, bool> mediaForNetwork(String network) =>
+      Map<String, bool>.from(mediaEnabled[network] ?? _defaultMediaForNetwork);
 
   int maxBytesFor(String mediaType, String network) {
     final preset = (presets[network] ?? 0).clamp(0, 2).toInt();
@@ -109,13 +139,16 @@ class ZenoraAutoDownloadSettings {
     if (mediaType == 'voice') return 20 * 1024 * 1024;
     if (!isVideo && !isFile) return 0;
 
-    // Telegram-inspired limits, independently selected for each network.
     const videoMobile = <int>[10, 30, 200];
     const videoWifi = <int>[15, 50, 500];
     const fileMobile = <int>[1, 10, 100];
     const fileWifi = <int>[3, 20, 1000];
+    const videoRoaming = <int>[2, 5, 10];
+    const fileRoaming = <int>[1, 2, 3];
 
-    if (network == 'roaming') return 0;
+    if (network == 'roaming') {
+      return (isVideo ? videoRoaming[preset] : fileRoaming[preset]) * 1024 * 1024;
+    }
     final videoMb = network == 'wifi' ? videoWifi[preset] : videoMobile[preset];
     final fileMb = network == 'wifi' ? fileWifi[preset] : fileMobile[preset];
     return (isVideo ? videoMb : fileMb) * 1024 * 1024;
@@ -123,7 +156,7 @@ class ZenoraAutoDownloadSettings {
 
   bool allows(String mediaType, int sizeBytes, String network) {
     if (network == 'offline' || networkEnabled[network] != true) return false;
-    if (mediaEnabled[mediaType] != true) return false;
+    if (mediaEnabled[network]?[mediaType] != true) return false;
     if (mediaType == 'photo') return true;
 
     final maxBytes = maxBytesFor(mediaType, network);
@@ -155,6 +188,7 @@ class _ZenoraAutoDownloadTask {
   bool queued = false;
   bool running = false;
   bool failed = false;
+  bool cancelledByPolicy = false;
 }
 
 /// App-wide automatic download coordinator with local policy, network
@@ -253,10 +287,20 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
     await _saveSettings(settings.copyWith(networkEnabled: values));
   }
 
-  Future<void> setMediaEnabled(String mediaType, bool enabled) async {
+  Future<void> setMediaEnabled(
+    String network,
+    String mediaType,
+    bool enabled,
+  ) async {
     final settings = await loadSettings();
-    final values = Map<String, bool>.from(settings.mediaEnabled)
-      ..[mediaType] = enabled;
+    final values = <String, Map<String, bool>>{
+      for (final entry in settings.mediaEnabled.entries)
+        entry.key: Map<String, bool>.from(entry.value),
+    };
+    final networkValues = Map<String, bool>.from(
+      values[network] ?? ZenoraAutoDownloadSettings.defaults().mediaForNetwork(network),
+    )..[mediaType] = enabled;
+    values[network] = networkValues;
     await _saveSettings(settings.copyWith(mediaEnabled: values));
   }
 
@@ -340,15 +384,28 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
 
   Future<void> _runTask(_ZenoraAutoDownloadTask task) async {
     try {
-      if (!await _isAllowed(task)) return;
+      if (!await _isAllowed(task)) {
+        task.cancelledByPolicy = true;
+        return;
+      }
       await task.download();
-      _tasks.remove(task.key);
+      if (!task.cancelledByPolicy) _tasks.remove(task.key);
     } catch (error) {
       task.failed = true;
-      debugPrint('[Zenora auto-download] ${task.mediaType} ${task.key} failed: $error');
+      debugPrint('[Zenora auto-download] ' + task.mediaType + ' ' + task.key + ' failed: ' + error.toString());
     } finally {
       task.running = false;
       _activeCount = (_activeCount - 1).clamp(0, _maxConcurrent).toInt();
+      if (task.cancelledByPolicy) {
+        task.cancelledByPolicy = false;
+        if (!task.isMounted()) {
+          _tasks.remove(task.key);
+        } else {
+          unawaited(_enqueueIfAllowed(task));
+        }
+      } else if (!task.isMounted()) {
+        _tasks.remove(task.key);
+      }
       _pumpQueue();
     }
   }
@@ -363,6 +420,7 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
       }
       if (task.running) {
         if (!await _isAllowed(task)) {
+          task.cancelledByPolicy = true;
           try {
             task.cancel?.call();
           } catch (_) {}
