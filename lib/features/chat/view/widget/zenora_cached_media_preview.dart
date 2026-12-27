@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_data_usage_service.dart';
 
 /// Durable disk cache for static media previews (photo thumbnails and video/GIF posters).
 ///
@@ -88,6 +89,14 @@ class ZenoraMediaPreviewCache {
             );
             if (response.statusCode >= 200 && response.statusCode < 300) {
               bytes = response.bodyBytes;
+              unawaited(ZenoraDataUsageService.instance.recordBytes(
+                direction: 'received',
+                category: ZenoraDataUsageService.categoryForMedia(
+                  cacheKey: cacheKey,
+                  fileName: uri.pathSegments.isEmpty ? '' : uri.pathSegments.last,
+                ),
+                bytes: response.bodyBytes.length,
+              ));
             }
           }
 
