@@ -101,6 +101,8 @@ void main() {
           <String>['photos', 'videos', 'files']);
       expect(items.map((item) => item.uploadId).toList(), <int>[11, 12, 13]);
       expect(items.every((item) => item.updateMediaItemPath), isTrue);
+      expect(items.map((item) => item.mediaItemIndex).toList(),
+          <int?>[0, 1, 2]);
       expect(items.map((item) => item.cacheKey).toList(),
           <String>['photo_42_11', 'video_42_12', 'file_42_13']);
     });
