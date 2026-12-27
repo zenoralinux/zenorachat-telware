@@ -37,6 +37,8 @@ void main() {
     await session.put('zenora_upload_account_id', 'user-a');
     ZenoraDataStorageManager.instance.invalidateNetworkStateCache();
     await ZenoraDataStorageManager.instance.loadSettings(force: true);
+    // Each test must start from a clean automatic-download policy.
+    await ZenoraDataStorageManager.instance.resetAutoDownloadSettings();
   });
 
   tearDownAll(() async {
