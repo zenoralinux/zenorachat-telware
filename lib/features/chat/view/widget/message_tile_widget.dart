@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:hive/hive.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -618,6 +620,10 @@ class MessageTileWidget extends ConsumerWidget {
 
   @override
   void _scheduleAutomaticMediaDownloads() {
+    // Widget tests, pre-login screens and other non-chat contexts may build
+    // message tiles before app environment/session initialization. Do not
+    // touch the API singleton or schedule downloads in those contexts.
+    if (!dotenv.isInitialized || !Hive.isBoxOpen('zenora-session')) return;
     // Own uploads already have a local source and must never be auto-downloaded.
     if (isSentByMe) return;
     final content = messageModel.content;
