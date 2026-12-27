@@ -7,7 +7,6 @@ import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'dart:async';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
-import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/auth/view/widget/confirmation_dialog.dart';
 import 'package:telware_cross_platform/features/user/view/screens/invites_permissions_screen.dart';
@@ -16,7 +15,6 @@ import 'package:telware_cross_platform/features/user/view/screens/last_seen_priv
 import 'package:telware_cross_platform/features/user/view/screens/phone_privacy_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/profile_photo_privacy_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/self_destruct_screen.dart';
-import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_toggle_switch_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/toolbar_widget.dart';
@@ -49,9 +47,7 @@ class _DataAndStorageScreen extends ConsumerState<DataAndStorageScreen> {
       ],
     }
   ];
-  bool mobileMedia = true;
-  bool wifiMedia = true;
-  bool roamingMedia = true;
+  bool automaticMediaDownload = true;
   bool privateChats = false;
   bool groups = false;
   bool channels = false;
@@ -66,16 +62,7 @@ class _DataAndStorageScreen extends ConsumerState<DataAndStorageScreen> {
   Future<void> _loadAutoDownloadSettings() async {
     final settings = await ZenoraAutoDownloadCoordinator.instance.loadSettings();
     if (!mounted) return;
-    setState(() {
-      mobileMedia = settings.networkEnabled['mobile'] ?? true;
-      wifiMedia = settings.networkEnabled['wifi'] ?? true;
-      roamingMedia = settings.networkEnabled['roaming'] ?? true;
-    });
-  }
-
-  Future<void> _resetAutoDownloadSettings() async {
-    await ZenoraAutoDownloadCoordinator.instance.resetSettings();
-    await _loadAutoDownloadSettings();
+    setState(() => automaticMediaDownload = settings.enabled);
   }
 
   @override
@@ -108,48 +95,22 @@ class _DataAndStorageScreen extends ConsumerState<DataAndStorageScreen> {
                 settingsOptions: [],
                 actions: [
                   SettingsToggleSwitchWidget(
-                    text: 'When using mobile data',
-                    subtext: mobileMedia ? 'Photos, Videos (10 MB), Files (1 MB)' : 'Disabled',
-                    isChecked: mobileMedia,
+                    text: 'Automatic media download',
+                    subtext: automaticMediaDownload
+                        ? 'On · Mobile data, Wi-Fi and roaming'
+                        : 'Off',
+                    isChecked: automaticMediaDownload,
                     onToggle: (value) {
-                      setState(() => mobileMedia = value);
-                      unawaited(ZenoraAutoDownloadCoordinator.instance
-                          .setNetworkEnabled('mobile', value));
+                      setState(() => automaticMediaDownload = value);
+                      unawaited(ZenoraAutoDownloadCoordinator.instance.setEnabled(value));
                     },
-                    onTap: (_) => context.push(Routes.wifiMediaScreen, extra: 'mobile'),
+                    onTap: (_) => context.push(Routes.wifiMediaScreen),
                     oneFunction: false,
-                  ),
-                  SettingsToggleSwitchWidget(
-                    text: 'When connected to Wi-Fi',
-                    subtext: wifiMedia ? 'Photos, Videos (15 MB), Files (3 MB)' : 'Disabled',
-                    isChecked: wifiMedia,
-                    onToggle: (value) {
-                      setState(() => wifiMedia = value);
-                      unawaited(ZenoraAutoDownloadCoordinator.instance
-                          .setNetworkEnabled('wifi', value));
-                    },
-                    onTap: (_) => context.push(Routes.wifiMediaScreen, extra: 'wifi'),
-                    oneFunction: false,
-                  ),
-                  SettingsToggleSwitchWidget(
-                    text: 'When roaming',
-                    subtext: roamingMedia ? 'Photos' : 'Disabled',
-                    isChecked: roamingMedia,
-                    onToggle: (value) {
-                      setState(() => roamingMedia = value);
-                      unawaited(ZenoraAutoDownloadCoordinator.instance
-                          .setNetworkEnabled('roaming', value));
-                    },
-                    onTap: (_) => context.push(Routes.wifiMediaScreen, extra: 'roaming'),
-                    oneFunction: false,
-                  ),
-                  SettingsOptionWidget(
-                    text: 'Reset Auto-Download Settings',
-                    color: Palette.error,
                     showDivider: false,
-                    onTap: _resetAutoDownloadSettings,
-                  )
+                  ),
                 ],
+                trailing:
+                    "One shared profile applies to all connections, including roaming. Data charges may apply.",
               ),
               const SizedBox(height: Dimensions.sectionGaps),
               SettingsSection(
