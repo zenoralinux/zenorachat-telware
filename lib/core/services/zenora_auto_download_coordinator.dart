@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
@@ -353,5 +352,29 @@ class ZenoraAutoDownloadCoordinator {
       delay.isNegative ? Duration.zero : delay,
       () => unawaited(_drain()),
     );
+  }
+}
+
+  /// Releases native and app-lifecycle listeners when the service is torn
+  /// down in tests or during an explicit application shutdown.
+  static Future<void> dispose() async {
+    WidgetsBinding.instance.removeObserver(_lifecycleObserver);
+    _retryTimer?.cancel();
+    await _networkSubscription?.cancel();
+    await _settingsSubscription?.cancel();
+    _networkSubscription = null;
+    _settingsSubscription = null;
+
+    for (final item in _pending.values) {
+      if (_inFlight.contains(item.identity)) {
+        ZenoraMediaTransferManager.instance.cancel(item.cacheKey);
+      }
+    }
+    _inFlight.clear();
+    _pending.clear();
+    _completed.clear();
+    _watching = false;
+    _draining = false;
+    _drainRequested = false;
   }
 }
