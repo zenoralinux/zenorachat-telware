@@ -72,11 +72,29 @@ int _videoNoteCacheHash(String value) {
 Future<String?> cachedVideoNotePath({
   required String url,
   required String? originalFileName,
+  String? cacheKey,
 }) async {
   final normalizedUrl = url.trim();
   if (normalizedUrl.isEmpty || Uri.tryParse(normalizedUrl)?.hasScheme != true) {
     return null;
   }
+
+  final sharedKey = (cacheKey ?? '').trim();
+  if (sharedKey.isNotEmpty) {
+    try {
+      final sharedPath =
+          await ZenoraApiClient.instance.cachedProtectedMediaPath(
+        url: normalizedUrl,
+        cacheKey: sharedKey,
+        fileName: originalFileName,
+      );
+      if (sharedPath != null) return sharedPath;
+    } catch (error) {
+      debugPrint('Video Note shared cache lookup failed: $error');
+    }
+  }
+
+  // Backward compatibility: check the legacy file created by previous builds.
   final supportDirectory = await getApplicationSupportDirectory();
   final accountScope = await ZenoraApiClient.instance.offlineCacheScope();
   final cacheDirectory = Directory(
@@ -89,11 +107,16 @@ Future<String?> cachedVideoNotePath({
   const supportedExtensions = <String>{
     '.mp4', '.webm', '.mov', '.mkv', '.ogv', '.3gp', '.m4v',
   };
-  final extension = supportedExtensions.contains(rawExtension) ? rawExtension : '.mp4';
-  final cacheKey = _videoNoteCacheHash('$normalizedUrl|$original').toRadixString(16);
-  final cached = File('${cacheDirectory.path}/video_note_$cacheKey$extension');
+  final extension =
+      supportedExtensions.contains(rawExtension) ? rawExtension : '.mp4';
+  final legacyHash =
+      _videoNoteCacheHash('$normalizedUrl|$original').toRadixString(16);
+  final cached =
+      File('${cacheDirectory.path}/video_note_$legacyHash$extension');
   if (!await cached.exists() || await cached.length() <= 0) return null;
-  try { await cached.setLastModified(DateTime.now()); } catch (_) {}
+  try {
+    await cached.setLastModified(DateTime.now());
+  } catch (_) {}
   return cached.path;
 }
 

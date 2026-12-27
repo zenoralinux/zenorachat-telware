@@ -244,6 +244,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
         url: url,
         fileName: widget.fileName,
         cacheKey: _cacheKey,
+        sizeBytes: widget.sizeBytes,
         onProgress: (received, total) {
           if (!mounted) return;
           setState(() {

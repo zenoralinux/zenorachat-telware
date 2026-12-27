@@ -305,6 +305,7 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
         url: _downloadUrl,
         fileName: _fileName,
         cacheKey: _cacheKey,
+        sizeBytes: _size,
         onProgress: (received, total) {
           if (!mounted) return;
           setState(() {

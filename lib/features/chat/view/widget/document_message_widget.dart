@@ -175,6 +175,7 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
         url: url,
         fileName: _fileName,
         cacheKey: _cacheKey,
+        sizeBytes: widget.sizeBytes ?? 0,
         onProgress: (received, total) {
           if (!mounted) return;
           setState(() {

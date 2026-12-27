@@ -50,6 +50,7 @@ class ZenoraApiClient {
   static int _avatarCacheVersion = 4;
   static const int _maxAvatarDiskCacheBytes = 128 * 1024 * 1024;
   static const int _maxProtectedMediaCacheBytes = 2 * 1024 * 1024 * 1024;
+  static const int _maxProtectedVideoNoteCacheBytes = 1024 * 1024 * 1024;
 
   static int _stableCacheHash(String value) {
     var hash = 0x811c9dc5;
@@ -921,11 +922,13 @@ class ZenoraApiClient {
 
     final accountScope = await offlineCacheScope();
     final isSticker = safeKey.startsWith('sticker-');
+    final isVideoNote = safeKey.startsWith('video-note_');
     final String cacheDirectoryPath;
-    if (isSticker) {
+    if (isSticker || isVideoNote) {
       final support = await getApplicationSupportDirectory();
-      cacheDirectoryPath =
-          support.path + '/zenora-stickers/' + accountScope;
+      cacheDirectoryPath = isSticker
+          ? support.path + '/zenora-stickers/' + accountScope
+          : support.path + '/zenora-video-notes/' + accountScope;
     } else {
       final documents = await getApplicationDocumentsDirectory();
       cacheDirectoryPath =
@@ -987,7 +990,15 @@ class ZenoraApiClient {
         if (await destination.exists()) await destination.delete();
         await temporaryFile.rename(savePath);
         final directory = destination.parent;
-        await _pruneProtectedMediaCache(directory, savePath);
+        if ((cacheKey ?? '').startsWith('video-note_')) {
+          await pruneZenoraDiskCache(
+            directory: directory,
+            maxBytes: _maxProtectedVideoNoteCacheBytes,
+            keepPath: savePath,
+          );
+        } else {
+          await _pruneProtectedMediaCache(directory, savePath);
+        }
         return savePath;
       } catch (_) {
         final partial = File(temporaryPath);

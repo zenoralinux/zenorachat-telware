@@ -15,6 +15,7 @@ import 'package:telware_cross_platform/features/chat/services/zenora_video_note_
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/core/services/zenora_data_storage_manager.dart';
+import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 
 /// Native circular playback surface for Zenora Video Notes only.
 /// Regular videos, GIFs and stickers deliberately keep their own widgets.
@@ -72,7 +73,6 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
   static const Duration _seekStep = Duration(seconds: 5);
 
   VideoPlayerController? _controller;
-  CancelToken? _downloadCancelToken;
   bool _isDownloading = false;
   bool _isInitializing = false;
   int _receivedBytes = 0;
@@ -107,6 +107,9 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
     }
     return false;
   }
+
+  String get _cacheKey =>
+      'video-note_${widget.roomId}:${widget.messageId}_${widget.uploadId}';
 
   String get _resolvedMessageKey {
     final supplied = widget.messageKey.trim();
@@ -147,6 +150,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
       final cachedPath = await cachedVideoNotePath(
         url: url,
         originalFileName: widget.fileName,
+        cacheKey: _cacheKey,
       );
       if (!mounted || cachedPath == null) return;
       if (await _initializeLocalFile(cachedPath)) {
@@ -353,8 +357,6 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
     }
     if (_isDownloading || _isInitializing) return;
 
-    final token = CancelToken();
-    _downloadCancelToken = token;
     setState(() {
       _isDownloading = true;
       _receivedBytes = 0;
@@ -363,12 +365,14 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
     });
 
     try {
-      final savedPath = await downloadAndCacheVideoNote(
+      final savedPath = await ZenoraMediaTransferManager.instance.download(
         url: url,
-        originalFileName: widget.fileName,
-        cancelToken: token,
-        onReceiveProgress: (received, total) {
-          if (!mounted || token.isCancelled) return;
+        fileName: widget.fileName ?? 'video-note.mp4',
+        cacheKey: _cacheKey,
+        owner: 'manual',
+        sizeBytes: widget.sizeBytes,
+        onProgress: (received, total) {
+          if (!mounted) return;
           setState(() {
             _receivedBytes = received;
             _totalBytes = total;
@@ -376,13 +380,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
         },
       );
 
-      if (!mounted || token.isCancelled) return;
-      if (savedPath == null || savedPath.isEmpty) {
-        throw StateError('The video message was not saved.');
-      }
-
-      // Download and playback are one user action: start playback as soon as
-      // the verified file has been initialized, without requiring a second tap.
+      if (!mounted) return;
       final initialized = await _initializeLocalFile(
         savedPath,
         autoPlay: playAfterDownload,
@@ -398,7 +396,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
       );
       widget.onDownloadTap(savedPath);
     } on DioException catch (error) {
-      if (!token.isCancelled && mounted) {
+      if (mounted && error.type != DioExceptionType.cancel) {
         setState(() {
           _errorMessage = error.response?.statusCode == 404
               ? 'Video file not found'
@@ -406,14 +404,11 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
         });
       }
     } catch (_) {
-      if (!token.isCancelled && mounted) {
-        setState(() => _errorMessage = 'Download failed. Tap to retry.');
-      }
+      if (mounted) setState(() => _errorMessage = 'Download failed. Tap to retry.');
     } finally {
-      if (mounted && identical(_downloadCancelToken, token)) {
+      if (mounted) {
         setState(() {
           _isDownloading = false;
-          _downloadCancelToken = null;
           _receivedBytes = 0;
           _totalBytes = 0;
         });
@@ -422,7 +417,11 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
   }
 
   void _cancelDownload() {
-    _downloadCancelToken?.cancel('Video Note download cancelled by user.');
+    ZenoraMediaTransferManager.instance.cancel(
+      _cacheKey,
+      owner: 'manual',
+      reason: 'Video Note download cancelled by user.',
+    );
   }
 
   Future<void> _handleSurfaceTap() async {
@@ -548,7 +547,6 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
     _initializationGeneration++;
     zenoraRouteObserver.unsubscribe(this);
     _observedRoute = null;
-    _downloadCancelToken?.cancel('Video Note widget disposed.');
     _playback.revisionNotifier.removeListener(_handlePlayerChanged);
     _controller?.removeListener(_handlePlayerChanged);
     _playback.release(_controller, _resolvedMessageKey);

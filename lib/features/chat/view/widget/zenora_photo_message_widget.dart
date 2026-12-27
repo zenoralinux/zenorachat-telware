@@ -436,6 +436,9 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
         url: _downloadUrl,
         fileName: _fileName,
         cacheKey: _cacheKey,
+        sizeBytes: int.tryParse(
+          (widget.item['sizeBytes'] ?? widget.item['size_bytes'] ?? 0).toString(),
+        ) ?? 0,
         onProgress: (received, total) {
           if (!mounted) return;
           setState(() {
