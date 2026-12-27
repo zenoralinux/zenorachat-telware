@@ -836,6 +836,15 @@ class MainActivity : FlutterActivity() {
             // underlay mapping. When multiple physical transports are plausible,
             // fail closed instead of silently choosing Wi-Fi.
             val ambiguousVpnUnderlay = vpnActive && candidateTransports.size > 1
+            // When the VPN hides its exact underlay, do not accidentally
+            // apply the mobile-data policy to a potentially roaming cellular
+            // route. Roaming is the conservative classification.
+            val possiblyRoamingVpnUnderlay = vpnActive &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+                validatedCandidates.any { capabilities ->
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+                        !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING)
+                }
 
             val physicalCapabilities = when {
                 activeIsPhysical -> activeCapabilities
@@ -856,7 +865,7 @@ class MainActivity : FlutterActivity() {
                 mapOf(
                     "transport" to "unknown",
                     "underlyingTransport" to "unknown",
-                    "roaming" to false,
+                    "roaming" to possiblyRoamingVpnUnderlay,
                     "connected" to (vpnActive && activeCapabilities?.hasCapability(
                         NetworkCapabilities.NET_CAPABILITY_INTERNET
                     ) == true),
