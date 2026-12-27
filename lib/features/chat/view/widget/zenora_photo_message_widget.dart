@@ -5,7 +5,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
-import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_kind.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
@@ -367,20 +366,8 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
     }
   }
 
-  void _scheduleAutoDownload() {
-    if (!widget.autoDownloadEligible || widget.isUploading || widget.uploadFailed ||
-        _hasLocalFile || _downloadUrl.isEmpty) return;
-    final rawSize = widget.item['sizeBytes'] ?? widget.item['size_bytes'] ?? 0;
-    final sizeBytes = int.tryParse(rawSize.toString()) ?? 0;
-    unawaited(ZenoraAutoDownloadCoordinator.instance.schedule(
-      cacheKey: _cacheKey,
-      mediaType: _isVideo ? 'video' : 'photo',
-      sizeBytes: sizeBytes,
-      isMounted: () => mounted,
-      download: _downloadAutomatically,
-      cancel: () => ZenoraMediaTransferManager.instance.cancel(_cacheKey),
-    ));
-  }
+  // Automatic jobs are scheduled by the central message scanner only.
+  void _scheduleAutoDownload() {}
 
   Future<void> _downloadAutomatically() async {
     if (_hasLocalFile) return;
