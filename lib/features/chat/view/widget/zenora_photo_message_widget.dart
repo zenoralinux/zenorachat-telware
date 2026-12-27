@@ -93,6 +93,21 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
     );
   }
 
+  String _cacheKeyForItem(Map<String, dynamic> item, int index) {
+    final uploadId = int.tryParse(
+      (item['uploadId'] ?? item['upload_id'] ?? 0).toString(),
+    ) ?? 0;
+    final kind = normalizeZenoraMediaItemKind(item);
+    final prefix = switch (kind) {
+      'video' => 'video_',
+      'gif' => 'gif_',
+      'document' || 'file' => 'file_',
+      _ => 'photo_',
+    };
+    final identity = uploadId > 0 ? uploadId : index;
+    return prefix + messageKey + '_' + identity.toString();
+  }
+
   void _openViewer(BuildContext context, List<Map<String, dynamic>> items, int index) {
     if (isUploading || uploadFailed) return;
     final viewerItems = items.map((item) => <String, dynamic>{
@@ -149,6 +164,7 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
             child: _ZenoraPhotoTile(
               item: item,
               messageKey: messageKey,
+              cacheKey: _cacheKeyForItem(item, 0),
               chatType: chatType,
               forceSquare: false,
               onOpen: () => _openViewer(context, items, 0),
@@ -183,6 +199,7 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
       return _ZenoraPhotoTile(
         item: items[index],
         messageKey: messageKey,
+        cacheKey: _cacheKeyForItem(items[index], index),
         chatType: chatType,
         forceSquare: true,
         isUploading: isUploading && activeTileIndex == index,
@@ -260,6 +277,7 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
 class _ZenoraPhotoTile extends StatefulWidget {
   final Map<String, dynamic> item;
   final String messageKey;
+  final String cacheKey;
   final String chatType;
   final bool forceSquare;
   final int remainderCount;
@@ -274,6 +292,7 @@ class _ZenoraPhotoTile extends StatefulWidget {
   const _ZenoraPhotoTile({
     required this.item,
     required this.messageKey,
+    required this.cacheKey,
     required this.chatType,
     required this.forceSquare,
     required this.onOpen,
@@ -310,7 +329,7 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
         (widget.item['duration'] ?? widget.item['media_duration'] ?? 0).toString(),
       ) ?? 0;
 
-  String get _cacheKey => '${_isVideo ? 'video' : 'photo'}_${widget.messageKey}_$_uploadId';
+  String get _cacheKey => widget.cacheKey;
 
   bool get _hasLocalFile {
     final path = (_localPath ?? '').trim();

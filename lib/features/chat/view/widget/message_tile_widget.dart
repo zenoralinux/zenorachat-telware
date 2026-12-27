@@ -1878,7 +1878,13 @@ class MessageTileWidget extends ConsumerWidget {
           sizeBytes: audioContent is AudioContent ? (audioContent.sizeBytes ?? 0) : 0,
           filePath: audioContent?.toJson()["filePath"],
           fileName: audioContent?.toJson()["fileName"],
-          url: audioContent is AudioContent ? audioContent.downloadUrl : null,
+          url: audioContent is AudioContent
+              ? ((audioContent.downloadUrl ?? '').trim().isNotEmpty
+                  ? audioContent.downloadUrl
+                  : ZenoraApiClient.instance.mediaDownloadUrlFromPublicUrl(
+                      audioContent.mediaUrl,
+                    ))
+              : null,
           isUploading: audioContent is AudioContent && audioContent.isUploading,
           uploadProgress: audioContent is AudioContent ? audioContent.uploadProgress : 0,
           uploadFailed: audioContent is AudioContent && audioContent.uploadFailed,
