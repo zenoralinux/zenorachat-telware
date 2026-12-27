@@ -9,6 +9,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Environment
+import android.os.StatFs
 import android.provider.MediaStore
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -88,6 +89,19 @@ class MainActivity : FlutterActivity() {
                         }
                     } catch (_: Exception) {
                         result.success(mapOf("transport" to "unknown", "roaming" to false))
+                    }
+                }
+                "getDeviceStorageInfo" -> {
+                    try {
+                        val stat = StatFs(Environment.getDataDirectory().absolutePath)
+                        result.success(
+                            mapOf(
+                                "totalBytes" to stat.totalBytes,
+                                "availableBytes" to stat.availableBytes
+                            )
+                        )
+                    } catch (error: Exception) {
+                        result.error("DEVICE_STORAGE_UNAVAILABLE", error.message, null)
                     }
                 }
                 "saveToGallery" -> {

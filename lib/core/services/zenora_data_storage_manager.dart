@@ -479,29 +479,32 @@ class ZenoraDataStorageManager {
     }
   }
 
+  /// Returns an account-scoped breakdown of files that can be removed from the
+  /// app cache. The names intentionally match the Telegram Storage Usage UI.
   Future<Map<String, int>> storageUsage() async {
     final support = await getApplicationSupportDirectory();
     final documents = await getApplicationDocumentsDirectory();
     final scope = await accountScope();
     final totals = <String, int>{
-      'photos': 0,
       'videos': 0,
-      'files': 0,
-      'audio': 0,
+      'documents': 0,
+      'music': 0,
+      'profilePhotos': 0,
       'stickers': 0,
-      'previews': 0,
-      'avatars': 0,
+      'photos': 0,
+      'voiceMessages': 0,
+      'miscellaneous': 0,
+      'stories': 0,
       'other': 0,
     };
     await _scanDirectory(
       Directory(support.path + '/zenora-avatar-cache'),
       totals,
-      forcedCategory: 'avatars',
+      forcedCategory: 'profilePhotos',
     );
     await _scanDirectory(
       Directory(support.path + '/zenora-media-previews/' + scope),
       totals,
-      forcedCategory: 'previews',
     );
     await _scanDirectory(
       Directory(support.path + '/zenora-stickers/' + scope),
@@ -515,6 +518,7 @@ class ZenoraDataStorageManager {
     await _scanDirectory(
       Directory(support.path + '/zenora-video-notes/' + scope),
       totals,
+      forcedCategory: 'videos',
     );
     await _scanDirectory(
       Directory(documents.path + '/zenora-voice-cache/' + scope),
@@ -524,6 +528,12 @@ class ZenoraDataStorageManager {
       Directory(support.path + '/zenora-offline'),
       totals,
       nameFilter: scope,
+    );
+    // Outgoing-media derivatives are a real on-device cache too. They were
+    // previously omitted from both Storage Usage and the general cache budget.
+    await _scanDirectory(
+      Directory(support.path + '/zenora_media_derivatives_v3'),
+      totals,
     );
     return totals;
   }
@@ -551,15 +561,34 @@ class ZenoraDataStorageManager {
   }
 
   String _cacheCategory(String path) {
-    final extension = path.split('.').last.toLowerCase();
-    const images = <String>{'jpg','jpeg','png','webp','gif','avif','bmp','heic','heif'};
+    final lower = path.toLowerCase();
+    final name = lower.split('/').last;
+    final extension = name.contains('.') ? name.split('.').last : '';
+    if (lower.contains('/zenora-stickers/')) return 'stickers';
+    if (lower.contains('/zenora-avatar-cache/')) return 'profilePhotos';
+    if (lower.contains('/zenora-video-notes/')) return 'videos';
+    if (lower.contains('/zenora-voice-cache/') ||
+        name.startsWith('voice-') ||
+        name.startsWith('voice_message') ||
+        name.startsWith('voicemessage')) {
+      return 'voiceMessages';
+    }
+    if (lower.contains('story') || name.startsWith('story_')) return 'stories';
+    const images = <String>{
+      'jpg','jpeg','png','webp','gif','avif','bmp','heic','heif'
+    };
     const videos = <String>{'mp4','webm','mov','mkv','ogv','3gp','m4v'};
     const audio = <String>{'mp3','m4a','aac','ogg','wav','flac','opus','audio'};
+    const documents = <String>{
+      'pdf','doc','docx','xls','xlsx','ppt','pptx','txt','rtf','zip',
+      'rar','7z','tar','gz','csv','apk','epub'
+    };
     if (images.contains(extension)) return 'photos';
     if (videos.contains(extension)) return 'videos';
-    if (audio.contains(extension)) return 'audio';
-    if (extension == 'json') return 'other';
-    return 'files';
+    if (audio.contains(extension)) return 'music';
+    if (documents.contains(extension)) return 'documents';
+    if (extension == 'json' || extension == 'tgs') return 'miscellaneous';
+    return 'other';
   }
 
   Future<int> clearCache(Set<String> categories) async {
@@ -568,13 +597,14 @@ class ZenoraDataStorageManager {
     final documents = await getApplicationDocumentsDirectory();
     final scope = await accountScope();
     final roots = <({Directory directory, String? forced, String? filter})>[
-      (directory: Directory(support.path + '/zenora-avatar-cache'), forced: 'avatars', filter: null),
-      (directory: Directory(support.path + '/zenora-media-previews/' + scope), forced: 'previews', filter: null),
+      (directory: Directory(support.path + '/zenora-avatar-cache'), forced: 'profilePhotos', filter: null),
+      (directory: Directory(support.path + '/zenora-media-previews/' + scope), forced: null, filter: null),
       (directory: Directory(support.path + '/zenora-stickers/' + scope), forced: 'stickers', filter: null),
       (directory: Directory(support.path + '/zenora-legacy-media/' + scope), forced: null, filter: null),
-      (directory: Directory(support.path + '/zenora-video-notes/' + scope), forced: null, filter: null),
+      (directory: Directory(support.path + '/zenora-video-notes/' + scope), forced: 'videos', filter: null),
       (directory: Directory(documents.path + '/zenora-voice-cache/' + scope), forced: null, filter: null),
       (directory: Directory(support.path + '/zenora-offline'), forced: null, filter: scope),
+      (directory: Directory(support.path + '/zenora_media_derivatives_v3'), forced: null, filter: null),
     ];
     var deletedBytes = 0;
     for (final root in roots) {
@@ -583,15 +613,15 @@ class ZenoraDataStorageManager {
         await for (final entity in root.directory.list(recursive: true, followLinks: false)) {
           if (entity is! File || entity.path.endsWith('.part')) continue;
           if (root.filter != null && !entity.uri.pathSegments.last.contains(root.filter!)) continue;
-          final stat = await entity.stat();
-          if (DateTime.now().difference(stat.modified) < const Duration(minutes: 2)) continue;
-          final category = root.forced ?? _cacheCategory(entity.path);
-          if (!categories.contains(category) && !categories.contains('all')) continue;
           try {
-            final size = stat.size;
+            final category = root.forced ?? _cacheCategory(entity.path);
+            if (!categories.contains('all') && !categories.contains(category)) continue;
+            final size = await entity.length();
             await entity.delete();
             deletedBytes += size;
-          } catch (_) {}
+          } catch (error) {
+            debugPrint('Zenora selected cache entry could not be removed: $error');
+          }
         }
       } catch (error) {
         debugPrint('Zenora cache cleanup failed for ' + root.directory.path + ': ' + error.toString());
@@ -617,6 +647,7 @@ class ZenoraDataStorageManager {
       Directory(support.path + '/zenora-video-notes/' + scope),
       Directory(documents.path + '/zenora-voice-cache/' + scope),
       Directory(support.path + '/zenora-offline'),
+      Directory(support.path + '/zenora_media_derivatives_v3'),
     ];
     final files = <({File file, int size, DateTime modified})>[];
     var total = 0;
@@ -655,6 +686,23 @@ class ZenoraDataStorageManager {
     return deleted;
   }
 
+  /// Device volume capacity is queried natively and does not require storage
+  /// permissions. A zero value means the platform API is unavailable.
+  Future<Map<String, int>> deviceStorageInfo() async {
+    try {
+      final result = await _channel.invokeMapMethod<String, dynamic>(
+        'getDeviceStorageInfo',
+      );
+      return <String, int>{
+        'totalBytes': int.tryParse((result?['totalBytes'] ?? 0).toString()) ?? 0,
+        'availableBytes': int.tryParse((result?['availableBytes'] ?? 0).toString()) ?? 0,
+      };
+    } catch (error) {
+      debugPrint('Zenora device storage information unavailable: $error');
+      return <String, int>{'totalBytes': 0, 'availableBytes': 0};
+    }
+  }
+
   Future<Map<String, dynamic>> usageStatistics() async {
     final scope = await accountScope();
     final box = await _settingsBox();
@@ -683,6 +731,22 @@ class ZenoraDataStorageManager {
     });
   }
 
+  String _normalizeUsageCategory(String category) {
+    switch (category.toLowerCase()) {
+      case 'photo': case 'photos': case 'image': case 'images': return 'photos';
+      case 'video': case 'videos': case 'gif': case 'gifs': case 'video_note': return 'videos';
+      case 'file': case 'files': case 'document': case 'documents': return 'documents';
+      case 'audio': case 'music': case 'song': return 'music';
+      case 'voice': case 'voice_message': case 'voice_messages': case 'voicemessages': return 'voiceMessages';
+      case 'sticker': case 'stickers': case 'emoji': return 'stickers';
+      case 'story': case 'stories': return 'stories';
+      case 'message': case 'messages': case 'text': return 'messages';
+      case 'avatar': case 'avatars': case 'profilephotos': case 'profile_photos': return 'photos';
+      case 'miscellaneous': case 'other': return 'other';
+      default: return 'other';
+    }
+  }
+
   Future<void> recordTransfer({
     required String direction,
     required int bytes,
@@ -705,10 +769,22 @@ class ZenoraDataStorageManager {
       final state = await getNetworkState();
       final transport = (state['transport'] ?? 'unknown').toString();
       final network = state['roaming'] == true ? 'roaming' : transport;
+      final normalizedCategory = _normalizeUsageCategory(category);
       final networks = _asMap(usage['networks']);
       final entry = _asMap(networks[network]);
       entry[direction] = (int.tryParse((entry[direction] ?? 0).toString()) ?? 0) + bytes;
-      entry[category] = (int.tryParse((entry[category] ?? 0).toString()) ?? 0) + bytes;
+      // Preserve flat totals for older app builds and add per-direction
+      // category totals for the expandable usage rows.
+      entry[normalizedCategory] =
+          (int.tryParse((entry[normalizedCategory] ?? 0).toString()) ?? 0) + bytes;
+      final categoryTotals = _asMap(entry['categories']);
+      final categoryEntry = _asMap(categoryTotals[normalizedCategory]);
+      categoryEntry[direction] =
+          (int.tryParse((categoryEntry[direction] ?? 0).toString()) ?? 0) + bytes;
+      categoryEntry['total'] =
+          (int.tryParse((categoryEntry['total'] ?? 0).toString()) ?? 0) + bytes;
+      categoryTotals[normalizedCategory] = categoryEntry;
+      entry['categories'] = categoryTotals;
       networks[network] = entry;
       usage['networks'] = networks;
       await box.put('usage:' + scope, usage);

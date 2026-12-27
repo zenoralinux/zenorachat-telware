@@ -42,6 +42,7 @@ class ZenoraApiClient {
   }
 
   static final ZenoraApiClient instance = ZenoraApiClient._();
+  final Map<String, String> _uploadUsageCategories = <String, String>{};
   static final Map<String, Future<Uint8List?>> _avatarBytesCache =
       <String, Future<Uint8List?>>{};
   static final Map<String, Future<Uint8List?>> _reactionAvatarBytesCache =
@@ -151,13 +152,54 @@ class ZenoraApiClient {
     );
   }
 
-  String _networkUsageCategory(String url) {
-    final lower = url.toLowerCase();
-    if (RegExp(r'\.(jpe?g|png|webp|avif|heic)(?:[?#]|$)').hasMatch(lower)) return 'photos';
-    if (RegExp(r'\.(mp4|webm|mov|mkv|m4v|3gp)(?:[?#]|$)').hasMatch(lower)) return 'videos';
-    if (RegExp(r'\.(mp3|m4a|aac|ogg|opus|wav|flac)(?:[?#]|$)').hasMatch(lower)) return 'audio';
-    if (lower.contains('sticker')) return 'stickers';
-    return 'files';
+  String _networkUsageCategory(
+    String url, {
+    String? fileName,
+    String? mediaKind,
+  }) {
+    final uri = Uri.tryParse(url);
+    final pathName = uri?.queryParameters['path'] ?? '';
+    final candidate = '${fileName ?? ''} $pathName $url'.toLowerCase();
+    final kind = (mediaKind ?? '').toLowerCase();
+    if (kind.contains('voice') || candidate.contains('voice-message') ||
+        candidate.contains('/voice_')) return 'voiceMessages';
+    if (kind.contains('video_note') || candidate.contains('video-note')) return 'videos';
+    if (kind.contains('sticker') || candidate.contains('sticker')) return 'stickers';
+    if (kind.contains('story') || candidate.contains('story')) return 'stories';
+    if (kind.contains('photo') || kind.contains('image')) return 'photos';
+    if (kind.contains('video') || kind.contains('gif')) return 'videos';
+    if (kind.contains('music') || kind.contains('audio')) return 'music';
+    if (kind.contains('document') || kind.contains('file')) return 'documents';
+    if (RegExp(r'\.(jpe?g|png|webp|avif|heic|gif)(?:[?# ]|$)').hasMatch(candidate)) return 'photos';
+    if (RegExp(r'\.(mp4|webm|mov|mkv|m4v|3gp|ogv)(?:[?# ]|$)').hasMatch(candidate)) return 'videos';
+    if (RegExp(r'\.(mp3|m4a|aac|ogg|opus|wav|flac)(?:[?# ]|$)').hasMatch(candidate)) {
+      return candidate.contains('voice') ? 'voiceMessages' : 'music';
+    }
+    if (RegExp(r'\.(pdf|docx?|xlsx?|pptx?|zip|rar|7z|txt|csv)(?:[?# ]|$)').hasMatch(candidate)) return 'documents';
+    return 'other';
+  }
+
+  Map<String, String> _usageFields(dynamic data) {
+    if (data is! FormData) return <String, String>{};
+    return <String, String>{
+      for (final entry in data.fields) entry.key: entry.value,
+    };
+  }
+
+  String _usageUploadFileName(dynamic data) {
+    if (data is! FormData || data.files.isEmpty) return '';
+    return data.files.first.value.filename ?? '';
+  }
+
+  int _requestBodyBytes(RequestOptions request) {
+    final rawHeader = request.headers['content-length'];
+    final fromHeader = int.tryParse((rawHeader ?? '').toString()) ?? 0;
+    if (fromHeader > 0) return fromHeader;
+    final fromRequest = request.contentLength;
+    if (fromRequest > 0) return fromRequest;
+    final body = request.data;
+    if (body is FormData && body.length > 0) return body.length;
+    return 0;
   }
 
   void _reportReceivedBytes(
@@ -4969,19 +5011,72 @@ class _ZenoraCookieInterceptor extends Interceptor {
     );
     final request = response.requestOptions;
     final requestPath = request.uri.path.toLowerCase();
-    if (request.method != 'GET' &&
-        (requestPath.contains('upload') || requestPath.contains('chunk'))) {
-      final rawLength = request.headers['content-length'] ??
-          response.headers.value('content-length');
-      final sentBytes = int.tryParse((rawLength ?? '').toString()) ?? 0;
-      if (sentBytes > 0) {
-        unawaited(
-          ZenoraDataStorageManager.instance.recordTransfer(
-            direction: 'sent',
-            bytes: sentBytes,
-            category: 'files',
-          ),
+    if (request.method != 'GET') {
+      final fields = owner._usageFields(request.data);
+      final uploadToken = (fields['token'] ?? '').trim();
+      final operation = (fields['op'] ?? '').toLowerCase();
+      if (requestPath.endsWith('/upload_chunk.php') ||
+          requestPath.endsWith('upload_chunk.php')) {
+        if (operation == 'init' && uploadToken.isNotEmpty) {
+          owner._uploadUsageCategories[uploadToken] =
+              owner._networkUsageCategory(
+            request.uri.toString(),
+            fileName: fields['file_name'],
+            mediaKind: fields['media_kind'],
+          );
+        } else if (operation == 'chunk') {
+          final bytes = owner._requestBodyBytes(request);
+          final category = owner._uploadUsageCategories[uploadToken] ??
+              owner._networkUsageCategory(
+                request.uri.toString(),
+                fileName: owner._usageUploadFileName(request.data),
+                mediaKind: fields['media_kind'],
+              );
+          if (bytes > 0) {
+            unawaited(
+              ZenoraDataStorageManager.instance.recordTransfer(
+                direction: 'sent',
+                bytes: bytes,
+                category: category,
+              ),
+            );
+          }
+        } else if (operation == 'finish' && uploadToken.isNotEmpty) {
+          owner._uploadUsageCategories.remove(uploadToken);
+        }
+      } else if (requestPath.contains('upload') &&
+          request.data is FormData) {
+        final bytes = owner._requestBodyBytes(request);
+        final category = owner._networkUsageCategory(
+          request.uri.toString(),
+          fileName: fields['file_name'] ?? owner._usageUploadFileName(request.data),
+          mediaKind: fields['media_kind'],
         );
+        if (bytes > 0) {
+          unawaited(
+            ZenoraDataStorageManager.instance.recordTransfer(
+              direction: 'sent',
+              bytes: bytes,
+              category: category,
+            ),
+          );
+        }
+      } else if (requestPath.endsWith('/message_send.php') ||
+          requestPath.endsWith('message_send.php')) {
+        final isTextOnly = (fields['media_kind'] ?? '').isEmpty &&
+            (fields['upload_id'] ?? '').isEmpty &&
+            (fields['sticker'] ?? '').isEmpty &&
+            (fields['body'] ?? '').trim().isNotEmpty;
+        final bytes = isTextOnly ? owner._requestBodyBytes(request) : 0;
+        if (bytes > 0) {
+          unawaited(
+            ZenoraDataStorageManager.instance.recordTransfer(
+              direction: 'sent',
+              bytes: bytes,
+              category: 'messages',
+            ),
+          );
+        }
       }
     }
     handler.next(response);
