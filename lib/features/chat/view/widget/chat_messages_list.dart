@@ -1,11 +1,15 @@
 // ignore_for_file: must_be_immutable
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 import 'package:telware_cross_platform/core/utils.dart';
@@ -23,6 +27,7 @@ import 'package:telware_cross_platform/features/chat/view_model/chatting_control
 import 'package:telware_cross_platform/features/chat/utils/message_selection_state.dart';
 import 'package:telware_cross_platform/features/chat/utils/message_direction.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_message_grouping.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_auto_download_media.dart';
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
 
 class ChatMessagesList extends ConsumerStatefulWidget {
@@ -95,6 +100,79 @@ class ChatMessagesList extends ConsumerStatefulWidget {
 }
 
 class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
+  String _lastAutoDownloadSyncKey = '';
+
+  void _requestAutoDownloadSync(String currentUserId) {
+    final roomId = (widget.chat?.id ?? widget.chatId ?? '').trim();
+    if (roomId.isEmpty || currentUserId.trim().isEmpty) return;
+
+    final signature = <String>[
+      roomId,
+      widget.type.type,
+      currentUserId,
+      ...widget.messages.map((message) =>
+          '${message.id ?? message.localId}:${message.messageContentType.name}:${message.content?.toJson()}'),
+    ].join('|');
+    if (signature == _lastAutoDownloadSyncKey) return;
+    _lastAutoDownloadSyncKey = signature;
+
+    final messages = List<MessageModel>.from(widget.messages);
+    final chatType = widget.chat?.getChatTypeString() ?? widget.type.type;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(ZenoraAutoDownloadCoordinator.initialize().then((_) async {
+        final client = ZenoraApiClient.instance;
+        for (final message in messages) {
+          if (!mounted) return;
+          final outgoing = isZenoraMessageOutgoing(
+            roomType: widget.type,
+            senderId: message.senderId,
+            currentUserId: currentUserId,
+            isChannelGroupMirror: message.isChannelGroupMirror,
+          );
+          if (outgoing || message.isAnnouncement ||
+              message.messageType == MessageType.announcement) {
+            continue;
+          }
+
+          final descriptors = buildZenoraAutoDownloadDescriptors(
+            message: message,
+            roomId: roomId,
+            chatType: chatType,
+            resolveUrl: client.resolveProtectedMediaDownloadUrl,
+          );
+          for (final descriptor in descriptors) {
+            unawaited(
+              ZenoraAutoDownloadCoordinator.schedule(
+                url: descriptor.url,
+                cacheKey: descriptor.cacheKey,
+                fileName: descriptor.fileName,
+                mediaType: descriptor.mediaType,
+                chatType: chatType,
+                sizeBytes: descriptor.sizeBytes,
+                existingPath: descriptor.existingPath,
+                onDownloaded: (path) {
+                  if (!mounted) return;
+                  if (descriptor.updateMediaItemPath &&
+                      descriptor.uploadId > 0) {
+                    ref.read(chattingControllerProvider)
+                        .updateMessageMediaItemFilePath(
+                      roomId,
+                      descriptor.messageId,
+                      descriptor.uploadId,
+                      path,
+                    );
+                  } else {
+                    onMediaDownloaded(path, descriptor.messageId, roomId);
+                  }
+                },
+              ),
+            );
+          }
+        }
+      }));
+    });
+  }
   @override
   void initState() {
     super.initState();
@@ -156,6 +234,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
       }
     }
     ZenoraMediaPlaybackQueueService.instance.updateRoomQueue(roomId, queue);
+    _requestAutoDownloadSync(ref.read(userProvider)?.id ?? '');
   }
 
   bool _isSelected(MessageModel message) => widget.selectedMessageKeys
@@ -163,6 +242,8 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
 
   @override
   Widget build(BuildContext context) {
+    final currentUserId = ref.watch(userProvider)?.id ?? '';
+    _requestAutoDownloadSync(currentUserId);
     // Index message relationships once per build. The previous per-row
     // indexWhere()/where() scans approached O(N^2) for long conversations.
     final messageIndexById = <String, int>{};
@@ -487,8 +568,9 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
     ref
         .read(chattingControllerProvider)
         .editMessageFilePath(chatId, messageId, filePath);
+    if (!mounted) return;
     List<MessageModel> messages =
-        ref.watch(chatProvider(chatId))?.messages ?? [];
+        ref.read(chatProvider(chatId))?.messages ?? [];
     widget.updateChatMessages(messages);
   }
 }
