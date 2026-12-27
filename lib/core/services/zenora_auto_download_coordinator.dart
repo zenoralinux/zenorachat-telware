@@ -512,7 +512,10 @@ class ZenoraAutoDownloadCoordinator {
           item.cacheKey,
           owner,
         );
-        if (finalReason.startsWith('size_limit:') && !hasManualOwner) {
+        // If policy changed after the final bytes arrived, discard a
+        // file owned only by the automatic queue. A concurrent explicit
+        // request is user intent and must retain the shared cached file.
+        if (!hasManualOwner) {
           try {
             await file.delete();
           } catch (_) {}
