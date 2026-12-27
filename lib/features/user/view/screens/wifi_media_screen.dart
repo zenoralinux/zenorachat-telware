@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_toggle_switch_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/toolbar_widget.dart';
@@ -13,6 +13,8 @@ import 'package:telware_cross_platform/features/user/view/widget/toolbar_widget.
 class WifiMediaScreen extends ConsumerStatefulWidget {
   static const String route = '/data-and-storage/wifi';
 
+  /// Retained for compatibility with existing route callers; all connections
+  /// now share the same auto-download profile.
   final String network;
 
   const WifiMediaScreen({super.key, this.network = 'wifi'});
@@ -22,19 +24,15 @@ class WifiMediaScreen extends ConsumerStatefulWidget {
 }
 
 class _WifiMediaScreenState extends ConsumerState<WifiMediaScreen> {
+  bool enabled = true;
   bool photos = true;
   bool videos = true;
   bool files = true;
   bool gifs = true;
   bool videoNotes = true;
+  bool voice = true;
   bool music = false;
-  int preset = 1;
-
-  String get _networkLabel => switch (widget.network) {
-        'mobile' => 'Mobile data',
-        'roaming' => 'Roaming',
-        _ => 'Wi-Fi',
-      };
+  int preset = 0;
 
   @override
   void initState() {
@@ -43,19 +41,25 @@ class _WifiMediaScreenState extends ConsumerState<WifiMediaScreen> {
   }
 
   Future<void> _loadSettings() async {
-    final settings = await ZenoraAutoDownloadCoordinator.instance.loadSettings();
+    final settings =
+        await ZenoraAutoDownloadCoordinator.instance.loadSettings();
     if (!mounted) return;
-    final media = settings.mediaForNetwork(widget.network);
     setState(() {
-      photos = media['photo'] ?? true;
-      videos = media['video'] ?? true;
-      files = media['file'] ?? true;
-      gifs = media['gif'] ?? true;
-      videoNotes = media['videoNote'] ?? true;
-      music = media['music'] ?? false;
-      preset = settings.presets[widget.network] ??
-          0;
+      enabled = settings.enabled;
+      photos = settings.mediaEnabled['photo'] ?? true;
+      videos = settings.mediaEnabled['video'] ?? true;
+      files = settings.mediaEnabled['file'] ?? true;
+      gifs = settings.mediaEnabled['gif'] ?? true;
+      videoNotes = settings.mediaEnabled['videoNote'] ?? true;
+      voice = settings.mediaEnabled['voice'] ?? true;
+      music = settings.mediaEnabled['music'] ?? false;
+      preset = settings.preset;
     });
+  }
+
+  void _setEnabled(bool value) {
+    setState(() => enabled = value);
+    unawaited(ZenoraAutoDownloadCoordinator.instance.setEnabled(value));
   }
 
   void _setMedia(String key, bool value) {
@@ -76,39 +80,64 @@ class _WifiMediaScreenState extends ConsumerState<WifiMediaScreen> {
         case 'videoNote':
           videoNotes = value;
           break;
+        case 'voice':
+          voice = value;
+          break;
         case 'music':
           music = value;
           break;
       }
     });
-    unawaited(ZenoraAutoDownloadCoordinator.instance
-        .setMediaEnabled(widget.network, key, value));
+    unawaited(
+      ZenoraAutoDownloadCoordinator.instance.setMediaEnabled(key, value),
+    );
+  }
+
+  Future<void> _resetSettings() async {
+    await ZenoraAutoDownloadCoordinator.instance.resetSettings();
+    await _loadSettings();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: ToolbarWidget(
-        title: 'Automatic Download · ' + _networkLabel,
-      ),
+      appBar: const ToolbarWidget(title: 'Automatic media download'),
       body: SingleChildScrollView(
         child: Column(
           children: [
+            SettingsSection(
+              title: 'Automatic downloads',
+              settingsOptions: const [],
+              actions: [
+                SettingsToggleSwitchWidget(
+                  text: 'Automatic media download',
+                  subtext: enabled ? 'On' : 'Off',
+                  isChecked: enabled,
+                  onToggle: _setEnabled,
+                  onTap: (_) {},
+                  oneFunction: false,
+                ),
+              ],
+            ),
+            const SizedBox(height: Dimensions.sectionGaps),
             SettingsSection(
               title: 'Data usage',
               settingsOptions: const [],
               actions: [
                 LowMediumHighSlider(
-                  key: ValueKey<String>('auto-download-preset-' + widget.network),
+                  key: const ValueKey<String>('auto-download-unified-preset'),
                   initialValue: preset.toDouble(),
                   onChanged: (value) {
                     final next = value.round().clamp(0, 2).toInt();
                     setState(() => preset = next);
-                    unawaited(ZenoraAutoDownloadCoordinator.instance
-                        .setPreset(widget.network, next));
+                    unawaited(
+                      ZenoraAutoDownloadCoordinator.instance.setPreset(next),
+                    );
                   },
                 ),
               ],
+              trailing:
+                  'The same size limits apply on mobile data, Wi-Fi and roaming.',
             ),
             const SizedBox(height: Dimensions.sectionGaps),
             SettingsSection(
@@ -132,10 +161,10 @@ class _WifiMediaScreenState extends ConsumerState<WifiMediaScreen> {
                   oneFunction: false,
                 ),
                 SettingsToggleSwitchWidget(
-                  text: 'Files',
-                  subtext: files ? 'On' : 'Off',
-                  isChecked: files,
-                  onToggle: (value) => _setMedia('file', value),
+                  text: 'Video Messages',
+                  subtext: videoNotes ? 'On' : 'Off',
+                  isChecked: videoNotes,
+                  onToggle: (value) => _setMedia('videoNote', value),
                   onTap: (_) {},
                   oneFunction: false,
                 ),
@@ -148,10 +177,10 @@ class _WifiMediaScreenState extends ConsumerState<WifiMediaScreen> {
                   oneFunction: false,
                 ),
                 SettingsToggleSwitchWidget(
-                  text: 'Video Messages',
-                  subtext: videoNotes ? 'On' : 'Off',
-                  isChecked: videoNotes,
-                  onToggle: (value) => _setMedia('videoNote', value),
+                  text: 'Voice Messages',
+                  subtext: voice ? 'On' : 'Off',
+                  isChecked: voice,
+                  onToggle: (value) => _setMedia('voice', value),
                   onTap: (_) {},
                   oneFunction: false,
                 ),
@@ -162,11 +191,24 @@ class _WifiMediaScreenState extends ConsumerState<WifiMediaScreen> {
                   onToggle: (value) => _setMedia('music', value),
                   onTap: (_) {},
                   oneFunction: false,
+                ),
+                SettingsToggleSwitchWidget(
+                  text: 'Files',
+                  subtext: files ? 'On' : 'Off',
+                  isChecked: files,
+                  onToggle: (value) => _setMedia('file', value),
+                  onTap: (_) {},
+                  oneFunction: false,
+                ),
+                SettingsOptionWidget(
+                  text: 'Reset Auto-Download Settings',
+                  color: Palette.error,
                   showDivider: false,
+                  onTap: _resetSettings,
                 ),
               ],
               trailing:
-                  "Voice messages are automatically downloaded when this network profile is enabled.",
+                  'Album items follow the Photos or Videos setting. Downloads pause only while the device is offline. Roaming is included and may incur data charges.',
             ),
           ],
         ),
