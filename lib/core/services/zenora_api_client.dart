@@ -679,6 +679,7 @@ class ZenoraApiClient {
       savePath: savePath,
       cancelToken: cancelToken,
       onReceiveProgress: onReceiveProgress,
+      usageCategory: usageCategory,
     );
     final downloaded = File(savePath);
     if (!await downloaded.exists() || await downloaded.length() <= 0) {
