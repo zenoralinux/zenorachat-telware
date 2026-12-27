@@ -3,7 +3,7 @@ import 'package:telware_cross_platform/core/services/zenora_data_storage_manager
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
-import 'package/telware_cross_platform/features/user/view/widget/settings_toggle_switch_widget.dart';
+import 'package:telware_cross_platform/features/user/view/widget/settings_toggle_switch_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/toolbar_widget.dart';
 
 class WifiMediaScreen extends StatefulWidget {
