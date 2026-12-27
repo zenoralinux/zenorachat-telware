@@ -3,8 +3,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:hive/hive.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -14,7 +12,6 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
-import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
@@ -41,7 +38,6 @@ import 'package:telware_cross_platform/features/chat/classes/message_content.dar
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_picker_sheet.dart';
 import 'package:telware_cross_platform/features/chat/utils/forward_message_navigation.dart';
-import 'package:telware_cross_platform/features/chat/utils/zenora_media_kind.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_message_delete_policy.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_message_grouping.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_message_bubble_surface.dart';
@@ -619,243 +615,7 @@ class MessageTileWidget extends ConsumerWidget {
     );
   }
 
-  @override
-  void _scheduleAutomaticMediaDownloads() {
-    // Widget tests, pre-login screens and other non-chat contexts may build
-    // message tiles before app environment/session initialization. Do not
-    // touch the API singleton or schedule downloads in those contexts.
-    if (!dotenv.isInitialized || !Hive.isBoxOpen('zenora-session')) return;
-    // Own uploads already have a local source and must never be auto-downloaded.
-    if (isSentByMe) return;
-    final content = messageModel.content;
-    final messageId = (messageModel.id ?? messageModel.localId).trim();
-    final roomType = chat?.getChatTypeString() ?? 'unknown';
-    final client = ZenoraApiClient.instance;
-
-    void queue({
-      required String url,
-      required String cacheKey,
-      required String fileName,
-      required String mediaType,
-      required int sizeBytes,
-      String? existingPath,
-      required void Function(String) onDownloaded,
-    }) {
-      unawaited(ZenoraAutoDownloadCoordinator.schedule(
-        url: url,
-        cacheKey: cacheKey,
-        fileName: fileName,
-        mediaType: mediaType,
-        chatType: roomType,
-        sizeBytes: sizeBytes,
-        existingPath: existingPath,
-        onDownloaded: onDownloaded,
-      ));
-    }
-
-    if (messageModel.messageContentType == MessageContentType.GIF &&
-        content is GIFContent) {
-      final explicitUrl = (content.downloadUrl ?? '').trim();
-      final url = explicitUrl.isNotEmpty
-          ? explicitUrl
-          : client.mediaDownloadUrlFromPublicUrl(content.mediaUrl);
-      if (url.isNotEmpty) {
-        final safeRoom = chatId.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_');
-        final safeMessage = messageId.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_');
-        final cacheKey = 'gif-' + safeRoom + '-' + safeMessage +
-            '-' + (content.uploadId ?? 0).toString();
-        queue(
-          url: url,
-          cacheKey: cacheKey,
-          fileName: content.fileName ?? 'GIF',
-          mediaType: 'gifs',
-          sizeBytes: content.sizeBytes ?? 0,
-          existingPath: content.filePath,
-          onDownloaded: onDownloadTap,
-        );
-      }
-      return;
-    }
-
-    if (messageModel.messageContentType == MessageContentType.image &&
-        content is ImageContent) {
-      final items = content.mediaItems ?? const <Map<String, dynamic>>[];
-      if (items.isNotEmpty) {
-        for (var index = 0; index < items.length; index++) {
-          final item = items[index];
-          final uploadId = int.tryParse(
-                (item['uploadId'] ?? item['upload_id'] ?? 0).toString(),
-              ) ??
-              0;
-          final itemKind = normalizeZenoraMediaItemKind(item);
-          final isVideo = itemKind == 'video';
-          final mediaType = switch (itemKind) {
-            'video' => 'videos',
-            'gif' => 'gifs',
-            'document' || 'file' => 'files',
-            _ => 'photos',
-          };
-          final fileName = (item['fileName'] ?? item['file_name'] ?? '')
-              .toString();
-          final publicUrl = (item['fileUrl'] ??
-                  item['mediaUrl'] ??
-                  item['url'] ??
-                  '')
-              .toString();
-          final explicitUrl = (item['downloadUrl'] ??
-                  item['download_url'] ??
-                  '')
-              .toString();
-          final url = explicitUrl.trim().isNotEmpty
-              ? explicitUrl
-              : client.mediaDownloadUrlFromPublicUrl(publicUrl);
-          if (url.isEmpty) continue;
-          final size = int.tryParse(
-                (item['sizeBytes'] ?? item['size_bytes'] ?? 0).toString(),
-              ) ??
-              0;
-          final local = (item['filePath'] ?? item['file_path'] ?? '')
-              .toString();
-          final mediaPrefix = mediaType == 'videos'
-              ? 'video_'
-              : mediaType == 'gifs'
-                  ? 'gif_'
-                  : mediaType == 'files'
-                      ? 'file_'
-                      : 'photo_';
-          // Preserve the established photo/video cache identity format.
-          final mediaIdentity = uploadId > 0 ? uploadId : index;
-          final mediaKey = mediaPrefix + messageId + '_' + mediaIdentity.toString();
-          queue(
-            url: url,
-            cacheKey: mediaKey,
-            fileName: fileName.isEmpty ? (isVideo ? 'video.mp4' : 'photo.jpg') : fileName,
-            mediaType: mediaType,
-            sizeBytes: size,
-            existingPath: local,
-            onDownloaded: (path) {
-              if (items.length <= 1) {
-                onDownloadTap(path);
-              } else {
-                onMediaItemDownloaded?.call(uploadId, path);
-              }
-            },
-          );
-        }
-      } else {
-        final explicitUrl = (content.downloadUrl ?? '').trim();
-        final url = explicitUrl.isNotEmpty
-            ? explicitUrl
-            : client.mediaDownloadUrlFromPublicUrl(content.mediaUrl);
-        if (url.isNotEmpty) {
-          queue(
-            url: url,
-            cacheKey: 'photo_' + messageId + '_' + (content.uploadId ?? 0).toString(),
-            fileName: (content.fileName ?? 'photo.jpg'),
-            mediaType: 'photos',
-            sizeBytes: content.sizeBytes ?? 0,
-            existingPath: content.filePath,
-            onDownloaded: onDownloadTap,
-          );
-        }
-      }
-      return;
-    }
-
-    if (messageModel.messageContentType == MessageContentType.video &&
-        content is VideoContent &&
-        content.isVideoNote) {
-      final explicitUrl = (content.downloadUrl ?? '').trim();
-      final url = explicitUrl.isNotEmpty
-          ? explicitUrl
-          : client.mediaDownloadUrlFromPublicUrl(content.mediaUrl);
-      if (url.isNotEmpty) {
-        final uploadId = content.uploadId ?? 0;
-        queue(
-          url: url,
-          cacheKey: 'video-note_' + chatId + ':' + messageId + '_' + uploadId.toString(),
-          fileName: content.fileName ?? 'video-note.mp4',
-          mediaType: 'videoNotes',
-          sizeBytes: content.sizeBytes ?? 0,
-          existingPath: content.filePath,
-          onDownloaded: onDownloadTap,
-        );
-      }
-      return;
-    }
-
-    if (messageModel.messageContentType == MessageContentType.video &&
-        content is VideoContent &&
-        !content.isVideoNote) {
-      final explicitUrl = (content.downloadUrl ?? '').trim();
-      final url = explicitUrl.isNotEmpty
-          ? explicitUrl
-          : client.mediaDownloadUrlFromPublicUrl(content.mediaUrl);
-      if (url.isNotEmpty) {
-        final uploadId = content.uploadId ?? 0;
-        queue(
-          url: url,
-          cacheKey: 'video_' + messageId + '_' + uploadId.toString(),
-          fileName: content.fileName ?? 'video.mp4',
-          mediaType: 'videos',
-          sizeBytes: content.sizeBytes ?? 0,
-          existingPath: content.filePath,
-          onDownloaded: (path) {
-            if (uploadId > 0) {
-              onMediaItemDownloaded?.call(uploadId, path);
-            } else {
-              onDownloadTap(path);
-            }
-          },
-        );
-      }
-      return;
-    }
-
-    if (messageModel.messageContentType == MessageContentType.file &&
-        content is DocumentContent) {
-      final url = (content.downloadUrl ?? content.mediaUrl ?? '').trim();
-      if (url.isNotEmpty) {
-        queue(
-          url: url,
-          cacheKey: 'document_' + chatId + ':' + messageId,
-          fileName: content.fileName ?? 'Document',
-          mediaType: 'files',
-          sizeBytes: content.sizeBytes ?? 0,
-          existingPath: content.filePath,
-          onDownloaded: onDownloadTap,
-        );
-      }
-      return;
-    }
-
-    if (messageModel.messageContentType == MessageContentType.audio &&
-        content is AudioContent) {
-      final isMusic = content.isMusic == true;
-      final explicitUrl = (content.downloadUrl ?? '').trim();
-      final url = explicitUrl.isNotEmpty
-          ? explicitUrl
-          : client.mediaDownloadUrlFromPublicUrl(content.mediaUrl);
-      if (url.isEmpty) return;
-      final safeRoom = chatId.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_');
-      final safeMessage = messageId.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_');
-      final cacheKey = isMusic
-          ? 'music-' + safeRoom + '-' + safeMessage
-          : 'voice-' + safeRoom + '-' + safeMessage;
-      queue(
-        url: url,
-        cacheKey: cacheKey,
-        fileName: content.fileName ?? (isMusic ? 'music.audio' : 'voice.m4a'),
-        mediaType: isMusic ? 'audio' : 'voice',
-        sizeBytes: content.sizeBytes ?? 0,
-        existingPath: content.filePath,
-        onDownloaded: onDownloadTap,
-      );
-    }
-  }
-
   Widget build(BuildContext context, WidgetRef ref) {
-    _scheduleAutomaticMediaDownloads();
     String text = (messageModel.content?.toJson()['text'] ?? '').toString();
     final inlineRows = <List<Map<String, String>>>[];
     if (chat?.accountType == 'bot' && text.startsWith(':inline:')) {
