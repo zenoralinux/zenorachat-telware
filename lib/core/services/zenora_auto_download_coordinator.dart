@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:collection';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -176,6 +177,16 @@ class ZenoraAutoDownloadSettings {
       rejectionReason(mediaType, sizeBytes, network) == 'allowed';
 }
 
+class _ZenoraAttachedDownload {
+  const _ZenoraAttachedDownload({
+    required this.download,
+    required this.isMounted,
+  });
+
+  final Future<void> Function() download;
+  final bool Function() isMounted;
+}
+
 class _ZenoraAutoDownloadTask {
   _ZenoraAutoDownloadTask({
     required this.key,
@@ -192,6 +203,8 @@ class _ZenoraAutoDownloadTask {
   final Future<void> Function() download;
   final bool Function() isMounted;
   final VoidCallback? cancel;
+  final List<_ZenoraAttachedDownload> attachedDownloads =
+      <_ZenoraAttachedDownload>[];
   bool queued = false;
   bool running = false;
   bool failed = false;
@@ -376,6 +389,7 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
     required Future<void> Function() download,
     required bool Function() isMounted,
     VoidCallback? cancel,
+    bool attachToExisting = true,
   }) async {
     if (!_initialized) await initialize();
     final key = cacheKey.trim();
@@ -383,6 +397,17 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
 
     final existing = _tasks[key];
     if (existing != null) {
+      if (attachToExisting) {
+        final observer = _ZenoraAttachedDownload(
+          download: download,
+          isMounted: isMounted,
+        );
+        if (existing.running) {
+          if (isMounted()) _attachToRunningTask(existing, observer);
+        } else {
+          existing.attachedDownloads.add(observer);
+        }
+      }
       if (!existing.running && !existing.queued) {
         existing.failed = false;
         await _enqueueIfAllowed(existing);
@@ -437,6 +462,19 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
     _pumpQueue();
   }
 
+  void _attachToRunningTask(
+    _ZenoraAutoDownloadTask task,
+    _ZenoraAttachedDownload observer,
+  ) {
+    if (!observer.isMounted()) return;
+    unawaited(observer.download().catchError((Object error) {
+      debugPrint(
+        '[Zenora auto-download] widget progress attachment failed '
+        'key=${task.key}: $error',
+      );
+    }));
+  }
+
   void _pumpQueue() {
     while (_activeCount < _maxConcurrent && _queue.isNotEmpty) {
       final key = _queue.removeFirst();
@@ -455,15 +493,38 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
         task.cancelledByPolicy = true;
         return;
       }
-      await task.download();
+      final primaryDownload = task.download();
+      final observers = List<_ZenoraAttachedDownload>.from(
+        task.attachedDownloads,
+      );
+      task.attachedDownloads.clear();
+      for (final observer in observers) {
+        _attachToRunningTask(task, observer);
+      }
+      await primaryDownload;
       if (!task.cancelledByPolicy) _tasks.remove(task.key);
     } catch (error) {
-      task.failed = true;
-      task.lastDecision = 'download_failed';
-      debugPrint(
-        '[Zenora auto-download] download failed key=${task.key} '
-        'type=${task.mediaType} network=$_networkType error=$error',
-      );
+      if (task.cancelledByPolicy) {
+        task.failed = false;
+        task.lastDecision = 'cancelled_by_policy';
+      } else if (error is DioException &&
+          error.type == DioExceptionType.cancel) {
+        // A user pressed the cancel control. Do not retry this transfer in
+        // the periodic retry sweep unless a fresh task is scheduled later.
+        task.failed = false;
+        task.lastDecision = 'cancelled_by_user';
+        _tasks.remove(task.key);
+        debugPrint(
+          '[Zenora auto-download] user cancelled key=${task.key}',
+        );
+      } else {
+        task.failed = true;
+        task.lastDecision = 'download_failed';
+        debugPrint(
+          '[Zenora auto-download] download failed key=${task.key} '
+          'type=${task.mediaType} network=$_networkType error=$error',
+        );
+      }
     } finally {
       task.running = false;
       _activeCount = (_activeCount - 1).clamp(0, _maxConcurrent).toInt();
