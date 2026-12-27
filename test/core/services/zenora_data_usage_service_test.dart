@@ -2,6 +2,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/core/services/zenora_data_usage_service.dart';
 
 void main() {
+  test('network accounting does not initialize Hive-backed auto-download settings', () async {
+    // HTTP interceptors also run during authentication, before the app has
+    // opened Hive boxes. Metrics must never initialize the download engine.
+    await ZenoraDataUsageService.instance.recordBytes(
+      direction: 'sent',
+      category: 'messages',
+      bytes: 42,
+    );
+  });
+
   group('ZenoraDataUsageSnapshot', () {
     test('aggregates sent and received bytes by network and media type', () {
       final snapshot = ZenoraDataUsageSnapshot.fromMap(<String, dynamic>{
