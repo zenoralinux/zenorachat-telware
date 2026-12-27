@@ -20,6 +20,9 @@ class GifMessageWidget extends StatelessWidget {
     this.sizeBytes = 0,
     this.autoDownload = false,
     this.chatType = 'private',
+    this.policyManaged = false,
+    this.cacheKey,
+    this.onDownloaded,
   });
 
   final String url;
@@ -34,6 +37,9 @@ class GifMessageWidget extends StatelessWidget {
   final int sizeBytes;
   final bool autoDownload;
   final String chatType;
+  final bool policyManaged;
+  final String? cacheKey;
+  final void Function(String path)? onDownloaded;
 
   @override
   Widget build(BuildContext context) {
@@ -83,6 +89,9 @@ class GifMessageWidget extends StatelessWidget {
                 autoDownload: autoDownload,
                 manualDownload: !autoDownload,
                 chatType: chatType,
+                policyManaged: policyManaged,
+                cacheKey: cacheKey,
+                onDownloaded: onDownloaded,
               ),
             ),
           ),

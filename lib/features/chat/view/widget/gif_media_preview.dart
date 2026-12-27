@@ -75,6 +75,8 @@ class GifMediaPreview extends StatefulWidget {
     this.manualDownload = false,
     this.onDownloaded,
     this.chatType = 'private',
+    this.policyManaged = false,
+    this.cacheKey,
   });
 
   final String url;
@@ -91,6 +93,8 @@ class GifMediaPreview extends StatefulWidget {
   final bool manualDownload;
   final void Function(String path)? onDownloaded;
   final String chatType;
+  final bool policyManaged;
+  final String? cacheKey;
 
   @override
   State<GifMediaPreview> createState() => _GifMediaPreviewState();
@@ -147,6 +151,8 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   }
 
   String get _cacheKey {
+    final explicitKey = (widget.cacheKey ?? '').trim();
+    if (explicitKey.isNotEmpty) return explicitKey;
     if (widget.uploadId > 0) return 'gif-' + widget.uploadId.toString();
     final path = Uri.tryParse(widget.downloadUrl ?? '')
             ?.queryParameters['path'] ??
@@ -197,7 +203,9 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         oldWidget.filePath != widget.filePath ||
         oldWidget.downloadUrl != widget.downloadUrl ||
         oldWidget.previewUrl != widget.previewUrl ||
-        oldWidget.uploadId != widget.uploadId;
+        oldWidget.uploadId != widget.uploadId ||
+        oldWidget.cacheKey != widget.cacheKey ||
+        oldWidget.policyManaged != widget.policyManaged;
     if (changed) {
       _paused = false;
       _failed = false;
@@ -267,8 +275,6 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       autoplayEnabled =
           await ZenoraDataStorageManager.instance.isAutoplayEnabled('gifs');
     } catch (error) {
-      // Autoplay defaults to on for preview-only/test contexts without a
-      // persisted settings box. The player must not fail to render a GIF.
       debugPrint('Zenora GIF autoplay setting unavailable; using default: $error');
     }
     if (!mounted) return;
@@ -276,6 +282,26 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       if (_controller != null) await _disposeController();
       return;
     }
+
+    final providedPath = widget.filePath?.trim() ?? '';
+    final hasLocalFile =
+        (providedPath.isNotEmpty && File(providedPath).existsSync()) ||
+        ((_downloadedPath ?? '').isNotEmpty &&
+            File(_downloadedPath!).existsSync());
+
+    if (widget.policyManaged) {
+      // The coordinator owns automatic downloading and policy revalidation.
+      // This widget only renders local media or initializes its decoder.
+      if (_isVideo &&
+          hasLocalFile &&
+          _controller == null &&
+          !_initializing &&
+          !_failed) {
+        unawaited(_initialize(automatic: false));
+      }
+      return;
+    }
+
     if (!_isVideo) {
       if ((widget.autoDownload || widget.enableTapToPause) &&
           _downloadSource.isNotEmpty &&
@@ -287,11 +313,8 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       return;
     }
 
-    final providedPath = widget.filePath?.trim() ?? '';
-    final hasLocalFile =
-        (providedPath.isNotEmpty && File(providedPath).existsSync()) ||
-        ((_downloadedPath ?? '').isNotEmpty && File(_downloadedPath!).existsSync());
-    final shouldInitialize = widget.autoDownload || !widget.manualDownload || hasLocalFile;
+    final shouldInitialize =
+        widget.autoDownload || !widget.manualDownload || hasLocalFile;
     if (shouldInitialize && _controller == null && !_initializing && !_failed) {
       unawaited(_initialize(automatic: true));
     } else if (_ready && _controller != null && !_controller!.value.isPlaying) {

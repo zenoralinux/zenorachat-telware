@@ -41,6 +41,7 @@ import 'package:telware_cross_platform/features/chat/classes/message_content.dar
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_picker_sheet.dart';
 import 'package:telware_cross_platform/features/chat/utils/forward_message_navigation.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_media_kind.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_message_delete_policy.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_message_grouping.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_message_bubble_surface.dart';
@@ -628,7 +629,7 @@ class MessageTileWidget extends ConsumerWidget {
     if (isSentByMe) return;
     final content = messageModel.content;
     final messageId = (messageModel.id ?? messageModel.localId).trim();
-    final roomType = chat?.getChatTypeString() ?? 'private';
+    final roomType = chat?.getChatTypeString() ?? 'unknown';
     final client = ZenoraApiClient.instance;
 
     void queue({
@@ -652,6 +653,30 @@ class MessageTileWidget extends ConsumerWidget {
       ));
     }
 
+    if (messageModel.messageContentType == MessageContentType.GIF &&
+        content is GIFContent) {
+      final explicitUrl = (content.downloadUrl ?? '').trim();
+      final url = explicitUrl.isNotEmpty
+          ? explicitUrl
+          : client.mediaDownloadUrlFromPublicUrl(content.mediaUrl);
+      if (url.isNotEmpty) {
+        final safeRoom = chatId.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_');
+        final safeMessage = messageId.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_');
+        final cacheKey = 'gif-' + safeRoom + '-' + safeMessage +
+            '-' + (content.uploadId ?? 0).toString();
+        queue(
+          url: url,
+          cacheKey: cacheKey,
+          fileName: content.fileName ?? 'GIF',
+          mediaType: 'gifs',
+          sizeBytes: content.sizeBytes ?? 0,
+          existingPath: content.filePath,
+          onDownloaded: onDownloadTap,
+        );
+      }
+      return;
+    }
+
     if (messageModel.messageContentType == MessageContentType.image &&
         content is ImageContent) {
       final items = content.mediaItems ?? const <Map<String, dynamic>>[];
@@ -662,11 +687,14 @@ class MessageTileWidget extends ConsumerWidget {
                 (item['uploadId'] ?? item['upload_id'] ?? 0).toString(),
               ) ??
               0;
-          final mime = (item['mime'] ?? '').toString().toLowerCase();
-          final isVideo = mime.startsWith('video/') ||
-              item['isVideo'] == true ||
-              item['kind']?.toString().toLowerCase() == 'video';
-          final mediaType = isVideo ? 'videos' : 'photos';
+          final itemKind = normalizeZenoraMediaItemKind(item);
+          final isVideo = itemKind == 'video';
+          final mediaType = switch (itemKind) {
+            'video' => 'videos',
+            'gif' => 'gifs',
+            'document' || 'file' => 'files',
+            _ => 'photos',
+          };
           final fileName = (item['fileName'] ?? item['file_name'] ?? '')
               .toString();
           final publicUrl = (item['fileUrl'] ??
@@ -688,10 +716,15 @@ class MessageTileWidget extends ConsumerWidget {
               0;
           final local = (item['filePath'] ?? item['file_path'] ?? '')
               .toString();
-          final mediaKey = (isVideo ? 'video_' : 'photo_') +
-              messageId +
-              '_' +
-              uploadId.toString();
+          final mediaPrefix = mediaType == 'videos'
+              ? 'video_'
+              : mediaType == 'gifs'
+                  ? 'gif_'
+                  : mediaType == 'files'
+                      ? 'file_'
+                      : 'photo_';
+          // Preserve the established photo/video cache identity format.
+          final mediaKey = mediaPrefix + messageId + '_' + uploadId.toString();
           queue(
             url: url,
             cacheKey: mediaKey,
@@ -1893,6 +1926,12 @@ class MessageTileWidget extends ConsumerWidget {
           filePath: messageModel.content?.toJson()["filePath"],
           url: messageModel.content?.toJson()["stickerUrl"],
           stickerName: messageModel.content?.toJson()["stickerName"] ?? '',
+          cacheKey: 'sticker-' + chatId.replaceAll(
+            RegExp(r'[^A-Za-z0-9._-]+'), '_',
+          ) + '-' + (messageModel.id ?? messageModel.localId).replaceAll(
+            RegExp(r'[^A-Za-z0-9._-]+'), '_',
+          ),
+          chatType: chat?.getChatTypeString() ?? 'unknown',
           onOpenPack: () {
             final stickerName =
                 (messageModel.content?.toJson()["stickerName"] ?? '').toString();
@@ -1924,6 +1963,14 @@ class MessageTileWidget extends ConsumerWidget {
             gifWidth: gifContent.gifWidth ?? 0,
             gifHeight: gifContent.gifHeight ?? 0,
             autoDownload: !isSentByMe,
+            policyManaged: true,
+            cacheKey: 'gif-' + chatId.replaceAll(
+              RegExp(r'[^A-Za-z0-9._-]+'), '_',
+            ) + '-' + (messageModel.id ?? messageModel.localId).replaceAll(
+              RegExp(r'[^A-Za-z0-9._-]+'), '_',
+            ) + '-' + (gifContent.uploadId ?? 0).toString(),
+            onDownloaded: onDownloadTap,
+            chatType: chat?.getChatTypeString() ?? 'unknown',
           );
         }
         return const SizedBox.shrink();
