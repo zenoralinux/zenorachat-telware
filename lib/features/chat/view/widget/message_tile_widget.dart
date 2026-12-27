@@ -730,6 +730,28 @@ class MessageTileWidget extends ConsumerWidget {
 
     if (messageModel.messageContentType == MessageContentType.video &&
         content is VideoContent &&
+        content.isVideoNote) {
+      final explicitUrl = (content.downloadUrl ?? '').trim();
+      final url = explicitUrl.isNotEmpty
+          ? explicitUrl
+          : client.mediaDownloadUrlFromPublicUrl(content.mediaUrl);
+      if (url.isNotEmpty) {
+        final uploadId = content.uploadId ?? 0;
+        queue(
+          url: url,
+          cacheKey: 'video-note_' + chatId + ':' + messageId + '_' + uploadId.toString(),
+          fileName: content.fileName ?? 'video-note.mp4',
+          mediaType: 'videoNotes',
+          sizeBytes: content.sizeBytes ?? 0,
+          existingPath: content.filePath,
+          onDownloaded: onDownloadTap,
+        );
+      }
+      return;
+    }
+
+    if (messageModel.messageContentType == MessageContentType.video &&
+        content is VideoContent &&
         !content.isVideoNote) {
       final explicitUrl = (content.downloadUrl ?? '').trim();
       final url = explicitUrl.isNotEmpty
@@ -1706,6 +1728,8 @@ class MessageTileWidget extends ConsumerWidget {
               ? messageModel.id!.trim()
               : messageModel.localId.trim();
           return VideoNotePlayerWidget(
+            chatType: chat?.getChatTypeString() ?? 'private',
+            sizeBytes: content.sizeBytes ?? 0,
             filePath: content.filePath,
             fileName: content.fileName,
             downloadUrl: content.downloadUrl,

@@ -88,6 +88,40 @@ void main() {
       );
     });
 
+    test('Video Notes use their independent media flag and size limit', () async {
+      final manager = ZenoraDataStorageManager.instance;
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'videoNotes',
+          chatType: 'private',
+          sizeBytes: 1024,
+        ),
+        isFalse,
+      );
+      await manager.setProfileValue('mobile', 'videoNotes', true);
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'videoNotes',
+          chatType: 'private',
+          sizeBytes: 1024,
+        ),
+        isTrue,
+      );
+      await manager.setProfileValue(
+        'mobile',
+        'limits.videoNotes',
+        512,
+      );
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'videoNotes',
+          chatType: 'private',
+          sizeBytes: 1024,
+        ),
+        isFalse,
+      );
+    });
+
     test('disabled networks and excluded chat categories are respected', () async {
       final manager = ZenoraDataStorageManager.instance;
       expect(

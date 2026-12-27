@@ -14,10 +14,13 @@ import 'package:telware_cross_platform/core/routes/zenora_route_observer.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_video_note_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
+import 'package:telware_cross_platform/core/services/zenora_data_storage_manager.dart';
 
 /// Native circular playback surface for Zenora Video Notes only.
 /// Regular videos, GIFs and stickers deliberately keep their own widgets.
 class VideoNotePlayerWidget extends StatefulWidget {
+  final String chatType;
+  final int sizeBytes;
   final String? filePath;
   final String? fileName;
   final String? downloadUrl;
@@ -38,6 +41,8 @@ class VideoNotePlayerWidget extends StatefulWidget {
 
   const VideoNotePlayerWidget({
     super.key,
+    this.chatType = 'private',
+    this.sizeBytes = 0,
     this.filePath,
     this.fileName,
     this.downloadUrl,
@@ -385,6 +390,12 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
       if (!initialized) {
         throw StateError('The downloaded video could not be initialized.');
       }
+      await ZenoraDataStorageManager.instance.saveDownloadedMediaIfEnabled(
+        savedPath,
+        mediaType: 'videoNotes',
+        chatType: widget.chatType,
+        sizeBytes: widget.sizeBytes,
+      );
       widget.onDownloadTap(savedPath);
     } on DioException catch (error) {
       if (!token.isCancelled && mounted) {

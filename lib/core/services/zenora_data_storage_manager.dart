@@ -349,6 +349,7 @@ class ZenoraDataStorageManager {
       case 'voicemessage':
         return 'voice';
       case 'videonote':
+      case 'videonotes':
       case 'video_note':
         return 'videoNotes';
       case 'story':
@@ -421,12 +422,13 @@ class ZenoraDataStorageManager {
     final media = _normalizeMediaType(mediaType);
     if (policy[chatKey] != true) return false;
     if (media == 'photos' && policy['photos'] != true) return false;
-    if (media == 'videos') {
+    final isVideo = media == 'videos' || media == 'videoNotes';
+    if (isVideo) {
       if (policy['videos'] != true) return false;
       final limit = int.tryParse((policy['maxVideoBytes'] ?? 0).toString()) ?? 0;
       if (limit > 0 && sizeBytes > limit) return false;
     }
-    return media == 'photos' || media == 'videos';
+    return media == 'photos' || isVideo;
   }
 
   Future<bool> saveDownloadedMediaIfEnabled(
