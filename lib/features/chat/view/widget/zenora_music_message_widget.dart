@@ -141,15 +141,19 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
   }
 
   void _scheduleAutoDownload() {
-    if (!widget.autoDownloadEligible || widget.isSentByMe || widget.isUploading ||
+    if (!widget.autoDownloadEligible || widget.isUploading ||
         widget.uploadFailed || (_localFilePath ?? '').trim().isNotEmpty ||
         widget.downloadUrl.trim().isEmpty) return;
+    var downloadStarted = false;
     unawaited(ZenoraAutoDownloadCoordinator.instance.schedule(
       cacheKey: _cacheKey,
       mediaType: 'music',
       sizeBytes: widget.sizeBytes,
-      isMounted: () => mounted,
-      download: _downloadAutomatically,
+      isMounted: () => downloadStarted || (mounted && widget.autoDownloadEligible),
+      download: () async {
+        downloadStarted = true;
+        await _downloadAutomatically();
+      },
       cancel: () => ZenoraMediaTransferManager.instance.cancel(_cacheKey),
     ));
   }
@@ -174,6 +178,9 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
       _localFilePath = widget.filePath;
       _errorMessage = null;
       unawaited(_restoreCachedFile().then((_) => _scheduleAutoDownload()));
+    }
+    if (!oldWidget.autoDownloadEligible && widget.autoDownloadEligible) {
+      _scheduleAutoDownload();
     }
   }
 

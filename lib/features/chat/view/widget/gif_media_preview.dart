@@ -170,12 +170,16 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         (local.isNotEmpty && File(local).existsSync()) ||
         (cached.isNotEmpty && File(cached).existsSync()) ||
         _downloadSource.isEmpty || _failed) return;
+    var downloadStarted = false;
     unawaited(ZenoraAutoDownloadCoordinator.instance.schedule(
       cacheKey: key,
       mediaType: 'gif',
       sizeBytes: widget.sizeBytes,
-      isMounted: () => mounted,
-      download: _downloadAutomatically,
+      isMounted: () => downloadStarted || (mounted && widget.autoDownloadEligible),
+      download: () async {
+        downloadStarted = true;
+        await _downloadAutomatically();
+      },
       cancel: () => ZenoraMediaTransferManager.instance.cancel(key),
     ));
   }
@@ -241,6 +245,9 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       unawaited(_disposeController());
       unawaited(_restoreCachedMedia().then((_) => _scheduleAutoDownload()));
       _scheduleVisibilityCheck();
+    }
+    if (!oldWidget.autoDownloadEligible && widget.autoDownloadEligible) {
+      _scheduleAutoDownload();
     }
   }
 

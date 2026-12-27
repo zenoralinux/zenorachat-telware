@@ -372,12 +372,16 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
         _hasLocalFile || _downloadUrl.isEmpty) return;
     final rawSize = widget.item['sizeBytes'] ?? widget.item['size_bytes'] ?? 0;
     final sizeBytes = int.tryParse(rawSize.toString()) ?? 0;
+    var downloadStarted = false;
     unawaited(ZenoraAutoDownloadCoordinator.instance.schedule(
       cacheKey: _cacheKey,
       mediaType: _isVideo ? 'video' : 'photo',
       sizeBytes: sizeBytes,
-      isMounted: () => mounted,
-      download: _downloadAutomatically,
+      isMounted: () => downloadStarted || (mounted && widget.autoDownloadEligible),
+      download: () async {
+        downloadStarted = true;
+        await _downloadAutomatically();
+      },
       cancel: () => ZenoraMediaTransferManager.instance.cancel(_cacheKey),
     ));
   }
@@ -426,6 +430,9 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
       _localPath = null;
       _restoringCache = _downloadUrl.isNotEmpty;
       unawaited(_restoreCachedMedia().then((_) => _scheduleAutoDownload()));
+    }
+    if (!oldWidget.autoDownloadEligible && widget.autoDownloadEligible) {
+      _scheduleAutoDownload();
     }
   }
 

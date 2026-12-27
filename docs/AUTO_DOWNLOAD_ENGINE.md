@@ -7,7 +7,9 @@ endpoint.
 
 ## Policy model
 
-- Mobile data, Wi-Fi and roaming have separate enable switches.
+- Mobile data, Wi-Fi and roaming have separate enable switches, all OFF by default.
+- Existing policy-v1 installs are migrated once to policy-v2 with all three
+  network master switches OFF; media-type preferences and size presets remain.
 - Each network has independent toggles for photos, videos, video notes, GIFs,
   documents and music.
 - Voice messages are handled as a small-media type when that network profile
@@ -20,12 +22,17 @@ endpoint.
 
 ## Execution
 
-ZenoraAutoDownloadScanner examines the complete loaded message snapshot
-when a conversation's messages are loaded or updated. It does not depend on
-lazy ListView children being built. It plans work for photos, each item in a
-mixed album, videos, voice, music, documents, GIFs and video notes. Outgoing
-messages are excluded using the same room-direction rules as the chat UI.
-Each planned task uses the same durable cache key as its media widget.
+ZenoraAutoDownloadScanner only considers message bubbles that remain at
+least 50% visible for 300 ms. Messages built in the ListView cache extent,
+messages outside the viewport, and messages merely loaded from history are
+not eligible. A queued task cannot start after its message leaves the viewport;
+a transfer that has already started is allowed to finish. An album is treated
+as one visible bubble and its attachments share the same visibility gate.
+Saved Messages explicitly treats the current account's own posts as archive
+content. Ordinary private and group rooms require the authenticated user ID
+before outgoing/incoming direction is resolved. It plans photos, each item in
+a mixed album, videos, voice, music, documents, GIFs and video notes. Each
+planned task uses the same durable cache key as its media widget.
 
 ZenoraAutoDownloadCoordinator checks the current network, per-network media
 switches and size limits. It deduplicates by cache key and processes at most

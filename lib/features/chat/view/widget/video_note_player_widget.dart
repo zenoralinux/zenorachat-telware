@@ -139,12 +139,16 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
   void _scheduleAutoDownload() {
     if (!widget.autoDownloadEligible || widget.isUploading || widget.uploadFailed ||
         _hasDownloadedFile || (widget.downloadUrl ?? '').trim().isEmpty) return;
+    var downloadStarted = false;
     unawaited(ZenoraAutoDownloadCoordinator.instance.schedule(
       cacheKey: 'video-note:' + _resolvedMessageKey,
       mediaType: 'videoNote',
       sizeBytes: widget.sizeBytes,
-      isMounted: () => mounted,
-      download: _downloadAutomatically,
+      isMounted: () => downloadStarted || (mounted && widget.autoDownloadEligible),
+      download: () async {
+        downloadStarted = true;
+        await _downloadAutomatically();
+      },
       cancel: _cancelDownload,
     ));
   }
@@ -213,6 +217,9 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
     if (oldWidget.filePath != widget.filePath &&
         widget.filePath != _loadedFilePath) {
       unawaited(_initializeLocalFile(widget.filePath));
+    }
+    if (!oldWidget.autoDownloadEligible && widget.autoDownloadEligible) {
+      _scheduleAutoDownload();
     }
   }
 

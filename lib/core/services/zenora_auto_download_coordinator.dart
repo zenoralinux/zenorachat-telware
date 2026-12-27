@@ -19,9 +19,9 @@ class ZenoraAutoDownloadSettings {
         presets = presets ?? _defaultPresets;
 
   static final Map<String, bool> _defaultNetworks = <String, bool>{
-    'mobile': true,
-    'wifi': true,
-    'roaming': true,
+    'mobile': false,
+    'wifi': false,
+    'roaming': false,
   };
 
   static final Map<String, bool> _defaultMediaForNetwork = <String, bool>{
@@ -60,6 +60,17 @@ class ZenoraAutoDownloadSettings {
 
   factory ZenoraAutoDownloadSettings.defaults() =>
       ZenoraAutoDownloadSettings();
+
+  /// Existing users must opt in again after the safe-default change. Preserve
+  /// media-type preferences and presets; reset only the network master switches.
+  factory ZenoraAutoDownloadSettings.migrateLegacy(Map<dynamic, dynamic>? raw) {
+    final previous = ZenoraAutoDownloadSettings.fromMap(raw);
+    return previous.copyWith(
+      networkEnabled: <String, bool>{
+        for (final network in _defaultNetworks.keys) network: false,
+      },
+    );
+  }
 
   factory ZenoraAutoDownloadSettings.fromMap(Map<dynamic, dynamic>? raw) {
     final defaults = ZenoraAutoDownloadSettings.defaults();
@@ -223,7 +234,8 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
       ZenoraAutoDownloadCoordinator._();
 
   static const String _settingsBoxName = 'zenora-auto-download-settings';
-  static const String _settingsKey = 'policy-v1';
+  static const String _settingsKey = 'policy-v2';
+  static const String _legacySettingsKey = 'policy-v1';
   static const MethodChannel _networkMethod =
       MethodChannel('zenora/autodownload_network');
   static const EventChannel _networkEvents =
@@ -271,6 +283,14 @@ class ZenoraAutoDownloadCoordinator with WidgetsBindingObserver {
   Future<void> _initialize() async {
     if (!Hive.isBoxOpen(_settingsBoxName)) {
       await Hive.openBox<Map>(_settingsBoxName);
+    }
+    final settingsBox = Hive.box<Map>(_settingsBoxName);
+    if (!settingsBox.containsKey(_settingsKey)) {
+      final legacy = settingsBox.get(_legacySettingsKey);
+      final migrated = legacy == null
+          ? ZenoraAutoDownloadSettings.defaults()
+          : ZenoraAutoDownloadSettings.migrateLegacy(legacy);
+      await settingsBox.put(_settingsKey, migrated.toMap());
     }
     WidgetsBinding.instance.addObserver(this);
     await refreshNetworkType(notify: false);

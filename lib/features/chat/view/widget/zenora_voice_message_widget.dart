@@ -20,6 +20,7 @@ class ZenoraVoiceMessageWidget extends StatefulWidget {
   final String? messageTimestamp;
   final bool isPinned;
   final bool isSentByMe;
+  final bool autoDownloadEligible;
   final IconData? messageState;
   final bool hasReadReceipt;
   final bool showMessageStatus;
@@ -44,6 +45,7 @@ class ZenoraVoiceMessageWidget extends StatefulWidget {
     this.messageTimestamp,
     this.isPinned = false,
     this.isSentByMe = false,
+    this.autoDownloadEligible = false,
     this.messageState,
     this.hasReadReceipt = false,
     this.showMessageStatus = false,
@@ -149,14 +151,18 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
   }
 
   void _scheduleAutoDownload() {
-    if (widget.isSentByMe || widget.isUploading || widget.uploadFailed ||
+    if (!widget.autoDownloadEligible || widget.isUploading || widget.uploadFailed ||
         _localFileReady || (widget.url ?? '').trim().isEmpty) return;
+    var downloadStarted = false;
     unawaited(ZenoraAutoDownloadCoordinator.instance.schedule(
       cacheKey: _cacheKey,
       mediaType: 'voice',
       sizeBytes: widget.sizeBytes,
-      isMounted: () => mounted,
-      download: _downloadAutomatically,
+      isMounted: () => downloadStarted || (mounted && widget.autoDownloadEligible),
+      download: () async {
+        downloadStarted = true;
+        await _downloadAutomatically();
+      },
       cancel: () => ZenoraMediaTransferManager.instance.cancel(_cacheKey),
     ));
   }
@@ -190,6 +196,9 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
       _waveform = <double>[];
       _errorMessage = null;
       unawaited(_restoreCachedFile().then((_) => _scheduleAutoDownload()));
+    }
+    if (!oldWidget.autoDownloadEligible && widget.autoDownloadEligible) {
+      _scheduleAutoDownload();
     }
   }
 

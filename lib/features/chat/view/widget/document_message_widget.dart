@@ -95,12 +95,16 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
   void _scheduleAutoDownload() {
     if (!widget.autoDownloadEligible || widget.isUploading || widget.uploadFailed ||
         _hasLocalFile || (widget.url ?? '').trim().isEmpty) return;
+    var downloadStarted = false;
     unawaited(ZenoraAutoDownloadCoordinator.instance.schedule(
       cacheKey: _cacheKey,
       mediaType: 'file',
       sizeBytes: widget.sizeBytes ?? 0,
-      isMounted: () => mounted,
-      download: _downloadAutomatically,
+      isMounted: () => downloadStarted || (mounted && widget.autoDownloadEligible),
+      download: () async {
+        downloadStarted = true;
+        await _downloadAutomatically();
+      },
       cancel: () => ZenoraMediaTransferManager.instance.cancel(_cacheKey),
     ));
   }
@@ -128,6 +132,9 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
       if (_localPath == null) {
         unawaited(_restoreCachedFile().then((_) => _scheduleAutoDownload()));
       }
+    }
+    if (!oldWidget.autoDownloadEligible && widget.autoDownloadEligible) {
+      _scheduleAutoDownload();
     }
   }
 

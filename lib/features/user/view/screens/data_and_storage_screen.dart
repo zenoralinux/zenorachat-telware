@@ -49,9 +49,9 @@ class _DataAndStorageScreen extends ConsumerState<DataAndStorageScreen> {
       ],
     }
   ];
-  bool mobileMedia = true;
-  bool wifiMedia = true;
-  bool roamingMedia = true;
+  bool mobileMedia = false;
+  bool wifiMedia = false;
+  bool roamingMedia = false;
   bool privateChats = false;
   bool groups = false;
   bool channels = false;
@@ -67,9 +67,9 @@ class _DataAndStorageScreen extends ConsumerState<DataAndStorageScreen> {
     final settings = await ZenoraAutoDownloadCoordinator.instance.loadSettings();
     if (!mounted) return;
     setState(() {
-      mobileMedia = settings.networkEnabled['mobile'] ?? true;
-      wifiMedia = settings.networkEnabled['wifi'] ?? true;
-      roamingMedia = settings.networkEnabled['roaming'] ?? true;
+      mobileMedia = settings.networkEnabled['mobile'] ?? false;
+      wifiMedia = settings.networkEnabled['wifi'] ?? false;
+      roamingMedia = settings.networkEnabled['roaming'] ?? false;
     });
   }
 

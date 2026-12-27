@@ -45,14 +45,18 @@ class _ZenoraAutoDownloadScanRequest {
     required this.roomId,
     required this.roomType,
     required this.currentUserId,
+    required this.isSavedMessages,
     required this.messages,
+    required this.isMessageVisible,
     required this.onDownloaded,
   });
 
   final String roomId;
   final ChatType roomType;
   final String currentUserId;
+  final bool isSavedMessages;
   final List<MessageModel> messages;
+  final bool Function(String messageId) isMessageVisible;
   final void Function(ZenoraAutoDownloadCandidate, String) onDownloaded;
 }
 
@@ -124,19 +128,28 @@ class ZenoraAutoDownloadScanner {
     required ChatType roomType,
     required String currentUserId,
     required List<MessageModel> messages,
+    bool isSavedMessages = false,
   }) {
     final normalizedRoomId = roomId.trim();
     final normalizedCurrentUserId = currentUserId.trim();
-    if (normalizedRoomId.isEmpty) return const [];
+    if (normalizedRoomId.isEmpty ||
+        (!isSavedMessages && normalizedCurrentUserId.isEmpty)) {
+      return const [];
+    }
     final plan = <ZenoraAutoDownloadCandidate>[];
 
     for (final message in messages) {
-      if (isZenoraMessageOutgoing(
-        roomType: roomType,
-        senderId: message.senderId,
-        currentUserId: normalizedCurrentUserId,
-        isChannelGroupMirror: message.isChannelGroupMirror,
-      )) continue;
+      // Saved Messages is a personal archive: messages authored by the
+      // current account are incoming archive content in this room.
+      if (!isSavedMessages &&
+          isZenoraMessageOutgoing(
+            roomType: roomType,
+            senderId: message.senderId,
+            currentUserId: normalizedCurrentUserId,
+            isChannelGroupMirror: message.isChannelGroupMirror,
+          )) {
+        continue;
+      }
 
       final rawMessageId = (message.id ?? '').trim();
       final messageId = rawMessageId.isNotEmpty ? rawMessageId : message.localId.trim();
@@ -299,7 +312,9 @@ class ZenoraAutoDownloadScanner {
     required String roomId,
     required ChatType roomType,
     required String currentUserId,
+    required bool isSavedMessages,
     required List<MessageModel> messages,
+    required bool Function(String messageId) isMessageVisible,
     required void Function(ZenoraAutoDownloadCandidate candidate, String filePath) onDownloaded,
   }) async {
     final normalizedRoomId = roomId.trim();
@@ -308,7 +323,9 @@ class ZenoraAutoDownloadScanner {
       roomId: normalizedRoomId,
       roomType: roomType,
       currentUserId: currentUserId,
+      isSavedMessages: isSavedMessages,
       messages: List<MessageModel>.unmodifiable(messages),
+      isMessageVisible: isMessageVisible,
       onDownloaded: onDownloaded,
     );
     if (!_scanningRooms.add(normalizedRoomId)) {
@@ -325,9 +342,15 @@ class ZenoraAutoDownloadScanner {
         roomType: roomType,
         currentUserId: currentUserId,
         messages: messages,
+        isSavedMessages: isSavedMessages,
       );
       for (final candidate in plan) {
-        await _scheduleCandidate(candidate, onDownloaded);
+        if (!isMessageVisible(candidate.messageId)) continue;
+        await _scheduleCandidate(
+          candidate,
+          onDownloaded,
+          () => isMessageVisible(candidate.messageId),
+        );
       }
       debugPrint(
         '[Zenora auto-download] scan room=$normalizedRoomId '
@@ -345,7 +368,9 @@ class ZenoraAutoDownloadScanner {
           roomId: pending.roomId,
           roomType: pending.roomType,
           currentUserId: pending.currentUserId,
+          isSavedMessages: pending.isSavedMessages,
           messages: pending.messages,
+          isMessageVisible: pending.isMessageVisible,
           onDownloaded: pending.onDownloaded,
         ));
       }
@@ -355,6 +380,7 @@ class ZenoraAutoDownloadScanner {
   Future<void> _scheduleCandidate(
     ZenoraAutoDownloadCandidate candidate,
     void Function(ZenoraAutoDownloadCandidate, String) onDownloaded,
+    bool Function() isMessageVisible,
   ) async {
     final coordinator = ZenoraAutoDownloadCoordinator.instance;
     if (_hasFile(candidate.localPath)) return;
@@ -378,24 +404,27 @@ class ZenoraAutoDownloadScanner {
               fileName: candidate.fileName,
             );
       if (_hasFile(cached)) {
-        onDownloaded(candidate, cached!);
+        if (isMessageVisible()) onDownloaded(candidate, cached!);
         return;
       }
     } catch (error) {
       debugPrint('[Zenora auto-download] cache lookup failed key=${candidate.cacheKey}: $error');
     }
 
+    if (!isMessageVisible()) return;
+    var downloadStarted = false;
     CancelToken? activeVideoNoteToken;
     await coordinator.schedule(
       cacheKey: candidate.cacheKey,
       mediaType: candidate.mediaType,
       sizeBytes: candidate.sizeBytes,
-      isMounted: () => true,
+      isMounted: () => downloadStarted || isMessageVisible(),
       attachToExisting: false,
       cancel: candidate.videoNote
           ? () => activeVideoNoteToken?.cancel('Auto-download policy changed.')
           : () => ZenoraMediaTransferManager.instance.cancel(candidate.cacheKey),
       download: () async {
+        downloadStarted = true;
         if (candidate.videoNote) {
           // A policy cancellation invalidates its token permanently. Create
           // a fresh token for every retry so a later allowed network can run.

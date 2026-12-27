@@ -30,12 +30,14 @@ List<ZenoraAutoDownloadCandidate> _plan(
   List<MessageModel> messages, {
   ChatType roomType = ChatType.private,
   String currentUserId = '1',
+  bool isSavedMessages = false,
 }) {
   return ZenoraAutoDownloadScanner.buildPlan(
     roomId: '5',
     roomType: roomType,
     currentUserId: currentUserId,
     messages: messages,
+    isSavedMessages: isSavedMessages,
   );
 }
 
@@ -176,6 +178,57 @@ void main() {
 
       expect(plan, hasLength(1));
       expect(plan.single.messageId, '30');
+    });
+
+
+    test('Saved Messages includes media authored by the current account', () {
+      final ownSavedMessage = _message(
+        id: '31',
+        senderId: '1',
+        content: ImageContent(downloadUrl: _protected),
+        contentType: MessageContentType.image,
+      );
+
+      final plan = _plan(
+        <MessageModel>[ownSavedMessage],
+        isSavedMessages: true,
+      );
+
+      expect(plan, hasLength(1));
+      expect(plan.single.messageId, '31');
+    });
+
+    test('group includes other members and excludes current user messages', () {
+      final incoming = _message(
+        id: '32',
+        senderId: '2',
+        content: ImageContent(downloadUrl: _protected),
+        contentType: MessageContentType.image,
+      );
+      final outgoing = _message(
+        id: '33',
+        senderId: '1',
+        content: ImageContent(downloadUrl: _protected),
+        contentType: MessageContentType.image,
+      );
+
+      final plan = _plan(
+        <MessageModel>[incoming, outgoing],
+        roomType: ChatType.group,
+      );
+
+      expect(plan.map((item) => item.messageId), <String>['32']);
+    });
+
+    test('ordinary rooms do not plan until the authenticated user is known', () {
+      final message = _message(
+        id: '34',
+        senderId: '1',
+        content: ImageContent(downloadUrl: _protected),
+        contentType: MessageContentType.image,
+      );
+
+      expect(_plan(<MessageModel>[message], currentUserId: ''), isEmpty);
     });
 
     test('mixed album plans each photo and video attachment independently', () {

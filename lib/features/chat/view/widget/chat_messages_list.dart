@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
@@ -98,9 +99,25 @@ class ChatMessagesList extends ConsumerStatefulWidget {
 }
 
 class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
+  static const double _autoDownloadVisibilityThreshold = 0.5;
+  static const Duration _autoDownloadVisibilityDwell = Duration(milliseconds: 300);
+  final Map<String, double> _autoDownloadVisibilityFractions = <String, double>{};
+  final Map<String, Timer> _autoDownloadVisibilityTimers = <String, Timer>{};
+  final Set<String> _visibleAutoDownloadMessageIds = <String>{};
+  Timer? _autoDownloadScanDebounce;
+  String _visibilityRoomId = '';
+
   @override
   void initState() {
     super.initState();
+    _visibilityRoomId = (widget.chat?.id ?? widget.chatId ?? '').trim();
+    VisibilityDetectorController.instance.updateInterval = const Duration(milliseconds: 100);
+    ref.listenManual(userProvider, (previous, next) {
+      if (previous?.id != next?.id) {
+        if (mounted) setState(() {});
+        _scheduleVisibleAutoDownloadScan();
+      }
+    });
     _syncMediaQueue();
     _scanAutoDownloads();
   }
@@ -108,22 +125,104 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
   @override
   void didUpdateWidget(covariant ChatMessagesList oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final nextRoomId = (widget.chat?.id ?? widget.chatId ?? '').trim();
+    if (nextRoomId != _visibilityRoomId) {
+      _clearAutoDownloadVisibilityState();
+      _visibilityRoomId = nextRoomId;
+    }
+    _pruneAutoDownloadVisibilityState();
     _syncMediaQueue();
-    _scanAutoDownloads();
+    _scheduleVisibleAutoDownloadScan();
+  }
+
+  String _autoDownloadMessageId(MessageModel message) {
+    final id = (message.id ?? '').trim();
+    return id.isNotEmpty ? id : message.localId.trim();
+  }
+
+  bool _supportsAutoDownload(MessageModel message) {
+    final content = message.content;
+    return content is ImageContent || content is VideoContent ||
+        content is AudioContent || content is DocumentContent || content is GIFContent;
+  }
+
+  void _clearAutoDownloadVisibilityState() {
+    for (final timer in _autoDownloadVisibilityTimers.values) {
+      timer.cancel();
+    }
+    _autoDownloadVisibilityTimers.clear();
+    _autoDownloadVisibilityFractions.clear();
+    _visibleAutoDownloadMessageIds.clear();
+  }
+
+  void _pruneAutoDownloadVisibilityState() {
+    final ids = widget.messages.map(_autoDownloadMessageId).where((id) => id.isNotEmpty).toSet();
+    final removed = _autoDownloadVisibilityFractions.keys.where((id) => !ids.contains(id)).toList();
+    for (final id in removed) {
+      _autoDownloadVisibilityTimers.remove(id)?.cancel();
+      _autoDownloadVisibilityFractions.remove(id);
+      _visibleAutoDownloadMessageIds.remove(id);
+    }
+  }
+
+  void _onAutoDownloadVisibilityChanged(String messageId, double fraction) {
+    if (!mounted || messageId.isEmpty) return;
+    _autoDownloadVisibilityFractions[messageId] = fraction;
+    if (fraction >= _autoDownloadVisibilityThreshold) {
+      if (_visibleAutoDownloadMessageIds.contains(messageId) ||
+          _autoDownloadVisibilityTimers.containsKey(messageId)) return;
+      _autoDownloadVisibilityTimers[messageId] = Timer(_autoDownloadVisibilityDwell, () {
+        _autoDownloadVisibilityTimers.remove(messageId);
+        if (!mounted || (_autoDownloadVisibilityFractions[messageId] ?? 0) < _autoDownloadVisibilityThreshold) return;
+        if (_visibleAutoDownloadMessageIds.add(messageId)) {
+          setState(() {});
+          _scheduleVisibleAutoDownloadScan();
+        }
+      });
+      return;
+    }
+    _autoDownloadVisibilityTimers.remove(messageId)?.cancel();
+    if (_visibleAutoDownloadMessageIds.remove(messageId)) {
+      setState(() {});
+      _scheduleVisibleAutoDownloadScan();
+    }
+  }
+
+  Widget _trackAutoDownloadVisibility(MessageModel message, Widget child) {
+    if (!_supportsAutoDownload(message)) return child;
+    final roomId = (widget.chat?.id ?? widget.chatId ?? '').trim();
+    final messageId = _autoDownloadMessageId(message);
+    if (roomId.isEmpty || messageId.isEmpty) return child;
+    return VisibilityDetector(
+      key: Key('zenora-auto-download:$roomId:$messageId'),
+      onVisibilityChanged: (info) => _onAutoDownloadVisibilityChanged(messageId, info.visibleFraction),
+      child: child,
+    );
+  }
+
+  void _scheduleVisibleAutoDownloadScan() {
+    _autoDownloadScanDebounce?.cancel();
+    _autoDownloadScanDebounce = Timer(const Duration(milliseconds: 60), () {
+      if (mounted) _scanAutoDownloads();
+    });
   }
 
   void _scanAutoDownloads() {
     final roomId = (widget.chat?.id ?? widget.chatId ?? '').trim();
     if (roomId.isEmpty || widget.messages.isEmpty) return;
     final currentUserId = (ref.read(userProvider)?.id ?? '').trim();
-    // Never classify messages as incoming before the authenticated identity
-    // has loaded; doing so could auto-download this account's own messages.
-    if (currentUserId.isEmpty) return;
+    final isSavedMessages = widget.chat?.isSavedMessages == true;
+    if (currentUserId.isEmpty && !isSavedMessages) return;
+    final visibleMessages = widget.messages.where((message) =>
+        _visibleAutoDownloadMessageIds.contains(_autoDownloadMessageId(message))).toList(growable: false);
+    if (visibleMessages.isEmpty) return;
     unawaited(ZenoraAutoDownloadScanner.instance.scan(
       roomId: roomId,
       roomType: widget.type,
       currentUserId: currentUserId,
-      messages: List<MessageModel>.unmodifiable(widget.messages),
+      isSavedMessages: isSavedMessages,
+      messages: List<MessageModel>.unmodifiable(visibleMessages),
+      isMessageVisible: (messageId) => mounted && _visibleAutoDownloadMessageIds.contains(messageId),
       onDownloaded: (candidate, filePath) {
         if (!mounted) return;
         final controller = ref.read(chattingControllerProvider);
@@ -143,6 +242,13 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
         }
       },
     ));
+  }
+
+  @override
+  void dispose() {
+    _autoDownloadScanDebounce?.cancel();
+    _clearAutoDownloadVisibilityState();
+    super.dispose();
   }
 
   void _syncMediaQueue() {
@@ -316,6 +422,9 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
           ),
           messageModel: tileMessage,
           chatId: roomId,
+          autoDownloadEligible:
+              _visibleAutoDownloadMessageIds.contains(_autoDownloadMessageId(item)) &&
+                  (widget.chat?.isSavedMessages == true || !isOutgoingMessage),
           isSentByMe: isOutgoingMessage,
           isCurrentUserAuthor: item.senderId == currentUserId,
           showInfo: widget.type != ChatType.private &&
@@ -399,7 +508,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
         if (isSystemMessage) {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 4.0),
-            child: Center(child: displayTile),
+            child: Center(child: _trackAutoDownloadVisibility(item, displayTile)),
           );
         }
 
@@ -407,7 +516,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
         final selectionMode = widget.selectedMessageKeys.isNotEmpty;
         final isGroupedMessage =
             groupPosition != ZenoraMessageGroupPosition.single;
-        return (item.parentMessage == null ||
+        final messageRow = (item.parentMessage == null ||
                 widget.chat?.type != ChatType.channel ||
                 widget.alwaysShow == true ||
                 (widget.highlightedMessageId != null &&
@@ -501,6 +610,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                 ),
               )
             : const SizedBox();
+        return _trackAutoDownloadVisibility(item, messageRow);
       },
     );
   }

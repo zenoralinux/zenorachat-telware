@@ -58,6 +58,7 @@ class MessageTileWidget extends ConsumerWidget {
   final MessageModel messageModel;
   final String chatId;
   final bool isSentByMe;
+  final bool autoDownloadEligible;
   final bool isCurrentUserAuthor;
   final bool showInfo;
   final Color nameColor;
@@ -91,6 +92,7 @@ class MessageTileWidget extends ConsumerWidget {
       required this.messageModel,
       required this.chatId,
       required this.isSentByMe,
+      this.autoDownloadEligible = false,
       this.isCurrentUserAuthor = false,
       this.showInfo = false,
       this.nameColor = Palette.primary,
@@ -1498,7 +1500,7 @@ class MessageTileWidget extends ConsumerWidget {
             messageId: int.tryParse(messageModel.id ?? '') ?? 0,
             onDownloadTap: onDownloadTap,
             onMediaItemDownloaded: onMediaItemDownloaded,
-            autoDownloadEligible: !isSentByMe,
+            autoDownloadEligible: autoDownloadEligible,
             isUploading: imageContent.isUploading,
             uploadProgress: imageContent.uploadProgress,
             uploadFailed: imageContent.uploadFailed,
@@ -1546,7 +1548,7 @@ class MessageTileWidget extends ConsumerWidget {
             messageId: videoNoteMessageId,
             uploadId: content.uploadId ?? 0,
             sizeBytes: content.sizeBytes ?? 0,
-            autoDownloadEligible: !isSentByMe,
+            autoDownloadEligible: autoDownloadEligible,
             isUploading: content.isUploading,
             uploadProgress: content.uploadProgress,
             uploadFailed: content.uploadFailed,
@@ -1572,7 +1574,7 @@ class MessageTileWidget extends ConsumerWidget {
             timestamp: messageModel.timestamp,
             onDownloadTap: onDownloadTap,
             onMediaDownloaded: onMediaItemDownloaded,
-            autoDownloadEligible: !isSentByMe,
+            autoDownloadEligible: autoDownloadEligible,
             onCancelUpload: () => ref.read(chattingControllerProvider).cancelVideoMessageUpload(
               chatId: chatId,
               localMessageId: messageModel.localId,
@@ -1604,7 +1606,7 @@ class MessageTileWidget extends ConsumerWidget {
             roomId: chatId,
             messageId: messageModel.id ?? messageModel.localId,
             isSentByMe: isSentByMe,
-            autoDownloadEligible: !isSentByMe,
+            autoDownloadEligible: autoDownloadEligible,
             title: audioContent.title ?? '',
             artist: audioContent.artist ?? '',
             album: audioContent.album ?? '',
@@ -1645,6 +1647,7 @@ class MessageTileWidget extends ConsumerWidget {
           messageTimestamp: formatTimestamp(messageModel.timestamp),
           isPinned: messageModel.isPinned,
           isSentByMe: isSentByMe,
+          autoDownloadEligible: autoDownloadEligible,
           messageState: voiceMessageState,
           hasReadReceipt: messageModel.hasReadReceipt,
           showMessageStatus: showVoiceStatus,
@@ -1682,7 +1685,7 @@ class MessageTileWidget extends ConsumerWidget {
           url: document.downloadUrl ?? document.mediaUrl,
           fileName: document.fileName,
           sizeBytes: document.sizeBytes,
-          autoDownloadEligible: !isSentByMe,
+          autoDownloadEligible: autoDownloadEligible,
           isUploading: document.isUploading,
           uploadProgress: document.uploadProgress,
           uploadFailed: document.uploadFailed,
@@ -1738,7 +1741,7 @@ class MessageTileWidget extends ConsumerWidget {
             gifWidth: gifContent.gifWidth ?? 0,
             gifHeight: gifContent.gifHeight ?? 0,
             autoDownload: messageModel.id == null,
-            autoDownloadEligible: !isSentByMe,
+            autoDownloadEligible: autoDownloadEligible,
             onDownloaded: onDownloadTap,
           );
         }

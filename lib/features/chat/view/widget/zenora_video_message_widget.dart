@@ -119,6 +119,9 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
         _probePosterDimensions();
       }
     }
+    if (!oldWidget.autoDownloadEligible && widget.autoDownloadEligible) {
+      _scheduleAutoDownload();
+    }
   }
 
   bool get _hasUsefulPosterDimensions =>
@@ -266,12 +269,16 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
   void _scheduleAutoDownload() {
     if (!widget.autoDownloadEligible || widget.content.isUploading ||
         widget.content.uploadFailed || _hasLocalFile || _downloadUrl.isEmpty) return;
+    var downloadStarted = false;
     unawaited(ZenoraAutoDownloadCoordinator.instance.schedule(
       cacheKey: _cacheKey,
       mediaType: 'video',
       sizeBytes: _size,
-      isMounted: () => mounted,
-      download: _downloadAutomatically,
+      isMounted: () => downloadStarted || (mounted && widget.autoDownloadEligible),
+      download: () async {
+        downloadStarted = true;
+        await _downloadAutomatically();
+      },
       cancel: () => ZenoraMediaTransferManager.instance.cancel(_cacheKey),
     ));
   }
