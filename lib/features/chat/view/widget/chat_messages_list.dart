@@ -201,6 +201,13 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
 
   @override
   Widget build(BuildContext context) {
+    // Re-scan when authentication finishes loading; initState's read alone
+    // can otherwise miss the first authenticated message snapshot.
+    ref.listen(userProvider, (previous, next) {
+      if ((previous?.id ?? '') != (next?.id ?? '')) {
+        _scanAutoDownloads();
+      }
+    });
     // Index message relationships once per build. The previous per-row
     // indexWhere()/where() scans approached O(N^2) for long conversations.
     final messageIndexById = <String, int>{};
