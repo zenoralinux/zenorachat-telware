@@ -122,6 +122,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
       currentUserId: currentUserId,
       messages: List<MessageModel>.unmodifiable(widget.messages),
       onDownloaded: (candidate, filePath) {
+        if (!mounted) return;
         final controller = ref.read(chattingControllerProvider);
         if (candidate.updateMediaItemPath && candidate.uploadId > 0) {
           controller.updateMessageMediaItemFilePath(
