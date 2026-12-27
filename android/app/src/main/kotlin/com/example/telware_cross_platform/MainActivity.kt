@@ -833,8 +833,8 @@ class MainActivity : FlutterActivity() {
                 }
             }.distinct()
             // Android's public API does not expose a guaranteed VPN-to-network
-            // underlay mapping. When multiple physical transports are equally
-            // plausible, fail closed instead of silently choosing Wi-Fi.
+            // underlay mapping. When multiple physical transports are plausible,
+            // fail closed instead of silently choosing Wi-Fi.
             val ambiguousVpnUnderlay = vpnActive && candidateTransports.size > 1
 
             val physicalCapabilities = when {
