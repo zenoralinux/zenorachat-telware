@@ -25,6 +25,7 @@ class _WifiMediaScreenState extends State<WifiMediaScreen> {
   Map<String, dynamic> _profile = <String, dynamic>{};
   bool _loading = true;
   double _presetValue = 1;
+  String _presetName = 'custom';
 
   String get _network =>
       const {'mobile', 'wifi', 'roaming'}.contains(widget.connectionType)
@@ -54,20 +55,33 @@ class _WifiMediaScreenState extends State<WifiMediaScreen> {
     final settings = await _manager.loadSettings(force: true);
     final auto = _map(settings['autoDownload']);
     final profile = _map(auto[_network]);
-    final preset = (profile['preset'] ?? 'medium').toString();
+    final preset = _manager.detectAutoDownloadPreset(profile);
     if (!mounted) return;
     setState(() {
       _profile = profile;
+      _presetName = preset;
       _presetValue = preset == 'low' ? 0 : preset == 'high' ? 2 : 1;
       _loading = false;
     });
   }
 
   Future<void> _set(String key, dynamic value) async {
-    await _manager.setProfileValue(_network, key, value);
-    if (key != 'preset') {
-      await _manager.setProfileValue(_network, 'preset', 'custom');
+    final updated = Map<String, dynamic>.from(_profile);
+    if (key.startsWith('limits.')) {
+      final limits = _map(updated['limits']);
+      limits[key.substring('limits.'.length)] = value;
+      updated['limits'] = limits;
+      updated['preset'] = _manager.detectAutoDownloadPreset(updated);
+    } else {
+      updated[key] = value;
+      if (const <String>{
+        'photos', 'videos', 'files', 'audio', 'gifs',
+        'voice', 'videoNotes', 'stories',
+      }.contains(key)) {
+        updated['preset'] = _manager.detectAutoDownloadPreset(updated);
+      }
     }
+    await _manager.saveAutoDownloadProfile(_network, updated);
     await _load();
   }
 
@@ -105,77 +119,19 @@ class _WifiMediaScreenState extends State<WifiMediaScreen> {
     );
     controller.dispose();
     if (value == null || value < 0) return;
-    await _manager.setProfileValue(
-      _network,
-      'limits.' + media,
-      (value * 1024 * 1024).round(),
-    );
+    final updated = Map<String, dynamic>.from(_profile);
+    final limits = _map(updated['limits']);
+    limits[media] = (value * 1024 * 1024).round();
+    updated['limits'] = limits;
+    updated['preset'] = _manager.detectAutoDownloadPreset(updated);
+    await _manager.saveAutoDownloadProfile(_network, updated);
     await _load();
   }
 
   Future<void> _applyPreset(double value) async {
     final level = value.round();
-    final limits = level == 0
-        ? <String, int>{
-            'photos': 2 * 1024 * 1024,
-            'videos': 0,
-            'files': 0,
-            'audio': 0,
-            'gifs': 2 * 1024 * 1024,
-            'videoNotes': 0,
-            'stories': 0,
-          }
-        : level == 1
-            ? <String, int>{
-                'photos': 10 * 1024 * 1024,
-                'videos': 15 * 1024 * 1024,
-                'files': 3 * 1024 * 1024,
-                'audio': 5 * 1024 * 1024,
-                'gifs': 15 * 1024 * 1024,
-                'videoNotes': 10 * 1024 * 1024,
-                'stories': 10 * 1024 * 1024,
-              }
-            : <String, int>{
-                'photos': 0,
-                'videos': 0,
-                'files': 0,
-                'audio': 0,
-                'gifs': 0,
-                'videoNotes': 0,
-                'stories': 0,
-              };
-    final enabled = level == 0
-        ? <String, bool>{
-            'photos': true, 'videos': false, 'files': false,
-            'audio': false, 'gifs': true, 'voice': true,
-            'videoNotes': false, 'stories': false,
-          }
-        : level == 1
-            ? <String, bool>{
-                'photos': true, 'videos': true, 'files': true,
-                'audio': false, 'gifs': true, 'voice': true,
-                'videoNotes': false, 'stories': false,
-              }
-            : <String, bool>{
-                'photos': true, 'videos': true, 'files': true,
-                'audio': true, 'gifs': true, 'voice': true,
-                'videoNotes': true, 'stories': true,
-              };
-    for (final entry in enabled.entries) {
-      await _manager.setProfileValue(_network, entry.key, entry.value);
-    }
-    for (final entry in limits.entries) {
-      await _manager.setProfileValue(
-        _network,
-        'limits.' + entry.key,
-        entry.value,
-      );
-    }
-    await _manager.setProfileValue(
-      _network,
-      'preset',
-      level == 0 ? 'low' : level == 2 ? 'high' : 'medium',
-    );
+    final preset = level == 0 ? 'low' : level == 2 ? 'high' : 'medium';
+    await _manager.applyAutoDownloadPreset(_network, preset);
     await _load();
   }
 
@@ -230,6 +186,12 @@ class _WifiMediaScreenState extends State<WifiMediaScreen> {
                       activeColor: Palette.primary,
                       onChanged: (value) => setState(() => _presetValue = value),
                       onChangeEnd: _applyPreset,
+                    ),
+                    Text(
+                      _presetName == 'custom'
+                          ? 'Custom settings'
+                          : _presetName[0].toUpperCase() + _presetName.substring(1) + ' preset',
+                      style: const TextStyle(fontSize: 12, color: Colors.grey),
                     ),
                   ],
                 ),

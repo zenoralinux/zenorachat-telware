@@ -31,6 +31,7 @@ on:
       - feat/zenora-data-storage-telegram-parity-20261227
       - feat/zenora-telegram-data-storage-usage-parity-20261227 # Telegram-style Data/Storage parity release and compile fix and unit-test fix
       - fix/zenora-auto-download-network-queue-20261227 # automatic download network and pending-queue fix
+      - fix/zenora-auto-download-unified-policy-20261227 # unified automatic media policy and persistent transfer scheduler
       - feat/zenora-attachment-files-music-picker-20261222
       - fix/zenora-attachment-files-music-upload-polish-20261222
       - feat/zenora-music-metadata-artwork-player-sheet-20261222
@@ -1307,7 +1308,15 @@ jobs:
           set -euo pipefail
           flutter analyze --no-fatal-warnings --no-fatal-infos \
             lib/core/services/zenora_auto_download_coordinator.dart \
-            lib/core/services/zenora_data_storage_manager.dart
+            lib/core/services/zenora_media_transfer_manager.dart \
+            lib/core/services/zenora_data_storage_manager.dart \
+            lib/features/user/view/screens/wifi_media_screen.dart \
+            lib/features/chat/view/widget/message_tile_widget.dart \
+            lib/features/chat/view/widget/gif_message_widget.dart \
+            lib/features/chat/view/widget/gif_media_preview.dart \
+            lib/features/chat/view/widget/sticker_message_widget.dart \
+            lib/features/chat/view/widget/zenora_voice_message_widget.dart \
+            lib/features/auth/view_model/auth_view_model.dart
           flutter test test/core/services/zenora_data_storage_manager_test.dart
 
       - name: Build release APK

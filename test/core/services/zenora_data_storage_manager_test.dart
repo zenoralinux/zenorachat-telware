@@ -12,6 +12,10 @@ void main() {
   late Box<String> session;
   var transport = 'mobile';
   var roaming = false;
+  var connected = true;
+  var validated = true;
+  var vpnActive = false;
+  var underlyingTransport = '';
 
   const channel = MethodChannel('zenora/data_storage');
 
@@ -26,6 +30,10 @@ void main() {
       return <String, dynamic>{
         'transport': transport,
         'roaming': roaming,
+        'connected': connected,
+        'validated': validated,
+        'vpnActive': vpnActive,
+        'underlyingTransport': underlyingTransport,
       };
     });
   });
@@ -33,6 +41,10 @@ void main() {
   setUp(() async {
     transport = 'mobile';
     roaming = false;
+    connected = true;
+    validated = true;
+    vpnActive = false;
+    underlyingTransport = '';
     await session.clear();
     await session.put('zenora_upload_account_id', 'user-a');
     ZenoraDataStorageManager.instance.invalidateNetworkStateCache();
@@ -324,6 +336,106 @@ void main() {
       final categories = (mobile['categories'] as Map).cast<String, dynamic>();
       final messages = (categories['messages'] as Map).cast<String, dynamic>();
       expect(messages['sent'], 3000);
+    });
+
+    test('unknown chat and unknown media types fail closed', () async {
+      final manager = ZenoraDataStorageManager.instance;
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'photo',
+          chatType: 'unknown',
+          sizeBytes: 1024,
+        ),
+        isFalse,
+      );
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'unclassified',
+          chatType: 'private',
+          sizeBytes: 1024,
+        ),
+        isFalse,
+      );
+    });
+
+    test('stickers use the photo policy and GIFs use their own profile', () async {
+      final manager = ZenoraDataStorageManager.instance;
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'sticker',
+          chatType: 'private',
+          sizeBytes: 1024,
+        ),
+        isTrue,
+      );
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'gif',
+          chatType: 'private',
+          sizeBytes: 1024,
+        ),
+        isTrue,
+      );
+      await manager.setProfileValue('mobile', 'gifs', false);
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'gif',
+          chatType: 'private',
+          sizeBytes: 1024,
+        ),
+        isFalse,
+      );
+    });
+
+    test('unvalidated Wi-Fi and ambiguous VPN routes block automatic downloads', () async {
+      final manager = ZenoraDataStorageManager.instance;
+      transport = 'wifi';
+      connected = true;
+      validated = false;
+      manager.invalidateNetworkStateCache();
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'photo',
+          chatType: 'private',
+          sizeBytes: 1024,
+        ),
+        isFalse,
+      );
+
+      validated = true;
+      vpnActive = true;
+      transport = 'unknown';
+      underlyingTransport = 'unknown';
+      manager.invalidateNetworkStateCache();
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'photo',
+          chatType: 'private',
+          sizeBytes: 1024,
+        ),
+        isFalse,
+      );
+    });
+
+    test('preset changes are atomic and custom is inferred from actual values', () async {
+      final manager = ZenoraDataStorageManager.instance;
+      await manager.applyAutoDownloadPreset('mobile', 'medium');
+      var settings = await manager.loadSettings(force: true);
+      var profile = (settings['autoDownload'] as Map)['mobile']
+          .cast<String, dynamic>();
+      expect(manager.detectAutoDownloadPreset(profile), 'medium');
+
+      final changed = Map<String, dynamic>.from(profile);
+      final limits = (profile['limits'] as Map).cast<String, dynamic>();
+      changed['limits'] = Map<String, dynamic>.from(limits)
+        ..['photos'] = 7 * 1024 * 1024;
+      await manager.saveAutoDownloadProfile('mobile', changed);
+
+      settings = await manager.loadSettings(force: true);
+      profile = (settings['autoDownload'] as Map)['mobile']
+          .cast<String, dynamic>();
+      expect(manager.detectAutoDownloadPreset(profile), 'custom');
+      expect(profile['limits']['photos'], 7 * 1024 * 1024);
     });
 
   });
