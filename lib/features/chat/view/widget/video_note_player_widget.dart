@@ -14,7 +14,6 @@ import 'package:telware_cross_platform/core/routes/zenora_route_observer.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_video_note_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
-import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 
 /// Native circular playback surface for Zenora Video Notes only.
 /// Regular videos, GIFs and stickers deliberately keep their own widgets.
@@ -136,18 +135,8 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
     }
   }
 
-  void _scheduleAutoDownload() {
-    if (!widget.autoDownloadEligible || widget.isUploading || widget.uploadFailed ||
-        _hasDownloadedFile || (widget.downloadUrl ?? '').trim().isEmpty) return;
-    unawaited(ZenoraAutoDownloadCoordinator.instance.schedule(
-      cacheKey: 'video-note:' + _resolvedMessageKey,
-      mediaType: 'videoNote',
-      sizeBytes: widget.sizeBytes,
-      isMounted: () => mounted,
-      download: _downloadAutomatically,
-      cancel: _cancelDownload,
-    ));
-  }
+  // Automatic jobs are scheduled by the central message scanner only.
+  void _scheduleAutoDownload() {}
 
   Future<void> _downloadAutomatically() async {
     if (_hasDownloadedFile) return;
