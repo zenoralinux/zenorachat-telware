@@ -44,7 +44,7 @@ class ZenoraDataStorageManager {
     required int audioLimit,
   }) =>
       <String, dynamic>{
-        'preset': 'medium',
+        'preset': 'custom',
         'enabled': enabled,
         'photos': photos,
         'videos': videos,
@@ -69,17 +69,76 @@ class ZenoraDataStorageManager {
         },
       };
 
+  /// Canonical Automatic Download profiles shared by the settings UI and
+  /// policy engine. Network enablement and chat-type inclusion stay separate.
+  static Map<String, dynamic> autoDownloadPresetValues(String preset) {
+    switch (preset.toLowerCase()) {
+      case 'low':
+        return <String, dynamic>{
+          'photos': true, 'videos': false, 'files': false, 'audio': false,
+          'gifs': true, 'voice': true, 'videoNotes': false, 'stories': false,
+          'limits': <String, dynamic>{
+            'photos': 2 * 1024 * 1024, 'videos': 0, 'files': 0,
+            'audio': 0, 'gifs': 2 * 1024 * 1024, 'voice': 0,
+            'videoNotes': 0, 'stories': 0,
+          },
+        };
+      case 'medium':
+        return <String, dynamic>{
+          'photos': true, 'videos': true, 'files': true, 'audio': false,
+          'gifs': true, 'voice': true, 'videoNotes': false, 'stories': false,
+          'limits': <String, dynamic>{
+            'photos': 10 * 1024 * 1024,
+            'videos': 15 * 1024 * 1024,
+            'files': 3 * 1024 * 1024,
+            'audio': 5 * 1024 * 1024,
+            'gifs': 15 * 1024 * 1024,
+            'voice': 0,
+            'videoNotes': 10 * 1024 * 1024,
+            'stories': 10 * 1024 * 1024,
+          },
+        };
+      case 'high':
+        return <String, dynamic>{
+          'photos': true, 'videos': true, 'files': true, 'audio': true,
+          'gifs': true, 'voice': true, 'videoNotes': true, 'stories': true,
+          'limits': <String, dynamic>{
+            'photos': 0, 'videos': 0, 'files': 0, 'audio': 0,
+            'gifs': 0, 'voice': 0, 'videoNotes': 0, 'stories': 0,
+          },
+        };
+      default:
+        throw ArgumentError.value(preset, 'preset', 'Expected low, medium or high.');
+    }
+  }
+
+  /// Detect the actual values instead of trusting a stale profile label.
+  String detectAutoDownloadPreset(Map<String, dynamic> profile) {
+    const keys = <String>[
+      'photos', 'videos', 'files', 'audio', 'gifs',
+      'voice', 'videoNotes', 'stories',
+    ];
+    final actualLimits = _asMap(profile['limits']);
+    for (final preset in const <String>['low', 'medium', 'high']) {
+      final expected = autoDownloadPresetValues(preset);
+      final expectedLimits = _asMap(expected['limits']);
+      final flagsMatch = keys.every((key) => profile[key] == expected[key]);
+      final limitsMatch = keys.every((key) {
+        final actual = int.tryParse((actualLimits[key] ?? 0).toString()) ?? 0;
+        final wanted =
+            int.tryParse((expectedLimits[key] ?? 0).toString()) ?? 0;
+        return actual == wanted;
+      });
+      if (flagsMatch && limitsMatch) return preset;
+    }
+    return 'custom';
+  }
+
   static Map<String, dynamic> defaults() => <String, dynamic>{
         'autoDownload': <String, dynamic>{
           'mobile': _profile(
-            enabled: true,
-            photos: true,
-            videos: true,
-            files: false,
-            audio: false,
-            gifs: true,
-            voice: true,
-            videoNotes: false,
+            enabled: true, photos: true, videos: true, files: false,
+            audio: false, gifs: true, voice: true, videoNotes: false,
             stories: false,
             photoLimit: 10 * 1024 * 1024,
             videoLimit: 10 * 1024 * 1024,
@@ -87,58 +146,32 @@ class ZenoraDataStorageManager {
             audioLimit: 3 * 1024 * 1024,
           ),
           'wifi': _profile(
-            enabled: true,
-            photos: true,
-            videos: true,
-            files: true,
-            audio: true,
-            gifs: true,
-            voice: true,
-            videoNotes: true,
+            enabled: true, photos: true, videos: true, files: true,
+            audio: true, gifs: true, voice: true, videoNotes: true,
             stories: true,
-            photoLimit: 0,
-            videoLimit: 0,
-            fileLimit: 0,
-            audioLimit: 0,
+            photoLimit: 0, videoLimit: 0, fileLimit: 0, audioLimit: 0,
           ),
           'roaming': _profile(
-            enabled: false,
-            photos: true,
-            videos: false,
-            files: false,
-            audio: false,
-            gifs: false,
-            voice: true,
-            videoNotes: false,
+            enabled: false, photos: true, videos: false, files: false,
+            audio: false, gifs: false, voice: true, videoNotes: false,
             stories: false,
             photoLimit: 2 * 1024 * 1024,
-            videoLimit: 0,
-            fileLimit: 0,
-            audioLimit: 0,
+            videoLimit: 0, fileLimit: 0, audioLimit: 0,
           ),
         },
         'saveToGallery': <String, dynamic>{
-          'privateChats': false,
-          'groups': false,
-          'channels': false,
-          'photos': true,
-          'videos': true,
+          'privateChats': false, 'groups': false, 'channels': false,
+          'photos': true, 'videos': true,
           'maxVideoBytes': 100 * 1024 * 1024,
         },
         'streamingEnabled': true,
-        'autoplay': <String, dynamic>{
-          'gifs': true,
-          'videos': false,
-        },
+        'autoplay': <String, dynamic>{'gifs': true, 'videos': false},
         'callDataMode': 'never',
         'maxCacheBytes': 2 * 1024 * 1024 * 1024,
         'keepMediaDays': 30,
         'proxy': <String, dynamic>{
-          'enabled': false,
-          'host': '',
-          'port': 8080,
-          'username': '',
-          'passwordEncrypted': '',
+          'enabled': false, 'host': '', 'port': 8080,
+          'username': '', 'passwordEncrypted': '',
         },
       };
 
@@ -290,7 +323,44 @@ class ZenoraDataStorageManager {
     String key,
     dynamic value,
   ) =>
-      setValue('autoDownload.' + network + '.' + key, value);
+      setValue('autoDownload.' + network + '.' + key);
+
+  /// Writes a complete network profile and emits one event. Applying a preset
+  /// must be atomic so active transfers never observe a half-updated profile.
+  Future<void> saveAutoDownloadProfile(
+    String network,
+    Map<String, dynamic> profile,
+  ) async {
+    if (!const <String>{'wifi', 'mobile', 'roaming'}.contains(network)) {
+      throw ArgumentError.value(network, 'network');
+    }
+    final settings = await loadSettings();
+    final auto = _asMap(settings['autoDownload']);
+    auto[network] = Map<String, dynamic>.from(profile);
+    settings['autoDownload'] = auto;
+    await _saveSettings();
+    _settingsChanges.add(null);
+  }
+
+  Future<void> applyAutoDownloadPreset(
+    String network,
+    String preset,
+  ) async {
+    final settings = await loadSettings();
+    final auto = _asMap(settings['autoDownload']);
+    final current = _asMap(auto[network]);
+    final next = Map<String, dynamic>.from(current);
+    final values = autoDownloadPresetValues(preset);
+    for (final key in <String>[
+      'photos', 'videos', 'files', 'audio', 'gifs',
+      'voice', 'videoNotes', 'stories',
+    ]) {
+      next[key] = values[key];
+    }
+    next['limits'] = Map<String, dynamic>.from(_asMap(values['limits']));
+    next['preset'] = preset.toLowerCase();
+    await saveAutoDownloadProfile(network, next);
+  }
 
   Future<void> resetAutoDownloadSettings() async {
     final settings = await loadSettings();
@@ -319,11 +389,11 @@ class ZenoraDataStorageManager {
       final value = await _channel.invokeMapMethod<String, dynamic>(
         'getNetworkState',
       );
-      _cachedNetwork = value ?? <String, dynamic>{'transport': 'unknown', 'roaming': false};
+      _cachedNetwork = value ?? <String, dynamic>{'transport': 'unknown', 'roaming': false, 'connected': false, 'validated': false};
       _networkFetchedAt = now;
       return Map<String, dynamic>.from(_cachedNetwork!);
     } catch (_) {
-      _cachedNetwork = <String, dynamic>{'transport': 'unknown', 'roaming': false};
+      _cachedNetwork = <String, dynamic>{'transport': 'unknown', 'roaming': false, 'connected': false, 'validated': false};
       _networkFetchedAt = now;
       return Map<String, dynamic>.from(_cachedNetwork!);
     }
@@ -331,11 +401,25 @@ class ZenoraDataStorageManager {
 
   Future<String> networkProfile() async {
     final state = await getNetworkState();
+    // A connected captive portal or unknown VPN underlay is not a usable
+    // automatic-download network.
+    if (state.containsKey('connected') && state['connected'] != true) {
+      return 'unknown';
+    }
+    if (state.containsKey('validated') && state['validated'] != true) {
+      return 'unknown';
+    }
     final transport = (state['transport'] ?? 'unknown').toString();
+    final underlay =
+        (state['underlyingTransport'] ?? transport).toString();
+    if (state['vpnActive'] == true &&
+        !const <String>{'wifi', 'mobile', 'roaming'}.contains(underlay)) {
+      return 'unknown';
+    }
     if (transport == 'roaming' || state['roaming'] == true) return 'roaming';
     if (transport == 'wifi') return 'wifi';
     if (transport == 'mobile') return 'mobile';
-    return transport;
+    return 'unknown';
   }
 
   String _normalizeMediaType(String type) {
@@ -343,6 +427,9 @@ class ZenoraDataStorageManager {
       case 'photo':
       case 'image':
       case 'photos':
+      case 'sticker':
+      case 'stickers':
+      case 'animated_sticker':
         return 'photos';
       case 'video':
       case 'videos':
@@ -369,7 +456,7 @@ class ZenoraDataStorageManager {
       case 'stories':
         return 'stories';
       default:
-        return type;
+        return 'unsupported';
     }
   }
 
@@ -386,7 +473,7 @@ class ZenoraDataStorageManager {
       case 'channel':
         return 'channels';
       default:
-        return 'privateChats';
+        return 'unsupported';
     }
   }
 
@@ -400,20 +487,28 @@ class ZenoraDataStorageManager {
     String chatType = 'private',
     int sizeBytes = 0,
   }) async {
+    if (sizeBytes < 0) return 'invalid_size';
+
     final network = await networkProfile();
     if (!<String>{'wifi', 'mobile', 'roaming'}.contains(network)) {
       return 'network_unavailable:$network';
     }
 
+    final media = _normalizeMediaType(mediaType);
+    if (!const <String>{
+      'photos', 'videos', 'files', 'audio', 'gifs',
+      'voice', 'videoNotes', 'stories',
+    }.contains(media)) {
+      return 'unsupported_media:$media';
+    }
+    final chat = _normalizeChatType(chatType);
+    if (chat == 'unsupported') return 'unsupported_chat:$chatType';
+
     final settings = await loadSettings();
     final auto = _asMap(settings['autoDownload']);
     final profile = _asMap(auto[network]);
     if (profile['enabled'] != true) return 'network_disabled:$network';
-
-    final media = _normalizeMediaType(mediaType);
     if (profile[media] != true) return 'media_disabled:$media';
-
-    final chat = _normalizeChatType(chatType);
     if (profile[chat] != true) return 'chat_disabled:$chat';
 
     final limits = _asMap(profile['limits']);
