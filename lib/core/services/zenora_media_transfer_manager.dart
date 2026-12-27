@@ -86,18 +86,27 @@ class ZenoraMediaTransferManager {
       <String, _ZenoraActiveTransfer>{};
   final List<_ZenoraActiveTransfer> _waiting =
       <_ZenoraActiveTransfer>[];
+  // A completed transfer can remove itself from _active before its waiting
+  // owners resume. Retain only the fact that a manual request shared it so an
+  // automatic size-limit check never deletes a file the user explicitly asked for.
+  final Set<String> _recentlyManualSharedCacheKeys = <String>{};
   int _running = 0;
   bool _runningLargeFile = false;
 
   bool isDownloading(String cacheKey) =>
       _active.values.any((transfer) => transfer.cacheKey == cacheKey);
 
-  bool hasOwnerOtherThan(String cacheKey, String owner) =>
-      _active.values.any(
-        (transfer) =>
-            transfer.cacheKey == cacheKey &&
-            transfer.owners.any((value) => value != owner),
-      );
+  bool hasOwnerOtherThan(String cacheKey, String owner) {
+    final activeShared = _active.values.any(
+      (transfer) =>
+          transfer.cacheKey == cacheKey &&
+          transfer.owners.any((value) => value != owner),
+    );
+    if (activeShared) return true;
+    final wasSharedWithManual =
+        _recentlyManualSharedCacheKeys.remove(cacheKey);
+    return owner != 'manual' && wasSharedWithManual;
+  }
 
   bool cancel(
     String cacheKey, {
@@ -167,6 +176,7 @@ class ZenoraMediaTransferManager {
       cacheKey: cacheKey,
       url: normalizedUrl,
     );
+    _recentlyManualSharedCacheKeys.remove(cacheKey);
     final existing = _active[operationKey];
     if (existing != null) {
       if (sizeBytes > existing.sizeBytes) existing.sizeBytes = sizeBytes;
@@ -238,6 +248,10 @@ class ZenoraMediaTransferManager {
     } catch (error, stackTrace) {
       transfer.completeError(error, stackTrace);
     } finally {
+      if (transfer.owners.contains('manual') &&
+          transfer.owners.any((owner) => owner != 'manual')) {
+        _recentlyManualSharedCacheKeys.add(transfer.cacheKey);
+      }
       if (identical(_active[transfer.operationKey], transfer)) {
         _active.remove(transfer.operationKey);
       }

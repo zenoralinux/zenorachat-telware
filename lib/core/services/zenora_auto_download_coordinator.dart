@@ -452,6 +452,25 @@ class ZenoraAutoDownloadCoordinator {
         return;
       }
 
+      // Re-read both account and policy after the asynchronous disk-cache
+      // lookup. A settings/network change during that lookup must not allow a
+      // newly-started transfer to slip past the cancellation listener.
+      final scopeBeforeTransfer =
+          await ZenoraApiClient.instance.offlineCacheScope();
+      if (scopeBeforeTransfer != item.accountScope) {
+        item.lastBlockedReason = 'account_paused';
+        item.policyCancelled = true;
+        return;
+      }
+      final preflightReason = await manager.autoDownloadBlockReason(
+        mediaType: item.mediaType,
+        chatType: item.chatType,
+        sizeBytes: item.sizeBytes,
+      );
+      item.lastBlockedReason = preflightReason;
+      if (preflightReason != null) return;
+      item.policyCancelled = false;
+
       final downloaded = await ZenoraMediaTransferManager.instance.download(
         url: item.url,
         fileName: item.fileName,

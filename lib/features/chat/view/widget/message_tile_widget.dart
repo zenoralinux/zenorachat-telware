@@ -724,7 +724,8 @@ class MessageTileWidget extends ConsumerWidget {
                       ? 'file_'
                       : 'photo_';
           // Preserve the established photo/video cache identity format.
-          final mediaKey = mediaPrefix + messageId + '_' + uploadId.toString();
+          final mediaIdentity = uploadId > 0 ? uploadId : index;
+          final mediaKey = mediaPrefix + messageId + '_' + mediaIdentity.toString();
           queue(
             url: url,
             cacheKey: mediaKey,

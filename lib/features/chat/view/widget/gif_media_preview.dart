@@ -372,6 +372,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       url: protectedUrl,
       fileName: widget.fileName,
       cacheKey: cacheKey,
+      sizeBytes: widget.sizeBytes,
       onProgress: (received, total) {
         if (!mounted) return;
         setState(() {

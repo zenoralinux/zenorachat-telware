@@ -919,11 +919,19 @@ class ZenoraApiClient {
         '.audio';
     final urlScopedKey = zenoraProtectedMediaCacheKey(cacheKey: safeKey, url: url);
 
-    final documents = await getApplicationDocumentsDirectory();
     final accountScope = await offlineCacheScope();
-    final cacheDirectory = Directory(
-      documents.path + '/zenora-voice-cache/' + accountScope,
-    );
+    final isSticker = safeKey.startsWith('sticker-');
+    final String cacheDirectoryPath;
+    if (isSticker) {
+      final support = await getApplicationSupportDirectory();
+      cacheDirectoryPath =
+          support.path + '/zenora-stickers/' + accountScope;
+    } else {
+      final documents = await getApplicationDocumentsDirectory();
+      cacheDirectoryPath =
+          documents.path + '/zenora-voice-cache/' + accountScope;
+    }
+    final cacheDirectory = Directory(cacheDirectoryPath);
     await cacheDirectory.create(recursive: true);
     return cacheDirectory.path + '/' + urlScopedKey + extension;
   }
