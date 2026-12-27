@@ -35,7 +35,7 @@ class ZenoraAddMemberTile extends StatelessWidget {
             ? '@$username'
             : 'User $id';
     final isOnline = _asInt(user['is_online']) == 1;
-    final lastSeenAt = parseLastSeenAt(user['last_seen_at']);
+    final lastSeenAt = parseLastSeenAt(null, value: user['last_seen_at']);
     final status = presenceStatusLabel(
       isOnline: isOnline,
       lastSeenAt: lastSeenAt,
