@@ -314,20 +314,20 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
 
   Widget _buildPhotoPage(int index) {
     final photo = _photos[index];
+    // Paint the small preview first so the viewer is useful immediately while
+    // the original image is fetched. The full image replaces it gaplessly.
     return FutureBuilder<Uint8List?>(
-      future: _imageFor(photo, full: true),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: CircularProgressIndicator(color: Colors.white70),
-          );
-        }
-        final bytes = snapshot.data;
-        if (bytes == null) {
-          return FutureBuilder<Uint8List?>(
-            future: _imageFor(photo, full: false),
-            builder: (context, previewSnapshot) {
-              if (previewSnapshot.data == null) {
+      future: _imageFor(photo, full: false),
+      builder: (context, previewSnapshot) {
+        final preview = previewSnapshot.data;
+        return FutureBuilder<Uint8List?>(
+          future: _imageFor(photo, full: true),
+          builder: (context, fullSnapshot) {
+            final full = fullSnapshot.data;
+            if (full != null) return _interactivePhoto(full);
+            if (preview == null) {
+              if (fullSnapshot.connectionState == ConnectionState.done &&
+                  fullSnapshot.hasError) {
                 return const Center(
                   child: Icon(
                     Icons.broken_image_outlined,
@@ -336,11 +336,27 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
                   ),
                 );
               }
-              return _interactivePhoto(previewSnapshot.data!);
-            },
-          );
-        }
-        return _interactivePhoto(bytes);
+              return const Center(
+                child: CircularProgressIndicator(color: Colors.white70),
+              );
+            }
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                _interactivePhoto(preview),
+                if (fullSnapshot.connectionState != ConnectionState.done)
+                  const SizedBox(
+                    width: 34,
+                    height: 34,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: Colors.white70,
+                    ),
+                  ),
+              ],
+            );
+          },
+        );
       },
     );
   }
