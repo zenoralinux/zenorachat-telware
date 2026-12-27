@@ -15,24 +15,59 @@ class _ZenoraActiveTransfer {
     required this.fileName,
     required this.cacheKey,
     required this.sizeBytes,
-    required String owner,
-  }) : token = CancelToken() {
-    owners.add(owner);
-  }
+  }) : token = CancelToken();
 
   final String operationKey;
   final String accountScope;
   final String url;
   final String fileName;
   final String cacheKey;
-  final int sizeBytes;
+  int sizeBytes;
   final CancelToken token;
-  final Completer<String> completer = Completer<String>();
-  final Set<String> owners = <String>{};
-  final Set<ZenoraMediaProgress> listeners = <ZenoraMediaProgress>{};
+  final Map<String, Completer<String>> ownerCompleters =
+      <String, Completer<String>>{};
+  final Map<String, Set<ZenoraMediaProgress>> ownerListeners =
+      <String, Set<ZenoraMediaProgress>>{};
   bool started = false;
 
-  Future<String> get future => completer.future;
+  Set<String> get owners => ownerCompleters.keys.toSet();
+
+  void addOwner(String owner, ZenoraMediaProgress? onProgress) {
+    ownerCompleters.putIfAbsent(owner, Completer<String>.new);
+    final listeners = ownerListeners.putIfAbsent(
+      owner,
+      () => <ZenoraMediaProgress>{},
+    );
+    if (onProgress != null) listeners.add(onProgress);
+  }
+
+  Future<String> futureFor(String owner) => ownerCompleters[owner]!.future;
+
+  void detachOwner(String owner, String reason) {
+    ownerListeners.remove(owner);
+    final completer = ownerCompleters.remove(owner);
+    if (completer != null && !completer.isCompleted) {
+      completer.completeError(
+        DioException(
+          requestOptions: RequestOptions(path: url),
+          type: DioExceptionType.cancel,
+          message: reason,
+        ),
+      );
+    }
+  }
+
+  void completeSuccess(String path) {
+    for (final completer in ownerCompleters.values) {
+      if (!completer.isCompleted) completer.complete(path);
+    }
+  }
+
+  void completeError(Object error, StackTrace stackTrace) {
+    for (final completer in ownerCompleters.values) {
+      if (!completer.isCompleted) completer.completeError(error, stackTrace);
+    }
+  }
 }
 
 /// One transfer scheduler for automatic and explicit media downloads.
@@ -75,7 +110,7 @@ class ZenoraMediaTransferManager {
         .toList(growable: false);
     var cancelled = false;
     for (final transfer in matches) {
-      transfer.owners.remove(owner);
+      transfer.detachOwner(owner, reason);
       cancelled = true;
       if (transfer.owners.isEmpty) _cancelTransfer(transfer, reason);
     }
@@ -110,15 +145,6 @@ class ZenoraMediaTransferManager {
     if (identical(_active[transfer.operationKey], transfer)) {
       _active.remove(transfer.operationKey);
     }
-    if (!transfer.completer.isCompleted) {
-      transfer.completer.completeError(
-        DioException(
-          requestOptions: RequestOptions(path: transfer.url),
-          type: DioExceptionType.cancel,
-          message: reason,
-        ),
-      );
-    }
     _pump();
   }
 
@@ -143,9 +169,9 @@ class ZenoraMediaTransferManager {
     );
     final existing = _active[operationKey];
     if (existing != null) {
-      existing.owners.add(owner);
-      if (onProgress != null) existing.listeners.add(onProgress);
-      return existing.future;
+      if (sizeBytes > existing.sizeBytes) existing.sizeBytes = sizeBytes;
+      existing.addOwner(owner, onProgress);
+      return existing.futureFor(owner);
     }
 
     final transfer = _ZenoraActiveTransfer(
@@ -155,13 +181,12 @@ class ZenoraMediaTransferManager {
       fileName: fileName,
       cacheKey: cacheKey,
       sizeBytes: sizeBytes,
-      owner: owner,
     );
-    if (onProgress != null) transfer.listeners.add(onProgress);
+    transfer.addOwner(owner, onProgress);
     _active[operationKey] = transfer;
     _waiting.add(transfer);
     _pump();
-    return transfer.future;
+    return transfer.futureFor(owner);
   }
 
   void _pump() {
@@ -197,30 +222,27 @@ class ZenoraMediaTransferManager {
         cacheKey: transfer.cacheKey,
         cancelToken: transfer.token,
         onReceiveProgress: (received, total) {
-          for (final listener
-              in List<ZenoraMediaProgress>.from(transfer.listeners)) {
-            try {
-              listener(received, total);
-            } catch (_) {}
+          for (final listeners in transfer.ownerListeners.values) {
+            for (final listener in List<ZenoraMediaProgress>.from(listeners)) {
+              try {
+                listener(received, total);
+              } catch (_) {}
+            }
           }
         },
       );
       await ZenoraDataStorageManager.instance.enforceGlobalCacheLimit(
         keepPath: path,
       );
-      if (!transfer.completer.isCompleted) {
-        transfer.completer.complete(path);
-      }
+      transfer.completeSuccess(path);
     } catch (error, stackTrace) {
-      if (!transfer.completer.isCompleted) {
-        transfer.completer.completeError(error, stackTrace);
-      }
+      transfer.completeError(error, stackTrace);
     } finally {
       if (identical(_active[transfer.operationKey], transfer)) {
         _active.remove(transfer.operationKey);
       }
-      transfer.listeners.clear();
-      transfer.owners.clear();
+      transfer.ownerListeners.clear();
+      transfer.ownerCompleters.clear();
       _running = (_running - 1).clamp(0, _maxParallelDownloads);
       if (isLarge) _runningLargeFile = false;
       _pump();
