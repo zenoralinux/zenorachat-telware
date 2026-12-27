@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_playback_service.dart';
@@ -25,6 +26,7 @@ class ZenoraVoiceMessageWidget extends StatefulWidget {
   final String? fileName;
   final String? url;
   final int? duration;
+  final int sizeBytes;
   final bool isUploading;
   final double uploadProgress;
   final bool uploadFailed;
@@ -48,6 +50,7 @@ class ZenoraVoiceMessageWidget extends StatefulWidget {
     this.fileName,
     this.url,
     this.duration,
+    this.sizeBytes = 0,
     this.isUploading = false,
     this.uploadProgress = 0,
     this.uploadFailed = false,
@@ -143,7 +146,28 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
     _playerStateSubscription = _playback.playerStateStream.listen((_) {
       if (mounted && _isActive) setState(() {});
     });
-    unawaited(_restoreCachedFile());
+    unawaited(_restoreCachedFile().then((_) => _scheduleAutoDownload()));
+  }
+
+  void _scheduleAutoDownload() {
+    if (widget.isSentByMe || widget.isUploading || widget.uploadFailed ||
+        _localFileReady || (widget.url ?? '').trim().isEmpty) return;
+    unawaited(ZenoraAutoDownloadCoordinator.instance.schedule(
+      cacheKey: _cacheKey,
+      mediaType: 'voice',
+      sizeBytes: widget.sizeBytes,
+      isMounted: () => mounted,
+      download: _downloadAutomatically,
+      cancel: () => _downloadToken?.cancel('Automatic voice download cancelled.'),
+    ));
+  }
+
+  Future<void> _downloadAutomatically() async {
+    await _downloadVoice();
+    final path = (_localFilePath ?? '').trim();
+    if (!_localFileReady || path.isEmpty || !await File(path).exists()) {
+      throw StateError('Automatic voice download did not complete.');
+    }
   }
 
   @override
@@ -162,7 +186,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
       _waveformGeneration++;
       _waveform = <double>[];
       _errorMessage = null;
-      unawaited(_restoreCachedFile());
+      unawaited(_restoreCachedFile().then((_) => _scheduleAutoDownload()));
     }
   }
 

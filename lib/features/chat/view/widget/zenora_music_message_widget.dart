@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
+import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
@@ -28,6 +29,7 @@ class ZenoraMusicMessageWidget extends StatefulWidget {
     this.duration = 0,
     this.filePath,
     this.isSentByMe = false,
+    this.autoDownloadEligible = false,
     this.isUploading = false,
     this.uploadProgress = 0,
     this.uploadFailed = false,
@@ -50,6 +52,7 @@ class ZenoraMusicMessageWidget extends StatefulWidget {
   final int duration;
   final String? filePath;
   final bool isSentByMe;
+  final bool autoDownloadEligible;
   final bool isUploading;
   final double uploadProgress;
   final bool uploadFailed;
@@ -134,7 +137,29 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
     _playerStateSubscription = _playback.playerStateStream.listen((_) {
       if (mounted && _isCurrent) setState(() {});
     });
-    unawaited(_restoreCachedFile());
+    unawaited(_restoreCachedFile().then((_) => _scheduleAutoDownload()));
+  }
+
+  void _scheduleAutoDownload() {
+    if (!widget.autoDownloadEligible || widget.isSentByMe || widget.isUploading ||
+        widget.uploadFailed || (_localFilePath ?? '').trim().isNotEmpty ||
+        widget.downloadUrl.trim().isEmpty) return;
+    unawaited(ZenoraAutoDownloadCoordinator.instance.schedule(
+      cacheKey: _cacheKey,
+      mediaType: 'music',
+      sizeBytes: widget.sizeBytes,
+      isMounted: () => mounted,
+      download: _downloadAutomatically,
+      cancel: () => ZenoraMediaTransferManager.instance.cancel(_cacheKey),
+    ));
+  }
+
+  Future<void> _downloadAutomatically() async {
+    await _downloadMusic(autoPlayAfterDownload: false);
+    final path = (_localFilePath ?? '').trim();
+    if (path.isEmpty || !await File(path).exists()) {
+      throw StateError('Automatic music download did not complete.');
+    }
   }
 
   @override
@@ -146,7 +171,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
         oldWidget.roomId != widget.roomId) {
       _localFilePath = widget.filePath;
       _errorMessage = null;
-      unawaited(_restoreCachedFile());
+      unawaited(_restoreCachedFile().then((_) => _scheduleAutoDownload()));
     }
   }
 
@@ -223,7 +248,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
     await _downloadMusic();
   }
 
-  Future<void> _downloadMusic() async {
+  Future<void> _downloadMusic({bool autoPlayAfterDownload = true}) async {
     final url = widget.downloadUrl.trim();
     if (url.isEmpty) {
       setState(() => _errorMessage = 'مسیر دانلود موسیقی دریافت نشد');
@@ -262,16 +287,18 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
       });
       widget.onDownloadTap(path);
 
-      // The first tap should both download and start playback. Keep the
-      // downloaded file cached even if the decoder/player rejects the media.
-      try {
-        await _playback.playTrack(_track, path);
-        if (mounted) setState(() => _errorMessage = null);
-      } catch (playbackError) {
-        debugPrint('Zenora music playback after download failed: $playbackError');
-        if (mounted) {
-          setState(() => _errorMessage =
-              'دانلود انجام شد، اما پخش موسیقی شروع نشد؛ دوباره تلاش کنید');
+      // Manual play downloads and starts playback in one action. Automatic
+      // downloads only populate the local cache and never start audio.
+      if (autoPlayAfterDownload) {
+        try {
+          await _playback.playTrack(_track, path);
+          if (mounted) setState(() => _errorMessage = null);
+        } catch (playbackError) {
+          debugPrint('Zenora music playback after download failed: $playbackError');
+          if (mounted) {
+            setState(() => _errorMessage =
+                'دانلود انجام شد، اما پخش موسیقی شروع نشد؛ دوباره تلاش کنید');
+          }
         }
       }
     } catch (error) {

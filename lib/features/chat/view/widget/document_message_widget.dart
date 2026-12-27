@@ -7,6 +7,7 @@ import 'package:open_file/open_file.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
+import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 
@@ -19,6 +20,7 @@ class DocumentMessageWidget extends StatefulWidget {
   final String? url;
   final void Function() openOptions;
   final bool isUploading;
+  final bool autoDownloadEligible;
   final double uploadProgress;
   final bool uploadFailed;
   final String? uploadError;
@@ -35,6 +37,7 @@ class DocumentMessageWidget extends StatefulWidget {
     required this.onDownloadTap,
     this.url,
     this.isUploading = false,
+    this.autoDownloadEligible = false,
     this.uploadProgress = 0,
     this.uploadFailed = false,
     this.uploadError,
@@ -85,8 +88,26 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
     if (initialPath.isNotEmpty && File(initialPath).existsSync()) {
       _localPath = initialPath;
     } else {
-      unawaited(_restoreCachedFile());
+      unawaited(_restoreCachedFile().then((_) => _scheduleAutoDownload()));
     }
+  }
+
+  void _scheduleAutoDownload() {
+    if (!widget.autoDownloadEligible || widget.isUploading || widget.uploadFailed ||
+        _hasLocalFile || (widget.url ?? '').trim().isEmpty) return;
+    unawaited(ZenoraAutoDownloadCoordinator.instance.schedule(
+      cacheKey: _cacheKey,
+      mediaType: 'file',
+      sizeBytes: widget.sizeBytes ?? 0,
+      isMounted: () => mounted,
+      download: _downloadAutomatically,
+      cancel: () => ZenoraMediaTransferManager.instance.cancel(_cacheKey),
+    ));
+  }
+
+  Future<void> _downloadAutomatically() async {
+    await _downloadOrOpen();
+    if (!_hasLocalFile) throw StateError('Automatic document download did not complete.');
   }
 
   @override
@@ -103,7 +124,9 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
       _isDownloading = false;
       _downloadFailed = false;
       _downloadProgress = null;
-      if (_localPath == null) unawaited(_restoreCachedFile());
+      if (_localPath == null) {
+        unawaited(_restoreCachedFile().then((_) => _scheduleAutoDownload()));
+      }
     }
   }
 
