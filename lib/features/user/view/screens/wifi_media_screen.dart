@@ -89,7 +89,7 @@ class _WifiMediaScreenState extends ConsumerState<WifiMediaScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: ToolbarWidget(
-        title: 'Automatic Download · \$_networkLabel',
+        title: 'Automatic Download · ' + _networkLabel,
       ),
       body: SingleChildScrollView(
         child: Column(
@@ -99,7 +99,7 @@ class _WifiMediaScreenState extends ConsumerState<WifiMediaScreen> {
               settingsOptions: const [],
               actions: [
                 LowMediumHighSlider(
-                  key: ValueKey<String>('auto-download-preset-\${widget.network}'),
+                  key: ValueKey<String>('auto-download-preset-' + widget.network),
                   initialValue: preset.toDouble(),
                   onChanged: (value) {
                     final next = value.round().clamp(0, 2).toInt();
