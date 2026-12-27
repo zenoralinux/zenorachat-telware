@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../core/services/zenora_api_client.dart';
+import '../../../core/services/zenora_data_usage_service.dart';
 import 'sticker_media_utils.dart';
 
 bool _isZenoraProtectedUrl(Uri uri) {
