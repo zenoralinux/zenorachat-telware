@@ -94,8 +94,9 @@ class ZenoraProfilePhotoViewer extends StatefulWidget {
 }
 
 class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
-  final ZenoraProfileRepository _repository =
-      ZenoraProfileRepository.instance;
+  // Keep the personal-profile repository lazy. Room galleries inject
+  // their own callbacks and must not initialize the personal API client.
+  ZenoraProfileRepository get _repository => ZenoraProfileRepository.instance;
   final ImagePicker _picker = ImagePicker();
   final PageController _pageController = PageController();
   final TransformationController _transform = TransformationController();
