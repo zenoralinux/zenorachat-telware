@@ -567,8 +567,10 @@ class ZenoraDataStorageManager {
     if (lower.contains('/zenora-stickers/')) return 'stickers';
     if (lower.contains('/zenora-avatar-cache/')) return 'profilePhotos';
     if (lower.contains('/zenora-video-notes/')) return 'videos';
-    if (lower.contains('/zenora-voice-cache/') ||
-        name.startsWith('voice-') ||
+    // zenora-voice-cache is also the durable protected-media cache for
+    // photos, videos, documents and music. Classify its actual cache key rather
+    // than treating every file in that directory as a voice message.
+    if (name.startsWith('voice-') ||
         name.startsWith('voice_message') ||
         name.startsWith('voicemessage')) {
       return 'voiceMessages';
