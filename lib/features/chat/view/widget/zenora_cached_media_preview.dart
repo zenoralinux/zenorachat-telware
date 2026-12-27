@@ -33,7 +33,17 @@ class ZenoraMediaPreviewCache {
       'jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'bmp', 'heic', 'heif',
     };
     final extension = supported.contains(rawExtension) ? rawExtension : 'img';
-    return '$digest.$extension';
+    final identity = cacheKey.toLowerCase();
+    final prefix = identity.contains('sticker')
+        ? 'sticker'
+        : identity.contains('video')
+            ? 'video'
+            : identity.contains('gif')
+                ? 'gif'
+                : identity.contains('photo') || identity.contains('album')
+                    ? 'photo'
+                    : 'preview';
+    return '$prefix-$digest.$extension';
   }
 
   static String _stableHash(String value) {
