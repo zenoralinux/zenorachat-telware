@@ -222,7 +222,10 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
       currentUserId: currentUserId,
       isSavedMessages: isSavedMessages,
       messages: List<MessageModel>.unmodifiable(visibleMessages),
-      isMessageVisible: (messageId) => mounted && _visibleAutoDownloadMessageIds.contains(messageId),
+      isMessageVisible: (messageId) =>
+          mounted &&
+          _visibilityRoomId == roomId &&
+          _visibleAutoDownloadMessageIds.contains(messageId),
       onDownloaded: (candidate, filePath) {
         if (!mounted) return;
         final controller = ref.read(chattingControllerProvider);
