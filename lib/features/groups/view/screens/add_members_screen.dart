@@ -7,6 +7,7 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/core/view/widget/profile_avatar_widget.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_members_repository.dart';
+import 'package:telware_cross_platform/features/groups/view/widget/zenora_add_member_tile.dart';
 
 class AddMembersScreen extends StatefulWidget {
   static const String route = '/add-members';
@@ -25,6 +26,7 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
   final ScrollController _scrollController = ScrollController();
   final List<Map<String, dynamic>> _candidates = <Map<String, dynamic>>[];
   final Set<int> _selectedIds = <int>{};
+  final Map<int, Map<String, dynamic>> _selectedMembers = <int, Map<String, dynamic>>{};
 
   Timer? _searchDebounce;
   String _scope = 'contacts';
@@ -108,6 +110,9 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
         final seen = _candidates.map((item) => _asInt(item['id'])).toSet();
         for (final user in page.users) {
           final id = _asInt(user['id']);
+          if (id > 0 && _selectedIds.contains(id)) {
+            _selectedMembers[id] = Map<String, dynamic>.from(user);
+          }
           if (id > 0 && !seen.contains(id)) {
             _candidates.add(user);
             seen.add(id);
@@ -143,8 +148,10 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
     setState(() {
       if (_selectedIds.contains(id)) {
         _selectedIds.remove(id);
+        _selectedMembers.remove(id);
       } else if (_selectedIds.length < 50) {
         _selectedIds.add(id);
+        _selectedMembers[id] = Map<String, dynamic>.from(user);
       } else {
         _showMessage('You can add up to 50 people at once.');
       }
@@ -180,73 +187,103 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
     }
   }
 
-  Widget _candidateTile(Map<String, dynamic> user) {
+  Widget _candidateTile(
+    Map<String, dynamic> user, {
+    required bool showDivider,
+  }) {
     final id = _asInt(user['id']);
-    final selected = _selectedIds.contains(id);
-    final displayName = (user['display_name'] ?? '').toString().trim();
-    final username = (user['username'] ?? '').toString().trim();
-    final name = displayName.isNotEmpty
-        ? displayName
-        : username.isNotEmpty
-            ? '@$username'
-            : 'User $id';
-    final customName = (user['custom_name'] ?? '').toString().trim();
-    final subtitle = customName.isNotEmpty
-        ? customName
-        : username.isNotEmpty
-            ? '@$username'
-            : (_asInt(user['is_online']) == 1 ? 'Online' : 'Member');
+    return ZenoraAddMemberTile(
+      user: user,
+      selected: _selectedIds.contains(id),
+      showDivider: showDivider,
+      onTap: () => _toggleSelection(user),
+    );
+  }
 
-    return Material(
+  Widget _selectedMembersStrip() {
+    final selected = _selectedIds
+        .where(_selectedMembers.containsKey)
+        .map((id) => MapEntry(id, _selectedMembers[id]!))
+        .toList(growable: false);
+    if (selected.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      height: 82,
       color: Palette.secondary,
-      child: ListTile(
-        onTap: () => _toggleSelection(user),
-        contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 3, 16, 3),
-        leading: ProfileAvatarWidget(
-          text: name,
-          imagePath: (user['avatar_path'] ?? '').toString(),
-          avatarIdentity: id.toString(),
-          authenticatedImage: true,
-          imageWidth: 48,
-          imageHeight: 48,
-        ),
-        title: Text(
-          name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: Palette.primaryText,
-            fontSize: 15,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        subtitle: Text(
-          subtitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: _asInt(user['is_online']) == 1
-                ? Palette.valid
-                : Palette.accentText,
-            fontSize: 12,
-          ),
-        ),
-        trailing: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          width: 24,
-          height: 24,
-          decoration: BoxDecoration(
-            color: selected ? Palette.primary : Colors.transparent,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: selected ? Palette.primary : Palette.accentText,
-              width: 1.5,
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 7, 12, 7),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: selected.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemBuilder: (context, index) {
+          final entry = selected[index];
+          final id = entry.key;
+          final user = entry.value;
+          final displayName = (user['display_name'] ?? '').toString().trim();
+          final username = (user['username'] ?? '').toString().trim();
+          final name = displayName.isNotEmpty
+              ? displayName
+              : username.isNotEmpty
+                  ? '@$username'
+                  : 'User $id';
+          return InkWell(
+            onTap: _isAdding ? null : () => _toggleSelection(user),
+            borderRadius: BorderRadius.circular(10),
+            child: SizedBox(
+              width: 58,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      ProfileAvatarWidget(
+                        text: name,
+                        imagePath: (user['avatar_path'] ?? '').toString(),
+                        avatarIdentity: id.toString(),
+                        authenticatedImage: true,
+                        imageWidth: 42,
+                        imageHeight: 42,
+                      ),
+                      Positioned(
+                        top: -3,
+                        right: -3,
+                        child: Container(
+                          width: 17,
+                          height: 17,
+                          decoration: BoxDecoration(
+                            color: Palette.primary,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Palette.secondary,
+                              width: 1.5,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.close,
+                            size: 11,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Palette.primaryText,
+                      fontSize: 10,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          child: selected
-              ? const Icon(Icons.check, color: Colors.white, size: 16)
-              : null,
-        ),
+          );
+        },
       ),
     );
   }
@@ -308,7 +345,7 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
             child: Center(child: CircularProgressIndicator()),
           );
         }
-        return _candidateTile(_candidates[index]);
+        return _candidateTile(_candidates[index], showDivider: index < _candidates.length - 1);
       },
     );
   }
@@ -393,6 +430,7 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
               ],
             ),
           ),
+          if (_selectedIds.isNotEmpty) _selectedMembersStrip(),
           Expanded(
             child: RefreshIndicator(
               onRefresh: () => _loadCandidates(reset: true),

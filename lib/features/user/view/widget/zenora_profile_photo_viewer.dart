@@ -426,25 +426,43 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
   }
 
   Widget _interactivePhoto(Uint8List bytes) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: _toggleChrome,
-      onDoubleTap: _toggleZoom,
-      child: Center(
-        child: InteractiveViewer(
-          transformationController: _transform,
-          minScale: 1,
-          maxScale: 4,
-          panEnabled: _scale > 1.01,
-          scaleEnabled: true,
-          onInteractionEnd: (_) => _onTransformChanged(),
-          child: Image.memory(
-            bytes,
-            fit: BoxFit.contain,
-            gaplessPlayback: true,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final viewportWidth = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : MediaQuery.sizeOf(context).width;
+        final viewportHeight = constraints.maxHeight.isFinite
+            ? constraints.maxHeight
+            : MediaQuery.sizeOf(context).height;
+
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _toggleChrome,
+          onDoubleTap: _toggleZoom,
+          child: Center(
+            child: InteractiveViewer(
+              transformationController: _transform,
+              minScale: 1,
+              maxScale: 4,
+              panEnabled: _scale > 1.01,
+              scaleEnabled: true,
+              onInteractionEnd: (_) => _onTransformChanged(),
+              child: SizedBox(
+                key: const ValueKey<String>('zenora-profile-photo-viewport'),
+                width: viewportWidth,
+                height: viewportHeight,
+                child: Image.memory(
+                  bytes,
+                  width: viewportWidth,
+                  height: viewportHeight,
+                  fit: BoxFit.contain,
+                  gaplessPlayback: true,
+                ),
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -646,13 +664,7 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
                               alignment: Alignment.center,
                               children: [
                                 if (widget.initialPreviewBytes != null)
-                                  Center(
-                                    child: Image.memory(
-                                      widget.initialPreviewBytes!,
-                                      fit: BoxFit.contain,
-                                      gaplessPlayback: true,
-                                    ),
-                                  ),
+                                  _interactivePhoto(widget.initialPreviewBytes!),
                                 const Center(
                                   child: SizedBox(
                                     width: 42,
