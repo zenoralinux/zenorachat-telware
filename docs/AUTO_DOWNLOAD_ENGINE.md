@@ -20,22 +20,35 @@ endpoint.
 
 ## Execution
 
-ZenoraAutoDownloadCoordinator classifies incoming media and checks the
-current network, per-network media switches and size limits. It deduplicates
-by cache key and processes at most three jobs concurrently. It uses the
-existing authenticated ZenoraApiClient and ZenoraMediaTransferManager for
-protected downloads and durable cache writes.
+ZenoraAutoDownloadScanner examines the complete loaded message snapshot
+when a conversation's messages are loaded or updated. It does not depend on
+lazy ListView children being built. It plans work for photos, each item in a
+mixed album, videos, voice, music, documents, GIFs and video notes. Outgoing
+messages are excluded using the same room-direction rules as the chat UI.
+Each planned task uses the same durable cache key as its media widget.
+
+ZenoraAutoDownloadCoordinator checks the current network, per-network media
+switches and size limits. It deduplicates by cache key and processes at most
+three jobs concurrently. Visible media widgets attach to the same in-flight
+transfer to receive progress; a second network transfer is not started.
+Downloads use the authenticated ZenoraApiClient and
+ZenoraMediaTransferManager, with the dedicated durable Video Note cache.
 
 Android ConnectivityManager is the native source of network changes. A
-network transition or app resume re-evaluates queued and active work. A job
-that becomes disallowed is cancelled and kept eligible for a later network
-change. Manual downloads remain available regardless of auto-download policy.
+network transition, app resume or periodic network refresh re-evaluates queued
+and active work. Network-policy cancellation preserves eligibility for a
+later allowed network. A user-cancelled task is suppressed from automatic
+restart for the current app session. Failed transfers are retried with the
+periodic re-evaluation path. Diagnostic logs identify the room, message,
+media kind, network and skip/failure decision.
 
 Automatic music and video-note downloads cache the file without starting
-playback. Outgoing messages are never auto-downloaded.
+playback. Outgoing messages are never auto-downloaded. Manual downloads
+remain available regardless of auto-download policy.
 
 ## Tests
 
 Run:
 
     flutter test test/core/services/zenora_auto_download_coordinator_test.dart
+    flutter test test/features/chat/services/zenora_auto_download_scanner_test.dart
