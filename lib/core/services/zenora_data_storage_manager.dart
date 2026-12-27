@@ -219,14 +219,26 @@ class ZenoraDataStorageManager {
     if (!force && _settings != null && _loadedScope == scope) {
       return _settings!;
     }
-    final box = await _settingsBox();
-    final saved = _asMap(box.get('settings:' + scope));
-    _settings = _merge(defaults(), saved);
-    _loadedScope = scope;
-    if (saved.isEmpty) {
-      await box.put('settings:' + scope, _settings!);
+    try {
+      final box = await _settingsBox();
+      final saved = _asMap(box.get('settings:' + scope));
+      _settings = _merge(defaults(), saved);
+      _loadedScope = scope;
+      if (saved.isEmpty) {
+        await box.put('settings:' + scope, _settings!);
+      }
+      return _settings!;
+    } catch (error) {
+      // Read-only policy checks can run before Hive is initialized (for
+      // example, a widget preview or an auth error path). In that case use
+      // safe in-memory defaults; never let a missing local store crash chat
+      // rendering or logout. Normal app startup initializes Hive first, so
+      // persisted account settings remain the primary path.
+      debugPrint('Zenora Data and Storage defaults used without Hive: ' + error.toString());
+      _settings = defaults();
+      _loadedScope = scope;
+      return _settings!;
     }
-    return _settings!;
   }
 
   Future<void> _saveSettings() async {
