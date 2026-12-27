@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:mime/mime.dart';
 import 'package:telware_cross_platform/core/services/zenora_upload_policy.dart';
 import 'package:telware_cross_platform/core/services/zenora_upload_file_name.dart';
+import 'package:telware_cross_platform/core/services/zenora_data_usage_service.dart';
 import 'package:telware_cross_platform/core/services/media/zenora_media_processor.dart';
 import 'package:telware_cross_platform/core/services/media/zenora_media_upload_bundle.dart';
 
@@ -36,6 +37,7 @@ class ZenoraApiClient {
       ),
     );
     dio.interceptors.add(_ZenoraCookieInterceptor(this));
+    dio.interceptors.add(ZenoraUsageDioInterceptor());
   }
 
   static final ZenoraApiClient instance = ZenoraApiClient._();
@@ -463,6 +465,13 @@ class ZenoraApiClient {
     if (response.statusCode == null || response.statusCode! < 200 || response.statusCode! >= 300 || bytes == null) {
       return null;
     }
+    if (uri.path.endsWith('/media_download.php')) {
+      unawaited(ZenoraDataUsageService.instance.recordBytes(
+        direction: 'received',
+        category: ZenoraDataUsageService.categoryForCachePath(uri.queryParameters['path'] ?? ''),
+        bytes: bytes.length,
+      ));
+    }
     return Uint8List.fromList(bytes);
   }
 
@@ -480,6 +489,7 @@ class ZenoraApiClient {
     required String savePath,
     CancelToken? cancelToken,
     void Function(int received, int total)? onReceiveProgress,
+    String? usageCategory,
   }) async {
     final uri = Uri.tryParse(url);
     final apiOrigin = Uri.parse(apiBaseUrl).origin;
@@ -494,11 +504,26 @@ class ZenoraApiClient {
         400,
       );
     }
+    var lastReceivedBytes = 0;
+    final resolvedUsageCategory = usageCategory ??
+        ZenoraDataUsageService.categoryForCachePath(
+          Uri.parse(url).queryParameters['path'] ?? url,
+        );
     return dio.downloadUri(
       uri,
       savePath,
       cancelToken: cancelToken,
-      onReceiveProgress: onReceiveProgress,
+      onReceiveProgress: (received, total) {
+        if (received > lastReceivedBytes) {
+          unawaited(ZenoraDataUsageService.instance.recordBytes(
+            direction: 'received',
+            category: resolvedUsageCategory,
+            bytes: received - lastReceivedBytes,
+          ));
+          lastReceivedBytes = received;
+        }
+        onReceiveProgress?.call(received, total);
+      },
       deleteOnError: true,
       options: Options(
         followRedirects: false,
@@ -585,6 +610,15 @@ class ZenoraApiClient {
       throw const ZenoraApiException('Invalid media download URL.', 400);
     }
 
+    final usageCategory = cacheKey != null && cacheKey.trim().isNotEmpty
+        ? ZenoraDataUsageService.categoryForMedia(
+            cacheKey: cacheKey,
+            fileName: fileName ?? '',
+          )
+        : ZenoraDataUsageService.categoryForCachePath(
+            fileName ?? (uri.queryParameters['path'] ?? ''),
+          );
+
     if (cacheKey != null && cacheKey.trim().isNotEmpty) {
       final savePath = await _protectedMediaCachePath(
         url: url,
@@ -603,6 +637,7 @@ class ZenoraApiClient {
           savePath: temporaryPath,
           cancelToken: cancelToken,
           onReceiveProgress: onReceiveProgress,
+          usageCategory: usageCategory,
         );
         final temporaryFile = File(temporaryPath);
         if (!await temporaryFile.exists() || await temporaryFile.length() <= 0) {
