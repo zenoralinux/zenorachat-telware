@@ -370,6 +370,7 @@ class ZenoraMusicPlaybackService {
       url: url,
       fileName: track.fileName,
       cacheKey: track.cacheKey,
+      sizeBytes: track.sizeBytes,
       onProgress: onProgress,
     );
   }
