@@ -16,6 +16,7 @@ void main() {
   var validated = true;
   var vpnActive = false;
   var underlyingTransport = '';
+  dynamic metered = true;
 
   const channel = MethodChannel('zenora/data_storage');
 
@@ -34,6 +35,7 @@ void main() {
         'validated': validated,
         'vpnActive': vpnActive,
         'underlyingTransport': underlyingTransport,
+        'metered': metered,
       };
     });
   });
@@ -45,6 +47,7 @@ void main() {
     validated = true;
     vpnActive = false;
     underlyingTransport = '';
+    metered = true;
     await session.clear();
     await session.put('zenora_upload_account_id', 'user-a');
     ZenoraDataStorageManager.instance.invalidateNetworkStateCache();
@@ -406,6 +409,7 @@ void main() {
       vpnActive = true;
       transport = 'unknown';
       underlyingTransport = 'unknown';
+      metered = null;
       manager.invalidateNetworkStateCache();
       expect(
         await manager.shouldAutoDownload(
@@ -414,6 +418,48 @@ void main() {
           sizeBytes: 1024,
         ),
         isFalse,
+      );
+    });
+
+    test('validated VPN with hidden underlay uses the metered network profile', () async {
+      final manager = ZenoraDataStorageManager.instance;
+      vpnActive = true;
+      transport = 'unknown';
+      underlyingTransport = 'unknown';
+      connected = true;
+      validated = true;
+      metered = true;
+      manager.invalidateNetworkStateCache();
+
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'photos',
+          chatType: 'private',
+          sizeBytes: 1024,
+        ),
+        isTrue,
+        reason: 'A validated metered VPN must use the conservative mobile profile.',
+      );
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'files',
+          chatType: 'private',
+          sizeBytes: 1024,
+        ),
+        isFalse,
+        reason: 'The mobile profile still protects files when the VPN underlay is hidden.',
+      );
+
+      metered = false;
+      manager.invalidateNetworkStateCache();
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'files',
+          chatType: 'private',
+          sizeBytes: 1024,
+        ),
+        isTrue,
+        reason: 'An unmetered validated VPN can use the Wi-Fi profile.',
       );
     });
 
