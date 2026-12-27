@@ -69,7 +69,7 @@ class ZenoraDataUsageSnapshot {
         if (rawValues is Map) {
           for (final key in zenoraUsageCategories) {
             final value = rawValues[key];
-            values[key] = value is num ? value.toInt().clamp(0, 1 << 62) : int.tryParse(value?.toString() ?? '') ?? 0;
+            values[key] = value is num ? value.toInt().clamp(0, 1 << 62).toInt() : int.tryParse(value?.toString() ?? '') ?? 0;
           }
         }
         result[network] = values;
@@ -196,12 +196,12 @@ class ZenoraDataUsageService {
     final map = Map<String, dynamic>.from(raw);
     final days = map['keepDays'] is num ? (map['keepDays'] as num).toInt() : 0;
     final maxBytes = map['maxCacheBytes'] is num ? (map['maxCacheBytes'] as num).toInt() : 0;
-    return ZenoraStorageCachePolicy(keepDays: days.clamp(0, 3650), maxCacheBytes: maxBytes < 0 ? 0 : maxBytes);
+    return ZenoraStorageCachePolicy(keepDays: days.clamp(0, 3650).toInt(), maxCacheBytes: maxBytes < 0 ? 0 : maxBytes);
   }
 
   Future<void> saveCachePolicy({required int keepDays, required int maxCacheBytes}) async {
     await (await _box()).put(_policyKey, <String, dynamic>{
-      'keepDays': keepDays.clamp(0, 3650),
+      'keepDays': keepDays.clamp(0, 3650).toInt(),
       'maxCacheBytes': maxCacheBytes < 0 ? 0 : maxCacheBytes,
     });
     await pruneCache();
