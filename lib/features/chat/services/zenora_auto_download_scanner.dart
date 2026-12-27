@@ -133,7 +133,9 @@ class ZenoraAutoDownloadScanner {
     final normalizedRoomId = roomId.trim();
     final normalizedCurrentUserId = currentUserId.trim();
     if (normalizedRoomId.isEmpty ||
-        (!isSavedMessages && normalizedCurrentUserId.isEmpty)) {
+        (!isSavedMessages &&
+            roomType != ChatType.channel &&
+            normalizedCurrentUserId.isEmpty)) {
       return const [];
     }
     final plan = <ZenoraAutoDownloadCandidate>[];

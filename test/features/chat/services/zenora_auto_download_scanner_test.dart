@@ -174,6 +174,7 @@ void main() {
       final plan = _plan(
         <MessageModel>[ownChannelPost],
         roomType: ChatType.channel,
+        currentUserId: '',
       );
 
       expect(plan, hasLength(1));

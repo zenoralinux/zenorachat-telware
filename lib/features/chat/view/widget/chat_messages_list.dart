@@ -212,7 +212,11 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
     if (roomId.isEmpty || widget.messages.isEmpty) return;
     final currentUserId = (ref.read(userProvider)?.id ?? '').trim();
     final isSavedMessages = widget.chat?.isSavedMessages == true;
-    if (currentUserId.isEmpty && !isSavedMessages) return;
+    if (currentUserId.isEmpty &&
+        !isSavedMessages &&
+        widget.type != ChatType.channel) {
+      return;
+    }
     final visibleMessages = widget.messages.where((message) =>
         _visibleAutoDownloadMessageIds.contains(_autoDownloadMessageId(message))).toList(growable: false);
     if (visibleMessages.isEmpty) return;
@@ -427,7 +431,9 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
           chatId: roomId,
           autoDownloadEligible:
               _visibleAutoDownloadMessageIds.contains(_autoDownloadMessageId(item)) &&
-                  (widget.chat?.isSavedMessages == true || !isOutgoingMessage),
+                  (widget.chat?.isSavedMessages == true ||
+                      ((widget.type == ChatType.channel || currentUserId.isNotEmpty) &&
+                          !isOutgoingMessage)),
           isSentByMe: isOutgoingMessage,
           isCurrentUserAuthor: item.senderId == currentUserId,
           showInfo: widget.type != ChatType.private &&
