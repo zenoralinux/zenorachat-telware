@@ -6,7 +6,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
-import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_cached_media_preview.dart';
@@ -162,23 +161,8 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     unawaited(_restoreCachedMedia().then((_) => _scheduleAutoDownload()));
   }
 
-  void _scheduleAutoDownload() {
-    final key = _cacheKey.isNotEmpty ? _cacheKey : 'gif-' + widget.uploadId.toString();
-    final local = (widget.filePath ?? '').trim();
-    final cached = (_downloadedPath ?? '').trim();
-    if (!widget.autoDownloadEligible ||
-        (local.isNotEmpty && File(local).existsSync()) ||
-        (cached.isNotEmpty && File(cached).existsSync()) ||
-        _downloadSource.isEmpty || _failed) return;
-    unawaited(ZenoraAutoDownloadCoordinator.instance.schedule(
-      cacheKey: key,
-      mediaType: 'gif',
-      sizeBytes: widget.sizeBytes,
-      isMounted: () => mounted,
-      download: _downloadAutomatically,
-      cancel: () => ZenoraMediaTransferManager.instance.cancel(key),
-    ));
-  }
+  // Automatic jobs are scheduled by the central message scanner only.
+  void _scheduleAutoDownload() {}
 
   Future<void> _downloadAutomatically() async {
     final path = await _ensureDownloadedMedia();
