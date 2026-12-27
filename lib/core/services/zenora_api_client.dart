@@ -722,6 +722,44 @@ class ZenoraApiClient {
     return mediaDownloadUrl(segments.skip(uploadIndex + 1).join('/'));
   }
 
+  /// Resolves every message media URL to the authenticated download endpoint.
+  /// Public /uploads URLs are converted; already-protected URLs are retained only
+  /// when they point to the configured Zenora origin. Stored names are a fallback
+  /// for older message payloads that do not include a download URL.
+  String resolveProtectedMediaDownloadUrl({
+    dynamic downloadUrl,
+    dynamic publicUrl,
+    dynamic storedName,
+  }) {
+    for (final candidate in <dynamic>[downloadUrl, publicUrl]) {
+      final raw = (candidate ?? '').toString().trim();
+      if (raw.isEmpty) continue;
+
+      final converted = mediaDownloadUrlFromPublicUrl(raw);
+      if (converted.isNotEmpty) return converted;
+
+      Uri? uri = Uri.tryParse(raw);
+      if (uri != null && !uri.hasScheme && raw.contains('media_download.php')) {
+        uri = Uri.parse(apiBaseUrl).resolve(raw);
+      } else if (uri != null && !uri.hasScheme) {
+        final resolved = resolvePublicUrl(raw);
+        uri = Uri.tryParse(resolved);
+      }
+      if (uri != null &&
+          uri.hasScheme &&
+          _isTrustedZenoraUri(uri) &&
+          uri.path.endsWith('/media_download.php')) {
+        return uri.toString();
+      }
+    }
+
+    var name = (storedName ?? '').toString().trim();
+    if (name.startsWith('uploads/')) {
+      name = name.substring('uploads/'.length);
+    }
+    return name.isEmpty ? '' : mediaDownloadUrl(name);
+  }
+
   /// Downloads a protected Zenora asset through the authenticated client.
   /// Cookies are only attached to the configured Zenora origin.
   Future<Uint8List?> downloadProtectedBytes(String url) async {
