@@ -10,12 +10,18 @@ import 'package:vector_math/vector_math_64.dart' show Matrix4;
 
 Future<void> showZenoraProfilePhotoViewer({
   required BuildContext context,
-  required List<Map<String, dynamic>> photos,
-  required int initialIndex,
+  List<Map<String, dynamic>> photos = const <Map<String, dynamic>>[],
+  int initialIndex = 0,
   required String title,
   required int ownerId,
   required bool isOwnProfile,
   Future<void> Function()? onChanged,
+  Future<List<Map<String, dynamic>>> Function()? loadPhotos,
+  Uint8List? initialPreviewBytes,
+  bool? canManagePhotos,
+  Future<List<Map<String, dynamic>>> Function(File file)? uploadPhoto,
+  Future<void> Function(int photoId)? setCurrentPhoto,
+  Future<void> Function(int photoId)? deletePhoto,
 }) async {
   await showGeneralDialog<void>(
     context: context,
@@ -30,6 +36,12 @@ Future<void> showZenoraProfilePhotoViewer({
       title: title,
       ownerId: ownerId,
       isOwnProfile: isOwnProfile,
+      loadPhotos: loadPhotos,
+      initialPreviewBytes: initialPreviewBytes,
+      canManagePhotos: canManagePhotos,
+      uploadPhoto: uploadPhoto,
+      setCurrentPhoto: setCurrentPhoto,
+      deletePhoto: deletePhoto,
     ),
     transitionBuilder: (context, animation, secondaryAnimation, child) =>
         FadeTransition(
@@ -54,6 +66,12 @@ class ZenoraProfilePhotoViewer extends StatefulWidget {
   final String title;
   final int ownerId;
   final bool isOwnProfile;
+  final Future<List<Map<String, dynamic>>> Function()? loadPhotos;
+  final Uint8List? initialPreviewBytes;
+  final bool? canManagePhotos;
+  final Future<List<Map<String, dynamic>>> Function(File file)? uploadPhoto;
+  final Future<void> Function(int photoId)? setCurrentPhoto;
+  final Future<void> Function(int photoId)? deletePhoto;
 
   const ZenoraProfilePhotoViewer({
     super.key,
@@ -62,6 +80,12 @@ class ZenoraProfilePhotoViewer extends StatefulWidget {
     required this.title,
     required this.ownerId,
     required this.isOwnProfile,
+    this.loadPhotos,
+    this.initialPreviewBytes,
+    this.canManagePhotos,
+    this.uploadPhoto,
+    this.setCurrentPhoto,
+    this.deletePhoto,
   });
 
   @override
@@ -84,8 +108,11 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
   double _dragOffset = 0;
   bool _controlsVisible = true;
   bool _busy = false;
+  bool _isLoadingGallery = false;
   bool _draggingToDismiss = false;
   bool _controlsBeforeDrag = true;
+
+  bool get _canManagePhotos => widget.canManagePhotos ?? widget.isOwnProfile;
 
   Map<String, dynamic> get _current =>
       _photos.isEmpty ? <String, dynamic>{} : _photos[_index];
@@ -127,7 +154,13 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
     _index = _photos.isEmpty
         ? 0
         : widget.initialIndex.clamp(0, _photos.length - 1).toInt();
+    _isLoadingGallery = widget.loadPhotos != null;
     _transform.addListener(_onTransformChanged);
+    if (widget.loadPhotos != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _refreshGallery();
+      });
+    }
   }
 
   @override
@@ -195,38 +228,56 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
   }
 
   Future<void> _refreshGallery({int? preferredPhotoId}) async {
-    if (widget.ownerId <= 0) return;
-    final photos = await _repository.fetchProfilePhotos(widget.ownerId);
-    if (!mounted) return;
-    var nextIndex = 0;
-    if (preferredPhotoId != null) {
-      final match = photos.indexWhere(
-        (photo) => _photoId(photo) == preferredPhotoId,
+    if (widget.ownerId <= 0 && widget.loadPhotos == null) return;
+    if (mounted) setState(() => _isLoadingGallery = true);
+    try {
+      final photos = widget.loadPhotos != null
+          ? await widget.loadPhotos!()
+          : await _repository.fetchProfilePhotos(widget.ownerId);
+      if (!mounted) return;
+      var nextIndex = 0;
+      if (preferredPhotoId != null) {
+        final match = photos.indexWhere(
+          (photo) => _photoId(photo) == preferredPhotoId,
+        );
+        if (match >= 0) nextIndex = match;
+      } else {
+        final currentIndex = photos.indexWhere(_isCurrent);
+        if (currentIndex >= 0) nextIndex = currentIndex;
+      }
+      setState(() {
+        _photos = photos;
+        _index = photos.isEmpty ? 0 : nextIndex;
+        _imageCache.clear();
+        _busy = false;
+        _isLoadingGallery = false;
+      });
+      if (_pageController.hasClients && photos.isNotEmpty) {
+        _pageController.jumpToPage(_index);
+      }
+      _resetZoom();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _isLoadingGallery = false;
+      });
+      debugPrint('[Zenora profile viewer] gallery load failed: $error');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not load profile photos.')),
       );
-      if (match >= 0) nextIndex = match;
-    } else {
-      final currentIndex = photos.indexWhere(_isCurrent);
-      if (currentIndex >= 0) nextIndex = currentIndex;
     }
-    setState(() {
-      _photos = photos;
-      _index = photos.isEmpty ? 0 : nextIndex;
-      _imageCache.clear();
-      _busy = false;
-    });
-    if (_pageController.hasClients && photos.isNotEmpty) {
-      _pageController.jumpToPage(_index);
-    }
-    _resetZoom();
   }
 
   Future<void> _addPhoto() async {
-    if (!widget.isOwnProfile || _busy) return;
+    if (!_canManagePhotos || _busy) return;
     try {
       final cropped = await pickAndCropZenoraProfilePhoto(context, _picker);
       if (cropped == null || !mounted) return;
       setState(() => _busy = true);
-      final uploaded = await _repository.uploadProfilePhoto(cropped);
+      final uploaded = widget.uploadPhoto != null
+          ? await widget.uploadPhoto!(cropped)
+          : await _repository.uploadProfilePhoto(cropped);
       final newCurrent = uploaded.firstWhere(
         (photo) => _isCurrent(photo),
         orElse: () => uploaded.isEmpty ? <String, dynamic>{} : uploaded.first,
@@ -248,12 +299,16 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
   }
 
   Future<void> _setCurrentPhoto() async {
-    if (!widget.isOwnProfile || _photos.isEmpty || _busy) return;
+    if (!_canManagePhotos || _photos.isEmpty || _busy) return;
     final id = _photoId(_current);
     if (id <= 0 || _isCurrent(_current)) return;
     setState(() => _busy = true);
     try {
-      await _repository.setProfilePhotoAsCurrent(id);
+      if (widget.setCurrentPhoto != null) {
+        await widget.setCurrentPhoto!(id);
+      } else {
+        await _repository.setProfilePhotoAsCurrent(id);
+      }
       await _refreshGallery(preferredPhotoId: id);
     } catch (error) {
       if (mounted) {
@@ -267,7 +322,7 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
   }
 
   Future<void> _deletePhoto() async {
-    if (!widget.isOwnProfile || _photos.isEmpty || _busy) return;
+    if (!_canManagePhotos || _photos.isEmpty || _busy) return;
     final id = _photoId(_current);
     if (id <= 0) return;
     final accepted = await showDialog<bool>(
@@ -292,9 +347,13 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
     if (accepted != true || !mounted) return;
     setState(() => _busy = true);
     try {
-      await _repository.deleteProfilePhoto(id);
+      if (widget.deletePhoto != null) {
+        await widget.deletePhoto!(id);
+      } else {
+        await _repository.deleteProfilePhoto(id);
+      }
       await _refreshGallery();
-      if (_photos.isEmpty && !widget.isOwnProfile && mounted) {
+      if (_photos.isEmpty && !_canManagePhotos && mounted) {
         Navigator.of(context).maybePop();
       }
     } catch (error) {
@@ -314,33 +373,53 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
 
   Widget _buildPhotoPage(int index) {
     final photo = _photos[index];
+    // Start both requests together. Show the thumbnail as soon as it arrives,
+    // while the full image continues downloading and reports circular progress.
+    final thumbnailFuture = _imageFor(photo, full: false);
+    final fullFuture = _imageFor(photo, full: true);
     return FutureBuilder<Uint8List?>(
-      future: _imageFor(photo, full: true),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: CircularProgressIndicator(color: Colors.white70),
-          );
-        }
-        final bytes = snapshot.data;
-        if (bytes == null) {
-          return FutureBuilder<Uint8List?>(
-            future: _imageFor(photo, full: false),
-            builder: (context, previewSnapshot) {
-              if (previewSnapshot.data == null) {
-                return const Center(
-                  child: Icon(
-                    Icons.broken_image_outlined,
-                    color: Colors.white54,
-                    size: 48,
+      future: thumbnailFuture,
+      builder: (context, thumbnailSnapshot) {
+        final thumbnail = thumbnailSnapshot.data;
+        return FutureBuilder<Uint8List?>(
+          future: fullFuture,
+          builder: (context, fullSnapshot) {
+            final fullBytes = fullSnapshot.data;
+            if (fullBytes != null) return _interactivePhoto(fullBytes);
+            if (fullSnapshot.connectionState == ConnectionState.waiting) {
+              return Stack(
+                fit: StackFit.expand,
+                alignment: Alignment.center,
+                children: [
+                  if (thumbnail != null)
+                    _interactivePhoto(thumbnail)
+                  else if (widget.initialPreviewBytes != null && _index == index)
+                    _interactivePhoto(widget.initialPreviewBytes!)
+                  else
+                    const SizedBox.expand(),
+                  const Center(
+                    child: SizedBox(
+                      width: 38,
+                      height: 38,
+                      child: CircularProgressIndicator(
+                        color: Colors.white70,
+                        strokeWidth: 2.4,
+                      ),
+                    ),
                   ),
-                );
-              }
-              return _interactivePhoto(previewSnapshot.data!);
-            },
-          );
-        }
-        return _interactivePhoto(bytes);
+                ],
+              );
+            }
+            if (thumbnail != null) return _interactivePhoto(thumbnail);
+            return const Center(
+              child: Icon(
+                Icons.broken_image_outlined,
+                color: Colors.white54,
+                size: 48,
+              ),
+            );
+          },
+        );
       },
     );
   }
@@ -516,7 +595,7 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
                               ),
                             ),
                           ),
-                        if (widget.isOwnProfile)
+                        if (_canManagePhotos)
                           PopupMenuButton<String>(
                             enabled: !_busy,
                             color: const Color(0xFF24262C),
@@ -561,7 +640,7 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
                 Expanded(
                   child: _photos.isEmpty
                       ? Center(
-                          child: widget.isOwnProfile
+                          child: _canManagePhotos
                               ? Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -632,7 +711,7 @@ class _ZenoraProfilePhotoViewerState extends State<ZenoraProfilePhotoViewer> {
                             color: Colors.white,
                           ),
                         ),
-                        if (widget.isOwnProfile && _photos.isNotEmpty)
+                        if (_canManagePhotos && _photos.isNotEmpty)
                           IconButton(
                             tooltip: selectedIsCurrent
                                 ? 'Main profile photo'
