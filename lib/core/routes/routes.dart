@@ -741,7 +741,7 @@ class Routes {
           ),
           GoRoute(
             path: Routes.wifiMediaScreen,
-            pageBuilder: (context, state) => _telegramPage(state, const WifiMediaScreen()),
+            pageBuilder: (context, state) => _telegramPage(state, WifiMediaScreen(network: (state.extra ?? 'wifi').toString())),
           )
         ],
       );

@@ -9,6 +9,7 @@ import 'package:telware_cross_platform/core/models/contact_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
+import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/core/theme/app_theme.dart';
 import 'package:telware_cross_platform/features/auth/view_model/auth_view_model.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
@@ -63,6 +64,8 @@ Future<void> init() async {
   await Hive.openBox<ContactModelBlock>('contacts-block');
   await Hive.openBox<String>('auth-token');
   await Hive.openBox<String>('zenora-session');
+  await Hive.openBox<Map>('zenora-auto-download-settings');
+  await ZenoraAutoDownloadCoordinator.instance.initialize();
   await Hive.openBox<UserModel>('auth-user');
   await Hive.openBox<List>('chats-box'); // List<ChatModel>
   await Hive.openBox<bool>('zenora-archive-preferences'); // Per-account local archive-folder visibility

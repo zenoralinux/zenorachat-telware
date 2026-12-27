@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
+import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
+import 'dart:async';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
@@ -56,6 +58,27 @@ class _DataAndStorageScreen extends ConsumerState<DataAndStorageScreen> {
   bool streamVideos = true;
 
   @override
+  void initState() {
+    super.initState();
+    _loadAutoDownloadSettings();
+  }
+
+  Future<void> _loadAutoDownloadSettings() async {
+    final settings = await ZenoraAutoDownloadCoordinator.instance.loadSettings();
+    if (!mounted) return;
+    setState(() {
+      mobileMedia = settings.networkEnabled['mobile'] ?? true;
+      wifiMedia = settings.networkEnabled['wifi'] ?? true;
+      roamingMedia = settings.networkEnabled['roaming'] ?? true;
+    });
+  }
+
+  Future<void> _resetAutoDownloadSettings() async {
+    await ZenoraAutoDownloadCoordinator.instance.resetSettings();
+    await _loadAutoDownloadSettings();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const ToolbarWidget(
@@ -88,36 +111,43 @@ class _DataAndStorageScreen extends ConsumerState<DataAndStorageScreen> {
                     text: 'When using mobile data',
                     subtext: mobileMedia ? 'Photos, Videos (10 MB), Files (1 MB)' : 'Disabled',
                     isChecked: mobileMedia,
-                    onToggle: (value) => setState(() {
-                      mobileMedia = value;
-                    }),
-                    onTap: (_) => showToastMessage("Coming soon"),
+                    onToggle: (value) {
+                      setState(() => mobileMedia = value);
+                      unawaited(ZenoraAutoDownloadCoordinator.instance
+                          .setNetworkEnabled('mobile', value));
+                    },
+                    onTap: (_) => context.push(Routes.wifiMediaScreen, extra: 'mobile'),
                     oneFunction: false,
                   ),
                   SettingsToggleSwitchWidget(
                     text: 'When connected to Wi-Fi',
                     subtext: wifiMedia ? 'Photos, Videos (15 MB), Files (3 MB)' : 'Disabled',
                     isChecked: wifiMedia,
-                    onToggle: (value) => setState(() {
-                      wifiMedia = value;
-                    }),                       // TODO: Marwan
-                    onTap: (_) => context.push(Routes.wifiMediaScreen),
+                    onToggle: (value) {
+                      setState(() => wifiMedia = value);
+                      unawaited(ZenoraAutoDownloadCoordinator.instance
+                          .setNetworkEnabled('wifi', value));
+                    },
+                    onTap: (_) => context.push(Routes.wifiMediaScreen, extra: 'wifi'),
                     oneFunction: false,
                   ),
                   SettingsToggleSwitchWidget(
                     text: 'When roaming',
                     subtext: roamingMedia ? 'Photos' : 'Disabled',
                     isChecked: roamingMedia,
-                    onToggle: (value) => setState(() {
-                      roamingMedia = value;
-                    }),
-                    onTap: (_) => showToastMessage("coming soon"),
+                    onToggle: (value) {
+                      setState(() => roamingMedia = value);
+                      unawaited(ZenoraAutoDownloadCoordinator.instance
+                          .setNetworkEnabled('roaming', value));
+                    },
+                    onTap: (_) => context.push(Routes.wifiMediaScreen, extra: 'roaming'),
                     oneFunction: false,
                   ),
-                  const SettingsOptionWidget(
+                  SettingsOptionWidget(
                     text: 'Reset Auto-Download Settings',
                     color: Palette.error,
                     showDivider: false,
+                    onTap: _resetAutoDownloadSettings,
                   )
                 ],
               ),

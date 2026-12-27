@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
+import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
+import 'dart:async';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
@@ -21,7 +23,9 @@ import 'package:telware_cross_platform/features/user/view/widget/toolbar_widget.
 class WifiMediaScreen extends ConsumerStatefulWidget {
   static const String route = '/data-and-storage/wifi';
 
-  const WifiMediaScreen({super.key});
+  final String network;
+
+  const WifiMediaScreen({super.key, this.network = 'wifi'});
 
   @override
   ConsumerState<WifiMediaScreen> createState() =>
@@ -34,12 +38,56 @@ class _WifiMediaScreen extends ConsumerState<WifiMediaScreen> {
   bool videos = true;
   bool files = true;
   bool stories = true;
+  bool gifs = true;
+  bool videoNotes = true;
+  bool music = false;
+  int preset = 1;
+
+  String get _networkLabel => switch (widget.network) {
+        'mobile' => 'Mobile data',
+        'roaming' => 'Roaming',
+        _ => 'Wi-Fi',
+      };
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+  }
+
+  Future<void> _loadSettings() async {
+    final settings = await ZenoraAutoDownloadCoordinator.instance.loadSettings();
+    if (!mounted) return;
+    setState(() {
+      photos = settings.mediaEnabled['photo'] ?? true;
+      videos = settings.mediaEnabled['video'] ?? true;
+      files = settings.mediaEnabled['file'] ?? true;
+      gifs = settings.mediaEnabled['gif'] ?? true;
+      videoNotes = settings.mediaEnabled['videoNote'] ?? true;
+      music = settings.mediaEnabled['music'] ?? false;
+      preset = settings.presets[widget.network] ?? (widget.network == 'wifi' ? 1 : 0);
+    });
+  }
+
+  void _setMedia(String key, bool value) {
+    setState(() {
+      switch (key) {
+        case 'photo': photos = value; break;
+        case 'video': videos = value; break;
+        case 'file': files = value; break;
+        case 'gif': gifs = value; break;
+        case 'videoNote': videoNotes = value; break;
+        case 'music': music = value; break;
+      }
+    });
+    unawaited(ZenoraAutoDownloadCoordinator.instance.setMediaEnabled(key, value));
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const ToolbarWidget(
-        title: "Data and Storage",
+        title: 'Automatic Download · $_networkLabel',
       ),
       body: SingleChildScrollView(
           child: Column(
@@ -48,7 +96,15 @@ class _WifiMediaScreen extends ConsumerState<WifiMediaScreen> {
                 title: 'Data usage',
                 settingsOptions: [],
                 actions: [
-                  LowMediumHighSlider(),
+                  LowMediumHighSlider(
+                    initialValue: preset.toDouble(),
+                    onChanged: (value) {
+                      final next = value.round().clamp(0, 2).toInt();
+                      setState(() => preset = next);
+                      unawaited(ZenoraAutoDownloadCoordinator.instance
+                          .setPreset(widget.network, next));
+                    },
+                  ),
                 ],
               ),
               const SizedBox(height: Dimensions.sectionGaps),
@@ -60,9 +116,7 @@ class _WifiMediaScreen extends ConsumerState<WifiMediaScreen> {
                     text: 'Photos',
                     subtext: photos ? 'On in all chats' : 'Off',
                     isChecked: photos,
-                    onToggle: (value) => setState(() {
-                      photos = value;
-                    }),
+                    onToggle: (value) => _setMedia('photo', value),
                     onTap: (context) {},
                     oneFunction: false,
                   ),
@@ -70,9 +124,7 @@ class _WifiMediaScreen extends ConsumerState<WifiMediaScreen> {
                     text: 'Videos',
                     subtext: videos ? 'Up to 15.0 MB in all chats' : 'Off',
                     isChecked: videos,
-                    onToggle: (value) => setState(() {
-                      videos = value;
-                    }),
+                    onToggle: (value) => _setMedia('video', value),
                     onTap: (context) {},
                     oneFunction: false,
                   ),
@@ -80,9 +132,7 @@ class _WifiMediaScreen extends ConsumerState<WifiMediaScreen> {
                     text: 'Files',
                     subtext: files ? 'Up to 3.0 MB in all chats' : 'Off',
                     isChecked: files,
-                    onToggle: (value) => setState(() {
-                      files = value;
-                    }),
+                    onToggle: (value) => _setMedia('file', value),
                     onTap: (context) {},
                     oneFunction: false,
                   ),
@@ -90,15 +140,39 @@ class _WifiMediaScreen extends ConsumerState<WifiMediaScreen> {
                     text: 'Stories',
                     subtext: stories ? 'On' : 'Off',
                     isChecked: stories,
-                    onToggle: (value) => setState(() {
-                      stories = value;
-                    }),
+                    onToggle: (value) => setState(() => stories = value),
                     onTap: (context) {},
                     oneFunction: false,
                     showDivider: false,
                   ),
                 ],
-                trailing: "Voice messages are tiny, so they're always downloaded automatically.",
+                  SettingsToggleSwitchWidget(
+                    text: 'GIFs',
+                    subtext: gifs ? 'On' : 'Off',
+                    isChecked: gifs,
+                    onToggle: (value) => _setMedia('gif', value),
+                    onTap: (context) {},
+                    oneFunction: false,
+                  ),
+                  SettingsToggleSwitchWidget(
+                    text: 'Video Messages',
+                    subtext: videoNotes ? 'On' : 'Off',
+                    isChecked: videoNotes,
+                    onToggle: (value) => _setMedia('videoNote', value),
+                    onTap: (context) {},
+                    oneFunction: false,
+                  ),
+                  SettingsToggleSwitchWidget(
+                    text: 'Music',
+                    subtext: music ? 'On' : 'Off',
+                    isChecked: music,
+                    onToggle: (value) => _setMedia('music', value),
+                    onTap: (context) {},
+                    oneFunction: false,
+                    showDivider: false,
+                  ),
+                ],
+                trailing: "Voice messages are automatically downloaded when the selected network profile is enabled.",
               ),
             ],
           )),
@@ -107,14 +181,35 @@ class _WifiMediaScreen extends ConsumerState<WifiMediaScreen> {
 }
 
 class LowMediumHighSlider extends StatefulWidget {
-  const LowMediumHighSlider({super.key});
+  final double initialValue;
+  final ValueChanged<double>? onChanged;
+
+  const LowMediumHighSlider({
+    super.key,
+    this.initialValue = 0,
+    this.onChanged,
+  });
 
   @override
   _LowMediumHighSliderState createState() => _LowMediumHighSliderState();
 }
 
 class _LowMediumHighSliderState extends State<LowMediumHighSlider> {
-  double _currentValue = 0; // Start at Low
+  late double _currentValue;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentValue = widget.initialValue.clamp(0, 2).toDouble();
+  }
+
+  @override
+  void didUpdateWidget(covariant LowMediumHighSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialValue != widget.initialValue) {
+      _currentValue = widget.initialValue.clamp(0, 2).toDouble();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -154,9 +249,8 @@ class _LowMediumHighSliderState extends State<LowMediumHighSlider> {
             max: 2,
             divisions: 2, // Divide into three steps
             onChanged: (value) {
-              setState(() {
-                _currentValue = value;
-              });
+              setState(() => _currentValue = value);
+              widget.onChanged?.call(value);
             },
           ),
         ),
