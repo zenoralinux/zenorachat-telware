@@ -76,8 +76,40 @@ Future<String?> downloadAndSaveFile(
 
 // Video Notes use a durable application-support cache and a disk-streamed
 // authenticated download. This avoids holding large recordings in RAM.
-final Map<String, Future<String?>> _videoNoteDownloadsInFlight =
-    <String, Future<String?>>{};
+class _ZenoraVideoNoteDownload {
+  _ZenoraVideoNoteDownload(this.cancelToken);
+
+  final CancelToken cancelToken;
+  final Set<void Function(int received, int total)> progressListeners =
+      <void Function(int received, int total)>{};
+  late final Future<String?> future;
+
+  void reportProgress(int received, int total) {
+    for (final listener
+        in List<void Function(int received, int total)>.from(progressListeners)) {
+      try {
+        listener(received, total);
+      } catch (_) {}
+    }
+  }
+
+  void attach({
+    required CancelToken cancelToken,
+    required void Function(int received, int total) onReceiveProgress,
+  }) {
+    progressListeners.add(onReceiveProgress);
+    if (!identical(cancelToken, this.cancelToken)) {
+      // A user cancellation from any visible message surface cancels the
+      // shared transfer rather than leaving an invisible network request alive.
+      unawaited(cancelToken.whenCancel.then((reason) {
+        if (!this.cancelToken.isCancelled) this.cancelToken.cancel(reason);
+      }));
+    }
+  }
+}
+
+final Map<String, _ZenoraVideoNoteDownload> _videoNoteDownloadsInFlight =
+    <String, _ZenoraVideoNoteDownload>{};
 
 int _videoNoteCacheHash(String value) {
   var hash = 0x811c9dc5;
@@ -121,15 +153,27 @@ Future<String?> downloadAndCacheVideoNote({
   final normalizedUrl = url.trim();
   if (normalizedUrl.isEmpty) return null;
   final existingTask = _videoNoteDownloadsInFlight[normalizedUrl];
-  if (existingTask != null) return existingTask;
+  if (existingTask != null) {
+    existingTask.attach(
+      cancelToken: cancelToken,
+      onReceiveProgress: onReceiveProgress,
+    );
+    return existingTask.future;
+  }
 
-  final task = _downloadAndCacheVideoNoteFile(
-    normalizedUrl, originalFileName, cancelToken, onReceiveProgress,
+  final task = _ZenoraVideoNoteDownload(cancelToken)
+    ..progressListeners.add(onReceiveProgress);
+  task.future = _downloadAndCacheVideoNoteFile(
+    normalizedUrl,
+    originalFileName,
+    task.cancelToken,
+    task.reportProgress,
   );
   _videoNoteDownloadsInFlight[normalizedUrl] = task;
   try {
-    return await task;
+    return await task.future;
   } finally {
+    task.progressListeners.clear();
     if (identical(_videoNoteDownloadsInFlight[normalizedUrl], task)) {
       _videoNoteDownloadsInFlight.remove(normalizedUrl);
     }
