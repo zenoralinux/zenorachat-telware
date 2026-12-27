@@ -906,7 +906,9 @@ jobs:
           grep -Fq 'setLooping(true)' lib/features/chat/view/widget/gif_media_preview.dart
           grep -Fq 'setVolume(0)' lib/features/chat/view/widget/gif_media_preview.dart
           grep -Fq 'manualDownload: !autoDownload' lib/features/chat/view/widget/gif_message_widget.dart
-          grep -Fq 'autoDownload: messageModel.id == null' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'autoDownload: false' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'await coordinator.schedule(' lib/features/chat/services/zenora_auto_download_scanner.dart
+          ! grep -Fq 'ZenoraAutoDownloadCoordinator.instance.schedule(' lib/features/chat/view/widget/gif_media_preview.dart
           grep -Fq 'messageModel.localId.isNotEmpty ? messageModel.localId' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'Future<bool> _sendSavedGifMessage(GifItem gif)' lib/features/chat/view/screens/thread_screen.dart
           grep -Fq 'onTap: () {}' lib/features/chat/view/widget/gif_message_widget.dart
