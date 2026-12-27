@@ -153,14 +153,14 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                 existingPath: descriptor.existingPath,
                 onDownloaded: (path) {
                   if (!mounted) return;
-                  if (descriptor.updateMediaItemPath &&
-                      descriptor.uploadId > 0) {
+                  if (descriptor.updateMediaItemPath) {
                     ref.read(chattingControllerProvider)
                         .updateMessageMediaItemFilePath(
                       roomId,
                       descriptor.messageId,
                       descriptor.uploadId,
                       path,
+                      mediaItemIndex: descriptor.mediaItemIndex,
                     );
                   } else {
                     onMediaDownloaded(path, descriptor.messageId, roomId);
