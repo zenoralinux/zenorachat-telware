@@ -4731,6 +4731,27 @@ class ChattingController {
     }
   }
 
+  /// Clears local draft previews and queues the existing cloud draft update
+  /// event for every conversation that currently has draft text.
+  Future<int> clearAllCloudDrafts() async {
+    final currentUser = _ref.read(userProvider);
+    final userId = currentUser?.id;
+    if (userId == null || userId.isEmpty) return 0;
+    final chats = _localRepository.getChats(userId);
+    var queued = 0;
+    for (final chat in chats) {
+      final chatId = chat.id;
+      if (chatId == null || chatId.trim().isEmpty ||
+          (chat.draft ?? '').trim().isEmpty) {
+        continue;
+      }
+      updateDraft(chat.copyWith(draft: ''), '', true);
+      queued++;
+    }
+    _lastOpenedChatId = null;
+    return queued;
+  }
+
   void receiveUpdatedDraft(String chatID, String draft) {
     if (chatID == _lastOpenedChatId) return;
     final String userId = _ref.read(userProvider)!.id!;

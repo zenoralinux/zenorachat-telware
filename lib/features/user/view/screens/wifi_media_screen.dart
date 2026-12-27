@@ -1,260 +1,298 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:telware_cross_platform/core/models/user_model.dart';
-import 'package:telware_cross_platform/core/providers/user_provider.dart';
-import 'package:telware_cross_platform/core/routes/routes.dart';
+import 'package:telware_cross_platform/core/services/zenora_data_storage_manager.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
-import 'package:telware_cross_platform/core/utils.dart';
-import 'package:telware_cross_platform/features/auth/view/widget/confirmation_dialog.dart';
-import 'package:telware_cross_platform/features/user/view/screens/invites_permissions_screen.dart';
-import 'package:telware_cross_platform/features/user/view/screens/blocked_users.dart';
-import 'package:telware_cross_platform/features/user/view/screens/last_seen_privacy_screen.dart';
-import 'package:telware_cross_platform/features/user/view/screens/phone_privacy_screen.dart';
-import 'package:telware_cross_platform/features/user/view/screens/profile_photo_privacy_screen.dart';
-import 'package:telware_cross_platform/features/user/view/screens/self_destruct_screen.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
-import 'package:telware_cross_platform/features/user/view/widget/settings_toggle_switch_widget.dart';
+import 'package/telware_cross_platform/features/user/view/widget/settings_toggle_switch_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/toolbar_widget.dart';
 
-class WifiMediaScreen extends ConsumerStatefulWidget {
+class WifiMediaScreen extends StatefulWidget {
   static const String route = '/data-and-storage/wifi';
 
-  const WifiMediaScreen({super.key});
+  final String connectionType;
+
+  const WifiMediaScreen({
+    super.key,
+    this.connectionType = 'wifi',
+  });
 
   @override
-  ConsumerState<WifiMediaScreen> createState() =>
-      _WifiMediaScreen();
+  State<WifiMediaScreen> createState() => _WifiMediaScreenState();
 }
 
-class _WifiMediaScreen extends ConsumerState<WifiMediaScreen> {
-  late List<Map<String, dynamic>> profileSections;
-  bool photos = true;
-  bool videos = true;
-  bool files = true;
-  bool stories = true;
+class _WifiMediaScreenState extends State<WifiMediaScreen> {
+  final _manager = ZenoraDataStorageManager.instance;
+  Map<String, dynamic> _profile = <String, dynamic>{};
+  bool _loading = true;
+  double _presetValue = 1;
+
+  String get _network =>
+      const {'mobile', 'wifi', 'roaming'}.contains(widget.connectionType)
+          ? widget.connectionType
+          : 'wifi';
+
+  String get _title => _network == 'mobile'
+      ? 'When using mobile data'
+      : _network == 'roaming'
+          ? 'When roaming'
+          : 'When connected to Wi-Fi';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Map<String, dynamic> _map(dynamic value) {
+    if (value is Map) {
+      return value.map((key, item) => MapEntry(key.toString(), item));
+    }
+    return <String, dynamic>{};
+  }
+
+  Future<void> _load() async {
+    final settings = await _manager.loadSettings(force: true);
+    final auto = _map(settings['autoDownload']);
+    final profile = _map(auto[_network]);
+    final preset = (profile['preset'] ?? 'medium').toString();
+    if (!mounted) return;
+    setState(() {
+      _profile = profile;
+      _presetValue = preset == 'low' ? 0 : preset == 'high' ? 2 : 1;
+      _loading = false;
+    });
+  }
+
+  Future<void> _set(String key, dynamic value) async {
+    await _manager.setProfileValue(_network, key, value);
+    if (key != 'preset') {
+      await _manager.setProfileValue(_network, 'preset', 'custom');
+    }
+    await _load();
+  }
+
+  Future<void> _editLimit(String media) async {
+    final limits = _map(_profile['limits']);
+    final existing = int.tryParse((limits[media] ?? 0).toString()) ?? 0;
+    final controller = TextEditingController(
+      text: existing == 0 ? '0' : (existing / (1024 * 1024)).toStringAsFixed(1),
+    );
+    final value = await showDialog<double?>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Maximum ' + media + ' size'),
+        content: TextField(
+          controller: controller,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(
+            labelText: 'Size in MB (0 = unlimited)',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              context,
+              double.tryParse(controller.text.trim()),
+            ),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value == null || value < 0) return;
+    await _manager.setProfileValue(
+      _network,
+      'limits.' + media,
+      (value * 1024 * 1024).round(),
+    );
+    await _load();
+  }
+
+  Future<void> _applyPreset(double value) async {
+    final level = value.round();
+    final limits = level == 0
+        ? <String, int>{
+            'photos': 2 * 1024 * 1024,
+            'videos': 0,
+            'files': 0,
+            'audio': 0,
+            'gifs': 2 * 1024 * 1024,
+            'videoNotes': 0,
+            'stories': 0,
+          }
+        : level == 1
+            ? <String, int>{
+                'photos': 10 * 1024 * 1024,
+                'videos': 15 * 1024 * 1024,
+                'files': 3 * 1024 * 1024,
+                'audio': 5 * 1024 * 1024,
+                'gifs': 15 * 1024 * 1024,
+                'videoNotes': 10 * 1024 * 1024,
+                'stories': 10 * 1024 * 1024,
+              }
+            : <String, int>{
+                'photos': 0,
+                'videos': 0,
+                'files': 0,
+                'audio': 0,
+                'gifs': 0,
+                'videoNotes': 0,
+                'stories': 0,
+              };
+    final enabled = level == 0
+        ? <String, bool>{
+            'photos': true, 'videos': false, 'files': false,
+            'audio': false, 'gifs': true, 'voice': true,
+            'videoNotes': false, 'stories': false,
+          }
+        : level == 1
+            ? <String, bool>{
+                'photos': true, 'videos': true, 'files': true,
+                'audio': false, 'gifs': true, 'voice': true,
+                'videoNotes': false, 'stories': false,
+              }
+            : <String, bool>{
+                'photos': true, 'videos': true, 'files': true,
+                'audio': true, 'gifs': true, 'voice': true,
+                'videoNotes': true, 'stories': true,
+              };
+    for (final entry in enabled.entries) {
+      await _manager.setProfileValue(_network, entry.key, entry.value);
+    }
+    for (final entry in limits.entries) {
+      await _manager.setProfileValue(
+        _network,
+        'limits.' + entry.key,
+        entry.value,
+      );
+    }
+    await _manager.setProfileValue(
+      _network,
+      'preset',
+      level == 0 ? 'low' : level == 2 ? 'high' : 'medium',
+    );
+    await _load();
+  }
+
+  String _limitLabel(String media) {
+    final limits = _map(_profile['limits']);
+    final value = int.tryParse((limits[media] ?? 0).toString()) ?? 0;
+    if (value == 0) return 'Unlimited';
+    return 'Up to ' + (value / (1024 * 1024)).toStringAsFixed(1) + ' MB';
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return Scaffold(
+        appBar: const ToolbarWidget(title: 'Data and Storage'),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    final media = const <(String, String)>[
+      ('photos', 'Photos'),
+      ('videos', 'Videos'),
+      ('files', 'Files'),
+      ('audio', 'Music and Audio'),
+      ('gifs', 'GIFs'),
+      ('voice', 'Voice Messages'),
+      ('videoNotes', 'Video Messages'),
+      ('stories', 'Stories'),
+    ];
     return Scaffold(
-      appBar: const ToolbarWidget(
-        title: "Data and Storage",
-      ),
-      body: SingleChildScrollView(
-          child: Column(
-            children: [
-              const SettingsSection(
-                title: 'Data usage',
-                settingsOptions: [],
-                actions: [
-                  LowMediumHighSlider(),
-                ],
-              ),
-              const SizedBox(height: Dimensions.sectionGaps),
-              SettingsSection(
-                title: 'Types of media',
-                settingsOptions: const [],
-                actions: [
-                  SettingsToggleSwitchWidget(
-                    text: 'Photos',
-                    subtext: photos ? 'On in all chats' : 'Off',
-                    isChecked: photos,
-                    onToggle: (value) => setState(() {
-                      photos = value;
-                    }),
-                    onTap: (context) {},
-                    oneFunction: false,
-                  ),
-                  SettingsToggleSwitchWidget(
-                    text: 'Videos',
-                    subtext: videos ? 'Up to 15.0 MB in all chats' : 'Off',
-                    isChecked: videos,
-                    onToggle: (value) => setState(() {
-                      videos = value;
-                    }),
-                    onTap: (context) {},
-                    oneFunction: false,
-                  ),
-                  SettingsToggleSwitchWidget(
-                    text: 'Files',
-                    subtext: files ? 'Up to 3.0 MB in all chats' : 'Off',
-                    isChecked: files,
-                    onToggle: (value) => setState(() {
-                      files = value;
-                    }),
-                    onTap: (context) {},
-                    oneFunction: false,
-                  ),
-                  SettingsToggleSwitchWidget(
-                    text: 'Stories',
-                    subtext: stories ? 'On' : 'Off',
-                    isChecked: stories,
-                    onToggle: (value) => setState(() {
-                      stories = value;
-                    }),
-                    onTap: (context) {},
-                    oneFunction: false,
-                    showDivider: false,
-                  ),
-                ],
-                trailing: "Voice messages are tiny, so they're always downloaded automatically.",
+      appBar: ToolbarWidget(title: _title),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          SettingsSection(
+            title: 'Data usage preset',
+            settingsOptions: const [],
+            actions: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                child: Column(
+                  children: [
+                    const Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [Text('Low'), Text('Medium'), Text('High')],
+                    ),
+                    Slider(
+                      value: _presetValue,
+                      min: 0,
+                      max: 2,
+                      divisions: 2,
+                      activeColor: Palette.primary,
+                      onChanged: (value) => setState(() => _presetValue = value),
+                      onChangeEnd: _applyPreset,
+                    ),
+                  ],
+                ),
               ),
             ],
-          )),
+          ),
+          const SizedBox(height: Dimensions.sectionGaps),
+          SettingsSection(
+            title: 'Automatic Download',
+            settingsOptions: const [],
+            actions: [
+              SettingsToggleSwitchWidget(
+                text: 'Enable automatic downloads',
+                subtext: _profile['enabled'] == true ? 'Enabled' : 'Disabled',
+                isChecked: _profile['enabled'] == true,
+                onToggle: (value) => _set('enabled', value),
+                oneFunction: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: Dimensions.sectionGaps),
+          SettingsSection(
+            title: 'Types of Media',
+            settingsOptions: const [],
+            actions: [
+              for (final item in media)
+                SettingsToggleSwitchWidget(
+                  text: item.$2,
+                  subtext: _profile[item.$1] == true
+                      ? _limitLabel(item.$1)
+                      : 'Off',
+                  isChecked: _profile[item.$1] == true,
+                  onToggle: (value) => _set(item.$1, value),
+                  onTap: (_) => _editLimit(item.$1),
+                  oneFunction: false,
+                  showDivider: item != media.last,
+                ),
+            ],
+            trailing:
+                'Tap a media row to change its maximum download size. A limit of 0 means no size limit.',
+          ),
+          const SizedBox(height: Dimensions.sectionGaps),
+          SettingsSection(
+            title: 'Chat Types',
+            settingsOptions: const [],
+            actions: [
+              for (final item in const <(String, String)>[
+                ('privateChats', 'Private Chats'),
+                ('groups', 'Groups'),
+                ('channels', 'Channels'),
+              ])
+                SettingsToggleSwitchWidget(
+                  text: item.$2,
+                  subtext: _profile[item.$1] == true ? 'Included' : 'Excluded',
+                  isChecked: _profile[item.$1] == true,
+                  onToggle: (value) => _set(item.$1, value),
+                  oneFunction: true,
+                  showDivider: item.$1 != 'channels',
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
-
-class LowMediumHighSlider extends StatefulWidget {
-  const LowMediumHighSlider({super.key});
-
-  @override
-  _LowMediumHighSliderState createState() => _LowMediumHighSliderState();
-}
-
-class _LowMediumHighSliderState extends State<LowMediumHighSlider> {
-  double _currentValue = 0; // Start at Low
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text("Low"),
-            Text("Medium"),
-            Text("High"),
-          ],
-        ),
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            activeTrackColor: Palette.primary,
-            inactiveTrackColor: Palette.primary.withOpacity(0.3),
-            thumbColor: Palette.primary,
-            overlayColor: Palette.primary.withOpacity(0.2),
-            valueIndicatorColor: Palette.primary,
-            activeTickMarkColor: Palette.primary,
-            inactiveTickMarkColor: Palette.primary.withOpacity(0.5),
-            trackHeight: 4.0,
-            tickMarkShape: _CustomTickMarkShape(
-              tickMarkRadius: 5.0,
-              borderColor: Palette.secondary,
-            ),
-            thumbShape: _CustomThumbShape(
-              thumbRadius: 7.0,
-              borderColor: Palette.secondary,
-            ),
-          ),
-          child: Slider(
-            value: _currentValue,
-            min: 0,
-            max: 2,
-            divisions: 2, // Divide into three steps
-            onChanged: (value) {
-              setState(() {
-                _currentValue = value;
-              });
-            },
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _CustomTickMarkShape extends SliderTickMarkShape {
-  final double tickMarkRadius;
-  final Color borderColor;
-
-  _CustomTickMarkShape({
-    required this.tickMarkRadius,
-    required this.borderColor,
-  });
-
-  @override
-  Size getPreferredSize({
-    required SliderThemeData sliderTheme,
-    bool isEnabled = false,
-  }) {
-    return Size.fromRadius(tickMarkRadius);
-  }
-
-  @override
-  void paint(
-      PaintingContext context,
-      Offset center, {
-        required RenderBox parentBox,
-        required SliderThemeData sliderTheme,
-        required Animation<double> enableAnimation,
-        required bool isEnabled,
-        required TextDirection textDirection,
-        required Offset thumbCenter,
-      }) {
-    final double opacity = isEnabled ? 1.0 : 0.2;
-
-    final Paint borderPaint = Paint()
-      ..color = borderColor.withOpacity(opacity)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
-
-    final Paint fillPaint = Paint()
-      ..color = (sliderTheme.activeTickMarkColor ?? Colors.transparent).withOpacity(opacity)
-      ..style = PaintingStyle.fill;
-
-    // Draw the filled circle
-    context.canvas.drawCircle(center, tickMarkRadius, fillPaint);
-    // Draw the border around the circle
-    context.canvas.drawCircle(center, tickMarkRadius, borderPaint);
-  }
-}
-
-class _CustomThumbShape extends SliderComponentShape {
-  final double thumbRadius;
-  final Color borderColor;
-  final double borderWidth;
-
-  _CustomThumbShape({
-    required this.thumbRadius,
-    required this.borderColor,
-    this.borderWidth = 2.0,
-  });
-
-  @override
-  Size getPreferredSize(bool isEnabled, bool isDiscrete) {
-    return Size.fromRadius(thumbRadius);
-  }
-
-  @override
-  void paint(
-      PaintingContext context,
-      Offset center, {
-        required Animation<double> activationAnimation,
-        required Animation<double> enableAnimation,
-        required bool isDiscrete,
-        required TextPainter labelPainter,
-        required RenderBox parentBox,
-        required Size sizeWithOverflow,
-        required SliderThemeData sliderTheme,
-        required TextDirection textDirection,
-        required double textScaleFactor,
-        required double value,
-      }) {
-    final Paint borderPaint = Paint()
-      ..color = borderColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = borderWidth;
-
-    final Paint fillPaint = Paint()
-      ..color = sliderTheme.thumbColor ?? Colors.transparent
-      ..style = PaintingStyle.fill;
-
-    // Draw the filled circle
-    context.canvas.drawCircle(center, thumbRadius, fillPaint);
-    // Draw the border around the circle
-    context.canvas.drawCircle(center, thumbRadius, borderPaint);
-  }
-}
-

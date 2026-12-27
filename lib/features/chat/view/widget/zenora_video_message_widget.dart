@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
+import 'package:telware_cross_platform/core/services/zenora_data_storage_manager.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_viewer.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_cached_media_preview.dart';
@@ -21,6 +22,7 @@ class ZenoraVideoMessageWidget extends StatefulWidget {
   final int roomId;
   final int messageId;
   final String senderName;
+  final String chatType;
   final DateTime timestamp;
   final void Function(String?) onDownloadTap;
   final void Function(int uploadId, String filePath)? onMediaDownloaded;
@@ -35,6 +37,7 @@ class ZenoraVideoMessageWidget extends StatefulWidget {
     required this.roomId,
     required this.messageId,
     required this.senderName,
+    this.chatType = 'private',
     required this.timestamp,
     required this.onDownloadTap,
     this.onMediaDownloaded,
@@ -320,6 +323,12 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
         _progress = null;
       });
       unawaited(_probeLocalVideoDimensions(path));
+      await ZenoraDataStorageManager.instance.saveDownloadedMediaIfEnabled(
+        path,
+        mediaType: 'videos',
+        chatType: widget.chatType,
+        sizeBytes: _size,
+      );
       if (_uploadId > 0) {
         widget.onMediaDownloaded?.call(_uploadId, path);
       } else {
@@ -400,6 +409,7 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
       messageKey: widget.messageKey,
       roomId: widget.roomId,
       messageId: widget.messageId,
+      chatType: widget.chatType,
       uploadId: _uploadId,
       onDownloaded: (uploadId, path) {
         if (uploadId > 0) {

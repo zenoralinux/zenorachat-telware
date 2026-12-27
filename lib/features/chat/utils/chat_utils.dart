@@ -11,6 +11,7 @@ import 'package:dio/dio.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../core/services/zenora_api_client.dart';
 import '../../../core/services/zenora_offline_cache_utils.dart';
+import '../../../core/services/zenora_data_storage_manager.dart';
 import 'sticker_media_utils.dart';
 
 final Map<String, Future<String?>> _legacyMediaDownloadsInFlight =
@@ -92,6 +93,7 @@ Future<String?> cachedVideoNotePath({
   final cacheKey = _videoNoteCacheHash('$normalizedUrl|$original').toRadixString(16);
   final cached = File('${cacheDirectory.path}/video_note_$cacheKey$extension');
   if (!await cached.exists() || await cached.length() <= 0) return null;
+  try { await cached.setLastModified(DateTime.now()); } catch (_) {}
   return cached.path;
 }
 
@@ -182,6 +184,7 @@ Future<String?> _downloadAndCacheVideoNoteFile(
     final saved = await temporary.rename(destination.path);
     await pruneZenoraDiskCache(directory: cacheDirectory,
       maxBytes: _maxVideoNoteCacheBytes, keepPath: saved.path);
+    await ZenoraDataStorageManager.instance.enforceGlobalCacheLimit(keepPath: saved.path);
     return saved.path;
   } catch (_) {
     if (await temporary.exists()) {
@@ -224,6 +227,7 @@ Future<String?> cachedStickerFilePath(
         continue;
       }
       try {
+        try { await entity.setLastModified(DateTime.now()); } catch (_) {}
         final bytes = await entity.readAsBytes();
         final extension = detectStickerExtension(bytes);
         if (extension != null &&
@@ -284,6 +288,7 @@ Future<String?> _downloadAndCacheSticker(String url, String? originalFileName) a
       maxBytes: _maxStickerCacheBytes,
       keepPath: savedFile.path,
     );
+    await ZenoraDataStorageManager.instance.enforceGlobalCacheLimit(keepPath: savedFile.path);
     return savedFile.path;
   } catch (error) {
     debugPrint('Sticker download/cache failed: $error');
@@ -618,6 +623,7 @@ Future<String?> _downloadAndCacheLegacyMedia(
       if (await destination.exists()) await destination.delete();
       final saved = await temporary.rename(destination.path);
       await _pruneLegacyMediaCache(directory, saved.path);
+      await ZenoraDataStorageManager.instance.enforceGlobalCacheLimit(keepPath: saved.path);
       debugPrint('File saved at: ${saved.path}');
       return saved.path;
     } catch (_) {

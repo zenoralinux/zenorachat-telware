@@ -4,6 +4,20 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
+import android.content.ContentValues
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import android.graphics.Bitmap
 import android.net.Uri
 import android.media.MediaMetadataRetriever
@@ -31,6 +45,118 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "zenora/data_storage"
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "encryptSecret" -> {
+                    try {
+                        result.success(encryptStorageSecret(call.arguments as? String ?: ""))
+                    } catch (error: Exception) {
+                        result.error("SECRET_ENCRYPT_FAILED", error.message, null)
+                    }
+                }
+                "decryptSecret" -> {
+                    try {
+                        result.success(decryptStorageSecret(call.arguments as? String ?: ""))
+                    } catch (error: Exception) {
+                        result.error("SECRET_DECRYPT_FAILED", error.message, null)
+                    }
+                }
+                "getNetworkState" -> {
+                    try {
+                        val connectivity = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+                        val active = connectivity.activeNetwork
+                        val capabilities = active?.let { connectivity.getNetworkCapabilities(it) }
+                        if (capabilities == null) {
+                            result.success(mapOf("transport" to "none", "roaming" to false))
+                        } else {
+                            val isWifi = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                            val isCellular = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                            val roaming = isCellular &&
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+                                !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING)
+                            val transport = when {
+                                isWifi -> "wifi"
+                                isCellular && roaming -> "roaming"
+                                isCellular -> "mobile"
+                                else -> "other"
+                            }
+                            result.success(mapOf("transport" to transport, "roaming" to roaming))
+                        }
+                    } catch (_: Exception) {
+                        result.success(mapOf("transport" to "unknown", "roaming" to false))
+                    }
+                }
+                "saveToGallery" -> {
+                    val arguments = call.arguments as? Map<*, *>
+                    val sourcePath = arguments?.get("path") as? String
+                    val kind = (arguments?.get("kind") as? String ?: "photo").lowercase()
+                    if (sourcePath.isNullOrBlank()) {
+                        result.error("GALLERY_SOURCE_REQUIRED", "A local media file is required.", null)
+                    } else {
+                        trimExecutor.execute {
+                            var inserted: Uri? = null
+                            try {
+                                val source = File(sourcePath)
+                                if (!source.isFile || source.length() <= 0L) {
+                                    throw IOException("The local media file is missing or empty.")
+                                }
+                                val isVideo = kind == "video"
+                                val mime = android.webkit.MimeTypeMap.getSingleton()
+                                    .getMimeTypeFromExtension(source.extension.lowercase())
+                                    ?: if (isVideo) "video/mp4" else "image/jpeg"
+                                val collection = if (isVideo) {
+                                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                                } else {
+                                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                                }
+                                val relativeDirectory = if (isVideo) {
+                                    Environment.DIRECTORY_MOVIES + "/Zenora Chat"
+                                } else {
+                                    Environment.DIRECTORY_PICTURES + "/Zenora Chat"
+                                }
+                                val values = ContentValues().apply {
+                                    put(MediaStore.MediaColumns.DISPLAY_NAME, source.name)
+                                    put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                        put(MediaStore.MediaColumns.RELATIVE_PATH, relativeDirectory)
+                                        put(MediaStore.MediaColumns.IS_PENDING, 1)
+                                    }
+                                }
+                                val resolver = applicationContext.contentResolver
+                                inserted = resolver.insert(collection, values)
+                                    ?: throw IOException("Android could not create a gallery entry.")
+                                resolver.openOutputStream(inserted!!, "w")?.use { output ->
+                                    source.inputStream().use { input -> input.copyTo(output) }
+                                } ?: throw IOException("Android could not open the gallery destination.")
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    val ready = ContentValues().apply {
+                                        put(MediaStore.MediaColumns.IS_PENDING, 0)
+                                    }
+                                    resolver.update(inserted!!, ready, null, null)
+                                }
+                                runOnUiThread { result.success(true) }
+                            } catch (error: Exception) {
+                                try {
+                                    inserted?.let { applicationContext.contentResolver.delete(it, null, null) }
+                                } catch (_: Exception) {}
+                                runOnUiThread {
+                                    result.error(
+                                        "GALLERY_SAVE_FAILED",
+                                        error.message ?: "Could not save this media to the gallery.",
+                                        null
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -230,6 +356,50 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+    }
+
+    private fun storageSecretKey(): SecretKey {
+        val alias = "ZenoraDataStorageProxyKey"
+        val keyStore = KeyStore.getInstance("AndroidKeyStore")
+        keyStore.load(null)
+        val existing = keyStore.getKey(alias, null) as? SecretKey
+        if (existing != null) return existing
+
+        val generator = KeyGenerator.getInstance(
+            KeyProperties.KEY_ALGORITHM_AES,
+            "AndroidKeyStore"
+        )
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                alias,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    private fun encryptStorageSecret(value: String): String {
+        if (value.isEmpty()) return ""
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, storageSecretKey())
+        val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        return Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)
+    }
+
+    private fun decryptStorageSecret(value: String): String {
+        if (value.isEmpty()) return ""
+        val combined = Base64.decode(value, Base64.NO_WRAP)
+        if (combined.size <= 12) throw IOException("Encrypted proxy credential is invalid.")
+        val iv = combined.copyOfRange(0, 12)
+        val ciphertext = combined.copyOfRange(12, combined.size)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, storageSecretKey(), GCMParameterSpec(128, iv))
+        return String(cipher.doFinal(ciphertext), Charsets.UTF_8)
     }
 
     private fun trimAacFile(

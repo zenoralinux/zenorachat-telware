@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_data_storage_manager.dart';
 import 'package:telware_cross_platform/core/services/zenora_offline_cache_utils.dart';
 
 typedef ZenoraMediaProgress = void Function(int received, int total);
@@ -59,7 +60,7 @@ class ZenoraMediaTransferManager {
     final transfer = _ZenoraActiveTransfer(CancelToken(), cacheKey);
     if (onProgress != null) transfer.listeners.add(onProgress);
     _active[operationKey] = transfer;
-    transfer.future = ZenoraApiClient.instance.downloadProtectedMedia(
+    final downloadFuture = ZenoraApiClient.instance.downloadProtectedMedia(
       url: url,
       fileName: fileName,
       cacheKey: cacheKey,
@@ -69,7 +70,13 @@ class ZenoraMediaTransferManager {
           try { listener(received, total); } catch (_) {}
         }
       },
-    ).whenComplete(() {
+    );
+    transfer.future = downloadFuture.then((path) async {
+      await ZenoraDataStorageManager.instance.enforceGlobalCacheLimit(
+        keepPath: path,
+      );
+      return path;
+    }).whenComplete(() {
       if (identical(_active[operationKey], transfer)) _active.remove(operationKey);
       transfer.listeners.clear();
     });

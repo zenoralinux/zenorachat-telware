@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 
 import 'package:path_provider/path_provider.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_offline_cache_utils.dart';
+import 'package:telware_cross_platform/core/services/zenora_data_storage_manager.dart';
 import 'package:telware_cross_platform/features/chat/models/sticker_models.dart';
 
 /// Native repository for the same sticker endpoints used by Zenora Web.
@@ -26,6 +28,7 @@ class StickerRepository {
     try {
       final file = await _catalogCacheFile();
       if (!await file.exists() || await file.length() <= 0) return null;
+      try { await file.setLastModified(DateTime.now()); } catch (_) {}
       final decoded = jsonDecode(await file.readAsString());
       if (decoded is! Map) return null;
       final payload = decoded.map((key, value) => MapEntry(key.toString(), value));
@@ -50,6 +53,12 @@ class StickerRepository {
       await temporary.writeAsString(jsonEncode(payload), flush: true);
       if (await file.exists()) await file.delete();
       await temporary.rename(file.path);
+      await pruneZenoraDiskCache(
+        directory: file.parent,
+        maxBytes: 16 * 1024 * 1024,
+        keepPath: file.path,
+      );
+      await ZenoraDataStorageManager.instance.enforceGlobalCacheLimit(keepPath: file.path);
     } catch (error) {
       debugPrint('Sticker catalogue disk cache write failed: $error');
     }

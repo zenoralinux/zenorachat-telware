@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
+import 'package:telware_cross_platform/core/services/zenora_data_storage_manager.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_kind.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
@@ -29,6 +30,7 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
   final bool isUploading;
   final double uploadProgress;
   final bool uploadFailed;
+  final String chatType;
   final int uploadingMediaIndex;
   final VoidCallback? onCancelUpload;
   final VoidCallback? onRetryUpload;
@@ -47,6 +49,7 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
     this.isUploading = false,
     this.uploadProgress = 0,
     this.uploadFailed = false,
+    this.chatType = 'private',
     this.uploadingMediaIndex = 0,
     this.onCancelUpload,
     this.onRetryUpload,
@@ -110,6 +113,7 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
       messageKey: messageKey,
       roomId: roomId,
       messageId: messageId,
+      chatType: chatType,
       uploadId: int.tryParse((items[index]['uploadId'] ?? items[index]['upload_id'] ?? '0').toString()) ?? 0,
       onForward: onForward,
       onDownloaded: (uploadId, path) {
@@ -145,6 +149,7 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
             child: _ZenoraPhotoTile(
               item: item,
               messageKey: messageKey,
+              chatType: chatType,
               forceSquare: false,
               onOpen: () => _openViewer(context, items, 0),
               onDownloaded: (uploadId, path) => onDownloadTap(path),
@@ -178,6 +183,7 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
       return _ZenoraPhotoTile(
         item: items[index],
         messageKey: messageKey,
+        chatType: chatType,
         forceSquare: true,
         isUploading: isUploading && activeTileIndex == index,
         uploadProgress: uploadProgress,
@@ -254,6 +260,7 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
 class _ZenoraPhotoTile extends StatefulWidget {
   final Map<String, dynamic> item;
   final String messageKey;
+  final String chatType;
   final bool forceSquare;
   final int remainderCount;
   final VoidCallback onOpen;
@@ -267,6 +274,7 @@ class _ZenoraPhotoTile extends StatefulWidget {
   const _ZenoraPhotoTile({
     required this.item,
     required this.messageKey,
+    required this.chatType,
     required this.forceSquare,
     required this.onOpen,
     required this.onDownloaded,
@@ -443,6 +451,12 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
         _downloading = false;
         _progress = null;
       });
+      await ZenoraDataStorageManager.instance.saveDownloadedMediaIfEnabled(
+        path,
+        mediaType: _isVideo ? 'videos' : 'photos',
+        chatType: widget.chatType,
+        sizeBytes: int.tryParse((widget.item['sizeBytes'] ?? widget.item['size_bytes'] ?? 0).toString()) ?? 0,
+      );
       widget.onDownloaded(_uploadId, path);
     } catch (error) {
       if (!mounted) return;

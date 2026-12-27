@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -13,6 +14,7 @@ import 'package:mime/mime.dart';
 import 'package:telware_cross_platform/core/services/zenora_upload_policy.dart';
 import 'package:telware_cross_platform/core/services/zenora_upload_file_name.dart';
 import 'package:telware_cross_platform/core/services/zenora_offline_cache_utils.dart';
+import 'package:telware_cross_platform/core/services/zenora_data_storage_manager.dart';
 import 'package:telware_cross_platform/core/services/media/zenora_media_processor.dart';
 import 'package:telware_cross_platform/core/services/media/zenora_media_upload_bundle.dart';
 
@@ -97,6 +99,84 @@ class ZenoraApiClient {
       return 'ZenoraChat Telware iPhone${version.isEmpty ? '' : ' $version'}';
     }
     return 'ZenoraChat Telware ${Platform.operatingSystem}';
+  }
+
+
+  /// Applies the account's stored HTTP proxy to the authenticated Dio client.
+  /// The app's WebRTC call transport is intentionally configured separately.
+  Future<void> applyStoredProxySettings() async {
+    final proxy = await ZenoraDataStorageManager.instance.proxySettings();
+    await _configureDioProxy(dio, proxy);
+  }
+
+  Future<void> _configureDioProxy(
+    Dio target,
+    Map<String, dynamic> proxy,
+  ) async {
+    final enabled = proxy['enabled'] == true;
+    final host = (proxy['host'] ?? '').toString().trim();
+    final port = int.tryParse((proxy['port'] ?? 8080).toString()) ?? 8080;
+    final valid = enabled && host.isNotEmpty && port > 0 && port <= 65535;
+    final username = (proxy['username'] ?? '').toString();
+    final password = (proxy['password'] ?? '').toString();
+    target.httpClientAdapter = IOHttpClientAdapter(
+      createHttpClient: () {
+        final client = HttpClient();
+        if (valid) {
+          client.findProxy = (_) => 'PROXY ' + host + ':' + port.toString();
+          if (username.isNotEmpty) {
+            client.authenticateProxy = (
+              proxyHost,
+              proxyPort,
+              scheme,
+              realm,
+            ) async {
+              if (proxyHost != host ||
+                  proxyPort != port ||
+                  scheme.toLowerCase() != 'basic') {
+                return false;
+              }
+              client.addProxyCredentials(
+                proxyHost,
+                proxyPort,
+                realm ?? '',
+                HttpClientBasicCredentials(username, password),
+              );
+              return true;
+            };
+          }
+        }
+        return client;
+      },
+    );
+  }
+
+  String _networkUsageCategory(String url) {
+    final lower = url.toLowerCase();
+    if (RegExp(r'\.(jpe?g|png|webp|avif|heic)(?:[?#]|$)').hasMatch(lower)) return 'photos';
+    if (RegExp(r'\.(mp4|webm|mov|mkv|m4v|3gp)(?:[?#]|$)').hasMatch(lower)) return 'videos';
+    if (RegExp(r'\.(mp3|m4a|aac|ogg|opus|wav|flac)(?:[?#]|$)').hasMatch(lower)) return 'audio';
+    if (lower.contains('sticker')) return 'stickers';
+    return 'files';
+  }
+
+  void _reportReceivedBytes(
+    String url,
+    int received,
+    int previous,
+    void Function(int, int)? callback,
+    int total,
+  ) {
+    if (received > previous) {
+      unawaited(
+        ZenoraDataStorageManager.instance.recordTransfer(
+          direction: 'received',
+          bytes: received - previous,
+          category: _networkUsageCategory(url),
+        ),
+      );
+    }
+    callback?.call(received, total);
   }
 
   late final Dio dio;
@@ -500,6 +580,7 @@ class ZenoraApiClient {
   ) async {
     await pruneZenoraDiskCache(directory: directory,
       maxBytes: _maxAvatarDiskCacheBytes, keepPath: keepPath);
+    await ZenoraDataStorageManager.instance.enforceGlobalCacheLimit(keepPath: keepPath);
   }
 
   Future<Map<String, dynamic>> login({
@@ -559,6 +640,7 @@ class ZenoraApiClient {
     }
     final me = _asStringMap(payload['me']);
     await _saveUploadAccountId(me['id'] ?? me['user_id']);
+    await applyStoredProxySettings();
     await _ensureUploadRecovery();
     return payload;
   }
@@ -600,6 +682,13 @@ class ZenoraApiClient {
     if (response.statusCode == null || response.statusCode! < 200 || response.statusCode! >= 300 || bytes == null) {
       return null;
     }
+    unawaited(
+      ZenoraDataStorageManager.instance.recordTransfer(
+        direction: 'received',
+        bytes: bytes.length,
+        category: _networkUsageCategory(url),
+      ),
+    );
     return Uint8List.fromList(bytes);
   }
 
@@ -631,11 +720,16 @@ class ZenoraApiClient {
         400,
       );
     }
+    var accountedBytes = 0;
     return dio.downloadUri(
       uri,
       savePath,
       cancelToken: cancelToken,
-      onReceiveProgress: onReceiveProgress,
+      onReceiveProgress: (received, total) {
+        final previous = accountedBytes;
+        if (received > accountedBytes) accountedBytes = received;
+        _reportReceivedBytes(url, received, previous, onReceiveProgress, total);
+      },
       deleteOnError: true,
       options: Options(
         followRedirects: false,
@@ -667,12 +761,18 @@ class ZenoraApiClient {
       receiveTimeout: const Duration(minutes: 15),
       validateStatus: (status) => status != null && status >= 200 && status < 300,
     );
+    var accountedBytes = 0;
+    void reportProgress(int received, int total) {
+      final previous = accountedBytes;
+      if (received > accountedBytes) accountedBytes = received;
+      _reportReceivedBytes(url, received, previous, onReceiveProgress, total);
+    }
     if (_isTrustedZenoraUri(uri)) {
       return dio.downloadUri(
         uri,
         savePath,
         cancelToken: cancelToken,
-        onReceiveProgress: onReceiveProgress,
+        onReceiveProgress: reportProgress,
         deleteOnError: true,
         options: commonOptions.copyWith(followRedirects: false),
       );
@@ -689,11 +789,12 @@ class ZenoraApiClient {
       },
     ));
     try {
+      await _configureDioProxy(externalDio, await ZenoraDataStorageManager.instance.proxySettings());
       return await externalDio.downloadUri(
         uri,
         savePath,
         cancelToken: cancelToken,
-        onReceiveProgress: onReceiveProgress,
+        onReceiveProgress: reportProgress,
         deleteOnError: true,
         options: commonOptions.copyWith(followRedirects: true),
       );
@@ -4807,6 +4908,11 @@ class ZenoraApiClient {
       _clearSessionPending = true;
       _cookiesLoaded = false;
     }
+    try {
+      await applyStoredProxySettings();
+    } catch (error) {
+      debugPrint('Zenora proxy settings reset after logout failed: $error');
+    }
   }
 
   static Map<String, dynamic> _asStringMap(dynamic value) {
@@ -4861,6 +4967,23 @@ class _ZenoraCookieInterceptor extends Interceptor {
       response.headers.map['set-cookie'] ?? const [],
       sourceUri: response.requestOptions.uri,
     );
+    final request = response.requestOptions;
+    final requestPath = request.uri.path.toLowerCase();
+    if (request.method != 'GET' &&
+        (requestPath.contains('upload') || requestPath.contains('chunk'))) {
+      final rawLength = request.headers['content-length'] ??
+          response.headers.value('content-length');
+      final sentBytes = int.tryParse((rawLength ?? '').toString()) ?? 0;
+      if (sentBytes > 0) {
+        unawaited(
+          ZenoraDataStorageManager.instance.recordTransfer(
+            direction: 'sent',
+            bytes: sentBytes,
+            category: 'files',
+          ),
+        );
+      }
+    }
     handler.next(response);
   }
 

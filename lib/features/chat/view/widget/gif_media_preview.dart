@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
+import 'package:telware_cross_platform/core/services/zenora_data_storage_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_cached_media_preview.dart';
@@ -73,6 +74,7 @@ class GifMediaPreview extends StatefulWidget {
     this.autoDownload = false,
     this.manualDownload = false,
     this.onDownloaded,
+    this.chatType = 'private',
   });
 
   final String url;
@@ -88,6 +90,7 @@ class GifMediaPreview extends StatefulWidget {
   final bool autoDownload;
   final bool manualDownload;
   final void Function(String path)? onDownloaded;
+  final String chatType;
 
   @override
   State<GifMediaPreview> createState() => _GifMediaPreviewState();
@@ -255,9 +258,19 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   }
 
   void _syncPlayback() {
+    unawaited(_syncPlaybackWithSettings());
+  }
+
+  Future<void> _syncPlaybackWithSettings() async {
+    final autoplayEnabled =
+        await ZenoraDataStorageManager.instance.isAutoplayEnabled('gifs');
+    if (!mounted) return;
+    if (!_canAnimate || !_appIsActive || !autoplayEnabled) {
+      if (_controller != null) await _disposeController();
+      return;
+    }
     if (!_isVideo) {
       if ((widget.autoDownload || widget.enableTapToPause) &&
-          _canAnimate &&
           _downloadSource.isNotEmpty &&
           _downloadedPath == null &&
           !_initializing &&
@@ -266,25 +279,20 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       }
       return;
     }
-    if (_canAnimate) {
-      final providedPath = widget.filePath?.trim() ?? '';
-      final hasLocalFile =
-          (providedPath.isNotEmpty && File(providedPath).existsSync()) ||
-          ((_downloadedPath ?? '').isNotEmpty && File(_downloadedPath!).existsSync());
-      final shouldInitialize = widget.autoDownload || !widget.manualDownload || hasLocalFile;
-      if (shouldInitialize && _controller == null && !_initializing && !_failed) {
-        unawaited(_initialize());
-      } else if (_ready && _controller != null && !_controller!.value.isPlaying) {
-        unawaited(_controller!.play());
-      }
-    } else if (!_visible || !_appIsActive) {
-      unawaited(_disposeController());
-    } else if (_controller != null) {
-      unawaited(_controller!.pause());
+
+    final providedPath = widget.filePath?.trim() ?? '';
+    final hasLocalFile =
+        (providedPath.isNotEmpty && File(providedPath).existsSync()) ||
+        ((_downloadedPath ?? '').isNotEmpty && File(_downloadedPath!).existsSync());
+    final shouldInitialize = widget.autoDownload || !widget.manualDownload || hasLocalFile;
+    if (shouldInitialize && _controller == null && !_initializing && !_failed) {
+      unawaited(_initialize(automatic: true));
+    } else if (_ready && _controller != null && !_controller!.value.isPlaying) {
+      unawaited(_controller!.play());
     }
   }
 
-  Future<String?> _ensureDownloadedMedia() async {
+  Future<String?> _ensureDownloadedMedia({bool automatic = false}) async {
     final localPath = widget.filePath?.trim() ?? '';
     if (localPath.isNotEmpty && await File(localPath).exists()) {
       return localPath;
@@ -309,6 +317,15 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     if (cachedPath != null) {
       _downloadedPath = cachedPath;
       return cachedPath;
+    }
+
+    if (automatic &&
+        !await ZenoraDataStorageManager.instance.shouldAutoDownload(
+          mediaType: 'gifs',
+          chatType: widget.chatType,
+          sizeBytes: widget.sizeBytes,
+        )) {
+      return null;
     }
 
     final existingTransfer = _downloadFuture;
@@ -358,7 +375,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     if (_initializing || !_canAnimate) return;
     _initializing = true;
     try {
-      final path = await _ensureDownloadedMedia();
+      final path = await _ensureDownloadedMedia(automatic: true);
       if (mounted && path != null) {
         setState(() {
           _downloadedPath = path;
@@ -374,7 +391,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     }
   }
 
-  Future<void> _initialize() async {
+  Future<void> _initialize({bool automatic = true}) async {
     if (_initializing || !_canAnimate || !_isVideo) return;
     _initializing = true;
     VideoPlayerController? next;
@@ -382,19 +399,11 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       // Finish the media transfer before reserving a hardware video decoder.
       // The shared transfer manager owns the download independently of this
       // widget, so scrolling the message off-screen does not cancel the file.
-      final localPath = await _ensureDownloadedMedia();
+      final localPath = await _ensureDownloadedMedia(automatic: automatic);
       if (localPath != null) widget.onDownloaded?.call(localPath);
-      if (!mounted || !_canAnimate) return;
-
-      if (localPath != null && await File(localPath).exists()) {
-        next = VideoPlayerController.file(File(localPath));
-      } else {
-        final uri = Uri.tryParse(widget.url);
-        if (uri == null || !uri.hasScheme) {
-          throw const FormatException('Invalid GIF media URL');
-        }
-        next = VideoPlayerController.networkUrl(uri);
-      }
+      if (!mounted || !_canAnimate || localPath == null) return;
+      if (!await File(localPath).exists()) return;
+      next = VideoPlayerController.file(File(localPath));
 
       _hasDecoderSlot = await _GifVideoPlaybackPool.acquire(this);
       if (!_hasDecoderSlot || !mounted || !_canAnimate) {
@@ -474,7 +483,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         _failed = false;
       });
       widget.onDownloaded?.call(path);
-      if (_isVideo) _syncPlayback();
+      if (_isVideo) unawaited(_initialize(automatic: false));
     } catch (error) {
       if (!mounted) return;
       final cancelled = error is DioException && error.type == DioExceptionType.cancel;

@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:intl/intl.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
+import 'package:telware_cross_platform/core/services/zenora_data_storage_manager.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:video_player/video_player.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
@@ -27,6 +28,7 @@ Future<void> showZenoraMediaViewer({
   required String messageKey,
   int roomId = 0,
   int messageId = 0,
+  String chatType = 'private',
   int uploadId = 0,
   ZenoraPhotoDownloaded? onDownloaded,
   VoidCallback? onForward,
@@ -47,6 +49,7 @@ Future<void> showZenoraMediaViewer({
       messageKey: messageKey,
       roomId: roomId,
       messageId: messageId,
+      chatType: chatType,
       uploadId: uploadId,
       onDownloaded: onDownloaded,
       onForward: onForward,
@@ -73,6 +76,7 @@ class ZenoraMediaViewer extends StatefulWidget {
   final String messageKey;
   final int roomId;
   final int messageId;
+  final String chatType;
   final int uploadId;
   final ZenoraPhotoDownloaded? onDownloaded;
   final VoidCallback? onForward;
@@ -87,6 +91,7 @@ class ZenoraMediaViewer extends StatefulWidget {
     required this.messageKey,
     this.roomId = 0,
     this.messageId = 0,
+    this.chatType = 'private',
     this.uploadId = 0,
     this.onDownloaded,
     this.onForward,
@@ -326,6 +331,12 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
       await controller.setPlaybackSpeed(_playbackSpeed);
       controller.addListener(_onVideoChanged);
       setState(() => _videoInitializing = false);
+      if (await ZenoraDataStorageManager.instance.isAutoplayEnabled('videos') &&
+          mounted &&
+          generation == _videoGeneration &&
+          identical(_videoController, controller)) {
+        await controller.play();
+      }
     } catch (error) {
       debugPrint('Zenora viewer video initialization failed: $error');
       if (!mounted || generation != _videoGeneration) return;
@@ -378,6 +389,12 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
       if (!mounted) return;
       final downloadedItem = Map<String, dynamic>.from(_current)..['filePath'] = path;
       _items[_index] = downloadedItem;
+      await ZenoraDataStorageManager.instance.saveDownloadedMediaIfEnabled(
+        path,
+        mediaType: _isVideo(downloadedItem) ? 'videos' : 'photos',
+        chatType: widget.chatType,
+        sizeBytes: int.tryParse((downloadedItem['sizeBytes'] ?? downloadedItem['size_bytes'] ?? 0).toString()) ?? 0,
+      );
       final itemMessageId = _messageId(downloadedItem);
       if (itemMessageId <= 0 ||
           widget.messageId <= 0 ||
@@ -401,6 +418,25 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
         showToastMessage('Download failed. Tap to retry.');
       }
     }
+  }
+
+  Future<void> _saveCurrentToGallery() async {
+    var path = _localPath(_current);
+    if (path.isEmpty || !await File(path).exists()) {
+      await _downloadCurrent();
+      if (!mounted) return;
+      path = _localPath(_current);
+    }
+    if (path.isEmpty || !await File(path).exists()) {
+      if (mounted) showToastMessage('Media is not available to save.');
+      return;
+    }
+    final saved = await ZenoraDataStorageManager.instance.saveFileToGallery(
+      path,
+      kind: _isVideo(_current) ? 'video' : 'photo',
+    );
+    if (!mounted) return;
+    showToastMessage(saved ? 'Saved to Gallery' : 'Could not save to Gallery');
   }
 
   void _toggleChrome() => setState(() => _controlsVisible = !_controlsVisible);
@@ -910,7 +946,7 @@ class _ZenoraMediaViewerState extends State<ZenoraMediaViewer> {
                                   icon: const Icon(Icons.more_vert, color: Colors.white),
                                   color: const Color(0xFF202127),
                                   onSelected: (value) {
-                                    if (value == 'save') _downloadCurrent();
+                                    if (value == 'save') _saveCurrentToGallery();
                                     if (value == 'forward') {
                                       _close();
                                       widget.onForward?.call();

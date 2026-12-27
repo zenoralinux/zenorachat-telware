@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_offline_cache_utils.dart';
+import 'package:telware_cross_platform/core/services/zenora_data_storage_manager.dart';
 
 /// Durable disk cache for static media previews (photo thumbnails and video/GIF posters).
 ///
@@ -81,36 +81,54 @@ class ZenoraMediaPreviewCache {
           final client = ZenoraApiClient.instance;
           final apiOrigin = Uri.parse(client.apiBaseUrl).origin;
           final webOrigin = Uri.parse(client.webBaseUrl).origin;
-          List<int>? bytes;
-
-          if (uri.origin == apiOrigin && uri.origin == webOrigin) {
-            // Same-origin Zenora previews use the persisted PHP session cookie.
-            bytes = await client.downloadProtectedBytes(normalizedUrl);
-          } else {
-            // Public third-party GIF posters are fetched without Zenora cookies.
-            final response = await http.get(uri).timeout(
-              const Duration(seconds: 25),
-            );
-            if (response.statusCode >= 200 && response.statusCode < 300) {
-              bytes = response.bodyBytes;
-            }
-          }
-
-          if (bytes == null || bytes.isEmpty || bytes.length > 8 * 1024 * 1024) {
-            return null;
-          }
-          // Reject common authentication/error bodies before persisting them
-          // under an image extension. Keep less common image formats supported.
-          final prefix = String.fromCharCodes(bytes.take(16)).trimLeft();
-          if (prefix.startsWith('<') || prefix.startsWith('{') ||
-              prefix.startsWith('[')) {
-            return null;
-          }
           final temporary = File(
             '${destination.path}.${DateTime.now().microsecondsSinceEpoch}.part',
           );
           try {
-            await temporary.writeAsBytes(bytes, flush: true);
+            if (uri.origin == apiOrigin && uri.origin == webOrigin) {
+              // Same-origin Zenora previews use the persisted PHP session cookie.
+              final bytes = await client.downloadProtectedBytes(normalizedUrl);
+              if (bytes == null || bytes.isEmpty || bytes.length > 8 * 1024 * 1024) {
+                return null;
+              }
+              final prefix = String.fromCharCodes(bytes.take(16)).trimLeft();
+              if (prefix.startsWith('<') || prefix.startsWith('{') ||
+                  prefix.startsWith('[')) {
+                return null;
+              }
+              await temporary.writeAsBytes(bytes, flush: true);
+            } else {
+              // Third-party posters use the isolated unauthenticated downloader,
+              // so the configured HTTP proxy is respected without leaking PHP cookies.
+              final response = await client.downloadMediaFile(
+                url: normalizedUrl,
+                savePath: temporary.path,
+              ).timeout(const Duration(seconds: 25));
+              final contentType = (response.headers.value('content-type') ?? '')
+                  .split(';').first.trim().toLowerCase();
+              if (contentType == 'text/html' ||
+                  contentType == 'application/json' ||
+                  contentType == 'text/json') {
+                return null;
+              }
+              if (!await temporary.exists() ||
+                  await temporary.length() <= 0 ||
+                  await temporary.length() > 8 * 1024 * 1024) {
+                return null;
+              }
+              final prefixBytes = await temporary.openRead(0, 16).fold<List<int>>(
+                <int>[],
+                (all, part) => all..addAll(part),
+              );
+              final prefix = String.fromCharCodes(prefixBytes).trimLeft();
+              if (prefix.startsWith('<') || prefix.startsWith('{') ||
+                  prefix.startsWith('[')) {
+                return null;
+              }
+            }
+            if (!await temporary.exists() || await temporary.length() <= 0) {
+              return null;
+            }
             if (await destination.exists()) await destination.delete();
             final saved = await temporary.rename(destination.path);
             await _prune(directory, keepPath: saved.path);
@@ -149,6 +167,7 @@ class ZenoraMediaPreviewCache {
       maxBytes: _maxCacheBytes,
       keepPath: keepPath,
     );
+    await ZenoraDataStorageManager.instance.enforceGlobalCacheLimit(keepPath: keepPath);
   }
 }
 
@@ -243,19 +262,10 @@ class _ZenoraCachedMediaPreviewState extends State<ZenoraCachedMediaPreview> {
         // Chat-list previews fetch through the authenticated cache resolver.
         // Do not retry with Image.network, which cannot attach the Zenora session.
         if (!widget.fallbackToNetwork) return _errorPlaceholder();
-        // Keep a visible fallback for transient cache/network failures. A later
-        // rebuild/reopen retries the durable cache path with the same stable key.
-        return widget.url.trim().isEmpty
-            ? _errorPlaceholder()
-            : Image.network(
-                widget.url,
-                width: widget.width,
-                height: widget.height,
-                fit: widget.fit,
-                gaplessPlayback: true,
-                filterQuality: FilterQuality.medium,
-                errorBuilder: (_, __, ___) => _errorPlaceholder(),
-              );
+        // All network preview requests pass through the authenticated/proxy-aware
+        // cache resolver above. Avoid Image.network here because it cannot attach
+        // the Zenora session or consistently honor the app proxy.
+        return _errorPlaceholder();
       },
     );
   }

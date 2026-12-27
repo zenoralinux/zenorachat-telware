@@ -19,6 +19,7 @@ class GifMessageWidget extends StatelessWidget {
     this.gifHeight = 0,
     this.sizeBytes = 0,
     this.autoDownload = false,
+    this.chatType = 'private',
   });
 
   final String url;
@@ -32,6 +33,7 @@ class GifMessageWidget extends StatelessWidget {
   final int gifHeight;
   final int sizeBytes;
   final bool autoDownload;
+  final String chatType;
 
   @override
   Widget build(BuildContext context) {
@@ -80,6 +82,7 @@ class GifMessageWidget extends StatelessWidget {
                 enableTapToPause: false,
                 autoDownload: autoDownload,
                 manualDownload: !autoDownload,
+                chatType: chatType,
               ),
             ),
           ),

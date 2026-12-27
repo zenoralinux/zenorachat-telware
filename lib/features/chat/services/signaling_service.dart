@@ -280,11 +280,26 @@ class Signaling {
   }
 
   Future<void> openUserMedia(RTCVideoRenderer localRenderer) async {
-    var stream = await navigator.mediaDevices.getUserMedia({
-      'audio': true,
-      'video': true,
-    });
+    final storage = ZenoraDataStorageManager.instance;
+    final settings = await storage.loadSettings();
+    final callDataMode = (settings['callDataMode'] ?? 'never').toString();
+    final network = await storage.networkProfile();
+    final useLessData = callDataMode == 'always' ||
+        (callDataMode == 'roaming' && network == 'roaming');
 
+    final mediaConstraints = <String, dynamic>{
+      'audio': true,
+      'video': useLessData
+          ? <String, dynamic>{
+              // Lower capture resolution and frame rate to reduce upstream
+              // video bitrate on constrained links.
+              'width': <String, dynamic>{'ideal': 320, 'max': 480},
+              'height': <String, dynamic>{'ideal': 240, 'max': 360},
+              'frameRate': <String, dynamic>{'ideal': 15, 'max': 20},
+            }
+          : true,
+    };
+    final stream = await navigator.mediaDevices.getUserMedia(mediaConstraints);
     localRenderer.srcObject = stream;
     localStream = stream;
   }
