@@ -10,6 +10,7 @@ import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
+import 'package:telware_cross_platform/core/services/zenora_data_usage_service.dart';
 import 'package:telware_cross_platform/core/theme/app_theme.dart';
 import 'package:telware_cross_platform/features/auth/view_model/auth_view_model.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
@@ -72,6 +73,8 @@ Future<void> init() async {
   await Hive.openBox<List>('chatting-events-box'); // List<MessageEvent>
   await Hive.openBox<Map>('other-users-box'); // Map<String, UserModel>
   await dotenv.load(fileName: "lib/.env");
+  // Apply the user's cache retention/size policy before any new media work starts.
+  await ZenoraDataUsageService.instance.pruneCache();
 }
 
 class ZenoraChat extends ConsumerStatefulWidget {
