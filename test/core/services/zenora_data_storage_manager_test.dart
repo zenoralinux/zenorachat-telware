@@ -450,6 +450,19 @@ void main() {
         reason: 'The mobile profile still protects files when the VPN underlay is hidden.',
       );
 
+      roaming = true;
+      manager.invalidateNetworkStateCache();
+      expect(
+        await manager.shouldAutoDownload(
+          mediaType: 'photos',
+          chatType: 'private',
+          sizeBytes: 1024,
+        ),
+        isFalse,
+        reason: 'A potentially roaming VPN underlay must use the roaming policy.',
+      );
+
+      roaming = false;
       metered = false;
       manager.invalidateNetworkStateCache();
       expect(
