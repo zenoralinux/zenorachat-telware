@@ -115,7 +115,10 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
   void _scanAutoDownloads() {
     final roomId = (widget.chat?.id ?? widget.chatId ?? '').trim();
     if (roomId.isEmpty || widget.messages.isEmpty) return;
-    final currentUserId = ref.read(userProvider)?.id ?? '';
+    final currentUserId = (ref.read(userProvider)?.id ?? '').trim();
+    // Never classify messages as incoming before the authenticated identity
+    // has loaded; doing so could auto-download this account's own messages.
+    if (currentUserId.isEmpty) return;
     unawaited(ZenoraAutoDownloadScanner.instance.scan(
       roomId: roomId,
       roomType: widget.type,
