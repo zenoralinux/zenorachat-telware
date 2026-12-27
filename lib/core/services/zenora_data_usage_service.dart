@@ -341,6 +341,48 @@ class ZenoraDataUsageService {
     return '';
   }
 
+  static String categoryForMediaKind(String mediaKind) {
+    switch (mediaKind.trim().toLowerCase()) {
+      case 'photo':
+      case 'image':
+        return 'photos';
+      case 'video':
+      case 'video_note':
+      case 'video-note':
+        return 'videos';
+      case 'voice':
+        return 'voice';
+      case 'music':
+        return 'music';
+      case 'gif':
+        return 'gifs';
+      case 'sticker':
+        return 'stickers';
+      case 'document':
+      case 'file':
+        return 'files';
+      default:
+        return '';
+    }
+  }
+
+  static String _registeredUploadCategory(String token) {
+    final normalizedToken = token.trim().toLowerCase();
+    if (normalizedToken.isEmpty || !Hive.isBoxOpen('zenora-session')) return '';
+    try {
+      final raw = Hive.box<String>('zenora-session').get('active_upload_sessions');
+      if (raw == null || raw.isEmpty) return '';
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return '';
+      final record = decoded[normalizedToken];
+      if (record is! Map) return '';
+      return categoryForMediaKind((record['media_kind'] ?? '').toString());
+    } catch (error) {
+      debugPrint('[Zenora usage] upload category lookup failed: ' + error.toString());
+      return '';
+    }
+  }
+
   static String categoryForRequest(String path, dynamic data) {
     final normalized = path.toLowerCase();
     final form = data is FormData ? data : null;
@@ -350,6 +392,11 @@ class ZenoraDataUsageService {
       if (mime.startsWith('image/')) return mime == 'image/gif' ? 'gifs' : 'photos';
       if (mime.startsWith('video/')) return 'videos';
       if (mime.startsWith('audio/')) return filename.contains('music') ? 'music' : 'voice';
+      final explicitKind = categoryForMediaKind(_formField(form, 'media_kind'));
+      if (explicitKind.isNotEmpty) return explicitKind;
+      final token = _formField(form, 'token');
+      final registeredKind = _registeredUploadCategory(token);
+      if (registeredKind.isNotEmpty) return registeredKind;
       return categoryForCachePath(filename);
     }
     if (normalized.contains('sticker')) return 'stickers';
