@@ -67,10 +67,12 @@ class ChatRemoteRepository {
   Future<Map<String, dynamic>> forwardSingleMessage({
     required int messageId,
     required int targetRoomId,
+    int? uploadId,
   }) {
     return ZenoraApiClient.instance.forwardMessage(
       messageId: messageId,
       targetRoomId: targetRoomId,
+      uploadId: uploadId,
     );
   }
 
