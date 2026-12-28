@@ -1617,7 +1617,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                               action: isPlaying
                                   ? ZenoraTelegramMediaActionType.pause
                                   : ZenoraTelegramMediaActionType.play,
-                              size: 40,
+                              size: 48,
                               tooltip: isPlaying ? 'Pause music' : 'Play music',
                               onPressed: () async {
                                 try {
