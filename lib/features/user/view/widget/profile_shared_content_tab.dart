@@ -3,6 +3,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_music_track_row.dart';
 import 'package:open_file/open_file.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
 
@@ -393,11 +397,24 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
   Widget _buildFileList() {
     return ListView.separated(
       controller: _scrollController,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: widget.type == 'music'
+          ? EdgeInsets.zero
+          : const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       itemCount: _items.length,
-      separatorBuilder: (_, __) => const Divider(height: 1),
+      separatorBuilder: (_, __) => widget.type == 'music'
+          ? const Divider(height: 1, indent: 90, endIndent: 16,
+              color: Palette.background)
+          : const Divider(height: 1),
       itemBuilder: (context, index) {
         final item = _items[index];
+        if (widget.type == 'music') {
+          final track = ZenoraMusicTrack.fromApi(
+            item,
+            ZenoraApiClient.instance,
+            fallbackRoomId: widget.roomId.toString(),
+          );
+          return ZenoraMusicTrackRow(track: track);
+        }
         final name = _fileName(item);
         final size = _formatSize(item['size_bytes']);
         final date = (item['created_at'] ?? '').toString();
