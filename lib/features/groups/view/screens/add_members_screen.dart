@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
-import 'package:telware_cross_platform/core/utils/presence_status_label.dart';
 import 'package:telware_cross_platform/features/auth/view/widget/auth_floating_action_button.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_members_repository.dart';
 import 'package:telware_cross_platform/features/groups/view/widget/zenora_add_member_tile.dart';
