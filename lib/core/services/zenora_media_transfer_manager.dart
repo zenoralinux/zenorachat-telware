@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 
 typedef ZenoraMediaProgress = void Function(int received, int total);
