@@ -151,6 +151,7 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
   String? _localFilePath;
   bool _pendingAction = false;
   bool _cancelRequested = false;
+  bool _wasTransferring = false;
   String? _errorMessage;
 
   String get _cacheKey => widget.track.cacheKey;
@@ -164,6 +165,7 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
   void initState() {
     super.initState();
     _localFilePath = widget.track.filePath;
+    _wasTransferring = _transfers.isDownloading(_cacheKey);
     _playback.currentTrackNotifier.addListener(_refresh);
     _transfers.revisionNotifier.addListener(_refresh);
     _playerStateSubscription = _playback.playerStateStream.listen((_) {
@@ -179,12 +181,20 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
         oldWidget.track.downloadUrl != widget.track.downloadUrl ||
         oldWidget.track.filePath != widget.track.filePath) {
       _localFilePath = widget.track.filePath;
+      _wasTransferring = _transfers.isDownloading(_cacheKey);
       _errorMessage = null;
       unawaited(_restoreCachedFile());
     }
   }
 
   void _refresh() {
+    final isTransferring = _transfers.isDownloading(_cacheKey);
+    final completedExternalTransfer = _wasTransferring && !isTransferring;
+    _wasTransferring = isTransferring;
+    if (completedExternalTransfer &&
+        (_localFilePath ?? '').trim().isEmpty) {
+      unawaited(_restoreCachedFile());
+    }
     if (mounted) setState(() {});
   }
 
