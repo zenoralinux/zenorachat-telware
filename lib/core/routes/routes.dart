@@ -488,6 +488,9 @@ class Routes {
                         chatModel: chat,
                         chatId: chat.id ?? '',
                         initialMessageId: extra['message_id']?.toString(),
+                        initialUploadId: int.tryParse(
+                          (extra['upload_id'] ?? '').toString(),
+                        ),
                         isRoomPreview: extra['is_room_preview'] == true,
                         forwardedMessages: forwarded is List
                             ? forwarded.whereType<MessageModel>().toList()
@@ -502,6 +505,9 @@ class Routes {
                       ChatScreen(
                         chatId: chatId,
                         initialMessageId: extra['message_id']?.toString(),
+                        initialUploadId: int.tryParse(
+                          (extra['upload_id'] ?? '').toString(),
+                        ),
                       ),
                     );
                   }
