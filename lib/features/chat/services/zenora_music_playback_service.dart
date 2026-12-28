@@ -103,8 +103,9 @@ class ZenoraMusicTrack {
     final fileName = (content.fileName ?? '').trim();
     final title = (content.title ?? '').trim();
     return ZenoraMusicTrack(
-      id: 'music-$rawMessageId',
+      id: 'music-$rawMessageId${content.uploadId != null && content.uploadId! > 0 ? '-${content.uploadId}' : ''}',
       roomId: roomId,
+      uploadId: content.uploadId ?? 0,
       messageId: rawMessageId,
       title: title.isNotEmpty
           ? title
