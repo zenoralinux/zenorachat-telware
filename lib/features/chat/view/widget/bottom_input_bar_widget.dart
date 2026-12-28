@@ -1191,7 +1191,15 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   }
 
   Future<void> _onSend() async {
-    if (widget.notAllowedToSend || _isSendingText || !_hasSendableText) return;
+    if (widget.notAllowedToSend || _isSendingText) return;
+
+    // Voice drafts use their own trim/send transaction and do not depend on
+    // the text field containing sendable text.
+    if (widget.audioRecorderService.isRecordingCompleted) {
+      unawaited(_sendVoiceDraft());
+      return;
+    }
+    if (!_hasSendableText) return;
 
     setState(() => _isSendingText = true);
     try {
