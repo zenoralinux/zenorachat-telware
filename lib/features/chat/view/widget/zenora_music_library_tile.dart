@@ -391,7 +391,7 @@ class _ZenoraMusicTrackListTileState extends State<ZenoraMusicTrackListTile> {
   Widget build(BuildContext context) {
     final duration = widget.track.durationSeconds;
     final durationLabel =
-        '\${duration ~/ 60}:\${(duration % 60).toString().padLeft(2, '0')}';
+        '${duration ~/ 60}:${(duration % 60).toString().padLeft(2, '0')}';
     return ZenoraMusicLibraryTile(
       title: widget.track.title,
       artist: widget.track.artist,
