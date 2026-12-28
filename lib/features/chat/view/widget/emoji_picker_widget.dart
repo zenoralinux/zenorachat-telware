@@ -18,7 +18,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/sticker_media_p
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_pack_sheet.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/gif_media_preview.dart';
 
-class EmojiPickerWidget extends StatelessWidget {
+class EmojiPickerWidget extends StatefulWidget {
   EmojiPickerWidget({
     super.key,
     required this.textEditingController,
@@ -37,7 +37,19 @@ class EmojiPickerWidget extends StatelessWidget {
   final Future<bool> Function(String stickerName) onStickerSelected;
   final Future<bool> Function(GifItem gif) onGifSelected;
   final void Function()? onBackspacePressed;
+
+  @override
+  State<EmojiPickerWidget> createState() => _EmojiPickerWidgetState();
+}
+
+class _EmojiPickerWidgetState extends State<EmojiPickerWidget> {
   final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   Widget _tab(String label, IconData icon) => Tab(
         child: Row(
@@ -53,10 +65,13 @@ class EmojiPickerWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final panelHeight = (MediaQuery.of(context).size.height * .38)
+        .clamp(220.0, 340.0)
+        .toDouble();
     return Offstage(
-      offstage: !emojiShowing,
+      offstage: !widget.emojiShowing,
       child: SizedBox(
-        height: 300,
+        height: panelHeight,
         child: DefaultTabController(
           length: 3,
           child: Column(
@@ -66,7 +81,7 @@ class EmojiPickerWidget extends StatelessWidget {
                   children: [
                     EmojiPicker(
                       key: GlobalKeyCategoryManager.addKey('emojiPicker'),
-                      textEditingController: textEditingController,
+                      textEditingController: widget.textEditingController,
                       scrollController: _scrollController,
                       config: const Config(
                         checkPlatformCompatibility: true,
@@ -91,10 +106,10 @@ class EmojiPickerWidget extends StatelessWidget {
                           buttonIconColor: Palette.accentText,
                         ),
                       ),
-                      onEmojiSelected: onEmojiSelected,
+                      onEmojiSelected: widget.onEmojiSelected,
                     ),
-                    _StickerPickerPanel(onStickerSelected: onStickerSelected),
-                    _GifPickerPanel(onGifSelected: onGifSelected),
+                    _StickerPickerPanel(onStickerSelected: widget.onStickerSelected),
+                    _GifPickerPanel(onGifSelected: widget.onGifSelected),
                   ],
                 ),
               ),

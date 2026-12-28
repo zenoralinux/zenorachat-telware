@@ -25,6 +25,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/voice_trim_edit
 import 'package:telware_cross_platform/features/chat/view/widget/composer_recording_overlay_controller.dart';
 import 'package:telware_cross_platform/features/chat/models/gif_models.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/emoji_picker_widget.dart';
+import 'package:telware_cross_platform/features/chat/utils/composer_text_policy.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/attachment_gallery_sheet.dart';
 
 enum _ComposerCaptureMode { voice, videoNote }
@@ -44,7 +45,7 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
     String? caption,
   })? onSendVideoAsGif;
   final void Function() unreferenceMessages;
-  final void Function() editMessage;
+  final Future<void> Function() editMessage;
   final Future<void> Function({
     required String contentType,
     required WidgetRef ref,
@@ -96,6 +97,8 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
 
 class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   bool isTextEmpty = true;
+  bool _isSendingText = false;
+  bool get _hasSendableText => hasSendableComposerText(widget.controller.text);
   int elapsedTime = 0; // Track the elapsed time in seconds
   double _dragPosition = 0;
   final double _cancelThreshold = 100.0; // Drag threshold for complete fade
@@ -567,17 +570,33 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     );
   }
 
+  void _onComposerControllerChanged() {
+    final nextIsEmpty = !_hasSendableText;
+    if (nextIsEmpty == isTextEmpty) return;
+    if (!mounted) {
+      isTextEmpty = nextIsEmpty;
+      return;
+    }
+    setState(() => isTextEmpty = nextIsEmpty);
+  }
+
   @override
   void initState() {
     super.initState();
+    widget.controller.addListener(_onComposerControllerChanged);
     _attachVideoNoteOverlayCallback();
     startTimer();
-    isTextEmpty = widget.controller.text.isEmpty;
+    isTextEmpty = !_hasSendableText;
   }
 
   @override
   void didUpdateWidget(BottomInputBarWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onComposerControllerChanged);
+      widget.controller.addListener(_onComposerControllerChanged);
+      isTextEmpty = !_hasSendableText;
+    }
     if (oldWidget.recordingOverlayController != widget.recordingOverlayController) {
       oldWidget.recordingOverlayController.onVideoNoteFinish = null;
       oldWidget.recordingOverlayController.clearVideoNote();
@@ -601,6 +620,8 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   void dispose() {
     _timer?.cancel();
     _videoNoteTimer?.cancel();
+    widget.controller.removeListener(_onComposerControllerChanged);
+    _textFieldFocusNode.dispose();
     widget.recordingOverlayController.onVideoNoteFinish = null;
     widget.recordingOverlayController.clearVideoNote();
     unawaited(_videoNoteRecorder.dispose());
@@ -1169,18 +1190,22 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     }
   }
 
-  void _onSend() {
-    if (widget.notAllowedToSend) return;
+  Future<void> _onSend() async {
+    if (widget.notAllowedToSend || _isSendingText || !_hasSendableText) return;
 
-    if (widget.audioRecorderService.isRecordingCompleted) {
-      unawaited(_sendVoiceDraft());
-      return;
+    setState(() => _isSendingText = true);
+    try {
+      if (widget.isEditing) {
+        await widget.editMessage();
+      } else {
+        await widget.sendMessage(ref: ref, contentType: 'text');
+      }
+    } catch (error, stackTrace) {
+      debugPrint('[Zenora composer] text submission failed: $error\n$stackTrace');
+      showToastMessage('Could not send message. Please try again.');
+    } finally {
+      if (mounted) setState(() => _isSendingText = false);
     }
-
-    widget.isEditing
-        ? widget.editMessage()
-        : unawaited(widget.sendMessage(ref: ref, contentType: 'text'));
-    widget.unreferenceMessages();
   }
 
   @override
@@ -1233,8 +1258,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     // content changes; the recognizer that owns the active pointer does not.
     final bool shouldShowCaptureButton =
         !widget.audioRecorderService.isRecordingCompleted &&
-        (isAnyCaptureActive ||
-            (widget.controller.text.isEmpty && isTextEmpty));
+        (isAnyCaptureActive || !_hasSendableText);
 
     final Widget composerSurface = Container(
       key: const ValueKey<String>('persistent-recording-composer-surface'),
@@ -1332,6 +1356,10 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                                 focusNode: _textFieldFocusNode,
                                 controller: widget.controller,
                                 enabled: widget.notAllowedToSend == false,
+                                minLines: 1,
+                                maxLines: 6,
+                                keyboardType: TextInputType.multiline,
+                                textInputAction: TextInputAction.newline,
                                 decoration: InputDecoration(
                                   hintText: widget.notAllowedToSend
                                       ? 'Text not Allowed'
@@ -1353,15 +1381,8 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                                 ),
                                 cursorColor: Palette.accent,
                                 onTap: () {
-                                  if (widget.notAllowedToSend) return;
+                                  if (widget.notAllowedToSend || !_emojiShowing) return;
                                   setState(() => _emojiShowing = false);
-                                },
-                                onChanged: (text) {
-                                  if (isTextEmpty ^ text.isEmpty) {
-                                    setState(() {
-                                      isTextEmpty = text.isEmpty;
-                                    });
-                                  }
                                 },
                               ),
                             ),
@@ -1370,7 +1391,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                 ),
                 Visibility(
                   visible: !isAnyCaptureActive &&
-                      widget.controller.text.isEmpty &&
+                      !_hasSendableText &&
                       isTextEmpty &&
                       !widget.audioRecorderService.isRecordingCompleted,
                   maintainState: true,
@@ -1402,7 +1423,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                 Visibility(
                   visible: !isAnyCaptureActive &&
                       !widget.audioRecorderService.isRecordingCompleted &&
-                      (widget.controller.text.isNotEmpty || !isTextEmpty),
+                      _hasSendableText,
                   maintainState: true,
                   maintainAnimation: true,
                   child: IconButton(
@@ -1413,7 +1434,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                         ? const Icon(Icons.check_circle)
                         : const Icon(Icons.send),
                     color: Palette.accent,
-                    onPressed: _onSend,
+                    onPressed: _isSendingText ? null : _onSend,
                   ),
                 ),
               ],
@@ -1439,11 +1460,18 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     // Keep the preview-layout and controls layers mounted for every composer
     // state. Before capture, the preview slot is zero-sized and invisible.
     // Once capture starts, the same controls subtree remains beside the camera.
-    return VideoNoteFloatingPreviewLayout(
-      preview: isVideoNoteCaptureActive
-          ? _buildVideoNoteCameraPreview()
-          : const SizedBox.shrink(),
-      controls: composerSurface,
+    return PopScope<void>(
+      canPop: !_emojiShowing,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop || !_emojiShowing || !mounted) return;
+        setState(() => _emojiShowing = false);
+      },
+      child: VideoNoteFloatingPreviewLayout(
+        preview: isVideoNoteCaptureActive
+            ? _buildVideoNoteCameraPreview()
+            : const SizedBox.shrink(),
+        controls: composerSurface,
+      ),
     );
   }
 }

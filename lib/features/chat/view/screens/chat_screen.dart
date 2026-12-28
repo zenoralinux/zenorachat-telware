@@ -35,6 +35,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_mi
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:telware_cross_platform/features/chat/utils/mention_reply_visibility.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_channel_composer_policy.dart';
+import 'package:telware_cross_platform/features/chat/utils/composer_text_policy.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/bottom_input_bar_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/call_overlay_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/avatar_generator.dart';
@@ -1823,6 +1824,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     bool? clearReplyAfterSend,
   }) async {
     if (_isRoomPreview) return;
+    if (contentType.trim().toLowerCase() == 'text' &&
+        !hasSendableComposerText(_messageController.text)) {
+      return;
+    }
 
     // Snapshot the selected reply before any asynchronous work. A reply to a
     // locally pending message has no durable server ID yet and must not silently
@@ -2069,8 +2074,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
           encryptionKey: chatModel.encryptionKey,
           initializationVector: chatModel.initializationVector,
-
         );
+    if (clearReplyAfterSend != false) _unreferenceMessages();
   }
 
 
@@ -2205,15 +2210,39 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     _unreferenceMessages();
   }
 
-  void _editMessage() {
-    if (editMessage == null || _messageController.text.isEmpty) return;
-    // todo(ahmed): handle extreme cases like editing a message that is not yet sent
-    ref.read(chattingControllerProvider).editMsg(
-        (editMessage?.id)!, (chatModel.id)!, _messageController.text,
-        chatType: ChatType.private,
-        encryptionKey: widget.chatModel?.encryptionKey,
-        initializationVector: widget.chatModel?.initializationVector);
-    _messageController.text = '';
+  Future<void> _editMessage() async {
+    final selectedMessage = editMessage;
+    final messageId = selectedMessage?.id;
+    final roomId = chatModel.id ?? widget.chatId;
+    final updatedText = _messageController.text;
+    if (selectedMessage == null ||
+        (int.tryParse(messageId ?? '') ?? 0) <= 0 ||
+        roomId.isEmpty ||
+        !hasSendableComposerText(updatedText)) {
+      if (selectedMessage != null &&
+          (int.tryParse(messageId ?? '') ?? 0) <= 0) {
+        showToastMessage('Wait until the message finishes sending before editing.');
+      }
+      return;
+    }
+
+    try {
+      await ref.read(chattingControllerProvider).editMsg(
+            messageId!,
+            roomId,
+            updatedText,
+            chatType: ChatType.private,
+            encryptionKey: widget.chatModel?.encryptionKey,
+            initializationVector: widget.chatModel?.initializationVector,
+          );
+      if (!mounted) return;
+      if (editMessage?.id == messageId) _unreferenceMessages();
+      _messageController.clear();
+      _updateDraft(true);
+    } catch (error, stackTrace) {
+      debugPrint('[Zenora composer] edit failed: $error\n$stackTrace');
+      if (mounted) showToastMessage('Could not edit message. Please try again.');
+    }
   }
 
   void _setChatMute(bool mute, DateTime? muteUntil) async {

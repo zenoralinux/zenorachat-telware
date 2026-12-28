@@ -33,6 +33,7 @@ on:
       - feat/zenora-music-playlist-actions-profile-voice-parity-20261228
       - fix/zenora-music-menu-voice-forward-parity-20261228
       - feat/zenora-android-background-music-media-session-20261229
+      - fix/zenora-telegram-composer-ime-panels-20261229
       - fix/zenora-outgoing-reply-header-white-20261226
       - fix/zenora-autodownload-engine-network-policy-20261227
       - fix/zenora-autodownload-central-engine-retry-20261227
