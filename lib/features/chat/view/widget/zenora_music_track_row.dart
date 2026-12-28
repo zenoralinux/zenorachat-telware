@@ -393,10 +393,7 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
                 PopupMenuButton<String>(
                   tooltip: 'More options',
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 36,
-                    height: 40,
-                  ),
+                  constraints: const BoxConstraints(minWidth: 188),
                   icon: const Icon(
                     Icons.more_vert_rounded,
                     color: Palette.accentText,

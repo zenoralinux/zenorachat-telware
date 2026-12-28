@@ -26,6 +26,29 @@ typedef ProfileMemberTap = Future<void> Function(
   Map<String, dynamic> member,
 );
 
+/// Uses the public profile display name; never exposes a private login
+/// username when the profile display name is unavailable or privacy-redacted.
+String zenoraProfileVoiceSenderTitle(Map<String, dynamic> item) {
+  final displayName = (item['sender_display_name'] ?? '').toString().trim();
+  return displayName.isNotEmpty ? displayName : 'Unknown sender';
+}
+
+/// Voice is already implied by the profile tab, so it is not repeated in each
+/// row. Video Notes retain an explicit label to distinguish their media type.
+String zenoraProfileVoiceSubtitle({
+  required bool isVideoNote,
+  required String size,
+  required String duration,
+  required String date,
+}) {
+  return <String>[
+    if (isVideoNote) 'Video message',
+    size,
+    duration,
+    date,
+  ].where((value) => value.isNotEmpty).join(' · ');
+}
+
 /// Content for the existing Telegram-style profile tabs. The widget only
 /// supplies data to Telware's existing page; it does not add a route or page.
 class ProfileSharedContentTab extends StatefulWidget {
@@ -436,12 +459,13 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
         final isVideoNote = kind == 'video_note';
 
         if (widget.type == 'voice') {
-          final subtitle = <String>[
-            if (isVideoNote) 'Video message' else 'Voice message',
-            size,
-            duration,
-            date,
-          ].where((value) => value.isNotEmpty).join(' · ');
+          final senderName = zenoraProfileVoiceSenderTitle(item);
+          final subtitle = zenoraProfileVoiceSubtitle(
+            isVideoNote: isVideoNote,
+            size: size,
+            duration: duration,
+            date: date,
+          );
           if (isVideoNote) {
             final messageId = (item['message_id'] ?? '').toString();
             final uploadId =
@@ -491,7 +515,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              name,
+                              senderName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -525,7 +549,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
             ),
             item: item,
             roomId: widget.roomId,
-            name: name,
+            name: senderName,
             subtitle: subtitle,
             repository: _repository,
           );

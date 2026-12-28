@@ -53,6 +53,7 @@ class ChatMessagesList extends ConsumerStatefulWidget {
     this.threadRootMessageId,
     this.messageKeys,
     this.highlightedMessageId,
+    this.highlightedUploadId,
     this.highlightedReactionMessageId,
     this.highlightedReactionEmoji,
     this.reactionPolicy = const ZenoraReactionPolicy(),
@@ -84,6 +85,7 @@ class ChatMessagesList extends ConsumerStatefulWidget {
   final String? threadRootMessageId;
   final Map<String, GlobalKey>? messageKeys;
   final String? highlightedMessageId;
+  final int? highlightedUploadId;
   final String? highlightedReactionMessageId;
   final String? highlightedReactionEmoji;
   final ZenoraReactionPolicy reactionPolicy;
@@ -429,6 +431,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
           ),
           messageModel: tileMessage,
           chatId: roomId,
+          highlightedUploadId: widget.highlightedUploadId,
           autoDownloadEligible:
               _visibleAutoDownloadMessageIds.contains(_autoDownloadMessageId(item)) &&
                   (widget.chat?.isSavedMessages == true ||

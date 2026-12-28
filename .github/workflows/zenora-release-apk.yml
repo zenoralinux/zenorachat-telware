@@ -29,6 +29,7 @@ on:
       - feat/zenora-unified-music-rows-profile-playlist-20261228
       - fix/zenora-music-player-timer-ltr-pin-panel-order-20261228
       - feat/zenora-music-playlist-actions-profile-voice-parity-20261228
+      - fix/zenora-music-menu-voice-forward-parity-20261228
       - fix/zenora-outgoing-reply-header-white-20261226
       - fix/zenora-autodownload-engine-network-policy-20261227
       - fix/zenora-autodownload-central-engine-retry-20261227
@@ -1169,6 +1170,9 @@ jobs:
           echo "Duplicate Release test covered by its first execution: test/features/chat/widgets/zenora_media_mini_player_test.dart"
           flutter test test/features/chat/music/zenora_music_metadata_test.dart
           flutter test test/features/chat/music/zenora_music_track_identity_test.dart
+          flutter test test/features/chat/widgets/zenora_music_track_row_menu_test.dart
+          flutter test test/features/user/zenora_profile_voice_presentation_test.dart
+          flutter analyze --no-fatal-warnings --no-fatal-infos lib/features/chat/view/widget/zenora_music_track_row.dart lib/features/chat/view/widget/zenora_music_message_widget.dart lib/features/chat/view/widget/message_tile_widget.dart lib/features/chat/view/widget/chat_messages_list.dart lib/features/chat/view/screens/chat_screen.dart lib/features/user/view/widget/profile_shared_content_tab.dart
           echo "Covered by the full Flutter CI suite: test/features/chat/music/zenora_music_queue_state_test.dart"
           echo "Music metadata, artwork upload and dedicated mini-player navigation verified."
 

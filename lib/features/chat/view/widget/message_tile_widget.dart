@@ -81,6 +81,7 @@ class MessageTileWidget extends ConsumerWidget {
   final VoidCallback? onReactionDetails;
   final VoidCallback? onBotStart;
   final String? highlightedReactionEmoji;
+  final int? highlightedUploadId;
   final bool selectionGestureManagedByParent;
   final bool enableSwipeReply;
   final ZenoraMessageGroupPosition groupPosition;
@@ -115,6 +116,7 @@ class MessageTileWidget extends ConsumerWidget {
       this.onReactionDetails,
       this.onBotStart,
       this.highlightedReactionEmoji,
+      this.highlightedUploadId,
       this.selectionGestureManagedByParent = false,
       this.enableSwipeReply = true,
       this.groupPosition = ZenoraMessageGroupPosition.single,
@@ -1608,6 +1610,8 @@ class MessageTileWidget extends ConsumerWidget {
             isSentByMe: isSentByMe,
             autoDownloadEligible: autoDownloadEligible,
             uploadId: audioContent.uploadId ?? 0,
+            highlightSelection: highlightedUploadId != null &&
+                audioContent.uploadId == highlightedUploadId,
             title: audioContent.title ?? '',
             artist: audioContent.artist ?? '',
             album: audioContent.album ?? '',

@@ -21,6 +21,7 @@ class ZenoraMusicMessageWidget extends StatefulWidget {
     required this.roomId,
     required this.messageId,
     this.uploadId = 0,
+    this.highlightSelection = false,
     required this.title,
     required this.fileName,
     required this.downloadUrl,
@@ -46,6 +47,7 @@ class ZenoraMusicMessageWidget extends StatefulWidget {
   final String roomId;
   final String messageId;
   final int uploadId;
+  final bool highlightSelection;
   final String title;
   final String artist;
   final String album;
@@ -85,6 +87,8 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
   int _totalBytes = 0;
   String? _errorMessage;
   int _restoreGeneration = 0;
+  Timer? _selectionHighlightTimer;
+  bool _selectionHighlightActive = false;
 
   ZenoraMusicTrack get _track => ZenoraMusicTrack(
         id: 'music-${widget.messageId}${widget.uploadId > 0 ? '-${widget.uploadId}' : ''}',
@@ -134,6 +138,12 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
   void initState() {
     super.initState();
     _localFilePath = widget.filePath;
+    _selectionHighlightActive = widget.highlightSelection;
+    if (_selectionHighlightActive) {
+      _selectionHighlightTimer = Timer(const Duration(seconds: 3), () {
+        if (mounted) setState(() => _selectionHighlightActive = false);
+      });
+    }
     _playback.currentTrackNotifier.addListener(_handlePlaybackChanged);
     ZenoraMediaTransferManager.instance.revisionNotifier.addListener(_handlePlaybackChanged);
     _positionSubscription = _playback.positionStream.listen((_) {
@@ -190,6 +200,15 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
       _localFilePath = widget.filePath;
       _errorMessage = null;
       unawaited(_restoreCachedFile().then((_) => _scheduleAutoDownload()));
+    }
+    if (oldWidget.highlightSelection != widget.highlightSelection) {
+      _selectionHighlightTimer?.cancel();
+      _selectionHighlightActive = widget.highlightSelection;
+      if (_selectionHighlightActive) {
+        _selectionHighlightTimer = Timer(const Duration(seconds: 3), () {
+          if (mounted) setState(() => _selectionHighlightActive = false);
+        });
+      }
     }
     if (!oldWidget.autoDownloadEligible && widget.autoDownloadEligible) {
       _scheduleAutoDownload();
@@ -360,6 +379,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
   @override
   void dispose() {
     _restoreGeneration++;
+    _selectionHighlightTimer?.cancel();
     _playback.currentTrackNotifier.removeListener(_handlePlaybackChanged);
     ZenoraMediaTransferManager.instance.revisionNotifier.removeListener(_handlePlaybackChanged);
     _positionSubscription?.cancel();
@@ -393,7 +413,9 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
 
     return Directionality(
       textDirection: TextDirection.ltr,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
         constraints: const BoxConstraints(maxWidth: 310),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         decoration: BoxDecoration(
@@ -404,8 +426,20 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
               : Colors.transparent,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: Palette.primaryText.withOpacity(0.10),
+            color: _selectionHighlightActive
+                ? Palette.accent
+                : Palette.primaryText.withOpacity(0.10),
+            width: _selectionHighlightActive ? 2 : 1,
           ),
+          boxShadow: _selectionHighlightActive
+              ? <BoxShadow>[
+                  BoxShadow(
+                    color: Palette.accent.withOpacity(0.22),
+                    blurRadius: 16,
+                    spreadRadius: 1,
+                  ),
+                ]
+              : null,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
