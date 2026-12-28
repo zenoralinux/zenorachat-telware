@@ -4,6 +4,9 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:open_file/open_file.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_music_library_tile.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
 
 typedef ProfileSharedMediaTap = Future<void> Function(
@@ -391,6 +394,24 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
   }
 
   Widget _buildFileList() {
+    if (widget.type == 'music') {
+      return ListView.builder(
+        controller: _scrollController,
+        padding: const EdgeInsets.only(bottom: 6),
+        itemCount: _items.length,
+        itemBuilder: (context, index) {
+          final item = _items[index];
+          final track = ZenoraMusicTrack.fromApi(
+            item,
+            ZenoraApiClient.instance,
+            fallbackRoomId: widget.roomId.toString(),
+          );
+          return ZenoraMusicTrackListTile(track: track);
+        },
+      );
+    }
+
+
     return ListView.separated(
       controller: _scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -459,6 +480,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
     );
   }
 
+  }
   Widget _buildGroups() {
     return ListView.separated(
       controller: _scrollController,
