@@ -3077,8 +3077,10 @@ class ZenoraApiClient {
   Future<Map<String, dynamic>> forwardMessage({
     required int messageId,
     required int targetRoomId,
+    int? uploadId,
   }) async {
-    if (messageId <= 0 || targetRoomId <= 0) {
+    if (messageId <= 0 || targetRoomId <= 0 ||
+        (uploadId != null && uploadId <= 0)) {
       throw const ZenoraApiException('INVALID_FORWARD_REQUEST', 422);
     }
     final csrf = await getCsrfToken();
@@ -3087,6 +3089,7 @@ class ZenoraApiClient {
       data: FormData.fromMap(<String, dynamic>{
         'message_id': messageId,
         'target_room_id': targetRoomId,
+        if (uploadId != null) 'upload_id': uploadId,
       }),
       options: Options(
         headers: {'X-CSRF-Token': csrf},
@@ -3100,6 +3103,12 @@ class ZenoraApiClient {
         (payload['error'] ?? 'MESSAGE_FORWARD_FAILED').toString(),
         response.statusCode ?? 502,
       );
+    }
+    if (uploadId != null &&
+        (int.tryParse((payload['forwarded_upload_id'] ?? '').toString()) ?? 0) != uploadId) {
+      // Older API deployments ignore unknown form fields and would otherwise
+      // forward every attachment in the parent message. Fail closed instead.
+      throw const ZenoraApiException('SELECTIVE_FORWARD_NOT_SUPPORTED', 409);
     }
     return payload;
   }
