@@ -26,7 +26,7 @@ import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.EventChannel
@@ -37,7 +37,7 @@ import java.util.concurrent.Executors
 import kotlin.math.max
 import kotlin.math.min
 
-class MainActivity : FlutterActivity() {
+class MainActivity : AudioServiceActivity() {
     private val trimExecutor = Executors.newSingleThreadExecutor()
     private val mediaStoreExecutor = Executors.newSingleThreadExecutor()
     private var autoDownloadNetworkCallback: ConnectivityManager.NetworkCallback? = null
