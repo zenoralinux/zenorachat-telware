@@ -14,6 +14,7 @@ on:
       - feat/zenora-durable-media-cache-reply-ui-20261225
       - feat/zenora-chat-cache-gestures-selection-release-20261225
       - fix/zenora-chat-back-reply-gesture-arbitration-20261225
+      - fix/zenora-add-members-exact-new-group-ui-20261228
       - fix/zenora-autodownload-engine-network-policy-20261227
       - fix/zenora-autodownload-central-engine-retry-20261227
       - feat/zenora-data-storage-usage-and-outgoing-autodownload-20261227
