@@ -85,7 +85,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
   int _restoreGeneration = 0;
 
   ZenoraMusicTrack get _track => ZenoraMusicTrack(
-        id: 'music-${widget.messageId}',
+        id: 'music-${widget.messageId}${widget.uploadId > 0 ? '-${widget.uploadId}' : ''}',
         roomId: widget.roomId,
         messageId: widget.messageId,
         uploadId: widget.uploadId,
@@ -385,7 +385,9 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
     final isTransferring = widget.isUploading || _isDownloading || sharedTransfer;
     final transferProgress = widget.isUploading
         ? widget.uploadProgress.clamp(0.0, 1.0).toDouble()
-        : (_downloadProgress ?? ZenoraMediaTransferManager.instance.progressFor(_cacheKey));
+        : (_totalBytes > 0
+            ? _downloadProgress
+            : ZenoraMediaTransferManager.instance.progressFor(_cacheKey));
 
     return Directionality(
       textDirection: TextDirection.ltr,
@@ -426,7 +428,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
                       : transferProgress,
                   tooltip: widget.isUploading
                       ? 'Cancel upload'
-                      : (_isDownloading
+                      : ((_isDownloading || sharedTransfer)
                           ? 'Cancel download'
                           : (widget.uploadFailed
                               ? 'Retry upload'
@@ -1019,7 +1021,6 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                                   final current =
                                       active?.cacheKey == item.cacheKey &&
                                       active?.roomId == widget.roomId;
-                                  final isLoading = _loadingTrackId == item.id;
 
                                   return ZenoraMusicTrackRow(
                                     track: item,
@@ -1364,16 +1365,6 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
       ),
     );
   }
-
-  Widget _queueArtworkFallback() => Container(
-        color: Palette.trinary,
-        alignment: Alignment.center,
-        child: const Icon(
-          Icons.music_note_rounded,
-          color: Palette.accent,
-          size: 21,
-        ),
-      );
 
   Widget _dockArtworkFallback() => Container(
         color: Palette.trinary,
