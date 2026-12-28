@@ -352,7 +352,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
     final seconds = value.inSeconds < 0 ? 0 : value.inSeconds;
     final minutes = seconds ~/ 60;
     final remainder = seconds % 60;
-    return '$minutes:${remainder.toString().padLeft(2, '0')}';
+    return '${minutes.toString().padLeft(2, '0')}:${remainder.toString().padLeft(2, '0')}';
   }
 
   @override
@@ -796,7 +796,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
     final seconds = value.inSeconds < 0 ? 0 : value.inSeconds;
     final minutes = seconds ~/ 60;
     final remainder = seconds % 60;
-    return '$minutes:${remainder.toString().padLeft(2, '0')}';
+    return '${minutes.toString().padLeft(2, '0')}:${remainder.toString().padLeft(2, '0')}';
   }
 
   @override
@@ -1190,24 +1190,29 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                           ),
                         ),
                       ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            _formatTime(position),
-                            style: const TextStyle(
-                              color: Palette.accentText,
-                              fontSize: 9,
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              _formatTime(position),
+                              textAlign: TextAlign.left,
+                              style: const TextStyle(
+                                color: Palette.accentText,
+                                fontSize: 9,
+                              ),
                             ),
-                          ),
-                          Text(
-                            _formatTime(duration),
-                            style: const TextStyle(
-                              color: Palette.accentText,
-                              fontSize: 9,
+                            Text(
+                              _formatTime(duration),
+                              textAlign: TextAlign.right,
+                              style: const TextStyle(
+                                color: Palette.accentText,
+                                fontSize: 9,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   );
