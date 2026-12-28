@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart' as fln;
 import 'package:hive/hive.dart';
@@ -50,6 +51,13 @@ Future<void> _handleBackgroundNotificationResponse(
 }
 
 Future<void> _ensurePushHive() async {
+  // Background isolates do not inherit main-isolate dotenv state. Load the
+  // same API host configuration before constructing the shared Dio client.
+  try {
+    await dotenv.load(fileName: 'lib/.env');
+  } catch (_) {
+    // The API client has a safe production URL fallback when no file exists.
+  }
   if (!Hive.isBoxOpen('zenora-session')) {
     await Hive.initFlutter();
     await Hive.openBox<String>('zenora-session');
