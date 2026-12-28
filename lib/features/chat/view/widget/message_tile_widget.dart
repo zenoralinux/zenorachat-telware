@@ -1607,6 +1607,7 @@ class MessageTileWidget extends ConsumerWidget {
             messageId: messageModel.id ?? messageModel.localId,
             isSentByMe: isSentByMe,
             autoDownloadEligible: autoDownloadEligible,
+            uploadId: audioContent.uploadId ?? 0,
             title: audioContent.title ?? '',
             artist: audioContent.artist ?? '',
             album: audioContent.album ?? '',
