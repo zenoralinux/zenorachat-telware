@@ -15,6 +15,7 @@ import 'package:photo_manager/photo_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/selection_check_indicator.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_music_track_row.dart';
 
 enum _AttachmentGallerySendAction { asGif, asFile, withoutGrouping }
 enum _AttachmentTab { gallery, music, files }
@@ -1608,71 +1609,48 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                         SizedBox(
                           width: 48,
                           height: 48,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              ClipOval(
-                                child: artwork is Uint8List && artwork.isNotEmpty
-                                    ? Image.memory(
-                                        artwork,
-                                        width: 48,
-                                        height: 48,
-                                        fit: BoxFit.cover,
-                                        gaplessPlayback: true,
-                                      )
-                                    : Container(
-                                        width: 48,
-                                        height: 48,
-                                        color: Palette.accent,
+                          child: Center(
+                            child: ZenoraMusicArtworkActionButton(
+                              artworkBytes:
+                                  artwork is Uint8List ? artwork : null,
+                              action: isPlaying
+                                  ? ZenoraTelegramMediaActionType.pause
+                                  : ZenoraTelegramMediaActionType.play,
+                              size: 40,
+                              tooltip: isPlaying ? 'Pause music' : 'Play music',
+                              onPressed: () async {
+                                try {
+                                  final musicFile = await _musicFileFor(asset);
+                                  if (musicFile == null) {
+                                    throw StateError('Music file unavailable');
+                                  }
+                                  final actualPath = musicFile.path;
+                                  final actualTrack =
+                                      track.copyWith(filePath: actualPath);
+                                  if (_musicPlayback.currentTrackNotifier.value?.id ==
+                                          track.id &&
+                                      _musicPlayback.isPlaying) {
+                                    await _musicPlayback.togglePlayback();
+                                  } else {
+                                    await _musicPlayback.playLocalPreview(
+                                      actualTrack,
+                                      actualPath,
+                                    );
+                                  }
+                                } catch (error) {
+                                  debugPrint('Local music preview failed: $error');
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Could not play this music file.',
+                                        ),
                                       ),
-                              ),
-                              Material(
-                                color: Colors.transparent,
-                                shape: const CircleBorder(),
-                                child: InkWell(
-                                  customBorder: const CircleBorder(),
-                                  onTap: () async {
-                                    try {
-                                      final musicFile = await _musicFileFor(asset);
-                                      if (musicFile == null) {
-                                        throw StateError('Music file unavailable');
-                                      }
-                                      final actualPath = musicFile.path;
-                                      final actualTrack = track.copyWith(filePath: actualPath);
-                                      if (_musicPlayback.currentTrackNotifier.value?.id == track.id &&
-                                          _musicPlayback.isPlaying) {
-                                        await _musicPlayback.togglePlayback();
-                                      } else {
-                                        await _musicPlayback.playLocalPreview(
-                                          actualTrack,
-                                          actualPath,
-                                        );
-                                      }
-                                    } catch (error) {
-                                      debugPrint('Local music preview failed: $error');
-                                      if (mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(
-                                            content: Text('Could not play this music file.'),
-                                          ),
-                                        );
-                                      }
-                                    }
-                                  },
-                                  child: SizedBox(
-                                    width: 48,
-                                    height: 48,
-                                    child: Icon(
-                                      isPlaying
-                                          ? Icons.pause_rounded
-                                          : Icons.play_arrow_rounded,
-                                      color: Colors.white,
-                                      size: 25,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
+                                    );
+                                  }
+                                }
+                              },
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),
