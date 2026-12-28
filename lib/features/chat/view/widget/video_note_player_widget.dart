@@ -848,7 +848,7 @@ class _CenterActionIcon extends StatelessWidget {
             ),
             splashRadius: resolvedControlSize / 2,
             icon: showBusyIndicator
-                ? const SizedBox(
+                ? SizedBox(
                     width: resolvedControlSize * .44,
                     height: resolvedControlSize * .44,
                     child: CircularProgressIndicator(
@@ -907,19 +907,3 @@ class _VideoNoteRingPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 3.2;
-
-    canvas.drawCircle(center, radius, track);
-    final normalized = progress.clamp(0.0, 1.0).toDouble();
-    final sweep = 6.28318530718 * normalized;
-    canvas.drawArc(bounds, -1.57079632679, sweep, false, foreground);
-    final angle = -math.pi / 2 + sweep;
-    final knob = Offset(center.dx + math.cos(angle) * radius, center.dy + math.sin(angle) * radius);
-    canvas.drawCircle(knob, 4.2, Paint()..color = const Color(0xFF9BE2FF));
-    canvas.drawCircle(knob, 2.0, Paint()..color = Colors.white);
-  }
-
-  @override
-  bool shouldRepaint(covariant _VideoNoteRingPainter oldDelegate) {
-    return oldDelegate.progress != progress;
-  }
-}
