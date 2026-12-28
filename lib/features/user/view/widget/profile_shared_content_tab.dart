@@ -460,6 +460,9 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
                       width: 48,
                       height: 48,
                       child: VideoNotePlayerWidget(
+                        key: ValueKey<String>(
+                          'profile-video-note-${widget.roomId}-$messageId-$uploadId',
+                        ),
                         filePath: (item['file_path'] ?? '').toString().trim().isEmpty
                             ? null
                             : item['file_path'].toString(),
