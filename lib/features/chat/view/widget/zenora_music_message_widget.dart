@@ -1165,32 +1165,34 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                       Directionality(
                         textDirection: TextDirection.ltr,
                         child: SliderTheme(
-                        data: SliderTheme.of(context).copyWith(
-                          trackHeight: 3,
-                          thumbShape:
-                              const RoundSliderThumbShape(enabledThumbRadius: 5),
-                          overlayShape:
-                              const RoundSliderOverlayShape(overlayRadius: 9),
-                          activeTrackColor: Palette.accent,
-                          inactiveTrackColor:
-                              Palette.primaryText.withOpacity(0.17),
-                          thumbColor: Palette.accent,
-                        ),
-                        child: SizedBox(
-                          height: 24,
-                          child: Slider(
-                            min: 0,
-                            max: maxMs,
-                            value: currentMs.clamp(0.0, maxMs).toDouble(),
-                            onChanged: duration.inMilliseconds > 0
-                                ? (value) => unawaited(
-                                      _service.seekTo(
-                                        Duration(milliseconds: value.round()),
-                                      ),
-                                    )
-                                : null,
+                          data: SliderTheme.of(context).copyWith(
+                            trackHeight: 3,
+                            thumbShape: const RoundSliderThumbShape(
+                              enabledThumbRadius: 5,
+                            ),
+                            overlayShape: const RoundSliderOverlayShape(
+                              overlayRadius: 9,
+                            ),
+                            activeTrackColor: Palette.accent,
+                            inactiveTrackColor:
+                                Palette.primaryText.withOpacity(0.17),
+                            thumbColor: Palette.accent,
                           ),
-                        ),
+                          child: SizedBox(
+                            height: 24,
+                            child: Slider(
+                              min: 0,
+                              max: maxMs,
+                              value: currentMs.clamp(0.0, maxMs).toDouble(),
+                              onChanged: duration.inMilliseconds > 0
+                                  ? (value) => unawaited(
+                                        _service.seekTo(
+                                          Duration(milliseconds: value.round()),
+                                        ),
+                                      )
+                                  : null,
+                            ),
+                          ),
                         ),
                       ),
                       Directionality(
