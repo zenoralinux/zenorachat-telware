@@ -35,6 +35,8 @@ class VideoNotePlayerWidget extends StatefulWidget {
   final double uploadProgress;
   final bool uploadFailed;
   final String? uploadError;
+  final double diameter;
+  final bool expandWhilePlaying;
   final VoidCallback? onCancelUpload;
   final VoidCallback? onRetryUpload;
   final void Function(String?) onDownloadTap;
@@ -57,6 +59,8 @@ class VideoNotePlayerWidget extends StatefulWidget {
     this.uploadProgress = 0,
     this.uploadFailed = false,
     this.uploadError,
+    this.diameter = 192,
+    this.expandWhilePlaying = true,
     this.onCancelUpload,
     this.onRetryUpload,
     required this.onDownloadTap,
@@ -68,7 +72,8 @@ class VideoNotePlayerWidget extends StatefulWidget {
 
 class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
     with RouteAware {
-  static const double _diameter = 192;
+  static const double _defaultDiameter = 192;
+  double get _diameter => widget.diameter;
   static const Duration _seekStep = Duration(seconds: 5);
 
   VideoPlayerController? _controller;
@@ -82,7 +87,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
   int _initializationGeneration = 0;
   bool _handledEnd = false;
   Offset? _lastDoubleTapPosition;
-  double _renderedDiameter = _diameter;
+  double _renderedDiameter = _defaultDiameter;
   bool _isBorrowedController = false;
   ModalRoute<dynamic>? _observedRoute;
 
@@ -591,9 +596,10 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
     final isDetachedToPip = activeSession?.messageKey == _resolvedMessageKey &&
         (!activeSession!.inlineVisible || !activeSession.routeCurrent);
     final durationText = _formatDuration(_visibleDuration);
-    final diameter = isPlaying
+    final diameter = isPlaying && widget.expandWhilePlaying
         ? (MediaQuery.sizeOf(context).width * .72).clamp(240.0, 320.0).toDouble()
-        : _diameter;
+        : widget.diameter;
+    final centerActionSize = (diameter * .58).clamp(22.0, 64.0).toDouble();
     _renderedDiameter = diameter;
 
     final IconData centerIcon = _errorMessage != null
@@ -657,11 +663,13 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
                       icon: Icons.close_rounded,
                       showDownloadProgress: true,
                       progress: widget.uploadProgress,
+                      controlSize: centerActionSize,
                       onTap: widget.onCancelUpload,
                     )
                   else if (widget.uploadFailed)
                     _CenterActionIcon(
                       icon: Icons.refresh_rounded,
+                      controlSize: centerActionSize,
                       onTap: widget.onRetryUpload,
                     )
                   else if (_isDownloading)
@@ -670,16 +678,20 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
                       showDownloadProgress: true,
                       progress: _downloadProgress,
                       indeterminate: _totalBytes <= 0,
+                      controlSize: centerActionSize,
                       onTap: _cancelDownload,
                     )
                   else if (_isInitializing || isBuffering)
-                    const _CenterActionIcon(
+                    _CenterActionIcon(
                       icon: Icons.play_arrow_rounded,
                       showBusyIndicator: true,
+                      controlSize: centerActionSize,
                     )
                   else if (!isReady && !hasDownloadedFile)
-                    _CenterActionIcon(icon: centerIcon),
-                  if ((widget.uploadFailed && !widget.isUploading) || (_errorMessage != null && !_isDownloading))
+                    _CenterActionIcon(icon: centerIcon, controlSize: centerActionSize),
+                  if (diameter >= 88 &&
+                      ((widget.uploadFailed && !widget.isUploading) ||
+                          (_errorMessage != null && !_isDownloading)))
                     Positioned(
                       top: 0,
                       left: 12,
@@ -705,7 +717,8 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
                         ),
                       ),
                     ),
-                  Positioned(
+                  if (diameter >= 80)
+                    Positioned(
                     left: 12,
                     right: 12,
                     bottom: 11,
@@ -740,7 +753,7 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
           ),
           ),
         ),
-        if ((widget.caption ?? '').trim().isNotEmpty) ...[
+        if (diameter >= 80 && (widget.caption ?? '').trim().isNotEmpty) ...[
           const SizedBox(height: 7),
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: diameter),
@@ -789,10 +802,12 @@ class _CenterActionIcon extends StatelessWidget {
     this.progress = 0,
     this.indeterminate = false,
     this.showBusyIndicator = false,
+    this.controlSize,
     this.onTap,
   });
 
   final IconData icon;
+  final double? controlSize;
   final bool showDownloadProgress;
   final double progress;
   final bool indeterminate;
@@ -812,11 +827,12 @@ class _CenterActionIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final controlSize = showDownloadProgress ? 64.0 : 56.0;
+    final resolvedControlSize =
+        this.controlSize ?? (showDownloadProgress ? 64.0 : 56.0);
     return Center(
       child: SizedBox(
-        width: controlSize,
-        height: controlSize,
+        width: resolvedControlSize,
+        height: resolvedControlSize,
         child: Material(
           color: Colors.black.withOpacity(0.48),
           shape: const CircleBorder(
@@ -827,26 +843,26 @@ class _CenterActionIcon extends StatelessWidget {
             onPressed: onTap,
             padding: EdgeInsets.zero,
             constraints: BoxConstraints.tightFor(
-              width: controlSize,
-              height: controlSize,
+              width: resolvedControlSize,
+              height: resolvedControlSize,
             ),
-            splashRadius: controlSize / 2,
+            splashRadius: resolvedControlSize / 2,
             icon: showBusyIndicator
                 ? const SizedBox(
-                    width: 25,
-                    height: 25,
+                    width: resolvedControlSize * .44,
+                    height: resolvedControlSize * .44,
                     child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
+                      strokeWidth: resolvedControlSize * .045,
                       color: Colors.white,
                     ),
                   )
                 : ZenoraTelegramMediaActionIcon(
                     icon: _actionType,
-                    size: controlSize,
-                    glyphSize: 31,
+                    size: resolvedControlSize,
+                    glyphSize: resolvedControlSize * .55,
                     showProgress: showDownloadProgress,
                     progress: indeterminate ? null : progress,
-                    strokeWidth: 3.2,
+                    strokeWidth: resolvedControlSize * .05,
                     trackColor: Colors.white24,
                   ),
           ),
