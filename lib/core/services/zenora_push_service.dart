@@ -99,12 +99,12 @@ class ZenoraPushService {
         (message) => unawaited(handlePushData(message.data)),
       );
       _openedSubscription ??= FirebaseMessaging.onMessageOpenedApp.listen(
-        (message) => _openFromPayload(_stringMap(message.data)),
+        (message) => _openFromPayload(_decodePayload(jsonEncode(message.data)) ?? <String, String>{}),
       );
 
       final initial = await FirebaseMessaging.instance.getInitialMessage();
       if (initial != null) {
-        _pendingOpenPayload = _stringMap(initial.data);
+        _pendingOpenPayload = _decodePayload(jsonEncode(initial.data));
       }
     } catch (error) {
       debugPrint('Zenora Firebase is not configured: ' + error.toString());
