@@ -396,7 +396,7 @@ class _ZenoraMusicTrackListTileState extends State<ZenoraMusicTrackListTile> {
       title: widget.track.title,
       artist: widget.track.artist,
       durationLabel: durationLabel,
-      artwork: _artwork(),
+      artwork: _artworkFallback(),
       leadingAction: _action(),
       onTap: _activate,
       highlighted: widget.highlighted || _isCurrent,
