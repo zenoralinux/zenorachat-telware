@@ -403,6 +403,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
 
   Future<void> _sendChannelDiscussionMessage({
     required String contentType,
+    bool clearReplyAfterSend = true,
     String? filePath,
     String? fileName,
     String? caption,
@@ -533,6 +534,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           return;
       }
       _messageController.clear();
+      if (clearReplyAfterSend && mounted) _unreferenceMessages();
       await _pollNewThreadMessages();
     } catch (error) {
       if (mounted) showToastMessage('Couldn’t send comment. Please try again.');
@@ -694,6 +696,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           channelThreadChannelMessageId: channelMessageId,
         );
         await _pollNewThreadMessages();
+        if (mounted) _unreferenceMessages();
         return true;
       } catch (error) {
         if (mounted) showToastMessage('Couldn’t send sticker comment. Please try again.');
@@ -711,6 +714,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
       showToastMessage('Failed to send sticker in this thread');
       return false;
     }
+    if (mounted) _unreferenceMessages();
     return true;
   }
 
@@ -747,6 +751,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         mime: mime,
         sizeBytes: sizeBytes,
         artworkPath: artworkPath,
+        clearReplyAfterSend: clearReplyAfterSend != false,
       );
       return;
     }
@@ -768,6 +773,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         return;
       }
       _messageController.clear();
+      if (clearReplyAfterSend != false && mounted) _unreferenceMessages();
       return;
     }
 
@@ -789,6 +795,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         return;
       }
       _messageController.clear();
+      if (clearReplyAfterSend != false && mounted) _unreferenceMessages();
       return;
     }
     // Still-photo replies use the authenticated Zenora photo endpoint. Keep
@@ -810,6 +817,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         return;
       }
       _messageController.clear();
+      if (clearReplyAfterSend != false && mounted) _unreferenceMessages();
       return;
     }
 
@@ -847,6 +855,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
             initializationVector: chatModel.initializationVector,
           );
       _messageController.clear();
+      if (clearReplyAfterSend != false && mounted) _unreferenceMessages();
       return;
     }
     // Thread replies use the same Zenora Video Note endpoint as normal chats.
@@ -871,6 +880,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         return;
       }
       _messageController.clear();
+      if (clearReplyAfterSend != false && mounted) _unreferenceMessages();
       return;
     }
 
@@ -941,6 +951,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         isReply: true,
         encryptionKey: chatModel.encryptionKey,
         initializationVector: chatModel.initializationVector);
+    if (clearReplyAfterSend != false && mounted) _unreferenceMessages();
   }
 
   Future<void> _sendPhotoAlbum({
@@ -974,6 +985,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           );
         }
         _messageController.clear();
+        if (mounted) _unreferenceMessages();
         await _pollNewThreadMessages();
       } catch (error) {
         if (mounted) showToastMessage('Couldn’t send album. Please try again.');
@@ -992,6 +1004,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
       return;
     }
     _messageController.clear();
+    if (mounted) _unreferenceMessages();
   }
 
   Future<void> _editMessage() async {
@@ -1050,6 +1063,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
   }
 
   void _unreferenceMessages() {
+    if (!mounted) return;
     setState(() {
       replyMessage = null;
       editMessage = null;
