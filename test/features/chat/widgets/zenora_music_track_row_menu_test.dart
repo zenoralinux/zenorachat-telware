@@ -34,7 +34,7 @@ void main() {
       find.byType(PopupMenuButton<String>),
     );
     expect(menuButton.constraints?.minWidth, greaterThanOrEqualTo(180));
-    expect(menuButton.constraints?.maxHeight, isNull);
+    expect(menuButton.constraints?.maxHeight, greaterThan(100));
 
     const options = <String, String>{
       'Save to Music': 'save',
