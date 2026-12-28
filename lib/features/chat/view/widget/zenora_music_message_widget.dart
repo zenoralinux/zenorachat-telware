@@ -10,6 +10,7 @@ import 'package:telware_cross_platform/core/services/zenora_auto_download_coordi
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_music_track_row.dart';
 
 class ZenoraMusicMessageWidget extends StatefulWidget {
   const ZenoraMusicMessageWidget({
@@ -346,30 +347,6 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
     return '$minutes:${remainder.toString().padLeft(2, '0')}';
   }
 
-  Widget _buildArtworkLayer() {
-    final localPath = (widget.artworkPath ?? '').trim();
-    if (localPath.isNotEmpty && File(localPath).existsSync()) {
-      return Positioned.fill(
-        child: Image.file(
-          File(localPath),
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => const SizedBox.expand(),
-        ),
-      );
-    }
-    final artworkUrl = widget.artworkUrl.trim();
-    if (artworkUrl.isNotEmpty) {
-      return Positioned.fill(
-        child: Image.network(
-          artworkUrl,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => const SizedBox.expand(),
-        ),
-      );
-    }
-    return const SizedBox.shrink();
-  }
-
   @override
   void dispose() {
     _restoreGeneration++;
@@ -422,8 +399,22 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
           children: [
             Row(
               children: [
-                Tooltip(
-                  message: widget.isUploading
+                ZenoraMusicArtworkActionButton(
+                  action: widget.uploadFailed || _errorMessage != null
+                      ? ZenoraTelegramMediaActionType.retry
+                      : hasLocalFile
+                          ? (_isPlaying
+                              ? ZenoraTelegramMediaActionType.pause
+                              : ZenoraTelegramMediaActionType.play)
+                          : ZenoraTelegramMediaActionType.download,
+                  artworkUrl: widget.artworkUrl,
+                  artworkPath: widget.artworkPath,
+                  size: 40,
+                  showProgress: isTransferring,
+                  progress: widget.isUploading
+                      ? (transferProgress > 0 ? transferProgress : null)
+                      : (_totalBytes > 0 ? transferProgress : null),
+                  tooltip: widget.isUploading
                       ? 'Cancel upload'
                       : (_isDownloading
                           ? 'Cancel download'
@@ -432,50 +423,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
                               : (hasLocalFile
                                   ? (_isPlaying ? 'Pause' : 'Play')
                                   : 'Download music'))),
-                  child: Material(
-                    color: Palette.accent,
-                    shape: const CircleBorder(),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: _handleMainAction,
-                      child: SizedBox(
-                        width: 40,
-                        height: 40,
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            if (!isTransferring) _buildArtworkLayer(),
-                            if (!isTransferring &&
-                                ((widget.artworkPath ?? '').trim().isNotEmpty ||
-                                    widget.artworkUrl.trim().isNotEmpty))
-                              Positioned.fill(
-                                child: ColoredBox(
-                                  color: Colors.black.withOpacity(0.28),
-                                ),
-                              ),
-                            ZenoraTelegramMediaActionIcon(
-                              icon: isTransferring
-                                  ? ZenoraTelegramMediaActionType.cancel
-                                  : widget.uploadFailed || _errorMessage != null
-                                      ? ZenoraTelegramMediaActionType.retry
-                                      : hasLocalFile
-                                          ? (_isPlaying ? ZenoraTelegramMediaActionType.pause : ZenoraTelegramMediaActionType.play)
-                                          : ZenoraTelegramMediaActionType.download,
-                              size: 40,
-                              glyphSize: 21,
-                              showProgress: isTransferring,
-                              progress: widget.isUploading
-                                  ? (transferProgress > 0 ? transferProgress : null)
-                                  : (_totalBytes > 0 ? transferProgress : null),
-                              strokeWidth: 2,
-                              trackColor: Colors.white.withOpacity(0.20),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                  onPressed: _handleMainAction,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
