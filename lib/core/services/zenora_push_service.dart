@@ -116,7 +116,7 @@ class ZenoraPushService {
     if (_localNotificationsReady) return;
     await _notifications.initialize(
       const fln.InitializationSettings(
-        android: fln.AndroidInitializationSettings('launcher_icon'),
+        android: fln.AndroidInitializationSettings('ic_launcher'),
       ),
       onDidReceiveNotificationResponse: (response) {
         unawaited(handleNotificationResponse(response));
