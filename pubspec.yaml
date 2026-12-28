@@ -88,6 +88,8 @@ dependencies:
   mime: ^1.0.0
   vector_math: ^2.1.4
   just_audio: ^0.9.42
+  audio_service: ^0.18.19
+  audio_session: ^0.1.25
   open_file: ^3.5.10
   emoji_picker_flutter: ^3.1.0
   firebase_core: ^3.8.1
