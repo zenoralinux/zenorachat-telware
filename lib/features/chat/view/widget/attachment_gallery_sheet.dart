@@ -1600,7 +1600,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
           builder: (context, currentTrack, _) {
             return StreamBuilder(
               stream: _musicPlayback.playerStateStream,
-              builder: (context, playerSnapshot) {
+              builder: (context, _) {
                 final isCurrent = currentTrack?.id == track.id;
                 final isPlaying = isCurrent && _musicPlayback.isPlaying;
                 return ZenoraMusicLibraryTile(
