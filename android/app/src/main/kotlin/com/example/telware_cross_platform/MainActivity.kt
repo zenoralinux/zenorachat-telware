@@ -1,11 +1,14 @@
 package com.example.telware_cross_platform
 
 import android.content.Context
+import android.content.ContentValues
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.telephony.TelephonyManager
 import android.media.MediaCodec
 import android.media.MediaExtractor
@@ -36,6 +39,7 @@ import kotlin.math.min
 
 class MainActivity : FlutterActivity() {
     private val trimExecutor = Executors.newSingleThreadExecutor()
+    private val mediaStoreExecutor = Executors.newSingleThreadExecutor()
     private var autoDownloadNetworkCallback: ConnectivityManager.NetworkCallback? = null
     private var autoDownloadNetworkSink: EventChannel.EventSink? = null
 
@@ -155,6 +159,51 @@ class MainActivity : FlutterActivity() {
                 autoDownloadNetworkSink = null
             }
         })
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "zenora/media_store"
+        ).setMethodCallHandler { call, result ->
+            if (call.method != "saveAudio") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+
+            val arguments = call.arguments as? Map<*, *>
+            val sourcePath = arguments?.get("path") as? String
+            val fileName = arguments?.get("fileName") as? String
+            val mime = arguments?.get("mime") as? String
+            val title = arguments?.get("title") as? String
+            val artist = arguments?.get("artist") as? String
+            val album = arguments?.get("album") as? String
+
+            if (sourcePath.isNullOrBlank() || fileName.isNullOrBlank()) {
+                result.error("MUSIC_EXPORT_ARGUMENTS_INVALID", "A local music file and filename are required.", null)
+                return@setMethodCallHandler
+            }
+
+            mediaStoreExecutor.execute {
+                try {
+                    val savedUri = saveAudioToMusicCollection(
+                        sourcePath = sourcePath,
+                        fileName = fileName,
+                        mimeType = mime.orEmpty(),
+                        title = title.orEmpty(),
+                        artist = artist.orEmpty(),
+                        album = album.orEmpty()
+                    )
+                    runOnUiThread { result.success(savedUri.toString()) }
+                } catch (error: Exception) {
+                    runOnUiThread {
+                        result.error(
+                            "MUSIC_EXPORT_FAILED",
+                            error.message ?: "Unable to save this music file.",
+                            null
+                        )
+                    }
+                }
+            }
+        }
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -354,6 +403,138 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+    }
+
+    private fun saveAudioToMusicCollection(
+        sourcePath: String,
+        fileName: String,
+        mimeType: String,
+        title: String,
+        artist: String,
+        album: String
+    ): Uri {
+        val source = File(sourcePath)
+        if (!source.isFile || source.length() <= 0L) {
+            throw IOException("The downloaded music file is missing or empty.")
+        }
+
+        val cleanName = fileName
+            .substringAfterLast('/')
+            .substringAfterLast(92.toChar())
+            .filterNot { Character.isISOControl(it) }
+            .trim()
+            .ifBlank { "Music-${System.currentTimeMillis()}.audio" }
+        val cleanMime = mimeType.trim().ifBlank { "audio/mpeg" }
+        if (!cleanMime.startsWith("audio/")) {
+            throw IOException("The selected file is not an audio file.")
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val collection = MediaStore.Audio.Media.getContentUri(
+                MediaStore.VOLUME_EXTERNAL_PRIMARY
+            )
+            val relativePath = Environment.DIRECTORY_MUSIC + "/ZenoraChat"
+            var displayName = cleanName
+            val existing = contentResolver.query(
+                collection,
+                arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.SIZE),
+                MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " +
+                    MediaStore.MediaColumns.DISPLAY_NAME + "=?",
+                arrayOf(relativePath, cleanName),
+                null
+            )
+            existing?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val existingSize = cursor.getLong(1)
+                    if (existingSize == source.length()) {
+                        val id = cursor.getLong(0)
+                        return Uri.withAppendedPath(collection, id.toString())
+                    }
+                    val base = File(cleanName).nameWithoutExtension
+                    val extension = File(cleanName).extension
+                    displayName = base + "-" + System.currentTimeMillis() +
+                        if (extension.isBlank()) "" else ".$extension"
+                }
+            }
+
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+                put(MediaStore.MediaColumns.MIME_TYPE, cleanMime)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                put(MediaStore.Audio.Media.TITLE, title.ifBlank { displayName })
+                put(MediaStore.Audio.Media.ARTIST, artist)
+                put(MediaStore.Audio.Media.ALBUM, album)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val uri = contentResolver.insert(collection, values)
+                ?: throw IOException("Android could not create a Music library item.")
+            try {
+                val output = contentResolver.openOutputStream(uri, "w")
+                    ?: throw IOException("Android could not open the Music library item.")
+                source.inputStream().use { input ->
+                    output.use { input.copyTo(it) }
+                }
+                val ready = ContentValues().apply {
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                }
+                contentResolver.update(uri, ready, null, null)
+                return uri
+            } catch (error: Exception) {
+                try { contentResolver.delete(uri, null, null) } catch (_: Exception) {}
+                throw error
+            }
+        }
+
+        // Legacy fallback for Android 9 and earlier, where RELATIVE_PATH and
+        // pending MediaStore inserts are not available.
+        val musicDirectory = Environment
+            .getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+            .resolve("ZenoraChat")
+        if (!musicDirectory.exists() && !musicDirectory.mkdirs()) {
+            throw IOException("Unable to create the ZenoraChat Music folder.")
+        }
+        var destination = File(musicDirectory, cleanName)
+        if (destination.exists()) {
+            if (destination.length() == source.length()) {
+                val existingUri = contentResolver.query(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                    arrayOf(MediaStore.Audio.Media._ID),
+                    MediaStore.MediaColumns.DATA + "=?",
+                    arrayOf(destination.absolutePath),
+                    null
+                )
+                existingUri?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        return Uri.withAppendedPath(
+                            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                            cursor.getLong(0).toString()
+                        )
+                    }
+                }
+            }
+            val base = destination.nameWithoutExtension
+            val extension = destination.extension
+            destination = File(
+                musicDirectory,
+                base + "-" + System.currentTimeMillis() +
+                    if (extension.isBlank()) "" else ".$extension"
+            )
+        }
+        source.inputStream().use { input ->
+            destination.outputStream().use { output -> input.copyTo(output) }
+        }
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DATA, destination.absolutePath)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, destination.name)
+            put(MediaStore.MediaColumns.MIME_TYPE, cleanMime)
+            put(MediaStore.Audio.Media.TITLE, title.ifBlank { destination.name })
+            put(MediaStore.Audio.Media.ARTIST, artist)
+            put(MediaStore.Audio.Media.ALBUM, album)
+        }
+        return contentResolver.insert(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            values
+        ) ?: throw IOException("Android could not index the saved music file.")
     }
 
     private fun trimAacFile(

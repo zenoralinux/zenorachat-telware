@@ -12,6 +12,8 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_music_track_row.dart';
+import 'package:telware_cross_platform/features/chat/utils/forward_message_navigation.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_music_export_service.dart';
 
 class ZenoraMusicMessageWidget extends StatefulWidget {
   const ZenoraMusicMessageWidget({
@@ -257,7 +259,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
           debugPrint('Zenora music playback could not start: $error');
           if (mounted) {
             setState(() => _errorMessage =
-                'پخش موسیقی ناموفق بود؛ دوباره تلاش کنید');
+                'Music playback failed. Tap to retry.');
           }
           return;
         }
@@ -270,7 +272,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
   Future<void> _downloadMusic({bool autoPlayAfterDownload = true}) async {
     final url = widget.downloadUrl.trim();
     if (url.isEmpty) {
-      setState(() => _errorMessage = 'مسیر دانلود موسیقی دریافت نشد');
+      setState(() => _errorMessage = 'The music download URL is unavailable.');
       return;
     }
     if (_isDownloading) return;
@@ -316,7 +318,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
           debugPrint('Zenora music playback after download failed: $playbackError');
           if (mounted) {
             setState(() => _errorMessage =
-                'دانلود انجام شد، اما پخش موسیقی شروع نشد؛ دوباره تلاش کنید');
+                'Music was downloaded, but playback could not start. Tap to retry.');
           }
         }
       }
@@ -326,7 +328,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
       if (!wasCancelled && mounted) {
         debugPrint('Zenora music download failed: $error');
         setState(() => _errorMessage =
-            'دانلود ناموفق بود؛ برای تلاش مجدد بزنید');
+            'Download failed. Tap to retry.');
       }
     } finally {
       if (mounted) {
@@ -673,7 +675,7 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
                       ),
                       padding: EdgeInsets.zero,
                       visualDensity: VisualDensity.compact,
-                      tooltip: playing ? 'توقف' : 'ادامه پخش',
+                      tooltip: playing ? 'Pause' : 'Resume playback',
                       onPressed: () => unawaited(service.togglePlayback()),
                       icon: Icon(
                         playing
@@ -692,7 +694,7 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
                   ),
                   padding: EdgeInsets.zero,
                   visualDensity: VisualDensity.compact,
-                  tooltip: 'توقف کامل',
+                  tooltip: 'Stop playback',
                   onPressed: () => unawaited(service.stopPlayback()),
                   icon: Icon(
                     Icons.close_rounded,
@@ -767,17 +769,17 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
           if (errorText.contains('ROOM_NOT_FOUND') ||
               errorText.contains('FORBIDDEN') ||
               errorText.contains('ROOM_BLOCKED')) {
-            _queueErrorMessage = 'دسترسی به موسیقی این گفتگو تأیید نشد.';
+            _queueErrorMessage = 'Access to this chat’s music could not be verified.';
           } else if (errorText.contains('MEDIA_SCHEMA_UNAVAILABLE')) {
-            _queueErrorMessage = 'ساختار رسانه در سرور آماده نیست.';
+            _queueErrorMessage = 'The server media schema is not available yet.';
           } else if (errorText.contains('MUSIC_LIST_BAD_JSON') ||
               errorText.contains('MUSIC_LIST_INVALID_RESPONSE')) {
-            _queueErrorMessage = 'پاسخ سرور برای فهرست موسیقی معتبر نیست.';
+            _queueErrorMessage = 'The server returned an invalid music list.';
           } else if (errorText.contains('PAGINATION')) {
-            _queueErrorMessage = 'دریافت کامل صف موسیقی از سرور ناموفق بود.';
+            _queueErrorMessage = 'The full music queue could not be loaded.';
           } else {
             _queueErrorMessage =
-                'دریافت صف موسیقی ناموفق بود؛ اتصال و دسترسی گفتگو را بررسی کنید.';
+                'Could not load the music queue. Check your connection and chat access.';
           }
         });
       }
@@ -791,6 +793,56 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
     await _loadQueue();
   }
 
+
+  void _showTrackActionNotice(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: isError ? Palette.error : Palette.trinary,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+  }
+
+  Future<void> _handleTrackMenuAction(
+    String action,
+    ZenoraMusicTrack track,
+  ) async {
+    if (action == 'show_in_chat') {
+      await openMusicTrackInChat(
+        context: context,
+        roomId: track.roomId,
+        messageId: track.messageId,
+        uploadId: track.uploadId,
+      );
+      return;
+    }
+    if (action == 'forward') {
+      await openForwardMusicTrackDestination(
+        context: context,
+        sourceRoomId: track.roomId,
+        messageId: int.tryParse(track.messageId) ?? 0,
+        uploadId: track.uploadId,
+      );
+      return;
+    }
+    if (action != 'save') return;
+
+    _showTrackActionNotice('Saving to Music…');
+    try {
+      await ZenoraMusicExportService.instance.saveTrack(track);
+      if (mounted) _showTrackActionNotice('Saved to Music.');
+    } catch (error) {
+      debugPrint('Zenora music export failed: $error');
+      if (mounted) {
+        _showTrackActionNotice('Could not save this track: $error', isError: true);
+      }
+    }
+  }
 
   String _formatTime(Duration value) {
     final seconds = value.inSeconds < 0 ? 0 : value.inSeconds;
@@ -836,7 +888,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'موسیقی گفتگو',
+                          'Chat music',
                           style: TextStyle(
                             color: Palette.primaryText,
                             fontSize: 15,
@@ -844,7 +896,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                           ),
                         ),
                         Text(
-                          'صف پخش و آهنگ فعلی',
+                          'Queue and now playing',
                           style: TextStyle(
                             color: Palette.accentText,
                             fontSize: 11,
@@ -854,7 +906,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'بستن پلیر',
+                    tooltip: 'Close player',
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(
                       Icons.keyboard_arrow_down_rounded,
@@ -883,7 +935,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                             const SizedBox(width: 7),
                             Expanded(
                               child: Text(
-                                'صف پخش همین گفتگو · ${tracks.length}',
+                                'This chat’s queue · ${tracks.length}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -902,7 +954,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                                 ),
                               ),
                             IconButton(
-                              tooltip: 'بارگذاری دوباره صف',
+                              tooltip: 'Refresh queue',
                               visualDensity: VisualDensity.compact,
                               onPressed: _queueLoading
                                   ? null
@@ -942,7 +994,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                                 onPressed: _queueLoading
                                     ? null
                                     : () => unawaited(_refreshQueue()),
-                                child: const Text('تلاش مجدد'),
+                                child: const Text('Retry'),
                               ),
                             ],
                           ),
@@ -978,9 +1030,9 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                                       const SizedBox(height: 10),
                                       Text(
                                         _queueLoading
-                                            ? 'در حال دریافت فهرست موسیقی…'
+                                            ? 'Loading music…'
                                             : (_queueErrorMessage ??
-                                                'در این گفتگو آهنگی پیدا نشد'),
+                                                'No music found in this chat.'),
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
                                           color: _queueErrorMessage != null
@@ -999,7 +1051,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                                             Icons.refresh_rounded,
                                             size: 16,
                                           ),
-                                          label: const Text('تلاش مجدد'),
+                                          label: const Text('Retry'),
                                         ),
                                       ],
                                     ],
@@ -1025,6 +1077,9 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                                   return ZenoraMusicTrackRow(
                                     track: item,
                                     highlighted: current,
+                                    showOverflowMenu: true,
+                                    onOverflowAction: (action) =>
+                                        unawaited(_handleTrackMenuAction(action, item)),
                                   );
                                 },
                               ),
@@ -1057,7 +1112,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
               ),
             ),
             child: const Text(
-              'آهنگی از این گفتگو در حال پخش نیست',
+              'No track from this chat is currently playing.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Palette.accentText,
@@ -1235,7 +1290,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   IconButton(
-                    tooltip: 'پخش تصادفی',
+                    tooltip: 'Shuffle',
                     visualDensity: VisualDensity.compact,
                     onPressed: () => setState(() => _service.toggleShuffle()),
                     icon: Icon(
@@ -1247,7 +1302,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'آهنگ قبلی',
+                    tooltip: 'Previous track',
                     visualDensity: VisualDensity.compact,
                     onPressed: () => unawaited(_service.previousTrack()),
                     icon: const Icon(
@@ -1291,7 +1346,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                             child: ColoredBox(color: Color(0x66000000)),
                           ),
                         IconButton(
-                          tooltip: playing ? 'توقف' : 'پخش',
+                          tooltip: playing ? 'Pause' : 'Play',
                           onPressed: () => unawaited(_service.togglePlayback()),
                           icon: Icon(
                             playing
@@ -1305,7 +1360,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'آهنگ بعدی',
+                    tooltip: 'Next track',
                     visualDensity: VisualDensity.compact,
                     onPressed: () => unawaited(_service.nextTrack()),
                     icon: const Icon(
@@ -1315,7 +1370,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'تکرار',
+                    tooltip: 'Repeat',
                     visualDensity: VisualDensity.compact,
                     onPressed: () => setState(() => _service.cycleRepeatMode()),
                     icon: Icon(

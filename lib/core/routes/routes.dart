@@ -223,6 +223,11 @@ class Routes {
                   InboxScreen(
                     onChatSelected: (_) {},
                     forwardMessages: forwardMessages,
+                    forwardMusicTrack: extra['forward_music_track'] is Map
+                        ? (extra['forward_music_track'] as Map).map(
+                            (key, value) => MapEntry(key.toString(), value),
+                          )
+                        : null,
                     excludedChatId: extra['excluded_chat_id']?.toString(),
                     initializeController: false,
                   ),
@@ -251,6 +256,11 @@ class Routes {
                     onChatSelected: (_) {},
                     archivedOnly: true,
                     forwardMessages: forwardMessages,
+                    forwardMusicTrack: extra['forward_music_track'] is Map
+                        ? (extra['forward_music_track'] as Map).map(
+                            (key, value) => MapEntry(key.toString(), value),
+                          )
+                        : null,
                     excludedChatId: extra['excluded_chat_id']?.toString(),
                     initializeController: false,
                   ),
@@ -478,6 +488,9 @@ class Routes {
                         chatModel: chat,
                         chatId: chat.id ?? '',
                         initialMessageId: extra['message_id']?.toString(),
+                        initialUploadId: int.tryParse(
+                          (extra['upload_id'] ?? '').toString(),
+                        ),
                         isRoomPreview: extra['is_room_preview'] == true,
                         forwardedMessages: forwarded is List
                             ? forwarded.whereType<MessageModel>().toList()
@@ -492,6 +505,9 @@ class Routes {
                       ChatScreen(
                         chatId: chatId,
                         initialMessageId: extra['message_id']?.toString(),
+                        initialUploadId: int.tryParse(
+                          (extra['upload_id'] ?? '').toString(),
+                        ),
                       ),
                     );
                   }

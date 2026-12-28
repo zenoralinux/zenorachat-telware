@@ -1391,6 +1391,53 @@ class ChattingController {
   }
 
 
+  /// Forwards one selected music attachment without copying sibling files.
+  Future<Map<String, dynamic>> forwardMusicTrack({
+    required String sourceRoomId,
+    required String targetRoomId,
+    required int messageId,
+    required int uploadId,
+  }) async {
+    if (USE_MOCK_DATA) {
+      throw const ZenoraApiException('FORWARD_UNAVAILABLE_IN_MOCK_MODE', 409);
+    }
+    final sourceId = int.tryParse(sourceRoomId.trim()) ?? 0;
+    final targetId = int.tryParse(targetRoomId.trim()) ?? 0;
+    if (sourceId <= 0 || targetId <= 0 || sourceId == targetId ||
+        messageId <= 0 || uploadId <= 0) {
+      throw const ZenoraApiException('INVALID_FORWARD_DESTINATION', 422);
+    }
+
+    final response = await _remoteRepository.forwardSingleMessage(
+      messageId: messageId,
+      targetRoomId: targetId,
+      uploadId: uploadId,
+    );
+    final createdId = int.tryParse((response['id'] ?? '').toString()) ?? 0;
+    final forwardedUploadId =
+        int.tryParse((response['forwarded_upload_id'] ?? '').toString()) ?? 0;
+    if (createdId <= 0 || forwardedUploadId != uploadId) {
+      throw const ZenoraApiException('SELECTIVE_FORWARD_NOT_CONFIRMED', 502);
+    }
+
+    await getUserChats(forceRefresh: true);
+    final refreshed = await loadOldMsgs(
+      chatId: targetRoomId,
+      count: 80,
+      pageMsgId: '',
+    );
+    if (!refreshed) {
+      debugPrint('Music track forward succeeded but destination history refresh failed for $targetRoomId.');
+    }
+    return <String, dynamic>{
+      'ok': true,
+      'forwarded_count': 1,
+      'id': createdId,
+      'forwarded_upload_id': forwardedUploadId,
+    };
+  }
+
+
   /// Sends an already-imported GIF through Zenora's upload_id contract.
   /// The message is reconciled from server history, preserving canonical metadata.
   Future<bool> sendSavedGifMessage({

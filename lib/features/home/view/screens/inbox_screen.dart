@@ -30,6 +30,7 @@ class InboxScreen extends ConsumerStatefulWidget {
   final Function(ChatModel) onChatSelected;
   final bool archivedOnly;
   final List<MessageModel>? forwardMessages;
+  final Map<String, dynamic>? forwardMusicTrack;
   final String? excludedChatId;
   final bool initializeController;
   const InboxScreen({
@@ -37,6 +38,7 @@ class InboxScreen extends ConsumerStatefulWidget {
     required this.onChatSelected,
     this.archivedOnly = false,
     this.forwardMessages,
+    this.forwardMusicTrack,
     this.excludedChatId,
     this.initializeController = true,
   });
@@ -65,7 +67,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       Duration(milliseconds: 180);
 
   bool get _isSelectionMode => _selectedChatIds.isNotEmpty;
-  bool get _isForwardDestinationMode => widget.forwardMessages?.isNotEmpty == true;
+  bool get _isForwardDestinationMode =>
+      widget.forwardMessages?.isNotEmpty == true ||
+      widget.forwardMusicTrack != null;
 
   @override
   void initState() {
@@ -136,6 +140,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         Routes.archiveChatsScreen,
         extra: <String, dynamic>{
           'forward_messages': widget.forwardMessages,
+          'forward_music_track': widget.forwardMusicTrack,
           'excluded_chat_id': widget.excludedChatId,
         },
       );

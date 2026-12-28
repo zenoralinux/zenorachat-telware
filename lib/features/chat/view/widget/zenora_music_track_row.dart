@@ -133,10 +133,14 @@ class ZenoraMusicTrackRow extends StatefulWidget {
     super.key,
     required this.track,
     this.highlighted = false,
+    this.showOverflowMenu = false,
+    this.onOverflowAction,
   });
 
   final ZenoraMusicTrack track;
   final bool highlighted;
+  final bool showOverflowMenu;
+  final ValueChanged<String>? onOverflowAction;
 
   @override
   State<ZenoraMusicTrackRow> createState() => _ZenoraMusicTrackRowState();
@@ -385,6 +389,47 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
                   ],
                 ),
               ),
+              if (widget.showOverflowMenu)
+                PopupMenuButton<String>(
+                  tooltip: 'More options',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 36,
+                    height: 40,
+                  ),
+                  icon: const Icon(
+                    Icons.more_vert_rounded,
+                    color: Palette.accentText,
+                    size: 20,
+                  ),
+                  onSelected: widget.onOverflowAction,
+                  itemBuilder: (context) => const <PopupMenuEntry<String>>[
+                    PopupMenuItem<String>(
+                      value: 'save',
+                      child: ListTile(
+                        dense: true,
+                        leading: Icon(Icons.save_alt_rounded),
+                        title: Text('Save to Music'),
+                      ),
+                    ),
+                    PopupMenuItem<String>(
+                      value: 'forward',
+                      child: ListTile(
+                        dense: true,
+                        leading: Icon(Icons.forward_rounded),
+                        title: Text('Forward'),
+                      ),
+                    ),
+                    PopupMenuItem<String>(
+                      value: 'show_in_chat',
+                      child: ListTile(
+                        dense: true,
+                        leading: Icon(Icons.chat_bubble_outline_rounded),
+                        title: Text('Show in Chat'),
+                      ),
+                    ),
+                  ],
+                ),
             ],
           ),
         ),
