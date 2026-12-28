@@ -3356,6 +3356,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                       onEdit: _onEdit,
                                       messageKeys: _messageKeys,
                                       highlightedMessageId: _highlightedPinnedMessageId,
+                                      highlightedUploadId: widget.initialUploadId,
                                       highlightedReactionMessageId: _highlightedReactionMessageId,
                                       highlightedReactionEmoji: _highlightedReactionEmoji,
                                       chat: chat,
