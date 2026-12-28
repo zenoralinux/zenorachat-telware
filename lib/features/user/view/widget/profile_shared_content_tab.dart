@@ -520,7 +520,9 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
             );
           }
           return _ProfileVoiceTrackRow(
-            key: ValueKey<String>('profile-voice-${widget.roomId}-$messageId-${item['upload_id'] ?? ''}'),
+            key: ValueKey<String>(
+              'profile-voice-${widget.roomId}-${item['message_id'] ?? ''}-${item['upload_id'] ?? ''}',
+            ),
             item: item,
             roomId: widget.roomId,
             name: name,
