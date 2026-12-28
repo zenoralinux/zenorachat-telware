@@ -1,12 +1,18 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_music_track_row.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/video_note_player_widget.dart';
+import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_voice_playback_service.dart';
 import 'package:open_file/open_file.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_profile_repository.dart';
 
@@ -397,14 +403,19 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
   Widget _buildFileList() {
     return ListView.separated(
       controller: _scrollController,
-      padding: widget.type == 'music'
+      padding: widget.type == 'music' || widget.type == 'voice'
           ? EdgeInsets.zero
           : const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       itemCount: _items.length,
-      separatorBuilder: (_, __) => widget.type == 'music'
-          ? const Divider(height: 1, indent: 90, endIndent: 16,
-              color: Palette.background)
-          : const Divider(height: 1),
+      separatorBuilder: (_, __) =>
+          widget.type == 'music' || widget.type == 'voice'
+              ? const Divider(
+                  height: 1,
+                  indent: 90,
+                  endIndent: 16,
+                  color: Palette.background,
+                )
+              : const Divider(height: 1),
       itemBuilder: (context, index) {
         final item = _items[index];
         if (widget.type == 'music') {
@@ -423,16 +434,104 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
         final album = (item['album'] ?? '').toString().trim();
         final kind = (item['media_kind'] ?? '').toString().toLowerCase();
         final isVideoNote = kind == 'video_note';
+
+        if (widget.type == 'voice') {
+          final subtitle = <String>[
+            if (isVideoNote) 'Video message' else 'Voice message',
+            size,
+            duration,
+            date,
+          ].where((value) => value.isNotEmpty).join(' · ');
+          if (isVideoNote) {
+            final messageId = (item['message_id'] ?? '').toString();
+            final uploadId =
+                int.tryParse((item['upload_id'] ?? '').toString()) ?? 0;
+            final downloadUrl = _repository.protectedDownloadUrl(item['file_url']);
+            final thumbnailUrl = _repository.protectedDownloadUrl(
+              item['thumbnail_url'] ?? item['preview_url'],
+            );
+            return Material(
+              color: Colors.transparent,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: VideoNotePlayerWidget(
+                        filePath: (item['file_path'] ?? '').toString().trim().isEmpty
+                            ? null
+                            : item['file_path'].toString(),
+                        fileName: name,
+                        downloadUrl: downloadUrl,
+                        thumbnailUrl: thumbnailUrl,
+                        duration: int.tryParse((item['media_duration'] ?? '').toString()),
+                        messageKey: '${widget.roomId}:$messageId',
+                        roomId: widget.roomId.toString(),
+                        messageId: messageId,
+                        uploadId: uploadId,
+                        sizeBytes: int.tryParse((item['size_bytes'] ?? '').toString()) ?? 0,
+                        diameter: 48,
+                        expandWhilePlaying: false,
+                        onDownloadTap: (_) {},
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: InkWell(
+                        onTap: widget.onOpenMedia == null
+                            ? () => _openFile(item)
+                            : () => widget.onOpenMedia!(item),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Palette.primaryText,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Palette.accentText,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+          return _ProfileVoiceTrackRow(
+            key: ValueKey<String>('profile-voice-${widget.roomId}-$messageId-${item['upload_id'] ?? ''}'),
+            item: item,
+            roomId: widget.roomId,
+            name: name,
+            subtitle: subtitle,
+            repository: _repository,
+          );
+        }
+
         return ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
           leading: CircleAvatar(
             backgroundColor: Theme.of(context).colorScheme.primaryContainer,
             child: Icon(
-              widget.type == 'voice'
-                  ? Icons.mic_none_rounded
-                  : widget.type == 'music'
-                      ? Icons.music_note_rounded
-                      : Icons.insert_drive_file_outlined,
+              Icons.insert_drive_file_outlined,
               color: Theme.of(context).colorScheme.onPrimaryContainer,
             ),
           ),
@@ -448,29 +547,8 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          trailing: widget.type == 'voice'
-              ? (isVideoNote && widget.onOpenMedia != null
-                  ? IconButton(
-                      tooltip: 'Open video message',
-                      onPressed: () => widget.onOpenMedia!(item),
-                      icon: const Icon(Icons.play_circle_outline_rounded),
-                    )
-                  : _VoicePlaybackButton(
-                      item: item,
-                      roomId: widget.roomId,
-                      repository: _repository,
-                    ))
-              : widget.type == 'music'
-                  ? _VoicePlaybackButton(
-                      item: item,
-                      roomId: widget.roomId,
-                      repository: _repository,
-                      isMusic: true,
-                    )
-                  : const Icon(Icons.download_rounded),
-          onTap: widget.type == 'voice' || widget.type == 'music'
-              ? null
-              : () => _openFile(item),
+          trailing: const Icon(Icons.download_rounded),
+          onTap: () => _openFile(item),
         );
       },
     );
@@ -713,87 +791,260 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
   }
 }
 
-class _VoicePlaybackButton extends StatefulWidget {
+class _ProfileVoiceTrackRow extends StatefulWidget {
   final Map<String, dynamic> item;
   final int roomId;
+  final String name;
+  final String subtitle;
   final ZenoraProfileRepository repository;
-  final bool isMusic;
 
-  const _VoicePlaybackButton({
+  const _ProfileVoiceTrackRow({
+    super.key,
     required this.item,
     required this.roomId,
+    required this.name,
+    required this.subtitle,
     required this.repository,
-    this.isMusic = false,
   });
 
   @override
-  State<_VoicePlaybackButton> createState() => _VoicePlaybackButtonState();
+  State<_ProfileVoiceTrackRow> createState() => _ProfileVoiceTrackRowState();
 }
 
-class _VoicePlaybackButtonState extends State<_VoicePlaybackButton> {
-  final AudioPlayer _player = AudioPlayer();
-  bool _busy = false;
+class _ProfileVoiceTrackRowState extends State<_ProfileVoiceTrackRow> {
+  final ZenoraVoicePlaybackService _playback =
+      ZenoraVoicePlaybackService.instance;
+  final ZenoraMediaTransferManager _transfers =
+      ZenoraMediaTransferManager.instance;
+  StreamSubscription<PlayerState>? _playerStateSubscription;
+
   String? _localPath;
+  bool _pendingAction = false;
+  String? _errorMessage;
+
+  int get _messageId =>
+      int.tryParse((widget.item['message_id'] ?? '').toString()) ?? 0;
+  String get _messageKey => '${widget.roomId}:$_messageId';
+  String get _cacheKey => 'voice-${widget.roomId}-$_messageId';
+  String get _fileName {
+    final raw = (widget.item['original_name'] ?? '').toString().trim();
+    return raw.isEmpty ? 'voice.m4a' : raw;
+  }
+  String get _url => widget.repository.protectedDownloadUrl(widget.item['file_url']);
+  bool get _isDownloading =>
+      _pendingAction || _transfers.isDownloading(_cacheKey);
+  bool get _isPlaying =>
+      _playback.isActive(_messageKey) && _playback.player.playing;
+  double? get _progress => _transfers.progressFor(_cacheKey);
+
+  @override
+  void initState() {
+    super.initState();
+    _playback.activeMessageKey.addListener(_refresh);
+    _transfers.revisionNotifier.addListener(_refresh);
+    _playerStateSubscription = _playback.playerStateStream.listen((_) {
+      if (mounted) setState(() {});
+    });
+    unawaited(_restoreCachedFile());
+  }
+
+  @override
+  void didUpdateWidget(covariant _ProfileVoiceTrackRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.roomId != widget.roomId ||
+        (oldWidget.item['message_id'] ?? '') !=
+            (widget.item['message_id'] ?? '') ||
+        (oldWidget.item['upload_id'] ?? '') !=
+            (widget.item['upload_id'] ?? '') ||
+        oldWidget.item['file_url'] != widget.item['file_url']) {
+      _localPath = null;
+      _errorMessage = null;
+      unawaited(_restoreCachedFile());
+    }
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _restoreCachedFile() async {
+    if (_messageId <= 0 || _url.isEmpty) return;
+    try {
+      final cached = await ZenoraApiClient.instance.cachedProtectedMediaPath(
+        url: _url,
+        cacheKey: _cacheKey,
+        fileName: _fileName,
+      );
+      if (!mounted || cached == null) return;
+      final file = File(cached);
+      if (await file.exists() && await file.length() > 0) {
+        setState(() {
+          _localPath = cached;
+          _errorMessage = null;
+        });
+      }
+    } catch (error) {
+      debugPrint('Profile voice cache restore failed: $error');
+    }
+  }
+
+  Future<void> _handleAction() async {
+    if (_transfers.isDownloading(_cacheKey)) {
+      _transfers.cancel(_cacheKey);
+      return;
+    }
+    if (_pendingAction || _messageId <= 0) return;
+
+    final path = (_localPath ?? '').trim();
+    if (path.isNotEmpty) {
+      final file = File(path);
+      if (await file.exists() && await file.length() > 0) {
+        try {
+          await _playback.togglePlay(messageKey: _messageKey, filePath: path);
+          if (mounted) setState(() => _errorMessage = null);
+          return;
+        } catch (error) {
+          if (mounted) setState(() => _errorMessage = 'Voice playback failed. Tap to retry.');
+          debugPrint('Profile voice playback failed: $error');
+          return;
+        }
+      }
+      if (mounted) setState(() => _localPath = null);
+    }
+
+    if (_url.isEmpty) {
+      if (mounted) setState(() => _errorMessage = 'Voice download URL is unavailable.');
+      return;
+    }
+
+    setState(() {
+      _pendingAction = true;
+      _errorMessage = null;
+    });
+    try {
+      final cached = await ZenoraApiClient.instance.cachedProtectedMediaPath(
+        url: _url,
+        cacheKey: _cacheKey,
+        fileName: _fileName,
+      );
+      if (cached != null) {
+        final file = File(cached);
+        if (await file.exists() && await file.length() > 0) {
+          if (mounted) setState(() => _localPath = cached);
+          await _playback.togglePlay(messageKey: _messageKey, filePath: cached);
+          return;
+        }
+      }
+
+      final savedPath = await _transfers.download(
+        url: _url,
+        fileName: _fileName,
+        cacheKey: _cacheKey,
+      );
+      final savedFile = File(savedPath);
+      if (!await savedFile.exists() || await savedFile.length() <= 0) {
+        throw StateError('The downloaded voice file is missing or empty.');
+      }
+      if (mounted) {
+        setState(() {
+          _localPath = savedPath;
+          _errorMessage = null;
+        });
+      }
+      // Like the chat bubble, the first tap downloads; the next tap plays.
+    } on DioException catch (error) {
+      if (error.type != DioExceptionType.cancel && mounted) {
+        setState(() => _errorMessage = 'Download failed. Tap to retry.');
+      }
+    } catch (error) {
+      if (mounted) setState(() => _errorMessage = 'Download failed. Tap to retry.');
+      debugPrint('Profile voice download failed: $error');
+    } finally {
+      if (mounted) setState(() => _pendingAction = false);
+    }
+  }
 
   @override
   void dispose() {
-    _player.dispose();
+    _playback.activeMessageKey.removeListener(_refresh);
+    _transfers.revisionNotifier.removeListener(_refresh);
+    _playerStateSubscription?.cancel();
     super.dispose();
-  }
-
-  Future<void> _toggle() async {
-    if (_busy) return;
-    if (_player.playing) {
-      await _player.pause();
-      if (mounted) setState(() {});
-      return;
-    }
-    setState(() => _busy = true);
-    try {
-      _localPath ??= await widget.repository.downloadSharedFile(
-        widget.item,
-        roomId: widget.roomId,
-      );
-      if (_player.processingState == ProcessingState.idle) {
-        await _player.setFilePath(_localPath!);
-      }
-      await _player.play();
-    } catch (error) {
-      debugPrint('[Zenora profile] voice playback failed: ' + error.toString());
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Voice message could not be played.')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<PlayerState>(
-      stream: _player.playerStateStream,
-      builder: (context, snapshot) {
-        final playing = snapshot.data?.playing ?? false;
-        return IconButton(
-          tooltip: playing
-              ? (widget.isMusic ? 'Pause music' : 'Pause voice message')
-              : (widget.isMusic ? 'Play music' : 'Play voice message'),
-          onPressed: _busy ? null : _toggle,
-          icon: _busy
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Icon(playing
-                  ? Icons.pause_rounded
-                  : widget.isMusic
-                      ? Icons.music_note_rounded
-                      : Icons.play_arrow_rounded),
-        );
-      },
+    final hasLocalFile = (_localPath ?? '').trim().isNotEmpty &&
+        File(_localPath!).existsSync();
+    final downloading = _isDownloading;
+    final action = _errorMessage != null
+        ? ZenoraTelegramMediaActionType.retry
+        : hasLocalFile
+            ? (_isPlaying
+                ? ZenoraTelegramMediaActionType.pause
+                : ZenoraTelegramMediaActionType.play)
+            : ZenoraTelegramMediaActionType.download;
+
+    return Material(
+      color: _playback.isActive(_messageKey)
+          ? Palette.accent.withOpacity(.08)
+          : Colors.transparent,
+      child: InkWell(
+        onTap: _handleAction,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 48,
+                height: 48,
+                child: ZenoraMusicArtworkActionButton(
+                  action: action,
+                  size: 48,
+                  showProgress: downloading,
+                  progress: _progress,
+                  tooltip: downloading
+                      ? 'Cancel download'
+                      : _errorMessage ??
+                          (hasLocalFile
+                              ? (_isPlaying ? 'Pause voice message' : 'Play voice message')
+                              : 'Download voice message'),
+                  onPressed: _handleAction,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      widget.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Palette.primaryText,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      widget.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Palette.accentText,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
