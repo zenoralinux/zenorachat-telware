@@ -1,6 +1,7 @@
 name: Build and publish Zenora chat Android APK
 # Media metadata and Telegram-style in-bubble message status parity.
 # Android music MediaSession, lock-screen, notification and Bluetooth transport controls.
+# Keep existing audio interruption behavior unchanged on non-Android Flutter targets.
 
 on:
   push:
