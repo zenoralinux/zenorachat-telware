@@ -25,6 +25,7 @@ on:
       - fix/zenora-back-gesture-media-anchor-gradient-20261225
       - fix/zenora-chat-scroll-back-skeleton-greeting-sticker-20261225
       - fix/zenora-chat-back-reply-gesture-arbitration-20261225
+      - fix/zenora-add-members-exact-new-group-ui-20261228
       - fix/zenora-outgoing-reply-header-white-20261226
       - fix/zenora-autodownload-engine-network-policy-20261227
       - fix/zenora-autodownload-central-engine-retry-20261227
@@ -1290,13 +1291,17 @@ jobs:
           grep -Fq "ValueKey<String>('zenora-profile-photo-viewport')" lib/features/user/view/widget/zenora_profile_photo_viewer.dart
           grep -Fq 'ZenoraAddMemberTile(' lib/features/groups/view/screens/add_members_screen.dart
           grep -Fq 'presenceStatusLabel(' lib/features/groups/view/widget/zenora_add_member_tile.dart
-          grep -Fq '_selectedMembersStrip()' lib/features/groups/view/screens/add_members_screen.dart
+          grep -Fq 'AuthFloatingActionButton(' lib/features/groups/view/screens/add_members_screen.dart
+          grep -Fq 'showSelected: selected' lib/features/groups/view/widget/zenora_add_member_tile.dart
+          grep -Fq 'SelectionCheckIndicator' lib/features/chat/view/widget/member_tile_widget.dart
+          ! grep -Fq 'ChoiceChip(' lib/features/groups/view/screens/add_members_screen.dart
+          ! grep -Fq '_selectedMembersStrip' lib/features/groups/view/screens/add_members_screen.dart
           grep -Fq 'room_profile_photos_upload.php' lib/features/groups/repository/zenora_room_profile_repository.dart
           flutter analyze --no-fatal-warnings --no-fatal-infos lib/features/groups/view/screens/add_members_screen.dart lib/features/groups/view/widget/zenora_add_member_tile.dart lib/features/user/view/widget/zenora_profile_photo_viewer.dart test/features/groups/zenora_add_member_tile_test.dart test/features/user/zenora_profile_photo_viewer_test.dart
           flutter test test/features/groups/group_creation_navigation_test.dart
           flutter test test/features/groups/zenora_add_member_tile_test.dart
           flutter test test/features/user/zenora_profile_photo_viewer_test.dart
-          echo "Telegram-style Add Members shared rows, selected strip, privacy-safe presence and viewport-fitted profile photos verified."
+          echo "New Group-matched Add Members rows, avatar selection, privacy-safe presence and viewport-fitted profile photos verified."
 
       - name: Build release APK
         id: apk
