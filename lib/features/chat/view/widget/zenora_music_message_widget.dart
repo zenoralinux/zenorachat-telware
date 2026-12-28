@@ -1162,7 +1162,9 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                       .toDouble();
                   return Column(
                     children: [
-                      SliderTheme(
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: SliderTheme(
                         data: SliderTheme.of(context).copyWith(
                           trackHeight: 3,
                           thumbShape:
@@ -1188,6 +1190,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                                     )
                                 : null,
                           ),
+                        ),
                         ),
                       ),
                       Directionality(
