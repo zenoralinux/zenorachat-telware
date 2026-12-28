@@ -599,7 +599,9 @@ class _VideoNotePlayerWidgetState extends State<VideoNotePlayerWidget>
     final diameter = isPlaying && widget.expandWhilePlaying
         ? (MediaQuery.sizeOf(context).width * .72).clamp(240.0, 320.0).toDouble()
         : widget.diameter;
-    final centerActionSize = (diameter * .58).clamp(22.0, 64.0).toDouble();
+    final centerActionSize = diameter >= 88
+        ? 56.0
+        : (diameter * .58).clamp(22.0, 56.0).toDouble();
     _renderedDiameter = diameter;
 
     final IconData centerIcon = _errorMessage != null
