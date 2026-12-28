@@ -271,10 +271,22 @@ class ZenoraMusicPlaybackService {
         _player.processingStateStream.listen(_handleProcessingState);
     currentTrackNotifier.addListener(() => unawaited(_persistPlaybackState()));
     _player.playerStateStream.listen((state) {
-      if (!state.playing) unawaited(_persistPlaybackState());
-    });
-    _persistTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (_player.playing) unawaited(_persistPlaybackState());
+      if (state.playing) {
+        // Persist the playback cursor periodically only while audio is active.
+        // An always-on timer leaks into widget tests and wastes idle wakeups.
+        _persistTimer ??= Timer.periodic(const Duration(seconds: 5), (_) {
+          if (_player.playing) {
+            unawaited(_persistPlaybackState());
+          } else {
+            _persistTimer?.cancel();
+            _persistTimer = null;
+          }
+        });
+      } else {
+        _persistTimer?.cancel();
+        _persistTimer = null;
+        unawaited(_persistPlaybackState());
+      }
     });
   }
 
