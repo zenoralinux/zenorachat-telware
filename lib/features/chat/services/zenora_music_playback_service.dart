@@ -33,6 +33,7 @@ class ZenoraMusicTrack {
     required this.fileName,
     required this.downloadUrl,
     this.album = '',
+    this.uploadId = 0,
     this.artworkUrl = '',
     this.mime = 'audio/mpeg',
     this.sizeBytes = 0,
@@ -47,6 +48,7 @@ class ZenoraMusicTrack {
   final String title;
   final String artist;
   final String album;
+  final int uploadId;
   final String fileName;
   final String downloadUrl;
   final String artworkUrl;
@@ -56,8 +58,9 @@ class ZenoraMusicTrack {
   final String? filePath;
   final String? artworkPath;
 
-  String get cacheKey =>
-      'music-${_safeKeyPart(roomId)}-${_safeKeyPart(messageId)}';
+  String get cacheKey => uploadId > 0
+      ? 'music-${_safeKeyPart(roomId)}-${_safeKeyPart(messageId)}-${uploadId}'
+      : 'music-${_safeKeyPart(roomId)}-${_safeKeyPart(messageId)}';
 
   static String _safeKeyPart(String value) {
     final cleaned =
@@ -73,6 +76,7 @@ class ZenoraMusicTrack {
       title: title,
       artist: artist,
       album: album,
+      uploadId: uploadId,
       fileName: fileName,
       downloadUrl: downloadUrl,
       artworkUrl: artworkUrl,
@@ -156,13 +160,18 @@ class ZenoraMusicTrack {
         .toString()
         .trim();
     final rawId = (row['id'] ?? row['music_id'] ?? '').toString().trim();
+    final uploadId = int.tryParse((row['upload_id'] ?? 0).toString()) ?? 0;
+    final trackId = messageId.isNotEmpty
+        ? 'music-$messageId${uploadId > 0 ? '-$uploadId' : ''}'
+        : rawId;
     return ZenoraMusicTrack(
-      id: messageId.isNotEmpty ? 'music-$messageId' : rawId,
+      id: trackId,
       roomId: roomId,
       messageId: messageId,
       title: rawTitle.isNotEmpty ? rawTitle : 'Music',
       artist: (row['artist'] ?? '').toString().trim(),
       album: (row['album'] ?? '').toString().trim(),
+      uploadId: uploadId,
       fileName: rawFileName.isNotEmpty ? rawFileName : 'music.audio',
       downloadUrl: resolvedDownloadUrl,
       artworkUrl: artwork,
@@ -474,7 +483,7 @@ class ZenoraMusicPlaybackService {
         if (messageNumber <= 0 || track.downloadUrl.isEmpty) continue;
         // Never allow a malformed response to contaminate another room's queue.
         if (track.roomId.isNotEmpty && track.roomId != roomId) continue;
-        collected[track.messageId] = track;
+        collected[track.id] = track;
       }
 
       final paginationRaw = payload['pagination'];
