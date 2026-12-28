@@ -291,40 +291,45 @@ class ZenoraPushService {
     }
   }
 
-  Future<void> _pollMessages() async {
-    if (!_authenticated ||
-        !_foreground ||
+  Future<void> _pollMessages({bool allowBackground = false}) async {
+    if ((!_authenticated && !allowBackground) ||
+        (!_foreground && !allowBackground) ||
         _pollInProgress ||
         !Hive.isBoxOpen('zenora-push-state')) return;
 
     _pollInProgress = true;
     try {
-      final cursor =
-          int.tryParse(_box.get('notification_cursor') ?? '') ?? 0;
-      final response = await _api.dio.get<dynamic>(
-        'push_poll.php',
-        queryParameters: <String, dynamic>{
-          'after_id': cursor,
-          'exclude_room_id': int.tryParse(_activeRoomId) ?? 0,
-        },
-      );
-      final payload = _stringMap(response.data);
-      if (payload['ok'] != true) return;
+      // Foreground polls are one lightweight page every five seconds. A
+      // background FCM wake-up may drain up to four pages, without a timer,
+      // so batched/forwarded messages are not silently missed.
+      for (var page = 0; page < (allowBackground ? 4 : 1); page++) {
+        final cursor =
+            int.tryParse(_box.get('notification_cursor') ?? '') ?? 0;
+        final response = await _api.dio.get<dynamic>(
+          'push_poll.php',
+          queryParameters: <String, dynamic>{
+            'after_id': cursor,
+            'exclude_room_id': _foreground ? (int.tryParse(_activeRoomId) ?? 0) : 0,
+          },
+        );
+        final payload = _stringMap(response.data);
+        if (payload['ok'] != true) return;
 
-      final rows = payload['items'];
-      if (rows is List) {
-        for (final row in rows) {
-          if (row is Map) await _showMessage(_stringMap(row));
+        final rows = payload['items'];
+        if (rows is List) {
+          for (final row in rows) {
+            if (row is Map) await _showMessage(_stringMap(row));
+          }
         }
-      }
-      final next = int.tryParse((payload['next_cursor'] ?? '').toString());
-      if (next != null && next >= cursor) {
+        final next = int.tryParse((payload['next_cursor'] ?? '').toString());
+        if (next == null || next < cursor) return;
         await _box.put('notification_cursor', next.toString());
+        if (rows is! List || rows.length < 25 || next == cursor) return;
       }
     } on DioException catch (error) {
-      debugPrint('Zenora foreground push poll failed: ' + error.message.toString());
+      debugPrint('Zenora push poll failed: ' + error.message.toString());
     } catch (error) {
-      debugPrint('Zenora foreground push poll failed: ' + error.toString());
+      debugPrint('Zenora push poll failed: ' + error.toString());
     } finally {
       _pollInProgress = false;
     }
@@ -342,6 +347,14 @@ class ZenoraPushService {
       return;
     }
 
+    // A data-only FCM wake-up performs one authenticated cursor sync. This
+    // also retrieves messages preceding the trigger (for example a bulk
+    // forward) and avoids a second detail request for the triggering message.
+    await _pollMessages(allowBackground: true);
+    if (_readSeenIds().contains(messageId)) return;
+
+    // If the cursor was initialized between the message insert and delivery,
+    // use the exact message endpoint as a safe one-message fallback.
     try {
       final response = await _api.dio.get<dynamic>(
         'push_notification_payload.php',
@@ -351,8 +364,9 @@ class ZenoraPushService {
         },
       );
       final payload = _stringMap(response.data);
-      if (payload['ok'] != true || payload['message'] is! Map) return;
-      await _showMessage(_stringMap(payload['message']));
+      if (payload['ok'] == true && payload['message'] is Map) {
+        await _showMessage(_stringMap(payload['message']));
+      }
     } on DioException catch (error) {
       debugPrint('Zenora Push payload unavailable: ' +
           (error.response?.statusCode ?? 0).toString());
