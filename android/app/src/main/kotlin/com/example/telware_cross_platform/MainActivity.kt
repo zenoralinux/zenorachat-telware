@@ -434,9 +434,10 @@ class MainActivity : FlutterActivity() {
                 MediaStore.VOLUME_EXTERNAL_PRIMARY
             )
             val relativePath = Environment.DIRECTORY_MUSIC + "/ZenoraChat"
+            var displayName = cleanName
             val existing = contentResolver.query(
                 collection,
-                arrayOf(MediaStore.Audio.Media._ID),
+                arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.SIZE),
                 MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " +
                     MediaStore.MediaColumns.DISPLAY_NAME + "=?",
                 arrayOf(relativePath, cleanName),
@@ -444,16 +445,23 @@ class MainActivity : FlutterActivity() {
             )
             existing?.use { cursor ->
                 if (cursor.moveToFirst()) {
-                    val id = cursor.getLong(0)
-                    return Uri.withAppendedPath(collection, id.toString())
+                    val existingSize = cursor.getLong(1)
+                    if (existingSize == source.length()) {
+                        val id = cursor.getLong(0)
+                        return Uri.withAppendedPath(collection, id.toString())
+                    }
+                    val base = File(cleanName).nameWithoutExtension
+                    val extension = File(cleanName).extension
+                    displayName = base + "-" + System.currentTimeMillis() +
+                        if (extension.isBlank()) "" else ".$extension"
                 }
             }
 
             val values = ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, cleanName)
+                put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
                 put(MediaStore.MediaColumns.MIME_TYPE, cleanMime)
                 put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
-                put(MediaStore.Audio.Media.TITLE, title.ifBlank { cleanName })
+                put(MediaStore.Audio.Media.TITLE, title.ifBlank { displayName })
                 put(MediaStore.Audio.Media.ARTIST, artist)
                 put(MediaStore.Audio.Media.ALBUM, album)
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
