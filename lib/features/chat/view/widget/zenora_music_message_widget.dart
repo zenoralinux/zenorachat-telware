@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
@@ -132,6 +133,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
     super.initState();
     _localFilePath = widget.filePath;
     _playback.currentTrackNotifier.addListener(_handlePlaybackChanged);
+    ZenoraMediaTransferManager.instance.revisionNotifier.addListener(_handlePlaybackChanged);
     _positionSubscription = _playback.positionStream.listen((_) {
       if (mounted && _isCurrent) setState(() {});
     });
@@ -238,7 +240,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
       widget.onRetryUpload?.call();
       return;
     }
-    if (_isDownloading) {
+    if (_isDownloading || ZenoraMediaTransferManager.instance.isDownloading(_cacheKey)) {
       ZenoraMediaTransferManager.instance.cancel(_cacheKey);
       return;
     }
@@ -319,7 +321,9 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
         }
       }
     } catch (error) {
-      if (mounted) {
+      final wasCancelled = error is DioException &&
+          error.type == DioExceptionType.cancel;
+      if (!wasCancelled && mounted) {
         debugPrint('Zenora music download failed: $error');
         setState(() => _errorMessage =
             'دانلود ناموفق بود؛ برای تلاش مجدد بزنید');
@@ -355,6 +359,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
   void dispose() {
     _restoreGeneration++;
     _playback.currentTrackNotifier.removeListener(_handlePlaybackChanged);
+    ZenoraMediaTransferManager.instance.revisionNotifier.removeListener(_handlePlaybackChanged);
     _positionSubscription?.cancel();
     _durationSubscription?.cancel();
     _playerStateSubscription?.cancel();
@@ -376,10 +381,11 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
             ) /
             1000;
     final hasLocalFile = (_localFilePath ?? '').trim().isNotEmpty;
-    final isTransferring = widget.isUploading || _isDownloading;
+    final sharedTransfer = ZenoraMediaTransferManager.instance.isDownloading(_cacheKey);
+    final isTransferring = widget.isUploading || _isDownloading || sharedTransfer;
     final transferProgress = widget.isUploading
         ? widget.uploadProgress.clamp(0.0, 1.0).toDouble()
-        : _downloadProgress;
+        : (_downloadProgress ?? ZenoraMediaTransferManager.instance.progressFor(_cacheKey));
 
     return Directionality(
       textDirection: TextDirection.ltr,
@@ -416,8 +422,8 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
                   size: 40,
                   showProgress: isTransferring,
                   progress: widget.isUploading
-                      ? (transferProgress > 0 ? transferProgress : null)
-                      : (_totalBytes > 0 ? transferProgress : null),
+                      ? (transferProgress != null && transferProgress > 0 ? transferProgress : null)
+                      : transferProgress,
                   tooltip: widget.isUploading
                       ? 'Cancel upload'
                       : (_isDownloading
