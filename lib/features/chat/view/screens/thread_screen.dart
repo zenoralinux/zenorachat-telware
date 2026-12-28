@@ -994,18 +994,38 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     _messageController.clear();
   }
 
-  void _editMessage() {
-    if (editMessage == null || _messageController.text.isEmpty) return;
-    // todo(ahmed): handle extreem cases like editing a message that is not yet sent
-    ref.read(chattingControllerProvider).editMsg(
-          (editMessage?.id)!,
-          (chatModel.id)!,
-          _messageController.text,
-          chatType: _discussionRoomId > 0 ? ChatType.group : ChatType.channel,
-          encryptionKey: chatModel.encryptionKey,
-          initializationVector: chatModel.initializationVector,
-        );
-    _messageController.text = '';
+  Future<void> _editMessage() async {
+    final selectedMessage = editMessage;
+    final messageId = selectedMessage?.id;
+    final roomId = chatModel.id;
+    final updatedText = _messageController.text;
+    if (selectedMessage == null ||
+        messageId == null ||
+        messageId.trim().isEmpty ||
+        roomId == null ||
+        roomId.trim().isEmpty ||
+        updatedText.trim().isEmpty) {
+      return;
+    }
+
+    try {
+      await ref.read(chattingControllerProvider).editMsg(
+            messageId,
+            roomId,
+            updatedText,
+            chatType: _discussionRoomId > 0 ? ChatType.group : ChatType.channel,
+            encryptionKey: chatModel.encryptionKey,
+            initializationVector: chatModel.initializationVector,
+          );
+      if (!mounted) return;
+      _messageController.clear();
+      _unreferenceMessages();
+    } catch (error, stackTrace) {
+      debugPrint('[Zenora thread composer] edit failed: $error\n$stackTrace');
+      if (mounted) {
+        showToastMessage('Could not edit comment. Please try again.');
+      }
+    }
   }
 
   void _setChatMute(bool mute, DateTime? muteUntil) async {

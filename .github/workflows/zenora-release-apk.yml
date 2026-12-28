@@ -638,6 +638,18 @@ jobs:
       - name: Run Telegram media action controls widget test
         run: flutter test test/features/chat/widgets/zenora_telegram_media_action_test.dart
 
+      - name: Analyze and test Telegram-style chat composer
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter analyze --no-fatal-warnings --no-fatal-infos \
+            lib/features/chat/view/widget/bottom_input_bar_widget.dart \
+            lib/features/chat/view/widget/emoji_picker_widget.dart \
+            lib/features/chat/view/screens/chat_screen.dart \
+            lib/features/chat/view/screens/thread_screen.dart \
+            lib/features/chat/utils/composer_text_policy.dart
+          flutter test test/features/chat/utils/composer_text_policy_test.dart
+
       - name: Run Zenora splash branding widget test
         run: flutter test test/core/branding/zenora_splash_screen_test.dart
 

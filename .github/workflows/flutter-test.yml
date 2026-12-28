@@ -161,6 +161,9 @@ jobs:
       - name: Run channel message direction regression tests
         run: flutter test test/features/chat/utils/message_direction_test.dart
 
+      - name: Run Zenora composer text policy regression tests
+        run: flutter test test/features/chat/utils/composer_text_policy_test.dart
+
       - name: Run channel comments and short-bubble layout tests
         run: flutter test test/features/chat/widgets/channel_comments_and_bubble_layout_test.dart
 
