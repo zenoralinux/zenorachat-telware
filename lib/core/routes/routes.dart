@@ -223,6 +223,11 @@ class Routes {
                   InboxScreen(
                     onChatSelected: (_) {},
                     forwardMessages: forwardMessages,
+                    forwardMusicTrack: extra['forward_music_track'] is Map
+                        ? (extra['forward_music_track'] as Map).map(
+                            (key, value) => MapEntry(key.toString(), value),
+                          )
+                        : null,
                     excludedChatId: extra['excluded_chat_id']?.toString(),
                     initializeController: false,
                   ),
@@ -251,6 +256,11 @@ class Routes {
                     onChatSelected: (_) {},
                     archivedOnly: true,
                     forwardMessages: forwardMessages,
+                    forwardMusicTrack: extra['forward_music_track'] is Map
+                        ? (extra['forward_music_track'] as Map).map(
+                            (key, value) => MapEntry(key.toString(), value),
+                          )
+                        : null,
                     excludedChatId: extra['excluded_chat_id']?.toString(),
                     initializeController: false,
                   ),
