@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:fvp/fvp.dart' as fvp;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -78,9 +79,13 @@ Future<void> init() async {
   await dotenv.load(fileName: "lib/.env");
   // Apply the user's cache retention/size policy before any new media work starts.
   await ZenoraDataUsageService.instance.pruneCache();
-  // Restore metadata only. Media files are prepared lazily on a Play action.
-  await ZenoraMusicPlaybackService.instance.restorePersistedPlayback();
-  await ZenoraAudioHandler.initialize();
+  // This integration is Android-specific. Other Flutter targets retain their
+  // existing playback lifecycle and do not register an Android MediaSession.
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    // Restore metadata only. Media files are prepared lazily on a Play action.
+    await ZenoraMusicPlaybackService.instance.restorePersistedPlayback();
+    await ZenoraAudioHandler.initialize();
+  }
 }
 
 class ZenoraChat extends ConsumerStatefulWidget {
