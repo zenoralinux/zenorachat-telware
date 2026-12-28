@@ -84,12 +84,16 @@ class ZenoraPushService {
   Box<String> get _box => Hive.box<String>('zenora-push-state');
 
   Future<void> initialize() async {
+    try {
+      await initializeLocalNotifications();
+    } catch (error) {
+      debugPrint('Zenora local notifications unavailable: ' + error.toString());
+    }
     if (_firebaseAvailable) return;
     try {
       FirebaseMessaging.onBackgroundMessage(zenoraFirebaseBackgroundHandler);
       await Firebase.initializeApp();
       _firebaseAvailable = true;
-      await initializeLocalNotifications();
 
       _foregroundSubscription ??= FirebaseMessaging.onMessage.listen(
         (message) => unawaited(handlePushData(message.data)),
@@ -103,8 +107,6 @@ class ZenoraPushService {
         _pendingOpenPayload = _stringMap(initial.data);
       }
     } catch (error) {
-      // Firebase secrets are supplied by repository/hosting administrators.
-      // Keep login and chat usable while Push is not configured.
       debugPrint('Zenora Firebase is not configured: ' + error.toString());
       _firebaseAvailable = false;
     }
@@ -174,27 +176,27 @@ class ZenoraPushService {
 
   Future<void> onAuthenticated() async {
     _authenticated = true;
-    if (!_firebaseAvailable) await initialize();
-    if (!_firebaseAvailable) return;
+    if (!_localNotificationsReady || !_firebaseAvailable) await initialize();
 
     try {
-      if (!_permissionRequested) {
-        _permissionRequested = true;
+      final android = _notifications.resolvePlatformSpecificImplementation<
+          fln.AndroidFlutterLocalNotificationsPlugin>();
+      await android?.requestNotificationsPermission();
+      if (_firebaseAvailable) {
         await FirebaseMessaging.instance.requestPermission(
           alert: true,
           badge: true,
           sound: true,
         );
-        final android = _notifications.resolvePlatformSpecificImplementation<
-            fln.AndroidFlutterLocalNotificationsPlugin>();
-        await android?.requestNotificationsPermission();
       }
+      _permissionRequested = true;
     } catch (error) {
       debugPrint('Zenora notification permission failed: ' + error.toString());
     }
 
+    // One five-second HTTP cursor poll is used only while the UI is visible.
     _startPolling();
-    unawaited(syncTopics(force: true));
+    if (_firebaseAvailable) unawaited(syncTopics(force: true));
     unawaited(_pollMessages());
   }
 
@@ -202,20 +204,25 @@ class ZenoraPushService {
     _authenticated = false;
     _pollTimer?.cancel();
     _pollTimer = null;
-    if (!_firebaseAvailable || !Hive.isBoxOpen('zenora-push-state')) return;
+    if (!Hive.isBoxOpen('zenora-push-state')) return;
 
-    final topics = _cachedTopics();
-    await _runTopicChanges(topics.map(
-      (topic) => FirebaseMessaging.instance.unsubscribeFromTopic(topic),
-    ));
+    if (_firebaseAvailable) {
+      final topics = _cachedTopics();
+      try {
+        await _runTopicChanges(topics.map(
+          (topic) => FirebaseMessaging.instance.unsubscribeFromTopic(topic),
+        ));
+      } catch (error) {
+        debugPrint('Zenora FCM topic cleanup failed: ' + error.toString());
+      }
+    }
     await _box.put('topics', jsonEncode(<String>[]));
     await _box.delete('notification_cursor');
     await _box.delete('seen_message_ids');
   }
 
   void _startPolling() {
-    if (!_firebaseAvailable ||
-        !_authenticated ||
+    if (!_authenticated ||
         !_foreground ||
         _pollTimer != null) return;
     _pollTimer = Timer.periodic(
@@ -285,8 +292,7 @@ class ZenoraPushService {
   }
 
   Future<void> _pollMessages() async {
-    if (!_firebaseAvailable ||
-        !_authenticated ||
+    if (!_authenticated ||
         !_foreground ||
         _pollInProgress ||
         !Hive.isBoxOpen('zenora-push-state')) return;
