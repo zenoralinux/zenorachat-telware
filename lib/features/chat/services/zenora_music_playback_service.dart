@@ -294,6 +294,7 @@ class ZenoraMusicPlaybackService {
   Duration? _restoredPosition;
   bool _resumeAfterInterruption = false;
   bool _systemDucked = false;
+  bool _restoringState = false;
 
   String? _loadedPath;
   String _activeRoomId = '';
@@ -675,7 +676,7 @@ class ZenoraMusicPlaybackService {
   }
 
   Future<void> _persistPlaybackState() async {
-    if (!Hive.isBoxOpen('zenora-music-playback')) return;
+    if (!Hive.isBoxOpen('zenora-music-playback') || _restoringState) return;
     final track = currentTrackNotifier.value;
     // Temporary attachment-picker previews never replace a real chat track.
     if (track == null || track.roomId == '__attachment_preview__') return;
@@ -739,9 +740,16 @@ class ZenoraMusicPlaybackService {
       _restoredPosition =
           Duration(milliseconds: positionMs.clamp(0, 86400000).toInt());
       _activeRoomId = track.roomId;
-      currentTrackNotifier.value = track;
-      _roomQueues.replace(track.roomId, <ZenoraMusicTrack>[track]);
-      queueNotifier.value = _roomQueues.tracksFor(track.roomId);
+      _restoringState = true;
+      try {
+        // The notifier listener must not save player.position (still zero
+        // before setFilePath) over the cursor we are restoring.
+        currentTrackNotifier.value = track;
+        _roomQueues.replace(track.roomId, <ZenoraMusicTrack>[track]);
+        queueNotifier.value = _roomQueues.tracksFor(track.roomId);
+      } finally {
+        _restoringState = false;
+      }
       if (preparePlayer) await _ensureCurrentTrackLoaded(track);
       return true;
     } catch (error) {
