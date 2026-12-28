@@ -15,6 +15,7 @@ import 'package:photo_manager/photo_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/selection_check_indicator.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_music_library_tile.dart';
 
 enum _AttachmentGallerySendAction { asGif, asFile, withoutGrouping }
 enum _AttachmentTab { gallery, music, files }
@@ -1564,15 +1565,21 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
     return FutureBuilder<Map<String, dynamic>>(
       future: metadataFuture,
       builder: (context, snapshot) {
-        final metadata = snapshot.data ?? _musicMetadata[asset.id] ?? const <String, dynamic>{};
+        final metadata = snapshot.data ??
+            _musicMetadata[asset.id] ??
+            const <String, dynamic>{};
         final title = (metadata['title'] ?? asset.title ?? 'Music').toString();
         final artist = (metadata['artist'] ?? '').toString();
-        final duration = (metadata['durationSeconds'] as int?) ?? asset.duration;
+        final duration =
+            (metadata['durationSeconds'] as int?) ?? asset.duration;
         final path = (metadata['path'] ?? '').toString();
-        final fileName = (metadata['fileName'] ?? asset.title ?? 'music.audio').toString();
-        final mime = (metadata['mime'] ?? asset.mimeType ?? 'audio/mpeg').toString();
+        final fileName =
+            (metadata['fileName'] ?? asset.title ?? 'music.audio').toString();
+        final mime =
+            (metadata['mime'] ?? asset.mimeType ?? 'audio/mpeg').toString();
         final artwork = metadata['artwork'];
-        final isSelected = _selectedMusicAssets.any((item) => item.id == asset.id);
+        final isSelected =
+            _selectedMusicAssets.any((item) => item.id == asset.id);
         final track = ZenoraMusicTrack(
           id: 'local-${asset.id}',
           roomId: _previewRoomId,
@@ -1596,120 +1603,73 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
               builder: (context, playerSnapshot) {
                 final isCurrent = currentTrack?.id == track.id;
                 final isPlaying = isCurrent && _musicPlayback.isPlaying;
-                return InkWell(
+                return ZenoraMusicLibraryTile(
+                  title: title,
+                  artist: artist,
+                  durationLabel: _durationLabel(duration),
+                  selected: isSelected,
                   onTap: () => _toggleMusicSelection(asset),
-                  child: Container(
-                    color: isSelected
-                        ? Palette.accent.withValues(alpha: 0.08)
-                        : Colors.transparent,
-                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
-                    child: Row(
-                      children: [
-                        SizedBox(
+                  artwork: artwork is Uint8List && artwork.isNotEmpty
+                      ? Image.memory(
+                          artwork,
                           width: 48,
                           height: 48,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              ClipOval(
-                                child: artwork is Uint8List && artwork.isNotEmpty
-                                    ? Image.memory(
-                                        artwork,
-                                        width: 48,
-                                        height: 48,
-                                        fit: BoxFit.cover,
-                                        gaplessPlayback: true,
-                                      )
-                                    : Container(
-                                        width: 48,
-                                        height: 48,
-                                        color: Palette.accent,
-                                      ),
-                              ),
-                              Material(
-                                color: Colors.transparent,
-                                shape: const CircleBorder(),
-                                child: InkWell(
-                                  customBorder: const CircleBorder(),
-                                  onTap: () async {
-                                    try {
-                                      final musicFile = await _musicFileFor(asset);
-                                      if (musicFile == null) {
-                                        throw StateError('Music file unavailable');
-                                      }
-                                      final actualPath = musicFile.path;
-                                      final actualTrack = track.copyWith(filePath: actualPath);
-                                      if (_musicPlayback.currentTrackNotifier.value?.id == track.id &&
-                                          _musicPlayback.isPlaying) {
-                                        await _musicPlayback.togglePlayback();
-                                      } else {
-                                        await _musicPlayback.playLocalPreview(
-                                          actualTrack,
-                                          actualPath,
-                                        );
-                                      }
-                                    } catch (error) {
-                                      debugPrint('Local music preview failed: $error');
-                                      if (mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(
-                                            content: Text('Could not play this music file.'),
-                                          ),
-                                        );
-                                      }
-                                    }
-                                  },
-                                  child: SizedBox(
-                                    width: 48,
-                                    height: 48,
-                                    child: Icon(
-                                      isPlaying
-                                          ? Icons.pause_rounded
-                                          : Icons.play_arrow_rounded,
-                                      color: Colors.white,
-                                      size: 25,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                          fit: BoxFit.cover,
+                          gaplessPlayback: true,
+                        )
+                      : Container(
+                          width: 48,
+                          height: 48,
+                          color: Palette.accent,
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Palette.primaryText,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
+                  leadingAction: Material(
+                    color: Colors.transparent,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () async {
+                        try {
+                          final musicFile = await _musicFileFor(asset);
+                          if (musicFile == null) {
+                            throw StateError('Music file unavailable');
+                          }
+                          final actualPath = musicFile.path;
+                          final actualTrack =
+                              track.copyWith(filePath: actualPath);
+                          if (_musicPlayback.currentTrackNotifier.value?.id ==
+                                  track.id &&
+                              _musicPlayback.isPlaying) {
+                            await _musicPlayback.togglePlayback();
+                          } else {
+                            await _musicPlayback.playLocalPreview(
+                              actualTrack,
+                              actualPath,
+                            );
+                          }
+                        } catch (error) {
+                          debugPrint('Local music preview failed: $error');
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Could not play this music file.',
                                 ),
                               ),
-                              const SizedBox(height: 3),
-                              Text(
-                                '${artist.isEmpty ? 'Unknown artist' : artist} • ${_durationLabel(duration)}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Palette.accentText,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w400,
-                                ),
-                              ),
-                            ],
-                          ),
+                            );
+                          }
+                        }
+                      },
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Icon(
+                          isPlaying
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          color: Colors.white,
+                          size: 25,
                         ),
-                        if (isSelected)
-                          const SelectionCheckIndicator(size: 22, checkSize: 14)
-                        else
-                          const SizedBox(width: 22, height: 22),
-                      ],
+                      ),
                     ),
                   ),
                 );
@@ -1781,18 +1741,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
               ),
             );
           }
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildMusicRow(assets[index]),
-              const Divider(
-                height: 1,
-                indent: 90,
-                endIndent: 16,
-                color: Palette.background,
-              ),
-            ],
-          );
+          return _buildMusicRow(assets[index]);
         },
       ),
     );
