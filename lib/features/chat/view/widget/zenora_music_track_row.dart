@@ -326,7 +326,7 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
         : widget.track.artist.trim();
 
     return Material(
-      color: widget.highlighted
+      color: (widget.highlighted || _isCurrent)
           ? Palette.accent.withOpacity(.08)
           : Colors.transparent,
       child: InkWell(
