@@ -295,7 +295,7 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
     final safe = seconds.clamp(0, 86400);
     final minutes = safe ~/ 60;
     final remainder = safe % 60;
-    return '$minutes:$remainder.toString().padLeft(2, '0')';
+    return '$minutes:${remainder.toString().padLeft(2, '0')}';
   }
 
   @override
