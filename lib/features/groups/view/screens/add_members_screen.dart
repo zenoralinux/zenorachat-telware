@@ -5,7 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
-import 'package:telware_cross_platform/core/view/widget/profile_avatar_widget.dart';
+import 'package:telware_cross_platform/core/utils/presence_status_label.dart';
+import 'package:telware_cross_platform/features/auth/view/widget/auth_floating_action_button.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_members_repository.dart';
 import 'package:telware_cross_platform/features/groups/view/widget/zenora_add_member_tile.dart';
 
@@ -26,7 +27,6 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
   final ScrollController _scrollController = ScrollController();
   final List<Map<String, dynamic>> _candidates = <Map<String, dynamic>>[];
   final Set<int> _selectedIds = <int>{};
-  final Map<int, Map<String, dynamic>> _selectedMembers = <int, Map<String, dynamic>>{};
 
   Timer? _searchDebounce;
   String _scope = 'contacts';
@@ -37,6 +37,7 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
   bool _requiresQuery = false;
   String? _error;
   int? _nextCursor;
+  int _maxSelection = 50;
   int _requestGeneration = 0;
 
   int get _roomId => int.tryParse(widget.chatId) ?? 0;
@@ -67,8 +68,25 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
 
   void _onSearchChanged(String value) {
     _searchDebounce?.cancel();
+    final query = value.trim();
+    final generation = ++_requestGeneration;
+
+    setState(() {
+      // Match New Group: contacts by default, all users from two characters.
+      _scope = query.length >= 2 ? 'all' : 'contacts';
+      _isLoading = true;
+      _isLoadingMore = false;
+      _candidates.clear();
+      _nextCursor = null;
+      _hasMore = false;
+      _requiresQuery = false;
+      _error = null;
+    });
+
     _searchDebounce = Timer(const Duration(milliseconds: 350), () {
-      _loadCandidates(reset: true);
+      if (mounted && generation == _requestGeneration) {
+        _loadCandidates(reset: true);
+      }
     });
   }
 
@@ -88,8 +106,10 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
     setState(() {
       if (reset) {
         _isLoading = true;
+        _isLoadingMore = false;
         _hasMore = false;
         _nextCursor = null;
+        _requiresQuery = false;
         _error = null;
       } else {
         _isLoadingMore = true;
@@ -110,14 +130,12 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
         final seen = _candidates.map((item) => _asInt(item['id'])).toSet();
         for (final user in page.users) {
           final id = _asInt(user['id']);
-          if (id > 0 && _selectedIds.contains(id)) {
-            _selectedMembers[id] = Map<String, dynamic>.from(user);
-          }
           if (id > 0 && !seen.contains(id)) {
             _candidates.add(user);
             seen.add(id);
           }
         }
+        _maxSelection = page.maxSelection > 0 ? page.maxSelection : 50;
         _hasMore = page.hasMore;
         _nextCursor = page.nextCursor;
         _requiresQuery = page.requiresQuery;
@@ -136,30 +154,27 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
     }
   }
 
-  Future<void> _setScope(String scope) async {
-    if (_scope == scope || _isAdding) return;
-    setState(() => _scope = scope);
-    await _loadCandidates(reset: true);
-  }
-
   void _toggleSelection(Map<String, dynamic> user) {
     final id = _asInt(user['id']);
     if (id <= 0 || _isAdding) return;
     setState(() {
       if (_selectedIds.contains(id)) {
         _selectedIds.remove(id);
-        _selectedMembers.remove(id);
-      } else if (_selectedIds.length < 50) {
+      } else if (_selectedIds.length < _maxSelection) {
         _selectedIds.add(id);
-        _selectedMembers[id] = Map<String, dynamic>.from(user);
       } else {
-        _showMessage('You can add up to 50 people at once.');
+        _showMessage('You can add up to $_maxSelection people at once.');
       }
     });
   }
 
   Future<void> _addSelectedMembers() async {
-    if (_selectedIds.isEmpty || _isAdding) return;
+    if (_isAdding) return;
+    if (_selectedIds.isEmpty) {
+      _showMessage('Select at least one member.');
+      return;
+    }
+
     setState(() => _isAdding = true);
     try {
       final result = await _repository.addMembers(
@@ -187,104 +202,12 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
     }
   }
 
-  Widget _candidateTile(
-    Map<String, dynamic> user, {
-    required bool showDivider,
-  }) {
+  Widget _candidateTile(Map<String, dynamic> user) {
     final id = _asInt(user['id']);
     return ZenoraAddMemberTile(
       user: user,
       selected: _selectedIds.contains(id),
-      showDivider: showDivider,
       onTap: () => _toggleSelection(user),
-    );
-  }
-
-  Widget _selectedMembersStrip() {
-    final selected = _selectedIds
-        .where(_selectedMembers.containsKey)
-        .map((id) => MapEntry(id, _selectedMembers[id]!))
-        .toList(growable: false);
-    if (selected.isEmpty) return const SizedBox.shrink();
-
-    return Container(
-      height: 82,
-      color: Palette.secondary,
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 7, 12, 7),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: selected.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 12),
-        itemBuilder: (context, index) {
-          final entry = selected[index];
-          final id = entry.key;
-          final user = entry.value;
-          final displayName = (user['display_name'] ?? '').toString().trim();
-          final username = (user['username'] ?? '').toString().trim();
-          final name = displayName.isNotEmpty
-              ? displayName
-              : username.isNotEmpty
-                  ? '@$username'
-                  : 'User $id';
-          return InkWell(
-            onTap: _isAdding ? null : () => _toggleSelection(user),
-            borderRadius: BorderRadius.circular(10),
-            child: SizedBox(
-              width: 58,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      ProfileAvatarWidget(
-                        text: name,
-                        imagePath: (user['avatar_path'] ?? '').toString(),
-                        avatarIdentity: id.toString(),
-                        authenticatedImage: true,
-                        imageWidth: 42,
-                        imageHeight: 42,
-                      ),
-                      Positioned(
-                        top: -3,
-                        right: -3,
-                        child: Container(
-                          width: 17,
-                          height: 17,
-                          decoration: BoxDecoration(
-                            color: Palette.primary,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: Palette.secondary,
-                              width: 1.5,
-                            ),
-                          ),
-                          child: const Icon(
-                            Icons.close,
-                            size: 11,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Palette.primaryText,
-                      fontSize: 10,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
     );
   }
 
@@ -336,16 +259,15 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
     }
     return ListView.builder(
       controller: _scrollController,
-      physics: const AlwaysScrollableScrollPhysics(),
       itemCount: _candidates.length + (_isLoadingMore ? 1 : 0),
       itemBuilder: (context, index) {
         if (index >= _candidates.length) {
           return const Padding(
             padding: EdgeInsets.all(16),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
           );
         }
-        return _candidateTile(_candidates[index], showDivider: index < _candidates.length - 1);
+        return _candidateTile(_candidates[index]);
       },
     );
   }
@@ -357,7 +279,7 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
       appBar: AppBar(
         backgroundColor: Palette.secondary,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Palette.primaryText),
+          icon: const Icon(Icons.arrow_back),
           onPressed: _isAdding ? null : () => context.pop(false),
         ),
         title: Column(
@@ -372,11 +294,13 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
               ),
             ),
             Text(
-              '${_selectedIds.length}/50 selected',
+              _selectedIds.isEmpty
+                  ? 'up to $_maxSelection members'
+                  : '${_selectedIds.length} of $_maxSelection selected',
               style: const TextStyle(
                 color: Palette.accentText,
-                fontSize: 11,
-                fontWeight: FontWeight.normal,
+                fontSize: Sizes.secondaryText,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ],
@@ -385,78 +309,28 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
             child: TextField(
               controller: _searchController,
               onChanged: _onSearchChanged,
               enabled: !_isAdding,
-              style: const TextStyle(color: Palette.primaryText),
-              decoration: InputDecoration(
-                hintText: _scope == 'all'
-                    ? 'Search all users'
-                    : 'Search your contacts',
-                hintStyle: const TextStyle(color: Palette.accentText),
-                prefixIcon: const Icon(Icons.search, color: Palette.accentText),
-                suffixIcon: _searchController.text.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () {
-                          _searchController.clear();
-                          _loadCandidates(reset: true);
-                        },
-                      ),
+              decoration: const InputDecoration(
+                hintText: 'Who would you like to add?',
+                hintStyle: TextStyle(color: Palette.accentText),
+                prefixIcon: Icon(Icons.search, color: Palette.accentText),
                 border: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                enabledBorder: InputBorder.none,
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            child: Row(
-              children: [
-                ChoiceChip(
-                  label: const Text('Contacts'),
-                  selected: _scope == 'contacts',
-                  onSelected: (_) => _setScope('contacts'),
-                  showCheckmark: false,
-                ),
-                const SizedBox(width: 8),
-                ChoiceChip(
-                  label: const Text('All Users'),
-                  selected: _scope == 'all',
-                  onSelected: (_) => _setScope('all'),
-                  showCheckmark: false,
-                ),
-              ],
-            ),
-          ),
-          if (_selectedIds.isNotEmpty) _selectedMembersStrip(),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: () => _loadCandidates(reset: true),
-              child: _candidateList(),
-            ),
-          ),
+          Expanded(child: _candidateList()),
         ],
       ),
-      floatingActionButton: _selectedIds.isEmpty
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: _isAdding ? null : _addSelectedMembers,
-              backgroundColor: Palette.primary,
-              foregroundColor: Colors.white,
-              icon: _isAdding
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.person_add_alt_1),
-              label: Text(_isAdding ? 'Adding...' : 'Add (${_selectedIds.length})'),
-            ),
+      floatingActionButton: AuthFloatingActionButton(
+        onSubmit: _addSelectedMembers,
+        isLoading: _isAdding,
+      ),
     );
   }
 
