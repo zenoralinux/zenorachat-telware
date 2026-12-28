@@ -15,11 +15,12 @@ class EventHandler {
   final ChattingController _chattingController;
   final SocketService _socket;
   Queue<MessageEvent> _queue;
-  String _userId;
-  String _sessionId;
+  String _userId = '';
+  String _sessionId = '';
 
   bool _isProcessing = false; // Flag to control processing loop
   bool _stopRequested = false; // Flag to request stopping the loop
+  bool _transportEnabled = true;
 
   void init(
     Queue<MessageEvent> eventsQueue, {
@@ -29,6 +30,40 @@ class EventHandler {
     _userId = userId;
     _sessionId = sessionId;
     _queue = eventsQueue;
+    if (_transportEnabled) {
+      _socket.connect(
+        serverUrl: SOCKET_URL,
+        userId: _userId,
+        onConnect: _onSocketConnect,
+        sessionId: _sessionId,
+        eventHandler: this,
+      );
+      processQueue();
+    }
+  }
+
+  void clear() {
+    _transportEnabled = false;
+    stopProcessing();
+    _queue.clear();
+    if (_userId.isNotEmpty && _sessionId.isNotEmpty) {
+      _socket.disconnect();
+    }
+  }
+
+  /// Socket.IO carries legacy real-time events and call signaling only while
+  /// the UI is visible. Push notifications do not depend on this transport.
+  void setTransportEnabled(bool enabled) {
+    if (_transportEnabled == enabled) return;
+    _transportEnabled = enabled;
+    if (!enabled) {
+      stopProcessing();
+      if (_userId.isNotEmpty && _sessionId.isNotEmpty) {
+        _socket.disconnect();
+      }
+      return;
+    }
+    if (_userId.isEmpty || _sessionId.isEmpty) return;
     _socket.connect(
       serverUrl: SOCKET_URL,
       userId: _userId,
@@ -37,12 +72,6 @@ class EventHandler {
       eventHandler: this,
     );
     processQueue();
-  }
-
-  void clear() {
-    stopProcessing();
-    _queue.clear();
-    _socket.disconnect();
   }
 
   void addEvent(MessageEvent event) {
@@ -62,13 +91,13 @@ class EventHandler {
   }
 
   Future<void> processQueue() async {
-    if (_isProcessing || USE_MOCK_DATA) return; // Avoid multiple loops
+    if (_isProcessing || USE_MOCK_DATA || !_transportEnabled) return; // Avoid multiple loops
 
     _isProcessing = true;
 
     int failingCounter = 0;
 
-    while (_queue.isNotEmpty && !_stopRequested) {
+    while (_queue.isNotEmpty && !_stopRequested && _transportEnabled) {
       final currentEvent = _queue.first;
 
       if (!_socket.isConnected) {

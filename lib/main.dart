@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:fvp/fvp.dart' as fvp;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -11,8 +13,12 @@ import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/core/services/zenora_data_usage_service.dart';
+import 'package:telware_cross_platform/core/services/zenora_push_service.dart';
+import 'package:telware_cross_platform/core/providers/token_provider.dart';
 import 'package:telware_cross_platform/core/theme/app_theme.dart';
 import 'package:telware_cross_platform/features/auth/view_model/auth_view_model.dart';
+import 'package:telware_cross_platform/features/auth/view_model/auth_state.dart';
+import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
@@ -73,6 +79,8 @@ Future<void> init() async {
   await Hive.openBox<List>('chatting-events-box'); // List<MessageEvent>
   await Hive.openBox<Map>('other-users-box'); // Map<String, UserModel>
   await dotenv.load(fileName: "lib/.env");
+  await Hive.openBox<String>('zenora-push-state');
+  await ZenoraPushService.instance.initialize();
   // Apply the user's cache retention/size policy before any new media work starts.
   await ZenoraDataUsageService.instance.pruneCache();
 }
@@ -84,20 +92,58 @@ class ZenoraChat extends ConsumerStatefulWidget {
   ConsumerState<ZenoraChat> createState() => _ZenoraChatState();
 }
 
-class _ZenoraChatState extends ConsumerState<ZenoraChat> {
+class _ZenoraChatState extends ConsumerState<ZenoraChat>
+    with WidgetsBindingObserver {
   late GoRouter router;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     router = Routes.appRouter(ref);
+    ZenoraPushService.instance.setOpenChatHandler((roomId, messageId) async {
+      await router.push(
+        Routes.chatScreen,
+        extra: <String, String>{
+          'chat_id': roomId,
+          'message_id': messageId,
+        },
+      );
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(authViewModelProvider.notifier).init();
     });
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final foreground = state == AppLifecycleState.resumed;
+    ZenoraPushService.instance.setAppForeground(foreground);
+    if (ref.read(tokenProvider) != null) {
+      final currentCall = ref.read(callStateProvider);
+      final isCallActive = currentCall.voiceCallId?.isNotEmpty == true;
+      ref.read(chattingControllerProvider).setAppForeground(
+        foreground || isCallActive,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    ZenoraPushService.instance.setAppForeground(false);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    ref.listen<AuthState>(authViewModelProvider, (previous, next) {
+      if (next.type == AuthStateType.authenticated) {
+        unawaited(ZenoraPushService.instance.onAuthenticated());
+      } else if (next.type == AuthStateType.unauthenticated) {
+        unawaited(ZenoraPushService.instance.onUnauthenticated());
+      }
+    });
     // Listen to callStateProvider
     ref.listen<CallState>(callStateProvider, (previous, next) {
       debugPrint('*** CallState: $next');

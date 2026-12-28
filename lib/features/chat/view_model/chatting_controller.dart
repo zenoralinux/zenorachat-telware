@@ -114,7 +114,7 @@ class ChattingController {
   final Map<String, bool> _hasMoreNewerHistory = <String, bool>{};
   final Map<String, int> _newerHistoryCursors = <String, int>{};
   int _roomsGeneration = 0;
-  static const Duration _roomsRefreshInterval = Duration(seconds: 4);
+  static const Duration _roomsRefreshInterval = Duration(seconds: 30);
 
   ChattingController({
     required ChatRemoteRepository remoteRepository,
@@ -242,6 +242,19 @@ class ChattingController {
       if (_isFetchingRooms || _ref.read(tokenProvider) == null) return;
       unawaited(getUserChats());
     });
+  }
+
+  /// Pause room-list HTTP refresh and Socket.IO while Android is backgrounded.
+  /// FCM remains the only message notification transport in that state.
+  void setAppForeground(bool isForeground) {
+    if (!isForeground) {
+      _roomsRefreshTimer?.cancel();
+      _roomsRefreshTimer = null;
+      _eventHandler.setTransportEnabled(false);
+      return;
+    }
+    _eventHandler.setTransportEnabled(true);
+    _startRoomsRefresh();
   }
 
   Future<void> _persistCurrentZenoraChats() async {

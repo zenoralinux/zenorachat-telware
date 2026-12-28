@@ -24,3 +24,5 @@ flutter_*.png
 coverage/
 
 *.g.dart
+# Firebase configuration is private and must not be committed.
+android/app/google-services.json

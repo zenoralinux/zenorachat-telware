@@ -22,6 +22,7 @@ import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_push_service.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 import 'package:telware_cross_platform/core/utils.dart';
@@ -207,6 +208,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   void initState() {
     super.initState();
     _isRoomPreview = widget.isRoomPreview;
+    if (!_isRoomPreview) {
+      ZenoraPushService.instance.setActiveRoom(
+        widget.chatModel?.id ?? widget.chatId,
+      );
+    }
     _messageController.text = widget.chatModel?.draft ?? "";
     _messageController.addListener(_onComposerChanged);
     _scrollController.addListener(_scheduleAutoHistoryLoadCheck);
@@ -1683,6 +1689,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       _onReactionPolicyRevisionChanged,
     );
     _reactionPolicyGeneration++;
+    if (!_isRoomPreview) {
+      ZenoraPushService.instance.clearActiveRoom(
+        widget.chatModel?.id ?? widget.chatId,
+      );
+    }
     _reactionPolicyRetryTimer?.cancel();
     _messageSyncTimer?.cancel();
     _messageSyncTimer = null;

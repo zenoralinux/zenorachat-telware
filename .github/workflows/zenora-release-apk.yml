@@ -30,6 +30,7 @@ on:
       - fix/zenora-music-player-timer-ltr-pin-panel-order-20261228
       - feat/zenora-music-playlist-actions-profile-voice-parity-20261228
       - fix/zenora-music-menu-voice-forward-parity-20261228
+      - feat/zenora-fcm-low-resource-notifications-20261228
       - fix/zenora-outgoing-reply-header-white-20261226
       - fix/zenora-autodownload-engine-network-policy-20261227
       - fix/zenora-autodownload-central-engine-retry-20261227
@@ -1322,6 +1323,44 @@ jobs:
           flutter test test/features/user/zenora_profile_photo_viewer_test.dart
           echo "New Group-matched Add Members rows, avatar selection, privacy-safe presence and viewport-fitted profile photos verified."
 
+      - name: Configure Firebase Android app for Push
+        shell: bash
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$GOOGLE_SERVICES_JSON_BASE64" ]]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+            python - <<'PY'
+          import json
+          from pathlib import Path
+          config = json.loads(Path('android/app/google-services.json').read_text())
+          package = 'com.example.telware_cross_platform'
+          packages = {client.get('client_info', {}).get('android_client_info', {}).get('package_name') for client in config.get('client', [])}
+          if package not in packages:
+              raise SystemExit('google-services.json does not include ' + package)
+          PY
+            echo 'Firebase Android configuration enabled.'
+          else
+            echo 'GOOGLE_SERVICES_JSON_BASE64 is not configured; Push will be disabled in this APK.'
+          fi
+
+      - name: Verify Zenora Push and low-resource lifecycle integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'firebase_messaging' pubspec.yaml
+          grep -Fq 'flutter_local_notifications' pubspec.yaml
+          grep -Fq 'Duration(seconds: 5)' lib/core/services/zenora_push_service.dart
+          grep -Fq 'push_poll.php' lib/core/services/zenora_push_service.dart
+          grep -Fq 'push_notification_payload.php' lib/core/services/zenora_push_service.dart
+          grep -Fq 'MessagingStyleInformation' lib/core/services/zenora_push_service.dart
+          grep -Fq "'reply'" lib/core/services/zenora_push_service.dart
+          grep -Fq 'setTransportEnabled(false)' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'Duration(seconds: 30)' lib/features/chat/view_model/chatting_controller.dart
+          grep -Fq 'android.permission.POST_NOTIFICATIONS' android/app/src/main/AndroidManifest.xml
+          flutter analyze --no-fatal-warnings --no-fatal-infos lib/core/services/zenora_push_service.dart lib/main.dart lib/features/chat/view/screens/chat_screen.dart lib/features/chat/view_model/event_handler.dart lib/features/chat/view_model/chatting_controller.dart
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
@@ -1506,6 +1545,8 @@ jobs:
           - Storage Usage measures managed media caches, supports selective clearing, Keep Media retention and a maximum cache size; upload-processing derivatives are counted but protected from automatic eviction.
           - Removed the inactive Save to Gallery, Streaming, Calls, Proxy and Delete All Cloud Drafts sections from Data & Storage.
           - Usage counters are app-level estimates; Android-wide totals, third-party traffic and WebRTC call media are not included.
+          - Android messaging notifications use FCM data events, per-room MessagingStyle notifications and direct Reply. The PHP host sends short bounded HTTP v1 requests; no persistent PHP worker or background polling is required.
+          - FCM requires the matching Firebase Android config (GOOGLE_SERVICES_JSON_BASE64 GitHub Actions secret) and companion API branch feat/zenora-fcm-push-api-20261228 deployed with Firebase service-account credentials.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
           NOTES
