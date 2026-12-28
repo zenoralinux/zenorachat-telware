@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
@@ -281,7 +282,9 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
         downloadedPath,
       );
     } catch (error) {
-      if (!_cancelRequested && mounted) {
+      final wasCancelled = error is DioException &&
+          error.type == DioExceptionType.cancel;
+      if (!_cancelRequested && !wasCancelled && mounted) {
         debugPrint('Music row download failed: $error');
         setState(() => _errorMessage = 'Download failed. Tap to retry.');
       }
@@ -335,20 +338,19 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
               SizedBox(
                 width: 48,
                 height: 48,
-                child: Center(
-                  child: ZenoraMusicArtworkActionButton(
+                child: ZenoraMusicArtworkActionButton(
                     artworkUrl: widget.track.artworkUrl,
                     artworkPath: widget.track.artworkPath,
                     action: action,
                     showProgress: downloading,
                     progress: _transferProgress,
+                    size: 48,
                     tooltip: downloading
                         ? 'Cancel download'
                         : _errorMessage ?? (hasLocalFile
                             ? (_isPlaying ? 'Pause' : 'Play')
                             : 'Download music'),
                     onPressed: _handleAction,
-                  ),
                 ),
               ),
               const SizedBox(width: 12),
