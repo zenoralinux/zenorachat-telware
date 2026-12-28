@@ -26,6 +26,7 @@ on:
       - fix/zenora-chat-scroll-back-skeleton-greeting-sticker-20261225
       - fix/zenora-chat-back-reply-gesture-arbitration-20261225
       - fix/zenora-add-members-exact-new-group-ui-20261228
+      - feat/zenora-unified-music-rows-profile-playlist-20261228
       - fix/zenora-outgoing-reply-header-white-20261226
       - fix/zenora-autodownload-engine-network-policy-20261227
       - fix/zenora-autodownload-central-engine-retry-20261227
@@ -1158,9 +1159,14 @@ jobs:
           grep -Fq "'audio_title'" lib/core/services/zenora_api_client.dart
           grep -Fq 'ZenoraMusicPlayerSheet(roomId: roomId)' lib/features/chat/view/widget/zenora_media_mini_player.dart
           grep -Fq 'onOpenMusicPlayer' lib/features/chat/view/widget/zenora_media_mini_player.dart
-          grep -Fq '_buildArtworkLayer' lib/features/chat/view/widget/zenora_music_message_widget.dart
+          grep -Fq 'ZenoraMusicArtworkActionButton' lib/features/chat/view/widget/zenora_music_message_widget.dart
+          grep -Fq 'ZenoraMusicTrackRow(track: track)' lib/features/user/view/widget/profile_shared_content_tab.dart
+          grep -Fq 'ZenoraMusicTrackRow(' lib/features/chat/view/widget/zenora_music_message_widget.dart
+          grep -Fq 'progressFor(_cacheKey)' lib/features/chat/view/widget/zenora_music_track_row.dart
+          grep -Fq 'uploadId: uploadId' lib/features/chat/services/zenora_music_playback_service.dart
           echo "Duplicate Release test covered by its first execution: test/features/chat/widgets/zenora_media_mini_player_test.dart"
           flutter test test/features/chat/music/zenora_music_metadata_test.dart
+          flutter test test/features/chat/music/zenora_music_track_identity_test.dart
           echo "Covered by the full Flutter CI suite: test/features/chat/music/zenora_music_queue_state_test.dart"
           echo "Music metadata, artwork upload and dedicated mini-player navigation verified."
 
@@ -1257,6 +1263,13 @@ jobs:
             lib/features/chat/view/widget/gif_media_preview.dart \
             lib/features/chat/view/widget/zenora_video_message_widget.dart \
             lib/features/chat/view/widget/zenora_voice_message_widget.dart \
+            lib/features/chat/view/widget/zenora_music_message_widget.dart \
+            lib/features/chat/view/widget/zenora_music_track_row.dart \
+            lib/features/chat/view/widget/attachment_gallery_sheet.dart \
+            lib/features/user/view/widget/profile_shared_content_tab.dart \
+            lib/features/chat/services/zenora_music_playback_service.dart \
+            lib/core/services/zenora_media_transfer_manager.dart \
+            test/features/chat/music/zenora_music_track_identity_test.dart \
             lib/features/chat/view/widget/zenora_media_viewer.dart \
             lib/features/chat/utils/zenora_media_timeline_anchor.dart \
             lib/features/chat/view/widget/video_note_player_widget.dart
