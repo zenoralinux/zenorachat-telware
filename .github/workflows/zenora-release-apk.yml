@@ -28,6 +28,7 @@ on:
       - fix/zenora-add-members-exact-new-group-ui-20261228
       - feat/zenora-unified-music-rows-profile-playlist-20261228
       - fix/zenora-music-player-timer-ltr-pin-panel-order-20261228
+      - feat/zenora-music-playlist-actions-profile-voice-parity-20261228
       - fix/zenora-outgoing-reply-header-white-20261226
       - fix/zenora-autodownload-engine-network-policy-20261227
       - fix/zenora-autodownload-central-engine-retry-20261227
@@ -1418,6 +1419,9 @@ jobs:
           - Block relations are enforced by the Zenora API: direct-message sends are rejected instead of silently accepted, and the existing privacy/media access checks hide profile photos and last-seen information from blocked peers.
           - Send as file preserves the upload row's explicit document identity even when MIME metadata identifies a photo, video or audio file; chat history, reply previews and pinned-message views keep the document presentation.
           - Legacy audio messages created before the Send as File rollout are restored to the Music player using their original timestamp and audio MIME/filename. Recent explicit Send as File uploads remain Documents.
+          - The Music Player interface uses English labels and tooltips while preserving the original title, artist and album metadata.
+          - Playlist tracks provide Save to Music, Forward and Show in Chat actions. Save to Music exports through Android MediaStore to Music/ZenoraChat; Forward targets only the selected upload attachment.
+          - Profile Voice rows share the in-chat Voice playback service and transfer cache, including circular download progress and cancellation. Video Notes use the app-wide VideoPlayer/PiP engine with a compact profile control.
           - Login and registration use ZenoraChat PHP cookie sessions and CSRF. Registration submits the same Display Name, Username and Password fields to the existing Web registration form and immediately opens the authenticated Android session.
           - Login and registration screens use the Zenora Telegram-inspired layout; legacy email/phone verification, CAPTCHA and social-login controls are hidden from the app flow.
           - Original attachment filenames, including Unicode names, survive gallery staging and chunked upload.
