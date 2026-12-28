@@ -394,7 +394,8 @@ class ZenoraPushService {
         item['is_group'].toString() == '1';
     final seconds = int.tryParse((item['sent_at'] ?? '').toString()) ??
         DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final replyTo = (item['reply_to_id'] ?? messageId).toString();
+    // Android Reply must reply to the notification's message, even when that message is itself a reply.
+    final replyTo = messageId;
 
     final history = _readHistory(roomId);
     history.add(<String, dynamic>{
@@ -431,7 +432,6 @@ class ZenoraPushService {
       priority: fln.Priority.high,
       category: fln.AndroidNotificationCategory.message,
       visibility: fln.NotificationVisibility.private,
-      onlyAlertOnce: true,
       autoCancel: true,
       showWhen: true,
       number: history.length,
