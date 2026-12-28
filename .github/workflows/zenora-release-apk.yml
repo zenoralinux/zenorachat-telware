@@ -27,6 +27,7 @@ on:
       - fix/zenora-chat-back-reply-gesture-arbitration-20261225
       - fix/zenora-add-members-exact-new-group-ui-20261228
       - feat/zenora-unified-music-rows-profile-playlist-20261228
+      - fix/zenora-music-player-timer-ltr-pin-panel-order-20261228
       - fix/zenora-outgoing-reply-header-white-20261226
       - fix/zenora-autodownload-engine-network-policy-20261227
       - fix/zenora-autodownload-central-engine-retry-20261227
