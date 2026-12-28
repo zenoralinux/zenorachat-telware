@@ -17,6 +17,7 @@ class ZenoraMusicMessageWidget extends StatefulWidget {
     super.key,
     required this.roomId,
     required this.messageId,
+    this.uploadId = 0,
     required this.title,
     required this.fileName,
     required this.downloadUrl,
@@ -41,6 +42,7 @@ class ZenoraMusicMessageWidget extends StatefulWidget {
 
   final String roomId;
   final String messageId;
+  final int uploadId;
   final String title;
   final String artist;
   final String album;
@@ -85,6 +87,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
         id: 'music-${widget.messageId}',
         roomId: widget.roomId,
         messageId: widget.messageId,
+        uploadId: widget.uploadId,
         title: widget.title.trim().isEmpty ? 'Music' : widget.title,
         artist: widget.artist,
         album: widget.album,
@@ -178,6 +181,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
     if (oldWidget.filePath != widget.filePath ||
         oldWidget.downloadUrl != widget.downloadUrl ||
         oldWidget.messageId != widget.messageId ||
+        oldWidget.uploadId != widget.uploadId ||
         oldWidget.roomId != widget.roomId) {
       _localFilePath = widget.filePath;
       _errorMessage = null;
