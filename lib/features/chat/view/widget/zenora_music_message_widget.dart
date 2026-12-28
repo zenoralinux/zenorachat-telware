@@ -350,56 +350,6 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
     await _playback.seekTo(Duration(milliseconds: (seconds * 1000).round()));
   }
 
-  void _showTrackActionNotice(String message, {bool isError = false}) {
-    if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: isError ? Palette.error : Palette.trinary,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 3),
-        ),
-      );
-  }
-
-  Future<void> _handleTrackMenuAction(
-    String action,
-    ZenoraMusicTrack track,
-  ) async {
-    if (action == 'show_in_chat') {
-      await openMusicTrackInChat(
-        context: context,
-        roomId: track.roomId,
-        messageId: track.messageId,
-        uploadId: track.uploadId,
-      );
-      return;
-    }
-    if (action == 'forward') {
-      await openForwardMusicTrackDestination(
-        context: context,
-        sourceRoomId: track.roomId,
-        messageId: int.tryParse(track.messageId) ?? 0,
-        uploadId: track.uploadId,
-      );
-      return;
-    }
-    if (action != 'save') return;
-
-    _showTrackActionNotice('Saving to Music…');
-    try {
-      await ZenoraMusicExportService.instance.saveTrack(track);
-      if (mounted) _showTrackActionNotice('Saved to Music.');
-    } catch (error) {
-      debugPrint('Zenora music export failed: $error');
-      if (mounted) {
-        _showTrackActionNotice('Could not save this track: $error', isError: true);
-      }
-    }
-  }
-
   String _formatTime(Duration value) {
     final seconds = value.inSeconds < 0 ? 0 : value.inSeconds;
     final minutes = seconds ~/ 60;
@@ -843,6 +793,56 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
     await _loadQueue();
   }
 
+
+  void _showTrackActionNotice(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: isError ? Palette.error : Palette.trinary,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+  }
+
+  Future<void> _handleTrackMenuAction(
+    String action,
+    ZenoraMusicTrack track,
+  ) async {
+    if (action == 'show_in_chat') {
+      await openMusicTrackInChat(
+        context: context,
+        roomId: track.roomId,
+        messageId: track.messageId,
+        uploadId: track.uploadId,
+      );
+      return;
+    }
+    if (action == 'forward') {
+      await openForwardMusicTrackDestination(
+        context: context,
+        sourceRoomId: track.roomId,
+        messageId: int.tryParse(track.messageId) ?? 0,
+        uploadId: track.uploadId,
+      );
+      return;
+    }
+    if (action != 'save') return;
+
+    _showTrackActionNotice('Saving to Music…');
+    try {
+      await ZenoraMusicExportService.instance.saveTrack(track);
+      if (mounted) _showTrackActionNotice('Saved to Music.');
+    } catch (error) {
+      debugPrint('Zenora music export failed: $error');
+      if (mounted) {
+        _showTrackActionNotice('Could not save this track: $error', isError: true);
+      }
+    }
+  }
 
   String _formatTime(Duration value) {
     final seconds = value.inSeconds < 0 ? 0 : value.inSeconds;
