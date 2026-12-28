@@ -281,7 +281,9 @@ class ZenoraMusicPlaybackService {
   static final ZenoraMusicPlaybackService instance =
       ZenoraMusicPlaybackService._();
 
-  final AudioPlayer _player = AudioPlayer(handleInterruptions: false);
+  // Android interruptions are coordinated through audio_session below; leave
+  // just_audio's default interruption handling enabled on other platforms.
+  final AudioPlayer _player = AudioPlayer(handleInterruptions: !Platform.isAndroid);
   final ValueNotifier<ZenoraMusicTrack?> currentTrackNotifier =
       ValueNotifier<ZenoraMusicTrack?>(null);
   final ValueNotifier<List<ZenoraMusicTrack>> queueNotifier =
