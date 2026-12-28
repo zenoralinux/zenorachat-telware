@@ -10,6 +10,7 @@ import 'package:telware_cross_platform/core/services/zenora_auto_download_coordi
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_music_library_tile.dart';
 
 class ZenoraMusicMessageWidget extends StatefulWidget {
   const ZenoraMusicMessageWidget({
@@ -778,8 +779,6 @@ class ZenoraMusicPlayerSheet extends StatefulWidget {
 class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
   final ZenoraMusicPlaybackService _service =
       ZenoraMusicPlaybackService.instance;
-  String? _loadingTrackId;
-  double? _downloadProgress;
   bool _queueLoading = true;
   String? _queueErrorMessage;
 
@@ -833,42 +832,6 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
     await _loadQueue();
   }
 
-  Future<void> _playQueueTrack(ZenoraMusicTrack track) async {
-    if (_loadingTrackId != null) return;
-    setState(() {
-      _loadingTrackId = track.id;
-      _downloadProgress = null;
-    });
-    try {
-      final path = await _service.downloadTrack(
-        track,
-        onProgress: (received, total) {
-          if (!mounted) return;
-          setState(() {
-            _downloadProgress = total > 0
-                ? (received / total).clamp(0.0, 1.0).toDouble()
-                : null;
-          });
-        },
-      );
-      if (!mounted) return;
-      await _service.playTrack(track.copyWith(filePath: path), path);
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('پخش این آهنگ امکان‌پذیر نشد')),
-        );
-      }
-      debugPrint('Zenora queued music track failed: $error');
-    } finally {
-      if (mounted) {
-        setState(() {
-          _loadingTrackId = null;
-          _downloadProgress = null;
-        });
-      }
-    }
-  }
 
   String _formatTime(Duration value) {
     final seconds = value.inSeconds < 0 ? 0 : value.inSeconds;
@@ -1084,125 +1047,21 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                                   ),
                                 ),
                               )
-                            : ListView.separated(
-                                padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+                            : ListView.builder(
+                                padding: const EdgeInsets.only(bottom: 6),
                                 itemCount: tracks.length,
-                                separatorBuilder: (_, __) => Divider(
-                                  height: 1,
-                                  indent: 58,
-                                  color: Palette.primaryText.withOpacity(0.06),
-                                ),
                                 itemBuilder: (context, index) {
                                   final item = tracks[index];
                                   final active = _service.currentTrackNotifier.value;
                                   final current =
                                       active?.cacheKey == item.cacheKey &&
                                       active?.roomId == widget.roomId;
-                                  final isLoading = _loadingTrackId == item.id;
-
-                                  return Material(
-                                    color: current
-                                        ? Palette.accent.withOpacity(0.10)
-                                        : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(12),
-                                      onTap: () => _playQueueTrack(item),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 7,
-                                          vertical: 8,
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            ClipRRect(
-                                              borderRadius: BorderRadius.circular(9),
-                                              child: SizedBox(
-                                                width: 44,
-                                                height: 44,
-                                                child: item.artworkUrl.isNotEmpty
-                                                    ? Image.network(
-                                                        item.artworkUrl,
-                                                        fit: BoxFit.cover,
-                                                        errorBuilder: (_, __, ___) =>
-                                                            _queueArtworkFallback(),
-                                                      )
-                                                    : _queueArtworkFallback(),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 10),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Text(
-                                                    item.title,
-                                                    maxLines: 1,
-                                                    overflow: TextOverflow.ellipsis,
-                                                    style: TextStyle(
-                                                      color: Palette.primaryText,
-                                                      fontSize: 13,
-                                                      fontWeight: current
-                                                          ? FontWeight.w700
-                                                          : FontWeight.w600,
-                                                    ),
-                                                  ),
-                                                  const SizedBox(height: 2),
-                                                  Text(
-                                                    item.artist.isEmpty
-                                                        ? item.fileName
-                                                        : item.artist,
-                                                    maxLines: 1,
-                                                    overflow: TextOverflow.ellipsis,
-                                                    style: const TextStyle(
-                                                      color: Palette.accentText,
-                                                      fontSize: 11,
-                                                    ),
-                                                  ),
-                                                  if (current)
-                                                    const Padding(
-                                                      padding: EdgeInsets.only(top: 3),
-                                                      child: Text(
-                                                        'در حال پخش',
-                                                        style: TextStyle(
-                                                          color: Palette.accent,
-                                                          fontSize: 9,
-                                                          fontWeight: FontWeight.w600,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                ],
-                                              ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            if (isLoading)
-                                              SizedBox(
-                                                width: 23,
-                                                height: 23,
-                                                child: CircularProgressIndicator(
-                                                  value: _downloadProgress,
-                                                  strokeWidth: 2,
-                                                ),
-                                              )
-                                            else
-                                              Icon(
-                                                current
-                                                    ? Icons.equalizer_rounded
-                                                    : Icons.play_arrow_rounded,
-                                                color: current
-                                                    ? Palette.accent
-                                                    : Palette.primaryText.withOpacity(0.65),
-                                                size: 22,
-                                              ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
+                                  return ZenoraMusicTrackListTile(
+                                    track: item,
+                                    highlighted: current,
                                   );
                                 },
-                              ),
+                              )
                       ),
                     ],
                   );
