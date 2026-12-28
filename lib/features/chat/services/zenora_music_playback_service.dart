@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:hive/hive.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
@@ -181,8 +182,51 @@ class ZenoraMusicTrack {
       durationSeconds: duration,
     );
   }
-}
 
+  /// Persist local metadata and playback cursor; API remains the source of truth
+  /// for the complete conversation queue.
+  Map<String, dynamic> toPersistedMap() => <String, dynamic>{
+        'id': id,
+        'room_id': roomId,
+        'message_id': messageId,
+        'title': title,
+        'artist': artist,
+        'album': album,
+        'upload_id': uploadId,
+        'file_name': fileName,
+        'download_url': downloadUrl,
+        'artwork_url': artworkUrl,
+        'mime': mime,
+        'size_bytes': sizeBytes,
+        'duration_seconds': durationSeconds,
+        'file_path': filePath,
+        'artwork_path': artworkPath,
+      };
+
+  factory ZenoraMusicTrack.fromPersistedMap(Map<String, dynamic> row) {
+    return ZenoraMusicTrack(
+      id: (row['id'] ?? '').toString(),
+      roomId: (row['room_id'] ?? '').toString(),
+      messageId: (row['message_id'] ?? '').toString(),
+      title: (row['title'] ?? 'Music').toString(),
+      artist: (row['artist'] ?? '').toString(),
+      album: (row['album'] ?? '').toString(),
+      uploadId: int.tryParse((row['upload_id'] ?? 0).toString()) ?? 0,
+      fileName: (row['file_name'] ?? 'music.audio').toString(),
+      downloadUrl: (row['download_url'] ?? '').toString(),
+      artworkUrl: (row['artwork_url'] ?? '').toString(),
+      mime: (row['mime'] ?? 'audio/mpeg').toString(),
+      sizeBytes: int.tryParse((row['size_bytes'] ?? 0).toString()) ?? 0,
+      durationSeconds: int.tryParse((row['duration_seconds'] ?? 0).toString()) ?? 0,
+      filePath: (row['file_path'] ?? '').toString().trim().isEmpty
+          ? null
+          : row['file_path'].toString(),
+      artworkPath: (row['artwork_path'] ?? '').toString().trim().isEmpty
+          ? null
+          : row['artwork_path'].toString(),
+    );
+  }
+}
 
 /// Per-conversation queue storage with independent listenables.
 class ZenoraMusicRoomQueueStore {
@@ -225,12 +269,19 @@ class ZenoraMusicPlaybackService {
     ZenoraVoicePlaybackService.instance.beforeVoicePlayback = pauseForVoice;
     _processingSubscription =
         _player.processingStateStream.listen(_handleProcessingState);
+    currentTrackNotifier.addListener(() => unawaited(_persistPlaybackState()));
+    _player.playerStateStream.listen((state) {
+      if (!state.playing) unawaited(_persistPlaybackState());
+    });
+    _persistTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (_player.playing) unawaited(_persistPlaybackState());
+    });
   }
 
   static final ZenoraMusicPlaybackService instance =
       ZenoraMusicPlaybackService._();
 
-  final AudioPlayer _player = AudioPlayer();
+  final AudioPlayer _player = AudioPlayer(handleInterruptions: false);
   final ValueNotifier<ZenoraMusicTrack?> currentTrackNotifier =
       ValueNotifier<ZenoraMusicTrack?>(null);
   final ValueNotifier<List<ZenoraMusicTrack>> queueNotifier =
@@ -238,6 +289,11 @@ class ZenoraMusicPlaybackService {
   final ZenoraMusicRoomQueueStore _roomQueues = ZenoraMusicRoomQueueStore();
   final Map<String, Future<List<ZenoraMusicTrack>>> _roomQueueLoads = {};
   StreamSubscription<ProcessingState>? _processingSubscription;
+  Timer? _persistTimer;
+  Future<bool>? _restoreFuture;
+  Duration? _restoredPosition;
+  bool _resumeAfterInterruption = false;
+  bool _systemDucked = false;
 
   String? _loadedPath;
   String _activeRoomId = '';
@@ -258,21 +314,57 @@ class ZenoraMusicPlaybackService {
   bool isCurrent(String cacheKey) =>
       currentTrackNotifier.value?.cacheKey == cacheKey;
 
-  Future<void> pauseForVoice() async {
+  Future<void> pauseForVoice() async => pausePlayback();
+
+  Future<void> pauseForVideoNote() async => pausePlayback();
+
+  /// User pause clears the pending resume request from a transient interruption.
+  Future<void> pausePlayback() async {
+    _resumeAfterInterruption = false;
     if (_player.playing) await _player.pause();
+    await _persistPlaybackState();
   }
 
-  /// Pauses music when a Video Note takes playback focus.
-  Future<void> pauseForVideoNote() async {
+  Future<void> pauseForSystemInterruption() async {
+    _resumeAfterInterruption = _player.playing;
     if (_player.playing) await _player.pause();
+    await _persistPlaybackState();
+  }
+
+  Future<void> resumeAfterSystemInterruption() async {
+    final shouldResume = _resumeAfterInterruption;
+    _resumeAfterInterruption = false;
+    if (shouldResume) await resumePlayback();
+  }
+
+  Future<void> pauseForNoisyRoute() async {
+    _resumeAfterInterruption = false;
+    await pausePlayback();
+  }
+
+  Future<void> setSystemDucked(bool ducked) async {
+    _systemDucked = ducked;
+    await _player.setVolume(_systemDucked ? _volume * 0.2 : _volume);
   }
 
   Future<void> togglePlayback() async {
     if (currentTrackNotifier.value == null) return;
     if (_player.playing) {
-      await _player.pause();
-      return;
+      await pausePlayback();
+    } else {
+      await resumePlayback();
     }
+  }
+
+  /// Idempotent Play action used by the app and Android's media controls.
+  Future<void> resumePlayback() async {
+    if (currentTrackNotifier.value == null) {
+      await restorePersistedPlayback();
+    }
+    final track = currentTrackNotifier.value;
+    if (track == null) return;
+    // Allow attachment previews to keep their existing in-app toggle behavior.
+    await _ensureCurrentTrackLoaded(track);
     await ZenoraVoicePlaybackService.instance.pauseForMusic();
     await ZenoraVideoNotePlaybackService.instance.pauseForAudio();
     ZenoraMediaPlaybackFocus.activate(ZenoraActiveMediaKind.music);
@@ -301,6 +393,8 @@ class ZenoraMusicPlaybackService {
     ZenoraMediaPlaybackFocus.activate(ZenoraActiveMediaKind.music);
     await _player.stop();
     await _player.setFilePath(filePath);
+    await _player.setVolume(_systemDucked ? _volume * 0.2 : _volume);
+    _restoredPosition = Duration.zero;
     _loadedPath = filePath;
     _activeRoomId = track.roomId;
     currentTrackNotifier.value = track.copyWith(filePath: filePath);
@@ -328,6 +422,8 @@ class ZenoraMusicPlaybackService {
     ZenoraMediaPlaybackFocus.activate(ZenoraActiveMediaKind.music);
     await _player.stop();
     await _player.setFilePath(filePath);
+    await _player.setVolume(_systemDucked ? _volume * 0.2 : _volume);
+    _restoredPosition = Duration.zero;
     _loadedPath = filePath;
     _activeRoomId = track.roomId;
     currentTrackNotifier.value = track.copyWith(filePath: filePath);
@@ -565,7 +661,114 @@ class ZenoraMusicPlaybackService {
 
   Future<void> setVolume(double value) async {
     _volume = value.clamp(0.0, 1.0).toDouble();
-    await _player.setVolume(_volume);
+    await _player.setVolume(_systemDucked ? _volume * 0.2 : _volume);
+  }
+
+  void setRepeatModeFromSystem(String mode) {
+    _repeatMode = const {'off', 'all', 'one'}.contains(mode) ? mode : 'off';
+    unawaited(_persistPlaybackState());
+  }
+
+  void setShuffleFromSystem(bool enabled) {
+    _shuffleEnabled = enabled;
+    unawaited(_persistPlaybackState());
+  }
+
+  Future<void> _persistPlaybackState() async {
+    if (!Hive.isBoxOpen('zenora-music-playback')) return;
+    final track = currentTrackNotifier.value;
+    // Temporary attachment-picker previews never replace a real chat track.
+    if (track == null || track.roomId == '__attachment_preview__') return;
+    try {
+      final snapshot = track.toPersistedMap()
+        ..['position_ms'] = _player.position.inMilliseconds
+        ..['repeat_mode'] = _repeatMode
+        ..['shuffle_enabled'] = _shuffleEnabled;
+      await Hive.box<Map>('zenora-music-playback').put('current_track', snapshot);
+    } catch (error) {
+      debugPrint('Zenora music state persistence failed: $error');
+    }
+  }
+
+  Future<void> _clearPersistedPlayback() async {
+    if (!Hive.isBoxOpen('zenora-music-playback')) return;
+    try {
+      await Hive.box<Map>('zenora-music-playback').delete('current_track');
+    } catch (error) {
+      debugPrint('Zenora music state cleanup failed: $error');
+    }
+  }
+
+  /// Restores only local metadata at startup; download/cache access is lazy.
+  Future<bool> restorePersistedPlayback({bool preparePlayer = false}) async {
+    if (_restoreFuture != null) return _restoreFuture!;
+    final active = currentTrackNotifier.value;
+    if (active != null && active.roomId != '__attachment_preview__') {
+      if (preparePlayer) await _ensureCurrentTrackLoaded(active);
+      return true;
+    }
+    if (!Hive.isBoxOpen('zenora-music-playback')) return false;
+    final restore = _restorePersistedPlaybackInternal(preparePlayer: preparePlayer);
+    _restoreFuture = restore;
+    try {
+      return await restore;
+    } finally {
+      _restoreFuture = null;
+    }
+  }
+
+  Future<bool> _restorePersistedPlaybackInternal({
+    required bool preparePlayer,
+  }) async {
+    try {
+      final raw = Hive.box<Map>('zenora-music-playback').get('current_track');
+      if (raw is! Map) return false;
+      final values = Map<String, dynamic>.from(raw);
+      final track = ZenoraMusicTrack.fromPersistedMap(values);
+      if (track.roomId.trim().isEmpty ||
+          track.messageId.trim().isEmpty ||
+          track.downloadUrl.trim().isEmpty) {
+        return false;
+      }
+      _repeatMode = const {'off', 'all', 'one'}.contains(values['repeat_mode'])
+          ? values['repeat_mode'].toString()
+          : 'off';
+      _shuffleEnabled = _zenoraApiFlag(values['shuffle_enabled']);
+      final positionMs =
+          int.tryParse((values['position_ms'] ?? 0).toString()) ?? 0;
+      _restoredPosition =
+          Duration(milliseconds: positionMs.clamp(0, 86400000).toInt());
+      _activeRoomId = track.roomId;
+      currentTrackNotifier.value = track;
+      _roomQueues.replace(track.roomId, <ZenoraMusicTrack>[track]);
+      queueNotifier.value = _roomQueues.tracksFor(track.roomId);
+      if (preparePlayer) await _ensureCurrentTrackLoaded(track);
+      return true;
+    } catch (error) {
+      debugPrint('Zenora music state restore failed: $error');
+      return false;
+    }
+  }
+
+  Future<void> _ensureCurrentTrackLoaded(ZenoraMusicTrack track) async {
+    final loadedPath = (_loadedPath ?? '').trim();
+    if (loadedPath.isNotEmpty &&
+        loadedPath == (track.filePath ?? '').trim() &&
+        _player.processingState != ProcessingState.idle) {
+      return;
+    }
+    final path = await downloadTrack(track);
+    await _player.setFilePath(path);
+    await _player.setVolume(_systemDucked ? _volume * 0.2 : _volume);
+    _loadedPath = path;
+    final wanted = _restoredPosition ?? Duration.zero;
+    final total = _player.duration;
+    final safePosition = total == null || wanted <= total ? wanted : total;
+    if (safePosition > Duration.zero) await _player.seek(safePosition);
+    _restoredPosition = null;
+    final loadedTrack = track.copyWith(filePath: path);
+    currentTrackNotifier.value = loadedTrack;
+    _ensureTrackInQueue(loadedTrack);
   }
 
   Future<void> seekTo(Duration position) async {
@@ -578,15 +781,25 @@ class ZenoraMusicPlaybackService {
 
   Future<void> previousTrack() async {
     final track = currentTrackNotifier.value;
-    if (track == null) return;
+    if (track == null || track.roomId == '__attachment_preview__') return;
     if (_player.position > const Duration(seconds: 3)) {
       await _player.seek(Duration.zero);
       return;
     }
-    final queue = _roomQueues.tracksFor(track.roomId);
+    var queue = _roomQueues.tracksFor(track.roomId);
+    if (queue.length <= 1) {
+      try {
+        queue = await loadRoomQueue(track.roomId, force: true);
+      } catch (error) {
+        debugPrint('Zenora previous-track queue refresh failed: $error');
+      }
+    }
     final index = queue.indexWhere((item) => item.id == track.id);
-    if (index > 0) await _playQueueItem(queue[index - 1]);
-    else await _player.seek(Duration.zero);
+    if (index > 0) {
+      await _playQueueItem(queue[index - 1]);
+    } else {
+      await _player.seek(Duration.zero);
+    }
   }
 
   Future<void> nextTrack({bool automatic = false}) async {
@@ -599,7 +812,14 @@ class ZenoraMusicPlaybackService {
       return;
     }
 
-    final queue = _roomQueues.tracksFor(track.roomId);
+    var queue = _roomQueues.tracksFor(track.roomId);
+    if (queue.length <= 1) {
+      try {
+        queue = await loadRoomQueue(track.roomId, force: true);
+      } catch (error) {
+        debugPrint('Zenora next-track queue refresh failed: $error');
+      }
+    }
     if (queue.isEmpty) return;
     final index = queue.indexWhere((item) => item.id == track.id);
     var nextIndex = index + 1;
@@ -631,6 +851,7 @@ class ZenoraMusicPlaybackService {
 
   bool toggleShuffle() {
     _shuffleEnabled = !_shuffleEnabled;
+    unawaited(_persistPlaybackState());
     return _shuffleEnabled;
   }
 
@@ -638,6 +859,7 @@ class ZenoraMusicPlaybackService {
     _repeatMode = _repeatMode == 'off'
         ? 'all'
         : (_repeatMode == 'all' ? 'one' : 'off');
+    unawaited(_persistPlaybackState());
     return _repeatMode;
   }
 
@@ -648,6 +870,7 @@ class ZenoraMusicPlaybackService {
     currentTrackNotifier.value = null;
     queueNotifier.value = <ZenoraMusicTrack>[];
     ZenoraMediaPlaybackFocus.clear(ZenoraActiveMediaKind.music);
+    await _clearPersistedPlayback();
   }
 
   void _handleProcessingState(ProcessingState state) {
