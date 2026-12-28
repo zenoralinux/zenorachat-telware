@@ -102,6 +102,80 @@ Future<void> openForwardSourceMessage({
   );
 }
 
+/// Lets the user choose a destination in the existing Inbox list and
+/// forwards exactly one audio attachment, not every file in its source message.
+Future<void> openForwardMusicTrackDestination({
+  required BuildContext context,
+  required String sourceRoomId,
+  required int messageId,
+  required int uploadId,
+}) async {
+  final sourceId = int.tryParse(sourceRoomId.trim()) ?? 0;
+  if (sourceId <= 0 || messageId <= 0 || uploadId <= 0) {
+    _showForwardNotice(context, 'This music track is not ready to forward.');
+    return;
+  }
+  final targetChat = await context.push<ChatModel>(
+    Routes.inboxScreen,
+    extra: <String, dynamic>{
+      'forward_music_track': <String, dynamic>{
+        'source_room_id': sourceId,
+        'message_id': messageId,
+        'upload_id': uploadId,
+      },
+      'excluded_chat_id': sourceId.toString(),
+    },
+  );
+  if (!context.mounted || targetChat == null) return;
+  final targetRoomId = int.tryParse(targetChat.id ?? '') ?? 0;
+  if (targetRoomId <= 0 || targetRoomId == sourceId) return;
+
+  try {
+    final result = await ProviderScope.containerOf(context, listen: false)
+        .read(chattingControllerProvider)
+        .forwardMusicTrack(
+          sourceRoomId: sourceId.toString(),
+          targetRoomId: targetRoomId.toString(),
+          messageId: messageId,
+          uploadId: uploadId,
+        );
+    if (!context.mounted) return;
+    _showForwardNotice(
+      context,
+      (result['forwarded_count'] ?? 0) == 1
+          ? 'Track forwarded.'
+          : 'Could not confirm the forwarded track.',
+    );
+  } catch (error) {
+    if (!context.mounted) return;
+    _showForwardNotice(context, 'Could not forward this track: $error');
+  }
+}
+
+/// Opens the chat at the source message. The upload ID is carried so the
+/// destination route can retain attachment identity when a message has files.
+Future<void> openMusicTrackInChat({
+  required BuildContext context,
+  required String roomId,
+  required String messageId,
+  required int uploadId,
+}) async {
+  final sourceRoomId = int.tryParse(roomId.trim()) ?? 0;
+  final sourceMessageId = int.tryParse(messageId.trim()) ?? 0;
+  if (sourceRoomId <= 0 || sourceMessageId <= 0 || uploadId <= 0) {
+    _showForwardNotice(context, 'The original music message is unavailable.');
+    return;
+  }
+  await context.push<void>(
+    Routes.chatScreen,
+    extra: <String, dynamic>{
+      'chat_id': sourceRoomId.toString(),
+      'message_id': sourceMessageId.toString(),
+      'upload_id': uploadId,
+    },
+  );
+}
+
 void _showForwardNotice(BuildContext context, String message) {
   ScaffoldMessenger.maybeOf(context)?.showSnackBar(
     SnackBar(content: Text(message)),
