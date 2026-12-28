@@ -1400,16 +1400,6 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
     );
   }
 
-  Widget _queueArtworkFallback() => Container(
-        color: Palette.trinary,
-        alignment: Alignment.center,
-        child: const Icon(
-          Icons.music_note_rounded,
-          color: Palette.accent,
-          size: 21,
-        ),
-      );
-
   Widget _dockArtworkFallback() => Container(
         color: Palette.trinary,
         alignment: Alignment.center,
