@@ -420,8 +420,8 @@ class MainActivity : FlutterActivity() {
 
         val cleanName = fileName
             .substringAfterLast('/')
-            .substringAfterLast('\\\\')
-            .replace(Regex("[\\\\u0000-\\\\u001F]"), "")
+            .substringAfterLast(92.toChar())
+            .filterNot { Character.isISOControl(it) }
             .trim()
             .ifBlank { "Music-${System.currentTimeMillis()}.audio" }
         val cleanMime = mimeType.trim().ifBlank { "audio/mpeg" }
