@@ -361,7 +361,7 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '$artist • ${_durationLabel}(widget.track.durationSeconds)',
+                      '$artist • ${_durationLabel(widget.track.durationSeconds)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
