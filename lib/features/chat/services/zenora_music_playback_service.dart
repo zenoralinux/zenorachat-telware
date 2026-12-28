@@ -520,7 +520,9 @@ class ZenoraMusicPlaybackService {
       ..sort((a, b) {
         final left = int.tryParse(a.messageId) ?? 0;
         final right = int.tryParse(b.messageId) ?? 0;
-        return left.compareTo(right);
+        final messageOrder = left.compareTo(right);
+        if (messageOrder != 0) return messageOrder;
+        return b.uploadId.compareTo(a.uploadId);
       });
 
     // Publish only after every page has been fetched successfully. A failed
