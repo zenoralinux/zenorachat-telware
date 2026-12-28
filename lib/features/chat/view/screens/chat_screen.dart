@@ -3288,6 +3288,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                     ),
                     Column(
                       children: [
+                        if (pinnedMessages.isNotEmpty) _buildPinnedMessagesBar(),
                         if (!_messageSelection.isActive)
                           ZenoraMediaMiniPlayer(
                             onOpenMessage: (roomId, messageId) async {
@@ -3550,102 +3551,6 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                           ),
                       ],
                     ),
-                    pinnedMessages.isNotEmpty
-                        ? Positioned(
-                            top: 0,
-                            left: 0,
-                            right: 0,
-                            child: Container(
-                              color: Palette.secondary,
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 8,
-                                horizontal: 8,
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTap: () => _jumpToPinnedMessage(
-                                        pinnedMessages[indexInPinnedMessage],
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Container(
-                                            width: 3,
-                                            height: 36,
-                                            decoration: BoxDecoration(
-                                              color: Palette.accentText,
-                                              borderRadius: BorderRadius.circular(4),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          _buildPinnedMessageThumbnail(
-                                            pinnedMessages[indexInPinnedMessage],
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: [
-                                                const Text(
-                                                  'Pinned Message',
-                                                  style: TextStyle(
-                                                    color: Palette.primary,
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                                Text(
-                                                  _pinnedMessagePreview(
-                                                    pinnedMessages[indexInPinnedMessage],
-                                                  ),
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: const TextStyle(fontSize: 12),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          if (pinnedMessages.length > 1)
-                                            Padding(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6),
-                                              child: Text(
-                                                '${indexInPinnedMessage + 1}/${pinnedMessages.length}',
-                                                style: const TextStyle(
-                                                  color: Palette.accentText,
-                                                  fontSize: 11,
-                                                ),
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  GestureDetector(
-                                    onTap: () async {
-                                      final selectedId = await context.push<String>(
-                                        Routes.pinnedMessagesScreen,
-                                        extra: chatModel.copyWith(
-                                          messages: List<MessageModel>.from(pinnedMessages),
-                                        ),
-                                      );
-                                      if (selectedId != null && mounted) {
-                                        await _jumpToPinnedMessageId(selectedId);
-                                      }
-                                    },
-                                    child: const Padding(
-                                      padding: EdgeInsets.all(6),
-                                      child: Icon(
-                                        Icons.menu_open_outlined,
-                                        color: Palette.accentText,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )
-                        : const SizedBox(),
                     if (isSearching && _numberOfMatches != 0) ...[
                       Positioned(
                         bottom: 150,
@@ -4188,6 +4093,90 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     }
     final fallback = content?.getContent().trim() ?? '';
     return fallback.isNotEmpty ? fallback : 'Pinned message';
+  }
+
+  Widget _buildPinnedMessagesBar() {
+    final pinnedMessage = pinnedMessages[indexInPinnedMessage];
+    return Container(
+      color: Palette.secondary,
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _jumpToPinnedMessage(pinnedMessage),
+              child: Row(
+                children: [
+                  Container(
+                    width: 3,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: Palette.accentText,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _buildPinnedMessageThumbnail(pinnedMessage),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Pinned Message',
+                          style: TextStyle(
+                            color: Palette.primary,
+                            fontSize: 12,
+                          ),
+                        ),
+                        Text(
+                          _pinnedMessagePreview(pinnedMessage),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (pinnedMessages.length > 1)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        '${indexInPinnedMessage + 1}/${pinnedMessages.length}',
+                        style: const TextStyle(
+                          color: Palette.accentText,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          GestureDetector(
+            onTap: () async {
+              final selectedId = await context.push<String>(
+                Routes.pinnedMessagesScreen,
+                extra: chatModel.copyWith(
+                  messages: List<MessageModel>.from(pinnedMessages),
+                ),
+              );
+              if (selectedId != null && mounted) {
+                await _jumpToPinnedMessageId(selectedId);
+              }
+            },
+            child: const Padding(
+              padding: EdgeInsets.all(6),
+              child: Icon(
+                Icons.menu_open_outlined,
+                color: Palette.accentText,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   String? _pinnedMessageThumbnailUrl(MessageModel message) {
