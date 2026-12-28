@@ -73,6 +73,7 @@ class ChatScreen extends ConsumerStatefulWidget {
   final ChatModel? chatModel;
   final List<MessageModel>? forwardedMessages;
   final String? initialMessageId;
+  final int? initialUploadId;
   final bool isRoomPreview;
 
   const ChatScreen({
@@ -81,6 +82,7 @@ class ChatScreen extends ConsumerStatefulWidget {
     this.chatModel,
     this.forwardedMessages,
     this.initialMessageId,
+    this.initialUploadId,
     this.isRoomPreview = false,
   });
 
