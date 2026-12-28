@@ -149,12 +149,14 @@ class _MusicMiniPlayer extends StatelessWidget {
                     final duration = durationSnapshot.data ??
                         Duration(seconds: track.durationSeconds);
                     final isPlaying = stateSnapshot.data?.playing ?? false;
-                    final subtitle = track.artist.trim().isNotEmpty
+                    final hasArtist = track.artist.trim().isNotEmpty;
+                    final subtitle = hasArtist
                         ? track.artist
                         : _formatTime(position) + ' / ' + _formatTime(duration);
                     return _MusicMiniPlayerBar(
                       title: track.title.trim().isEmpty ? 'Music' : track.title,
                       subtitle: subtitle,
+                      subtitleIsTime: !hasArtist,
                       artworkUrl: track.artworkUrl,
                       artworkPath: track.artworkPath,
                       progress: _progress(position, duration),
@@ -180,6 +182,7 @@ class _MusicMiniPlayerBar extends StatelessWidget {
   const _MusicMiniPlayerBar({
     required this.title,
     required this.subtitle,
+    required this.subtitleIsTime,
     required this.artworkUrl,
     required this.artworkPath,
     required this.progress,
@@ -191,6 +194,7 @@ class _MusicMiniPlayerBar extends StatelessWidget {
 
   final String title;
   final String subtitle;
+  final bool subtitleIsTime;
   final String artworkUrl;
   final String? artworkPath;
   final double progress;
@@ -273,13 +277,21 @@ class _MusicMiniPlayerBar extends StatelessWidget {
                                   ),
                                 ),
                                 const SizedBox(height: 2),
-                                Text(
-                                  subtitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Palette.accentText,
-                                    fontSize: 10,
+                                Directionality(
+                                  textDirection: subtitleIsTime
+                                      ? TextDirection.ltr
+                                      : Directionality.of(context),
+                                  child: Text(
+                                    subtitle,
+                                    textAlign: subtitleIsTime
+                                        ? TextAlign.left
+                                        : TextAlign.start,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Palette.accentText,
+                                      fontSize: 10,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -488,13 +500,17 @@ class _MiniPlayerBar extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 1),
-                          Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Palette.accentText,
-                              fontSize: 10,
+                          Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: Text(
+                              subtitle,
+                              textAlign: TextAlign.left,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Palette.accentText,
+                                fontSize: 10,
+                              ),
                             ),
                           ),
                         ],
