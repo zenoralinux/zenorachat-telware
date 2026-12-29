@@ -27,7 +27,7 @@ class FloatingMenuOverlay extends StatefulWidget {
   final bool showEdit;
   final bool isSentByMe;
   final bool pinned;
-  final bool stickerFavorite;
+  final bool? stickerFavorite;
   final bool showCopy;
   final bool showGroupReaders;
   final int readByCount;
@@ -59,7 +59,7 @@ class FloatingMenuOverlay extends StatefulWidget {
     this.showEdit = true,
     required this.isSentByMe,
     required this.pinned,
-    this.stickerFavorite = false,
+    this.stickerFavorite,
     this.showCopy = true,
     this.showGroupReaders = false,
     this.readByCount = 0,
@@ -219,7 +219,11 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
           if (widget.onSaveGif != null) 'Save GIF',
           'Forward',
           if (widget.onToggleFavoriteSticker != null)
-            widget.stickerFavorite ? 'Remove from Favorites' : 'Add to Favorites',
+            widget.stickerFavorite == null
+                ? 'Toggle Favorite'
+                : widget.stickerFavorite!
+                    ? 'Remove from Favorites'
+                    : 'Add to Favorites',
           if (widget.onViewProfile != null) 'View Profile',
           if (widget.onStartPrivateChat != null) 'Start Private Chat',
           if (widget.showPin) widget.pinned ? 'Unpin' : 'Pin',
@@ -477,12 +481,14 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                                   ),
                                   if (widget.onToggleFavoriteSticker != null)
                                     _actionTile(
-                                      icon: widget.stickerFavorite
+                                      icon: widget.stickerFavorite == true
                                           ? Icons.star_rounded
                                           : Icons.star_border_rounded,
-                                      title: widget.stickerFavorite
-                                          ? 'Remove from Favorites'
-                                          : 'Add to Favorites',
+                                      title: widget.stickerFavorite == null
+                                          ? 'Toggle Favorite'
+                                          : widget.stickerFavorite!
+                                              ? 'Remove from Favorites'
+                                              : 'Add to Favorites',
                                       onTap: widget.onToggleFavoriteSticker!,
                                     ),
                                   if (widget.onViewProfile != null)
