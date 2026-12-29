@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_shakemywidget/flutter_shakemywidget.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 class SettingsInputWidget extends StatefulWidget {
   final TextEditingController controller;
   final String placeholder;
@@ -17,7 +18,7 @@ class SettingsInputWidget extends StatefulWidget {
     required this.controller,
     this.placeholder = "",
     this.fontSize = 14,
-    this.color = Palette.primaryText,
+    this.color = ZenoraThemeColors.of(context).primaryText,
     this.lettersCap = -1,
     this.showDivider = true,
     this.shakeKey,
@@ -70,7 +71,7 @@ class _SettingsInputWidgetState extends State<SettingsInputWidget> {
                     controller: widget.controller,
                     decoration: InputDecoration(
                       hintText: widget.placeholder,
-                      hintStyle: TextStyle(color: Palette.accentText, fontSize: widget.fontSize), // Placeholder color
+                      hintStyle: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: widget.fontSize), // Placeholder color
                       border: InputBorder.none, // Makes the border invisible
                       focusedBorder: InputBorder.none, // Also remove border when focused
                       enabledBorder: InputBorder.none, // Remove border when enabled
@@ -89,13 +90,13 @@ class _SettingsInputWidgetState extends State<SettingsInputWidget> {
                   child: Text(
                     key: widget.key != null ? ValueKey("${(widget.key as ValueKey).value}-letters-cap") : null,
                     remainingChars >= 0 ? '$remainingChars' : '',
-                    style: TextStyle(color: Palette.accentText, fontSize: widget.fontSize * 0.8),
+                    style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: widget.fontSize * 0.8),
                   ),
                 ),
             ],
           ),
           // Optional Divider
-          if (widget.showDivider) const Divider(),
+          if (widget.showDivider) Divider(),
         ],
       ),
     );

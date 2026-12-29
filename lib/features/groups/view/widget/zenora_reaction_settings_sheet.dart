@@ -4,6 +4,7 @@ import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 class ZenoraReactionSettingsSheet extends StatefulWidget {
   const ZenoraReactionSettingsSheet({
     super.key,
@@ -27,7 +28,7 @@ class ZenoraReactionSettingsSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Palette.secondary,
+      backgroundColor: ZenoraThemeColors.of(context).surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -81,7 +82,7 @@ class _ZenoraReactionSettingsSheetState
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Palette.secondary,
+      backgroundColor: ZenoraThemeColors.of(context).surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -100,7 +101,7 @@ class _ZenoraReactionSettingsSheetState
                           child: Text(
                             'Select allowed reactions',
                             style: TextStyle(
-                              color: Palette.primaryText,
+                              color: ZenoraThemeColors.of(context).primaryText,
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                             ),
@@ -108,8 +109,8 @@ class _ZenoraReactionSettingsSheetState
                         ),
                         Text(
                           _selectedEmojis.length.toString() + '/64',
-                          style: const TextStyle(
-                            color: Palette.accentText,
+                          style: TextStyle(
+                            color: ZenoraThemeColors.of(context).secondaryText,
                             fontSize: 12,
                           ),
                         ),
@@ -117,7 +118,7 @@ class _ZenoraReactionSettingsSheetState
                           tooltip: 'Done',
                           onPressed: () =>
                               Navigator.of(pickerContext).pop(),
-                          icon: const Icon(Icons.check),
+                          icon: Icon(Icons.check),
                         ),
                       ],
                     ),
@@ -127,8 +128,8 @@ class _ZenoraReactionSettingsSheetState
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                       child: Text(
                         pickerMessage,
-                        style: const TextStyle(
-                          color: Palette.deactivated,
+                        style: TextStyle(
+                          color: ZenoraThemeColors.of(context).warning,
                           fontSize: 12,
                         ),
                       ),
@@ -163,23 +164,23 @@ class _ZenoraReactionSettingsSheetState
                         checkPlatformCompatibility: true,
                         emojiViewConfig: EmojiViewConfig(
                           emojiSizeMax: 28,
-                          backgroundColor: Palette.secondary,
+                          backgroundColor: ZenoraThemeColors.of(context).surface,
                         ),
                         categoryViewConfig: CategoryViewConfig(
-                          backgroundColor: Palette.secondary,
-                          dividerColor: Palette.trinary,
-                          iconColor: Palette.accentText,
+                          backgroundColor: ZenoraThemeColors.of(context).surface,
+                          dividerColor: ZenoraThemeColors.of(context).surfaceSecondary,
+                          iconColor: ZenoraThemeColors.of(context).secondaryText,
                           extraTab: CategoryExtraTab.SEARCH,
                         ),
                         bottomActionBarConfig: BottomActionBarConfig(
-                          backgroundColor: Palette.secondary,
-                          buttonColor: Palette.trinary,
-                          buttonIconColor: Palette.accentText,
+                          backgroundColor: ZenoraThemeColors.of(context).surface,
+                          buttonColor: ZenoraThemeColors.of(context).surfaceSecondary,
+                          buttonIconColor: ZenoraThemeColors.of(context).secondaryText,
                           showSearchViewButton: false,
                         ),
                         searchViewConfig: SearchViewConfig(
-                          backgroundColor: Palette.secondary,
-                          buttonIconColor: Palette.accentText,
+                          backgroundColor: ZenoraThemeColors.of(context).surface,
+                          buttonIconColor: ZenoraThemeColors.of(context).secondaryText,
                         ),
                       ),
                     ),
@@ -202,7 +203,7 @@ class _ZenoraReactionSettingsSheetState
     });
     try {
       final values = _allEmojis
-          ? const <String>[]
+          ? <String>[]
           : _selectedEmojis.toList(growable: false);
       await widget.onSave(_enabled, values);
       if (mounted) Navigator.of(context).pop(true);
@@ -224,8 +225,8 @@ class _ZenoraReactionSettingsSheetState
         alignment: AlignmentDirectional.centerStart,
         child: Text(
           title.toUpperCase(),
-          style: const TextStyle(
-            color: Palette.accentText,
+          style: TextStyle(
+            color: ZenoraThemeColors.of(context).secondaryText,
             fontSize: 12,
             fontWeight: FontWeight.w600,
             letterSpacing: .45,
@@ -257,7 +258,7 @@ class _ZenoraReactionSettingsSheetState
                     child: Text(
                       'Reactions',
                       style: TextStyle(
-                        color: Palette.primaryText,
+                        color: ZenoraThemeColors.of(context).primaryText,
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                       ),
@@ -268,7 +269,7 @@ class _ZenoraReactionSettingsSheetState
                     onPressed: _isSaving
                         ? null
                         : () => Navigator.of(context).pop(false),
-                    icon: const Icon(Icons.close, color: Palette.accentText),
+                    icon: Icon(Icons.close, color: ZenoraThemeColors.of(context).secondaryText),
                   ),
                 ],
               ),
@@ -285,23 +286,23 @@ class _ZenoraReactionSettingsSheetState
                               _enabled = value;
                               _error = null;
                             }),
-                    activeColor: Palette.primary,
-                    title: const Text(
+                    activeColor: ZenoraThemeColors.of(context).primaryAccent,
+                    title: Text(
                       'Enable reactions',
                       style: TextStyle(
-                        color: Palette.primaryText,
+                        color: ZenoraThemeColors.of(context).primaryText,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    subtitle: const Text(
+                    subtitle: Text(
                       'Allow members to react to messages in this room.',
                       style: TextStyle(
-                        color: Palette.accentText,
+                        color: ZenoraThemeColors.of(context).secondaryText,
                         fontSize: 12,
                       ),
                     ),
                   ),
-                  const Divider(height: 1, color: Palette.trinary),
+                  Divider(height: 1, color: ZenoraThemeColors.of(context).surfaceSecondary),
                   _sectionTitle('Allowed emojis'),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -310,15 +311,15 @@ class _ZenoraReactionSettingsSheetState
                       runSpacing: 8,
                       children: [
                         ChoiceChip(
-                          label: const Text('All emojis'),
+                          label: Text('All emojis'),
                           selected: _allEmojis,
-                          selectedColor: Palette.primary.withOpacity(.18),
-                          backgroundColor: Palette.trinary,
+                          selectedColor: ZenoraThemeColors.of(context).primaryAccent.withOpacity(.18),
+                          backgroundColor: ZenoraThemeColors.of(context).surfaceSecondary,
                           side: BorderSide(
-                            color: _allEmojis ? Palette.primary : Palette.trinary,
+                            color: _allEmojis ? ZenoraThemeColors.of(context).primaryAccent : ZenoraThemeColors.of(context).surfaceSecondary,
                           ),
                           labelStyle: TextStyle(
-                            color: _allEmojis ? Palette.primary : Palette.primaryText,
+                            color: _allEmojis ? ZenoraThemeColors.of(context).primaryAccent : ZenoraThemeColors.of(context).primaryText,
                           ),
                           onSelected: _isSaving
                               ? null
@@ -328,15 +329,15 @@ class _ZenoraReactionSettingsSheetState
                                   }),
                         ),
                         ChoiceChip(
-                          label: const Text('Selected emojis'),
+                          label: Text('Selected emojis'),
                           selected: !_allEmojis,
-                          selectedColor: Palette.primary.withOpacity(.18),
-                          backgroundColor: Palette.trinary,
+                          selectedColor: ZenoraThemeColors.of(context).primaryAccent.withOpacity(.18),
+                          backgroundColor: ZenoraThemeColors.of(context).surfaceSecondary,
                           side: BorderSide(
-                            color: !_allEmojis ? Palette.primary : Palette.trinary,
+                            color: !_allEmojis ? ZenoraThemeColors.of(context).primaryAccent : ZenoraThemeColors.of(context).surfaceSecondary,
                           ),
                           labelStyle: TextStyle(
-                            color: !_allEmojis ? Palette.primary : Palette.primaryText,
+                            color: !_allEmojis ? ZenoraThemeColors.of(context).primaryAccent : ZenoraThemeColors.of(context).primaryText,
                           ),
                           onSelected: _isSaving
                               ? null
@@ -354,7 +355,7 @@ class _ZenoraReactionSettingsSheetState
                       child: Text(
                         'Members can use any supported emoji reaction.',
                         style: TextStyle(
-                          color: Palette.accentText,
+                          color: ZenoraThemeColors.of(context).secondaryText,
                           fontSize: 13,
                           height: 1.4,
                         ),
@@ -368,8 +369,8 @@ class _ZenoraReactionSettingsSheetState
                           Expanded(
                             child: Text(
                               'Selected: ' + selected.length.toString() + '/64',
-                              style: const TextStyle(
-                                color: Palette.primaryText,
+                              style: TextStyle(
+                                color: ZenoraThemeColors.of(context).primaryText,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -377,11 +378,11 @@ class _ZenoraReactionSettingsSheetState
                           OutlinedButton.icon(
                             onPressed: _isSaving ? null : _openEmojiSelector,
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: Palette.primaryText,
-                              side: const BorderSide(color: Palette.trinary),
+                              foregroundColor: ZenoraThemeColors.of(context).primaryText,
+                              side: BorderSide(color: ZenoraThemeColors.of(context).surfaceSecondary),
                             ),
-                            icon: const Icon(Icons.add, size: 18),
-                            label: const Text('Add emojis'),
+                            icon: Icon(Icons.add, size: 18),
+                            label: Text('Add emojis'),
                           ),
                         ],
                       ),
@@ -392,7 +393,7 @@ class _ZenoraReactionSettingsSheetState
                         child: Text(
                           'Choose at least one emoji. An empty list means all emojis are allowed.',
                           style: TextStyle(
-                            color: Palette.deactivated,
+                            color: ZenoraThemeColors.of(context).warning,
                             fontSize: 12,
                             height: 1.4,
                           ),
@@ -409,8 +410,8 @@ class _ZenoraReactionSettingsSheetState
                               InputChip(
                                 label: Text(
                                   emoji,
-                                  style: const TextStyle(
-                                    color: Palette.primaryText,
+                                  style: TextStyle(
+                                    color: ZenoraThemeColors.of(context).primaryText,
                                     fontSize: 19,
                                   ),
                                 ),
@@ -420,8 +421,8 @@ class _ZenoraReactionSettingsSheetState
                                           _selectedEmojis.remove(emoji);
                                           _error = null;
                                         }),
-                                deleteIconColor: Palette.accentText,
-                                backgroundColor: Palette.trinary,
+                                deleteIconColor: ZenoraThemeColors.of(context).secondaryText,
+                                backgroundColor: ZenoraThemeColors.of(context).surfaceSecondary,
                                 materialTapTargetSize:
                                     MaterialTapTargetSize.shrinkWrap,
                               ),
@@ -434,8 +435,8 @@ class _ZenoraReactionSettingsSheetState
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
                       child: Text(
                         _error!,
-                        style: const TextStyle(
-                          color: Palette.error,
+                        style: TextStyle(
+                          color: ZenoraThemeColors.of(context).error,
                           fontSize: 12,
                         ),
                       ),
@@ -443,7 +444,7 @@ class _ZenoraReactionSettingsSheetState
                 ],
               ),
             ),
-            const Divider(height: 1, color: Palette.trinary),
+            Divider(height: 1, color: ZenoraThemeColors.of(context).surfaceSecondary),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
               child: Row(
@@ -454,9 +455,9 @@ class _ZenoraReactionSettingsSheetState
                           ? null
                           : () => Navigator.of(context).pop(false),
                       style: TextButton.styleFrom(
-                        foregroundColor: Palette.accentText,
+                        foregroundColor: ZenoraThemeColors.of(context).secondaryText,
                       ),
-                      child: const Text('Cancel'),
+                      child: Text('Cancel'),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -467,10 +468,10 @@ class _ZenoraReactionSettingsSheetState
                           ? null
                           : _save,
                       style: FilledButton.styleFrom(
-                        backgroundColor: Palette.primary,
-                        foregroundColor: Palette.background,
-                        disabledBackgroundColor: Palette.trinary,
-                        disabledForegroundColor: Palette.accentText,
+                        backgroundColor: ZenoraThemeColors.of(context).primaryAccent,
+                        foregroundColor: ZenoraThemeColors.of(context).appBackground,
+                        disabledBackgroundColor: ZenoraThemeColors.of(context).surfaceSecondary,
+                        disabledForegroundColor: ZenoraThemeColors.of(context).secondaryText,
                       ),
                       child: _isSaving
                           ? const SizedBox(
@@ -480,7 +481,7 @@ class _ZenoraReactionSettingsSheetState
                                 strokeWidth: 2,
                               ),
                             )
-                          : const Text('Save'),
+                          : Text('Save'),
                     ),
                   ),
                 ],

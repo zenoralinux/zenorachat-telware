@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 
 class SettingsRadioButtonWidget extends StatelessWidget {
@@ -38,8 +39,8 @@ class SettingsRadioButtonWidget extends StatelessWidget {
                     children: [
                       Text(
                         capitalizeEachWord(text),
-                        style: const TextStyle(
-                          color: Palette.primaryText,
+                        style: TextStyle(
+                          color: ZenoraThemeColors.of(context).primaryText,
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                         ),
@@ -49,8 +50,8 @@ class SettingsRadioButtonWidget extends StatelessWidget {
                           padding: const EdgeInsets.only(top: 4.0),
                           child: Text(
                             subtext!,
-                            style: const TextStyle(
-                              color: Palette.accentText,
+                            style: TextStyle(
+                              color: ZenoraThemeColors.of(context).secondaryText,
                               fontSize: 14,
                             ),
                           ),
@@ -62,12 +63,12 @@ class SettingsRadioButtonWidget extends StatelessWidget {
                   value: true,
                   groupValue: isSelected,
                   onChanged: (value) => onTap(),
-                  activeColor: Palette.primary,
+                  activeColor: ZenoraThemeColors.of(context).primaryAccent,
                 ),
               ],
             ),
           ),
-          if (showDivider) const Divider(),
+          if (showDivider) Divider(),
         ],
       ),
     );

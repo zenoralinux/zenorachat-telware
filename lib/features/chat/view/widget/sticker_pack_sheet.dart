@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/chat/models/sticker_models.dart';
 import 'package:telware_cross_platform/features/chat/repository/sticker_repository.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_media_preview.dart';
@@ -15,7 +16,7 @@ class StickerPackSheet {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Palette.secondary,
+      backgroundColor: ZenoraThemeColors.of(context).surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -35,12 +36,12 @@ class StickerPackSheet {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.cloud_off_outlined, size: 32),
+                      Icon(Icons.cloud_off_outlined, size: 32),
                       const SizedBox(height: 10),
-                      const Text('Could not load sticker pack information.'),
+                      Text('Could not load sticker pack information.'),
                       TextButton(
                         onPressed: () => Navigator.of(sheetContext).pop(),
-                        child: const Text('Close'),
+                        child: Text('Close'),
                       ),
                     ],
                   ),
@@ -58,12 +59,12 @@ class StickerPackSheet {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.info_outline, size: 32),
+                      Icon(Icons.info_outline, size: 32),
                       const SizedBox(height: 8),
-                      const Text('Sticker pack not found.'),
+                      Text('Sticker pack not found.'),
                       TextButton(
                         onPressed: () => Navigator.of(sheetContext).pop(),
-                        child: const Text('Close'),
+                        child: Text('Close'),
                       ),
                     ],
                   ),
@@ -123,7 +124,7 @@ class _StickerPackDetailState extends State<_StickerPackDetail> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not save pack changes to the server.')),
+          SnackBar(content: Text('Could not save pack changes to the server.')),
         );
       }
     } finally {
@@ -141,7 +142,7 @@ class _StickerPackDetailState extends State<_StickerPackDetail> {
         Navigator.of(context).pop();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not send sticker.')),
+          SnackBar(content: Text('Could not send sticker.')),
         );
       }
     } finally {
@@ -163,7 +164,7 @@ class _StickerPackDetailState extends State<_StickerPackDetail> {
               width: 38,
               height: 4,
               decoration: BoxDecoration(
-                color: Palette.accentText.withOpacity(.35),
+                color: ZenoraThemeColors.of(context).secondaryText.withOpacity(.35),
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
@@ -179,12 +180,12 @@ class _StickerPackDetailState extends State<_StickerPackDetail> {
                           widget.pack.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 3),
                         Text(
                           '${stickers.length} stickers',
-                          style: TextStyle(fontSize: 12, color: Palette.accentText.withOpacity(.75)),
+                          style: TextStyle(fontSize: 12, color: ZenoraThemeColors.of(context).secondaryText.withOpacity(.75)),
                         ),
                       ],
                     ),
@@ -192,7 +193,7 @@ class _StickerPackDetailState extends State<_StickerPackDetail> {
                   IconButton(
                     tooltip: 'Close',
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
+                    icon: Icon(Icons.close),
                   ),
                 ],
               ),
@@ -217,7 +218,7 @@ class _StickerPackDetailState extends State<_StickerPackDetail> {
                   const Expanded(
                     child: Text('Stickers in this Pack', style: TextStyle(fontWeight: FontWeight.w700)),
                   ),
-                  Text('${stickers.length}', style: TextStyle(color: Palette.accentText.withOpacity(.75))),
+                  Text('${stickers.length}', style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText.withOpacity(.75))),
                 ],
               ),
             ),
@@ -235,7 +236,7 @@ class _StickerPackDetailState extends State<_StickerPackDetail> {
                       itemBuilder: (context, index) {
                         final sticker = stickers[index];
                         return Material(
-                          color: Palette.trinary,
+                          color: ZenoraThemeColors.of(context).surfaceSecondary,
                           borderRadius: BorderRadius.circular(13),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(13),

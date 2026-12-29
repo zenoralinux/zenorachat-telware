@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/utils/presence_status_label.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/member_tile_widget.dart';
 
@@ -46,7 +47,7 @@ class ZenoraAddMemberTile extends StatelessWidget {
       imagePath: (user['avatar_path'] ?? '').toString(),
       avatarIdentity: id > 0 ? id.toString() : null,
       isOnline: isOnline,
-      subtextColor: isOnline ? Palette.valid : Palette.accentText,
+      subtextColor: isOnline ? ZenoraThemeColors.of(context).success : ZenoraThemeColors.of(context).secondaryText,
       showSelected: selected,
       onTap: onTap,
     );

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_music_track_row.dart';
@@ -207,7 +208,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
               cursor: requestCursor,
               search: widget.type == 'members' ? _memberQuery : null,
             );
-      final nextItems = (result['items'] as List? ?? const <dynamic>[])
+      final nextItems = (result['items'] as List? ?? <dynamic>[])
           .whereType<Map>()
           .map((item) => item.map(
                 (key, value) => MapEntry(key.toString(), value),
@@ -334,7 +335,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Download failed. Please try again.')),
+          SnackBar(content: Text('Download failed. Please try again.')),
         );
       }
       debugPrint('[Zenora profile] shared file download failed: ' + error.toString());
@@ -432,13 +433,13 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
       itemCount: _items.length,
       separatorBuilder: (_, __) =>
           widget.type == 'music' || widget.type == 'voice'
-              ? const Divider(
+              ? Divider(
                   height: 1,
                   indent: 90,
                   endIndent: 16,
-                  color: Palette.background,
+                  color: ZenoraThemeColors.of(context).appBackground,
                 )
-              : const Divider(height: 1),
+              : Divider(height: 1),
       itemBuilder: (context, index) {
         final item = _items[index];
         if (widget.type == 'music') {
@@ -518,8 +519,8 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
                               senderName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Palette.primaryText,
+                              style: TextStyle(
+                                color: ZenoraThemeColors.of(context).primaryText,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -529,8 +530,8 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
                               subtitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Palette.accentText,
+                              style: TextStyle(
+                                color: ZenoraThemeColors.of(context).secondaryText,
                                 fontSize: 12,
                               ),
                             ),
@@ -576,7 +577,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          trailing: const Icon(Icons.download_rounded),
+          trailing: Icon(Icons.download_rounded),
           onTap: () => _openFile(item),
         );
       },
@@ -588,7 +589,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
       controller: _scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       itemCount: _items.length,
-      separatorBuilder: (_, __) => const Divider(height: 1),
+      separatorBuilder: (_, __) => Divider(height: 1),
       itemBuilder: (context, index) {
         final group = _items[index];
         final title = (group['name'] ?? '').toString().trim();
@@ -604,7 +605,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
           ),
           title: Text(title.isEmpty ? 'Group' : title),
           subtitle: members.isEmpty ? null : Text(members + ' members'),
-          trailing: const Icon(Icons.chevron_right_rounded),
+          trailing: Icon(Icons.chevron_right_rounded),
           onTap: widget.onOpenGroup == null
               ? null
               : () => widget.onOpenGroup!(group),
@@ -621,7 +622,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
           hintText: 'Search members',
-          prefixIcon: const Icon(Icons.search_rounded),
+          prefixIcon: Icon(Icons.search_rounded),
           isDense: true,
           filled: true,
           fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -649,7 +650,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
       controller: _scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       itemCount: _items.length,
-      separatorBuilder: (_, __) => const Divider(height: 1),
+      separatorBuilder: (_, __) => Divider(height: 1),
       itemBuilder: (context, index) {
         final member = _items[index];
         final userId = (member['id'] ?? '').toString();
@@ -694,7 +695,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
               fontSize: 12,
             ),
           ),
-          trailing: const Icon(Icons.chevron_right_rounded),
+          trailing: Icon(Icons.chevron_right_rounded),
           onTap: userId.isEmpty || widget.onOpenUser == null
               ? null
               : () => widget.onOpenUser!(member),
@@ -715,7 +716,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
         content = Center(
           child: TextButton.icon(
             onPressed: () => _load(reset: true),
-            icon: const Icon(Icons.refresh_rounded),
+            icon: Icon(Icons.refresh_rounded),
             label: Text(_error!),
           ),
         );
@@ -767,7 +768,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
       return Center(
         child: TextButton.icon(
           onPressed: () => _load(reset: true),
-          icon: const Icon(Icons.refresh_rounded),
+          icon: Icon(Icons.refresh_rounded),
           label: Text(_error!),
         ),
       );
@@ -1016,7 +1017,7 @@ class _ProfileVoiceTrackRowState extends State<_ProfileVoiceTrackRow> {
 
     return Material(
       color: _playback.isActive(_messageKey)
-          ? Palette.accent.withOpacity(.08)
+          ? ZenoraThemeColors.of(context).primaryAccent.withOpacity(.08)
           : Colors.transparent,
       child: InkWell(
         onTap: _handleAction,
@@ -1051,8 +1052,8 @@ class _ProfileVoiceTrackRowState extends State<_ProfileVoiceTrackRow> {
                       widget.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Palette.primaryText,
+                      style: TextStyle(
+                        color: ZenoraThemeColors.of(context).primaryText,
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1062,8 +1063,8 @@ class _ProfileVoiceTrackRowState extends State<_ProfileVoiceTrackRow> {
                       widget.subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Palette.accentText,
+                      style: TextStyle(
+                        color: ZenoraThemeColors.of(context).secondaryText,
                         fontSize: 12,
                       ),
                     ),
