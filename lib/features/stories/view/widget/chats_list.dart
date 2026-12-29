@@ -5,6 +5,7 @@ import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_tile_widget.dart';
@@ -138,7 +139,7 @@ class ChatsList extends ConsumerWidget {
 
     if (isArchivedView && visibleChats.isEmpty) {
       slivers.add(
-        const SliverFillRemaining(
+        SliverFillRemaining(
           hasScrollBody: false,
           child: Center(
             child: Padding(
@@ -147,12 +148,12 @@ class ChatsList extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.archive_outlined,
-                      size: 54, color: Palette.accentText),
+                      size: 54, color: ZenoraThemeColors.of(context).secondaryText),
                   SizedBox(height: 14),
                   Text(
                     'No archived chats',
                     style: TextStyle(
-                      color: Palette.primaryText,
+                      color: ZenoraThemeColors.of(context).primaryText,
                       fontSize: 17,
                       fontWeight: FontWeight.w600,
                     ),
@@ -162,7 +163,7 @@ class ChatsList extends ConsumerWidget {
                     'Chats you archive will appear here.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: Palette.accentText,
+                      color: ZenoraThemeColors.of(context).secondaryText,
                       fontSize: 13,
                     ),
                   ),

@@ -391,7 +391,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       ..showSnackBar(
         SnackBar(
           content: Text(message),
-          backgroundColor: isError ? Palette.error : ZenoraThemeColors.of(context).composerSurface,
+          backgroundColor: isError ? ZenoraThemeColors.of(context).error : ZenoraThemeColors.of(context).composerSurface,
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 3),
         ),
@@ -446,11 +446,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 18),
+              SizedBox(height: 18),
               Row(
                 children: [
-                  Icon(Icons.delete_outline, color: Palette.error, size: 26),
-                  const SizedBox(width: 10),
+                  Icon(Icons.delete_outline, color: ZenoraThemeColors.of(context).error, size: 26),
+                  SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       'Delete / leave selected chats',
@@ -463,12 +463,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Text(
                 '${deletable.length} chat(s) selected for this action.',
                 style: TextStyle(color: ZenoraThemeColors.of(context).composerSecondaryText),
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: 14),
               if (directMessageCount > 0)
                 _DeleteCountRow(
                   icon: Icons.person_outline,
@@ -488,14 +488,14 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   count: savedCount,
                 ),
               if (skippedOwners > 0) ...[
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Text(
                   '$skippedOwners owned group(s) or channel(s) will be skipped.',
-                  style: TextStyle(color: Palette.deactivated, fontSize: 12),
+                  style: TextStyle(color: ZenoraThemeColors.of(context).warning, fontSize: 12),
                 ),
               ],
               if (directMessageCount > 0) ...[
-                Divider(height: 24, color: Palette.quaternary),
+                Divider(height: 24, color: ZenoraThemeColors.of(context).divider),
                 InkWell(
                   borderRadius: BorderRadius.circular(16),
                   onTap: () => setSheetState(
@@ -539,7 +539,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              const SizedBox(height: 3),
+                              SizedBox(height: 3),
                               Text(
                                 'Messages in $directMessageCount private chat(s) will be deleted for both participants.',
                                 style: TextStyle(
@@ -555,7 +555,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 6),
+              SizedBox(height: 6),
               Text(
                 directMessageCount > 0
                     ? 'By default, private chats are deleted only from your account. Groups and channels are only left.'
@@ -565,7 +565,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   fontSize: 12,
                 ),
               ),
-              const SizedBox(height: 18),
+              SizedBox(height: 18),
               Row(
                 children: [
                   Expanded(
@@ -577,12 +577,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                       onTap: () => Navigator.of(sheetContext).pop(false),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  SizedBox(width: 10),
                   Expanded(
                     child: _CapsuleActionButton(
                       label: 'Delete / Leave',
                       icon: Icons.delete_outline_rounded,
-                      backgroundColor: Palette.error,
+                      backgroundColor: ZenoraThemeColors.of(context).error,
                       foregroundColor: Colors.white,
                       onTap: () => Navigator.of(sheetContext).pop(true),
                     ),
@@ -624,7 +624,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         decoration: BoxDecoration(
           color: ZenoraThemeColors.of(context).composerSurface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-          border: Border.all(color: Palette.quaternary.withOpacity(0.9)),
+          border: Border.all(color: ZenoraThemeColors.of(context).divider.withOpacity(0.9)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -640,7 +640,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 18),
+            SizedBox(height: 18),
             Row(
               children: [
                 Container(
@@ -653,7 +653,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   child: Icon(Icons.push_pin_rounded,
                       color: Theme.of(context).colorScheme.primary, size: 21),
                 ),
-                const SizedBox(width: 12),
+                SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     'Pin limit reached',
@@ -666,7 +666,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            SizedBox(height: 10),
             Text(
               'You can pin up to 3 chats in the main list. Unpin an existing chat to make room.',
               style: TextStyle(
@@ -675,7 +675,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 fontSize: 12,
               ),
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
             Row(
               children: List<Widget>.generate(
                 3,
@@ -688,14 +688,14 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                     decoration: BoxDecoration(
                       color: index < pinnedChats.length
                           ? Theme.of(context).colorScheme.primary
-                          : Palette.quaternary,
+                          : ZenoraThemeColors.of(context).divider,
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 13),
+            SizedBox(height: 13),
             if (pinnedChats.isEmpty)
               Padding(
                 padding: EdgeInsets.symmetric(vertical: 14),
@@ -710,7 +710,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   shrinkWrap: true,
                   itemCount: pinnedChats.length,
                   separatorBuilder: (_, __) =>
-                      Divider(height: 1, color: Palette.quaternary),
+                      Divider(height: 1, color: ZenoraThemeColors.of(context).divider),
                   itemBuilder: (context, index) {
                     final chat = pinnedChats[index];
                     return Padding(
@@ -730,7 +730,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 10),
+                          SizedBox(width: 10),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -744,7 +744,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                                const SizedBox(height: 3),
+                                SizedBox(height: 3),
                                 Text(
                                   'Position ${index + 1}',
                                   style: TextStyle(
@@ -773,7 +773,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                               decoration: BoxDecoration(
                                 color: ZenoraThemeColors.of(context).composerSurface,
                                 borderRadius: BorderRadius.circular(18),
-                                border: Border.all(color: Palette.quaternary),
+                                border: Border.all(color: ZenoraThemeColors.of(context).divider),
                               ),
                               child: Text(
                                 'Unpin',
@@ -791,7 +791,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   },
                 ),
               ),
-            const SizedBox(height: 15),
+            SizedBox(height: 15),
             SizedBox(
               width: double.infinity,
               child: _CapsuleActionButton(
@@ -1182,7 +1182,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                             onPressed: _bulkActionInProgress
                                 ? null
                                 : () => _confirmDelete(selectedChats),
-                            icon: Icon(Icons.delete_outline, color: Palette.error),
+                            icon: Icon(Icons.delete_outline, color: ZenoraThemeColors.of(context).error),
                           ),
                           PopupMenuButton<String>(
                             tooltip: 'More options',
@@ -1194,7 +1194,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                               }
                             },
                             itemBuilder: (context) => [
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: 'select_all',
                                 child: Text('Select all chats'),
                               ),
@@ -1213,7 +1213,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                           ),
                         ]
                       : _isForwardDestinationMode
-                          ? const []
+                          ? []
                           : [
                           Padding(
                             padding: const EdgeInsets.all(10),
@@ -1287,16 +1287,16 @@ class _CapsuleActionButton extends StatelessWidget {
             color: backgroundColor,
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
-              color: backgroundColor == Palette.error
-                  ? Palette.error
-                  : Palette.quaternary,
+              color: backgroundColor == ZenoraThemeColors.of(context).error
+                  ? ZenoraThemeColors.of(context).error
+                  : ZenoraThemeColors.of(context).divider,
             ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(icon, size: 17, color: foregroundColor),
-              const SizedBox(width: 7),
+              SizedBox(width: 7),
               Text(
                 label,
                 style: TextStyle(
@@ -1331,7 +1331,7 @@ class _DeleteCountRow extends StatelessWidget {
       child: Row(
         children: [
           Icon(icon, size: 18, color: ZenoraThemeColors.of(context).composerSecondaryText),
-          const SizedBox(width: 9),
+          SizedBox(width: 9),
           Expanded(
             child: Text(
               label,

@@ -12,6 +12,7 @@ import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/utils/presence_status_label.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/core/utils.dart';
@@ -36,7 +37,7 @@ class CreateChatScreen extends ConsumerStatefulWidget {
   static const String route = '/create-chat';
   final List<MessageModel>? forwardedMessages;
 
-  const CreateChatScreen({super.key, this.forwardedMessages = const []});
+  const CreateChatScreen({super.key, this.forwardedMessages = []});
 
   @override
   ConsumerState<CreateChatScreen> createState() => _CreateChatScreen();
@@ -76,12 +77,12 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
     // inside Chats results so selecting one can start a direct conversation.
     tabsLength = 6;
     tabs = [
-      const Tab(text: 'Chats'),
-      const Tab(text: 'Channels'),
-      const Tab(text: 'Media'),
-      const Tab(text: 'Files'),
-      const Tab(text: 'Music'),
-      const Tab(text: 'Voice'),
+      Tab(text: 'Chats'),
+      Tab(text: 'Channels'),
+      Tab(text: 'Media'),
+      Tab(text: 'Files'),
+      Tab(text: 'Music'),
+      Tab(text: 'Voice'),
     ];
     _tabController = TabController(vsync: this, length: tabsLength);
     _tabController.addListener(_onSearchTabChanged);
@@ -194,7 +195,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
       debugPrint('Could not open direct conversation: $error');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('شروع گفتگوی جدید ناموفق بود')),
+        SnackBar(content: Text('شروع گفتگوی جدید ناموفق بود')),
       );
     }
   }
@@ -205,7 +206,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
       "padding": const EdgeInsets.fromLTRB(25, 12, 9, 7),
       "lineHeight": 1.2,
       "options": <Map<String, dynamic>>[],
-      "trailingColor": Palette.background,
+      "trailingColor": ZenoraThemeColors.of(context).appBackground,
       "trailing": name,
     };
     final title = section["title"] ?? "";
@@ -249,33 +250,33 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
 
     ChatKeys.resetChatTilePrefixSubvalue();
     return Scaffold(
-      backgroundColor: Palette.secondary,
+      backgroundColor: ZenoraThemeColors.of(context).surface,
       appBar: AppBar(
-        backgroundColor: Palette.secondary,
+        backgroundColor: ZenoraThemeColors.of(context).surface,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: Icon(Icons.arrow_back),
           onPressed: () {
             context.pop(); // Navigate back when pressed
           },
         ),
         title: TextField(
           controller: searchController,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             hintText: 'Search',
             hintStyle: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w400,
-                color: Palette.accentText),
+                color: ZenoraThemeColors.of(context).secondaryText),
             border: InputBorder.none,
             focusedBorder: InputBorder.none,
             enabledBorder: InputBorder.none,
             contentPadding: EdgeInsets.zero,
           ),
-          cursorColor: Palette.accent,
-          style: const TextStyle(
+          cursorColor: ZenoraThemeColors.of(context).primaryAccent,
+          style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w400,
-              color: Palette.primaryText),
+              color: ZenoraThemeColors.of(context).primaryText),
           onChanged: _scheduleSearch,
           onSubmitted: (value) {
             _searchDebounce?.cancel();
@@ -289,25 +290,25 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
           dividerHeight: 0,
           tabAlignment: TabAlignment.start,
           padding: const EdgeInsets.only(left: 4.0, right: 4.0),
-          indicator: const BoxDecoration(
+          indicator: BoxDecoration(
             borderRadius: BorderRadius.only(
               topLeft: Radius.circular(3),
               topRight: Radius.circular(3),
             ),
             border: Border(
               top: BorderSide(
-                color: Palette.primary,
+                color: ZenoraThemeColors.of(context).primaryAccent,
                 width: 4.0,
               ),
             ),
           ),
           indicatorPadding: const EdgeInsets.only(top: 44),
-          labelStyle: const TextStyle(
+          labelStyle: TextStyle(
             fontWeight: FontWeight.w500,
             fontSize: 15,
-            color: Palette.primary,
+            color: ZenoraThemeColors.of(context).primaryAccent,
           ),
-          unselectedLabelColor: Palette.accentText,
+          unselectedLabelColor: ZenoraThemeColors.of(context).secondaryText,
           physics: const BouncingScrollPhysics(),
           labelPadding:
               const EdgeInsets.only(left: 18.0, right: 18.0, top: 2.0),
@@ -322,7 +323,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
               future: _usersFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
+                  return Center(
                     child:
                         CircularProgressIndicator(), // Show a loading indicator while data is loading
                   );
@@ -330,7 +331,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                   return Center(
                     child: Text(
                       'Error loading users: ${snapshot.error}',
-                      style: const TextStyle(color: Colors.red),
+                      style: TextStyle(color: Colors.red),
                     ),
                   );
                 } else {
@@ -344,7 +345,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                     controller: _tabController,
                     children: List.generate(tabsLength, (index) {
                       final searchState = ref.watch(homeViewModelProvider);
-                      Widget emptyResults() => const Center(
+                      Widget emptyResults() => Center(
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.center,
@@ -356,7 +357,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                                 ),
                                 TitleElement(
                                   name: 'No results',
-                                  color: Palette.primaryText,
+                                  color: ZenoraThemeColors.of(context).primaryText,
                                   fontSize: Sizes.primaryText - 2,
                                   fontWeight: FontWeight.bold,
                                   padding: EdgeInsets.only(bottom: 0, top: 10),
@@ -370,7 +371,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                         // out by HomeRemoteRepository before reaching this view.
                         if (searchState.isSearchLoading &&
                             channelsGlobalSearchResults.isEmpty) {
-                          return const Center(
+                          return Center(
                             child: CircularProgressIndicator(),
                           );
                         }
@@ -402,7 +403,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                             localSearchResultsMessages.isNotEmpty ||
                             remoteSearchResults.isNotEmpty;
                         if (searchState.isSearchLoading && !hasResults) {
-                          return const Center(
+                          return Center(
                             child: CircularProgressIndicator(),
                           );
                         }
@@ -463,7 +464,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                           localSearchResultsMessages.isNotEmpty ||
                           remoteSearchResults.isNotEmpty;
                       if (searchState.isSearchLoading && !hasMessageResults) {
-                        return const Center(
+                        return Center(
                           child: CircularProgressIndicator(),
                         );
                       }
@@ -787,9 +788,9 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
           ? presenceLabel
           : accountStatus;
       final subtextColor = switch (accountStatus) {
-        'banned' => Palette.banned,
-        'deactivated' => Palette.deactivated,
-        _ => isOnline ? Palette.active : Palette.accentText,
+        'banned' => ZenoraThemeColors.of(context).error,
+        'deactivated' => ZenoraThemeColors.of(context).warning,
+        _ => isOnline ? ZenoraThemeColors.of(context).success : ZenoraThemeColors.of(context).secondaryText,
       };
       var option = <String, dynamic>{
         "avatar": true,
@@ -801,8 +802,8 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
         'subtextColor': subtextColor,
         "trailingFontSize": 13.0,
         "trailingPadding": const EdgeInsets.only(bottom: 20.0),
-        "trailingColor": Palette.accentText,
-        "color": Palette.primaryText,
+        "trailingColor": ZenoraThemeColors.of(context).secondaryText,
+        "color": ZenoraThemeColors.of(context).primaryText,
         "fontSize": 18.0,
         "subtextFontSize": 14.0,
         "fontWeight": FontWeight.w500,
@@ -900,7 +901,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
       context: context,
       title: 'Suspend user',
       titleFontWeight: FontWeight.normal,
-      titleColor: Palette.primaryText,
+      titleColor: ZenoraThemeColors.of(context).primaryText,
       titleFontSize: 18.0,
       subtitle: 'Banning $user cannot be reversed!!',
       subtitleFontWeight: FontWeight.bold,
@@ -940,7 +941,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
       context: context,
       title: 'Suspend user',
       titleFontWeight: FontWeight.normal,
-      titleColor: Palette.primaryText,
+      titleColor: ZenoraThemeColors.of(context).primaryText,
       titleFontSize: 18.0,
       subtitle: 'Are you sure you want to $action $user?',
       subtitleFontWeight: FontWeight.bold,
