@@ -911,12 +911,13 @@ class MessageTileWidget extends ConsumerWidget {
         (isCurrentUserAuthor ||
             (chat?.isOwner ?? false) ||
             (currentUser?.isAdmin ?? false));
-    final canPinMessage = chat != null &&
+    final canPinMessage =
+        chat != null &&
         (int.tryParse(messageModel.id ?? '') ?? 0) > 0 &&
-        (chat!.type == ChatType.private ||
-            chat.isOwner ||
+        (chat?.type == ChatType.private ||
+            chat?.isOwner == true ||
             (currentUser?.isAdmin ?? false) ||
-            (chat.admins ?? const <String>[]).contains(currentUser?.id));
+            (chat?.admins ?? const <String>[]).contains(currentUser?.id));
     final canViewSenderProfile = !isCurrentUserAuthor &&
         chat?.type != ChatType.channel &&
         (int.tryParse(messageModel.senderId) ?? 0) > 0;
