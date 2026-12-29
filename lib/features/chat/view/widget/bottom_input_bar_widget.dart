@@ -112,7 +112,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   ComposerPickerTab _activePickerTab = ComposerPickerTab.emoji;
   String? _pickerTransitionAsset;
   int _pickerAnimationRevision = 0;
-  double _lastKeyboardHeight = 280;
+  double _lastKeyboardHeight = 0;
   double _panelTransitionTargetHeight = 280;
   final VideoNoteRecordingService _videoNoteRecorder =
       VideoNoteRecordingService();
@@ -1230,9 +1230,14 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   }) {
     if (!preserveHeight) {
       final currentImeInset = MediaQuery.viewInsetsOf(context).bottom;
+      final defaultPanelHeight = (MediaQuery.sizeOf(context).height * .38)
+          .clamp(220.0, 340.0)
+          .toDouble();
       _panelTransitionTargetHeight = currentImeInset > 50
           ? currentImeInset
-          : _lastKeyboardHeight;
+          : (_lastKeyboardHeight > 50
+              ? _lastKeyboardHeight
+              : defaultPanelHeight);
     }
     setState(() {
       _emojiShowing = true;
