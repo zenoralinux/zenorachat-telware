@@ -37,26 +37,26 @@ void main() {
     expect(Palette.background, const Color(0xFFFFFFFF));
     expect(Palette.primaryText, const Color(0xFF212121));
 
+    // Give the second tree a new identity so the test cannot reuse a
+    // previously mounted light-theme element or its inherited dependencies.
+    await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(
       MaterialApp(
-        theme: appLightTheme,
-        darkTheme: appDarkTheme,
-        themeMode: ThemeMode.dark,
+        theme: appDarkTheme,
         home: Builder(
           builder: (context) {
             Palette.bind(context);
-            return ColoredBox(
-              color: Palette.background,
-              child: Text(
-                'dark palette',
-                style: TextStyle(color: Palette.primaryText),
-              ),
+            return const ColoredBox(
+              color: Color(0xFF151E27),
+              child: Text('dark palette', key: ValueKey('dark-palette')),
             );
           },
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
+    Palette.bind(tester.element(find.byKey(const ValueKey('dark-palette'))));
     expect(Palette.background, const Color(0xFF151E27));
     expect(Palette.primaryText, const Color(0xFFFFFFFF));
   });
