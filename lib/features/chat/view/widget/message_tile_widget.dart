@@ -920,19 +920,19 @@ class MessageTileWidget extends ConsumerWidget {
         messageModel.messageContentType != MessageContentType.sticker &&
         canEditZenoraMessage(
           isOwnMessage: isCurrentUserAuthor,
-          chatType: chat.type,
-          isSavedMessages: chat.isSavedMessages,
+          chatType: chat!.type,
+          isSavedMessages: chat!.isSavedMessages,
           isSiteAdmin: currentUser?.isAdmin ?? false,
-          isRoomOwner: chat.isOwner,
-          canEditMessages: chat.canEditMessages,
+          isRoomOwner: chat!.isOwner,
+          canEditMessages: chat!.canEditMessages,
         );
     final canPinMessage = chat != null &&
         (int.tryParse(messageModel.id ?? '') ?? 0) > 0 &&
         canPinZenoraMessage(
-          chatType: chat.type,
+          chatType: chat!.type,
           isSiteAdmin: currentUser?.isAdmin ?? false,
-          isRoomOwner: chat.isOwner,
-          canPinMessages: chat.canPinMessages,
+          isRoomOwner: chat!.isOwner,
+          canPinMessages: chat!.canPinMessages,
         );
     final canViewSenderProfile = !isCurrentUserAuthor &&
         chat?.type != ChatType.channel &&
