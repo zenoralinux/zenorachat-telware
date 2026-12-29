@@ -211,7 +211,7 @@ permissions:
 
 concurrency:
   # Isolate each commit so a stale runner cannot block the latest Release build.
-  group: telware-android-release-${{ github.ref }}-${{ github.sha }}
+  group: telware-android-release-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -1533,6 +1533,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
+          CURRENT_BRANCH_SHA="$(git ls-remote origin "refs/heads/${GITHUB_REF_NAME}" | awk 'NR == 1 { print $1 }')"
+          if [[ -z "$CURRENT_BRANCH_SHA" ]]; then
+            echo "Could not verify the current branch head; refusing to publish an unverified APK." >&2
+            exit 1
+          fi
+          if [[ "$CURRENT_BRANCH_SHA" != "$RELEASE_TARGET" ]]; then
+            echo "Skipping stale APK release: built commit $RELEASE_TARGET is no longer the branch head ($CURRENT_BRANCH_SHA)."
+            exit 0
+          fi
+
           NOTES_FILE="$RUNNER_TEMP/zenora-release-notes.md"
           cat > "$NOTES_FILE" <<'NOTES'
           Zenora chat Android arm64-v8a release.
