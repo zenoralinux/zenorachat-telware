@@ -540,7 +540,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                 ),
                 behavior: HitTestBehavior.opaque,
                 onTap: selectionMode ? () => widget.onLongPress(item) : null,
-                onLongPress: () => widget.onLongPress(item),
+                onLongPress: selectionMode ? () => widget.onLongPress(item) : null,
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
                   curve: Curves.easeOutCubic,
