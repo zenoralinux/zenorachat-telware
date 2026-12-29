@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/view/widget/profile_avatar_widget.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_profile_repository.dart';
@@ -290,7 +291,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
       margin: const EdgeInsets.only(bottom: 9),
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
       decoration: BoxDecoration(
-        color: Palette.secondary,
+        color: ZenoraThemeColors.of(context).surface,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -313,8 +314,8 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                       _requestDisplayName(request),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Palette.primaryText,
+                      style: TextStyle(
+                        color: ZenoraThemeColors.of(context).primaryText,
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
@@ -325,8 +326,8 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                           _requestDate(request),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Palette.accentText,
+                      style: TextStyle(
+                        color: ZenoraThemeColors.of(context).secondaryText,
                         fontSize: 11,
                       ),
                     ),
@@ -351,9 +352,9 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                       : () => _decideJoinRequest(request, 'decline'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.redAccent,
-                    side: const BorderSide(color: Colors.redAccent),
+                    side: BorderSide(color: Colors.redAccent),
                   ),
-                  child: const Text('Decline'),
+                  child: Text('Decline'),
                 ),
               ),
               const SizedBox(width: 9),
@@ -362,7 +363,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                   onPressed: busy
                       ? null
                       : () => _decideJoinRequest(request, 'approve'),
-                  child: const Text('Approve'),
+                  child: Text('Approve'),
                 ),
               ),
             ],
@@ -386,7 +387,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: Palette.secondary,
+              color: ZenoraThemeColors.of(context).surface,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Column(
@@ -394,8 +395,8 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
               children: [
                 Text(
                   'Could not load join requests: $_joinRequestsError',
-                  style: const TextStyle(
-                    color: Palette.accentText,
+                  style: TextStyle(
+                    color: ZenoraThemeColors.of(context).secondaryText,
                     fontSize: 12,
                   ),
                 ),
@@ -405,8 +406,8 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                     onPressed: _joinRequestsLoading
                         ? null
                         : () => _refreshJoinRequests(reset: true),
-                    icon: const Icon(Icons.refresh, size: 16),
-                    label: const Text('Retry'),
+                    icon: Icon(Icons.refresh, size: 16),
+                    label: Text('Retry'),
                   ),
                 ),
               ],
@@ -416,18 +417,18 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Palette.secondary,
+              color: ZenoraThemeColors.of(context).surface,
               borderRadius: BorderRadius.circular(12),
             ),
             child: const Row(
               children: [
                 Icon(Icons.check_circle_outline,
-                    color: Palette.accentText, size: 20),
+                    color: ZenoraThemeColors.of(context).secondaryText, size: 20),
                 SizedBox(width: 9),
                 Expanded(
                   child: Text(
                     'There are no pending membership requests.',
-                    style: TextStyle(color: Palette.accentText, fontSize: 13),
+                    style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 13),
                   ),
                 ),
               ],
@@ -450,7 +451,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
               alignment: AlignmentDirectional.center,
               child: TextButton(
                 onPressed: () => _refreshJoinRequests(reset: false),
-                child: const Text('Load more requests'),
+                child: Text('Load more requests'),
               ),
             ),
         ],
@@ -550,19 +551,19 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: Palette.secondary,
-        title: const Text('Revoke invite link?'),
-        content: const Text(
+        backgroundColor: ZenoraThemeColors.of(context).surface,
+        title: Text('Revoke invite link?'),
+        content: Text(
           'Anyone using this link will no longer be able to join with it. Pending requests created through this link will also be cancelled.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+            child: Text('Cancel'),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text(
+            child: Text(
               'Revoke',
               style: TextStyle(color: Colors.redAccent),
             ),
@@ -642,8 +643,8 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
         children: [
           Text(
             title,
-            style: const TextStyle(
-              color: Palette.primaryText,
+            style: TextStyle(
+              color: ZenoraThemeColors.of(context).primaryText,
               fontSize: 15,
               fontWeight: FontWeight.w600,
             ),
@@ -652,8 +653,8 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
             const SizedBox(height: 4),
             Text(
               subtitle,
-              style: const TextStyle(
-                color: Palette.accentText,
+              style: TextStyle(
+                color: ZenoraThemeColors.of(context).secondaryText,
                 fontSize: 12,
                 height: 1.35,
               ),
@@ -669,9 +670,9 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Palette.secondary,
+        color: ZenoraThemeColors.of(context).surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Palette.primary.withValues(alpha: 0.55)),
+        border: Border.all(color: ZenoraThemeColors.of(context).primaryAccent.withValues(alpha: 0.55)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -683,7 +684,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
               Text(
                 'New invite link created',
                 style: TextStyle(
-                  color: Palette.primaryText,
+                  color: ZenoraThemeColors.of(context).primaryText,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -693,17 +694,17 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
           SelectableText(
             _createdUrl,
             textDirection: ui.TextDirection.ltr,
-            style: const TextStyle(
-              color: Palette.primaryText,
+            style: TextStyle(
+              color: ZenoraThemeColors.of(context).primaryText,
               fontSize: 12,
             ),
           ),
           const SizedBox(height: 8),
           if (!_createdTokenRecoverable)
-            const Text(
+            Text(
               'For security, this link cannot be recovered after leaving this screen. Copy it now and keep it somewhere safe.',
               style: TextStyle(
-                color: Palette.accentText,
+                color: ZenoraThemeColors.of(context).secondaryText,
                 fontSize: 12,
                 height: 1.35,
               ),
@@ -715,13 +716,13 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
               children: [
                 TextButton.icon(
                   onPressed: () => _share(_createdUrl),
-                  icon: const Icon(Icons.share, size: 16),
-                  label: const Text('Share'),
+                  icon: Icon(Icons.share, size: 16),
+                  label: Text('Share'),
                 ),
                 TextButton.icon(
                   onPressed: () => _copy(_createdUrl),
-                  icon: const Icon(Icons.copy, size: 16),
-                  label: const Text('Copy link'),
+                  icon: Icon(Icons.copy, size: 16),
+                  label: Text('Copy link'),
                 ),
               ],
             ),
@@ -735,7 +736,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Palette.secondary,
+        color: ZenoraThemeColors.of(context).surface,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -763,7 +764,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                 borderRadius: BorderRadius.circular(9),
               ),
             ),
-            items: const [
+            items: [
               DropdownMenuItem(value: 0, child: Text('Never')),
               DropdownMenuItem(value: 1, child: Text('1 day')),
               DropdownMenuItem(value: 7, child: Text('1 week')),
@@ -794,17 +795,17 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             value: _requiresApproval,
-            activeColor: Palette.primary,
+            activeColor: ZenoraThemeColors.of(context).primaryAccent,
             onChanged: _creating
                 ? null
                 : (value) => setState(() => _requiresApproval = value),
-            title: const Text(
+            title: Text(
               'Request admin approval',
-              style: TextStyle(color: Palette.primaryText, fontSize: 14),
+              style: TextStyle(color: ZenoraThemeColors.of(context).primaryText, fontSize: 14),
             ),
-            subtitle: const Text(
+            subtitle: Text(
               'People request access instead of joining immediately.',
-              style: TextStyle(color: Palette.accentText, fontSize: 12),
+              style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 12),
             ),
           ),
           const SizedBox(height: 8),
@@ -818,7 +819,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                       height: 17,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.add_link),
+                  : Icon(Icons.add_link),
               label: Text(_creating ? 'Please wait…' : 'Create Invite Link'),
             ),
           ),
@@ -846,7 +847,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
       margin: const EdgeInsets.only(bottom: 9),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Palette.secondary,
+        color: ZenoraThemeColors.of(context).surface,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -857,8 +858,8 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
-                    color: Palette.primaryText,
+                  style: TextStyle(
+                    color: ZenoraThemeColors.of(context).primaryText,
                     fontWeight: FontWeight.w600,
                     fontSize: 14,
                   ),
@@ -867,7 +868,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
               Text(
                 state,
                 style: TextStyle(
-                  color: state == 'Active' ? Colors.green : Palette.accentText,
+                  color: state == 'Active' ? Colors.green : ZenoraThemeColors.of(context).secondaryText,
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
                 ),
@@ -877,8 +878,8 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
           const SizedBox(height: 7),
           Text(
             details,
-            style: const TextStyle(
-              color: Palette.accentText,
+            style: TextStyle(
+              color: ZenoraThemeColors.of(context).secondaryText,
               fontSize: 12,
               height: 1.35,
             ),
@@ -888,16 +889,16 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
             SelectableText(
               url,
               textDirection: ui.TextDirection.ltr,
-              style: const TextStyle(
-                color: Palette.primaryText,
+              style: TextStyle(
+                color: ZenoraThemeColors.of(context).primaryText,
                 fontSize: 12,
               ),
             )
           else
-            const Text(
+            Text(
               'This token cannot be recovered by the server. Create a new link to get a copyable invite URL.',
               style: TextStyle(
-                color: Palette.accentText,
+                color: ZenoraThemeColors.of(context).secondaryText,
                 fontSize: 12,
                 height: 1.35,
               ),
@@ -909,13 +910,13 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
               if (url.isNotEmpty) ...[
                 TextButton.icon(
                   onPressed: () => _share(url),
-                  icon: const Icon(Icons.share, size: 16),
-                  label: const Text('Share'),
+                  icon: Icon(Icons.share, size: 16),
+                  label: Text('Share'),
                 ),
                 TextButton.icon(
                   onPressed: () => _copy(url),
-                  icon: const Icon(Icons.copy, size: 16),
-                  label: const Text('Copy'),
+                  icon: Icon(Icons.copy, size: 16),
+                  label: Text('Copy'),
                 ),
               ],
               TextButton.icon(
@@ -923,8 +924,8 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                     ? null
                     : () => _revokeInvite(invite),
                 style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
-                icon: const Icon(Icons.link_off, size: 16),
-                label: const Text('Revoke'),
+                icon: Icon(Icons.link_off, size: 16),
+                label: Text('Revoke'),
               ),
             ],
           ),
@@ -944,7 +945,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
             Icon(
               denied ? Icons.lock_outline : Icons.cloud_off_outlined,
               size: 42,
-              color: Palette.accentText,
+              color: ZenoraThemeColors.of(context).secondaryText,
             ),
             const SizedBox(height: 12),
             Text(
@@ -952,8 +953,8 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                   ? 'Only the room owner or main site administrator can manage invite links.'
                   : 'Could not load invite links for this $_roomLabel.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Palette.primaryText,
+              style: TextStyle(
+                color: ZenoraThemeColors.of(context).primaryText,
                 fontSize: 14,
                 height: 1.4,
               ),
@@ -962,7 +963,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
               const SizedBox(height: 14),
               OutlinedButton(
                 onPressed: _loading ? null : _load,
-                child: const Text('Try Again'),
+                child: Text('Try Again'),
               ),
             ],
           ],
@@ -974,14 +975,14 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Palette.background,
+      backgroundColor: ZenoraThemeColors.of(context).appBackground,
       appBar: AppBar(
-        backgroundColor: Palette.secondary,
+        backgroundColor: ZenoraThemeColors.of(context).surface,
         elevation: 0,
-        title: const Text(
+        title: Text(
           'Invite Links',
           style: TextStyle(
-            color: Palette.primaryText,
+            color: ZenoraThemeColors.of(context).primaryText,
             fontSize: 19,
             fontWeight: FontWeight.w600,
           ),
@@ -990,7 +991,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
           IconButton(
             tooltip: 'Refresh',
             onPressed: _creating ? null : _refreshInvites,
-            icon: const Icon(Icons.refresh),
+            icon: Icon(Icons.refresh),
           ),
         ],
       ),
@@ -1017,19 +1018,19 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: Palette.secondary,
+                        color: ZenoraThemeColors.of(context).surface,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.link, color: Palette.primary, size: 22),
+                          Icon(Icons.link, color: ZenoraThemeColors.of(context).primaryAccent, size: 22),
                           const SizedBox(width: 11),
                           Expanded(
                             child: Text(
                               'Invite people to this $_roomLabel with links. You can set an expiry date, limit how many times a link can be used, require admin approval, or revoke a link at any time.',
-                              style: const TextStyle(
-                                color: Palette.accentText,
+                              style: TextStyle(
+                                color: ZenoraThemeColors.of(context).secondaryText,
                                 fontSize: 13,
                                 height: 1.4,
                               ),
@@ -1058,13 +1059,13 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                       Container(
                         padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
-                          color: Palette.secondary,
+                          color: ZenoraThemeColors.of(context).surface,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Center(
                           child: Text(
                             'No invite links have been created yet.',
-                            style: TextStyle(color: Palette.accentText),
+                            style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
                           ),
                         ),
                       )
@@ -1077,7 +1078,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                         style: TextStyle(
                           color: _statusIsError
                               ? Colors.redAccent
-                              : Palette.accentText,
+                              : ZenoraThemeColors.of(context).secondaryText,
                           fontSize: 13,
                         ),
                       ),

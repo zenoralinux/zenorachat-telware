@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/member_tile_widget.dart';
 import 'package:telware_cross_platform/features/contacts/models/zenora_contact_model.dart';
@@ -96,10 +97,10 @@ class _AddContactScreenState extends State<AddContactScreen> {
         SnackBar(
           content: Text(
             message,
-            style: const TextStyle(color: Palette.primaryText),
+            style: TextStyle(color: ZenoraThemeColors.of(context).primaryText),
           ),
           behavior: SnackBarBehavior.floating,
-          backgroundColor: isError ? Palette.error : Palette.secondary,
+          backgroundColor: isError ? ZenoraThemeColors.of(context).error : ZenoraThemeColors.of(context).surface,
         ),
       );
   }
@@ -165,7 +166,7 @@ class _AddContactScreenState extends State<AddContactScreen> {
   Widget _buildResults() {
     if (_searching) {
       return const Center(
-        child: CircularProgressIndicator(color: Palette.accent),
+        child: CircularProgressIndicator(color: ZenoraThemeColors.of(context).primaryAccent),
       );
     }
     if (_error != null) {
@@ -175,7 +176,7 @@ class _AddContactScreenState extends State<AddContactScreen> {
           child: Text(
             _error!,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Palette.accentText),
+            style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
           ),
         ),
       );
@@ -187,7 +188,7 @@ class _AddContactScreenState extends State<AddContactScreen> {
           child: Text(
             'Enter at least 2 characters to search for people.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Palette.accentText, height: 1.4),
+            style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, height: 1.4),
           ),
         ),
       );
@@ -196,7 +197,7 @@ class _AddContactScreenState extends State<AddContactScreen> {
       return const Center(
         child: Text(
           'No new users found.',
-          style: TextStyle(color: Palette.accentText),
+          style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
         ),
       );
     }
@@ -214,12 +215,12 @@ class _AddContactScreenState extends State<AddContactScreen> {
           isOnline: contact.isOnline,
           isVerified: contact.isVerified,
           subtextColor:
-              contact.isOnline ? Palette.valid : Palette.accentText,
+              contact.isOnline ? ZenoraThemeColors.of(context).success : ZenoraThemeColors.of(context).secondaryText,
           showDivider: index < _results.length - 1,
           onTap: _saving ? null : () => _addUser(contact),
           trailing: Icon(
             Icons.person_add_alt_1_rounded,
-            color: _saving ? Palette.accentText : Palette.accent,
+            color: _saving ? ZenoraThemeColors.of(context).secondaryText : ZenoraThemeColors.of(context).primaryAccent,
             size: 22,
           ),
         );
@@ -230,22 +231,22 @@ class _AddContactScreenState extends State<AddContactScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Palette.background,
+      backgroundColor: ZenoraThemeColors.of(context).appBackground,
       appBar: AppBar(
-        backgroundColor: Palette.secondary,
-        iconTheme: const IconThemeData(color: Palette.primaryText),
+        backgroundColor: ZenoraThemeColors.of(context).surface,
+        iconTheme: IconThemeData(color: ZenoraThemeColors.of(context).primaryText),
         leading: IconButton(
           tooltip: 'Back',
           onPressed: _saving ? null : () => context.pop(),
-          icon: const Icon(Icons.arrow_back),
+          icon: Icon(Icons.arrow_back),
         ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
+          children: [
             Text(
               'Add Contact',
               style: TextStyle(
-                color: Palette.primaryText,
+                color: ZenoraThemeColors.of(context).primaryText,
                 fontSize: Sizes.primaryText,
                 fontWeight: FontWeight.w500,
               ),
@@ -253,7 +254,7 @@ class _AddContactScreenState extends State<AddContactScreen> {
             Text(
               'Search for a Zenora user',
               style: TextStyle(
-                color: Palette.accentText,
+                color: ZenoraThemeColors.of(context).secondaryText,
                 fontSize: Sizes.secondaryText,
                 fontWeight: FontWeight.w500,
               ),
@@ -270,12 +271,12 @@ class _AddContactScreenState extends State<AddContactScreen> {
               autofocus: true,
               onChanged: _scheduleSearch,
               textInputAction: TextInputAction.search,
-              style: const TextStyle(color: Palette.primaryText),
-              cursorColor: Palette.accent,
-              decoration: const InputDecoration(
+              style: TextStyle(color: ZenoraThemeColors.of(context).primaryText),
+              cursorColor: ZenoraThemeColors.of(context).primaryAccent,
+              decoration: InputDecoration(
                 hintText: 'Name, username or public ID',
-                hintStyle: TextStyle(color: Palette.accentText),
-                prefixIcon: Icon(Icons.search, color: Palette.accentText),
+                hintStyle: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
+                prefixIcon: Icon(Icons.search, color: ZenoraThemeColors.of(context).secondaryText),
                 border: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 enabledBorder: InputBorder.none,
@@ -285,7 +286,7 @@ class _AddContactScreenState extends State<AddContactScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 2, 14, 10),
             child: Material(
-              color: Palette.trinary,
+              color: ZenoraThemeColors.of(context).surfaceSecondary,
               borderRadius: BorderRadius.circular(13),
               child: InkWell(
                 borderRadius: BorderRadius.circular(13),
@@ -297,9 +298,9 @@ class _AddContactScreenState extends State<AddContactScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.history_rounded,
-                        color: Palette.accent,
+                        color: ZenoraThemeColors.of(context).primaryAccent,
                         size: 22,
                       ),
                       const SizedBox(width: 12),
@@ -310,7 +311,7 @@ class _AddContactScreenState extends State<AddContactScreen> {
                             Text(
                               'Import previous contacts',
                               style: TextStyle(
-                                color: Palette.primaryText,
+                                color: ZenoraThemeColors.of(context).primaryText,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -319,16 +320,16 @@ class _AddContactScreenState extends State<AddContactScreen> {
                             Text(
                               'People you have chatted with before',
                               style: TextStyle(
-                                color: Palette.accentText,
+                                color: ZenoraThemeColors.of(context).secondaryText,
                                 fontSize: 12,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const Icon(
+                      Icon(
                         Icons.chevron_right_rounded,
-                        color: Palette.accentText,
+                        color: ZenoraThemeColors.of(context).secondaryText,
                       ),
                     ],
                   ),
@@ -336,13 +337,13 @@ class _AddContactScreenState extends State<AddContactScreen> {
               ),
             ),
           ),
-          const Divider(height: 1, color: Palette.secondary),
+          Divider(height: 1, color: ZenoraThemeColors.of(context).surface),
           Expanded(child: _buildResults()),
           if (_saving)
-            const LinearProgressIndicator(
+            LinearProgressIndicator(
               minHeight: 2,
-              color: Palette.accent,
-              backgroundColor: Palette.trinary,
+              color: ZenoraThemeColors.of(context).primaryAccent,
+              backgroundColor: ZenoraThemeColors.of(context).surfaceSecondary,
             ),
         ],
       ),

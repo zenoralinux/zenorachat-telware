@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 Future<String?> showZenoraContactNameDialog({
   required BuildContext context,
   required String title,
@@ -12,7 +13,7 @@ Future<String?> showZenoraContactNameDialog({
     context: context,
     barrierDismissible: true,
     builder: (dialogContext) => Dialog(
-      backgroundColor: Palette.secondary,
+      backgroundColor: ZenoraThemeColors.of(context).surface,
       surfaceTintColor: Colors.transparent,
       elevation: 12,
       insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
@@ -27,17 +28,17 @@ Future<String?> showZenoraContactNameDialog({
             children: [
               Text(
                 title,
-                style: const TextStyle(
-                  color: Palette.primaryText,
+                style: TextStyle(
+                  color: ZenoraThemeColors.of(context).primaryText,
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Choose the name shown in your contacts.',
                 style: TextStyle(
-                  color: Palette.accentText,
+                  color: ZenoraThemeColors.of(context).secondaryText,
                   fontSize: 13,
                   height: 1.4,
                 ),
@@ -48,14 +49,14 @@ Future<String?> showZenoraContactNameDialog({
                 autofocus: true,
                 maxLength: 64,
                 textCapitalization: TextCapitalization.words,
-                style: const TextStyle(color: Palette.primaryText),
-                cursorColor: Palette.accent,
+                style: TextStyle(color: ZenoraThemeColors.of(context).primaryText),
+                cursorColor: ZenoraThemeColors.of(context).primaryAccent,
                 decoration: InputDecoration(
                   hintText: 'Contact name',
-                  hintStyle: const TextStyle(color: Palette.accentText),
-                  counterStyle: const TextStyle(color: Palette.accentText),
+                  hintStyle: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
+                  counterStyle: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
                   filled: true,
-                  fillColor: Palette.trinary,
+                  fillColor: ZenoraThemeColors.of(context).surfaceSecondary,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 12,
@@ -66,11 +67,11 @@ Future<String?> showZenoraContactNameDialog({
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Palette.quaternary),
+                    borderSide: BorderSide(color: ZenoraThemeColors.of(context).divider),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Palette.accent),
+                    borderSide: BorderSide(color: ZenoraThemeColors.of(context).primaryAccent),
                   ),
                 ),
               ),
@@ -81,9 +82,9 @@ Future<String?> showZenoraContactNameDialog({
                   TextButton(
                     onPressed: () => Navigator.pop(dialogContext),
                     style: TextButton.styleFrom(
-                      foregroundColor: Palette.accentText,
+                      foregroundColor: ZenoraThemeColors.of(context).secondaryText,
                     ),
-                    child: const Text('CANCEL'),
+                    child: Text('CANCEL'),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
@@ -92,8 +93,8 @@ Future<String?> showZenoraContactNameDialog({
                       controller.text.trim(),
                     ),
                     style: FilledButton.styleFrom(
-                      backgroundColor: Palette.primary,
-                      foregroundColor: Palette.primaryText,
+                      backgroundColor: ZenoraThemeColors.of(context).primaryAccent,
+                      foregroundColor: ZenoraThemeColors.of(context).primaryText,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 18,
                         vertical: 11,
@@ -124,7 +125,7 @@ Future<bool> showZenoraContactConfirmationDialog({
     context: context,
     barrierDismissible: true,
     builder: (dialogContext) => Dialog(
-      backgroundColor: Palette.secondary,
+      backgroundColor: ZenoraThemeColors.of(context).surface,
       surfaceTintColor: Colors.transparent,
       elevation: 12,
       insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
@@ -143,7 +144,7 @@ Future<bool> showZenoraContactConfirmationDialog({
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      color: (destructive ? Palette.error : Palette.accent)
+                      color: (destructive ? ZenoraThemeColors.of(context).error : ZenoraThemeColors.of(context).primaryAccent)
                           .withAlpha(24),
                       shape: BoxShape.circle,
                     ),
@@ -151,7 +152,7 @@ Future<bool> showZenoraContactConfirmationDialog({
                       destructive
                           ? Icons.person_remove_alt_1_rounded
                           : Icons.info_outline_rounded,
-                      color: destructive ? Palette.error : Palette.accent,
+                      color: destructive ? ZenoraThemeColors.of(context).error : ZenoraThemeColors.of(context).primaryAccent,
                       size: 22,
                     ),
                   ),
@@ -159,8 +160,8 @@ Future<bool> showZenoraContactConfirmationDialog({
                   Expanded(
                     child: Text(
                       title,
-                      style: const TextStyle(
-                        color: Palette.primaryText,
+                      style: TextStyle(
+                        color: ZenoraThemeColors.of(context).primaryText,
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                         height: 1.2,
@@ -172,8 +173,8 @@ Future<bool> showZenoraContactConfirmationDialog({
               const SizedBox(height: 14),
               Text(
                 message,
-                style: const TextStyle(
-                  color: Palette.accentText,
+                style: TextStyle(
+                  color: ZenoraThemeColors.of(context).secondaryText,
                   fontSize: 14,
                   height: 1.45,
                 ),
@@ -185,17 +186,17 @@ Future<bool> showZenoraContactConfirmationDialog({
                   TextButton(
                     onPressed: () => Navigator.pop(dialogContext, false),
                     style: TextButton.styleFrom(
-                      foregroundColor: Palette.accentText,
+                      foregroundColor: ZenoraThemeColors.of(context).secondaryText,
                     ),
-                    child: const Text('CANCEL'),
+                    child: Text('CANCEL'),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
                     onPressed: () => Navigator.pop(dialogContext, true),
                     style: FilledButton.styleFrom(
                       backgroundColor:
-                          destructive ? Palette.error : Palette.primary,
-                      foregroundColor: Palette.primaryText,
+                          destructive ? ZenoraThemeColors.of(context).error : ZenoraThemeColors.of(context).primaryAccent,
+                      foregroundColor: ZenoraThemeColors.of(context).primaryText,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 18,
                         vertical: 11,

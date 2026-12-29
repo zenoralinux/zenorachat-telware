@@ -8,6 +8,7 @@ import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/core/view/widget/profile_avatar_widget.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_members_repository.dart';
@@ -259,14 +260,14 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+            child: Text('Cancel'),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: Text(
               action == 'ban' ? 'Ban' : _confirmationTitle(action),
               style: TextStyle(
-                color: action == 'ban' ? Colors.red : Palette.primary,
+                color: action == 'ban' ? Colors.red : ZenoraThemeColors.of(context).primaryAccent,
               ),
             ),
           ),
@@ -339,23 +340,23 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
     bool showDivider = true,
   }) {
     return Material(
-      color: Palette.secondary,
+      color: ZenoraThemeColors.of(context).surface,
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-        leading: Icon(icon, color: Palette.primary, size: 23),
+        leading: Icon(icon, color: ZenoraThemeColors.of(context).primaryAccent, size: 23),
         title: Text(
           title,
-          style: const TextStyle(
-            color: Palette.primaryText,
+          style: TextStyle(
+            color: ZenoraThemeColors.of(context).primaryText,
             fontSize: 15,
             fontWeight: FontWeight.w500,
           ),
         ),
         subtitle: Text(
           subtitle,
-          style: const TextStyle(color: Palette.accentText, fontSize: 12),
+          style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 12),
         ),
-        trailing: const Icon(Icons.chevron_right, color: Palette.accentText),
+        trailing: Icon(Icons.chevron_right, color: ZenoraThemeColors.of(context).secondaryText),
         onTap: onTap,
       ),
     );
@@ -382,14 +383,14 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
             label: Text(label),
             selected: _filter == value,
             onSelected: (_) => _setFilter(value),
-            selectedColor: Palette.primary.withOpacity(0.18),
+            selectedColor: ZenoraThemeColors.of(context).primaryAccent.withOpacity(0.18),
             labelStyle: TextStyle(
-              color: _filter == value ? Palette.primary : Palette.primaryText,
+              color: _filter == value ? ZenoraThemeColors.of(context).primaryAccent : ZenoraThemeColors.of(context).primaryText,
               fontSize: 13,
             ),
-            backgroundColor: Palette.secondary,
+            backgroundColor: ZenoraThemeColors.of(context).surface,
             side: BorderSide(
-              color: _filter == value ? Palette.primary : Palette.trinary,
+              color: _filter == value ? ZenoraThemeColors.of(context).primaryAccent : ZenoraThemeColors.of(context).surfaceSecondary,
             ),
             showCheckmark: false,
           );
@@ -443,7 +444,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                 (canModerateTarget && _moderationEnabled));
 
     return Material(
-      color: Palette.secondary,
+      color: ZenoraThemeColors.of(context).surface,
       child: ListTile(
         contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 2, 8, 2),
         leading: ProfileAvatarWidget(
@@ -461,8 +462,8 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                 name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Palette.primaryText,
+                style: TextStyle(
+                  color: ZenoraThemeColors.of(context).primaryText,
                   fontSize: 15,
                   fontWeight: FontWeight.w500,
                 ),
@@ -471,7 +472,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
             if (_asInt(member['is_verified']) == 1)
               const Padding(
                 padding: EdgeInsetsDirectional.only(start: 4),
-                child: Icon(Icons.verified, color: Palette.primary, size: 16),
+                child: Icon(Icons.verified, color: ZenoraThemeColors.of(context).primaryAccent, size: 16),
               ),
           ],
         ),
@@ -480,13 +481,13 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            color: isOnline ? Palette.valid : Palette.accentText,
+            color: isOnline ? ZenoraThemeColors.of(context).success : ZenoraThemeColors.of(context).secondaryText,
             fontSize: 12,
           ),
         ),
         trailing: canShowMenu
             ? PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert, color: Palette.accentText),
+                icon: Icon(Icons.more_vert, color: ZenoraThemeColors.of(context).secondaryText),
                 onSelected: (action) {
                   if (action == 'admin') {
                     _openMemberAdminRights(member);
@@ -496,12 +497,12 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                 },
                 itemBuilder: (context) => <PopupMenuEntry<String>>[
                   if (_filter != 'banned' && canOpenAdminRights)
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'admin',
                       child: Text('Manage administrator rights'),
                     ),
                   if (_filter == 'banned')
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'unban',
                       child: Text('Unban from room'),
                     ),
@@ -510,7 +511,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                       _canMute &&
                       _isGroup &&
                       !isMuted)
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'mute',
                       child: Text('Mute'),
                     ),
@@ -519,12 +520,12 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                       _canMute &&
                       _isGroup &&
                       isMuted)
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'unmute',
                       child: Text('Unmute'),
                     ),
                   if (_filter != 'banned' && canModerateTarget && _canBan)
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'ban',
                       child: Text(
                         'Remove and ban',
@@ -541,7 +542,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
 
   List<Widget> _memberSlivers() {
     if (_isLoading && _members.isEmpty) {
-      return const <Widget>[
+      return <Widget>[
         SliverFillRemaining(
           hasScrollBody: false,
           child: Center(child: CircularProgressIndicator()),
@@ -558,18 +559,18 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.cloud_off_outlined,
-                      color: Palette.accentText, size: 34),
+                  Icon(Icons.cloud_off_outlined,
+                      color: ZenoraThemeColors.of(context).secondaryText, size: 34),
                   const SizedBox(height: 12),
                   Text(
                     _error!,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Palette.accentText),
+                    style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton(
                     onPressed: () => _loadMembers(reset: true),
-                    child: const Text('Try Again'),
+                    child: Text('Try Again'),
                   ),
                 ],
               ),
@@ -593,7 +594,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                         ? Icons.person_off_outlined
                         : Icons.group_outlined,
                     size: 42,
-                    color: Palette.accentText,
+                    color: ZenoraThemeColors.of(context).secondaryText,
                   ),
                   const SizedBox(height: 12),
                   Text(
@@ -601,7 +602,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                         ? 'No people match this search.'
                         : _emptyText(),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Palette.accentText),
+                    style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
                   ),
                 ],
               ),
@@ -647,25 +648,25 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
   Widget build(BuildContext context) {
     final title = _filter == 'banned' ? 'Removed Users' : 'Members';
     return Scaffold(
-      backgroundColor: Palette.background,
+      backgroundColor: ZenoraThemeColors.of(context).appBackground,
       appBar: AppBar(
-        backgroundColor: Palette.secondary,
+        backgroundColor: ZenoraThemeColors.of(context).surface,
         title: _searchVisible
             ? TextField(
                 controller: _searchController,
                 autofocus: true,
                 onChanged: _onSearchChanged,
-                style: const TextStyle(color: Palette.primaryText),
-                decoration: const InputDecoration(
+                style: TextStyle(color: ZenoraThemeColors.of(context).primaryText),
+                decoration: InputDecoration(
                   hintText: 'Search members',
                   border: InputBorder.none,
-                  hintStyle: TextStyle(color: Palette.accentText),
+                  hintStyle: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
                 ),
               )
             : Text(
                 title,
-                style: const TextStyle(
-                  color: Palette.primaryText,
+                style: TextStyle(
+                  color: ZenoraThemeColors.of(context).primaryText,
                   fontSize: Sizes.primaryText,
                   fontWeight: FontWeight.w500,
                 ),
@@ -675,7 +676,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
             tooltip: 'Search',
             icon: Icon(
               _searchVisible ? Icons.close : Icons.search,
-              color: Palette.primaryText,
+              color: ZenoraThemeColors.of(context).primaryText,
             ),
             onPressed: () {
               setState(() {
@@ -709,8 +710,8 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                       _filter == 'banned'
                           ? '$_filteredTotal removed'
                           : '$_totalMembers members',
-                      style: const TextStyle(
-                        color: Palette.accentText,
+                      style: TextStyle(
+                        color: ZenoraThemeColors.of(context).secondaryText,
                         fontSize: 13,
                       ),
                     ),
@@ -847,7 +848,7 @@ class _MembersFilterHeaderDelegate extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) {
     return Material(
-      color: Palette.background,
+      color: ZenoraThemeColors.of(context).appBackground,
       elevation: overlapsContent ? 2 : 0,
       child: SizedBox.expand(child: child),
     );

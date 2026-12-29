@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/view/widget/profile_avatar_widget.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_activity_repository.dart';
 
@@ -327,11 +328,11 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
               child: Container(
                 height: MediaQuery.of(context).size.height * 0.86,
                 decoration: BoxDecoration(
-                  color: Palette.background,
+                  color: ZenoraThemeColors.of(context).appBackground,
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(26),
                   ),
-                  border: Border.all(color: Palette.trinary),
+                  border: Border.all(color: ZenoraThemeColors.of(context).surfaceSecondary),
                 ),
                 child: Column(
                   children: [
@@ -340,7 +341,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                       width: 42,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: Palette.accentText.withOpacity(0.45),
+                        color: ZenoraThemeColors.of(context).secondaryText.withOpacity(0.45),
                         borderRadius: BorderRadius.circular(8),
                       ),
                     ),
@@ -352,7 +353,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                             child: Text(
                               'Filter Recent Actions',
                               style: TextStyle(
-                                color: Palette.primaryText,
+                                color: ZenoraThemeColors.of(context).primaryText,
                                 fontSize: 19,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -369,7 +370,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                                   ..addAll(allActors);
                               });
                             },
-                            child: const Text('Reset'),
+                            child: Text('Reset'),
                           ),
                         ],
                       ),
@@ -414,7 +415,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                               child: Text(
                                 'No administrator activity was recorded for this room.',
                                 style: TextStyle(
-                                  color: Palette.accentText,
+                                  color: ZenoraThemeColors.of(context).secondaryText,
                                   fontSize: 13,
                                 ),
                               ),
@@ -431,11 +432,11 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                                         : <int>{});
                                 });
                               },
-                              activeColor: Palette.primary,
-                              title: const Text(
+                              activeColor: ZenoraThemeColors.of(context).primaryAccent,
+                              title: Text(
                                 'All administrators',
                                 style: TextStyle(
-                                  color: Palette.primaryText,
+                                  color: ZenoraThemeColors.of(context).primaryText,
                                   fontSize: 14,
                                 ),
                               ),
@@ -454,7 +455,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                                     }
                                   });
                                 },
-                                activeColor: Palette.primary,
+                                activeColor: ZenoraThemeColors.of(context).primaryAccent,
                                 secondary: ProfileAvatarWidget(
                                   text: _actorName(actor),
                                   imagePath: actor.avatarPath,
@@ -467,8 +468,8 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                                   _actorName(actor),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Palette.primaryText,
+                                  style: TextStyle(
+                                    color: ZenoraThemeColors.of(context).primaryText,
                                     fontSize: 14,
                                   ),
                                 ),
@@ -494,10 +495,10 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                             );
                           },
                           style: FilledButton.styleFrom(
-                            backgroundColor: Palette.primary,
+                            backgroundColor: ZenoraThemeColors.of(context).primaryAccent,
                             foregroundColor: Colors.white,
                           ),
-                          child: const Text(
+                          child: Text(
                             'Apply filters',
                             style: TextStyle(fontWeight: FontWeight.w600),
                           ),
@@ -536,8 +537,8 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
           Expanded(
             child: Text(
               title.toUpperCase(),
-              style: const TextStyle(
-                color: Palette.accentText,
+              style: TextStyle(
+                color: ZenoraThemeColors.of(context).secondaryText,
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.5,
@@ -546,8 +547,8 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
           ),
           Text(
             count,
-            style: const TextStyle(
-              color: Palette.accentText,
+            style: TextStyle(
+              color: ZenoraThemeColors.of(context).secondaryText,
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
@@ -567,20 +568,20 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: Palette.secondary,
+        color: ZenoraThemeColors.of(context).surface,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: Palette.trinary),
+        border: Border.all(color: ZenoraThemeColors.of(context).surfaceSecondary),
       ),
       child: ExpansionTile(
         dense: true,
         tilePadding: const EdgeInsets.symmetric(horizontal: 14),
         childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-        iconColor: Palette.primary,
-        collapsedIconColor: Palette.accentText,
+        iconColor: ZenoraThemeColors.of(context).primaryAccent,
+        collapsedIconColor: ZenoraThemeColors.of(context).secondaryText,
         title: Text(
           title,
-          style: const TextStyle(
-            color: Palette.primaryText,
+          style: TextStyle(
+            color: ZenoraThemeColors.of(context).primaryText,
             fontSize: 14,
             fontWeight: FontWeight.w500,
           ),
@@ -590,8 +591,8 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
               '/' +
               types.length.toString() +
               ' selected',
-          style: const TextStyle(
-            color: Palette.accentText,
+          style: TextStyle(
+            color: ZenoraThemeColors.of(context).secondaryText,
             fontSize: 11,
           ),
         ),
@@ -601,11 +602,11 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
               value: selected.contains(type),
               onChanged: (value) => onChanged(type, value == true),
               dense: true,
-              activeColor: Palette.primary,
+              activeColor: ZenoraThemeColors.of(context).primaryAccent,
               title: Text(
                 ZenoraRoomActivityRepository.eventLabels[type] ?? type,
-                style: const TextStyle(
-                  color: Palette.primaryText,
+                style: TextStyle(
+                  color: ZenoraThemeColors.of(context).primaryText,
                   fontSize: 13,
                 ),
               ),
@@ -642,24 +643,24 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.cloud_off_outlined,
-                color: Palette.accentText,
+                color: ZenoraThemeColors.of(context).secondaryText,
                 size: 36,
               ),
               const SizedBox(height: 12),
               Text(
                 _error!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Palette.accentText,
+                style: TextStyle(
+                  color: ZenoraThemeColors.of(context).secondaryText,
                   fontSize: 13,
                 ),
               ),
               const SizedBox(height: 14),
               OutlinedButton(
                 onPressed: () => _loadFirstPage(),
-                child: const Text('Try Again'),
+                child: Text('Try Again'),
               ),
             ],
           ),
@@ -671,9 +672,9 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           const SizedBox(height: 92),
-          const Icon(
+          Icon(
             Icons.history_toggle_off_outlined,
-            color: Palette.accentText,
+            color: ZenoraThemeColors.of(context).secondaryText,
             size: 48,
           ),
           const SizedBox(height: 14),
@@ -681,7 +682,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
             child: Text(
               'No recent actions',
               style: TextStyle(
-                color: Palette.primaryText,
+                color: ZenoraThemeColors.of(context).primaryText,
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
               ),
@@ -695,7 +696,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                 'There are no recorded admin actions for this room in the available period.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: Palette.accentText,
+                  color: ZenoraThemeColors.of(context).secondaryText,
                   fontSize: 13,
                 ),
               ),
@@ -723,7 +724,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                     )
                   : TextButton(
                       onPressed: _loadOlder,
-                      child: const Text('Load older actions'),
+                      child: Text('Load older actions'),
                     ),
             ),
           );
@@ -751,15 +752,15 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
       child: Center(
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: Palette.trinary.withOpacity(0.75),
+            color: ZenoraThemeColors.of(context).surfaceSecondary.withOpacity(0.75),
             borderRadius: BorderRadius.circular(30),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
             child: Text(
               _dayLabel(value),
-              style: const TextStyle(
-                color: Palette.primaryText,
+              style: TextStyle(
+                color: ZenoraThemeColors.of(context).primaryText,
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
               ),
@@ -799,25 +800,25 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
             constraints: const BoxConstraints(maxWidth: 520),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
             decoration: BoxDecoration(
-              color: Palette.secondary.withOpacity(0.86),
+              color: ZenoraThemeColors.of(context).surface.withOpacity(0.86),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Palette.trinary),
+              border: Border.all(color: ZenoraThemeColors.of(context).surfaceSecondary),
             ),
             child: Column(
               children: [
                 Text(
                   item.summary.isNotEmpty ? item.summary : eventLabel,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Palette.primaryText,
+                  style: TextStyle(
+                    color: ZenoraThemeColors.of(context).primaryText,
                     fontSize: 12,
                   ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   _timeLabel(item.createdAt),
-                  style: const TextStyle(
-                    color: Palette.accentText,
+                  style: TextStyle(
+                    color: ZenoraThemeColors.of(context).secondaryText,
                     fontSize: 10,
                   ),
                 ),
@@ -838,9 +839,9 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       child: Container(
         decoration: BoxDecoration(
-          color: Palette.secondary,
+          color: ZenoraThemeColors.of(context).surface,
           borderRadius: BorderRadius.circular(17),
-          border: Border.all(color: Palette.trinary),
+          border: Border.all(color: ZenoraThemeColors.of(context).surfaceSecondary),
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 11),
@@ -868,8 +869,8 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                             actor,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Palette.primaryText,
+                            style: TextStyle(
+                              color: ZenoraThemeColors.of(context).primaryText,
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
                             ),
@@ -878,8 +879,8 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                         const SizedBox(width: 8),
                         Text(
                           _timeLabel(item.createdAt),
-                          style: const TextStyle(
-                            color: Palette.accentText,
+                          style: TextStyle(
+                            color: ZenoraThemeColors.of(context).secondaryText,
                             fontSize: 10,
                           ),
                         ),
@@ -888,8 +889,8 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                     const SizedBox(height: 3),
                     Text(
                       eventLabel,
-                      style: const TextStyle(
-                        color: Palette.primary,
+                      style: TextStyle(
+                        color: ZenoraThemeColors.of(context).primaryAccent,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
@@ -898,8 +899,8 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                       const SizedBox(height: 4),
                       Text(
                         item.summary,
-                        style: const TextStyle(
-                          color: Palette.primaryText,
+                        style: TextStyle(
+                          color: ZenoraThemeColors.of(context).primaryText,
                           fontSize: 12,
                         ),
                       ),
@@ -908,8 +909,8 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                       const SizedBox(height: 4),
                       Text(
                         'Member: ' + target,
-                        style: const TextStyle(
-                          color: Palette.accentText,
+                        style: TextStyle(
+                          color: ZenoraThemeColors.of(context).secondaryText,
                           fontSize: 11,
                         ),
                       ),
@@ -924,7 +925,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(9),
                         decoration: BoxDecoration(
-                          color: Palette.background,
+                          color: ZenoraThemeColors.of(context).appBackground,
                           borderRadius: BorderRadius.circular(11),
                         ),
                         child: Column(
@@ -934,8 +935,8 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                               item.eventType == 'message.deleted'
                                   ? 'Deleted message snapshot'
                                   : 'Message snapshot',
-                              style: const TextStyle(
-                                color: Palette.accentText,
+                              style: TextStyle(
+                                color: ZenoraThemeColors.of(context).secondaryText,
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -946,8 +947,8 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                                 messageText,
                                 maxLines: 4,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Palette.primaryText,
+                                style: TextStyle(
+                                  color: ZenoraThemeColors.of(context).primaryText,
                                   fontSize: 12,
                                 ),
                               ),
@@ -956,9 +957,9 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                               const SizedBox(height: 4),
                               Row(
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.attach_file,
-                                    color: Palette.accentText,
+                                    color: ZenoraThemeColors.of(context).secondaryText,
                                     size: 14,
                                   ),
                                   const SizedBox(width: 3),
@@ -967,8 +968,8 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                                       fileName,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Palette.accentText,
+                                      style: TextStyle(
+                                        color: ZenoraThemeColors.of(context).secondaryText,
                                         fontSize: 11,
                                       ),
                                     ),
@@ -1012,8 +1013,8 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                 width: 106,
                 child: Text(
                   _fieldLabel(key),
-                  style: const TextStyle(
-                    color: Palette.accentText,
+                  style: TextStyle(
+                    color: ZenoraThemeColors.of(context).secondaryText,
                     fontSize: 11,
                   ),
                 ),
@@ -1023,8 +1024,8 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                   oldValue + '  →  ' + newValue,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Palette.primaryText,
+                  style: TextStyle(
+                    color: ZenoraThemeColors.of(context).primaryText,
                     fontSize: 11,
                   ),
                 ),
@@ -1162,30 +1163,30 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Palette.background,
+      backgroundColor: ZenoraThemeColors.of(context).appBackground,
       appBar: AppBar(
-        backgroundColor: Palette.secondary,
+        backgroundColor: ZenoraThemeColors.of(context).surface,
         leading: IconButton(
           tooltip: 'Back',
           onPressed: () => context.pop(),
-          icon: const Icon(Icons.arrow_back, color: Palette.primaryText),
+          icon: Icon(Icons.arrow_back, color: ZenoraThemeColors.of(context).primaryText),
         ),
         title: _isSearching
             ? TextField(
                 controller: _searchController,
                 autofocus: true,
                 onChanged: _onSearchChanged,
-                style: const TextStyle(color: Palette.primaryText),
-                decoration: const InputDecoration(
+                style: TextStyle(color: ZenoraThemeColors.of(context).primaryText),
+                decoration: InputDecoration(
                   hintText: 'Search recent actions',
-                  hintStyle: TextStyle(color: Palette.accentText),
+                  hintStyle: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
                   border: InputBorder.none,
                 ),
               )
             : Text(
                 'Recent Actions',
-                style: const TextStyle(
-                  color: Palette.primaryText,
+                style: TextStyle(
+                  color: ZenoraThemeColors.of(context).primaryText,
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1196,23 +1197,23 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
             onPressed: _toggleSearch,
             icon: Icon(
               _isSearching ? Icons.close : Icons.search,
-              color: Palette.primaryText,
+              color: ZenoraThemeColors.of(context).primaryText,
             ),
           ),
           IconButton(
             tooltip: 'Filter',
             onPressed: _openFilters,
-            icon: const Icon(
+            icon: Icon(
               Icons.filter_list,
-              color: Palette.primaryText,
+              color: ZenoraThemeColors.of(context).primaryText,
             ),
           ),
           IconButton(
             tooltip: 'Refresh',
             onPressed: _refresh,
-            icon: const Icon(
+            icon: Icon(
               Icons.refresh,
-              color: Palette.primaryText,
+              color: ZenoraThemeColors.of(context).primaryText,
             ),
           ),
         ],
@@ -1221,13 +1222,13 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
         children: [
           Container(
             width: double.infinity,
-            color: Palette.secondary,
+            color: ZenoraThemeColors.of(context).surface,
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.info_outline,
-                  color: Palette.accentText,
+                  color: ZenoraThemeColors.of(context).secondaryText,
                   size: 15,
                 ),
                 const SizedBox(width: 7),
@@ -1236,8 +1237,8 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                     'Only the last ' +
                         _retentionHours.toString() +
                         ' hours of admin activity are retained.',
-                    style: const TextStyle(
-                      color: Palette.accentText,
+                    style: TextStyle(
+                      color: ZenoraThemeColors.of(context).secondaryText,
                       fontSize: 11,
                     ),
                   ),
@@ -1255,7 +1256,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                       });
                       await _loadFirstPage();
                     },
-                    child: const Text(
+                    child: Text(
                       'Clear',
                       style: TextStyle(fontSize: 11),
                     ),

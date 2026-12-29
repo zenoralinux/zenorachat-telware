@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/member_tile_widget.dart';
@@ -115,10 +116,10 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
         SnackBar(
           content: Text(
             message,
-            style: const TextStyle(color: Palette.primaryText),
+            style: TextStyle(color: ZenoraThemeColors.of(context).primaryText),
           ),
           behavior: SnackBarBehavior.floating,
-          backgroundColor: isError ? Palette.error : Palette.secondary,
+          backgroundColor: isError ? ZenoraThemeColors.of(context).error : ZenoraThemeColors.of(context).surface,
         ),
       );
   }
@@ -244,7 +245,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
   Widget _buildBody(List<ZenoraContact> visible) {
     if (_loading) {
       return const Center(
-        child: CircularProgressIndicator(color: Palette.accent),
+        child: CircularProgressIndicator(color: ZenoraThemeColors.of(context).primaryAccent),
       );
     }
     if (_loadError != null) {
@@ -260,14 +261,14 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
       return const Center(
         child: Text(
           'No contacts match your search.',
-          style: TextStyle(color: Palette.accentText),
+          style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
         ),
       );
     }
 
     return RefreshIndicator(
-      color: Palette.accent,
-      backgroundColor: Palette.secondary,
+      color: ZenoraThemeColors.of(context).primaryAccent,
+      backgroundColor: ZenoraThemeColors.of(context).surface,
       onRefresh: () => _loadContacts(forceRefresh: true),
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -284,7 +285,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
             isOnline: contact.isOnline,
             isVerified: contact.isVerified,
             subtextColor:
-                contact.isOnline ? Palette.valid : Palette.accentText,
+                contact.isOnline ? ZenoraThemeColors.of(context).success : ZenoraThemeColors.of(context).secondaryText,
             showSelected: _selectionMode && selected,
             showDivider: index < visible.length - 1,
             onTap: () {
@@ -308,17 +309,17 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
         visible.every((contact) => _selectedIds.contains(contact.userId));
 
     return Scaffold(
-      backgroundColor: Palette.background,
+      backgroundColor: ZenoraThemeColors.of(context).appBackground,
       appBar: AppBar(
-        backgroundColor: Palette.secondary,
-        iconTheme: const IconThemeData(color: Palette.primaryText),
+        backgroundColor: ZenoraThemeColors.of(context).surface,
+        iconTheme: IconThemeData(color: ZenoraThemeColors.of(context).primaryText),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               _selectionMode ? '${_selectedIds.length} selected' : 'Contacts',
-              style: const TextStyle(
-                color: Palette.primaryText,
+              style: TextStyle(
+                color: ZenoraThemeColors.of(context).primaryText,
                 fontSize: Sizes.primaryText,
                 fontWeight: FontWeight.w500,
               ),
@@ -327,8 +328,8 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
               _selectionMode
                   ? 'Select people to remove'
                   : '${_contacts.length} contacts',
-              style: const TextStyle(
-                color: Palette.accentText,
+              style: TextStyle(
+                color: ZenoraThemeColors.of(context).secondaryText,
                 fontSize: Sizes.secondaryText,
                 fontWeight: FontWeight.w500,
               ),
@@ -339,7 +340,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
             ? IconButton(
                 tooltip: 'Cancel selection',
                 onPressed: _cancelSelection,
-                icon: const Icon(Icons.close),
+                icon: Icon(Icons.close),
               )
             : null,
         actions: _selectionMode
@@ -358,18 +359,18 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                   onPressed: _busy || _selectedIds.isEmpty
                       ? null
                       : _deleteSelected,
-                  icon: const Icon(Icons.delete_outline_rounded),
+                  icon: Icon(Icons.delete_outline_rounded),
                 ),
               ]
             : [
                 IconButton(
                   tooltip: 'Add contact',
                   onPressed: _openAddContact,
-                  icon: const Icon(Icons.person_add_alt_1_rounded),
+                  icon: Icon(Icons.person_add_alt_1_rounded),
                 ),
                 PopupMenuButton<String>(
-                  color: Palette.secondary,
-                  iconColor: Palette.primaryText,
+                  color: ZenoraThemeColors.of(context).surface,
+                  iconColor: ZenoraThemeColors.of(context).primaryText,
                   onSelected: (value) {
                     if (value == 'select') {
                       _enterSelectionMode();
@@ -377,19 +378,19 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                       _loadContacts(forceRefresh: true);
                     }
                   },
-                  itemBuilder: (context) => const [
+                  itemBuilder: (context) => [
                     PopupMenuItem(
                       value: 'select',
                       child: Text(
                         'Select contacts',
-                        style: TextStyle(color: Palette.primaryText),
+                        style: TextStyle(color: ZenoraThemeColors.of(context).primaryText),
                       ),
                     ),
                     PopupMenuItem(
                       value: 'refresh',
                       child: Text(
                         'Refresh',
-                        style: TextStyle(color: Palette.primaryText),
+                        style: TextStyle(color: ZenoraThemeColors.of(context).primaryText),
                       ),
                     ),
                   ],
@@ -403,13 +404,13 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
             child: TextField(
               controller: _searchController,
               onChanged: (_) => setState(() {}),
-              style: const TextStyle(color: Palette.primaryText),
-              cursorColor: Palette.accent,
+              style: TextStyle(color: ZenoraThemeColors.of(context).primaryText),
+              cursorColor: ZenoraThemeColors.of(context).primaryAccent,
               textInputAction: TextInputAction.search,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: 'Search contacts',
-                hintStyle: TextStyle(color: Palette.accentText),
-                prefixIcon: Icon(Icons.search, color: Palette.accentText),
+                hintStyle: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
+                prefixIcon: Icon(Icons.search, color: ZenoraThemeColors.of(context).secondaryText),
                 border: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 enabledBorder: InputBorder.none,
@@ -436,35 +437,35 @@ class _ContactsEmptyView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.contacts_outlined,
               size: 58,
-              color: Palette.accentText,
+              color: ZenoraThemeColors.of(context).secondaryText,
             ),
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'No contacts yet',
               style: TextStyle(
-                color: Palette.primaryText,
+                color: ZenoraThemeColors.of(context).primaryText,
                 fontSize: 19,
                 fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Add people to your Zenora contacts to find them here and start a chat.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Palette.accentText, height: 1.4),
+              style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, height: 1.4),
             ),
             const SizedBox(height: 22),
             FilledButton.icon(
               onPressed: onAddContact,
               style: FilledButton.styleFrom(
-                backgroundColor: Palette.primary,
-                foregroundColor: Palette.primaryText,
+                backgroundColor: ZenoraThemeColors.of(context).primaryAccent,
+                foregroundColor: ZenoraThemeColors.of(context).primaryText,
               ),
-              icon: const Icon(Icons.person_add_alt_1),
-              label: const Text('Add contact'),
+              icon: Icon(Icons.person_add_alt_1),
+              label: Text('Add contact'),
             ),
           ],
         ),
@@ -489,13 +490,13 @@ class _ContactsErrorView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off_outlined,
-                  size: 48, color: Palette.accentText),
+              Icon(Icons.cloud_off_outlined,
+                  size: 48, color: ZenoraThemeColors.of(context).secondaryText),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'Contacts could not be loaded',
                 style: TextStyle(
-                  color: Palette.primaryText,
+                  color: ZenoraThemeColors.of(context).primaryText,
                   fontWeight: FontWeight.w600,
                   fontSize: 17,
                 ),
@@ -504,17 +505,17 @@ class _ContactsErrorView extends StatelessWidget {
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Palette.accentText),
+                style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
               ),
               const SizedBox(height: 18),
               FilledButton.icon(
                 onPressed: onRetry,
                 style: FilledButton.styleFrom(
-                  backgroundColor: Palette.primary,
-                  foregroundColor: Palette.primaryText,
+                  backgroundColor: ZenoraThemeColors.of(context).primaryAccent,
+                  foregroundColor: ZenoraThemeColors.of(context).primaryText,
                 ),
-                icon: const Icon(Icons.refresh),
-                label: const Text('Try again'),
+                icon: Icon(Icons.refresh),
+                label: Text('Try again'),
               ),
             ],
           ),
