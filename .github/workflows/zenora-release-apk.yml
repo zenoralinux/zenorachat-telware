@@ -205,7 +205,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: telware-android-release-${{ github.ref }}
+  # Isolate each commit so a stale runner cannot block the latest Release build.
+  group: telware-android-release-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
