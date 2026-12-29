@@ -998,8 +998,11 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                   ],
                   PopupMenuButton<String>(
                     padding: EdgeInsets.zero,
-                    color: ZenoraThemeColors.of(context).surface,
-                    icon: Icon(Icons.more_vert),
+                    color: ZenoraThemeColors.of(context).popupMenuSurface,
+                    icon: Icon(
+                      Icons.more_vert,
+                      color: ZenoraThemeColors.of(context).primaryIcon,
+                    ),
                     onSelected: (String result) {
                       if (result == 'delete') {
                         _deleteCurrentPhoto();
