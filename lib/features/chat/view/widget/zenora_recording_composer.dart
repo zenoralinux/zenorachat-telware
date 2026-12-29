@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/composer_recording_controls.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_mode_toggle.dart';
-import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 
 /// The complete in-recording composer surface shared by Voice Messages and
 /// Video Notes. Capture engines remain owned by BottomInputBarWidget; this
@@ -48,10 +48,11 @@ class ZenoraRecordingComposer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
     return Container(
       key: const ValueKey<String>('zenora-shared-recording-composer-surface'),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-      color: Palette.trinary,
+      color: themeColors.composerSurface,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
