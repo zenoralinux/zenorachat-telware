@@ -838,6 +838,9 @@ jobs:
           grep -Fq 'onStartPrivateChat' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'menu is centered on the actual tap point' test/features/chat/reactions/reaction_context_menu_layout_test.dart
           grep -Fq 'web parity actions appear only when their callbacks exist' test/features/chat/reactions/reaction_context_menu_layout_test.dart
+          grep -Fq 'system-message menu can expose Delete without normal actions' test/features/chat/reactions/reaction_context_menu_layout_test.dart
+          grep -Fq 'showReply: false' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'showForward: false' lib/features/chat/view/widget/message_tile_widget.dart
           flutter analyze --no-fatal-warnings --no-fatal-infos \
             lib/features/chat/view/widget/floating_menu_overlay.dart \
             lib/features/chat/view/widget/message_tile_widget.dart \
