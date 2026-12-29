@@ -86,7 +86,7 @@ class ZenoraThemeColors extends ThemeExtension<ZenoraThemeColors> {
   Color get inputBorder => isLight ? const Color(0xFFD4DEE7) : Palette.accentText.withOpacity(0.55);
   Color get skeletonBase => isLight ? const Color(0xFFE3EBF0) : Palette.quaternary.withOpacity(0.72);
   Color get skeletonHighlight => isLight ? const Color(0xFFF0F4F7) : Palette.secondary;
-  Color get popupMenuSurface => elevatedSurface;
+  Color get popupMenuSurface => isLight ? drawerBackground : Palette.secondary;
   Color get dialogSurface => elevatedSurface;
   Color get bottomSheetSurface => surface;
   Color get success => Palette.valid;
