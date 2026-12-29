@@ -62,8 +62,8 @@ class ComposerRecordingControls extends StatelessWidget {
         ),
         Text(
           elapsedText,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: themeColors.composerText,
             fontSize: 16,
             fontWeight: FontWeight.w400,
           ),
@@ -73,7 +73,7 @@ class ComposerRecordingControls extends StatelessWidget {
           GestureDetector(
             key: GlobalKeyCategoryManager.addKey('cancelRecording'),
             onTap: onCancel,
-            child: const SizedBox(
+            child: SizedBox(
               width: 80,
               height: 50,
               child: Center(
