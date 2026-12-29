@@ -19,9 +19,10 @@ String composerPickerTransitionAsset(
     ComposerPickerTab.stickers => 'sticker',
     ComposerPickerTab.gif => 'gif',
   };
-  return openingPicker
+  final fileName = openingPicker
       ? '${iconName}_to_keyboard.json'
       : 'keyboard_to_${iconName}.json';
+  return 'assets/json/$fileName';
 }
 
 /// Keeps the picker and the software keyboard occupying one shared vertical

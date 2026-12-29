@@ -13,15 +13,15 @@ void main() {
 
   group('composerPickerTransitionAsset', () {
     test('maps each picker tab to its keyboard-opening animation', () {
-      expect(composerPickerTransitionAsset(ComposerPickerTab.emoji, openingPicker: true), 'smile_to_keyboard.json');
-      expect(composerPickerTransitionAsset(ComposerPickerTab.stickers, openingPicker: true), 'sticker_to_keyboard.json');
-      expect(composerPickerTransitionAsset(ComposerPickerTab.gif, openingPicker: true), 'gif_to_keyboard.json');
+      expect(composerPickerTransitionAsset(ComposerPickerTab.emoji, openingPicker: true), 'assets/json/smile_to_keyboard.json');
+      expect(composerPickerTransitionAsset(ComposerPickerTab.stickers, openingPicker: true), 'assets/json/sticker_to_keyboard.json');
+      expect(composerPickerTransitionAsset(ComposerPickerTab.gif, openingPicker: true), 'assets/json/gif_to_keyboard.json');
     });
 
     test('maps keyboard return to the previously selected tab', () {
-      expect(composerPickerTransitionAsset(ComposerPickerTab.emoji, openingPicker: false), 'keyboard_to_smile.json');
-      expect(composerPickerTransitionAsset(ComposerPickerTab.stickers, openingPicker: false), 'keyboard_to_sticker.json');
-      expect(composerPickerTransitionAsset(ComposerPickerTab.gif, openingPicker: false), 'keyboard_to_gif.json');
+      expect(composerPickerTransitionAsset(ComposerPickerTab.emoji, openingPicker: false), 'assets/json/keyboard_to_smile.json');
+      expect(composerPickerTransitionAsset(ComposerPickerTab.stickers, openingPicker: false), 'assets/json/keyboard_to_sticker.json');
+      expect(composerPickerTransitionAsset(ComposerPickerTab.gif, openingPicker: false), 'assets/json/keyboard_to_gif.json');
     });
   });
 
