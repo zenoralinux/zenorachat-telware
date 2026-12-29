@@ -526,7 +526,7 @@ class _MiniPlayerBar extends StatelessWidget {
                       ),
                       tooltip: 'Close player',
                       onPressed: onClose,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.close_rounded,
                         color: themeColors.secondaryText,
                         size: 18,
