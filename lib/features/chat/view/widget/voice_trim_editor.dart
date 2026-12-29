@@ -409,7 +409,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
                                     const SizedBox(width: 3),
                                     Text(
                                       _formatTime(_selectedDuration),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: themeColors.primaryAccent,
                                         fontSize: 14,
                                         fontWeight: FontWeight.w600,
