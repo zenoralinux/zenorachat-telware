@@ -1,7 +1,7 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 
 /// Mirrors CameraPreview's orientation priority: recording orientation,
 /// paused-preview orientation, locked capture orientation, then device UI
@@ -57,6 +57,7 @@ class VideoNoteCircularPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
     return SizedBox(
       width: size,
       height: size,
@@ -69,7 +70,7 @@ class VideoNoteCircularPreview extends StatelessWidget {
               child: CircularProgressIndicator(
                 value: progress!.clamp(0.0, 1.0).toDouble(),
                 strokeWidth: 4,
-                color: Palette.accent,
+                color: themeColors.primaryAccent,
                 backgroundColor: Colors.white24,
               ),
             ),
@@ -81,10 +82,10 @@ class VideoNoteCircularPreview extends StatelessWidget {
                       height: 28,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: themeColors.primaryAccent,
                       ),
                     )
-                  : Icon(placeholderIcon, color: Colors.white70, size: 32),
+                  : Icon(placeholderIcon, color: themeColors.primaryAccent, size: 32),
             ),
         ],
       ),
