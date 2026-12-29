@@ -142,8 +142,9 @@ final darkTheme = ThemeData.dark().copyWith(
     contentTextStyle: TextStyle(color: Palette.primaryText, fontSize: 14),
   ),
   popupMenuTheme: PopupMenuThemeData(
-    color: Palette.secondary,
+    color: Palette.background,
     surfaceTintColor: Colors.transparent,
+    elevation: 8,
     textStyle: TextStyle(color: Palette.primaryText, fontSize: 14),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
   ),
