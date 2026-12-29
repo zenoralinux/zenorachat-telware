@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/video_note_camera_preview.dart';
 import 'package:video_player/video_player.dart';
 
@@ -501,6 +501,7 @@ class _VideoNoteTrimBarState extends State<VideoNoteTrimBar> {
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
     final startFraction = (_start / _duration).clamp(0.0, 1.0).toDouble();
     final endFraction = (_end / _duration).clamp(0.0, 1.0).toDouble();
     final playbackFraction =
@@ -512,9 +513,9 @@ class _VideoNoteTrimBarState extends State<VideoNoteTrimBar> {
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
       decoration: BoxDecoration(
-        color: Palette.secondary,
+        color: themeColors.surfaceSecondary,
         borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: Palette.accent.withOpacity(.20)),
+        border: Border.all(color: themeColors.primaryAccent.withOpacity(.20)),
       ),
       child: Directionality(
         textDirection: TextDirection.ltr,
@@ -522,7 +523,7 @@ class _VideoNoteTrimBarState extends State<VideoNoteTrimBar> {
           children: [
             _TrimAction(
               key: const ValueKey<String>('video-note-trim-discard'),
-              background: Palette.primaryText.withOpacity(.10),
+              background: themeColors.primaryText.withOpacity(.10),
               icon: Icons.delete_outline_rounded,
               tooltip: 'Discard video message',
               onTap: widget.isSending ? null : widget.onDiscard,
@@ -726,7 +727,7 @@ class _VideoNoteTrimBarState extends State<VideoNoteTrimBar> {
             const SizedBox(width: 7),
             _TrimAction(
               key: const ValueKey<String>('video-note-trim-send'),
-              background: Palette.accent,
+              background: themeColors.primaryAccent,
               icon: Icons.send_rounded,
               tooltip: 'Send video message',
               onTap: widget.isSending ? null : widget.onSend,
