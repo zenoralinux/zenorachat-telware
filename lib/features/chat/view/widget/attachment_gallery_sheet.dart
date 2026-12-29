@@ -1033,7 +1033,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 color: ZenoraThemeColors.of(context).appBackground,
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.folder_open_rounded, color: ZenoraThemeColors.of(context).primaryAccent, size: 17),
@@ -1082,7 +1082,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 PopupMenuItem<_AttachmentGallerySendAction>(
                   value: _AttachmentGallerySendAction.asGif,
                   height: 50,
-                  child: const Row(
+                  child: Row(
                     children: [
                       Icon(Icons.gif_box_outlined, size: 20, color: ZenoraThemeColors.of(context).secondaryText),
                       SizedBox(width: 12),
@@ -1096,7 +1096,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
               PopupMenuItem<_AttachmentGallerySendAction>(
                 value: _AttachmentGallerySendAction.asFile,
                 height: 50,
-                child: const Row(
+                child: Row(
                   children: [
                     Icon(Icons.insert_drive_file_outlined, size: 20, color: ZenoraThemeColors.of(context).secondaryText),
                     SizedBox(width: 12),
@@ -1111,7 +1111,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 value: _AttachmentGallerySendAction.withoutGrouping,
                 enabled: _selectedCount > 1,
                 height: 50,
-                child: const Row(
+                child: Row(
                   children: [
                     Icon(Icons.layers_clear_outlined, size: 20, color: ZenoraThemeColors.of(context).secondaryText),
                     SizedBox(width: 12),

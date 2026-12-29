@@ -8,7 +8,7 @@ class SettingsInputWidget extends StatefulWidget {
   final TextEditingController controller;
   final String placeholder;
   final double fontSize;
-  final Color color;
+  final Color? color;
   final bool showDivider;
   final int lettersCap;
   final shakeKey;
@@ -18,7 +18,7 @@ class SettingsInputWidget extends StatefulWidget {
     required this.controller,
     this.placeholder = "",
     this.fontSize = 14,
-    this.color = ZenoraThemeColors.of(context).primaryText,
+    this.color,
     this.lettersCap = -1,
     this.showDivider = true,
     this.shakeKey,
@@ -47,6 +47,7 @@ class _SettingsInputWidgetState extends State<SettingsInputWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
     int remainingChars = widget.lettersCap >= 0
         ? widget.lettersCap - widget.controller.text.length
         : -1;
@@ -69,9 +70,10 @@ class _SettingsInputWidgetState extends State<SettingsInputWidget> {
                   child: TextField(
                     key: widget.key != null ? ValueKey("${(widget.key as ValueKey).value}-input") : null,
                     controller: widget.controller,
+                    style: TextStyle(color: widget.color ?? themeColors.primaryText),
                     decoration: InputDecoration(
                       hintText: widget.placeholder,
-                      hintStyle: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: widget.fontSize), // Placeholder color
+                      hintStyle: TextStyle(color: themeColors.secondaryText, fontSize: widget.fontSize), // Placeholder color
                       border: InputBorder.none, // Makes the border invisible
                       focusedBorder: InputBorder.none, // Also remove border when focused
                       enabledBorder: InputBorder.none, // Remove border when enabled
@@ -90,7 +92,7 @@ class _SettingsInputWidgetState extends State<SettingsInputWidget> {
                   child: Text(
                     key: widget.key != null ? ValueKey("${(widget.key as ValueKey).value}-letters-cap") : null,
                     remainingChars >= 0 ? '$remainingChars' : '',
-                    style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: widget.fontSize * 0.8),
+                    style: TextStyle(color: themeColors.secondaryText, fontSize: widget.fontSize * 0.8),
                   ),
                 ),
             ],

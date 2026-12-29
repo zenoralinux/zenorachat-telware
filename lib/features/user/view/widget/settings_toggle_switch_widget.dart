@@ -13,10 +13,10 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
   final onTap;
   final bool oneFunction;
   final bool showDivider;
-  final Color activeColor;
-  final Color inactiveColor;
-  final Color activeToggleColor;
-  final Color inactiveToggleColor;
+  final Color? activeColor;
+  final Color? inactiveColor;
+  final Color? activeToggleColor;
+  final Color? inactiveToggleColor;
   final Icon? activeIcon;
   final Icon? inactiveIcon;
   final Color? switchBorderColor;
@@ -30,10 +30,10 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
     this.onTap,
     this.oneFunction = true,
     this.showDivider = true,
-    this.activeColor = ZenoraThemeColors.of(context).primaryAccent,
-    this.inactiveColor = ZenoraThemeColors.of(context).secondaryText,
-    this.activeToggleColor = ZenoraThemeColors.of(context).surface,
-    this.inactiveToggleColor = ZenoraThemeColors.of(context).surface,
+    this.activeColor,
+    this.inactiveColor,
+    this.activeToggleColor,
+    this.inactiveToggleColor,
     this.activeIcon,
     this.inactiveIcon,
     this.switchBorderColor,
@@ -41,6 +41,11 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
+    final activeColor = this.activeColor ?? themeColors.primaryAccent;
+    final inactiveColor = this.inactiveColor ?? themeColors.secondaryText;
+    final activeToggleColor = this.activeToggleColor ?? themeColors.surface;
+    final inactiveToggleColor = this.inactiveToggleColor ?? themeColors.surface;
     return Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: Dimensions.optionsHorizontalPad,
@@ -62,7 +67,7 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
                         Text(
                           capitalizeEachWord(text),
                           style: TextStyle(
-                            color: ZenoraThemeColors.of(context).primaryText,
+                            color: themeColors.primaryText,
                             fontSize: 16,
                             fontWeight: FontWeight.w500,
                           ),
@@ -73,7 +78,7 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
                             child: Text(
                               subtext!,
                               style: TextStyle(
-                                color: ZenoraThemeColors.of(context).secondaryText,
+                                color: themeColors.secondaryText,
                                 fontSize: 14,
                               ),
                             ),
@@ -83,10 +88,10 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
                   ),
                   const SizedBox(width: 8,),
                   if (!oneFunction)
-                  const SizedBox(
+                  SizedBox(
                     height: 30, // Define the height
                     child: VerticalDivider(
-                      color: ZenoraThemeColors.of(context).surface,
+                      color: themeColors.surface,
                       thickness: 2,
                     ),
                   ),
