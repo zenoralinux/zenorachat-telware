@@ -1425,6 +1425,7 @@ jobs:
             lib/features/home/view/widget/drawer.dart \
             lib/features/user/view/screens/settings_screen.dart \
             test/core/theme/zenora_theme_test.dart
+          flutter analyze --no-fatal-warnings --no-fatal-infos lib
           flutter test test/core/theme/zenora_theme_test.dart
 
       - name: Build release APK
