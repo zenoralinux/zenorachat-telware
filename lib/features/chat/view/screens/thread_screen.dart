@@ -19,6 +19,7 @@ import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/popup_menu_widget.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
@@ -179,7 +180,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     return ChatModel(
       id: roomId,
       title: title,
-      userIds: List<String>.from(channel?.userIds ?? const <String>[]),
+      userIds: List<String>.from(channel?.userIds ?? <String>[]),
       admins: channel?.admins == null ? <String>[] : List<String>.from(channel!.admins!),
       creators: channel?.creators,
       photo: channel?.photo,
@@ -1187,7 +1188,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
           appBar: !_messageSelection.isActive
               ? AppBar(
                   leading: IconButton(
-                    icon: const Icon(Icons.arrow_back),
+                    icon: Icon(Icons.arrow_back),
                     onPressed: () {
                       if (isShowAsList) {
                         setState(() {
@@ -1217,10 +1218,10 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                       : TextField(
                           key: ChatKeys.chatSearchInput,
                           autofocus: true,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             hintText: 'Search',
                             hintStyle: TextStyle(
-                                color: Palette.accentText,
+                                color: ZenoraThemeColors.of(context).secondaryText,
                                 fontWeight: FontWeight.w400),
                             border: InputBorder.none,
                             focusedBorder: InputBorder.none,
@@ -1239,20 +1240,20 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                   actions: [
                     if (!isSearching)
                       IconButton(
-                        icon: const Icon(Icons.more_vert),
+                        icon: Icon(Icons.more_vert),
                         onPressed: _showMoreSettings,
                       ),
                   ],
                 )
               : AppBar(
-                  backgroundColor: Palette.secondary,
+                  backgroundColor: ZenoraThemeColors.of(context).surface,
                   leading: GestureDetector(
                     onTap: () {
                       setState(() {
                         _messageSelection.clear();
                       });
                     },
-                    child: const Icon(Icons.close),
+                    child: Icon(Icons.close),
                   ),
                   title: Row(
                     children: [
@@ -1260,17 +1261,17 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                       Text(
                         selectedMessages.length.toString(),
                         style:
-                            const TextStyle(color: Colors.white, fontSize: 18),
+                            TextStyle(color: Colors.white, fontSize: 18),
                       ),
                       const Spacer(),
                       // Copy icon
                       IconButton(
-                        icon: const Icon(Icons.copy, color: Colors.white),
+                        icon: Icon(Icons.copy, color: Colors.white),
                         onPressed: () {},
                       ),
                       // Share icon
                       IconButton(
-                        icon: const Icon(FontAwesomeIcons.share,
+                        icon: Icon(FontAwesomeIcons.share,
                             color: Colors.white),
                         onPressed: () {
                           context.push(CreateChatScreen.route);
@@ -1278,7 +1279,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                       ),
                       // Delete icon
                       IconButton(
-                        icon: const Icon(Icons.delete, color: Colors.white),
+                        icon: Icon(Icons.delete, color: Colors.white),
                         onPressed: () {
                           // TODO call delete function
                         },
@@ -1298,7 +1299,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                         'assets/svg/default_pattern.svg',
                         fit: BoxFit.cover,
                         colorFilter: const ColorFilter.mode(
-                          Palette.trinary,
+                          ZenoraThemeColors.of(context).surfaceSecondary,
                           BlendMode.srcIn,
                         ),
                       ),
@@ -1308,7 +1309,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                         Expanded(
                           child: isShowAsList
                               ? Container(
-                                  color: Palette.background,
+                                  color: ZenoraThemeColors.of(context).appBackground,
                                   child: Column(
                                     children: _messageIndices.map((index) {
                                       MessageModel msg = chatContent[index];
@@ -1353,14 +1354,14 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                     ),
                         ),
                         if (_discussionLoading)
-                          const LinearProgressIndicator(minHeight: 2),
+                          LinearProgressIndicator(minHeight: 2),
                         if (!_discussionLoading && _discussionRoomId > 0 && _threadMessages.isEmpty)
                           const Padding(
                             padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                             child: Text(
                               'No comments yet. Be the first to comment.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(color: Palette.accentText, fontSize: 12),
+                              style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 12),
                             ),
                           ),
                         if (replyMessage != null)
@@ -1388,7 +1389,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                           ),
                         if (_messageSelection.isActive)
                           Container(
-                            color: Palette.secondary,
+                            color: ZenoraThemeColors.of(context).surface,
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 5, vertical: 8),
@@ -1406,7 +1407,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                     child: Row(
                                       children: [
                                         selectedMessages.length == 1
-                                            ? const Icon(
+                                            ? Icon(
                                                 Icons.reply,
                                               )
                                             : const SizedBox(),
@@ -1414,7 +1415,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                           width: 5,
                                         ),
                                         selectedMessages.length == 1
-                                            ? const Text(
+                                            ? Text(
                                                 'Reply',
                                                 style: TextStyle(
                                                     color: Colors.white),
@@ -1461,7 +1462,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                           )
                         else
                           Container(
-                            color: Palette.trinary,
+                            color: ZenoraThemeColors.of(context).surfaceSecondary,
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16.0, vertical: 8.0),
                             child: Row(
@@ -1469,22 +1470,22 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                               children: [
                                 IconButton(
                                   key: ChatKeys.chatSearchDatePicker,
-                                  icon: const Icon(Icons.edit_calendar),
+                                  icon: Icon(Icons.edit_calendar),
                                   onPressed: () {
                                     // Show the Cupertino Date Picker when the icon is pressed
                                     DatePicker.showDatePicker(
                                       context,
                                       pickerTheme: const DateTimePickerTheme(
-                                        backgroundColor: Palette.secondary,
+                                        backgroundColor: ZenoraThemeColors.of(context).surface,
                                         itemTextStyle: TextStyle(
-                                          color: Palette.primaryText,
+                                          color: ZenoraThemeColors.of(context).primaryText,
                                           fontSize: 20,
                                           fontWeight: FontWeight.w600,
                                         ),
                                         confirm: Text(
                                           'Jump to date',
                                           style: TextStyle(
-                                            color: Palette.primary,
+                                            color: ZenoraThemeColors.of(context).primaryAccent,
                                             fontSize: 18,
                                             fontWeight: FontWeight.w500,
                                           ),
@@ -1510,8 +1511,8 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                         : isShowAsList
                                             ? '$_numberOfMatches result${_numberOfMatches != 1 ? 's' : ''}'
                                             : '$_currentMatch of $_numberOfMatches',
-                                    style: const TextStyle(
-                                        color: Palette.primaryText,
+                                    style: TextStyle(
+                                        color: ZenoraThemeColors.of(context).primaryText,
                                         fontWeight: FontWeight.w500),
                                   ),
                                 Expanded(
@@ -1526,8 +1527,8 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                         isShowAsList
                                             ? 'Show as Chat'
                                             : 'Show as List',
-                                        style: const TextStyle(
-                                          color: Palette.accent,
+                                        style: TextStyle(
+                                          color: ZenoraThemeColors.of(context).primaryAccent,
                                           fontSize: 16,
                                         ),
                                       ),
@@ -1549,7 +1550,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                               width: 30,
                               height: 30,
                               decoration: BoxDecoration(
-                                color: Palette.quaternary,
+                                color: ZenoraThemeColors.of(context).divider,
                                 borderRadius: BorderRadius.circular(50),
                               ),
                               child: const Center(
@@ -1566,7 +1567,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                               width: 30,
                               height: 30,
                               decoration: BoxDecoration(
-                                color: Palette.quaternary,
+                                color: ZenoraThemeColors.of(context).divider,
                                 borderRadius: BorderRadius.circular(50),
                               ),
                               child: const Center(
@@ -1640,7 +1641,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
             'icon': Icons.volume_off_outlined,
             'text': 'Mute Forever',
             'value': 'mute-forever',
-            'color': Palette.error
+            'color': ZenoraThemeColors.of(context).error
           },
         ];
       } else {
@@ -1658,8 +1659,8 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
               'icon': Icons.volume_up_outlined,
               'text': 'Mute',
               'value': 'no-close',
-              'trailing': const Icon(Icons.arrow_forward_ios_rounded,
-                  color: Palette.inactiveSwitch, size: 16)
+              'trailing': Icon(Icons.arrow_forward_ios_rounded,
+                  color: ZenoraThemeColors.of(context).secondaryText, size: 16)
             },
           ];
         }
@@ -1700,16 +1701,16 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         DatePicker.showDatePicker(
           context,
           pickerTheme: const DateTimePickerTheme(
-            backgroundColor: Palette.secondary,
+            backgroundColor: ZenoraThemeColors.of(context).surface,
             itemTextStyle: TextStyle(
-              color: Palette.primaryText,
+              color: ZenoraThemeColors.of(context).primaryText,
               fontSize: 20,
               fontWeight: FontWeight.w600,
             ),
             confirm: Text(
               'Confirm',
               style: TextStyle(
-                color: Palette.primary,
+                color: ZenoraThemeColors.of(context).primaryAccent,
                 fontSize: 18,
                 fontWeight: FontWeight.w500,
               ),
@@ -1756,7 +1757,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
   List<MessageModel> _currentSelectedMessages() {
     final roomId = chatModel.id ?? widget.chatId;
     if (roomId.isEmpty || !_messageSelection.isActive) {
-      return const <MessageModel>[];
+      return <MessageModel>[];
     }
     final keys = _messageSelection.keys;
     return _discussionRoomId > 0 ? _threadMessages
@@ -1789,7 +1790,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
     if (limitReached && mounted) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('You can select up to 50 messages.')));
+        ..showSnackBar(SnackBar(content: Text('You can select up to 50 messages.')));
     }
   }
 

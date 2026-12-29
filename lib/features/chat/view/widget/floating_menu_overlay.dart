@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 class FloatingMenuOverlay extends StatefulWidget {
   final VoidCallback onDismiss;
   final VoidCallback onReply;
@@ -70,7 +71,7 @@ class FloatingMenuOverlay extends StatefulWidget {
     this.showGroupReaders = false,
     this.readByCount = 0,
     this.onViewReaders,
-    this.quickReactions = const <String>[],
+    this.quickReactions = <String>[],
     this.onQuickReact,
     this.onMoreReactions,
     this.anchorRect,
@@ -118,7 +119,7 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
 
   double _measureMenuWidth(BuildContext context, List<String> labels) {
     final style = Theme.of(context).textTheme.bodyMedium ??
-        const TextStyle(fontSize: 14, fontWeight: FontWeight.w500);
+        TextStyle(fontSize: 14, fontWeight: FontWeight.w500);
     final direction = Directionality.of(context);
     var widest = 0.0;
     for (final label in labels) {
@@ -141,7 +142,7 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
     Color? foreground,
     Widget? trailing,
   }) {
-    final color = foreground ?? Palette.primaryText;
+    final color = foreground ?? ZenoraThemeColors.of(context).primaryText;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -185,7 +186,7 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
   Widget _sectionDivider() => Container(
         height: 1,
         margin: const EdgeInsets.symmetric(horizontal: 12),
-        color: Palette.primaryText.withOpacity(.09),
+        color: ZenoraThemeColors.of(context).primaryText.withOpacity(.09),
       );
 
   @override
@@ -324,7 +325,7 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                           alignment: Alignment.bottomCenter,
                           child: Material(
                             key: const ValueKey<String>('quick-reaction-capsule'),
-                            color: Palette.secondary,
+                            color: ZenoraThemeColors.of(context).surface,
                             elevation: 16,
                             shadowColor: Colors.black.withOpacity(.28),
                             borderRadius: BorderRadius.circular(26),
@@ -358,7 +359,7 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                                                   child: Center(
                                                     child: Text(
                                                       emoji,
-                                                      style: const TextStyle(
+                                                      style: TextStyle(
                                                         fontSize: 25,
                                                       ),
                                                     ),
@@ -381,10 +382,10 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                                         onPressed: () => unawaited(
                                           _invoke(widget.onMoreReactions!),
                                         ),
-                                        icon: const Icon(
+                                        icon: Icon(
                                           Icons.add_circle_outline,
                                           size: 22,
-                                          color: Palette.accentText,
+                                          color: ZenoraThemeColors.of(context).secondaryText,
                                         ),
                                       ),
                                     ),
@@ -411,7 +412,7 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                         ),
                         child: Material(
                           key: const ValueKey<String>('message-action-menu'),
-                          color: Palette.secondary,
+                          color: ZenoraThemeColors.of(context).surface,
                           elevation: 18,
                           shadowColor: Colors.black.withOpacity(.30),
                           borderRadius: BorderRadius.circular(15),
@@ -431,8 +432,8 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                                       foreground: const Color(0xFF4DA3FF),
                                       trailing: Text(
                                         widget.readByCount.toString(),
-                                        style: const TextStyle(
-                                          color: Palette.primaryText,
+                                        style: TextStyle(
+                                          color: ZenoraThemeColors.of(context).primaryText,
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600,
                                         ),

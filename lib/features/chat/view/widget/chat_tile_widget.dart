@@ -77,8 +77,8 @@ class ChatTileWidget extends ConsumerStatefulWidget {
     required this.displayMessage,
     required this.sentByUser,
     required this.senderID,
-    this.highlights = const [],
-    this.titleHighlights = const [],
+    this.highlights = [],
+    this.titleHighlights = [],
     this.showDivider = true,
     required this.onChatSelected,
     this.isMessageDisplayed = true,
@@ -270,7 +270,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
   }
 
   String _previewThumbnailUrl(Map<String, dynamic> item) {
-    for (final key in const <String>[
+    for (final key in <String>[
       'chat_list_thumbnail_url',
       'chat_thumbnail_url',
       'thumbnail_url',
@@ -450,7 +450,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                               : "$senderName: ",
                   style: TextStyle(
                     color: hasDraft
-                        ? Palette.banned
+                        ? ZenoraThemeColors.of(context).error
                         : isGroupChat
                             ? ZenoraThemeColors.of(context).composerText
                             : ZenoraThemeColors.of(context).composerSecondaryText,
@@ -852,7 +852,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                                               "$keyValue${ChatKeys.chatTileMutePostfix.value}"),
                                           Icons.volume_off,
                                           size: 18,
-                                          color: Palette.inactiveSwitch,
+                                          color: ZenoraThemeColors.of(context).secondaryText,
                                         ),
                                       ),
                                   ],

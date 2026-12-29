@@ -13,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/selection_check_indicator.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_music_track_row.dart';
@@ -66,8 +67,8 @@ class AttachmentGalleryResult {
   const AttachmentGalleryResult({
     required this.assets,
     required this.caption,
-    this.capturedMedia = const <GalleryCapturedMedia>[],
-    this.localFiles = const <AttachmentLocalFile>[],
+    this.capturedMedia = <GalleryCapturedMedia>[],
+    this.localFiles = <AttachmentLocalFile>[],
     this.sendAsFile = false,
     this.sendWithoutGrouping = false,
     this.sendAsGif = false,
@@ -311,7 +312,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
         if (_selectedCount >= _maxSelection) {
           await _deleteCapturedFile(captured.path);
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('You can select up to 10 items.')),
+            SnackBar(content: Text('You can select up to 10 items.')),
           );
         } else {
           setState(() => _capturedMedia.add(captured));
@@ -321,7 +322,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
       debugPrint('Could not open gallery camera: $error');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Camera could not be opened.')),
+          SnackBar(content: Text('Camera could not be opened.')),
         );
       }
     } finally {
@@ -479,7 +480,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
 
     if (_selectedCount >= _maxSelection) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('You can select up to 10 items.')),
+        SnackBar(content: Text('You can select up to 10 items.')),
       );
       return;
     }
@@ -659,14 +660,14 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
       }
       if (added.isEmpty && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No readable files were selected.')),
+          SnackBar(content: Text('No readable files were selected.')),
         );
       }
     } catch (error) {
       debugPrint('Android file picker failed: $error');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open Internal Storage.')),
+          SnackBar(content: Text('Could not open Internal Storage.')),
         );
       }
     } finally {
@@ -848,7 +849,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
     }
     if (_selectedCount >= _maxSelection) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('You can select up to 10 items.')),
+        SnackBar(content: Text('You can select up to 10 items.')),
       );
       return;
     }
@@ -863,13 +864,13 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
     }
     if (_selectedCount >= _maxSelection) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('You can select up to 10 items.')),
+        SnackBar(content: Text('You can select up to 10 items.')),
       );
       return;
     }
     if (!File(file.path).existsSync()) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('This recent file is no longer available.')),
+        SnackBar(content: Text('This recent file is no longer available.')),
       );
       unawaited(_loadRecentFiles());
       return;
@@ -885,7 +886,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
     if (await source.length() > MAX_FILE_SIZE) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('File size exceeds the current attachment limit.')),
+          SnackBar(content: Text('File size exceeds the current attachment limit.')),
         );
       }
       return null;
@@ -985,7 +986,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
             child: Text(
               'Gallery',
               style: TextStyle(
-                color: Palette.primaryText,
+                color: ZenoraThemeColors.of(context).primaryText,
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
               ),
@@ -993,7 +994,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
           ),
           PopupMenuButton<AssetPathEntity>(
             enabled: !_isLoading && _albums.isNotEmpty,
-            color: Palette.trinary,
+            color: ZenoraThemeColors.of(context).surfaceSecondary,
             tooltip: 'Select folder',
             onSelected: (album) => unawaited(_selectAlbum(album)),
             itemBuilder: (context) => _albums
@@ -1006,8 +1007,8 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                           album.isAll ? Icons.photo_library_outlined : Icons.folder_outlined,
                           size: 19,
                           color: album.id == _selectedAlbum?.id
-                              ? Palette.accent
-                              : Palette.accentText,
+                              ? ZenoraThemeColors.of(context).primaryAccent
+                              : ZenoraThemeColors.of(context).secondaryText,
                         ),
                         const SizedBox(width: 10),
                         Flexible(
@@ -1019,7 +1020,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                         ),
                         if (album.id == _selectedAlbum?.id) ...[
                           const SizedBox(width: 8),
-                          const Icon(Icons.check_rounded, size: 17, color: Palette.accent),
+                          Icon(Icons.check_rounded, size: 17, color: ZenoraThemeColors.of(context).primaryAccent),
                         ],
                       ],
                     ),
@@ -1029,24 +1030,24 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
               decoration: BoxDecoration(
-                color: Palette.background,
+                color: ZenoraThemeColors.of(context).appBackground,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.folder_open_rounded, color: Palette.accent, size: 17),
+                  Icon(Icons.folder_open_rounded, color: ZenoraThemeColors.of(context).primaryAccent, size: 17),
                   SizedBox(width: 6),
                   Text(
                     'Select folder',
                     style: TextStyle(
-                      color: Palette.primaryText,
+                      color: ZenoraThemeColors.of(context).primaryText,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   SizedBox(width: 2),
-                  Icon(Icons.keyboard_arrow_down_rounded, color: Palette.accentText, size: 17),
+                  Icon(Icons.keyboard_arrow_down_rounded, color: ZenoraThemeColors.of(context).secondaryText, size: 17),
                 ],
               ),
             ),
@@ -1057,11 +1058,11 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
             position: PopupMenuPosition.under,
             offset: const Offset(0, 7),
             elevation: 12,
-            color: Palette.trinary,
+            color: ZenoraThemeColors.of(context).surfaceSecondary,
             constraints: const BoxConstraints(minWidth: 224),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
-              side: const BorderSide(color: Palette.quaternary, width: 0.8),
+              side: BorderSide(color: ZenoraThemeColors.of(context).divider, width: 0.8),
             ),
             onSelected: (action) {
               switch (action) {
@@ -1083,11 +1084,11 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                   height: 50,
                   child: const Row(
                     children: [
-                      Icon(Icons.gif_box_outlined, size: 20, color: Palette.accentText),
+                      Icon(Icons.gif_box_outlined, size: 20, color: ZenoraThemeColors.of(context).secondaryText),
                       SizedBox(width: 12),
                       Text(
                         'Send as GIF',
-                        style: TextStyle(color: Palette.primaryText, fontSize: 14),
+                        style: TextStyle(color: ZenoraThemeColors.of(context).primaryText, fontSize: 14),
                       ),
                     ],
                   ),
@@ -1097,11 +1098,11 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 height: 50,
                 child: const Row(
                   children: [
-                    Icon(Icons.insert_drive_file_outlined, size: 20, color: Palette.accentText),
+                    Icon(Icons.insert_drive_file_outlined, size: 20, color: ZenoraThemeColors.of(context).secondaryText),
                     SizedBox(width: 12),
                     Text(
                       'Send as file',
-                      style: TextStyle(color: Palette.primaryText, fontSize: 14),
+                      style: TextStyle(color: ZenoraThemeColors.of(context).primaryText, fontSize: 14),
                     ),
                   ],
                 ),
@@ -1112,11 +1113,11 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 height: 50,
                 child: const Row(
                   children: [
-                    Icon(Icons.layers_clear_outlined, size: 20, color: Palette.accentText),
+                    Icon(Icons.layers_clear_outlined, size: 20, color: ZenoraThemeColors.of(context).secondaryText),
                     SizedBox(width: 12),
                     Text(
                       'Send without grouping',
-                      style: TextStyle(color: Palette.primaryText, fontSize: 14),
+                      style: TextStyle(color: ZenoraThemeColors.of(context).primaryText, fontSize: 14),
                     ),
                   ],
                 ),
@@ -1125,7 +1126,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
             child: const SizedBox(
               width: 40,
               height: 40,
-              child: Icon(Icons.more_vert_rounded, color: Palette.accentText, size: 23),
+              child: Icon(Icons.more_vert_rounded, color: ZenoraThemeColors.of(context).secondaryText, size: 23),
             ),
           ),
         ],
@@ -1140,26 +1141,26 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.photo_library_outlined,
               size: 44,
-              color: Palette.accentText,
+              color: ZenoraThemeColors.of(context).secondaryText,
             ),
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'Allow photo access to browse your gallery',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Palette.primaryText,
+                color: ZenoraThemeColors.of(context).primaryText,
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Your photos and videos stay on your device until you send them.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Palette.accentText, fontSize: 12),
+              style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 12),
             ),
             const SizedBox(height: 18),
             FilledButton(
@@ -1168,10 +1169,10 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 if (mounted) await _loadGallery();
               },
               style: FilledButton.styleFrom(
-                backgroundColor: Palette.accent,
-                foregroundColor: Palette.background,
+                backgroundColor: ZenoraThemeColors.of(context).primaryAccent,
+                foregroundColor: ZenoraThemeColors.of(context).appBackground,
               ),
-              child: const Text('Open settings'),
+              child: Text('Open settings'),
             ),
           ],
         ),
@@ -1185,18 +1186,18 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.refresh_rounded,
-                color: Palette.accentText, size: 34),
+            Icon(Icons.refresh_rounded,
+                color: ZenoraThemeColors.of(context).secondaryText, size: 34),
             const SizedBox(height: 10),
             Text(
               _error!,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Palette.accentText),
+              style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
             ),
             const SizedBox(height: 12),
             TextButton(
               onPressed: () => unawaited(_loadGallery()),
-              child: const Text('Try again'),
+              child: Text('Try again'),
             ),
           ],
         ),
@@ -1208,10 +1209,10 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.photo_library_outlined,
-              color: Palette.accentText, size: 38),
+              color: ZenoraThemeColors.of(context).secondaryText, size: 38),
           SizedBox(height: 10),
           Text('No photos or videos yet',
-              style: TextStyle(color: Palette.accentText)),
+              style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText)),
         ],
       ),
     );
@@ -1226,13 +1227,13 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Container(color: Palette.background),
+            Container(color: ZenoraThemeColors.of(context).appBackground),
             if (camera?.value.isInitialized == true)
               CameraPreview(camera!)
             else
               const Center(
                 child: Icon(Icons.camera_alt_rounded,
-                    color: Palette.accentText, size: 34),
+                    color: ZenoraThemeColors.of(context).secondaryText, size: 34),
               ),
             const DecoratedBox(
               decoration: BoxDecoration(
@@ -1279,7 +1280,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Container(color: Palette.quaternary),
+            Container(color: ZenoraThemeColors.of(context).divider),
             FutureBuilder<Uint8List?>(
               future: _thumbnailFor(asset),
               builder: (context, snapshot) {
@@ -1287,7 +1288,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 if (bytes == null) {
                   return const Center(
                     child: Icon(Icons.image_outlined,
-                        color: Palette.accentText, size: 24),
+                        color: ZenoraThemeColors.of(context).secondaryText, size: 24),
                   );
                 }
                 return Image.memory(
@@ -1314,11 +1315,11 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.play_arrow_rounded,
+                        Icon(Icons.play_arrow_rounded,
                             color: Colors.white, size: 12),
                         Text(
                           _durationLabel(asset.duration),
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: Colors.white,
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
@@ -1340,7 +1341,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 height: 25,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: isSelected ? Palette.accent : Colors.black26,
+                  color: isSelected ? ZenoraThemeColors.of(context).primaryAccent : Colors.black26,
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: Colors.white,
@@ -1350,8 +1351,8 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 child: isSelected
                     ? Text(
                         '${selectedIndex + 1}',
-                        style: const TextStyle(
-                          color: Palette.background,
+                        style: TextStyle(
+                          color: ZenoraThemeColors.of(context).appBackground,
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
                         ),
@@ -1394,25 +1395,25 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                             builder: (context, snapshot) {
                               final bytes = snapshot.data;
                               return bytes == null
-                                  ? Container(color: Palette.quaternary)
+                                  ? Container(color: ZenoraThemeColors.of(context).divider)
                                   : Image.memory(bytes, fit: BoxFit.cover);
                             },
                           )
                         : capture!.contentType == 'video'
                             ? Container(
-                                color: Palette.background,
+                                color: ZenoraThemeColors.of(context).appBackground,
                                 child: const Center(
                                   child: Icon(Icons.videocam_rounded,
-                                      color: Palette.primaryText, size: 27),
+                                      color: ZenoraThemeColors.of(context).primaryText, size: 27),
                                 ),
                               )
                             : Image.file(
                                 File(capture!.path),
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, __, ___) => Container(
-                                  color: Palette.quaternary,
-                                  child: const Icon(Icons.image_outlined,
-                                      color: Palette.accentText),
+                                  color: ZenoraThemeColors.of(context).divider,
+                                  child: Icon(Icons.image_outlined,
+                                      color: ZenoraThemeColors.of(context).secondaryText),
                                 ),
                               ),
                   ),
@@ -1424,14 +1425,14 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                     width: 19,
                     height: 19,
                     alignment: Alignment.center,
-                    decoration: const BoxDecoration(
-                      color: Palette.accent,
+                    decoration: BoxDecoration(
+                      color: ZenoraThemeColors.of(context).primaryAccent,
                       shape: BoxShape.circle,
                     ),
                     child: Text(
                       '${index + 1}',
-                      style: const TextStyle(
-                        color: Palette.background,
+                      style: TextStyle(
+                        color: ZenoraThemeColors.of(context).appBackground,
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
                       ),
@@ -1452,12 +1453,12 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                     child: Container(
                       width: 21,
                       height: 21,
-                      decoration: const BoxDecoration(
-                        color: Palette.trinary,
+                      decoration: BoxDecoration(
+                        color: ZenoraThemeColors.of(context).surfaceSecondary,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.close_rounded,
-                          color: Palette.primaryText, size: 15),
+                      child: Icon(Icons.close_rounded,
+                          color: ZenoraThemeColors.of(context).primaryText, size: 15),
                     ),
                   ),
                 ),
@@ -1475,29 +1476,29 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
       child: Container(
         height: 50,
         decoration: BoxDecoration(
-          color: Palette.background,
+          color: ZenoraThemeColors.of(context).appBackground,
           borderRadius: BorderRadius.circular(32),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 14),
         child: Row(
           children: [
-            const Icon(Icons.search_rounded,
-                color: Palette.accentText, size: 20),
+            Icon(Icons.search_rounded,
+                color: ZenoraThemeColors.of(context).secondaryText, size: 20),
             const SizedBox(width: 10),
             Expanded(
               child: TextField(
                 controller: _musicSearchController,
                 onChanged: (value) => setState(() => _musicQuery = value),
-                style: const TextStyle(
-                  color: Palette.primaryText,
+                style: TextStyle(
+                  color: ZenoraThemeColors.of(context).primaryText,
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                 ),
-                cursorColor: Palette.accent,
-                decoration: const InputDecoration(
+                cursorColor: ZenoraThemeColors.of(context).primaryAccent,
+                decoration: InputDecoration(
                   hintText: 'Search music',
                   hintStyle: TextStyle(
-                    color: Palette.accentText,
+                    color: ZenoraThemeColors.of(context).secondaryText,
                     fontSize: 14,
                     fontWeight: FontWeight.w400,
                   ),
@@ -1510,8 +1511,8 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
             if (_musicQuery.isNotEmpty)
               IconButton(
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.close_rounded,
-                    color: Palette.accentText, size: 19),
+                icon: Icon(Icons.close_rounded,
+                    color: ZenoraThemeColors.of(context).secondaryText, size: 19),
                 onPressed: () {
                   _musicSearchController.clear();
                   setState(() => _musicQuery = '');
@@ -1535,13 +1536,13 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 42, color: Palette.accentText),
+            Icon(icon, size: 42, color: ZenoraThemeColors.of(context).secondaryText),
             const SizedBox(height: 12),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Palette.primaryText,
+              style: TextStyle(
+                color: ZenoraThemeColors.of(context).primaryText,
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
               ),
@@ -1551,8 +1552,8 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
               Text(
                 subtitle,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Palette.accentText,
+                style: TextStyle(
+                  color: ZenoraThemeColors.of(context).secondaryText,
                   fontSize: 12,
                 ),
               ),
@@ -1561,9 +1562,9 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
               const SizedBox(height: 14),
               TextButton(
                 onPressed: onRetry,
-                child: const Text(
+                child: Text(
                   'Try Again',
-                  style: TextStyle(color: Palette.accent),
+                  style: TextStyle(color: ZenoraThemeColors.of(context).primaryAccent),
                 ),
               ),
             ],
@@ -1614,7 +1615,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                   onTap: () => _toggleMusicSelection(asset),
                   child: Container(
                     color: isSelected
-                        ? Palette.accent.withValues(alpha: 0.08)
+                        ? ZenoraThemeColors.of(context).primaryAccent.withValues(alpha: 0.08)
                         : Colors.transparent,
                     padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
                     child: Row(
@@ -1654,7 +1655,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                                   debugPrint('Local music preview failed: $error');
                                   if (mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
+                                      SnackBar(
                                         content: Text(
                                           'Could not play this music file.',
                                         ),
@@ -1676,8 +1677,8 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                                 title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Palette.primaryText,
+                                style: TextStyle(
+                                  color: ZenoraThemeColors.of(context).primaryText,
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -1687,8 +1688,8 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                                 '${artist.isEmpty ? 'Unknown artist' : artist} • ${_durationLabel(duration)}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Palette.accentText,
+                                style: TextStyle(
+                                  color: ZenoraThemeColors.of(context).secondaryText,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w400,
                                 ),
@@ -1731,7 +1732,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
     if (_musicLoading && _musicAssets.isEmpty) {
       return const Center(
         child: CircularProgressIndicator(
-          color: Palette.accent,
+          color: ZenoraThemeColors.of(context).primaryAccent,
           strokeWidth: 2,
         ),
       );
@@ -1766,7 +1767,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
               padding: EdgeInsets.all(14),
               child: Center(
                 child: CircularProgressIndicator(
-                  color: Palette.accent,
+                  color: ZenoraThemeColors.of(context).primaryAccent,
                   strokeWidth: 2,
                 ),
               ),
@@ -1776,11 +1777,11 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
             mainAxisSize: MainAxisSize.min,
             children: [
               _buildMusicRow(assets[index]),
-              const Divider(
+              Divider(
                 height: 1,
                 indent: 90,
                 endIndent: 16,
-                color: Palette.background,
+                color: ZenoraThemeColors.of(context).appBackground,
               ),
             ],
           );
@@ -1836,13 +1837,13 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(
-                    color: Palette.primaryText, fontSize: 15,
+                  Text(title, style: TextStyle(
+                    color: ZenoraThemeColors.of(context).primaryText, fontSize: 15,
                     fontWeight: FontWeight.w600,
                   )),
                   const SizedBox(height: 4),
-                  Text(subtitle, style: const TextStyle(
-                    color: Palette.accentText, fontSize: 12,
+                  Text(subtitle, style: TextStyle(
+                    color: ZenoraThemeColors.of(context).secondaryText, fontSize: 12,
                   )),
                 ],
               ),
@@ -1852,7 +1853,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 width: 20,
                 height: 20,
                 child: CircularProgressIndicator(
-                  color: Palette.accent,
+                  color: ZenoraThemeColors.of(context).primaryAccent,
                   strokeWidth: 2,
                 ),
               ),
@@ -1865,7 +1866,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
   Widget _buildRecentFileRow(AttachmentLocalFile file) {
     final selected = _selectedFiles.any((item) => item.path == file.path);
     final color = file.mime.startsWith('audio/')
-        ? Palette.accent
+        ? ZenoraThemeColors.of(context).primaryAccent
         : file.mime.startsWith('image/')
             ? const Color(0xFFE1B746)
             : const Color(0xFF61BD72);
@@ -1893,8 +1894,8 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                     file.fileName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Palette.primaryText,
+                    style: TextStyle(
+                      color: ZenoraThemeColors.of(context).primaryText,
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                     ),
@@ -1902,8 +1903,8 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                   const SizedBox(height: 4),
                   Text(
                     _formatFileSize(file.sizeBytes),
-                    style: const TextStyle(
-                      color: Palette.accentText,
+                    style: TextStyle(
+                      color: ZenoraThemeColors.of(context).secondaryText,
                       fontSize: 12,
                     ),
                   ),
@@ -1911,9 +1912,9 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
               ),
             ),
             if (selected)
-              const Icon(Icons.check_circle_rounded, color: Palette.accent)
+              Icon(Icons.check_circle_rounded, color: ZenoraThemeColors.of(context).primaryAccent)
             else
-              const Icon(Icons.add_circle_outline_rounded, color: Palette.accentText),
+              Icon(Icons.add_circle_outline_rounded, color: ZenoraThemeColors.of(context).secondaryText),
           ],
         ),
       ),
@@ -1928,7 +1929,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
         Container(
           margin: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            color: Palette.background,
+            color: ZenoraThemeColors.of(context).appBackground,
             borderRadius: BorderRadius.circular(22),
           ),
           child: Column(
@@ -1940,7 +1941,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 subtitle: 'Browse your file system',
                 onTap: () => unawaited(_pickInternalStorageFiles()),
               ),
-              const Divider(height: 1, indent: 82, color: Palette.background),
+              Divider(height: 1, indent: 82, color: ZenoraThemeColors.of(context).appBackground),
               _buildFilesOption(
                 icon: Icons.photo_library_rounded,
                 color: const Color(0xFFE27DB2),
@@ -1956,7 +1957,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
           margin: const EdgeInsets.symmetric(horizontal: 12),
           padding: const EdgeInsets.only(top: 17),
           decoration: BoxDecoration(
-            color: Palette.background,
+            color: ZenoraThemeColors.of(context).appBackground,
             borderRadius: BorderRadius.circular(22),
           ),
           child: Column(
@@ -1967,7 +1968,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 child: Text(
                   'Recent files',
                   style: TextStyle(
-                    color: Palette.accent,
+                    color: ZenoraThemeColors.of(context).primaryAccent,
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1979,14 +1980,14 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                   padding: EdgeInsets.fromLTRB(18, 16, 18, 22),
                   child: Text(
                     'Files you select from Internal Storage will appear here.',
-                    style: TextStyle(color: Palette.accentText, fontSize: 13),
+                    style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 13),
                   ),
                 )
               else
                 ..._recentFiles.map((file) => Column(
                   children: [
                     _buildRecentFileRow(file),
-                    const Divider(height: 1, indent: 88, color: Palette.background),
+                    Divider(height: 1, indent: 88, color: ZenoraThemeColors.of(context).appBackground),
                   ],
                 )),
             ],
@@ -2019,7 +2020,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
             constraints: const BoxConstraints(maxWidth: 140),
             padding: const EdgeInsets.fromLTRB(9, 5, 6, 5),
             decoration: BoxDecoration(
-              color: Palette.background,
+              color: ZenoraThemeColors.of(context).appBackground,
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
@@ -2027,13 +2028,13 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
               children: [
                 Icon(
                   isMusic ? Icons.music_note_rounded : _fileIcon(file!),
-                  color: Palette.accent,
+                  color: ZenoraThemeColors.of(context).primaryAccent,
                   size: 19,
                 ),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Palette.primaryText, fontSize: 11)),
+                    style: TextStyle(color: ZenoraThemeColors.of(context).primaryText, fontSize: 11)),
                 ),
                 const SizedBox(width: 3),
                 InkWell(
@@ -2044,7 +2045,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                       _selectedFiles.removeWhere((item) => item.path == file!.path);
                     }
                   }),
-                  child: const Icon(Icons.close_rounded, size: 15, color: Palette.accentText),
+                  child: Icon(Icons.close_rounded, size: 15, color: ZenoraThemeColors.of(context).secondaryText),
                 ),
               ],
             ),
@@ -2073,15 +2074,15 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                     keyboardType: TextInputType.multiline,
                     textInputAction: TextInputAction.newline,
                     textCapitalization: TextCapitalization.sentences,
-                    style: const TextStyle(
-                      color: Palette.primaryText,
+                    style: TextStyle(
+                      color: ZenoraThemeColors.of(context).primaryText,
                       fontSize: 14,
                     ),
                     decoration: InputDecoration(
                       hintText: 'Add a caption...',
-                      hintStyle: const TextStyle(color: Palette.accentText),
+                      hintStyle: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
                       filled: true,
-                      fillColor: Palette.background,
+                      fillColor: ZenoraThemeColors.of(context).appBackground,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 14,
                         vertical: 10,
@@ -2095,7 +2096,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 ),
                 const SizedBox(width: 10),
                 Material(
-                  color: Palette.accent,
+                  color: ZenoraThemeColors.of(context).primaryAccent,
                   borderRadius: BorderRadius.circular(22),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(22),
@@ -2112,23 +2113,23 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                                 height: 18,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Palette.background,
+                                  color: ZenoraThemeColors.of(context).appBackground,
                                 ),
                               ),
                             )
                           : Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.send_rounded,
-                                  color: Palette.background,
+                                  color: ZenoraThemeColors.of(context).appBackground,
                                   size: 18,
                                 ),
                                 const SizedBox(width: 3),
                                 Text(
                                   '${_selectedCount}',
-                                  style: const TextStyle(
-                                    color: Palette.background,
+                                  style: TextStyle(
+                                    color: ZenoraThemeColors.of(context).appBackground,
                                     fontSize: 13,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -2142,7 +2143,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
             ),
           ),
         ],
-        const Divider(height: 1, color: Palette.background),
+        Divider(height: 1, color: ZenoraThemeColors.of(context).appBackground),
         Padding(
           padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
           child: Row(
@@ -2195,13 +2196,13 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 Icon(
                   icon,
                   size: 19,
-                  color: active ? Palette.accent : Palette.accentText,
+                  color: active ? ZenoraThemeColors.of(context).primaryAccent : ZenoraThemeColors.of(context).secondaryText,
                 ),
                 const SizedBox(height: 3),
                 Text(
                   label,
                   style: TextStyle(
-                    color: active ? Palette.accent : Palette.accentText,
+                    color: active ? ZenoraThemeColors.of(context).primaryAccent : ZenoraThemeColors.of(context).secondaryText,
                     fontSize: 11,
                     fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                   ),
@@ -2219,7 +2220,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
     if (_isLoading) {
       return const Center(
         child: CircularProgressIndicator(
-          color: Palette.accent,
+          color: ZenoraThemeColors.of(context).primaryAccent,
           strokeWidth: 2,
         ),
       );
@@ -2254,7 +2255,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
-                      color: Palette.accent,
+                      color: ZenoraThemeColors.of(context).primaryAccent,
                       strokeWidth: 2,
                     ),
                   ),
@@ -2277,8 +2278,8 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
       expand: false,
       builder: (context, scrollController) {
         return Container(
-          decoration: const BoxDecoration(
-            color: Palette.secondary,
+          decoration: BoxDecoration(
+            color: ZenoraThemeColors.of(context).surface,
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: SafeArea(
@@ -2290,7 +2291,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                   width: 36,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Palette.scrollBar,
+                    color: ZenoraThemeColors.of(context).divider,
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),
@@ -2306,7 +2307,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                       child: Text(
                         'Files',
                         style: TextStyle(
-                          color: Palette.primaryText,
+                          color: ZenoraThemeColors.of(context).primaryText,
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
                         ),
@@ -2412,7 +2413,7 @@ class _AttachmentGalleryCameraPageState
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Camera could not be started.')),
+          SnackBar(content: Text('Camera could not be started.')),
         );
       }
     }
@@ -2473,7 +2474,7 @@ class _AttachmentGalleryCameraPageState
       if (mounted) {
         setState(() => _busy = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Photo could not be captured.')),
+          SnackBar(content: Text('Photo could not be captured.')),
         );
       }
     }
@@ -2486,7 +2487,7 @@ class _AttachmentGalleryCameraPageState
     if (!permission.isGranted) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text('Microphone access is needed to record video with sound.'),
           ),
         );
@@ -2523,7 +2524,7 @@ class _AttachmentGalleryCameraPageState
       if (mounted) {
         setState(() => _busy = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Video recording could not be started.')),
+          SnackBar(content: Text('Video recording could not be started.')),
         );
       }
     }
@@ -2686,7 +2687,7 @@ class _AttachmentGalleryCameraPageState
                   const ColoredBox(
                     color: Colors.black,
                     child: Center(
-                      child: CircularProgressIndicator(color: Palette.accent),
+                      child: CircularProgressIndicator(color: ZenoraThemeColors.of(context).primaryAccent),
                     ),
                   ),
                 if (_showGrid && ready)
@@ -2734,7 +2735,7 @@ class _AttachmentGalleryCameraPageState
                                   Container(
                                     width: 7,
                                     height: 7,
-                                    decoration: const BoxDecoration(
+                                    decoration: BoxDecoration(
                                       color: Colors.red,
                                       shape: BoxShape.circle,
                                     ),
@@ -2742,7 +2743,7 @@ class _AttachmentGalleryCameraPageState
                                   const SizedBox(width: 7),
                                   Text(
                                     _elapsedLabel,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -2780,7 +2781,7 @@ class _AttachmentGalleryCameraPageState
                     top: false,
                     child: Container(
                       padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
@@ -2831,7 +2832,7 @@ class _AttachmentGalleryCameraPageState
                                   child: AnimatedContainer(
                                     duration: const Duration(milliseconds: 160),
                                     decoration: BoxDecoration(
-                                      color: _recording ? Colors.red : Palette.accent,
+                                      color: _recording ? Colors.red : ZenoraThemeColors.of(context).primaryAccent,
                                       shape: _recording ? BoxShape.rectangle : BoxShape.circle,
                                       borderRadius: _recording ? BorderRadius.circular(9) : null,
                                     ),
@@ -2843,7 +2844,7 @@ class _AttachmentGalleryCameraPageState
                                 child: Text(
                                   '${_zoomLevel.toStringAsFixed(1)}x',
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: Colors.white70,
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
@@ -2857,7 +2858,7 @@ class _AttachmentGalleryCameraPageState
                             _recording
                                 ? 'Tap to stop'
                                 : (_videoMode ? 'Record video' : 'Take photo'),
-                            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                            style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                           ),
                         ],
                       ),
@@ -2904,7 +2905,7 @@ class _AttachmentGalleryCameraPageState
     required VoidCallback? onTap,
   }) {
     return Material(
-      color: selected ? Palette.accent : Colors.transparent,
+      color: selected ? ZenoraThemeColors.of(context).primaryAccent : Colors.transparent,
       borderRadius: BorderRadius.circular(22),
       child: InkWell(
         borderRadius: BorderRadius.circular(22),
@@ -2914,7 +2915,7 @@ class _AttachmentGalleryCameraPageState
           child: Text(
             label,
             style: TextStyle(
-              color: selected ? Palette.background : Colors.white,
+              color: selected ? ZenoraThemeColors.of(context).appBackground : Colors.white,
               fontSize: 13,
               fontWeight: FontWeight.w700,
             ),

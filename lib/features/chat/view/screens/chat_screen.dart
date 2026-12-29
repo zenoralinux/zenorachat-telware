@@ -739,7 +739,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           child: FilledButton.icon(
             onPressed: _channelMuteActionBusy ? null : _toggleChannelMute,
             style: FilledButton.styleFrom(
-              backgroundColor: Palette.quaternary,
+              backgroundColor: ZenoraThemeColors.of(context).divider,
               foregroundColor: ZenoraThemeColors.of(context).composerText,
               disabledBackgroundColor: ZenoraThemeColors.of(context).composerSurface,
               disabledForegroundColor: ZenoraThemeColors.of(context).composerSecondaryText,
@@ -1209,7 +1209,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       if (!mounted || (widget.chatModel?.id ?? widget.chatId) != roomId) return;
       final typers = payload['typers'] is List
           ? payload['typers'] as List
-          : const <dynamic>[];
+          : <dynamic>[];
       final names = typers
           .whereType<Map>()
           .map((value) {
@@ -1272,11 +1272,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   List<int> _currentVisibleMessageIds(ChatModel chat) {
-    if (!_scrollController.hasClients) return const <int>[];
+    if (!_scrollController.hasClients) return <int>[];
     final viewportObject =
         _chatMessagesListKey.currentContext?.findRenderObject();
     if (viewportObject is! RenderBox || !viewportObject.attached) {
-      return const <int>[];
+      return <int>[];
     }
     final viewportRect =
         viewportObject.localToGlobal(Offset.zero) & viewportObject.size;
@@ -1550,11 +1550,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   List<MessageModel> _currentSelectedMessages() {
     final roomId = chatModel.id ?? widget.chatId;
     if (roomId.isEmpty || !_messageSelection.isActive) {
-      return const <MessageModel>[];
+      return <MessageModel>[];
     }
     final chat = ref.read(chatsViewModelProvider.notifier).getChatById(roomId) ??
         (widget.chatModel?.id == roomId ? widget.chatModel : null);
-    if (chat == null) return const <MessageModel>[];
+    if (chat == null) return <MessageModel>[];
     final selectedKeys = _messageSelection.keys;
     // Resolve from canonical chat history so every action receives the same
     // order, regardless of the order in which the user tapped the messages.
@@ -1604,7 +1604,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     if (limitReached && mounted) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('You can select up to 50 messages.')));
+        ..showSnackBar(SnackBar(content: Text('You can select up to 50 messages.')));
     }
   }
 
@@ -1628,7 +1628,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     if (messages.isEmpty) return;
     if (messages.any((message) => (int.tryParse(message.id ?? '') ?? 0) <= 0)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Wait until the selected messages finish syncing before forwarding.')),
+        SnackBar(content: Text('Wait until the selected messages finish syncing before forwarding.')),
       );
       return;
     }
@@ -1960,7 +1960,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           .read(chatsViewModelProvider.notifier)
           .getChatById(chatModel.id ?? '');
       MessageModel? sentVoice;
-      for (final candidate in latestChat?.messages ?? const <MessageModel>[]) {
+      for (final candidate in latestChat?.messages ?? <MessageModel>[]) {
         if (!beforeLocalIds.contains(candidate.localId) &&
             candidate.content is AudioContent &&
             (candidate.content as AudioContent).filePath == path) {
@@ -2779,7 +2779,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
               children: [
                 DropdownButtonFormField<String>(
                   value: scope,
-                  decoration: const InputDecoration(labelText: 'Content type'),
+                  decoration: InputDecoration(labelText: 'Content type'),
                   items: const <DropdownMenuItem<String>>[
                     DropdownMenuItem(value: 'messages', child: Text('Messages')),
                     DropdownMenuItem(value: 'media', child: Text('Photos and Videos')),
@@ -2795,7 +2795,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 const SizedBox(height: 12),
                 DropdownButtonFormField<int?>(
                   value: senderId,
-                  decoration: const InputDecoration(labelText: 'Sender'),
+                  decoration: InputDecoration(labelText: 'Sender'),
                   items: <DropdownMenuItem<int?>>[
                     const DropdownMenuItem<int?>(
                       value: null,
@@ -2879,7 +2879,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 if (validationError != null)
                   Text(
                     validationError!,
-                    style: TextStyle(color: Palette.error, fontSize: 12),
+                    style: TextStyle(color: ZenoraThemeColors.of(context).error, fontSize: 12),
                   ),
               ],
             ),
@@ -3765,7 +3765,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
             'icon': Icons.volume_off_outlined,
             'text': 'Mute Forever',
             'value': 'mute-forever',
-            'color': Palette.error
+            'color': ZenoraThemeColors.of(context).error
           },
         ];
       } else {
@@ -3894,7 +3894,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(
                   Icons.people_outline_rounded,
-                  color: Palette.error,
+                  color: ZenoraThemeColors.of(context).error,
                 ),
                 title: Text(
                   'Delete for both participants',
@@ -4007,7 +4007,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
             ),
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text('LEAVE', style: TextStyle(color: Palette.error)),
+              child: Text('LEAVE', style: TextStyle(color: ZenoraThemeColors.of(context).error)),
             ),
           ],
         ),
@@ -4414,7 +4414,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         _highlightedPinnedMessageAccentColor = null;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('This message is no longer available.')),
+        SnackBar(content: Text('This message is no longer available.')),
       );
       return false;
     }
@@ -4475,7 +4475,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not update the pinned message. Please try again.')),
+          SnackBar(content: Text('Could not update the pinned message. Please try again.')),
         );
       }
     }
@@ -4490,7 +4490,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     }
     if (messages.any((message) => (int.tryParse(message.id ?? '') ?? 0) <= 0)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Wait until the selected messages finish syncing before deleting.')),
+        SnackBar(content: Text('Wait until the selected messages finish syncing before deleting.')),
       );
       return;
     }
@@ -4515,7 +4515,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not delete selected messages. Please try again.')),
+        SnackBar(content: Text('Could not delete selected messages. Please try again.')),
       );
     }
   }

@@ -6,6 +6,7 @@ import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 class ZenoraReactionDetailsSheet extends StatefulWidget {
   const ZenoraReactionDetailsSheet({
     super.key,
@@ -26,7 +27,7 @@ class ZenoraReactionDetailsSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Palette.secondary,
+      backgroundColor: ZenoraThemeColors.of(context).surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -213,7 +214,7 @@ class _ZenoraReactionDetailsSheetState
                   child: Text(
                     'Message reactions',
                     style: TextStyle(
-                      color: Palette.primaryText,
+                      color: ZenoraThemeColors.of(context).primaryText,
                       fontSize: 17,
                       fontWeight: FontWeight.w600,
                     ),
@@ -222,7 +223,7 @@ class _ZenoraReactionDetailsSheetState
                 IconButton(
                   tooltip: 'Close',
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close, color: Palette.accentText),
+                  icon: Icon(Icons.close, color: ZenoraThemeColors.of(context).secondaryText),
                 ),
               ],
             ),
@@ -244,7 +245,7 @@ class _ZenoraReactionDetailsSheetState
                 ],
               ),
             ),
-          const Divider(height: 1, color: Palette.trinary),
+          Divider(height: 1, color: ZenoraThemeColors.of(context).surfaceSecondary),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
@@ -265,7 +266,7 @@ class _ZenoraReactionDetailsSheetState
                 child: _loadMoreError != null
                     ? TextButton(
                         onPressed: _loadingMore ? null : () => _load(reset: false),
-                        child: const Text('Could not load more. Tap to retry'),
+                        child: Text('Could not load more. Tap to retry'),
                       )
                     : OutlinedButton(
                         onPressed: _loadingMore ? null : () => _load(reset: false),
@@ -275,7 +276,7 @@ class _ZenoraReactionDetailsSheetState
                                 height: 18,
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               )
-                            : const Text('Load more'),
+                            : Text('Load more'),
                       ),
               ),
             ),
@@ -294,12 +295,12 @@ class _ZenoraReactionDetailsSheetState
         onSelected: (_) => _selectEmoji(emoji),
         selectedColor: const Color(0xFF2A72C5).withOpacity(0.18),
         labelStyle: TextStyle(
-          color: selected ? const Color(0xFF64A7F2) : Palette.primaryText,
+          color: selected ? const Color(0xFF64A7F2) : ZenoraThemeColors.of(context).primaryText,
         ),
         side: BorderSide(
-          color: selected ? const Color(0xFF64A7F2) : Palette.trinary,
+          color: selected ? const Color(0xFF64A7F2) : ZenoraThemeColors.of(context).surfaceSecondary,
         ),
-        backgroundColor: Palette.trinary,
+        backgroundColor: ZenoraThemeColors.of(context).surfaceSecondary,
       ),
     );
   }
@@ -309,12 +310,12 @@ class _ZenoraReactionDetailsSheetState
       return ListView(
         controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
-        children: const [
+        children: [
           SizedBox(height: 96),
           Center(
             child: Text(
               'No reactions yet',
-              style: TextStyle(color: Palette.accentText),
+              style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
             ),
           ),
         ],
@@ -326,7 +327,7 @@ class _ZenoraReactionDetailsSheetState
       padding: const EdgeInsets.symmetric(vertical: 8),
       itemCount: _users.length,
       separatorBuilder: (_, __) =>
-          const Divider(height: 1, indent: 72, color: Palette.trinary),
+          Divider(height: 1, indent: 72, color: ZenoraThemeColors.of(context).surfaceSecondary),
       itemBuilder: (context, index) {
         final user = _users[index];
         final userId = _asInt(user['id']);
@@ -348,12 +349,12 @@ class _ZenoraReactionDetailsSheetState
             builder: (context, snapshot) {
               final bytes = snapshot.data;
               return CircleAvatar(
-                backgroundColor: Palette.trinary,
+                backgroundColor: ZenoraThemeColors.of(context).surfaceSecondary,
                 backgroundImage: bytes == null ? null : MemoryImage(bytes),
                 child: bytes == null
                     ? Text(
                         fallbackInitial,
-                        style: const TextStyle(color: Palette.primaryText),
+                        style: TextStyle(color: ZenoraThemeColors.of(context).primaryText),
                       )
                     : null,
               );
@@ -363,15 +364,15 @@ class _ZenoraReactionDetailsSheetState
             name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Palette.primaryText),
+            style: TextStyle(color: ZenoraThemeColors.of(context).primaryText),
           ),
           subtitle: Text(
             username.isEmpty ? 'ZenoraChat user' : '@$username',
-            style: const TextStyle(color: Palette.accentText),
+            style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
           ),
           trailing: Text(
             (user['emoji'] ?? '').toString(),
-            style: const TextStyle(fontSize: 23),
+            style: TextStyle(fontSize: 23),
           ),
         );
       },
@@ -389,21 +390,21 @@ class _ZenoraReactionDetailsSheetState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.privacy_tip_outlined,
-                  size: 38, color: Palette.accentText),
+              Icon(Icons.privacy_tip_outlined,
+                  size: 38, color: ZenoraThemeColors.of(context).secondaryText),
               const SizedBox(height: 12),
               Text(
                 count > 0 ? '$count reactions' : 'No reactions yet',
-                style: const TextStyle(
-                  color: Palette.primaryText,
+                style: TextStyle(
+                  color: ZenoraThemeColors.of(context).primaryText,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Individual reactor identities are hidden for this post to protect privacy.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Palette.accentText, height: 1.4),
+                style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, height: 1.4),
               ),
             ],
           ),
@@ -419,17 +420,17 @@ class _ZenoraReactionDetailsSheetState
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off_outlined,
-                size: 36, color: Palette.accentText),
+            Icon(Icons.cloud_off_outlined,
+                size: 36, color: ZenoraThemeColors.of(context).secondaryText),
             const SizedBox(height: 10),
-            const Text(
+            Text(
               'Could not load reaction details.',
-              style: TextStyle(color: Palette.primaryText),
+              style: TextStyle(color: ZenoraThemeColors.of(context).primaryText),
             ),
             const SizedBox(height: 10),
             TextButton(
               onPressed: () => _load(reset: true),
-              child: const Text('Try again'),
+              child: Text('Try again'),
             ),
           ],
         ),

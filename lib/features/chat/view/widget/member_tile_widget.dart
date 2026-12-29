@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/view/widget/profile_avatar_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/selection_check_indicator.dart';
 
@@ -65,10 +66,10 @@ class MemberTileWidget extends StatelessWidget {
                       width: 13,
                       height: 13,
                       decoration: BoxDecoration(
-                        color: Palette.valid,
+                        color: ZenoraThemeColors.of(context).success,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: Palette.secondary,
+                          color: ZenoraThemeColors.of(context).surface,
                           width: 2,
                         ),
                       ),
@@ -94,27 +95,27 @@ class MemberTileWidget extends StatelessWidget {
                           text,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
-                            color: Palette.primaryText,
+                            color: ZenoraThemeColors.of(context).primaryText,
                           ),
                         ),
                       ),
                       if (isVerified) ...[
                         const SizedBox(width: 4),
-                        const Icon(
+                        Icon(
                           Icons.verified_rounded,
                           size: 16,
-                          color: Palette.accent,
+                          color: ZenoraThemeColors.of(context).primaryAccent,
                         ),
                       ],
                       if (moreInfo != null) ...[
                         const SizedBox(width: 6),
                         Text(
                           moreInfo!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
-                            color: Palette.accent,
+                            color: ZenoraThemeColors.of(context).primaryAccent,
                           ),
                         ),
                       ],
@@ -126,11 +127,11 @@ class MemberTileWidget extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13,
-                      color: subtextColor ?? Palette.accentText,
+                      color: subtextColor ?? ZenoraThemeColors.of(context).secondaryText,
                     ),
                     textAlign: TextAlign.left,
                   ),
-                  if (showDivider) const Divider(color: Palette.secondary),
+                  if (showDivider) Divider(color: ZenoraThemeColors.of(context).surface),
                 ],
               ),
             ),
