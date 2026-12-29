@@ -76,7 +76,7 @@ class _DataUsageScreenState extends State<DataUsageScreen> {
               _networkChip('wifi', 'Wi-Fi'),
               _networkChip('roaming', 'Roaming'),
             ]),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(color: ZenoraThemeColors.of(context).surface, borderRadius: BorderRadius.circular(14)),
@@ -84,25 +84,25 @@ class _DataUsageScreenState extends State<DataUsageScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Total data', style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 13)),
-                  const SizedBox(height: 6),
+                  SizedBox(height: 6),
                   Text(
                     ZenoraDataUsageService.formatBytes(sentTotal + receivedTotal),
                     style: TextStyle(color: ZenoraThemeColors.of(context).primaryText, fontSize: 28, fontWeight: FontWeight.w700),
                   ),
-                  const SizedBox(height: 18),
+                  SizedBox(height: 18),
                   Row(children: [
                     Expanded(child: _totalCell('Received', receivedTotal, Icons.south, const Color(0xFF35A66F))),
-                    const SizedBox(width: 14),
+                    SizedBox(width: 14),
                     Expanded(child: _totalCell('Sent', sentTotal, Icons.north, ZenoraThemeColors.of(context).primaryAccent)),
                   ]),
                 ],
               ),
             ),
-            const SizedBox(height: 22),
+            SizedBox(height: 22),
             Text('Usage by type', style: TextStyle(color: ZenoraThemeColors.of(context).primaryText, fontSize: 16, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             if (_loading)
-              const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator()))
+              Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator()))
             else
               ...zenoraUsageCategories.map((category) {
                 final down = received[category] ?? 0;
@@ -118,18 +118,18 @@ class _DataUsageScreenState extends State<DataUsageScreen> {
                       style: TextStyle(color: ZenoraThemeColors.of(context).primaryText, fontSize: 14))),
                     Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                       Text('↓ ' + ZenoraDataUsageService.formatBytes(down), style: TextStyle(color: ZenoraThemeColors.of(context).primaryText, fontSize: 12)),
-                      const SizedBox(height: 3),
+                      SizedBox(height: 3),
                       Text('↑ ' + ZenoraDataUsageService.formatBytes(up), style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 12)),
                     ]),
                   ]),
                 );
               }),
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
             Text(
               'Statistics are measured by ZenoraChat on this device. HTTP requests, Socket.IO payloads and tracked media transfers are included; Android system totals, third-party app traffic and WebRTC call media are not.',
               style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 12, height: 1.4),
             ),
-            const SizedBox(height: 18),
+            SizedBox(height: 18),
             OutlinedButton.icon(
               onPressed: _resetting ? null : _reset,
               icon: Icon(Icons.refresh),
@@ -152,10 +152,10 @@ class _DataUsageScreenState extends State<DataUsageScreen> {
 
   Widget _totalCell(String label, int bytes, IconData icon, Color color) => Row(children: [
     Icon(icon, size: 18, color: color),
-    const SizedBox(width: 7),
+    SizedBox(width: 7),
     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(label, style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 12)),
-      const SizedBox(height: 3),
+      SizedBox(height: 3),
       Text(ZenoraDataUsageService.formatBytes(bytes),
         style: TextStyle(color: ZenoraThemeColors.of(context).primaryText, fontSize: 16, fontWeight: FontWeight.w600)),
     ])),

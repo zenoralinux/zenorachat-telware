@@ -64,7 +64,7 @@ Future<String?> showZenoraMessageDeleteDialog({
                         size: 22,
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         'Delete $countLabel?',
@@ -78,7 +78,7 @@ Future<String?> showZenoraMessageDeleteDialog({
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                SizedBox(height: 14),
                 Text(
                   'This action cannot be undone.',
                   style: TextStyle(
@@ -88,7 +88,7 @@ Future<String?> showZenoraMessageDeleteDialog({
                   ),
                 ),
                 if (isPrivateChat && !isSavedMessages) ...[
-                  const SizedBox(height: 18),
+                  SizedBox(height: 18),
                   Semantics(
                     container: true,
                     checked: deleteForBoth,
@@ -146,12 +146,12 @@ Future<String?> showZenoraMessageDeleteDialog({
                                           size: 16,
                                           color: Colors.white,
                                         )
-                                      : const SizedBox(
+                                      : SizedBox(
                                           key: ValueKey<String>('unchecked'),
                                         ),
                                 ),
                               ),
-                              const SizedBox(width: 12),
+                              SizedBox(width: 12),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -164,7 +164,7 @@ Future<String?> showZenoraMessageDeleteDialog({
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
-                                    const SizedBox(height: 4),
+                                    SizedBox(height: 4),
                                     Text(
                                       'Remove the message for both sides of this chat.',
                                       style: TextStyle(
@@ -183,7 +183,7 @@ Future<String?> showZenoraMessageDeleteDialog({
                     ),
                   ),
                 ],
-                const SizedBox(height: 22),
+                SizedBox(height: 22),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
@@ -197,7 +197,7 @@ Future<String?> showZenoraMessageDeleteDialog({
                           Navigator.of(dialogContext).pop(null),
                       child: Text('Cancel'),
                     ),
-                    const SizedBox(width: 8),
+                    SizedBox(width: 8),
                     FilledButton(
                       style: FilledButton.styleFrom(
                         backgroundColor: ZenoraThemeColors.of(context).error,

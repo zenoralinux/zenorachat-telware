@@ -284,7 +284,7 @@ class _PrivacyExceptionsScreenState
 
   Widget _buildPickerUsers() {
     if (_searching && _matches.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(child: CircularProgressIndicator());
     }
 
     if (_error != null && _matches.isEmpty) {
@@ -295,9 +295,9 @@ class _PrivacyExceptionsScreenState
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.cloud_off, color: ZenoraThemeColors.of(context).secondaryText, size: 30),
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
               Text('Could not load users.'),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               TextButton(
                 onPressed: () => _search(_searchController.text),
                 child: Text('Retry'),
@@ -433,7 +433,7 @@ class _PrivacyExceptionsScreenState
             ),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? Center(child: CircularProgressIndicator())
                 : _existing.isEmpty
                     ? Center(
                         child: Padding(
@@ -446,12 +446,12 @@ class _PrivacyExceptionsScreenState
                                 size: 42,
                                 color: ZenoraThemeColors.of(context).secondaryText,
                               ),
-                              const SizedBox(height: 12),
+                              SizedBox(height: 12),
                               Text(
                                 'No users added',
                                 style: theme.textTheme.titleMedium,
                               ),
-                              const SizedBox(height: 6),
+                              SizedBox(height: 6),
                               Text(
                                 'Add people whose access should override this privacy setting.',
                                 textAlign: TextAlign.center,

@@ -111,14 +111,14 @@ class _SelfDestructScreen extends ConsumerState<SelfDestructScreen> with TickerP
       body: SingleChildScrollView(
         child: Column(
           children: [
-            const SizedBox(height: 24),
+            SizedBox(height: 24),
             Gif(
               image: _preloadedGif.image,
               controller: _controller,
               autostart: Autostart.no,
               height: 130,
             ),
-            const SizedBox(height: 24),
+            SizedBox(height: 24),
             SettingsSection(
               containerKey: ValueKey("self-destruct-timer${WidgetKeys.settingsSectionSuffix.value}"),
               title: "Self-Destruct Timer",

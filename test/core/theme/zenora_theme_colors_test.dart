@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/core/theme/app_theme.dart';
 import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
+import 'package:telware_cross_platform/core/theme/palette.dart';
 
 void main() {
   group('Zenora Light and Dark theme tokens', () {
@@ -30,6 +31,37 @@ void main() {
           const Color(0xFFEAF3F8));
       expect(colors.chatWallpaperGradient.colors.last,
           const Color(0xFFDDECF4));
+    });
+
+    test('Light semantic surfaces and shared widget themes are coherent', () {
+      final colors = lightTheme.extension<ZenoraThemeColors>()!;
+
+      expect(colors.isLight, isTrue);
+      expect(colors.surface, const Color(0xFFFFFFFF));
+      expect(colors.surfaceSecondary, const Color(0xFFF0F5F8));
+      expect(colors.primaryText, const Color(0xFF17212B));
+      expect(colors.secondaryText, const Color(0xFF71808E));
+      expect(colors.divider, const Color(0xFFE2E9EF));
+      expect(colors.skeletonBase, const Color(0xFFE3EBF0));
+      expect(colors.popupMenuSurface, const Color(0xFFFFFFFF));
+      expect(colors.dialogSurface, const Color(0xFFFFFFFF));
+      expect(lightTheme.dialogTheme.backgroundColor, const Color(0xFFFFFFFF));
+      expect(lightTheme.popupMenuTheme.color, const Color(0xFFFFFFFF));
+      expect(lightTheme.datePickerTheme.backgroundColor, const Color(0xFFFFFFFF));
+      expect(lightTheme.bottomSheetTheme.backgroundColor, const Color(0xFFFFFFFF));
+      expect(lightTheme.snackBarTheme.behavior, SnackBarBehavior.floating);
+    });
+
+    test('Dark semantic surfaces remain on the existing dark palette', () {
+      final colors = darkTheme.extension<ZenoraThemeColors>()!;
+
+      expect(colors.isLight, isFalse);
+      expect(colors.surface, Palette.trinary);
+      expect(colors.primaryText, Palette.primaryText);
+      expect(colors.secondaryText, Palette.accentText);
+      expect(colors.skeletonBase, Palette.quaternary.withOpacity(0.72));
+      expect(darkTheme.dialogTheme.backgroundColor, Palette.secondary);
+      expect(darkTheme.popupMenuTheme.color, Palette.secondary);
     });
 
     test('Dark theme keeps the current Zenora outgoing gradient', () {
