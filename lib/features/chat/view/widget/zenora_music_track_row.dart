@@ -383,7 +383,7 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: themeColors.primaryAccentText,
+                        color: themeColors.secondaryText,
                         fontSize: 12,
                         fontWeight: FontWeight.w400,
                       ),
@@ -399,7 +399,7 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
                   constraints: const BoxConstraints(minWidth: 188),
                   icon: Icon(
                     Icons.more_vert_rounded,
-                    color: themeColors.primaryAccentText,
+                    color: themeColors.secondaryText,
                     size: 20,
                   ),
                   onSelected: widget.onOverflowAction,
