@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
 import 'package:telware_cross_platform/core/gestures/zenora_horizontal_gesture_policy.dart';
 
-/// Telegram-style horizontal reply gesture, scoped to the message bubble.
+/// Telegram-style horizontal reply gesture, scoped to the full message row.
 ///
 /// A child horizontal control wins its own gesture arena before this ancestor
 /// recognizer. Selection mode can disable the gesture from the message list.
@@ -89,7 +89,7 @@ class _ZenoraSwipeToReplyState extends State<ZenoraSwipeToReply> {
     final isRtl = Directionality.of(context) == TextDirection.rtl;
 
     return RawGestureDetector(
-      behavior: HitTestBehavior.deferToChild,
+      behavior: HitTestBehavior.opaque,
       gestures: widget.enabled
           ? <Type, GestureRecognizerFactory>{
               _ZenoraReplyGestureRecognizer:
@@ -124,10 +124,32 @@ class _ZenoraSwipeToReplyState extends State<ZenoraSwipeToReply> {
                     duration: settleDuration,
                     curve: Curves.easeOutBack,
                     scale: 0.72 + (progress * 0.28),
-                    child: Icon(
-                      Icons.reply_rounded,
-                      size: 21,
-                      color: Theme.of(context).colorScheme.primary,
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withOpacity(0.14),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withOpacity(0.22),
+                        ),
+                      ),
+                      child: Center(
+                        child: Transform.scale(
+                          scaleX: isRtl ? -1 : 1,
+                          child: Icon(
+                            Icons.reply_rounded,
+                            size: 19,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
