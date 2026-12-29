@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:open_file/open_file.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
@@ -49,11 +50,15 @@ class DocumentMessageWidget extends StatefulWidget {
   DocumentMessageWidgetState createState() => DocumentMessageWidgetState();
 }
 
-class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
+class DocumentMessageWidgetState extends State<DocumentMessageWidget> with WidgetsBindingObserver {
   String? _localPath;
   bool _isDownloading = false;
   bool _downloadFailed = false;
   double? _downloadProgress;
+  static const MethodChannel _installPackagesChannel =
+      MethodChannel('zenora/install_packages');
+  String? _pendingApkInstallPath;
+  bool _checkingPendingApkInstall = false;
 
   String get _cacheKey => 'document_${widget.messageKey}';
   String get _fileName {
@@ -84,6 +89,7 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final initialPath = (widget.filePath ?? '').trim();
     if (initialPath.isNotEmpty && File(initialPath).existsSync()) {
       _localPath = initialPath;
@@ -141,6 +147,24 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
     }
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _pendingApkInstallPath != null) {
+      unawaited(_resumePendingApkInstall());
+    }
+  }
+
+  bool _isApkFile(String path) {
+    return path.trim().toLowerCase().endsWith('.apk') ||
+        _fileName.toLowerCase().endsWith('.apk');
+  }
+
   Future<void> _restoreCachedFile() async {
     final url = (widget.url ?? '').trim();
     if (url.isEmpty) return;
@@ -158,11 +182,97 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
   }
 
   Future<void> _openFile(String path) async {
+    if (_isApkFile(path) && Platform.isAndroid) {
+      await _openApkFile(path);
+      return;
+    }
     final result = await OpenFile.open(path);
     if (result.type != ResultType.done && mounted) {
       showToastMessage(result.message.isEmpty
           ? 'Could not open this file.'
           : result.message);
+    }
+  }
+
+  Future<bool> _canInstallApkFromThisApp() async {
+    return await _installPackagesChannel.invokeMethod<bool>(
+          'canRequestInstallPackages',
+        ) ??
+        false;
+  }
+
+  Future<void> _launchApkInstaller(String path) async {
+    final file = File(path);
+    if (!await file.exists() || await file.length() <= 0) {
+      if (mounted) showToastMessage('The downloaded APK is missing or empty.');
+      return;
+    }
+    final result = await OpenFile.open(
+      path,
+      type: 'application/vnd.android.package-archive',
+    );
+    if (result.type != ResultType.done && mounted) {
+      showToastMessage(result.message.isEmpty
+          ? 'Could not start the Android package installer.'
+          : result.message);
+    }
+  }
+
+  Future<void> _openApkFile(String path) async {
+    try {
+      if (await _canInstallApkFromThisApp()) {
+        await _launchApkInstaller(path);
+        return;
+      }
+
+      _pendingApkInstallPath = path;
+      await _installPackagesChannel.invokeMethod<void>(
+        'openManageUnknownAppSources',
+      );
+      if (mounted) {
+        showToastMessage(
+          'Allow Zenora chat to install apps, then return here to continue.',
+        );
+      }
+    } on PlatformException catch (error) {
+      _pendingApkInstallPath = null;
+      if (mounted) {
+        showToastMessage(
+          error.message ?? 'Could not open Android install-source settings.',
+        );
+      }
+    } catch (error) {
+      _pendingApkInstallPath = null;
+      if (mounted) showToastMessage('Could not open this APK: $error');
+    }
+  }
+
+  Future<void> _resumePendingApkInstall() async {
+    if (_checkingPendingApkInstall) return;
+    final path = _pendingApkInstallPath;
+    if (path == null) return;
+
+    _checkingPendingApkInstall = true;
+    try {
+      if (!await _canInstallApkFromThisApp()) {
+        _pendingApkInstallPath = null;
+        if (mounted) {
+          showToastMessage(
+            'Install permission is still disabled. Enable it in Android Settings and tap the APK again.',
+          );
+        }
+        return;
+      }
+
+      _pendingApkInstallPath = null;
+      await _launchApkInstaller(path);
+    } on PlatformException catch (error) {
+      _pendingApkInstallPath = null;
+      if (mounted) {
+        showToastMessage(error.message ?? 'Could not verify APK install permission.');
+      }
+    } finally {
+      _checkingPendingApkInstall = false;
     }
   }
 
