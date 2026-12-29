@@ -654,16 +654,16 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
                                     File(activeTrack.artworkPath!),
                                     fit: BoxFit.cover,
                                     errorBuilder: (_, __, ___) =>
-                                        _miniArtworkFallback(),
+                                        _miniArtworkFallback(context),
                                   )
                                 : (activeTrack.artworkUrl.isNotEmpty
                                     ? Image.network(
                                         activeTrack.artworkUrl,
                                         fit: BoxFit.cover,
                                         errorBuilder: (_, __, ___) =>
-                                            _miniArtworkFallback(),
+                                            _miniArtworkFallback(context),
                                       )
-                                    : _miniArtworkFallback()),
+                                    : _miniArtworkFallback(context)),
                           ),
                         ),
                         const SizedBox(width: 9),
@@ -676,7 +676,7 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
                                 activeTrack.title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: themeColors.composerText,
                                   fontSize: 12,
                                   height: 1.25,
@@ -690,7 +690,7 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
                                     : activeTrack.artist,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: themeColors.composerSecondaryText,
                                   fontSize: 10,
                                   height: 1.2,
@@ -750,10 +750,10 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
     );
   }
 
-  Widget _miniArtworkFallback() => Container(
-        color: themeColors.composerSurface,
+  Widget _miniArtworkFallback(BuildContext context) => Container(
+        color: ZenoraThemeColors.of(context).composerSurface,
         alignment: Alignment.center,
-        child: const Icon(
+        child: Icon(
           Icons.music_note_rounded,
           color: Theme.of(context).colorScheme.primary,
           size: 20,

@@ -451,7 +451,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 children: [
                   Icon(Icons.delete_outline, color: Palette.error, size: 26),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Delete / leave selected chats',
                       style: TextStyle(
@@ -654,7 +654,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                       color: Theme.of(context).colorScheme.primary, size: 21),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Pin limit reached',
                     style: TextStyle(
@@ -697,7 +697,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             ),
             const SizedBox(height: 13),
             if (pinnedChats.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 14),
                 child: Text(
                   'No pinned chats were found. Refresh the list and try again.',

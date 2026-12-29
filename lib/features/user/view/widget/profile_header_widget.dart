@@ -77,7 +77,7 @@ class ProfileHeader extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: 14 + 6 * factor / 100,
                     fontWeight: FontWeight.bold,
-                    color: Palette.primaryText,
+                    color: themeColors.drawerText,
                   ),
                 ),
                 if (substring != null)

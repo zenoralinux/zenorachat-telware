@@ -741,7 +741,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
             style: FilledButton.styleFrom(
               backgroundColor: Palette.quaternary,
               foregroundColor: ZenoraThemeColors.of(context).composerText,
-              disabledBackgroundColor: Palette.quaternary,
+              disabledBackgroundColor: ZenoraThemeColors.of(context).composerSurface,
               disabledForegroundColor: ZenoraThemeColors.of(context).composerSecondaryText,
               elevation: 0,
               shape: RoundedRectangleBorder(
@@ -838,7 +838,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                   style: FilledButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: ZenoraThemeColors.of(context).composerText,
-                    disabledBackgroundColor: Palette.quaternary,
+                    disabledBackgroundColor: ZenoraThemeColors.of(context).composerSurface,
                     disabledForegroundColor: ZenoraThemeColors.of(context).composerSecondaryText,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
@@ -855,7 +855,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                   label: Text(_blockActionBusy ? 'Please wait…' : 'Unblock user'),
                 ),
               )
-            : const Padding(
+            : Padding(
                 padding: EdgeInsets.symmetric(vertical: 14, horizontal: 8),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -2993,7 +2993,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       decoration: BoxDecoration(
         color: ZenoraThemeColors.of(context).composerSurface,
         border: Border(
-          top: BorderSide(color: Palette.quaternary, width: 0.7),
+          top: BorderSide(color: Theme.of(context).dividerColor, width: 0.7),
         ),
       ),
       padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 10),
@@ -3004,7 +3004,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           style: FilledButton.styleFrom(
             backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: ZenoraThemeColors.of(context).composerText,
-            disabledBackgroundColor: Palette.quaternary,
+            disabledBackgroundColor: ZenoraThemeColors.of(context).composerSurface,
             disabledForegroundColor: ZenoraThemeColors.of(context).composerSecondaryText,
             elevation: 0,
             minimumSize: const Size.fromHeight(46),
@@ -3225,7 +3225,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                           key: ChatKeys.chatSearchInput,
                           controller: _chatSearchController,
                           autofocus: true,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             hintText: 'Search',
                             hintStyle: TextStyle(
                                 color: ZenoraThemeColors.of(context).composerSecondaryText,
@@ -3524,7 +3524,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                     // Show the Cupertino Date Picker when the icon is pressed
                                     DatePicker.showDatePicker(
                                       context,
-                                      pickerTheme: const DateTimePickerTheme(
+                                      pickerTheme: DateTimePickerTheme(
                                         backgroundColor: ZenoraThemeColors.of(context).composerSurface,
                                         itemTextStyle: TextStyle(
                                           color: ZenoraThemeColors.of(context).composerText,
@@ -3622,7 +3622,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                               width: 30,
                               height: 30,
                               decoration: BoxDecoration(
-                                color: Palette.quaternary,
+                                color: ZenoraThemeColors.of(context).composerSurface,
                                 borderRadius: BorderRadius.circular(50),
                               ),
                               child: const Center(
@@ -3639,7 +3639,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                               width: 30,
                               height: 30,
                               decoration: BoxDecoration(
-                                color: Palette.quaternary,
+                                color: ZenoraThemeColors.of(context).composerSurface,
                                 borderRadius: BorderRadius.circular(50),
                               ),
                               child: const Center(
@@ -3784,7 +3784,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
               'text': 'Mute',
               'value': 'no-close',
               'trailing': Icon(Icons.arrow_forward_ios_rounded,
-                  color: Palette.inactiveSwitch, size: 16)
+                  color: ZenoraThemeColors.of(context).composerSecondaryText, size: 16)
             },
           ];
         }
@@ -4061,7 +4061,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         }
         DatePicker.showDatePicker(
           context,
-          pickerTheme: const DateTimePickerTheme(
+          pickerTheme: DateTimePickerTheme(
             backgroundColor: ZenoraThemeColors.of(context).composerSurface,
             itemTextStyle: TextStyle(
               color: ZenoraThemeColors.of(context).composerText,
@@ -4227,7 +4227,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 await _jumpToPinnedMessageId(selectedId);
               }
             },
-            child: const Padding(
+            child: Padding(
               padding: EdgeInsets.all(6),
               child: Icon(
                 Icons.menu_open_outlined,

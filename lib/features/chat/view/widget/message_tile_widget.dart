@@ -148,7 +148,7 @@ class MessageTileWidget extends ConsumerWidget {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => Dialog(
-        backgroundColor: Palette.secondary,
+        backgroundColor: ZenoraThemeColors.of(dialogContext).composerSurface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -235,7 +235,7 @@ class MessageTileWidget extends ConsumerWidget {
                             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                           ),
                         ),
-                        Text('$count', style: const TextStyle(color: Palette.accentText)),
+                        Text('$count', style: TextStyle(color: ZenoraThemeColors.of(context).composerSecondaryText)),
                         IconButton(
                           onPressed: () => Navigator.of(dialogContext).pop(),
                           icon: const Icon(Icons.close),
@@ -295,7 +295,7 @@ class MessageTileWidget extends ConsumerWidget {
                             title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
                             trailing: Text(
                               timeLabel,
-                              style: const TextStyle(fontSize: 11, color: Palette.accentText),
+                              style: TextStyle(fontSize: 11, color: ZenoraThemeColors.of(context).composerSecondaryText),
                             ),
                           );
                         },
@@ -458,7 +458,7 @@ class MessageTileWidget extends ConsumerWidget {
     );
   }
 
-  Widget _buildReactionAvatarImage(String rawAvatarUrl) {
+  Widget _buildReactionAvatarImage(BuildContext context, String rawAvatarUrl) {
     final avatarFuture =
         ZenoraApiClient.instance.downloadReactionAvatarBytes(rawAvatarUrl);
     return FutureBuilder<Uint8List?>(
@@ -466,13 +466,13 @@ class MessageTileWidget extends ConsumerWidget {
       builder: (context, snapshot) {
         final bytes = snapshot.data;
         if (bytes == null) {
-          return const ColoredBox(
-            color: Palette.trinary,
+          return ColoredBox(
+            color: ZenoraThemeColors.of(context).composerSurface,
             child: Center(
               child: Icon(
                 Icons.person,
                 size: 10,
-                color: Palette.accentText,
+                color: ZenoraThemeColors.of(context).composerSecondaryText,
               ),
             ),
           );
@@ -489,7 +489,8 @@ class MessageTileWidget extends ConsumerWidget {
     );
   }
 
-  Widget _buildReactionAvatarStack(MessageReaction reaction) {
+  Widget _buildReactionAvatarStack(BuildContext context, MessageReaction reaction) {
+    final themeColors = ZenoraThemeColors.of(context);
     final avatars = reaction.avatars.take(3).toList(growable: false);
     if (avatars.isEmpty) return const SizedBox.shrink();
 
@@ -507,17 +508,17 @@ class MessageTileWidget extends ConsumerWidget {
                 width: 18,
                 height: 18,
                 decoration: BoxDecoration(
-                  color: Palette.secondary,
+                  color: themeColors.incomingBubble,
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: reaction.reacted
                         ? const Color(0xFF64A7F2).withOpacity(.72)
-                        : Palette.trinary,
+                        : themeColors.incomingMetadata.withOpacity(0.35),
                     width: 1,
                   ),
                 ),
                 child: ClipOval(
-                  child: _buildReactionAvatarImage(avatars[index].url),
+                  child: _buildReactionAvatarImage(context, avatars[index].url),
                 ),
               ),
             ),
@@ -532,6 +533,7 @@ class MessageTileWidget extends ConsumerWidget {
         int.tryParse(messageModel.id ?? '') == null) {
       return const SizedBox.shrink();
     }
+    final themeColors = ZenoraThemeColors.of(context);
     final identitiesHidden = chat?.type == ChatType.channel ||
         messageModel.reactionIdentitiesHidden;
     final orderedReactions =
@@ -576,14 +578,14 @@ class MessageTileWidget extends ConsumerWidget {
                           ? const Color(0x33F06292)
                           : reaction.reacted
                               ? const Color(0xFF2F80D1).withOpacity(0.19)
-                              : Palette.secondary,
+                              : themeColors.incomingReplySurface,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: highlightedReactionEmoji != null && reaction.emoji == highlightedReactionEmoji
                             ? const Color(0xFFF06292)
                             : reaction.reacted
                                 ? const Color(0xFF64A7F2)
-                                : Palette.trinary,
+                                : themeColors.incomingMetadata.withOpacity(0.35),
                         width: highlightedReactionEmoji != null && reaction.emoji == highlightedReactionEmoji
                             ? 1.5
                             : reaction.reacted ? 1.2 : 0.7,
@@ -624,7 +626,7 @@ class MessageTileWidget extends ConsumerWidget {
                             style: TextStyle(
                               color: reaction.reacted
                                   ? const Color(0xFF64A7F2)
-                                  : Palette.primaryText,
+                                  : themeColors.composerText,
                               fontSize: 12,
                               fontWeight: reaction.reacted
                                   ? FontWeight.w700
@@ -634,7 +636,7 @@ class MessageTileWidget extends ConsumerWidget {
                         ),
                         if (!identitiesHidden && reaction.avatars.isNotEmpty) ...[
                           const SizedBox(width: 4),
-                          _buildReactionAvatarStack(reaction),
+                          _buildReactionAvatarStack(context, reaction),
                         ],
                       ],
                     ),
@@ -784,7 +786,7 @@ class MessageTileWidget extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: Palette.secondary.withOpacity(0.72),
+                color: ZenoraThemeColors.of(context).incomingReplySurface,
                 borderRadius: BorderRadius.circular(18),
               ),
               child: Padding(
@@ -795,8 +797,8 @@ class MessageTileWidget extends ConsumerWidget {
                 child: Text(
                   body,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Palette.primaryText,
+                  style: TextStyle(
+                    color: ZenoraThemeColors.of(context).incomingText,
                     fontSize: 13,
                     height: 1.3,
                   ),

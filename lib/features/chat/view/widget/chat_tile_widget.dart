@@ -877,7 +877,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                                       ),
                                     ),
                                   if (chatModel.isPinned)
-                                    const Padding(
+                                    Padding(
                                       padding: EdgeInsetsDirectional.only(start: 4),
                                       child: Tooltip(
                                         message: 'گفتگوی سنجاق‌شده',
