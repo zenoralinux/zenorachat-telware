@@ -77,7 +77,7 @@ class VideoNoteCircularPreview extends StatelessWidget {
           if (child == null)
             Center(
               child: isStarting
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 28,
                       height: 28,
                       child: CircularProgressIndicator(
