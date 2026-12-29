@@ -23,6 +23,7 @@ class AuthSubTextButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return TextButton(
       key: buttonKey,
       onPressed: onPressed,

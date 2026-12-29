@@ -190,6 +190,7 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
@@ -381,7 +382,7 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                                         onPressed: () => unawaited(
                                           _invoke(widget.onMoreReactions!),
                                         ),
-                                        icon: const Icon(
+                                        icon:  Icon(
                                           Icons.add_circle_outline,
                                           size: 22,
                                           color: Palette.accentText,
@@ -431,7 +432,7 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                                       foreground: const Color(0xFF4DA3FF),
                                       trailing: Text(
                                         widget.readByCount.toString(),
-                                        style: const TextStyle(
+                                        style:  TextStyle(
                                           color: Palette.primaryText,
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600,

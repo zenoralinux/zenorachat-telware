@@ -34,6 +34,7 @@ class ZenoraMediaMiniPlayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return ValueListenableBuilder<ZenoraActiveMediaKind?>(
       valueListenable: ZenoraMediaPlaybackFocus.activeKind,
       builder: (context, kind, _) {
@@ -59,6 +60,7 @@ class _VoiceMiniPlayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final service = ZenoraVoicePlaybackService.instance;
     return ValueListenableBuilder<String?>(
       valueListenable: service.activeMessageKey,
@@ -125,6 +127,7 @@ class _MusicMiniPlayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final service = ZenoraMusicPlaybackService.instance;
     return ValueListenableBuilder<ZenoraMusicTrack?>(
       valueListenable: service.currentTrackNotifier,
@@ -225,7 +228,7 @@ class _MusicMiniPlayerBar extends StatelessWidget {
   Widget _artworkFallback() => Container(
         color: Palette.secondary,
         alignment: Alignment.center,
-        child: const Icon(
+        child:  Icon(
           Icons.music_note_rounded,
           color: Palette.accent,
           size: 22,
@@ -234,6 +237,7 @@ class _MusicMiniPlayerBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Material(
       color: Palette.trinary,
       child: Container(
@@ -270,7 +274,7 @@ class _MusicMiniPlayerBar extends StatelessWidget {
                                   title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style:  TextStyle(
                                     color: Palette.primaryText,
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
@@ -288,7 +292,7 @@ class _MusicMiniPlayerBar extends StatelessWidget {
                                         : TextAlign.start,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style:  TextStyle(
                                       color: Palette.accentText,
                                       fontSize: 10,
                                     ),
@@ -346,7 +350,7 @@ class _MusicMiniPlayerBar extends StatelessWidget {
                     constraints: const BoxConstraints.tightFor(width: 34, height: 42),
                     tooltip: 'Close player',
                     onPressed: onClose,
-                    icon: const Icon(
+                    icon:  Icon(
                       Icons.close_rounded,
                       color: Palette.accentText,
                       size: 18,
@@ -363,7 +367,7 @@ class _MusicMiniPlayerBar extends StatelessWidget {
                 value: progress,
                 minHeight: 2,
                 backgroundColor: Palette.primaryText.withOpacity(.07),
-                valueColor: const AlwaysStoppedAnimation<Color>(Palette.accent),
+                valueColor:  AlwaysStoppedAnimation<Color>(Palette.accent),
               ),
             ),
           ],
@@ -392,6 +396,7 @@ class _VideoNoteMiniPlayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final service = ZenoraVideoNotePlaybackService.instance;
     return ValueListenableBuilder<ZenoraVideoNoteSession?>(
       valueListenable: service.sessionNotifier,
@@ -455,6 +460,7 @@ class _MiniPlayerBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Material(
       color: Palette.trinary,
       child: InkWell(
@@ -493,7 +499,7 @@ class _MiniPlayerBar extends StatelessWidget {
                             title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style:  TextStyle(
                               color: Palette.primaryText,
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -507,7 +513,7 @@ class _MiniPlayerBar extends StatelessWidget {
                               textAlign: TextAlign.left,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style:  TextStyle(
                                 color: Palette.accentText,
                                 fontSize: 10,
                               ),
@@ -524,7 +530,7 @@ class _MiniPlayerBar extends StatelessWidget {
                       ),
                       tooltip: 'Close player',
                       onPressed: onClose,
-                      icon: const Icon(
+                      icon:  Icon(
                         Icons.close_rounded,
                         color: Palette.accentText,
                         size: 18,
@@ -541,7 +547,7 @@ class _MiniPlayerBar extends StatelessWidget {
                   value: progress,
                   minHeight: 1.5,
                   backgroundColor: Palette.primaryText.withOpacity(.07),
-                  valueColor: const AlwaysStoppedAnimation<Color>(Palette.accent),
+                  valueColor:  AlwaysStoppedAnimation<Color>(Palette.accent),
                 ),
               ),
             ],

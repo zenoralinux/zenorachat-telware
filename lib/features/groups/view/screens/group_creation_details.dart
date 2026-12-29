@@ -281,6 +281,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Scaffold(
       floatingActionButton: FloatingActionButton(
         onPressed: _isCreating ? null : _createGroup,
@@ -305,7 +306,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
             context.pop();
           },
         ),
-        title: const Text(
+        title:  Text(
           'New Group',
           style: TextStyle(
             color: Palette.primaryText,
@@ -429,7 +430,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Row(
+                           Row(
                             children: [
                               Icon(
                                 Icons.timer,
@@ -464,7 +465,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                             },
                             child: Text(
                               autoDelete == -1 ? 'off' : '${autoDelete}  day',
-                              style: const TextStyle(
+                              style:  TextStyle(
                                 color: Palette.primary,
                               ),
                             ),

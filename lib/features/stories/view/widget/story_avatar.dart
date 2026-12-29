@@ -19,6 +19,7 @@ class StoryAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     // debugPrint('Building StoryAvatar...');
 
     return GestureDetector(
@@ -34,7 +35,7 @@ class StoryAvatar extends StatelessWidget {
                 : null,
             child: Container(
               padding: const EdgeInsets.all(2),
-              decoration: const BoxDecoration(
+              decoration:  BoxDecoration(
                 shape: BoxShape.circle,
                 color: Palette.secondary,
               ),

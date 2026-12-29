@@ -854,7 +854,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                   label: Text(_blockActionBusy ? 'Please wait…' : 'Unblock user'),
                 ),
               )
-            : const Padding(
+            :  Padding(
                 padding: EdgeInsets.symmetric(vertical: 14, horizontal: 8),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -2635,7 +2635,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Palette.accentText),
+                style:  TextStyle(color: Palette.accentText),
               ),
             ],
           ),
@@ -2697,7 +2697,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
             ),
             trailing: Text(
               DateFormat('MMM d').format(message.timestamp),
-              style: const TextStyle(
+              style:  TextStyle(
                 color: Palette.accentText,
                 fontSize: 11,
               ),
@@ -2878,7 +2878,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 if (validationError != null)
                   Text(
                     validationError!,
-                    style: const TextStyle(color: Palette.error, fontSize: 12),
+                    style:  TextStyle(color: Palette.error, fontSize: 12),
                   ),
               ],
             ),
@@ -2950,13 +2950,13 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+             Icon(
               Icons.cloud_off_outlined,
               size: 38,
               color: Palette.accentText,
             ),
             const SizedBox(height: 12),
-            const Text(
+             Text(
               'Could not load messages',
               style: TextStyle(
                 color: Palette.primaryText,
@@ -2965,7 +2965,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
+             Text(
               'Check your connection and try again.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Palette.accentText, fontSize: 13),
@@ -2989,7 +2989,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
             ? 'Join Channel'
             : 'Join Group';
     return Container(
-      decoration: const BoxDecoration(
+      decoration:  BoxDecoration(
         color: Palette.secondary,
         border: Border(
           top: BorderSide(color: Palette.quaternary, width: 0.7),
@@ -3074,6 +3074,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final requestedChatId = widget.chatModel?.id ?? widget.chatId;
     // Subscribe only to the active conversation. Changes in another room
     // must not rebuild this screen; ChatModel equality is structural so an
@@ -3224,7 +3225,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                           key: ChatKeys.chatSearchInput,
                           controller: _chatSearchController,
                           autofocus: true,
-                          decoration: const InputDecoration(
+                          decoration:  InputDecoration(
                             hintText: 'Search',
                             hintStyle: TextStyle(
                                 color: Palette.accentText,
@@ -3318,7 +3319,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                       child: SvgPicture.asset(
                         'assets/svg/default_pattern.svg',
                         fit: BoxFit.cover,
-                        colorFilter: const ColorFilter.mode(
+                        colorFilter:  ColorFilter.mode(
                           Palette.trinary,
                           BlendMode.srcIn,
                         ),
@@ -3513,7 +3514,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                     // Show the Cupertino Date Picker when the icon is pressed
                                     DatePicker.showDatePicker(
                                       context,
-                                      pickerTheme: const DateTimePickerTheme(
+                                      pickerTheme:  DateTimePickerTheme(
                                         backgroundColor: Palette.secondary,
                                         itemTextStyle: TextStyle(
                                           color: Palette.primaryText,
@@ -3553,7 +3554,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                     isShowAsList
                                         ? '$_numberOfMatches result${_numberOfMatches != 1 ? 's' : ''}'
                                         : '$_currentMatch of $_numberOfMatches',
-                                    style: const TextStyle(
+                                    style:  TextStyle(
                                       color: Palette.primaryText,
                                       fontWeight: FontWeight.w500,
                                     ),
@@ -3566,7 +3567,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                       _chatSearchError ?? 'No results',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style:  TextStyle(
                                         color: Palette.accentText,
                                         fontWeight: FontWeight.w500,
                                       ),
@@ -3584,7 +3585,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                         isShowAsList
                                             ? 'Show as Chat'
                                             : 'Show as List',
-                                        style: const TextStyle(
+                                        style:  TextStyle(
                                           color: Palette.accent,
                                           fontSize: 16,
                                         ),
@@ -3772,7 +3773,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
               'icon': Icons.volume_up_outlined,
               'text': 'Mute',
               'value': 'no-close',
-              'trailing': const Icon(Icons.arrow_forward_ios_rounded,
+              'trailing':  Icon(Icons.arrow_forward_ios_rounded,
                   color: Palette.inactiveSwitch, size: 16)
             },
           ];
@@ -3843,7 +3844,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
               const SizedBox(height: 18),
               Text(
                 clearHistory ? 'Clear chat history' : 'Delete chat',
-                style: const TextStyle(
+                style:  TextStyle(
                   color: Palette.primaryText,
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
@@ -3854,7 +3855,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 clearHistory
                     ? 'Choose who should lose the messages in this private chat.'
                     : 'Choose whether this private conversation is removed only for you or for both participants.',
-                style: const TextStyle(
+                style:  TextStyle(
                   color: Palette.accentText,
                   fontSize: 13,
                   height: 1.4,
@@ -3863,11 +3864,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
               const SizedBox(height: 14),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(
+                leading:  Icon(
                   Icons.person_outline_rounded,
                   color: Palette.primaryText,
                 ),
-                title: const Text(
+                title:  Text(
                   'Delete for me',
                   style: TextStyle(color: Palette.primaryText),
                 ),
@@ -3875,21 +3876,21 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                   clearHistory
                       ? 'The other participant keeps their messages.'
                       : 'The chat remains available to the other participant.',
-                  style: const TextStyle(color: Palette.accentText, fontSize: 12),
+                  style:  TextStyle(color: Palette.accentText, fontSize: 12),
                 ),
                 onTap: () => Navigator.of(sheetContext).pop('me'),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(
+                leading:  Icon(
                   Icons.people_outline_rounded,
                   color: Palette.error,
                 ),
-                title: const Text(
+                title:  Text(
                   'Delete for both participants',
                   style: TextStyle(color: Palette.primaryText),
                 ),
-                subtitle: const Text(
+                subtitle:  Text(
                   'Remove the existing messages for both sides.',
                   style: TextStyle(color: Palette.accentText, fontSize: 12),
                 ),
@@ -3983,9 +3984,9 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           backgroundColor: Palette.secondary,
           title: Text(
             chatModel.type == ChatType.channel ? 'Leave channel?' : 'Leave group?',
-            style: const TextStyle(color: Palette.primaryText),
+            style:  TextStyle(color: Palette.primaryText),
           ),
-          content: const Text(
+          content:  Text(
             'You will leave this conversation and it will be removed from your chat list.',
             style: TextStyle(color: Palette.accentText),
           ),
@@ -3996,7 +3997,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
             ),
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('LEAVE', style: TextStyle(color: Palette.error)),
+              child:  Text('LEAVE', style: TextStyle(color: Palette.error)),
             ),
           ],
         ),
@@ -4050,7 +4051,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         }
         DatePicker.showDatePicker(
           context,
-          pickerTheme: const DateTimePickerTheme(
+          pickerTheme:  DateTimePickerTheme(
             backgroundColor: Palette.secondary,
             itemTextStyle: TextStyle(
               color: Palette.primaryText,
@@ -4173,7 +4174,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                         Text(
                           'Pinned Message',
                           style: TextStyle(
                             color: Palette.primary,
@@ -4194,7 +4195,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: Text(
                         '${indexInPinnedMessage + 1}/${pinnedMessages.length}',
-                        style: const TextStyle(
+                        style:  TextStyle(
                           color: Palette.accentText,
                           fontSize: 11,
                         ),
@@ -4216,7 +4217,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 await _jumpToPinnedMessageId(selectedId);
               }
             },
-            child: const Padding(
+            child:  Padding(
               padding: EdgeInsets.all(6),
               child: Icon(
                 Icons.menu_open_outlined,

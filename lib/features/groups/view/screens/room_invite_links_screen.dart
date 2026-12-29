@@ -313,7 +313,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                       _requestDisplayName(request),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style:  TextStyle(
                         color: Palette.primaryText,
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -325,7 +325,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                           _requestDate(request),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style:  TextStyle(
                         color: Palette.accentText,
                         fontSize: 11,
                       ),
@@ -394,7 +394,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
               children: [
                 Text(
                   'Could not load join requests: $_joinRequestsError',
-                  style: const TextStyle(
+                  style:  TextStyle(
                     color: Palette.accentText,
                     fontSize: 12,
                   ),
@@ -419,7 +419,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
               color: Palette.secondary,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Row(
+            child:  Row(
               children: [
                 Icon(Icons.check_circle_outline,
                     color: Palette.accentText, size: 20),
@@ -642,7 +642,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style:  TextStyle(
               color: Palette.primaryText,
               fontSize: 15,
               fontWeight: FontWeight.w600,
@@ -652,7 +652,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
             const SizedBox(height: 4),
             Text(
               subtitle,
-              style: const TextStyle(
+              style:  TextStyle(
                 color: Palette.accentText,
                 fontSize: 12,
                 height: 1.35,
@@ -676,7 +676,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+           Row(
             children: [
               Icon(Icons.check_circle, color: Colors.green, size: 19),
               SizedBox(width: 8),
@@ -693,14 +693,14 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
           SelectableText(
             _createdUrl,
             textDirection: ui.TextDirection.ltr,
-            style: const TextStyle(
+            style:  TextStyle(
               color: Palette.primaryText,
               fontSize: 12,
             ),
           ),
           const SizedBox(height: 8),
           if (!_createdTokenRecoverable)
-            const Text(
+             Text(
               'For security, this link cannot be recovered after leaving this screen. Copy it now and keep it somewhere safe.',
               style: TextStyle(
                 color: Palette.accentText,
@@ -798,11 +798,11 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
             onChanged: _creating
                 ? null
                 : (value) => setState(() => _requiresApproval = value),
-            title: const Text(
+            title:  Text(
               'Request admin approval',
               style: TextStyle(color: Palette.primaryText, fontSize: 14),
             ),
-            subtitle: const Text(
+            subtitle:  Text(
               'People request access instead of joining immediately.',
               style: TextStyle(color: Palette.accentText, fontSize: 12),
             ),
@@ -857,7 +857,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
+                  style:  TextStyle(
                     color: Palette.primaryText,
                     fontWeight: FontWeight.w600,
                     fontSize: 14,
@@ -877,7 +877,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
           const SizedBox(height: 7),
           Text(
             details,
-            style: const TextStyle(
+            style:  TextStyle(
               color: Palette.accentText,
               fontSize: 12,
               height: 1.35,
@@ -888,13 +888,13 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
             SelectableText(
               url,
               textDirection: ui.TextDirection.ltr,
-              style: const TextStyle(
+              style:  TextStyle(
                 color: Palette.primaryText,
                 fontSize: 12,
               ),
             )
           else
-            const Text(
+             Text(
               'This token cannot be recovered by the server. Create a new link to get a copyable invite URL.',
               style: TextStyle(
                 color: Palette.accentText,
@@ -952,7 +952,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                   ? 'Only the room owner or main site administrator can manage invite links.'
                   : 'Could not load invite links for this $_roomLabel.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style:  TextStyle(
                 color: Palette.primaryText,
                 fontSize: 14,
                 height: 1.4,
@@ -973,12 +973,13 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Scaffold(
       backgroundColor: Palette.background,
       appBar: AppBar(
         backgroundColor: Palette.secondary,
         elevation: 0,
-        title: const Text(
+        title:  Text(
           'Invite Links',
           style: TextStyle(
             color: Palette.primaryText,
@@ -1023,12 +1024,12 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.link, color: Palette.primary, size: 22),
+                           Icon(Icons.link, color: Palette.primary, size: 22),
                           const SizedBox(width: 11),
                           Expanded(
                             child: Text(
                               'Invite people to this $_roomLabel with links. You can set an expiry date, limit how many times a link can be used, require admin approval, or revoke a link at any time.',
-                              style: const TextStyle(
+                              style:  TextStyle(
                                 color: Palette.accentText,
                                 fontSize: 13,
                                 height: 1.4,
@@ -1061,7 +1062,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                           color: Palette.secondary,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Center(
+                        child:  Center(
                           child: Text(
                             'No invite links have been created yet.',
                             style: TextStyle(color: Palette.accentText),

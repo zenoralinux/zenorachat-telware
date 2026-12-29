@@ -56,6 +56,7 @@ class _ZenoraReactionPickerSheetState
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final height = (MediaQuery.of(context).size.height * 0.58)
         .clamp(340.0, 620.0)
         .toDouble();
@@ -67,7 +68,7 @@ class _ZenoraReactionPickerSheetState
             padding: const EdgeInsets.fromLTRB(18, 14, 12, 8),
             child: Row(
               children: [
-                const Expanded(
+                 Expanded(
                   child: Text(
                     'Choose a reaction',
                     style: TextStyle(
@@ -80,7 +81,7 @@ class _ZenoraReactionPickerSheetState
                 IconButton(
                   tooltip: 'Close',
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close, color: Palette.accentText),
+                  icon:  Icon(Icons.close, color: Palette.accentText),
                 ),
               ],
             ),
@@ -111,7 +112,7 @@ class _ZenoraReactionPickerSheetState
                 textEditingController: _searchController,
                 onEmojiSelected: (category, emoji) =>
                     widget.onSelected(emoji.emoji),
-                config: const Config(
+                config:  Config(
                   checkPlatformCompatibility: true,
                   emojiViewConfig: EmojiViewConfig(
                     emojiSizeMax: 28,
@@ -147,7 +148,7 @@ class _ZenoraReactionPickerSheetState
         .where((emoji) => query.isEmpty || emoji.toLowerCase().contains(query))
         .toList(growable: false);
     if (values.isEmpty) {
-      return const Center(
+      return  Center(
         child: Text(
           'No matching reactions',
           style: TextStyle(color: Palette.accentText),

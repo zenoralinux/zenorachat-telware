@@ -900,7 +900,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
   }
 
   Widget _ownProfilePlaceholder() {
-    return const Column(
+    return  Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -922,6 +922,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     ref.listen<UserState>(userViewModelProvider, (previous, next) {
       if (next.type == UserStateType.success) {
         ScaffoldMessenger.of(context).showSnackBar(

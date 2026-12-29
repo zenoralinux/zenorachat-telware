@@ -30,6 +30,7 @@ class MagicRecordingButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return AnimatedBuilder(
       animation: overlayController,
       builder: (context, _) {

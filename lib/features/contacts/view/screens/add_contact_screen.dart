@@ -96,7 +96,7 @@ class _AddContactScreenState extends State<AddContactScreen> {
         SnackBar(
           content: Text(
             message,
-            style: const TextStyle(color: Palette.primaryText),
+            style:  TextStyle(color: Palette.primaryText),
           ),
           behavior: SnackBarBehavior.floating,
           backgroundColor: isError ? Palette.error : Palette.secondary,
@@ -164,7 +164,7 @@ class _AddContactScreenState extends State<AddContactScreen> {
 
   Widget _buildResults() {
     if (_searching) {
-      return const Center(
+      return  Center(
         child: CircularProgressIndicator(color: Palette.accent),
       );
     }
@@ -175,13 +175,13 @@ class _AddContactScreenState extends State<AddContactScreen> {
           child: Text(
             _error!,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Palette.accentText),
+            style:  TextStyle(color: Palette.accentText),
           ),
         ),
       );
     }
     if (_query.replaceFirst(RegExp(r'^@'), '').length < 2) {
-      return const Center(
+      return  Center(
         child: Padding(
           padding: EdgeInsets.all(28),
           child: Text(
@@ -193,7 +193,7 @@ class _AddContactScreenState extends State<AddContactScreen> {
       );
     }
     if (_results.isEmpty) {
-      return const Center(
+      return  Center(
         child: Text(
           'No new users found.',
           style: TextStyle(color: Palette.accentText),
@@ -229,11 +229,12 @@ class _AddContactScreenState extends State<AddContactScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Scaffold(
       backgroundColor: Palette.background,
       appBar: AppBar(
         backgroundColor: Palette.secondary,
-        iconTheme: const IconThemeData(color: Palette.primaryText),
+        iconTheme:  IconThemeData(color: Palette.primaryText),
         leading: IconButton(
           tooltip: 'Back',
           onPressed: _saving ? null : () => context.pop(),
@@ -241,7 +242,7 @@ class _AddContactScreenState extends State<AddContactScreen> {
         ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
+          children:  [
             Text(
               'Add Contact',
               style: TextStyle(
@@ -270,9 +271,9 @@ class _AddContactScreenState extends State<AddContactScreen> {
               autofocus: true,
               onChanged: _scheduleSearch,
               textInputAction: TextInputAction.search,
-              style: const TextStyle(color: Palette.primaryText),
+              style:  TextStyle(color: Palette.primaryText),
               cursorColor: Palette.accent,
-              decoration: const InputDecoration(
+              decoration:  InputDecoration(
                 hintText: 'Name, username or public ID',
                 hintStyle: TextStyle(color: Palette.accentText),
                 prefixIcon: Icon(Icons.search, color: Palette.accentText),
@@ -297,13 +298,13 @@ class _AddContactScreenState extends State<AddContactScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(
+                       Icon(
                         Icons.history_rounded,
                         color: Palette.accent,
                         size: 22,
                       ),
                       const SizedBox(width: 12),
-                      const Expanded(
+                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -326,7 +327,7 @@ class _AddContactScreenState extends State<AddContactScreen> {
                           ],
                         ),
                       ),
-                      const Icon(
+                       Icon(
                         Icons.chevron_right_rounded,
                         color: Palette.accentText,
                       ),
@@ -336,10 +337,10 @@ class _AddContactScreenState extends State<AddContactScreen> {
               ),
             ),
           ),
-          const Divider(height: 1, color: Palette.secondary),
+           Divider(height: 1, color: Palette.secondary),
           Expanded(child: _buildResults()),
           if (_saving)
-            const LinearProgressIndicator(
+             LinearProgressIndicator(
               minHeight: 2,
               color: Palette.accent,
               backgroundColor: Palette.trinary,

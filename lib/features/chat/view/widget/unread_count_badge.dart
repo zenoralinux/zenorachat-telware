@@ -16,6 +16,7 @@ class UnreadCountBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Padding(
       padding: const EdgeInsets.only(left: 4.0),
       child: Container(

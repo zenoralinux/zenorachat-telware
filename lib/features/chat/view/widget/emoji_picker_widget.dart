@@ -138,6 +138,7 @@ class _EmojiPickerWidgetState extends State<EmojiPickerWidget>
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     // Match the last measured soft-keyboard height. Replacing the IME with a
     // panel of the same height keeps the message composer at the same Y offset.
     final panelHeight = widget.panelHeight.isFinite
@@ -158,7 +159,7 @@ class _EmojiPickerWidgetState extends State<EmojiPickerWidget>
                     key: GlobalKeyCategoryManager.addKey('emojiPicker'),
                     textEditingController: widget.textEditingController,
                     scrollController: _scrollController,
-                    config: const Config(
+                    config:  Config(
                       checkPlatformCompatibility: true,
                       emojiViewConfig: EmojiViewConfig(
                         emojiSizeMax: 28,
@@ -613,6 +614,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final sections = _sections();
     if (_sectionOrder.length != sections.length ||
         !_sectionOrder.every((key) => sections.any((section) => section.keyName == key))) {
@@ -654,7 +656,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.cloud_off_outlined, color: Palette.accentText),
+                             Icon(Icons.cloud_off_outlined, color: Palette.accentText),
                             const SizedBox(height: 8),
                             const Text('Could not load sticker packs.'),
                             TextButton(onPressed: _load, child: const Text('Retry')),
@@ -768,6 +770,7 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final enabled = _preferences.enabledPacks.toSet();
     return SafeArea(
       child: SizedBox(
@@ -1256,6 +1259,7 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final recentIds = _recent.map((item) => item.uploadId).toSet();
     final recentItems = _recent;
     final savedItems = _saved

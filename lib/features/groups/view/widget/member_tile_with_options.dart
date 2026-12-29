@@ -45,6 +45,7 @@ class MemberTileWithOptions extends ConsumerStatefulWidget {
 class _MemberTileWithOptionsState extends ConsumerState<MemberTileWithOptions> {
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return InkWell(
       onTap: widget.onTap,
       child: Padding(
@@ -91,7 +92,7 @@ class _MemberTileWithOptionsState extends ConsumerState<MemberTileWithOptions> {
                     children: [
                       Text(
                         widget.text,
-                        style: const TextStyle(
+                        style:  TextStyle(
                           fontSize: 16,
                           color: Palette.primaryText,
                         ),
@@ -100,7 +101,7 @@ class _MemberTileWithOptionsState extends ConsumerState<MemberTileWithOptions> {
                       if (widget.moreInfo != null)
                         Text(
                           widget.moreInfo!,
-                          style: const TextStyle(
+                          style:  TextStyle(
                             fontSize: 14,
                             color: Palette.accent,
                           ),
@@ -109,14 +110,14 @@ class _MemberTileWithOptionsState extends ConsumerState<MemberTileWithOptions> {
                   ),
                   Text(
                     widget.subtext,
-                    style: const TextStyle(
+                    style:  TextStyle(
                       fontSize: 13,
                       color: Palette.accentText,
                     ),
                     textAlign: TextAlign.left,
                   ),
                   if (widget.showDivider)
-                    const Divider(color: Palette.secondary),
+                     Divider(color: Palette.secondary),
                 ],
               ),
             ),
@@ -163,7 +164,7 @@ class _MemberTileWithOptionsState extends ConsumerState<MemberTileWithOptions> {
                         ),
                       ];
                     },
-                    icon: const Icon(
+                    icon:  Icon(
                       Icons.more_vert,
                       color: Palette.accent,
                     ),

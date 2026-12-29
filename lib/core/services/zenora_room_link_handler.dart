@@ -577,7 +577,7 @@ class ZenoraRoomLinkHandler {
                                 (room['name'] ?? kind).toString(),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style:  TextStyle(
                                   color: Palette.primaryText,
                                   fontSize: 18,
                                   fontWeight: FontWeight.w700,
@@ -590,7 +590,7 @@ class ZenoraRoomLinkHandler {
                                     (_int(room['member_count']) > 0
                                         ? ' · ${_int(room['member_count'])} members'
                                         : ''),
-                                style: const TextStyle(
+                                style:  TextStyle(
                                   color: Palette.accentText,
                                   fontSize: 13,
                                 ),
@@ -604,7 +604,7 @@ class ZenoraRoomLinkHandler {
                       const SizedBox(height: 16),
                       Text(
                         (room['bio'] ?? '').toString(),
-                        style: const TextStyle(
+                        style:  TextStyle(
                           color: Palette.primaryText,
                           fontSize: 14,
                           height: 1.45,
@@ -620,7 +620,7 @@ class ZenoraRoomLinkHandler {
                           color: Palette.trinary,
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Row(
+                        child:  Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Icon(
@@ -655,7 +655,7 @@ class ZenoraRoomLinkHandler {
                             color: Palette.valid.withAlpha(70),
                           ),
                         ),
-                        child: const Row(
+                        child:  Row(
                           children: [
                             Icon(
                               Icons.check_circle_outline_rounded,
@@ -681,7 +681,7 @@ class ZenoraRoomLinkHandler {
                       const SizedBox(height: 12),
                       Text(
                         errorText!,
-                        style: const TextStyle(
+                        style:  TextStyle(
                           color: Palette.error,
                           fontSize: 13,
                         ),

@@ -27,14 +27,14 @@ Future<String?> showZenoraContactNameDialog({
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style:  TextStyle(
                   color: Palette.primaryText,
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+               Text(
                 'Choose the name shown in your contacts.',
                 style: TextStyle(
                   color: Palette.accentText,
@@ -48,12 +48,12 @@ Future<String?> showZenoraContactNameDialog({
                 autofocus: true,
                 maxLength: 64,
                 textCapitalization: TextCapitalization.words,
-                style: const TextStyle(color: Palette.primaryText),
+                style:  TextStyle(color: Palette.primaryText),
                 cursorColor: Palette.accent,
                 decoration: InputDecoration(
                   hintText: 'Contact name',
-                  hintStyle: const TextStyle(color: Palette.accentText),
-                  counterStyle: const TextStyle(color: Palette.accentText),
+                  hintStyle:  TextStyle(color: Palette.accentText),
+                  counterStyle:  TextStyle(color: Palette.accentText),
                   filled: true,
                   fillColor: Palette.trinary,
                   contentPadding: const EdgeInsets.symmetric(
@@ -66,11 +66,11 @@ Future<String?> showZenoraContactNameDialog({
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Palette.quaternary),
+                    borderSide:  BorderSide(color: Palette.quaternary),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Palette.accent),
+                    borderSide:  BorderSide(color: Palette.accent),
                   ),
                 ),
               ),
@@ -159,7 +159,7 @@ Future<bool> showZenoraContactConfirmationDialog({
                   Expanded(
                     child: Text(
                       title,
-                      style: const TextStyle(
+                      style:  TextStyle(
                         color: Palette.primaryText,
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
@@ -172,7 +172,7 @@ Future<bool> showZenoraContactConfirmationDialog({
               const SizedBox(height: 14),
               Text(
                 message,
-                style: const TextStyle(
+                style:  TextStyle(
                   color: Palette.accentText,
                   fontSize: 14,
                   height: 1.45,

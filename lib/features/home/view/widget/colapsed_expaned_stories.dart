@@ -40,9 +40,10 @@ class _ColapsedStoriesState extends State<ColapsedStories> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return isAppBarCollapsed
         ? const ColapsedStorySection()
-        : const Text(
+        :  Text(
             'Zenora chat',
             style: TextStyle(
                 fontWeight: FontWeight.bold,
@@ -88,6 +89,7 @@ class _ExpandedStoriesState extends State<ExpandedStories> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return FlexibleSpaceBar(
                   background: !isAppBarCollapsed
                       ? const ExpandedStoriesSection()

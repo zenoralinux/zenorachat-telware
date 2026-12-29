@@ -257,6 +257,7 @@ class _BlockUserScreen extends ConsumerState<BlockUserScreen>
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final chats = ref.watch(chatsViewModelProvider.notifier).getPrivateChats();
     _updateBlockScreenChats(chats);
     return Scaffold(
@@ -280,7 +281,7 @@ class _BlockUserScreen extends ConsumerState<BlockUserScreen>
           controller: _tabController,
           dividerHeight: 0,
           padding: const EdgeInsets.only(top: 4),
-          indicator: const BoxDecoration(
+          indicator:  BoxDecoration(
             borderRadius: BorderRadius.only(
               topLeft: Radius.circular(3),
               topRight: Radius.circular(3),
@@ -294,7 +295,7 @@ class _BlockUserScreen extends ConsumerState<BlockUserScreen>
           ),
           indicatorWeight: 0,
           indicatorPadding: const EdgeInsets.only(top: 44),
-          labelStyle: const TextStyle(
+          labelStyle:  TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 15,
             color: Palette.primary,

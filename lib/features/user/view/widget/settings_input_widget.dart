@@ -12,7 +12,7 @@ class SettingsInputWidget extends StatefulWidget {
   final int lettersCap;
   final shakeKey;
 
-  const SettingsInputWidget({
+   SettingsInputWidget({
     super.key,
     required this.controller,
     this.placeholder = "",
@@ -46,6 +46,7 @@ class _SettingsInputWidgetState extends State<SettingsInputWidget> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     int remainingChars = widget.lettersCap >= 0
         ? widget.lettersCap - widget.controller.text.length
         : -1;

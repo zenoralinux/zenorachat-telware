@@ -97,6 +97,7 @@ class _StorageUsageScreenState extends State<StorageUsageScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final snapshot = _snapshot ?? ZenoraStorageUsageSnapshot(
       bytesByCategory: <String, int>{for (final key in _icons.keys) key: 0},
       fileCount: 0,

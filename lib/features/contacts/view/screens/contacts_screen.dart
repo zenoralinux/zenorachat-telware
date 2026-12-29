@@ -115,7 +115,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
         SnackBar(
           content: Text(
             message,
-            style: const TextStyle(color: Palette.primaryText),
+            style:  TextStyle(color: Palette.primaryText),
           ),
           behavior: SnackBarBehavior.floating,
           backgroundColor: isError ? Palette.error : Palette.secondary,
@@ -243,7 +243,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
 
   Widget _buildBody(List<ZenoraContact> visible) {
     if (_loading) {
-      return const Center(
+      return  Center(
         child: CircularProgressIndicator(color: Palette.accent),
       );
     }
@@ -257,7 +257,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
       return _ContactsEmptyView(onAddContact: _openAddContact);
     }
     if (visible.isEmpty) {
-      return const Center(
+      return  Center(
         child: Text(
           'No contacts match your search.',
           style: TextStyle(color: Palette.accentText),
@@ -303,6 +303,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final visible = _visibleContacts;
     final allVisibleSelected = visible.isNotEmpty &&
         visible.every((contact) => _selectedIds.contains(contact.userId));
@@ -311,13 +312,13 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
       backgroundColor: Palette.background,
       appBar: AppBar(
         backgroundColor: Palette.secondary,
-        iconTheme: const IconThemeData(color: Palette.primaryText),
+        iconTheme:  IconThemeData(color: Palette.primaryText),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               _selectionMode ? '${_selectedIds.length} selected' : 'Contacts',
-              style: const TextStyle(
+              style:  TextStyle(
                 color: Palette.primaryText,
                 fontSize: Sizes.primaryText,
                 fontWeight: FontWeight.w500,
@@ -327,7 +328,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
               _selectionMode
                   ? 'Select people to remove'
                   : '${_contacts.length} contacts',
-              style: const TextStyle(
+              style:  TextStyle(
                 color: Palette.accentText,
                 fontSize: Sizes.secondaryText,
                 fontWeight: FontWeight.w500,
@@ -377,7 +378,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                       _loadContacts(forceRefresh: true);
                     }
                   },
-                  itemBuilder: (context) => const [
+                  itemBuilder: (context) =>  [
                     PopupMenuItem(
                       value: 'select',
                       child: Text(
@@ -403,10 +404,10 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
             child: TextField(
               controller: _searchController,
               onChanged: (_) => setState(() {}),
-              style: const TextStyle(color: Palette.primaryText),
+              style:  TextStyle(color: Palette.primaryText),
               cursorColor: Palette.accent,
               textInputAction: TextInputAction.search,
-              decoration: const InputDecoration(
+              decoration:  InputDecoration(
                 hintText: 'Search contacts',
                 hintStyle: TextStyle(color: Palette.accentText),
                 prefixIcon: Icon(Icons.search, color: Palette.accentText),
@@ -430,19 +431,20 @@ class _ContactsEmptyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+             Icon(
               Icons.contacts_outlined,
               size: 58,
               color: Palette.accentText,
             ),
             const SizedBox(height: 14),
-            const Text(
+             Text(
               'No contacts yet',
               style: TextStyle(
                 color: Palette.primaryText,
@@ -451,7 +453,7 @@ class _ContactsEmptyView extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+             Text(
               'Add people to your Zenora contacts to find them here and start a chat.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Palette.accentText, height: 1.4),
@@ -489,10 +491,10 @@ class _ContactsErrorView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off_outlined,
+               Icon(Icons.cloud_off_outlined,
                   size: 48, color: Palette.accentText),
               const SizedBox(height: 12),
-              const Text(
+               Text(
                 'Contacts could not be loaded',
                 style: TextStyle(
                   color: Palette.primaryText,
@@ -504,7 +506,7 @@ class _ContactsErrorView extends StatelessWidget {
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Palette.accentText),
+                style:  TextStyle(color: Palette.accentText),
               ),
               const SizedBox(height: 18),
               FilledButton.icon(

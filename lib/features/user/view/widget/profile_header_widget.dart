@@ -56,7 +56,7 @@ class ProfileHeader extends ConsumerWidget {
               child: photoBytes == null
                   ? Text(
                       getInitials(displayName),
-                      style: const TextStyle(
+                      style:  TextStyle(
                         fontWeight: FontWeight.w500,
                         color: Palette.primaryText,
                       ),

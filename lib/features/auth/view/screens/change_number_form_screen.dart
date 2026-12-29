@@ -92,6 +92,7 @@ class _ChangeNumberFormScreen extends ConsumerState<ChangeNumberFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     ref.listen<UserState>(userViewModelProvider, (previous, next) {
       if (next.type == UserStateType.success) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -126,14 +127,14 @@ class _ChangeNumberFormScreen extends ConsumerState<ChangeNumberFormScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: <Widget>[
-                  const TitleElement(
+                   TitleElement(
                     name: 'New Number',
                     color: Palette.primaryText,
                     fontSize: Sizes.primaryText,
                     fontWeight: FontWeight.bold,
                     padding: EdgeInsets.only(bottom: 10),
                   ),
-                  const TitleElement(
+                   TitleElement(
                       name:
                           'Your new number will receive a confirmation code via SMS.',
                       color: Palette.accentText,

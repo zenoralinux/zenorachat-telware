@@ -287,6 +287,7 @@ class _VideoNoteTrimEditorState extends State<VideoNoteTrimEditor> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final player = _player;
     final readyPlayer = _ready &&
             player != null &&
@@ -501,6 +502,7 @@ class _VideoNoteTrimBarState extends State<VideoNoteTrimBar> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final startFraction = (_start / _duration).clamp(0.0, 1.0).toDouble();
     final endFraction = (_end / _duration).clamp(0.0, 1.0).toDouble();
     final playbackFraction =
@@ -766,6 +768,7 @@ class _TrimAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Tooltip(
       message: tooltip,
       child: Material(

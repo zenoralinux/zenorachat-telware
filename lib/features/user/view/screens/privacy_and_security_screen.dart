@@ -238,6 +238,7 @@ class _PrivacySettingsScreen extends ConsumerState<PrivacySettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final privacyState = ref.watch(zenoraPrivacyControllerProvider);
     _privacySettings = privacyState.settings;
     _updateDependencies();

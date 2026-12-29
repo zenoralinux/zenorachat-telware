@@ -345,7 +345,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
         leading: Icon(icon, color: Palette.primary, size: 23),
         title: Text(
           title,
-          style: const TextStyle(
+          style:  TextStyle(
             color: Palette.primaryText,
             fontSize: 15,
             fontWeight: FontWeight.w500,
@@ -353,9 +353,9 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
         ),
         subtitle: Text(
           subtitle,
-          style: const TextStyle(color: Palette.accentText, fontSize: 12),
+          style:  TextStyle(color: Palette.accentText, fontSize: 12),
         ),
-        trailing: const Icon(Icons.chevron_right, color: Palette.accentText),
+        trailing:  Icon(Icons.chevron_right, color: Palette.accentText),
         onTap: onTap,
       ),
     );
@@ -461,7 +461,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                 name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style:  TextStyle(
                   color: Palette.primaryText,
                   fontSize: 15,
                   fontWeight: FontWeight.w500,
@@ -469,7 +469,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
               ),
             ),
             if (_asInt(member['is_verified']) == 1)
-              const Padding(
+               Padding(
                 padding: EdgeInsetsDirectional.only(start: 4),
                 child: Icon(Icons.verified, color: Palette.primary, size: 16),
               ),
@@ -486,7 +486,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
         ),
         trailing: canShowMenu
             ? PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert, color: Palette.accentText),
+                icon:  Icon(Icons.more_vert, color: Palette.accentText),
                 onSelected: (action) {
                   if (action == 'admin') {
                     _openMemberAdminRights(member);
@@ -558,13 +558,13 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.cloud_off_outlined,
+                   Icon(Icons.cloud_off_outlined,
                       color: Palette.accentText, size: 34),
                   const SizedBox(height: 12),
                   Text(
                     _error!,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Palette.accentText),
+                    style:  TextStyle(color: Palette.accentText),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton(
@@ -601,7 +601,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                         ? 'No people match this search.'
                         : _emptyText(),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Palette.accentText),
+                    style:  TextStyle(color: Palette.accentText),
                   ),
                 ],
               ),
@@ -645,6 +645,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final title = _filter == 'banned' ? 'Removed Users' : 'Members';
     return Scaffold(
       backgroundColor: Palette.background,
@@ -655,8 +656,8 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                 controller: _searchController,
                 autofocus: true,
                 onChanged: _onSearchChanged,
-                style: const TextStyle(color: Palette.primaryText),
-                decoration: const InputDecoration(
+                style:  TextStyle(color: Palette.primaryText),
+                decoration:  InputDecoration(
                   hintText: 'Search members',
                   border: InputBorder.none,
                   hintStyle: TextStyle(color: Palette.accentText),
@@ -664,7 +665,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
               )
             : Text(
                 title,
-                style: const TextStyle(
+                style:  TextStyle(
                   color: Palette.primaryText,
                   fontSize: Sizes.primaryText,
                   fontWeight: FontWeight.w500,
@@ -709,7 +710,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                       _filter == 'banned'
                           ? '$_filteredTotal removed'
                           : '$_totalMembers members',
-                      style: const TextStyle(
+                      style:  TextStyle(
                         color: Palette.accentText,
                         fontSize: 13,
                       ),

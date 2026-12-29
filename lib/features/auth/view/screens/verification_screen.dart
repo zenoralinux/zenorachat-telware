@@ -145,6 +145,7 @@ class _VerificationScreen extends ConsumerState<VerificationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Scaffold(
       backgroundColor: Palette.secondary,
       appBar: AppBar(
@@ -162,7 +163,7 @@ class _VerificationScreen extends ConsumerState<VerificationScreen> {
                 width: 120,
                 height: 120,
               ),
-              const TitleElement(
+               TitleElement(
                 name: 'Check Your Email',
                 color: Palette.primaryText,
                 fontSize: 18,
@@ -228,7 +229,7 @@ class _VerificationScreen extends ConsumerState<VerificationScreen> {
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const TitleElement(
+                         TitleElement(
                           name: 'Resend code in',
                           color: Palette.accentText,
                           fontSize: Sizes.secondaryText,

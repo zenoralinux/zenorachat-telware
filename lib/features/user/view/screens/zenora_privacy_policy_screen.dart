@@ -75,6 +75,7 @@ class _ZenoraPrivacyPolicyScreenState
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final state = ref.watch(zenoraPrivacyControllerProvider);
     final saved = state.settings[widget.policyKey] ?? 'everybody';
     final selected = _draft ?? saved;

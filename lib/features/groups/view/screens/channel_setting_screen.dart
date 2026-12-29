@@ -163,13 +163,14 @@ class _ChannelSettingScreenState extends State<ChannelSettingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final showPublicLink = _channelType == 'Public';
     return Scaffold(
       appBar: AppBar(
         title: const Text('Channel Settings'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.check, color: Palette.primaryText),
+            icon:  Icon(Icons.check, color: Palette.primaryText),
             onPressed: _isCheckingUsername ? null : _continue,
           ),
         ],
@@ -179,7 +180,7 @@ class _ChannelSettingScreenState extends State<ChannelSettingScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+             Text(
               'Channel type',
               style: TextStyle(
                 fontSize: 15,
@@ -191,7 +192,7 @@ class _ChannelSettingScreenState extends State<ChannelSettingScreen> {
             RadioListTile(
               activeColor: Palette.primary,
               title: const Text('Public Channel'),
-              subtitle: const Text(
+              subtitle:  Text(
                 'Public channels can be found in search, anyone can join them.',
                 style: TextStyle(color: Palette.accentText, fontSize: 11.5),
               ),
@@ -202,7 +203,7 @@ class _ChannelSettingScreenState extends State<ChannelSettingScreen> {
             RadioListTile(
               activeColor: Palette.primary,
               title: const Text('Private Channel'),
-              subtitle: const Text(
+              subtitle:  Text(
                 'Private channels can only be joined via an invite link.',
                 style: TextStyle(color: Palette.accentText, fontSize: 11.5),
               ),
@@ -212,7 +213,7 @@ class _ChannelSettingScreenState extends State<ChannelSettingScreen> {
             ),
             if (showPublicLink) ...[
               const SizedBox(height: 16),
-              const Text('Permanent link', style: TextStyle(
+               Text('Permanent link', style: TextStyle(
                 fontSize: 15, fontWeight: FontWeight.bold, color: Palette.primary,
               )),
               const SizedBox(height: 8),
@@ -230,7 +231,7 @@ class _ChannelSettingScreenState extends State<ChannelSettingScreen> {
               ),
               const SizedBox(height: 8),
               if (_isCheckingUsername)
-                const Row(children: [
+                 Row(children: [
                   SizedBox(width: 14, height: 14,
                     child: CircularProgressIndicator(strokeWidth: 2)),
                   SizedBox(width: 8),
@@ -245,7 +246,7 @@ class _ChannelSettingScreenState extends State<ChannelSettingScreen> {
                 Text(_usernameError!,
                   style: const TextStyle(color: Colors.red, fontSize: 11.5))
               else
-                const Text(
+                 Text(
                   'Use 4–32 lowercase letters, numbers or underscores. The username must start with a letter and cannot end with an underscore.',
                   style: TextStyle(color: Palette.accentText, fontSize: 11.5),
                 ),

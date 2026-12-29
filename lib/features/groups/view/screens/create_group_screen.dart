@@ -179,7 +179,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off, color: Palette.accentText, size: 30),
+               Icon(Icons.cloud_off, color: Palette.accentText, size: 30),
               const SizedBox(height: 10),
               const Text('Could not load contacts.'),
               const SizedBox(height: 8),
@@ -198,7 +198,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
           searchController.text.trim().length >= 2
               ? 'No users found'
               : 'No contacts or recent chats found',
-          style: const TextStyle(color: Palette.accentText),
+          style:  TextStyle(color: Palette.accentText),
         ),
       );
     }
@@ -235,6 +235,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Scaffold(
       backgroundColor: Palette.background,
       appBar: AppBar(
@@ -246,7 +247,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+             Text(
               'New Group',
               style: TextStyle(
                 color: Palette.primaryText,
@@ -258,7 +259,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
               _selectedUsers.isEmpty
                   ? 'up to $_maxSelection members'
                   : '${_selectedUsers.length} of $_maxSelection selected',
-              style: const TextStyle(
+              style:  TextStyle(
                 color: Palette.accentText,
                 fontSize: Sizes.secondaryText,
                 fontWeight: FontWeight.w500,
@@ -274,7 +275,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
             child: TextField(
               controller: searchController,
               onChanged: _onSearchChanged,
-              decoration: const InputDecoration(
+              decoration:  InputDecoration(
                 hintText: 'Who would you like to add?',
                 hintStyle: TextStyle(color: Palette.accentText),
                 prefixIcon: Icon(Icons.search, color: Palette.accentText),

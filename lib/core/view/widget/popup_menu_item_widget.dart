@@ -20,6 +20,7 @@ class PopupMenuItemWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Container(
         color: Palette.secondary,
         child: Padding(

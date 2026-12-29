@@ -121,6 +121,7 @@ class _SenderNameWidgetState extends ConsumerState<SenderNameWidget> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     if (widget.isSentByMe || !widget.showInfo) {
       return const SizedBox.shrink();
     }
@@ -153,6 +154,7 @@ class SenderNameHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final title = adminTitle.trim();
     return Row(
       textDirection: TextDirection.ltr,
@@ -181,7 +183,7 @@ class SenderNameHeader extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.right,
-              style: const TextStyle(
+              style:  TextStyle(
                 fontWeight: FontWeight.w600,
                 color: Palette.accentText,
                 fontSize: 11,

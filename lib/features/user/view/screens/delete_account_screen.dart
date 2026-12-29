@@ -169,6 +169,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Scaffold(
       appBar: const ToolbarWidget(title: 'Delete Account'),
       backgroundColor: Palette.secondary,
@@ -185,7 +186,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: Colors.redAccent.withOpacity(0.28)),
                 ),
-                child: const Column(
+                child:  Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
@@ -213,7 +214,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
               if (_loadingPolicy)
                 const Center(child: CircularProgressIndicator())
               else if (!_deletionEnabled)
-                const Text(
+                 Text(
                   'Account deletion is disabled by the administrator.',
                   style: TextStyle(color: Palette.accentText, height: 1.4),
                 )

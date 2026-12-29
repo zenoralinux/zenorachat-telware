@@ -67,6 +67,7 @@ class _PhonePrivacyScreenState extends ConsumerState<PhonePrivacyScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final privacyState = ref.watch(zenoraPrivacyControllerProvider);
     final savedPrivateUsername =
         privacyState.settings[ZenoraPrivacyPolicies.privateUsername] ?? 'everybody';

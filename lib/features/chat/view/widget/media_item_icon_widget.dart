@@ -25,6 +25,7 @@ class MediaItemIconWidget extends StatefulWidget {
 class _MediaItemIconWidgetState extends State<MediaItemIconWidget> {
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return GestureDetector(
       onTap: widget.onClick,
       child: Column(

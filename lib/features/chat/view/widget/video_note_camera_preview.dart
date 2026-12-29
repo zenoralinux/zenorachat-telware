@@ -57,6 +57,7 @@ class VideoNoteCircularPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return SizedBox(
       width: size,
       height: size,
@@ -107,6 +108,7 @@ class VideoNoteFloatingPreviewLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Column(
       key: const ValueKey<String>('video-note-floating-preview-layout'),
       mainAxisSize: MainAxisSize.min,
@@ -147,6 +149,7 @@ class VideoNoteCameraPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final cameraReady = controller?.value.isInitialized == true;
     final cameraValue = cameraReady ? controller!.value : null;
     final previewOrientation = cameraValue == null

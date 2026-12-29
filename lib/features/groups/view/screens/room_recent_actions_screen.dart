@@ -348,7 +348,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                       padding: const EdgeInsets.fromLTRB(20, 16, 16, 10),
                       child: Row(
                         children: [
-                          const Expanded(
+                           Expanded(
                             child: Text(
                               'Filter Recent Actions',
                               style: TextStyle(
@@ -409,7 +409,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                                 allActors.length.toString(),
                           ),
                           if (_actors.isEmpty)
-                            const Padding(
+                             Padding(
                               padding: EdgeInsets.all(14),
                               child: Text(
                                 'No administrator activity was recorded for this room.',
@@ -432,7 +432,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                                 });
                               },
                               activeColor: Palette.primary,
-                              title: const Text(
+                              title:  Text(
                                 'All administrators',
                                 style: TextStyle(
                                   color: Palette.primaryText,
@@ -467,7 +467,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                                   _actorName(actor),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style:  TextStyle(
                                     color: Palette.primaryText,
                                     fontSize: 14,
                                   ),
@@ -536,7 +536,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
           Expanded(
             child: Text(
               title.toUpperCase(),
-              style: const TextStyle(
+              style:  TextStyle(
                 color: Palette.accentText,
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
@@ -546,7 +546,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
           ),
           Text(
             count,
-            style: const TextStyle(
+            style:  TextStyle(
               color: Palette.accentText,
               fontSize: 11,
               fontWeight: FontWeight.w600,
@@ -579,7 +579,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
         collapsedIconColor: Palette.accentText,
         title: Text(
           title,
-          style: const TextStyle(
+          style:  TextStyle(
             color: Palette.primaryText,
             fontSize: 14,
             fontWeight: FontWeight.w500,
@@ -590,7 +590,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
               '/' +
               types.length.toString() +
               ' selected',
-          style: const TextStyle(
+          style:  TextStyle(
             color: Palette.accentText,
             fontSize: 11,
           ),
@@ -604,7 +604,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
               activeColor: Palette.primary,
               title: Text(
                 ZenoraRoomActivityRepository.eventLabels[type] ?? type,
-                style: const TextStyle(
+                style:  TextStyle(
                   color: Palette.primaryText,
                   fontSize: 13,
                 ),
@@ -642,7 +642,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+               Icon(
                 Icons.cloud_off_outlined,
                 color: Palette.accentText,
                 size: 36,
@@ -651,7 +651,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
               Text(
                 _error!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style:  TextStyle(
                   color: Palette.accentText,
                   fontSize: 13,
                 ),
@@ -671,13 +671,13 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           const SizedBox(height: 92),
-          const Icon(
+           Icon(
             Icons.history_toggle_off_outlined,
             color: Palette.accentText,
             size: 48,
           ),
           const SizedBox(height: 14),
-          const Center(
+           Center(
             child: Text(
               'No recent actions',
               style: TextStyle(
@@ -688,7 +688,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
             ),
           ),
           const SizedBox(height: 6),
-          const Center(
+           Center(
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: 28),
               child: Text(
@@ -758,7 +758,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
             child: Text(
               _dayLabel(value),
-              style: const TextStyle(
+              style:  TextStyle(
                 color: Palette.primaryText,
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
@@ -808,7 +808,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                 Text(
                   item.summary.isNotEmpty ? item.summary : eventLabel,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style:  TextStyle(
                     color: Palette.primaryText,
                     fontSize: 12,
                   ),
@@ -816,7 +816,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                 const SizedBox(height: 3),
                 Text(
                   _timeLabel(item.createdAt),
-                  style: const TextStyle(
+                  style:  TextStyle(
                     color: Palette.accentText,
                     fontSize: 10,
                   ),
@@ -868,7 +868,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                             actor,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style:  TextStyle(
                               color: Palette.primaryText,
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
@@ -878,7 +878,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                         const SizedBox(width: 8),
                         Text(
                           _timeLabel(item.createdAt),
-                          style: const TextStyle(
+                          style:  TextStyle(
                             color: Palette.accentText,
                             fontSize: 10,
                           ),
@@ -888,7 +888,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                     const SizedBox(height: 3),
                     Text(
                       eventLabel,
-                      style: const TextStyle(
+                      style:  TextStyle(
                         color: Palette.primary,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -898,7 +898,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                       const SizedBox(height: 4),
                       Text(
                         item.summary,
-                        style: const TextStyle(
+                        style:  TextStyle(
                           color: Palette.primaryText,
                           fontSize: 12,
                         ),
@@ -908,7 +908,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                       const SizedBox(height: 4),
                       Text(
                         'Member: ' + target,
-                        style: const TextStyle(
+                        style:  TextStyle(
                           color: Palette.accentText,
                           fontSize: 11,
                         ),
@@ -934,7 +934,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                               item.eventType == 'message.deleted'
                                   ? 'Deleted message snapshot'
                                   : 'Message snapshot',
-                              style: const TextStyle(
+                              style:  TextStyle(
                                 color: Palette.accentText,
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
@@ -946,7 +946,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                                 messageText,
                                 maxLines: 4,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style:  TextStyle(
                                   color: Palette.primaryText,
                                   fontSize: 12,
                                 ),
@@ -956,7 +956,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                               const SizedBox(height: 4),
                               Row(
                                 children: [
-                                  const Icon(
+                                   Icon(
                                     Icons.attach_file,
                                     color: Palette.accentText,
                                     size: 14,
@@ -967,7 +967,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                                       fileName,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style:  TextStyle(
                                         color: Palette.accentText,
                                         fontSize: 11,
                                       ),
@@ -1012,7 +1012,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                 width: 106,
                 child: Text(
                   _fieldLabel(key),
-                  style: const TextStyle(
+                  style:  TextStyle(
                     color: Palette.accentText,
                     fontSize: 11,
                   ),
@@ -1023,7 +1023,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                   oldValue + '  →  ' + newValue,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style:  TextStyle(
                     color: Palette.primaryText,
                     fontSize: 11,
                   ),
@@ -1161,6 +1161,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Scaffold(
       backgroundColor: Palette.background,
       appBar: AppBar(
@@ -1168,15 +1169,15 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
         leading: IconButton(
           tooltip: 'Back',
           onPressed: () => context.pop(),
-          icon: const Icon(Icons.arrow_back, color: Palette.primaryText),
+          icon:  Icon(Icons.arrow_back, color: Palette.primaryText),
         ),
         title: _isSearching
             ? TextField(
                 controller: _searchController,
                 autofocus: true,
                 onChanged: _onSearchChanged,
-                style: const TextStyle(color: Palette.primaryText),
-                decoration: const InputDecoration(
+                style:  TextStyle(color: Palette.primaryText),
+                decoration:  InputDecoration(
                   hintText: 'Search recent actions',
                   hintStyle: TextStyle(color: Palette.accentText),
                   border: InputBorder.none,
@@ -1184,7 +1185,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
               )
             : Text(
                 'Recent Actions',
-                style: const TextStyle(
+                style:  TextStyle(
                   color: Palette.primaryText,
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
@@ -1202,7 +1203,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
           IconButton(
             tooltip: 'Filter',
             onPressed: _openFilters,
-            icon: const Icon(
+            icon:  Icon(
               Icons.filter_list,
               color: Palette.primaryText,
             ),
@@ -1210,7 +1211,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
           IconButton(
             tooltip: 'Refresh',
             onPressed: _refresh,
-            icon: const Icon(
+            icon:  Icon(
               Icons.refresh,
               color: Palette.primaryText,
             ),
@@ -1225,7 +1226,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
             child: Row(
               children: [
-                const Icon(
+                 Icon(
                   Icons.info_outline,
                   color: Palette.accentText,
                   size: 15,
@@ -1236,7 +1237,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                     'Only the last ' +
                         _retentionHours.toString() +
                         ' hours of admin activity are retained.',
-                    style: const TextStyle(
+                    style:  TextStyle(
                       color: Palette.accentText,
                       fontSize: 11,
                     ),

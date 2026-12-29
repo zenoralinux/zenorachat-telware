@@ -293,7 +293,7 @@ class _PrivacyExceptionsScreenState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off, color: Palette.accentText, size: 30),
+               Icon(Icons.cloud_off, color: Palette.accentText, size: 30),
               const SizedBox(height: 10),
               const Text('Could not load users.'),
               const SizedBox(height: 8),
@@ -312,7 +312,7 @@ class _PrivacyExceptionsScreenState
       return Center(
         child: Text(
           hasQuery ? 'No users found' : 'No contacts found',
-          style: const TextStyle(color: Palette.accentText),
+          style:  TextStyle(color: Palette.accentText),
         ),
       );
     }
@@ -354,7 +354,7 @@ class _PrivacyExceptionsScreenState
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+             Text(
               'Add Users',
               style: TextStyle(
                 color: Palette.primaryText,
@@ -364,7 +364,7 @@ class _PrivacyExceptionsScreenState
             ),
             Text(
               '${_selected.length} selected',
-              style: const TextStyle(
+              style:  TextStyle(
                 color: Palette.accentText,
                 fontSize: Sizes.secondaryText,
                 fontWeight: FontWeight.w500,
@@ -381,7 +381,7 @@ class _PrivacyExceptionsScreenState
               controller: _searchController,
               onChanged: _onSearchChanged,
               textInputAction: TextInputAction.search,
-              decoration: const InputDecoration(
+              decoration:  InputDecoration(
                 hintText: 'Add contacts to your privacy list',
                 hintStyle: TextStyle(color: Palette.accentText),
                 prefixIcon: Icon(Icons.search, color: Palette.accentText),
@@ -405,6 +405,7 @@ class _PrivacyExceptionsScreenState
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final theme = Theme.of(context);
     if (_showPicker) return _buildPickerScreen();
 

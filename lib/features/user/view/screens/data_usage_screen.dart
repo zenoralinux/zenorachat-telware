@@ -56,6 +56,7 @@ class _DataUsageScreenState extends State<DataUsageScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final snapshot = _snapshot ?? ZenoraDataUsageSnapshot.fromMap(null);
     final sent = snapshot.sentFor(_network);
     final received = snapshot.receivedFor(_network);

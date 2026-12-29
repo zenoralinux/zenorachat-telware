@@ -47,10 +47,11 @@ class _TimerDisplayState extends State<TimerDisplay> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Center(
       child: Text(
         _formatTime(_elapsedTime),
-        style: const TextStyle(
+        style:  TextStyle(
           fontSize: 18,
           color: Palette.primaryText,
         ),

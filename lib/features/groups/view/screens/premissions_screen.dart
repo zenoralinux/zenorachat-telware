@@ -194,7 +194,7 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
         alignment: AlignmentDirectional.centerStart,
         child: Text(
           title.toUpperCase(),
-          style: const TextStyle(
+          style:  TextStyle(
             color: Palette.accentText,
             fontSize: 13,
             fontWeight: FontWeight.w500,
@@ -223,7 +223,7 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
             leading: Icon(icon, size: 22, color: Palette.accentText),
             title: Text(
               title,
-              style: const TextStyle(
+              style:  TextStyle(
                 color: Palette.primaryText,
                 fontSize: 16,
                 fontWeight: FontWeight.w400,
@@ -233,7 +233,7 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
               padding: const EdgeInsets.only(top: 3),
               child: Text(
                 subtitle,
-                style: const TextStyle(
+                style:  TextStyle(
                   color: Palette.accentText,
                   fontSize: 12,
                 ),
@@ -251,7 +251,7 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
                 : () => _togglePermission(permission, !enabled),
           ),
           if (showDivider)
-            const Padding(
+             Padding(
               padding: EdgeInsetsDirectional.only(start: 56),
               child: Divider(height: 1, thickness: 0.5, color: Palette.trinary),
             ),
@@ -268,7 +268,7 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
           child: Text(
             'Choose what regular group members are allowed to send or do. Administrator rights are managed separately.',
-            style: const TextStyle(
+            style:  TextStyle(
               color: Palette.accentText,
               fontSize: 13,
               height: 1.4,
@@ -351,7 +351,7 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           child: Text(
             'Changes apply to all regular members. Existing administrator rights and individual moderation actions remain separate.',
-            style: const TextStyle(
+            style:  TextStyle(
               color: Palette.accentText,
               fontSize: 12,
               height: 1.4,
@@ -364,6 +364,7 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return PopScope<Object?>(
       canPop: !_hasChanges && !_isSaving,
       onPopInvokedWithResult: (didPop, result) {
@@ -387,7 +388,7 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
                     }
                   },
           ),
-          title: const Text(
+          title:  Text(
             'Permissions',
             style: TextStyle(
               color: Palette.primaryText,
@@ -420,7 +421,7 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
           ],
         ),
         body: _isLoading
-            ? const Center(
+            ?  Center(
                 child: CircularProgressIndicator(color: Palette.primary),
               )
             : _loadError != null
@@ -430,7 +431,7 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
+                           Icon(
                             Icons.error_outline,
                             size: 38,
                             color: Palette.accentText,
@@ -439,7 +440,7 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
                           Text(
                             _loadError!,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style:  TextStyle(
                               color: Palette.primaryText,
                               fontSize: 14,
                             ),

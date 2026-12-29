@@ -48,6 +48,7 @@ class ZenoraRecordingComposer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Container(
       key: const ValueKey<String>('zenora-shared-recording-composer-surface'),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),

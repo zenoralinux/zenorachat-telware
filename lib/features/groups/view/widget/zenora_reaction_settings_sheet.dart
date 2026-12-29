@@ -96,7 +96,7 @@ class _ZenoraReactionSettingsSheetState
                     padding: const EdgeInsets.fromLTRB(18, 12, 12, 8),
                     child: Row(
                       children: [
-                        const Expanded(
+                         Expanded(
                           child: Text(
                             'Select allowed reactions',
                             style: TextStyle(
@@ -108,7 +108,7 @@ class _ZenoraReactionSettingsSheetState
                         ),
                         Text(
                           _selectedEmojis.length.toString() + '/64',
-                          style: const TextStyle(
+                          style:  TextStyle(
                             color: Palette.accentText,
                             fontSize: 12,
                           ),
@@ -127,7 +127,7 @@ class _ZenoraReactionSettingsSheetState
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                       child: Text(
                         pickerMessage,
-                        style: const TextStyle(
+                        style:  TextStyle(
                           color: Palette.deactivated,
                           fontSize: 12,
                         ),
@@ -159,7 +159,7 @@ class _ZenoraReactionSettingsSheetState
                           });
                         }
                       },
-                      config: const Config(
+                      config:  Config(
                         checkPlatformCompatibility: true,
                         emojiViewConfig: EmojiViewConfig(
                           emojiSizeMax: 28,
@@ -224,7 +224,7 @@ class _ZenoraReactionSettingsSheetState
         alignment: AlignmentDirectional.centerStart,
         child: Text(
           title.toUpperCase(),
-          style: const TextStyle(
+          style:  TextStyle(
             color: Palette.accentText,
             fontSize: 12,
             fontWeight: FontWeight.w600,
@@ -237,6 +237,7 @@ class _ZenoraReactionSettingsSheetState
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final sheetHeight =
         math.min(690.0, MediaQuery.sizeOf(context).height * 0.88).toDouble();
     final selected = _selectedEmojis.toList(growable: false);
@@ -253,7 +254,7 @@ class _ZenoraReactionSettingsSheetState
               padding: const EdgeInsets.fromLTRB(18, 14, 12, 8),
               child: Row(
                 children: [
-                  const Expanded(
+                   Expanded(
                     child: Text(
                       'Reactions',
                       style: TextStyle(
@@ -268,7 +269,7 @@ class _ZenoraReactionSettingsSheetState
                     onPressed: _isSaving
                         ? null
                         : () => Navigator.of(context).pop(false),
-                    icon: const Icon(Icons.close, color: Palette.accentText),
+                    icon:  Icon(Icons.close, color: Palette.accentText),
                   ),
                 ],
               ),
@@ -286,14 +287,14 @@ class _ZenoraReactionSettingsSheetState
                               _error = null;
                             }),
                     activeColor: Palette.primary,
-                    title: const Text(
+                    title:  Text(
                       'Enable reactions',
                       style: TextStyle(
                         color: Palette.primaryText,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    subtitle: const Text(
+                    subtitle:  Text(
                       'Allow members to react to messages in this room.',
                       style: TextStyle(
                         color: Palette.accentText,
@@ -301,7 +302,7 @@ class _ZenoraReactionSettingsSheetState
                       ),
                     ),
                   ),
-                  const Divider(height: 1, color: Palette.trinary),
+                   Divider(height: 1, color: Palette.trinary),
                   _sectionTitle('Allowed emojis'),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -349,7 +350,7 @@ class _ZenoraReactionSettingsSheetState
                     ),
                   ),
                   if (_allEmojis)
-                    const Padding(
+                     Padding(
                       padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
                       child: Text(
                         'Members can use any supported emoji reaction.',
@@ -368,7 +369,7 @@ class _ZenoraReactionSettingsSheetState
                           Expanded(
                             child: Text(
                               'Selected: ' + selected.length.toString() + '/64',
-                              style: const TextStyle(
+                              style:  TextStyle(
                                 color: Palette.primaryText,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -378,7 +379,7 @@ class _ZenoraReactionSettingsSheetState
                             onPressed: _isSaving ? null : _openEmojiSelector,
                             style: OutlinedButton.styleFrom(
                               foregroundColor: Palette.primaryText,
-                              side: const BorderSide(color: Palette.trinary),
+                              side:  BorderSide(color: Palette.trinary),
                             ),
                             icon: const Icon(Icons.add, size: 18),
                             label: const Text('Add emojis'),
@@ -387,7 +388,7 @@ class _ZenoraReactionSettingsSheetState
                       ),
                     ),
                     if (selected.isEmpty)
-                      const Padding(
+                       Padding(
                         padding: EdgeInsets.fromLTRB(16, 8, 16, 12),
                         child: Text(
                           'Choose at least one emoji. An empty list means all emojis are allowed.',
@@ -409,7 +410,7 @@ class _ZenoraReactionSettingsSheetState
                               InputChip(
                                 label: Text(
                                   emoji,
-                                  style: const TextStyle(
+                                  style:  TextStyle(
                                     color: Palette.primaryText,
                                     fontSize: 19,
                                   ),
@@ -434,7 +435,7 @@ class _ZenoraReactionSettingsSheetState
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
                       child: Text(
                         _error!,
-                        style: const TextStyle(
+                        style:  TextStyle(
                           color: Palette.error,
                           fontSize: 12,
                         ),
@@ -443,7 +444,7 @@ class _ZenoraReactionSettingsSheetState
                 ],
               ),
             ),
-            const Divider(height: 1, color: Palette.trinary),
+             Divider(height: 1, color: Palette.trinary),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
               child: Row(

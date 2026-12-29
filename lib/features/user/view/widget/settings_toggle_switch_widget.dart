@@ -20,7 +20,7 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
   final Icon? inactiveIcon;
   final Color? switchBorderColor;
 
-  const SettingsToggleSwitchWidget({
+   SettingsToggleSwitchWidget({
     super.key,
     required this.text,
     this.subtext,
@@ -40,6 +40,7 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: Dimensions.optionsHorizontalPad,
@@ -60,7 +61,7 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
                       children: [
                         Text(
                           capitalizeEachWord(text),
-                          style: const TextStyle(
+                          style:  TextStyle(
                             color: Palette.primaryText,
                             fontSize: 16,
                             fontWeight: FontWeight.w500,
@@ -71,7 +72,7 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
                             padding: const EdgeInsets.only(top: 4.0),
                             child: Text(
                               subtext!,
-                              style: const TextStyle(
+                              style:  TextStyle(
                                 color: Palette.accentText,
                                 fontSize: 14,
                               ),
@@ -82,7 +83,7 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
                   ),
                   const SizedBox(width: 8,),
                   if (!oneFunction)
-                  const SizedBox(
+                   SizedBox(
                     height: 30, // Define the height
                     child: VerticalDivider(
                       color: Palette.secondary,

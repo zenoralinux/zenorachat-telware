@@ -459,7 +459,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                 if (forwardLabel.isNotEmpty)
                   TextSpan(
                     text: '$forwardLabel: ',
-                    style: const TextStyle(
+                    style:  TextStyle(
                       color: Palette.accentText,
                       fontStyle: FontStyle.italic,
                     ),
@@ -482,7 +482,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                       fontWeight: isTyping ? FontWeight.w500 : null,
                       fontStyle: FontStyle.normal,
                     ),
-                    highlightStyle: const TextStyle(
+                    highlightStyle:  TextStyle(
                       color: Palette.primary,
                       backgroundColor: Colors.transparent,
                     ),
@@ -537,7 +537,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                                 chatModel.unreadRepliesCount)
                             .toString(),
                     key: ValueKey("$keyValue-chat-tile-mention-reply-count"),
-                    style: const TextStyle(
+                    style:  TextStyle(
                       fontSize: 11,
                       color: Palette.accentText,
                       fontWeight: FontWeight.w500,
@@ -566,7 +566,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                       ? '99+'
                       : chatModel.unreadReactionCount.toString(),
                   key: ValueKey("$keyValue-chat-tile-reaction-count"),
-                  style: const TextStyle(
+                  style:  TextStyle(
                     fontSize: 11,
                     color: Palette.accentText,
                     fontWeight: FontWeight.w500,
@@ -589,6 +589,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     // Build the complete chat/message row immediately. If the sender is not
     // cached yet, _resolveSenderName updates only the sender label when the
     // asynchronous profile request finishes; the result area never skeletons.
@@ -816,12 +817,12 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                                         text: chatModel.title,
                                         overFlow: TextOverflow.ellipsis,
                                         maxLines: 1,
-                                        normalStyle: const TextStyle(
+                                        normalStyle:  TextStyle(
                                           color: Palette.primaryText,
                                           fontWeight: FontWeight.w500,
                                           fontSize: 16,
                                         ),
-                                        highlightStyle: const TextStyle(
+                                        highlightStyle:  TextStyle(
                                           color: Palette.primary,
                                           fontSize: 16,
                                           fontWeight: FontWeight.w500,
@@ -876,7 +877,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                                       ),
                                     ),
                                   if (chatModel.isPinned)
-                                    const Padding(
+                                     Padding(
                                       padding: EdgeInsetsDirectional.only(start: 4),
                                       child: Tooltip(
                                         message: 'گفتگوی سنجاق‌شده',

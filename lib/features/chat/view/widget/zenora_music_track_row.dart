@@ -83,6 +83,7 @@ class ZenoraMusicArtworkActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Tooltip(
       message: tooltip,
       child: Material(
@@ -315,6 +316,7 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final hasLocalFile = (_localFilePath ?? '').trim().isNotEmpty &&
         File(_localFilePath!).existsSync();
     final downloading = _isTransferring;
@@ -369,7 +371,7 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
                           : widget.track.title.trim(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style:  TextStyle(
                         color: Palette.primaryText,
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -380,7 +382,7 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
                       '$artist • ${_durationLabel(widget.track.durationSeconds)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style:  TextStyle(
                         color: Palette.accentText,
                         fontSize: 12,
                         fontWeight: FontWeight.w400,
@@ -394,7 +396,7 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
                   tooltip: 'More options',
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(minWidth: 188),
-                  icon: const Icon(
+                  icon:  Icon(
                     Icons.more_vert_rounded,
                     color: Palette.accentText,
                     size: 20,

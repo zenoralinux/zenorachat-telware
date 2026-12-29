@@ -432,7 +432,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
       itemCount: _items.length,
       separatorBuilder: (_, __) =>
           widget.type == 'music' || widget.type == 'voice'
-              ? const Divider(
+              ?  Divider(
                   height: 1,
                   indent: 90,
                   endIndent: 16,
@@ -518,7 +518,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
                               senderName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style:  TextStyle(
                                 color: Palette.primaryText,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
@@ -529,7 +529,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
                               subtitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style:  TextStyle(
                                 color: Palette.accentText,
                                 fontSize: 12,
                               ),
@@ -705,6 +705,7 @@ class _ProfileSharedContentTabState extends State<ProfileSharedContentTab>
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     super.build(context);
     if (!widget.enabled && !_hasLoaded) return const SizedBox.shrink();
     if (widget.type == 'members') {
@@ -1003,6 +1004,7 @@ class _ProfileVoiceTrackRowState extends State<_ProfileVoiceTrackRow> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final hasLocalFile = (_localPath ?? '').trim().isNotEmpty &&
         File(_localPath!).existsSync();
     final downloading = _isDownloading;
@@ -1051,7 +1053,7 @@ class _ProfileVoiceTrackRowState extends State<_ProfileVoiceTrackRow> {
                       widget.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style:  TextStyle(
                         color: Palette.primaryText,
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -1062,7 +1064,7 @@ class _ProfileVoiceTrackRowState extends State<_ProfileVoiceTrackRow> {
                       widget.subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style:  TextStyle(
                         color: Palette.accentText,
                         fontSize: 12,
                       ),

@@ -212,7 +212,7 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
 
   Widget _candidateList() {
     if (_requiresQuery) {
-      return const Center(
+      return  Center(
         child: Padding(
           padding: EdgeInsets.all(28),
           child: Text(
@@ -236,7 +236,7 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
               Text(
                 _error!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Palette.accentText),
+                style:  TextStyle(color: Palette.accentText),
               ),
               const SizedBox(height: 12),
               OutlinedButton(
@@ -249,7 +249,7 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
       );
     }
     if (_candidates.isEmpty) {
-      return const Center(
+      return  Center(
         child: Text(
           'No people available to add.',
           style: TextStyle(color: Palette.accentText),
@@ -273,6 +273,7 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Scaffold(
       backgroundColor: Palette.background,
       appBar: AppBar(
@@ -284,7 +285,7 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+             Text(
               'Add Members',
               style: TextStyle(
                 color: Palette.primaryText,
@@ -296,7 +297,7 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
               _selectedIds.isEmpty
                   ? 'up to $_maxSelection members'
                   : '${_selectedIds.length} of $_maxSelection selected',
-              style: const TextStyle(
+              style:  TextStyle(
                 color: Palette.accentText,
                 fontSize: Sizes.secondaryText,
                 fontWeight: FontWeight.w500,
@@ -313,7 +314,7 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
               controller: _searchController,
               onChanged: _onSearchChanged,
               enabled: !_isAdding,
-              decoration: const InputDecoration(
+              decoration:  InputDecoration(
                 hintText: 'Who would you like to add?',
                 hintStyle: TextStyle(color: Palette.accentText),
                 prefixIcon: Icon(Icons.search, color: Palette.accentText),

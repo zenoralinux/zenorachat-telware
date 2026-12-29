@@ -390,6 +390,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final active = _isCurrent;
     final duration = _duration;
     final position = _position;
@@ -541,14 +542,14 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
                 children: [
                   Text(
                     _formatTime(position),
-                    style: const TextStyle(
+                    style:  TextStyle(
                       color: Palette.accentText,
                       fontSize: 9,
                     ),
                   ),
                   Text(
                     _formatTime(duration),
-                    style: const TextStyle(
+                    style:  TextStyle(
                       color: Palette.accentText,
                       fontSize: 9,
                     ),
@@ -601,6 +602,7 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final service = ZenoraMusicPlaybackService.instance;
     return ValueListenableBuilder<ZenoraMusicTrack?>(
       valueListenable: service.currentTrackNotifier,
@@ -670,7 +672,7 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
                                 activeTrack.title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style:  TextStyle(
                                   color: Palette.primaryText,
                                   fontSize: 12,
                                   height: 1.25,
@@ -684,7 +686,7 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
                                     : activeTrack.artist,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style:  TextStyle(
                                   color: Palette.accentText,
                                   fontSize: 10,
                                   height: 1.2,
@@ -747,7 +749,7 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
   Widget _miniArtworkFallback() => Container(
         color: Palette.trinary,
         alignment: Alignment.center,
-        child: const Icon(
+        child:  Icon(
           Icons.music_note_rounded,
           color: Palette.accent,
           size: 20,
@@ -887,6 +889,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final screenHeight = MediaQuery.of(context).size.height;
     return Container(
       height: screenHeight * 0.94,
@@ -917,7 +920,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
               padding: const EdgeInsets.fromLTRB(14, 8, 8, 4),
               child: Row(
                 children: [
-                  const Expanded(
+                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -942,7 +945,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                   IconButton(
                     tooltip: 'Close player',
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(
+                    icon:  Icon(
                       Icons.keyboard_arrow_down_rounded,
                       color: Palette.primaryText,
                       size: 28,
@@ -961,7 +964,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                         padding: const EdgeInsets.fromLTRB(16, 5, 12, 7),
                         child: Row(
                           children: [
-                            const Icon(
+                             Icon(
                               Icons.queue_music_rounded,
                               color: Palette.primaryText,
                               size: 19,
@@ -972,7 +975,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                                 'This chat’s queue · ${tracks.length}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style:  TextStyle(
                                   color: Palette.primaryText,
                                   fontWeight: FontWeight.w700,
                                   fontSize: 13,
@@ -993,7 +996,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                               onPressed: _queueLoading
                                   ? null
                                   : () => unawaited(_refreshQueue()),
-                              icon: const Icon(
+                              icon:  Icon(
                                 Icons.refresh_rounded,
                                 color: Palette.accent,
                                 size: 19,
@@ -1007,7 +1010,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                           padding: const EdgeInsets.fromLTRB(14, 0, 14, 7),
                           child: Row(
                             children: [
-                              const Icon(
+                               Icon(
                                 Icons.warning_amber_rounded,
                                 color: Palette.error,
                                 size: 15,
@@ -1018,7 +1021,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                                   _queueErrorMessage!,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style:  TextStyle(
                                     color: Palette.error,
                                     fontSize: 10,
                                   ),
@@ -1050,13 +1053,13 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                                           ),
                                         )
                                       else if (_queueErrorMessage != null)
-                                        const Icon(
+                                         Icon(
                                           Icons.cloud_off_rounded,
                                           color: Palette.error,
                                           size: 28,
                                         )
                                       else
-                                        const Icon(
+                                         Icon(
                                           Icons.queue_music_rounded,
                                           color: Palette.accentText,
                                           size: 28,
@@ -1145,7 +1148,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                 top: BorderSide(color: Palette.primaryText.withOpacity(0.08)),
               ),
             ),
-            child: const Text(
+            child:  Text(
               'No track from this chat is currently playing.',
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -1206,7 +1209,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                       track.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style:  TextStyle(
                         color: Palette.primaryText,
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
@@ -1217,7 +1220,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                       track.artist.isEmpty ? track.album : track.artist,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style:  TextStyle(
                         color: Palette.accentText,
                         fontSize: 11,
                       ),
@@ -1292,7 +1295,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                             Text(
                               _formatTime(position),
                               textAlign: TextAlign.left,
-                              style: const TextStyle(
+                              style:  TextStyle(
                                 color: Palette.accentText,
                                 fontSize: 9,
                               ),
@@ -1300,7 +1303,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                             Text(
                               _formatTime(duration),
                               textAlign: TextAlign.right,
-                              style: const TextStyle(
+                              style:  TextStyle(
                                 color: Palette.accentText,
                                 fontSize: 9,
                               ),
@@ -1339,7 +1342,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                     tooltip: 'Previous track',
                     visualDensity: VisualDensity.compact,
                     onPressed: () => unawaited(_service.previousTrack()),
-                    icon: const Icon(
+                    icon:  Icon(
                       Icons.skip_previous_rounded,
                       color: Palette.primaryText,
                       size: 29,
@@ -1349,7 +1352,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                     width: 48,
                     height: 48,
                     clipBehavior: Clip.antiAlias,
-                    decoration: const BoxDecoration(
+                    decoration:  BoxDecoration(
                       color: Palette.accent,
                       shape: BoxShape.circle,
                     ),
@@ -1397,7 +1400,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                     tooltip: 'Next track',
                     visualDensity: VisualDensity.compact,
                     onPressed: () => unawaited(_service.nextTrack()),
-                    icon: const Icon(
+                    icon:  Icon(
                       Icons.skip_next_rounded,
                       color: Palette.primaryText,
                       size: 29,
@@ -1421,7 +1424,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
           ),
           Row(
             children: [
-              const Icon(
+               Icon(
                 Icons.volume_down_rounded,
                 color: Palette.accentText,
                 size: 17,
@@ -1453,7 +1456,7 @@ class _ZenoraMusicPlayerSheetState extends State<ZenoraMusicPlayerSheet> {
                   ),
                 ),
               ),
-              const Icon(
+               Icon(
                 Icons.volume_up_rounded,
                 color: Palette.accentText,
                 size: 17,

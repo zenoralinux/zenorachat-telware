@@ -32,6 +32,7 @@ class AuthPhoneNumber extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return ShakeMe(
       key: shakeKey,
       shakeCount: 3,
@@ -46,11 +47,11 @@ class AuthPhoneNumber extends StatelessWidget {
             hintText: isFocused ? '' : name,
             labelText: !(isFocused) ? '' : name,
             errorText: errorText,
-            hintStyle: const TextStyle(
+            hintStyle:  TextStyle(
               color: Palette.accentText,
               fontWeight: FontWeight.normal,
             ),
-            labelStyle: const TextStyle(
+            labelStyle:  TextStyle(
               color: Palette.accent,
               fontWeight: FontWeight.normal,
             ),
@@ -59,7 +60,7 @@ class AuthPhoneNumber extends StatelessWidget {
           cursorColor: Palette.accent,
           validator:
               PhoneValidator.compose([PhoneValidator.validMobile(context)]),
-          countrySelectorNavigator: const CountrySelectorNavigator.page(
+          countrySelectorNavigator:  CountrySelectorNavigator.page(
             subtitleStyle: TextStyle(
               color: Palette.accent,
               fontWeight: FontWeight.bold,

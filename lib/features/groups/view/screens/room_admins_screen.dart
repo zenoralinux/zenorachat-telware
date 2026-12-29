@@ -283,7 +283,7 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
           name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style:  TextStyle(
             color: Palette.primaryText,
             fontSize: 15,
             fontWeight: FontWeight.w500,
@@ -291,7 +291,7 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
         ),
         subtitle: Text(
           subtitle,
-          style: const TextStyle(color: Palette.accentText, fontSize: 12),
+          style:  TextStyle(color: Palette.accentText, fontSize: 12),
         ),
         trailing: candidate
             ? TextButton(
@@ -300,7 +300,7 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
               )
             : canEdit
                 ? PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_vert, color: Palette.accentText),
+                    icon:  Icon(Icons.more_vert, color: Palette.accentText),
                     onSelected: (value) {
                       if (value == 'remove') {
                         _removeAdmin(item);
@@ -322,7 +322,7 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
                     ],
                   )
                 : (roomAdmin || owner || siteAdmin)
-                    ? const Icon(Icons.shield_outlined,
+                    ?  Icon(Icons.shield_outlined,
                         color: Palette.accentText)
                     : null,
         onTap: candidate
@@ -347,7 +347,7 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
             children: [
               Text(_error!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Palette.accentText)),
+                  style:  TextStyle(color: Palette.accentText)),
               const SizedBox(height: 12),
               OutlinedButton(
                 onPressed: () => _load(reset: true),
@@ -364,7 +364,7 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
           _candidateView
               ? 'No eligible members found.'
               : 'No administrators found.',
-          style: const TextStyle(color: Palette.accentText),
+          style:  TextStyle(color: Palette.accentText),
         ),
       );
     }
@@ -386,11 +386,12 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Scaffold(
       backgroundColor: Palette.background,
       appBar: AppBar(
         backgroundColor: Palette.secondary,
-        title: const Text(
+        title:  Text(
           'Administrators',
           style: TextStyle(
             color: Palette.primaryText,
@@ -439,13 +440,13 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
             child: TextField(
               controller: _search,
               onChanged: _onQuery,
-              style: const TextStyle(color: Palette.primaryText),
+              style:  TextStyle(color: Palette.primaryText),
               decoration: InputDecoration(
                 hintText: _candidateView
                     ? 'Search members'
                     : 'Search administrators',
-                hintStyle: const TextStyle(color: Palette.accentText),
-                prefixIcon: const Icon(Icons.search, color: Palette.accentText),
+                hintStyle:  TextStyle(color: Palette.accentText),
+                prefixIcon:  Icon(Icons.search, color: Palette.accentText),
                 border: InputBorder.none,
               ),
             ),
@@ -457,7 +458,7 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
               child: Text(
                 _total.toString() +
                     (_candidateView ? ' members available' : ' administrators'),
-                style: const TextStyle(
+                style:  TextStyle(
                     color: Palette.accentText, fontSize: 12),
               ),
             ),
@@ -572,10 +573,10 @@ class _RoomAdminRightsScreenState extends State<RoomAdminRightsScreen> {
           : (value) => setState(() => _rights[key] = value ? 1 : 0),
       secondary: Icon(icon, color: Palette.accentText),
       title: Text(title,
-          style: const TextStyle(color: Palette.primaryText, fontSize: 15)),
+          style:  TextStyle(color: Palette.primaryText, fontSize: 15)),
       subtitle: Text(
         canEdit ? description : description + ' (not delegated to your account)',
-        style: const TextStyle(color: Palette.accentText, fontSize: 12),
+        style:  TextStyle(color: Palette.accentText, fontSize: 12),
       ),
       activeColor: Palette.primary,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
@@ -590,7 +591,7 @@ class _RoomAdminRightsScreenState extends State<RoomAdminRightsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 6),
           child: Text(
             title.toUpperCase(),
-            style: const TextStyle(
+            style:  TextStyle(
               color: Palette.accentText,
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -647,6 +648,7 @@ class _RoomAdminRightsScreenState extends State<RoomAdminRightsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final display = (widget.args.user['display_name'] ?? '').toString().trim();
     final username = (widget.args.user['username'] ?? '').toString().trim();
     final name = display.isNotEmpty
@@ -661,7 +663,7 @@ class _RoomAdminRightsScreenState extends State<RoomAdminRightsScreen> {
         backgroundColor: Palette.secondary,
         title: Text(
           _adding ? 'Add Administrator' : 'Admin Rights',
-          style: const TextStyle(
+          style:  TextStyle(
               color: Palette.primaryText, fontWeight: FontWeight.w500),
         ),
         actions: [
@@ -691,10 +693,10 @@ class _RoomAdminRightsScreenState extends State<RoomAdminRightsScreen> {
                 imageHeight: 50,
               ),
               title: Text(name,
-                  style: const TextStyle(
+                  style:  TextStyle(
                       color: Palette.primaryText,
                       fontWeight: FontWeight.w600)),
-              subtitle: const Text('Administrator',
+              subtitle:  Text('Administrator',
                   style: TextStyle(color: Palette.accentText, fontSize: 12)),
             ),
           ),
@@ -705,7 +707,7 @@ class _RoomAdminRightsScreenState extends State<RoomAdminRightsScreen> {
                 controller: _title,
                 enabled: !_saving,
                 maxLength: 80,
-                style: const TextStyle(color: Palette.primaryText),
+                style:  TextStyle(color: Palette.primaryText),
                 decoration: const InputDecoration(
                   labelText: 'Custom title (optional)',
                   hintText: 'For example: Moderator',
@@ -773,7 +775,7 @@ class _RoomAdminRightsScreenState extends State<RoomAdminRightsScreen> {
               icon: Icons.admin_panel_settings_outlined,
             ),
           ]),
-          const Padding(
+           Padding(
             padding: EdgeInsets.fromLTRB(16, 14, 16, 28),
             child: Text(
               'Only permissions supported by the ZenoraChat server are shown. Every change is checked again by the server before it is saved.',

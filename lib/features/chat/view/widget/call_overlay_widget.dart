@@ -15,6 +15,7 @@ class CallOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Consumer(
       builder: (context, ref, child) {
         final callState = ref.watch(callStateProvider);
@@ -58,7 +59,7 @@ class CallOverlay extends StatelessWidget {
                     child: callee.photoBytes == null
                         ? Text(
                             getInitials(displayName),
-                            style: const TextStyle(
+                            style:  TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
                               color: Palette.primaryText,
@@ -68,13 +69,13 @@ class CallOverlay extends StatelessWidget {
                   ) : const SizedBox.shrink(),
                   title: Text(
                       showDetails ? displayName : "RETURN TO CALL",
-                      style: const TextStyle(
+                      style:  TextStyle(
                           fontWeight: FontWeight.bold,
                           color: Palette.primaryText,
                       ),
                       textAlign: TextAlign.center
                   ),
-                  trailing: const Icon(Icons.mic, color: Palette.primaryText),
+                  trailing:  Icon(Icons.mic, color: Palette.primaryText),
                 ),
               ),
             ),

@@ -167,6 +167,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final callState = ref.watch(callStateProvider);
     final callNotifier = ref.read(callStateProvider.notifier);
     final displayName = callee != null
@@ -230,9 +231,9 @@ class _CallScreenState extends ConsumerState<CallScreen> {
                         }
                         context.pop();
                       },
-                      icon: const Icon(Icons.zoom_in_map, color: Palette.primaryText),
+                      icon:  Icon(Icons.zoom_in_map, color: Palette.primaryText),
                     ),
-                    const Icon(Icons.lock, color: Palette.primaryText),
+                     Icon(Icons.lock, color: Palette.primaryText),
                   ],
                 ),
               ),
@@ -248,7 +249,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
                 child: imageBytes == null
                     ? Text(
                   getInitials(displayName),
-                  style: const TextStyle(
+                  style:  TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.w600,
                     color: Palette.primaryText,
@@ -262,7 +263,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
               // Display name
               Text(
                 displayName,
-                style: const TextStyle(
+                style:  TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w500,
                   color: Palette.primaryText,
@@ -278,19 +279,19 @@ class _CallScreenState extends ConsumerState<CallScreen> {
                   startDateTime: callState.startTime!
                 )
               else if (callState.isCallInProgress)
-                const Text(
+                 Text(
                   key: CallKeys.callStatusText,
                   "Connecting...",
                   style: TextStyle(fontSize: 18, color: Palette.primaryText),
                 )
               else if (isCaller)
-                  const Text(
+                   Text(
                     key: CallKeys.callStatusText,
                     "Requesting...",
                     style: TextStyle(fontSize: 18, color: Palette.primaryText),
                   )
                 else if (isReceivingCall)
-                  const Text(
+                   Text(
                     key: CallKeys.callStatusText,
                     "Incoming call...",
                     style: TextStyle(fontSize: 18, color: Palette.primaryText),
@@ -327,7 +328,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
                                   size: 30),
                             ),
                           ),
-                          const Text('Accept', style: TextStyle(color: Palette.primaryText)),
+                           Text('Accept', style: TextStyle(color: Palette.primaryText)),
                         ],
                       ),
                       Column(
@@ -352,7 +353,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
                                   size: 30),
                             ),
                           ),
-                          const Text('Decline', style: TextStyle(color: Palette.primaryText)),
+                           Text('Decline', style: TextStyle(color: Palette.primaryText)),
                         ],
                       ),
                     ]

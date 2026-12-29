@@ -448,9 +448,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               const SizedBox(height: 18),
               Row(
                 children: [
-                  const Icon(Icons.delete_outline, color: Palette.error, size: 26),
+                   Icon(Icons.delete_outline, color: Palette.error, size: 26),
                   const SizedBox(width: 10),
-                  const Expanded(
+                   Expanded(
                     child: Text(
                       'Delete / leave selected chats',
                       style: TextStyle(
@@ -465,7 +465,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               const SizedBox(height: 8),
               Text(
                 '${deletable.length} chat(s) selected for this action.',
-                style: const TextStyle(color: Palette.accentText),
+                style:  TextStyle(color: Palette.accentText),
               ),
               const SizedBox(height: 14),
               if (directMessageCount > 0)
@@ -490,11 +490,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 const SizedBox(height: 8),
                 Text(
                   '$skippedOwners owned group(s) or channel(s) will be skipped.',
-                  style: const TextStyle(color: Palette.deactivated, fontSize: 12),
+                  style:  TextStyle(color: Palette.deactivated, fontSize: 12),
                 ),
               ],
               if (directMessageCount > 0) ...[
-                const Divider(height: 24, color: Palette.quaternary),
+                 Divider(height: 24, color: Palette.quaternary),
                 InkWell(
                   borderRadius: BorderRadius.circular(16),
                   onTap: () => setSheetState(
@@ -531,7 +531,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                               Text(
                                 'Delete messages for both participants',
                                 style: TextStyle(
                                   color: Palette.primaryText,
@@ -541,7 +541,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                               const SizedBox(height: 3),
                               Text(
                                 'Messages in $directMessageCount private chat(s) will be deleted for both participants.',
-                                style: const TextStyle(
+                                style:  TextStyle(
                                   color: Palette.accentText,
                                   fontSize: 12,
                                 ),
@@ -559,7 +559,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 directMessageCount > 0
                     ? 'By default, private chats are deleted only from your account. Groups and channels are only left.'
                     : 'Groups and channels are only left; their messages are not deleted.',
-                style: const TextStyle(
+                style:  TextStyle(
                   color: Palette.accentText,
                   fontSize: 12,
                 ),
@@ -649,11 +649,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                     color: Palette.accent.withOpacity(0.14),
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: const Icon(Icons.push_pin_rounded,
+                  child:  Icon(Icons.push_pin_rounded,
                       color: Palette.accent, size: 21),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                 Expanded(
                   child: Text(
                     'Pin limit reached',
                     style: TextStyle(
@@ -666,7 +666,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               ],
             ),
             const SizedBox(height: 10),
-            const Text(
+             Text(
               'You can pin up to 3 chats in the main list. Unpin an existing chat to make room.',
               style: TextStyle(
                 color: Palette.accentText,
@@ -696,7 +696,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             ),
             const SizedBox(height: 13),
             if (pinnedChats.isEmpty)
-              const Padding(
+               Padding(
                 padding: EdgeInsets.symmetric(vertical: 14),
                 child: Text(
                   'No pinned chats were found. Refresh the list and try again.',
@@ -709,7 +709,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   shrinkWrap: true,
                   itemCount: pinnedChats.length,
                   separatorBuilder: (_, __) =>
-                      const Divider(height: 1, color: Palette.quaternary),
+                       Divider(height: 1, color: Palette.quaternary),
                   itemBuilder: (context, index) {
                     final chat = pinnedChats[index];
                     return Padding(
@@ -723,7 +723,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                               chat.title.trim().isEmpty
                                   ? '?'
                                   : chat.title.trim().characters.first,
-                              style: const TextStyle(
+                              style:  TextStyle(
                                 color: Palette.primaryText,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -738,7 +738,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                                   chat.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style:  TextStyle(
                                     color: Palette.primaryText,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -746,7 +746,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                                 const SizedBox(height: 3),
                                 Text(
                                   'Position ${index + 1}',
-                                  style: const TextStyle(
+                                  style:  TextStyle(
                                     color: Palette.accentText,
                                     fontSize: 11,
                                   ),
@@ -774,7 +774,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                                 borderRadius: BorderRadius.circular(18),
                                 border: Border.all(color: Palette.quaternary),
                               ),
-                              child: const Text(
+                              child:  Text(
                                 'Unpin',
                                 style: TextStyle(
                                   color: Palette.accent,
@@ -983,6 +983,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final chats = ref.watch(chatsViewModelProvider);
     final currentUserId = ref.watch(userProvider)?.id?.trim() ?? '';
     if (!widget.archivedOnly &&
@@ -1087,14 +1088,14 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   title: selectionMode
                       ? Text(
                           '${selectedChats.length} selected',
-                          style: const TextStyle(
+                          style:  TextStyle(
                             color: Palette.primaryText,
                             fontSize: 17,
                             fontWeight: FontWeight.w600,
                           ),
                         )
                       : _isForwardDestinationMode
-                          ? const Text(
+                          ?  Text(
                               'Forward to',
                               style: TextStyle(
                                 color: Palette.primaryText,
@@ -1103,7 +1104,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                               ),
                             )
                           : widget.archivedOnly
-                          ? const Text(
+                          ?  Text(
                               'Archived Chats',
                               style: TextStyle(
                                 color: Palette.primaryText,
@@ -1112,7 +1113,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                               ),
                             )
                           : !FeatureFlags.storiesEnabled
-                              ? const Text(
+                              ?  Text(
                                   'Zenora chat',
                                   style: TextStyle(
                                     color: Palette.primaryText,
@@ -1181,7 +1182,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                             onPressed: _bulkActionInProgress
                                 ? null
                                 : () => _confirmDelete(selectedChats),
-                            icon: const Icon(Icons.delete_outline, color: Palette.error),
+                            icon:  Icon(Icons.delete_outline, color: Palette.error),
                           ),
                           PopupMenuButton<String>(
                             tooltip: 'More options',
@@ -1274,6 +1275,7 @@ class _CapsuleActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -1325,6 +1327,7 @@ class _DeleteCountRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -1334,12 +1337,12 @@ class _DeleteCountRow extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(color: Palette.primaryText, fontSize: 13),
+              style:  TextStyle(color: Palette.primaryText, fontSize: 13),
             ),
           ),
           Text(
             count.toString(),
-            style: const TextStyle(
+            style:  TextStyle(
               color: Palette.primaryText,
               fontWeight: FontWeight.w600,
             ),

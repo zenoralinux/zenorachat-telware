@@ -86,6 +86,7 @@ class _CreateChannelScreenState extends State<CreateChannelScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Scaffold(
       backgroundColor: Palette.background,
       appBar: AppBar(
@@ -96,7 +97,7 @@ class _CreateChannelScreenState extends State<CreateChannelScreen> {
             context.pop();
           },
         ),
-        title: const Text(
+        title:  Text(
           'New Channel',
           style: TextStyle(
             color: Palette.primaryText,
@@ -106,7 +107,7 @@ class _CreateChannelScreenState extends State<CreateChannelScreen> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(
+            icon:  Icon(
               Icons.check,
               color: Palette.primaryText,
             ),

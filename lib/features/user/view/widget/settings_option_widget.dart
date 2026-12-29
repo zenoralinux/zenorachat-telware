@@ -39,7 +39,7 @@ class SettingsOptionWidget extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
-  const SettingsOptionWidget({
+   SettingsOptionWidget({
     super.key,
     this.trailingIconKey,
     this.tileKey,
@@ -73,6 +73,7 @@ class SettingsOptionWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Padding(
         padding: const EdgeInsets.symmetric(
             horizontal: Dimensions.optionsHorizontalPad,

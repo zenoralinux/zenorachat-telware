@@ -449,6 +449,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final hasLocalFile =
         _localFileReady && (_localFilePath ?? '').trim().isNotEmpty;
     final hasRealWaveform = _waveform.isNotEmpty;
@@ -508,7 +509,7 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                       decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
                     ),
                     if (isBuffering)
-                      const SizedBox(
+                       SizedBox(
                         width: 19,
                         height: 19,
                         child: CircularProgressIndicator(

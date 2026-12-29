@@ -33,11 +33,12 @@ class _CopyableLinkTextWidget extends State<CopyableLinkTextWidget> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return GestureDetector(
       onTap: _copyToClipboard,
       child: Text(
         widget.linkText,
-        style: const TextStyle(
+        style:  TextStyle(
           color: Palette.primary,
           fontSize: Dimensions.fontSizeSmall,
           decoration: TextDecoration.underline,

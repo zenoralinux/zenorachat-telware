@@ -37,6 +37,7 @@ class _ChangeNumberScreenState extends ConsumerState<ChangeNumberScreen>
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Scaffold(
       backgroundColor: Palette.background, // Dark background
       appBar: const ToolbarWidget(
@@ -74,7 +75,7 @@ class _ChangeNumberScreenState extends ConsumerState<ChangeNumberScreen>
                   const SizedBox(height: 8),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 280), // Constrain width for tight layout
-                    child: const Text(
+                    child:  Text(
                       "You can change your TelWare number here. Your account and all your "
                           "cloud data—messages, media, contacts, etc.—will be moved to the new number.",
                       textAlign: TextAlign.center,
@@ -108,7 +109,7 @@ class _ChangeNumberScreenState extends ConsumerState<ChangeNumberScreen>
                       },
                       child: Text(
                         "Keep ${_user.phone}", // Example number
-                        style: const TextStyle(fontSize: 16, color: Palette.primary),
+                        style:  TextStyle(fontSize: 16, color: Palette.primary),
                       ),
                     ),
                   ),
@@ -132,7 +133,7 @@ class _ChangeNumberScreenState extends ConsumerState<ChangeNumberScreen>
                           extra: ModalRoute.withName(SettingsScreen.route),
                         );
                       },
-                      child: const Text(
+                      child:  Text(
                         "Change Number",
                         style: TextStyle(fontSize: 16, color: Palette.primaryText),
                       ),

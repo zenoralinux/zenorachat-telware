@@ -26,6 +26,7 @@ class ZenoraAddMemberTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final id = _asInt(user['id']);
     final displayName = (user['display_name'] ?? '').toString().trim();
     final username = (user['username'] ?? '').toString().trim();

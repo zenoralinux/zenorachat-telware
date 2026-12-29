@@ -41,6 +41,7 @@ class SettingsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final ValueKey<String>? sectionKey = containerKey ??
         (title != ""
             ? ValueKey(

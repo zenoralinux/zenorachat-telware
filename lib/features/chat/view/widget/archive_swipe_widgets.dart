@@ -102,6 +102,7 @@ class _ChatArchiveSwipeActionState extends State<ChatArchiveSwipeAction> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final isRtl = _isRtl;
     final label = widget.isArchived ? 'Restore' : 'Archive';
     final icon = widget.isArchived
@@ -334,6 +335,7 @@ class _ArchiveFolderTileState extends State<ArchiveFolderTile> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final unread = widget.unreadCount;
     final directionSign = _directionSign;
 
@@ -358,7 +360,7 @@ class _ArchiveFolderTileState extends State<ArchiveFolderTile> {
                       start: 22,
                       end: 22,
                     ),
-                    child: const Icon(
+                    child:  Icon(
                       Icons.visibility_off_outlined,
                       color: Palette.accentText,
                       size: 22,
@@ -413,7 +415,7 @@ class _ArchiveFolderTileState extends State<ArchiveFolderTile> {
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            const Text(
+                                             Text(
                                               'Archived Chats',
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
@@ -432,7 +434,7 @@ class _ArchiveFolderTileState extends State<ArchiveFolderTile> {
                                                     maxLines: 1,
                                                     overflow:
                                                         TextOverflow.ellipsis,
-                                                    style: const TextStyle(
+                                                    style:  TextStyle(
                                                       color: Palette.accentText,
                                                       fontSize: 14,
                                                     ),
@@ -452,7 +454,7 @@ class _ArchiveFolderTileState extends State<ArchiveFolderTile> {
                                   ],
                                 ),
                               ),
-                              const Divider(
+                               Divider(
                                 height: 1,
                                 thickness: 0.6,
                                 indent: 80,
@@ -479,6 +481,7 @@ class _ArchiveFolderAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Container(
       width: 56,
       height: 56,
@@ -542,6 +545,7 @@ class ArchivePullRevealBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final visibleHeight = height.clamp(0.0, maxHeight).toDouble();
     final railVisible = visibleHeight >= 28;
 

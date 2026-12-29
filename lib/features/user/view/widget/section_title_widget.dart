@@ -14,6 +14,7 @@ class SectionTitleWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Padding(
       padding: const EdgeInsets.only(left: Dimensions.optionsHorizontalPad, top: 16),
       child: Align(

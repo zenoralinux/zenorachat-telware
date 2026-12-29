@@ -981,7 +981,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
       padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
       child: Row(
         children: [
-          const Expanded(
+           Expanded(
             child: Text(
               'Gallery',
               style: TextStyle(
@@ -1019,7 +1019,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                         ),
                         if (album.id == _selectedAlbum?.id) ...[
                           const SizedBox(width: 8),
-                          const Icon(Icons.check_rounded, size: 17, color: Palette.accent),
+                           Icon(Icons.check_rounded, size: 17, color: Palette.accent),
                         ],
                       ],
                     ),
@@ -1032,7 +1032,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 color: Palette.background,
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Row(
+              child:  Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.folder_open_rounded, color: Palette.accent, size: 17),
@@ -1061,7 +1061,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
             constraints: const BoxConstraints(minWidth: 224),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
-              side: const BorderSide(color: Palette.quaternary, width: 0.8),
+              side:  BorderSide(color: Palette.quaternary, width: 0.8),
             ),
             onSelected: (action) {
               switch (action) {
@@ -1081,7 +1081,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 PopupMenuItem<_AttachmentGallerySendAction>(
                   value: _AttachmentGallerySendAction.asGif,
                   height: 50,
-                  child: const Row(
+                  child:  Row(
                     children: [
                       Icon(Icons.gif_box_outlined, size: 20, color: Palette.accentText),
                       SizedBox(width: 12),
@@ -1095,7 +1095,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
               PopupMenuItem<_AttachmentGallerySendAction>(
                 value: _AttachmentGallerySendAction.asFile,
                 height: 50,
-                child: const Row(
+                child:  Row(
                   children: [
                     Icon(Icons.insert_drive_file_outlined, size: 20, color: Palette.accentText),
                     SizedBox(width: 12),
@@ -1110,7 +1110,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 value: _AttachmentGallerySendAction.withoutGrouping,
                 enabled: _selectedCount > 1,
                 height: 50,
-                child: const Row(
+                child:  Row(
                   children: [
                     Icon(Icons.layers_clear_outlined, size: 20, color: Palette.accentText),
                     SizedBox(width: 12),
@@ -1122,7 +1122,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 ),
               ),
             ],
-            child: const SizedBox(
+            child:  SizedBox(
               width: 40,
               height: 40,
               child: Icon(Icons.more_vert_rounded, color: Palette.accentText, size: 23),
@@ -1140,13 +1140,13 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+             Icon(
               Icons.photo_library_outlined,
               size: 44,
               color: Palette.accentText,
             ),
             const SizedBox(height: 14),
-            const Text(
+             Text(
               'Allow photo access to browse your gallery',
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -1156,7 +1156,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+             Text(
               'Your photos and videos stay on your device until you send them.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Palette.accentText, fontSize: 12),
@@ -1185,13 +1185,13 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.refresh_rounded,
+             Icon(Icons.refresh_rounded,
                 color: Palette.accentText, size: 34),
             const SizedBox(height: 10),
             Text(
               _error!,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Palette.accentText),
+              style:  TextStyle(color: Palette.accentText),
             ),
             const SizedBox(height: 12),
             TextButton(
@@ -1203,7 +1203,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
       );
     }
 
-    return const Center(
+    return  Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1230,7 +1230,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
             if (camera?.value.isInitialized == true)
               CameraPreview(camera!)
             else
-              const Center(
+               Center(
                 child: Icon(Icons.camera_alt_rounded,
                     color: Palette.accentText, size: 34),
               ),
@@ -1285,7 +1285,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
               builder: (context, snapshot) {
                 final bytes = snapshot.data;
                 if (bytes == null) {
-                  return const Center(
+                  return  Center(
                     child: Icon(Icons.image_outlined,
                         color: Palette.accentText, size: 24),
                   );
@@ -1350,7 +1350,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 child: isSelected
                     ? Text(
                         '${selectedIndex + 1}',
-                        style: const TextStyle(
+                        style:  TextStyle(
                           color: Palette.background,
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
@@ -1401,7 +1401,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                         : capture!.contentType == 'video'
                             ? Container(
                                 color: Palette.background,
-                                child: const Center(
+                                child:  Center(
                                   child: Icon(Icons.videocam_rounded,
                                       color: Palette.primaryText, size: 27),
                                 ),
@@ -1411,7 +1411,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, __, ___) => Container(
                                   color: Palette.quaternary,
-                                  child: const Icon(Icons.image_outlined,
+                                  child:  Icon(Icons.image_outlined,
                                       color: Palette.accentText),
                                 ),
                               ),
@@ -1424,13 +1424,13 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                     width: 19,
                     height: 19,
                     alignment: Alignment.center,
-                    decoration: const BoxDecoration(
+                    decoration:  BoxDecoration(
                       color: Palette.accent,
                       shape: BoxShape.circle,
                     ),
                     child: Text(
                       '${index + 1}',
-                      style: const TextStyle(
+                      style:  TextStyle(
                         color: Palette.background,
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
@@ -1452,11 +1452,11 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                     child: Container(
                       width: 21,
                       height: 21,
-                      decoration: const BoxDecoration(
+                      decoration:  BoxDecoration(
                         color: Palette.trinary,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.close_rounded,
+                      child:  Icon(Icons.close_rounded,
                           color: Palette.primaryText, size: 15),
                     ),
                   ),
@@ -1481,20 +1481,20 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
         padding: const EdgeInsets.symmetric(horizontal: 14),
         child: Row(
           children: [
-            const Icon(Icons.search_rounded,
+             Icon(Icons.search_rounded,
                 color: Palette.accentText, size: 20),
             const SizedBox(width: 10),
             Expanded(
               child: TextField(
                 controller: _musicSearchController,
                 onChanged: (value) => setState(() => _musicQuery = value),
-                style: const TextStyle(
+                style:  TextStyle(
                   color: Palette.primaryText,
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                 ),
                 cursorColor: Palette.accent,
-                decoration: const InputDecoration(
+                decoration:  InputDecoration(
                   hintText: 'Search music',
                   hintStyle: TextStyle(
                     color: Palette.accentText,
@@ -1510,7 +1510,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
             if (_musicQuery.isNotEmpty)
               IconButton(
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.close_rounded,
+                icon:  Icon(Icons.close_rounded,
                     color: Palette.accentText, size: 19),
                 onPressed: () {
                   _musicSearchController.clear();
@@ -1540,7 +1540,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style:  TextStyle(
                 color: Palette.primaryText,
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
@@ -1551,7 +1551,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
               Text(
                 subtitle,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style:  TextStyle(
                   color: Palette.accentText,
                   fontSize: 12,
                 ),
@@ -1561,7 +1561,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
               const SizedBox(height: 14),
               TextButton(
                 onPressed: onRetry,
-                child: const Text(
+                child:  Text(
                   'Try Again',
                   style: TextStyle(color: Palette.accent),
                 ),
@@ -1676,7 +1676,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                                 title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style:  TextStyle(
                                   color: Palette.primaryText,
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
@@ -1687,7 +1687,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                                 '${artist.isEmpty ? 'Unknown artist' : artist} • ${_durationLabel(duration)}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style:  TextStyle(
                                   color: Palette.accentText,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w400,
@@ -1729,7 +1729,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
       );
     }
     if (_musicLoading && _musicAssets.isEmpty) {
-      return const Center(
+      return  Center(
         child: CircularProgressIndicator(
           color: Palette.accent,
           strokeWidth: 2,
@@ -1762,7 +1762,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
         itemCount: assets.length + (_musicLoadingMore ? 1 : 0),
         itemBuilder: (context, index) {
           if (index >= assets.length) {
-            return const Padding(
+            return  Padding(
               padding: EdgeInsets.all(14),
               child: Center(
                 child: CircularProgressIndicator(
@@ -1776,7 +1776,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
             mainAxisSize: MainAxisSize.min,
             children: [
               _buildMusicRow(assets[index]),
-              const Divider(
+               Divider(
                 height: 1,
                 indent: 90,
                 endIndent: 16,
@@ -1836,19 +1836,19 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(
+                  Text(title, style:  TextStyle(
                     color: Palette.primaryText, fontSize: 15,
                     fontWeight: FontWeight.w600,
                   )),
                   const SizedBox(height: 4),
-                  Text(subtitle, style: const TextStyle(
+                  Text(subtitle, style:  TextStyle(
                     color: Palette.accentText, fontSize: 12,
                   )),
                 ],
               ),
             ),
             if (title == 'Internal Storage' && _isPickingFiles)
-              const SizedBox(
+               SizedBox(
                 width: 20,
                 height: 20,
                 child: CircularProgressIndicator(
@@ -1893,7 +1893,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                     file.fileName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style:  TextStyle(
                       color: Palette.primaryText,
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
@@ -1902,7 +1902,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                   const SizedBox(height: 4),
                   Text(
                     _formatFileSize(file.sizeBytes),
-                    style: const TextStyle(
+                    style:  TextStyle(
                       color: Palette.accentText,
                       fontSize: 12,
                     ),
@@ -1911,9 +1911,9 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
               ),
             ),
             if (selected)
-              const Icon(Icons.check_circle_rounded, color: Palette.accent)
+               Icon(Icons.check_circle_rounded, color: Palette.accent)
             else
-              const Icon(Icons.add_circle_outline_rounded, color: Palette.accentText),
+               Icon(Icons.add_circle_outline_rounded, color: Palette.accentText),
           ],
         ),
       ),
@@ -1940,7 +1940,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 subtitle: 'Browse your file system',
                 onTap: () => unawaited(_pickInternalStorageFiles()),
               ),
-              const Divider(height: 1, indent: 82, color: Palette.background),
+               Divider(height: 1, indent: 82, color: Palette.background),
               _buildFilesOption(
                 icon: Icons.photo_library_rounded,
                 color: const Color(0xFFE27DB2),
@@ -1962,7 +1962,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Padding(
+               Padding(
                 padding: EdgeInsets.symmetric(horizontal: 18),
                 child: Text(
                   'Recent files',
@@ -1975,7 +1975,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
               ),
               const SizedBox(height: 6),
               if (_recentFiles.isEmpty)
-                const Padding(
+                 Padding(
                   padding: EdgeInsets.fromLTRB(18, 16, 18, 22),
                   child: Text(
                     'Files you select from Internal Storage will appear here.',
@@ -1986,7 +1986,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 ..._recentFiles.map((file) => Column(
                   children: [
                     _buildRecentFileRow(file),
-                    const Divider(height: 1, indent: 88, color: Palette.background),
+                     Divider(height: 1, indent: 88, color: Palette.background),
                   ],
                 )),
             ],
@@ -2033,7 +2033,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Palette.primaryText, fontSize: 11)),
+                    style:  TextStyle(color: Palette.primaryText, fontSize: 11)),
                 ),
                 const SizedBox(width: 3),
                 InkWell(
@@ -2044,7 +2044,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                       _selectedFiles.removeWhere((item) => item.path == file!.path);
                     }
                   }),
-                  child: const Icon(Icons.close_rounded, size: 15, color: Palette.accentText),
+                  child:  Icon(Icons.close_rounded, size: 15, color: Palette.accentText),
                 ),
               ],
             ),
@@ -2073,13 +2073,13 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                     keyboardType: TextInputType.multiline,
                     textInputAction: TextInputAction.newline,
                     textCapitalization: TextCapitalization.sentences,
-                    style: const TextStyle(
+                    style:  TextStyle(
                       color: Palette.primaryText,
                       fontSize: 14,
                     ),
                     decoration: InputDecoration(
                       hintText: 'Add a caption...',
-                      hintStyle: const TextStyle(color: Palette.accentText),
+                      hintStyle:  TextStyle(color: Palette.accentText),
                       filled: true,
                       fillColor: Palette.background,
                       contentPadding: const EdgeInsets.symmetric(
@@ -2106,7 +2106,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                       width: 58,
                       height: 42,
                       child: _isSubmitting
-                          ? const Center(
+                          ?  Center(
                               child: SizedBox(
                                 width: 18,
                                 height: 18,
@@ -2119,7 +2119,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                           : Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(
+                                 Icon(
                                   Icons.send_rounded,
                                   color: Palette.background,
                                   size: 18,
@@ -2127,7 +2127,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                                 const SizedBox(width: 3),
                                 Text(
                                   '${_selectedCount}',
-                                  style: const TextStyle(
+                                  style:  TextStyle(
                                     color: Palette.background,
                                     fontSize: 13,
                                     fontWeight: FontWeight.w800,
@@ -2142,7 +2142,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
             ),
           ),
         ],
-        const Divider(height: 1, color: Palette.background),
+         Divider(height: 1, color: Palette.background),
         Padding(
           padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
           child: Row(
@@ -2217,7 +2217,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
   Widget _buildGalleryBody(ScrollController scrollController) {
     if (_permissionDenied) return _buildPermissionState();
     if (_isLoading) {
-      return const Center(
+      return  Center(
         child: CircularProgressIndicator(
           color: Palette.accent,
           strokeWidth: 2,
@@ -2249,7 +2249,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
               if (_showCameraTile && index == 0) return _buildCameraCell();
               final assetIndex = index - cameraOffset;
               if (assetIndex >= _assets.length) {
-                return const Center(
+                return  Center(
                   child: SizedBox(
                     width: 20,
                     height: 20,
@@ -2270,6 +2270,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return DraggableScrollableSheet(
       initialChildSize: 0.88,
       minChildSize: 0.54,
@@ -2277,7 +2278,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
       expand: false,
       builder: (context, scrollController) {
         return Container(
-          decoration: const BoxDecoration(
+          decoration:  BoxDecoration(
             color: Palette.secondary,
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
@@ -2644,6 +2645,7 @@ class _AttachmentGalleryCameraPageState
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final camera = _controller;
     final ready = camera?.value.isInitialized == true;
     final screenSize = MediaQuery.sizeOf(context);
@@ -2683,7 +2685,7 @@ class _AttachmentGalleryCameraPageState
                     ),
                   )
                 else
-                  const ColoredBox(
+                   ColoredBox(
                     color: Colors.black,
                     child: Center(
                       child: CircularProgressIndicator(color: Palette.accent),

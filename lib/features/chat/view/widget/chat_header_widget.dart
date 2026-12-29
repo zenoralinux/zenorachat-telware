@@ -48,7 +48,7 @@ class ChatHeaderWidget extends ConsumerWidget {
             child: imageBytes == null
                 ? Text(
                     getInitials(title),
-                    style: const TextStyle(
+                    style:  TextStyle(
                       fontWeight: FontWeight.w500,
                       color: Palette.primaryText,
                     ),
@@ -63,7 +63,7 @@ class ChatHeaderWidget extends ConsumerWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style:  TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
                   color: Palette.primaryText,

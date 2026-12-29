@@ -14,6 +14,7 @@ class SelectionCheckIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Container(
       width: size,
       height: size,

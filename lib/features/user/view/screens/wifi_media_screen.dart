@@ -87,6 +87,7 @@ class _WifiMediaScreenState extends ConsumerState<WifiMediaScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Scaffold(
       appBar: ToolbarWidget(
         title: 'Automatic Download · ' + _networkLabel,
@@ -208,6 +209,7 @@ class _LowMediumHighSliderState extends State<LowMediumHighSlider> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [

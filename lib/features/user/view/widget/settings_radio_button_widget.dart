@@ -21,6 +21,7 @@ class SettingsRadioButtonWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: Dimensions.optionsHorizontalPad,
@@ -38,7 +39,7 @@ class SettingsRadioButtonWidget extends StatelessWidget {
                     children: [
                       Text(
                         capitalizeEachWord(text),
-                        style: const TextStyle(
+                        style:  TextStyle(
                           color: Palette.primaryText,
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
@@ -49,7 +50,7 @@ class SettingsRadioButtonWidget extends StatelessWidget {
                           padding: const EdgeInsets.only(top: 4.0),
                           child: Text(
                             subtext!,
-                            style: const TextStyle(
+                            style:  TextStyle(
                               color: Palette.accentText,
                               fontSize: 14,
                             ),

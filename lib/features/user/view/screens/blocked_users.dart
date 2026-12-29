@@ -149,6 +149,7 @@ class _BlockedUsersScreenState extends ConsumerState<BlockedUsersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final blockedState = ref.watch(blockedUsersViewModelProvider);
     final users = blockedState.valueOrNull ?? <UserModel>[];
     final options = blockedState.isLoading && users.isEmpty

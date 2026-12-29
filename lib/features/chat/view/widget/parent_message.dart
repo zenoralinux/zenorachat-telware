@@ -130,6 +130,7 @@ class ParentMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final unavailable = _status == 'unavailable';
     final previewText = (replyPreview?['text'] ?? '').toString().trim();
     final parentText = parentMessage?.content?.getContent().trim() ?? '';

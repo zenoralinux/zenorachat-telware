@@ -1308,6 +1308,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final isVoiceTrimActive = widget.audioRecorderService.isRecordingCompleted &&
         (widget.audioRecorderService.recordingPath ?? '').trim().isNotEmpty;
     final isVideoNoteDraftActive = (_videoNoteDraftPath ?? '').trim().isNotEmpty;
@@ -1472,7 +1473,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                                   hintText: widget.notAllowedToSend
                                       ? 'Text not Allowed'
                                       : 'Message',
-                                  hintStyle: const TextStyle(
+                                  hintStyle:  TextStyle(
                                     fontSize: 18,
                                     color: Palette.accentText,
                                     fontWeight: FontWeight.w400,
@@ -1481,7 +1482,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                                   focusedBorder: InputBorder.none,
                                   enabledBorder: InputBorder.none,
                                   prefixIcon: widget.notAllowedToSend
-                                      ? const Icon(
+                                      ?  Icon(
                                           Icons.lock,
                                           color: Palette.accentText,
                                         )

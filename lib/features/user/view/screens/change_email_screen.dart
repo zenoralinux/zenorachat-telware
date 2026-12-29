@@ -77,6 +77,7 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen>
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     ref.listen<UserState>(userViewModelProvider, (previous, next) {
       if (next.type == UserStateType.success) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -105,14 +106,14 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen>
               children: <Widget>[
                 const LottieViewer(
                     path: 'assets/tgs/mailBox.tgs', width: 120, height: 120),
-                const TitleElement(
+                 TitleElement(
                   name: 'Enter New Email',
                   color: Palette.primaryText,
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   padding: EdgeInsets.only(bottom: 10, top: 15),
                 ),
-                const TitleElement(
+                 TitleElement(
                   name:
                       'You will receive Telegram login codes via email and\nnot SMS. Please enter an email address to which you\nhave access.',
                   color: Palette.accentText,

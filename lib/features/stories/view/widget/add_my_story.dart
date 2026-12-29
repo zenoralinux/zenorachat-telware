@@ -17,6 +17,7 @@ class AddMyStory extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     // debugPrint('Building AddMyStory...');
     return Column(
       children: [
@@ -46,7 +47,7 @@ class AddMyStory extends StatelessWidget {
                           color: Colors.white,
                         ),
                         padding: const EdgeInsets.all(4),
-                        child: const Icon(
+                        child:  Icon(
                           Icons.add,
                           size: 15,
                           color: Palette.secondary,

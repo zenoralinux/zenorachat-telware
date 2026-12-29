@@ -50,6 +50,7 @@ class PopupMenuWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return GestureDetector(
       onTap: () {
         showPopupMenu(

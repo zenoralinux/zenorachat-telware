@@ -97,7 +97,7 @@ class MessageTileWidget extends ConsumerWidget {
   final Listenable? bubbleRepaint;
   final void Function(String messageId, Color accentColor)? onOpenReplyPreview;
 
-  const MessageTileWidget(
+   MessageTileWidget(
       {super.key,
       required this.messageModel,
       required this.chatId,
@@ -234,7 +234,7 @@ class MessageTileWidget extends ConsumerWidget {
                             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                           ),
                         ),
-                        Text('$count', style: const TextStyle(color: Palette.accentText)),
+                        Text('$count', style:  TextStyle(color: Palette.accentText)),
                         IconButton(
                           onPressed: () => Navigator.of(dialogContext).pop(),
                           icon: const Icon(Icons.close),
@@ -294,7 +294,7 @@ class MessageTileWidget extends ConsumerWidget {
                             title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
                             trailing: Text(
                               timeLabel,
-                              style: const TextStyle(fontSize: 11, color: Palette.accentText),
+                              style:  TextStyle(fontSize: 11, color: Palette.accentText),
                             ),
                           );
                         },
@@ -383,7 +383,7 @@ class MessageTileWidget extends ConsumerWidget {
         decoration: isBotStartCommand ? TextDecoration.underline : null,
         decorationColor: Palette.accent,
       ),
-      highlightStyle: const TextStyle(
+      highlightStyle:  TextStyle(
         color: Palette.primaryText,
         fontSize: 16,
         backgroundColor: Color.fromRGBO(246, 225, 2, 0.43),
@@ -458,7 +458,7 @@ class MessageTileWidget extends ConsumerWidget {
       builder: (context, snapshot) {
         final bytes = snapshot.data;
         if (bytes == null) {
-          return const ColoredBox(
+          return  ColoredBox(
             color: Palette.trinary,
             child: Center(
               child: Icon(
@@ -588,7 +588,7 @@ class MessageTileWidget extends ConsumerWidget {
                                 spreadRadius: 1,
                               ),
                             ]
-                          : const <BoxShadow>[],
+                          :  <BoxShadow>[],
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -787,7 +787,7 @@ class MessageTileWidget extends ConsumerWidget {
                 child: Text(
                   body,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style:  TextStyle(
                     color: Palette.primaryText,
                     fontSize: 13,
                     height: 1.3,
@@ -1554,7 +1554,7 @@ class MessageTileWidget extends ConsumerWidget {
                             const SizedBox(width: 2),
                           ],
                           if (isEdited) ...[
-                            const Text(
+                             Text(
                               "edited",
                               style: TextStyle(
                                 fontSize: 11,
@@ -1565,7 +1565,7 @@ class MessageTileWidget extends ConsumerWidget {
                           ],
                           if (chat?.type == ChatType.channel ||
                               messageModel.viewCount > 0) ...[
-                            const Icon(
+                             Icon(
                               Icons.remove_red_eye_outlined,
                               size: 12,
                               color: Palette.primaryText,
@@ -1573,7 +1573,7 @@ class MessageTileWidget extends ConsumerWidget {
                             const SizedBox(width: 3),
                             Text(
                               messageModel.viewCount.toString(),
-                              style: const TextStyle(
+                              style:  TextStyle(
                                 fontSize: 10,
                                 color: Palette.primaryText,
                               ),
@@ -1585,7 +1585,7 @@ class MessageTileWidget extends ConsumerWidget {
                               '$keyValue${MessageKeys.messageTimePostfix.value}',
                             ),
                             formatTimestamp(messageModel.timestamp),
-                            style: const TextStyle(
+                            style:  TextStyle(
                               fontSize: 11,
                               color: Palette.primaryText,
                             ),
@@ -1660,7 +1660,7 @@ class MessageTileWidget extends ConsumerWidget {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(
+                                 Icon(
                                   FontAwesomeIcons.share,
                                   size: 12,
                                   color: Palette.icons,
@@ -1687,7 +1687,7 @@ class MessageTileWidget extends ConsumerWidget {
                                       child: bytes == null
                                           ? Text(
                                               initial,
-                                              style: const TextStyle(
+                                              style:  TextStyle(
                                                 fontSize: 10,
                                                 color: Palette.primaryText,
                                               ),
@@ -1703,7 +1703,7 @@ class MessageTileWidget extends ConsumerWidget {
                                     mainAxisSize: MainAxisSize.min,
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      const Text(
+                                       Text(
                                         'Forwarded from',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
@@ -1722,7 +1722,7 @@ class MessageTileWidget extends ConsumerWidget {
                                               forwardName.isEmpty ? 'Unknown' : forwardName,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
+                                              style:  TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w600,
                                                 color: Palette.primaryText,
@@ -1732,7 +1732,7 @@ class MessageTileWidget extends ConsumerWidget {
                                           ),
                                           if (forwardOrigin?.isVerified == true) ...[
                                             const SizedBox(width: 3),
-                                            const Icon(
+                                             Icon(
                                               Icons.verified_rounded,
                                               size: 12,
                                               color: Palette.accent,
@@ -1744,7 +1744,7 @@ class MessageTileWidget extends ConsumerWidget {
                                   ),
                                 ),
                                 if (canOpenForwardSource)
-                                  const Icon(
+                                   Icon(
                                     Icons.north_west_rounded,
                                     size: 12,
                                     color: Palette.icons,
@@ -1872,7 +1872,7 @@ class MessageTileWidget extends ConsumerWidget {
                               const SizedBox(width: 2),
                             ],
                             if (isEdited) ...[
-                              const Text(
+                               Text(
                                 "edited",
                                 style: TextStyle(
                                   fontSize: 11,
@@ -1883,7 +1883,7 @@ class MessageTileWidget extends ConsumerWidget {
                             ],
                             if (chat?.type == ChatType.channel ||
                                 messageModel.viewCount > 0) ...[
-                              const Icon(
+                               Icon(
                                 Icons.remove_red_eye_outlined,
                                 size: 12,
                                 color: Palette.primaryText,
@@ -1891,7 +1891,7 @@ class MessageTileWidget extends ConsumerWidget {
                               const SizedBox(width: 3),
                               Text(
                                 messageModel.viewCount.toString(),
-                                style: const TextStyle(
+                                style:  TextStyle(
                                   fontSize: 10,
                                   color: Palette.primaryText,
                                 ),
@@ -1903,7 +1903,7 @@ class MessageTileWidget extends ConsumerWidget {
                                 '$keyValue${MessageKeys.messageTimePostfix.value}',
                               ),
                               formatTimestamp(messageModel.timestamp),
-                              style: const TextStyle(
+                              style:  TextStyle(
                                 fontSize: 11,
                                 color: Palette.primaryText,
                               ),

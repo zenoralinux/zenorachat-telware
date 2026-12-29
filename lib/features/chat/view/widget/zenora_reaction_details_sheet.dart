@@ -200,6 +200,7 @@ class _ZenoraReactionDetailsSheetState
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final visibleCount = _selectedEmoji.isEmpty ? _total : _filteredTotal;
     return SizedBox(
       height: MediaQuery.of(context).size.height * 0.72,
@@ -209,7 +210,7 @@ class _ZenoraReactionDetailsSheetState
             padding: const EdgeInsets.fromLTRB(18, 14, 12, 8),
             child: Row(
               children: [
-                const Expanded(
+                 Expanded(
                   child: Text(
                     'Message reactions',
                     style: TextStyle(
@@ -222,7 +223,7 @@ class _ZenoraReactionDetailsSheetState
                 IconButton(
                   tooltip: 'Close',
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close, color: Palette.accentText),
+                  icon:  Icon(Icons.close, color: Palette.accentText),
                 ),
               ],
             ),
@@ -244,7 +245,7 @@ class _ZenoraReactionDetailsSheetState
                 ],
               ),
             ),
-          const Divider(height: 1, color: Palette.trinary),
+           Divider(height: 1, color: Palette.trinary),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
@@ -309,7 +310,7 @@ class _ZenoraReactionDetailsSheetState
       return ListView(
         controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
-        children: const [
+        children:  [
           SizedBox(height: 96),
           Center(
             child: Text(
@@ -326,7 +327,7 @@ class _ZenoraReactionDetailsSheetState
       padding: const EdgeInsets.symmetric(vertical: 8),
       itemCount: _users.length,
       separatorBuilder: (_, __) =>
-          const Divider(height: 1, indent: 72, color: Palette.trinary),
+           Divider(height: 1, indent: 72, color: Palette.trinary),
       itemBuilder: (context, index) {
         final user = _users[index];
         final userId = _asInt(user['id']);
@@ -353,7 +354,7 @@ class _ZenoraReactionDetailsSheetState
                 child: bytes == null
                     ? Text(
                         fallbackInitial,
-                        style: const TextStyle(color: Palette.primaryText),
+                        style:  TextStyle(color: Palette.primaryText),
                       )
                     : null,
               );
@@ -363,11 +364,11 @@ class _ZenoraReactionDetailsSheetState
             name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Palette.primaryText),
+            style:  TextStyle(color: Palette.primaryText),
           ),
           subtitle: Text(
             username.isEmpty ? 'ZenoraChat user' : '@$username',
-            style: const TextStyle(color: Palette.accentText),
+            style:  TextStyle(color: Palette.accentText),
           ),
           trailing: Text(
             (user['emoji'] ?? '').toString(),
@@ -389,18 +390,18 @@ class _ZenoraReactionDetailsSheetState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.privacy_tip_outlined,
+               Icon(Icons.privacy_tip_outlined,
                   size: 38, color: Palette.accentText),
               const SizedBox(height: 12),
               Text(
                 count > 0 ? '$count reactions' : 'No reactions yet',
-                style: const TextStyle(
+                style:  TextStyle(
                   color: Palette.primaryText,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+               Text(
                 'Individual reactor identities are hidden for this post to protect privacy.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Palette.accentText, height: 1.4),
@@ -419,10 +420,10 @@ class _ZenoraReactionDetailsSheetState
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off_outlined,
+             Icon(Icons.cloud_off_outlined,
                 size: 36, color: Palette.accentText),
             const SizedBox(height: 10),
-            const Text(
+             Text(
               'Could not load reaction details.',
               style: TextStyle(color: Palette.primaryText),
             ),

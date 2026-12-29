@@ -12,6 +12,7 @@ class DateLabelWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6.0),
@@ -24,7 +25,7 @@ class DateLabelWidget extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 12),
             child: Text(
               label,
-              style: const TextStyle(
+              style:  TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
                 color: Palette.primaryText,

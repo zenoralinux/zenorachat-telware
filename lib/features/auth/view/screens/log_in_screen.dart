@@ -69,14 +69,15 @@ class _LogInScreenState extends ConsumerState<LogInScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Palette.primary, width: 1.2),
+        borderSide:  BorderSide(color: Palette.primary, width: 1.2),
       ),
-      labelStyle: const TextStyle(color: Palette.accentText),
+      labelStyle:  TextStyle(color: Palette.accentText),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     ref.listen<AuthState>(
       authViewModelProvider,
       (_, state) => _handleAuthState(state),
@@ -114,7 +115,7 @@ class _LogInScreenState extends ConsumerState<LogInScreen> {
                       ),
                     ),
                     const SizedBox(height: 18),
-                    const Text(
+                     Text(
                       'Zenora Chat',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -125,13 +126,13 @@ class _LogInScreenState extends ConsumerState<LogInScreen> {
                       ),
                     ),
                     const SizedBox(height: 7),
-                    const Text(
+                     Text(
                       'Simple. Fast. Secure.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Palette.accentText, fontSize: 13),
                     ),
                     const SizedBox(height: 42),
-                    const Text(
+                     Text(
                       'Welcome back',
                       style: TextStyle(
                         color: Palette.primaryText,
@@ -140,7 +141,7 @@ class _LogInScreenState extends ConsumerState<LogInScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                     Text(
                       'Sign in to continue to your conversations.',
                       style: TextStyle(
                         color: Palette.accentText,
@@ -157,7 +158,7 @@ class _LogInScreenState extends ConsumerState<LogInScreen> {
                       autocorrect: false,
                       enableSuggestions: false,
                       maxLength: 64,
-                      style: const TextStyle(color: Palette.primaryText),
+                      style:  TextStyle(color: Palette.primaryText),
                       decoration: _decoration(
                         label: 'Username',
                         icon: Icons.person_outline_rounded,
@@ -176,7 +177,7 @@ class _LogInScreenState extends ConsumerState<LogInScreen> {
                       textInputAction: TextInputAction.done,
                       onFieldSubmitted: (_) => _submit(),
                       maxLength: 128,
-                      style: const TextStyle(color: Palette.primaryText),
+                      style:  TextStyle(color: Palette.primaryText),
                       decoration: _decoration(
                         label: 'Password',
                         icon: Icons.lock_outline_rounded,
@@ -257,7 +258,7 @@ class _LogInScreenState extends ConsumerState<LogInScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Text(
+                         Text(
                           'New to Zenora Chat?',
                           style: TextStyle(
                             color: Palette.accentText,

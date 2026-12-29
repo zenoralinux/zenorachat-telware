@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:fvp/fvp.dart' as fvp;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +16,8 @@ import 'package:telware_cross_platform/core/services/zenora_data_usage_service.d
 import 'package:telware_cross_platform/features/chat/services/zenora_audio_handler.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/core/theme/app_theme.dart';
+import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_controller.dart';
 import 'package:telware_cross_platform/features/auth/view_model/auth_view_model.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
@@ -64,6 +67,7 @@ Future<void> init() async {
   Hive.registerAdapter(MessageContentAdapter());
 
   await Hive.initFlutter();
+  await ZenoraThemeController.instance.initialize();
   await Hive.openBox<ContactModel>('contacts');
   await Hive.openBox<ContactModelBlock>('contacts-block');
   await Hive.openBox<String>('auth-token');
@@ -127,19 +131,57 @@ class _ZenoraChatState extends ConsumerState<ZenoraChat> {
       }
     });
 
-    return MaterialApp.router(
-      debugShowCheckedModeBanner: false,
-      title: 'Zenora chat',
-      theme: appTheme,
-      routerConfig: router,
-      builder: (context, child) => Stack(
-        fit: StackFit.expand,
-        children: [
-          if (child != null) child,
-          Positioned.fill(
-            child: ZenoraVideoNotePipOverlay(router: router),
-          ),
-        ],
+    final themeController = ZenoraThemeController.instance;
+    return AnimatedBuilder(
+      animation: themeController,
+      builder: (context, _) => MaterialApp.router(
+        debugShowCheckedModeBanner: false,
+        title: 'Zenora chat',
+        theme: appLightTheme,
+        darkTheme: appDarkTheme,
+        themeMode: themeController.themeMode,
+        routerConfig: router,
+        builder: (context, child) {
+          Palette.bind(context);
+          final isLight =
+              Theme.of(context).brightness == Brightness.light;
+          final transition = themeController.transition;
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness:
+                  isLight ? Brightness.dark : Brightness.light,
+              systemNavigationBarColor: isLight
+                  ? const Color(0xFFFFFFFF)
+                  : const Color(0xFF151E27),
+              systemNavigationBarIconBrightness:
+                  isLight ? Brightness.dark : Brightness.light,
+              systemNavigationBarDividerColor:
+                  isLight ? const Color(0xFFE5E8EB) : const Color(0xFF151E27),
+            ),
+            child: RepaintBoundary(
+              key: themeController.repaintBoundaryKey,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (child != null) child,
+                  Positioned.fill(
+                    child: ZenoraVideoNotePipOverlay(router: router),
+                  ),
+                  if (transition != null)
+                    Positioned.fill(
+                      child: ZenoraThemeReveal(
+                        key: ValueKey(transition),
+                        transition: transition,
+                        onFinished: () =>
+                            themeController.finishTransition(transition),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }

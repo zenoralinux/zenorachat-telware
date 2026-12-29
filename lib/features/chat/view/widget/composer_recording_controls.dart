@@ -51,6 +51,7 @@ class ComposerRecordingControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Row(
       children: [
         const LottieViewer(
@@ -72,7 +73,7 @@ class ComposerRecordingControls extends StatelessWidget {
           GestureDetector(
             key: GlobalKeyCategoryManager.addKey('cancelRecording'),
             onTap: onCancel,
-            child: const SizedBox(
+            child:  SizedBox(
               width: 80,
               height: 50,
               child: Center(
@@ -97,7 +98,7 @@ class ComposerRecordingControls extends StatelessWidget {
           ),
           IconButton(
             tooltip: 'Finish recording',
-            icon: const Icon(
+            icon:  Icon(
               Icons.stop_circle_outlined,
               color: Palette.accent,
             ),

@@ -37,6 +37,7 @@ on:
       - fix/zenora-profile-apk-install-row-reply-20261229
       - fix/zenora-telegram-message-context-menu-parity-20261229
       - feat/zenora-telegram-composer-stable-panels-downloads-20261229
+      - feat/zenora-telegram-light-dark-ripple-theme-20261229
       - fix/zenora-outgoing-reply-header-white-20261226
       - fix/zenora-autodownload-engine-network-policy-20261227
       - fix/zenora-autodownload-central-engine-retry-20261227

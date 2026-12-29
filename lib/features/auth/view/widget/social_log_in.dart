@@ -20,7 +20,7 @@ class SocialLogIn extends ConsumerWidget {
           child: Container(
               height: 1,
               width: 250,
-              decoration: const BoxDecoration(color: Palette.primaryText)),
+              decoration:  BoxDecoration(color: Palette.primaryText)),
         ),
         const Text('or Continue with'),
         const SizedBox(height: 20),

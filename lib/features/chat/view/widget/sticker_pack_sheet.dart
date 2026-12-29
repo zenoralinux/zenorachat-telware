@@ -151,6 +151,7 @@ class _StickerPackDetailState extends State<_StickerPackDetail> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final installed = _preferences.enabledPacks.contains(widget.pack.slug);
     final stickers = widget.pack.sendableStickers;
     return SafeArea(

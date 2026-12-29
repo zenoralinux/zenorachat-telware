@@ -38,6 +38,7 @@ class EmojiOnlyPickerWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Offstage(
       offstage: !emojiShowing,
       child: SizedBox(
@@ -50,7 +51,7 @@ class EmojiOnlyPickerWidget extends StatelessWidget {
               EmojiPicker(
                 textEditingController: textEditingController,
                 scrollController: _scrollController,
-                config: const Config(
+                config:  Config(
                   checkPlatformCompatibility: true,
                   emojiViewConfig: EmojiViewConfig(
                     emojiSizeMax: 28,

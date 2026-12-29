@@ -75,6 +75,7 @@ class _DataAndStorageScreenState extends ConsumerState<DataAndStorageScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Scaffold(
       appBar: const ToolbarWidget(title: 'Data and Storage'),
       body: SingleChildScrollView(

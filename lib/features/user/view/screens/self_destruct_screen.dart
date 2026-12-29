@@ -72,6 +72,7 @@ class _SelfDestructScreen extends ConsumerState<SelfDestructScreen> with TickerP
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     ref.listen<UserState>(userViewModelProvider, (previous, next) {
       if (next.type == UserStateType.success) {
         ScaffoldMessenger.of(context).showSnackBar(

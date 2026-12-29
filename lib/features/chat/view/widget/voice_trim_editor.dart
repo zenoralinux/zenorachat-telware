@@ -275,6 +275,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final startFraction =
         (_start / _duration).clamp(0.0, 1.0).toDouble();
     final endFraction =
@@ -490,6 +491,7 @@ class _RoundTrimAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Tooltip(
       message: tooltip,
       child: Material(

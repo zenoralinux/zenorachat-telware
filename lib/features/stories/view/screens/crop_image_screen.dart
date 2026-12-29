@@ -83,6 +83,7 @@ class _CropImageScreenState extends State<CropImageScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Image Cropping'),

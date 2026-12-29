@@ -317,6 +317,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     // Index message relationships once per build. The previous per-row
     // indexWhere()/where() scans approached O(N^2) for long conversations.
     final messageIndexById = <String, int>{};

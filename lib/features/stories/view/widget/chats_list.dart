@@ -138,7 +138,7 @@ class ChatsList extends ConsumerWidget {
 
     if (isArchivedView && visibleChats.isEmpty) {
       slivers.add(
-        const SliverFillRemaining(
+         SliverFillRemaining(
           hasScrollBody: false,
           child: Center(
             child: Padding(

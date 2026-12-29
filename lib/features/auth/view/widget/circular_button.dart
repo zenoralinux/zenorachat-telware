@@ -31,6 +31,7 @@ class CircularButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Padding(
       padding: EdgeInsets.only(right: paddingRight, top: paddingTop),
       child: Row(

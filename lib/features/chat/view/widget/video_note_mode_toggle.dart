@@ -26,6 +26,7 @@ class VideoNoteModeToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return GestureDetector(
       onLongPress: onLongPress,
       onLongPressUp: onLongPressUp,
@@ -38,7 +39,7 @@ class VideoNoteModeToggle extends StatelessWidget {
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 160),
             child: isStarting
-                ? const SizedBox(
+                ?  SizedBox(
                     key: ValueKey<String>('composer-capture-starting'),
                     width: 22,
                     height: 22,
@@ -51,7 +52,7 @@ class VideoNoteModeToggle extends StatelessWidget {
                     ? GestureDetector(
                         key: const ValueKey<String>('video-note-mode-tap'),
                         onTap: onToggleMode,
-                        child: const Icon(
+                        child:  Icon(
                           Icons.videocam_rounded,
                           key: ValueKey<String>('video-note-capture-icon'),
                           size: 29,

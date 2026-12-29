@@ -9,7 +9,7 @@ class InfoTextWidget extends StatelessWidget {
   final double subFontSize;
   final Color subColor;
 
-  const InfoTextWidget({
+   InfoTextWidget({
     super.key,
     required this.text,
     required this.subText,
@@ -21,6 +21,7 @@ class InfoTextWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Column(
       children: [
         const SizedBox(height: 10),

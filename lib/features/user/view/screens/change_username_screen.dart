@@ -121,6 +121,7 @@ class _ChangeUsernameScreen extends ConsumerState<ChangeUsernameScreen> with Sin
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     ref.listen<UserState>(userViewModelProvider, (previous, next) {
       if (next.type == UserStateType.success) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -163,7 +164,7 @@ class _ChangeUsernameScreen extends ConsumerState<ChangeUsernameScreen> with Sin
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: TextField(
                             controller: _usernameController,
-                            decoration: const InputDecoration(
+                            decoration:  InputDecoration(
                               prefix: Text(
                                 "t.me/",
                                 style: TextStyle(
@@ -198,7 +199,7 @@ class _ChangeUsernameScreen extends ConsumerState<ChangeUsernameScreen> with Sin
                     ),
                   ),
                 ),
-              const Padding(
+               Padding(
                 padding: EdgeInsets.fromLTRB(11, 7, 11, 7),
                 child: Align(
                   alignment: Alignment.centerLeft,

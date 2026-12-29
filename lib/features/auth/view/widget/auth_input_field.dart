@@ -63,6 +63,7 @@ class AuthInputFieldState extends State<AuthInputField> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Padding(
         padding: widget.padding,
         child: TextFormField(
@@ -76,9 +77,9 @@ class AuthInputFieldState extends State<AuthInputField> {
             hintText: widget.isFocused ? '' : widget.name,
             labelText: !widget.isFocused ? '' : widget.name,
             errorText: widget.errorText,
-            hintStyle: const TextStyle(
+            hintStyle:  TextStyle(
                 color: Palette.accentText, fontWeight: FontWeight.normal),
-            labelStyle: const TextStyle(
+            labelStyle:  TextStyle(
                 color: Palette.accent, fontWeight: FontWeight.normal),
             suffixIcon: visibilityEyeIcon(),
           ),

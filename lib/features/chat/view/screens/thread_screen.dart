@@ -1137,6 +1137,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     debugPrint('&*&**&**& rebuild thread screen');
     print('####################');
     print(widget.thread);
@@ -1217,7 +1218,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                       : TextField(
                           key: ChatKeys.chatSearchInput,
                           autofocus: true,
-                          decoration: const InputDecoration(
+                          decoration:  InputDecoration(
                             hintText: 'Search',
                             hintStyle: TextStyle(
                                 color: Palette.accentText,
@@ -1297,7 +1298,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                       child: SvgPicture.asset(
                         'assets/svg/default_pattern.svg',
                         fit: BoxFit.cover,
-                        colorFilter: const ColorFilter.mode(
+                        colorFilter:  ColorFilter.mode(
                           Palette.trinary,
                           BlendMode.srcIn,
                         ),
@@ -1355,7 +1356,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                         if (_discussionLoading)
                           const LinearProgressIndicator(minHeight: 2),
                         if (!_discussionLoading && _discussionRoomId > 0 && _threadMessages.isEmpty)
-                          const Padding(
+                           Padding(
                             padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                             child: Text(
                               'No comments yet. Be the first to comment.',
@@ -1474,7 +1475,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                     // Show the Cupertino Date Picker when the icon is pressed
                                     DatePicker.showDatePicker(
                                       context,
-                                      pickerTheme: const DateTimePickerTheme(
+                                      pickerTheme:  DateTimePickerTheme(
                                         backgroundColor: Palette.secondary,
                                         itemTextStyle: TextStyle(
                                           color: Palette.primaryText,
@@ -1510,7 +1511,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                         : isShowAsList
                                             ? '$_numberOfMatches result${_numberOfMatches != 1 ? 's' : ''}'
                                             : '$_currentMatch of $_numberOfMatches',
-                                    style: const TextStyle(
+                                    style:  TextStyle(
                                         color: Palette.primaryText,
                                         fontWeight: FontWeight.w500),
                                   ),
@@ -1526,7 +1527,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                         isShowAsList
                                             ? 'Show as Chat'
                                             : 'Show as List',
-                                        style: const TextStyle(
+                                        style:  TextStyle(
                                           color: Palette.accent,
                                           fontSize: 16,
                                         ),
@@ -1658,7 +1659,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
               'icon': Icons.volume_up_outlined,
               'text': 'Mute',
               'value': 'no-close',
-              'trailing': const Icon(Icons.arrow_forward_ios_rounded,
+              'trailing':  Icon(Icons.arrow_forward_ios_rounded,
                   color: Palette.inactiveSwitch, size: 16)
             },
           ];
@@ -1699,7 +1700,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         }
         DatePicker.showDatePicker(
           context,
-          pickerTheme: const DateTimePickerTheme(
+          pickerTheme:  DateTimePickerTheme(
             backgroundColor: Palette.secondary,
             itemTextStyle: TextStyle(
               color: Palette.primaryText,

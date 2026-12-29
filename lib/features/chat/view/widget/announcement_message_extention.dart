@@ -27,6 +27,7 @@ class AnnouncementExtenstion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     // The Web client only exposes discussion actions for posts that have a
     // real channel-to-discussion-group mirror mapping.
     if (message.channelCommentsRootMessageId <= 0 ||
@@ -170,7 +171,7 @@ class _CommentAvatarState extends State<_CommentAvatar> {
       child: Center(
         child: Text(
           initial.toUpperCase(),
-          style: const TextStyle(
+          style:  TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w700,
             color: Palette.primaryText,
@@ -182,6 +183,7 @@ class _CommentAvatarState extends State<_CommentAvatar> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Container(
       width: 25,
       height: 25,

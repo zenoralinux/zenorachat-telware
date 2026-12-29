@@ -20,6 +20,7 @@ class BottomActionsStoryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Align(
       alignment: Alignment.bottomLeft,
       child: Padding(
@@ -37,7 +38,7 @@ class BottomActionsStoryScreen extends StatelessWidget {
                 },
                 focusNode: focusNode,
                 decoration: InputDecoration(
-                  hintStyle: const TextStyle(color: Palette.accentText),
+                  hintStyle:  TextStyle(color: Palette.accentText),
                   hintText: 'Reply privately...',
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(20),

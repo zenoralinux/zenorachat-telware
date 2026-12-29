@@ -20,6 +20,7 @@ class TabBarWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return TabBar(
       controller: controller,
       padding: padding,
@@ -27,7 +28,7 @@ class TabBarWidget extends StatelessWidget {
       dividerHeight: 0,
       dividerColor: Colors.transparent,
       tabAlignment: isScrollable ? TabAlignment.start : null,
-      indicator: const BoxDecoration(
+      indicator:  BoxDecoration(
         borderRadius: BorderRadius.only(
           topLeft: Radius.circular(3),
           topRight: Radius.circular(3),
@@ -40,7 +41,7 @@ class TabBarWidget extends StatelessWidget {
         ),
       ),
       indicatorPadding: const EdgeInsets.only(top: 44),
-      labelStyle: const TextStyle(
+      labelStyle:  TextStyle(
         fontWeight: FontWeight.w500,
         fontSize: 15,
         color: Palette.primary,

@@ -57,7 +57,7 @@ Future<String?> showZenoraMessageDeleteDialog({
                         color: Palette.error.withAlpha(24),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
+                      child:  Icon(
                         Icons.delete_outline_rounded,
                         color: Palette.error,
                         size: 22,
@@ -67,7 +67,7 @@ Future<String?> showZenoraMessageDeleteDialog({
                     Expanded(
                       child: Text(
                         'Delete $countLabel?',
-                        style: const TextStyle(
+                        style:  TextStyle(
                           color: Palette.primaryText,
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
@@ -78,7 +78,7 @@ Future<String?> showZenoraMessageDeleteDialog({
                   ],
                 ),
                 const SizedBox(height: 14),
-                const Text(
+                 Text(
                   'This action cannot be undone.',
                   style: TextStyle(
                     color: Palette.accentText,
@@ -157,14 +157,14 @@ Future<String?> showZenoraMessageDeleteDialog({
                                   children: [
                                     Text(
                                       'Also delete for $safeCounterpartName',
-                                      style: const TextStyle(
+                                      style:  TextStyle(
                                         color: Palette.primaryText,
                                         fontSize: 14,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                     const SizedBox(height: 4),
-                                    const Text(
+                                     Text(
                                       'Remove the message for both sides of this chat.',
                                       style: TextStyle(
                                         color: Palette.accentText,

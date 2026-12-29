@@ -8,6 +8,8 @@ import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_controller.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_selector.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/auth/view_model/auth_state.dart';
 import 'package:telware_cross_platform/features/auth/view_model/auth_view_model.dart';
@@ -208,6 +210,7 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     ref.listen<AuthState>(authViewModelProvider, (_, state) {
       if (state.type == AuthStateType.fail) {
         showToastMessage(state.message!);
@@ -218,6 +221,13 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
 
     final user = ref.watch(userProvider)!;
     final publicUsername = (user.publicUsername ?? '').trim();
+    final selectedThemeMode = ZenoraThemeController.instance.themeMode;
+    final themeModeLabel = switch (selectedThemeMode) {
+      ThemeMode.system => 'Follow System',
+      ThemeMode.light => 'Light',
+      ThemeMode.dark => 'Dark',
+    };
+    Offset? appearanceTapOrigin;
 
     bool isLoading =
         ref.watch(authViewModelProvider).type == AuthStateType.loading;
@@ -275,7 +285,7 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
                           actions: [
                             GestureDetector(
                               onTap: _setProfilePhoto,
-                              child: const SettingsOptionWidget(
+                              child:  SettingsOptionWidget(
                                 key: Keys.settingsSetProfilePhotoOptions,
                                 icon: Icons.camera_alt_outlined,
                                 iconColor: Palette.primary,
@@ -321,6 +331,40 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
                       ),
                     ],
                   )
+                ),
+                SliverToBoxAdapter(
+                  child: Column(
+                    children: [
+                      const SizedBox(height: Dimensions.sectionGaps),
+                      SettingsSection(
+                        title: 'Appearance',
+                        settingsOptions: const [],
+                        actions: [
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTapDown: (details) {
+                              appearanceTapOrigin = details.globalPosition;
+                            },
+                            onTap: () => showZenoraThemeModeSheet(
+                              context,
+                              revealOrigin: appearanceTapOrigin,
+                            ),
+                            child: SettingsOptionWidget(
+                              key: const ValueKey('appearance-theme-option'),
+                              icon: Icons.palette_outlined,
+                              iconColor: Palette.accent,
+                              text: 'Appearance',
+                              subtext: 'Choose Light, Dark or System',
+                              trailing: themeModeLabel,
+                              trailingColor: Palette.accent,
+                              color: Palette.primaryText,
+                              showDivider: false,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
                 SliverList(
                   delegate: SliverChildBuilderDelegate(

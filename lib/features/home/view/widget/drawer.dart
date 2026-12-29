@@ -6,6 +6,7 @@ import 'package:telware_cross_platform/features/chat/view_model/chats_view_model
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_controller.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/user/view/screens/user_profile_screen.dart';
@@ -29,6 +30,9 @@ class AppDrawer extends ConsumerWidget {
   }
 
   Widget _header(BuildContext context, WidgetRef ref) {
+    final themeController = ZenoraThemeController.instance;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    Offset? themeToggleOrigin;
     final user = ref.watch(userProvider);
     final userImageBytes = user?.photoBytes;
     return Container(
@@ -55,7 +59,7 @@ class AppDrawer extends ConsumerWidget {
                 child: userImageBytes == null
                     ? Text(
                         getInitials('${user!.screenFirstName} ${user.screenLastName}'),
-                        style: const TextStyle(
+                        style:  TextStyle(
                           fontWeight: FontWeight.w500,
                           color: Palette.primaryText,
                         ),
@@ -66,13 +70,13 @@ class AppDrawer extends ConsumerWidget {
               // todo: take real user name and number
               Text(
                 '${user!.screenFirstName} ${user.screenLastName}',
-                style: const TextStyle(
+                style:  TextStyle(
                     color: Palette.primaryText, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 2),
               Text(
                 user.phone ,
-                style: const TextStyle(
+                style:  TextStyle(
                     color: Palette.accentText, fontSize: Sizes.infoText),
               ),
             ],
@@ -80,10 +84,29 @@ class AppDrawer extends ConsumerWidget {
           Column(
             mainAxisAlignment: MainAxisAlignment.start,
             children: <Widget>[
-              IconButton(
-                  onPressed: () {},
-                  icon: const Icon(Icons.light_mode_rounded,
-                      color: Palette.icons))
+              Tooltip(
+                message: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: (details) {
+                    themeToggleOrigin = details.globalPosition;
+                  },
+                  onTap: () {
+                    themeController.toggleFrom(
+                      context,
+                      globalPosition: themeToggleOrigin,
+                    );
+                  },
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Icon(
+                      isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                      color: Palette.icons,
+                    ),
+                  ),
+                ),
+              )
             ],
           ),
         ],
@@ -97,7 +120,7 @@ class AppDrawer extends ConsumerWidget {
         // todo(ahmed): add routes to the drawer items when available
         _drawerItem(context, Icons.account_circle_outlined, 'My Profile',
             verticalPadding: 5, route: UserProfileScreen.route),
-        const Divider(thickness: 0.3, color: Palette.black, height: 0),
+         Divider(thickness: 0.3, color: Palette.black, height: 0),
         _drawerItem(context, Icons.people_alt_outlined, 'New Group', route: Routes.createGroupScreen),
         _drawerItem(context, Icons.campaign, 'New Channel', route: Routes.createChannel),
         _drawerItem(context, Icons.person_outline_rounded, 'Contacts', route: Routes.contactsScreen),
@@ -125,7 +148,7 @@ class AppDrawer extends ConsumerWidget {
             }),
         _drawerItem(context, Icons.settings_outlined, 'Settings',
             route: Routes.settings),
-        const Divider(thickness: 0.3, color: Palette.black, height: 0),
+         Divider(thickness: 0.3, color: Palette.black, height: 0),
         _drawerItem(context, Icons.person_add_outlined, 'Invite Friends'),
         _drawerItem(context, Icons.info_outlined, 'Zenora chat Features'),
       ],
@@ -144,7 +167,7 @@ class AppDrawer extends ConsumerWidget {
           const SizedBox(width: 10),
           Text(
             title,
-            style: const TextStyle(
+            style:  TextStyle(
                 color: Palette.primaryText, fontWeight: FontWeight.bold),
           ),
         ],

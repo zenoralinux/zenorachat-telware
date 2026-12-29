@@ -93,8 +93,9 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     if (widget.url.isEmpty || _failed) {
-      return const Center(
+      return  Center(
         child: Icon(Icons.broken_image_outlined, color: Palette.accentText),
       );
     }
@@ -121,7 +122,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview> {
         if (progress == null) return child;
         return StickerAlphaSkeleton(previewUrl: widget.placeholderUrl ?? '');
       },
-      errorBuilder: (_, __, ___) => const Center(
+      errorBuilder: (_, __, ___) =>  Center(
         child: Icon(Icons.broken_image_outlined, color: Palette.accentText),
       ),
     );

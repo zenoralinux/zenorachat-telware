@@ -692,6 +692,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     if (widget.url.isEmpty && (widget.filePath ?? '').isEmpty && (widget.downloadUrl ?? '').isEmpty) {
       return _placeholder();
     }

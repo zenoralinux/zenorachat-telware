@@ -270,19 +270,19 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
         backgroundColor: Palette.secondary,
         title: Text(
           'Leave $kind?',
-          style: const TextStyle(
+          style:  TextStyle(
             color: Palette.primaryText,
             fontWeight: FontWeight.w600,
           ),
         ),
         content: Text(
           'You will leave this $kind and it will be removed from your chat list.',
-          style: const TextStyle(color: Palette.primaryText),
+          style:  TextStyle(color: Palette.primaryText),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel', style: TextStyle(color: Palette.primary)),
+            child:  Text('Cancel', style: TextStyle(color: Palette.primary)),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -354,7 +354,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
             backgroundColor: Palette.secondary,
             title: Text(
               'Delete $_roomKindLabel',
-              style: const TextStyle(
+              style:  TextStyle(
                 color: Palette.primaryText,
                 fontWeight: FontWeight.w600,
               ),
@@ -365,19 +365,19 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
               children: [
                 Text(
                   'This permanently deletes this $_roomKindLabel and its content for everyone. This cannot be undone.',
-                  style: const TextStyle(color: Palette.primaryText),
+                  style:  TextStyle(color: Palette.primaryText),
                 ),
                 const SizedBox(height: 12),
                 Text(
                   'Type "$roomName" to confirm.',
-                  style: const TextStyle(color: Palette.inactiveSwitch),
+                  style:  TextStyle(color: Palette.inactiveSwitch),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: nameController,
                   autofocus: false,
                   textCapitalization: TextCapitalization.none,
-                  style: const TextStyle(color: Palette.primaryText),
+                  style:  TextStyle(color: Palette.primaryText),
                   onChanged: (_) => setDialogState(() {}),
                   decoration: InputDecoration(
                     hintText: roomName,
@@ -394,7 +394,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Cancel', style: TextStyle(color: Palette.primary)),
+                child:  Text('Cancel', style: TextStyle(color: Palette.primary)),
               ),
               TextButton(
                 onPressed: nameController.text.trim() == roomName
@@ -450,7 +450,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
     } else {
       items.addAll([
         {'icon': Icons.more_time, 'text': 'Auto-Delete', 'value': 'no-close',
-          'trailing': const Icon(Icons.arrow_forward_ios, color: Palette.inactiveSwitch, size: 16)},
+          'trailing':  Icon(Icons.arrow_forward_ios, color: Palette.inactiveSwitch, size: 16)},
         {'icon': Icons.voice_chat_outlined, 'text': 'Start Video chat', 'value': 'video-call'},
         {'icon': Icons.search, 'text': 'Search Members', 'value': 'search'},
         {'icon': Icons.add_home_outlined, 'text': 'Add to Home Screen', 'value': 'add-home'},
@@ -508,7 +508,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
       case 'mute-custom':
         DatePicker.showDatePicker(
           context,
-          pickerTheme: const DateTimePickerTheme(
+          pickerTheme:  DateTimePickerTheme(
             backgroundColor: Palette.secondary,
             itemTextStyle: TextStyle(
               color: Palette.primaryText,
@@ -668,6 +668,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     print("Chat: $chat");
     final roomPublicUsername =
         ZenoraRoomProfileRepository.roomPublicUsername(_roomProfile);
@@ -783,11 +784,11 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                   if (_canViewMembers)
                     ListTile(
                       contentPadding: const EdgeInsetsDirectional.fromSTEB(22, 0, 16, 0),
-                      leading: const Icon(
+                      leading:  Icon(
                         Icons.people_outline,
                         color: Palette.primary,
                       ),
-                      title: const Text(
+                      title:  Text(
                         'Members',
                         style: TextStyle(
                           color: Palette.primary,
@@ -795,7 +796,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                           fontWeight: FontWeight.w400,
                         ),
                       ),
-                      subtitle: const Text(
+                      subtitle:  Text(
                         'View members and administrator permissions',
                         style: TextStyle(
                           color: Palette.accentText,
@@ -807,11 +808,11 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                   if (_canAddMembers)
                     ListTile(
                       contentPadding: const EdgeInsetsDirectional.fromSTEB(22, 0, 16, 0),
-                      leading: const Icon(
+                      leading:  Icon(
                         Icons.person_add_outlined,
                         color: Palette.primary,
                       ),
-                      title: const Text(
+                      title:  Text(
                         'Add Members',
                         style: TextStyle(
                           color: Palette.primary,

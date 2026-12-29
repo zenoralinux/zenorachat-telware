@@ -481,7 +481,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
+                      style:  TextStyle(
                         color: Palette.primaryText,
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
@@ -490,7 +490,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
                     const SizedBox(height: 4),
                     Text(
                       subtitle,
-                      style: const TextStyle(
+                      style:  TextStyle(
                         color: Palette.accentText,
                         fontSize: 13,
                         height: 1.35,
@@ -519,7 +519,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
 
   Widget _buildUsernameStatus() {
     if (_checkingUsername) {
-      return const Text(
+      return  Text(
         'Checking username availability…',
         style: TextStyle(color: Palette.accentText, fontSize: 12),
       );
@@ -536,7 +536,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
         style: TextStyle(color: Colors.green, fontSize: 12),
       );
     }
-    return const Text(
+    return  Text(
       '4–32 characters. Use English letters, numbers and underscores. Start with a letter.',
       style: TextStyle(color: Palette.accentText, fontSize: 12, height: 1.35),
     );
@@ -553,7 +553,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+           Row(
             children: [
               Icon(Icons.alternate_email, color: Palette.primary, size: 20),
               SizedBox(width: 9),
@@ -568,7 +568,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
             ],
           ),
           const SizedBox(height: 7),
-          const Text(
+           Text(
             'People can find this room in search and open it using this unique username.',
             style: TextStyle(
               color: Palette.accentText,
@@ -591,20 +591,20 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
               filled: true,
               fillColor: Palette.background,
               prefixText: '@',
-              prefixStyle: const TextStyle(color: Palette.primary, fontSize: 16),
+              prefixStyle:  TextStyle(color: Palette.primary, fontSize: 16),
               hintText: 'your_group_name',
-              hintStyle: const TextStyle(color: Palette.accentText),
+              hintStyle:  TextStyle(color: Palette.accentText),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(9),
                 borderSide: BorderSide.none,
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(9),
-                borderSide: const BorderSide(color: Palette.trinary),
+                borderSide:  BorderSide(color: Palette.trinary),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(9),
-                borderSide: const BorderSide(color: Palette.primary),
+                borderSide:  BorderSide(color: Palette.primary),
               ),
               suffixIcon: _checkingUsername
                   ? const Padding(
@@ -627,13 +627,13 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
             const SizedBox(height: 12),
             Row(
               children: [
-                const Icon(Icons.link, size: 17, color: Palette.accentText),
+                 Icon(Icons.link, size: 17, color: Palette.accentText),
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
                     '@$_username',
                     textDirection: TextDirection.ltr,
-                    style: const TextStyle(
+                    style:  TextStyle(
                       color: Palette.primaryText,
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
@@ -668,12 +668,12 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.lock_outline, color: Palette.primary, size: 23),
+               Icon(Icons.lock_outline, color: Palette.primary, size: 23),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
+                  children:  [
                     Text(
                       'Private access only',
                       style: TextStyle(
@@ -706,7 +706,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: Palette.trinary),
             ),
-            child: const Row(
+            child:  Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(Icons.info_outline, color: Palette.accentText, size: 19),
@@ -732,17 +732,17 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
           child: ListTile(
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
-            leading: const Icon(Icons.link, color: Palette.primary),
-            title: const Text(
+            leading:  Icon(Icons.link, color: Palette.primary),
+            title:  Text(
               'Manage Invite Links',
               style: TextStyle(color: Palette.primaryText, fontSize: 15),
             ),
-            subtitle: const Text(
+            subtitle:  Text(
               'Create, copy and revoke links for this room',
               style: TextStyle(color: Palette.accentText, fontSize: 12),
             ),
             trailing:
-                const Icon(Icons.chevron_right, color: Palette.accentText),
+                 Icon(Icons.chevron_right, color: Palette.accentText),
             onTap: _saving ? null : _openInviteLinks,
           ),
         ),
@@ -769,7 +769,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
                   ? 'Only the room owner or main site administrator can change its type.'
                   : 'Could not load this room type settings.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style:  TextStyle(
                 color: Palette.primaryText,
                 fontSize: 14,
                 height: 1.4,
@@ -790,6 +790,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final currentStateLabel = _persistedVisibility == 'public'
         ? 'Public'
         : 'Private';
@@ -801,7 +802,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
         elevation: 0,
         title: Text(
           _roomTitle,
-          style: const TextStyle(
+          style:  TextStyle(
             color: Palette.primaryText,
             fontSize: 19,
             fontWeight: FontWeight.w600,
@@ -838,7 +839,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
                     children: [
                       Text(
                         'Choose whether this $_roomLabel should be public or private.',
-                        style: const TextStyle(
+                        style:  TextStyle(
                           color: Palette.accentText,
                           fontSize: 13,
                           height: 1.35,
@@ -886,7 +887,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
                           const SizedBox(width: 7),
                           Text(
                             'Current server state: $currentStateLabel',
-                            style: const TextStyle(
+                            style:  TextStyle(
                               color: Palette.accentText,
                               fontSize: 12,
                             ),

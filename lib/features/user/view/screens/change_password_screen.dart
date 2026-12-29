@@ -124,6 +124,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Scaffold(
       appBar: const ToolbarWidget(title: 'Change Password'),
       backgroundColor: Palette.secondary,
@@ -135,7 +136,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
+                 Text(
                   'Update the password used to sign in to your ZenoraChat account.',
                   style: TextStyle(color: Palette.accentText, height: 1.45),
                 ),
@@ -178,7 +179,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       : null,
                 ),
                 const SizedBox(height: 12),
-                const Text(
+                 Text(
                   'Use at least 8 characters. Your current device will remain signed in.',
                   style: TextStyle(color: Palette.accentText, fontSize: 12),
                 ),

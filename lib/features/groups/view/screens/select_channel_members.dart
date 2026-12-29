@@ -226,7 +226,7 @@ class _SelectChannelMembersState extends ConsumerState<SelectChannelMembers> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off, color: Palette.accentText, size: 30),
+               Icon(Icons.cloud_off, color: Palette.accentText, size: 30),
               const SizedBox(height: 10),
               const Text('Could not load contacts.'),
               const SizedBox(height: 8),
@@ -237,7 +237,7 @@ class _SelectChannelMembersState extends ConsumerState<SelectChannelMembers> {
       );
     }
     if (_availableUsers.isEmpty) {
-      return const Center(child: Text('No contacts found',
+      return  Center(child: Text('No contacts found',
         style: TextStyle(color: Palette.accentText)));
     }
     return ListView.builder(
@@ -270,6 +270,7 @@ class _SelectChannelMembersState extends ConsumerState<SelectChannelMembers> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Scaffold(
       backgroundColor: Palette.background,
       appBar: AppBar(
@@ -278,11 +279,11 @@ class _SelectChannelMembersState extends ConsumerState<SelectChannelMembers> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Add Subscribers', style: TextStyle(
+             Text('Add Subscribers', style: TextStyle(
               color: Palette.primaryText, fontSize: Sizes.primaryText,
               fontWeight: FontWeight.w500,
             )),
-            Text('${_selectedUsers.length} members', style: const TextStyle(
+            Text('${_selectedUsers.length} members', style:  TextStyle(
               color: Palette.accentText, fontSize: Sizes.secondaryText,
               fontWeight: FontWeight.w500,
             )),
@@ -296,7 +297,7 @@ class _SelectChannelMembersState extends ConsumerState<SelectChannelMembers> {
             child: TextField(
               controller: searchController,
               onChanged: _onSearchChanged,
-              decoration: const InputDecoration(
+              decoration:  InputDecoration(
                 hintText: 'Add contacts to your channel',
                 hintStyle: TextStyle(color: Palette.accentText),
                 prefixIcon: Icon(Icons.search, color: Palette.accentText),

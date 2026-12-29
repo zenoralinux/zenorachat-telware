@@ -15,6 +15,7 @@ class DeletePopUpMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return PopupMenuButton<String>(
       padding: EdgeInsets.zero,
       color: Palette.secondary,

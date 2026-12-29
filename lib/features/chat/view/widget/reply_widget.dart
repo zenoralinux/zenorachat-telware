@@ -15,7 +15,7 @@ class ReplyEditFieldHeader extends ConsumerStatefulWidget {
   final VoidCallback? onTap;
   final Color accentColor;
 
-  const ReplyEditFieldHeader({
+   ReplyEditFieldHeader({
     super.key,
     required this.message,
     required this.onDiscard,
@@ -68,6 +68,7 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final message = widget.message;
     final isReplyOrEdit = widget.isReplyOrEdit;
     final hydratedName = isReplyOrEdit
@@ -86,7 +87,7 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
           children: [
             isReplyOrEdit
                 ? Icon(Icons.reply, color: widget.accentColor)
-                : const Icon(Icons.edit, color: Palette.primary),
+                :  Icon(Icons.edit, color: Palette.primary),
             const SizedBox(width: 10),
             if (isReplyOrEdit)
               Icon(Icons.person, color: widget.accentColor),
@@ -98,12 +99,12 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
                   final hasHydratedName = hydratedName?.isNotEmpty == true;
                   if (!hasHydratedName &&
                       snapshot.connectionState == ConnectionState.waiting) {
-                    return const Text(
+                    return  Text(
                       "Loading...",
                       style: TextStyle(color: Palette.primary),
                     );
                   } else if (!hasHydratedName && snapshot.hasError) {
-                    return const Text(
+                    return  Text(
                       "Error loading user",
                       style: TextStyle(color: Palette.primary),
                     );
@@ -126,7 +127,7 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
                             message.messageContentType == MessageContentType.text
                                 ? message.content?.getContent() ?? ""
                                 : message.messageContentType.content.toUpperCase(),
-                            style: const TextStyle(
+                            style:  TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
                               color: Palette.accentText,
@@ -159,7 +160,7 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
                           message.messageContentType == MessageContentType.text
                               ? message.content?.getContent() ?? ""
                               : message.messageContentType.content.toUpperCase(),
-                          style: const TextStyle(
+                          style:  TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
                             color: Palette.accentText,
@@ -174,7 +175,7 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
             ),
             GestureDetector(
               onTap: widget.onDiscard,
-              child: const Icon(
+              child:  Icon(
                 Icons.close,
                 color: Palette.accentText,
               ),

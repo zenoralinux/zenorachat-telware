@@ -89,6 +89,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return SizedBox(
       width: 200,
       height: 200,
@@ -156,7 +157,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
                       ],
                     ),
             )
-          : const Center(
+          :  Center(
               child: CircularProgressIndicator(
                 color: Palette.accent,
               ),

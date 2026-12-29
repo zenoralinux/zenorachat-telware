@@ -221,7 +221,7 @@ class MusicMessageWidgetState extends State<MusicMessageWidget>
               const SizedBox(width: 2),
               Container(
                 padding: const EdgeInsets.only(top: 2),
-                child: const Icon(
+                child:  Icon(
                   Icons.circle,
                   color: Palette.primaryText,
                   size: 9,
@@ -236,6 +236,7 @@ class MusicMessageWidgetState extends State<MusicMessageWidget>
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return SizedBox(
       child: Row(
         children: [

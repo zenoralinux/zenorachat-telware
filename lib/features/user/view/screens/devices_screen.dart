@@ -160,7 +160,7 @@ class DevicesScreen extends ConsumerWidget {
                 Text(
                   error.toString(),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Palette.accentText),
+                  style:  TextStyle(color: Palette.accentText),
                 ),
                 const SizedBox(height: 12),
                 TextButton(
@@ -258,7 +258,7 @@ class DevicesScreen extends ConsumerWidget {
                             child: Text(
                               section.trailing,
                               key: Key('section_trailing_$sectionIndex'),
-                              style: const TextStyle(
+                              style:  TextStyle(
                                 fontSize: 14,
                                 color: Palette.accentText,
                               ),
@@ -293,6 +293,7 @@ class AlertTerminateSessionConformation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return AlertDialog(
       backgroundColor: Palette.secondary,
       title: Text(title),
@@ -331,6 +332,7 @@ class LeadingIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final backgroundColor =
         (icon == FontAwesomeIcons.android || icon == FontAwesomeIcons.apple)
             ? Colors.green
@@ -370,7 +372,7 @@ class SessionTile extends StatelessWidget {
   final bool showContainer;
   final VoidCallback onTap;
 
-  const SessionTile({
+   SessionTile({
     super.key,
     this.icon,
     required this.text,
@@ -390,6 +392,7 @@ class SessionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Row(
@@ -422,7 +425,7 @@ class SessionTile extends StatelessWidget {
                             ),
                           ),
                           if (isCurrent)
-                            const Text(
+                             Text(
                               'THIS DEVICE',
                               style: TextStyle(
                                 color: Palette.primary,

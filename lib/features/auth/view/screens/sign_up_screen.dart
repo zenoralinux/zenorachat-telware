@@ -74,14 +74,15 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Palette.primary, width: 1.2),
+        borderSide:  BorderSide(color: Palette.primary, width: 1.2),
       ),
-      labelStyle: const TextStyle(color: Palette.accentText),
+      labelStyle:  TextStyle(color: Palette.accentText),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     final loading =
         ref.watch(authViewModelProvider).type == AuthStateType.loading;
     return Scaffold(
@@ -95,7 +96,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           icon: const Icon(Icons.arrow_back_rounded),
           color: Palette.primaryText,
         ),
-        title: const Text(
+        title:  Text(
           'Create Account',
           style: TextStyle(
             color: Palette.primaryText,
@@ -118,7 +119,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SizedBox(height: 8),
-                    const Text(
+                     Text(
                       'Join Zenora Chat',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -128,7 +129,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                       ),
                     ),
                     const SizedBox(height: 7),
-                    const Text(
+                     Text(
                       'Create your account and start messaging.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -143,7 +144,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                       textCapitalization: TextCapitalization.words,
                       textInputAction: TextInputAction.next,
                       maxLength: 64,
-                      style: const TextStyle(color: Palette.primaryText),
+                      style:  TextStyle(color: Palette.primaryText),
                       decoration: _decoration(
                         label: 'Display Name',
                         icon: Icons.person_outline_rounded,
@@ -164,7 +165,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                       autocorrect: false,
                       enableSuggestions: false,
                       maxLength: 32,
-                      style: const TextStyle(color: Palette.primaryText),
+                      style:  TextStyle(color: Palette.primaryText),
                       decoration: _decoration(
                         label: 'Username',
                         icon: Icons.alternate_email_rounded,
@@ -187,7 +188,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                       textInputAction: TextInputAction.done,
                       onFieldSubmitted: (_) => _submit(),
                       maxLength: 128,
-                      style: const TextStyle(color: Palette.primaryText),
+                      style:  TextStyle(color: Palette.primaryText),
                       decoration: _decoration(
                         label: 'Password',
                         icon: Icons.lock_outline_rounded,
@@ -270,7 +271,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                       ),
                     ),
                     const SizedBox(height: 19),
-                    const Text(
+                     Text(
                       'A standard account is created immediately. You can start chatting right away.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -283,7 +284,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Text(
+                         Text(
                           'Already have an account?',
                           style: TextStyle(
                             color: Palette.accentText,

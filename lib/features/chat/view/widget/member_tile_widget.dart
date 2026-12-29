@@ -38,6 +38,7 @@ class MemberTileWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
@@ -94,7 +95,7 @@ class MemberTileWidget extends StatelessWidget {
                           text,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style:  TextStyle(
                             fontSize: 16,
                             color: Palette.primaryText,
                           ),
@@ -102,7 +103,7 @@ class MemberTileWidget extends StatelessWidget {
                       ),
                       if (isVerified) ...[
                         const SizedBox(width: 4),
-                        const Icon(
+                         Icon(
                           Icons.verified_rounded,
                           size: 16,
                           color: Palette.accent,
@@ -112,7 +113,7 @@ class MemberTileWidget extends StatelessWidget {
                         const SizedBox(width: 6),
                         Text(
                           moreInfo!,
-                          style: const TextStyle(
+                          style:  TextStyle(
                             fontSize: 14,
                             color: Palette.accent,
                           ),
@@ -130,7 +131,7 @@ class MemberTileWidget extends StatelessWidget {
                     ),
                     textAlign: TextAlign.left,
                   ),
-                  if (showDivider) const Divider(color: Palette.secondary),
+                  if (showDivider)  Divider(color: Palette.secondary),
                 ],
               ),
             ),

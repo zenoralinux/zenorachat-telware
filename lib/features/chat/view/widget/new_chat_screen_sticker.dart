@@ -16,6 +16,7 @@ class NewChatScreenSticker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Center(
       child: Container(
         width: 210,
@@ -37,7 +38,7 @@ class NewChatScreenSticker extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const Text(
+             Text(
               'No messages here yet...',
               style: TextStyle(
                 fontSize: 14,
@@ -47,7 +48,7 @@ class NewChatScreenSticker extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 10),
-            const Text(
+             Text(
               'Send a message or tap the greeting below.',
               textAlign: TextAlign.center,
               style: TextStyle(

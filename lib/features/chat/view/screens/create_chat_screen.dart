@@ -230,6 +230,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     ref.listen<HomeState>(
       homeViewModelProvider,
       (_, state) {
@@ -260,7 +261,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
         ),
         title: TextField(
           controller: searchController,
-          decoration: const InputDecoration(
+          decoration:  InputDecoration(
             hintText: 'Search',
             hintStyle: TextStyle(
                 fontSize: 18,
@@ -272,7 +273,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
             contentPadding: EdgeInsets.zero,
           ),
           cursorColor: Palette.accent,
-          style: const TextStyle(
+          style:  TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w400,
               color: Palette.primaryText),
@@ -289,7 +290,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
           dividerHeight: 0,
           tabAlignment: TabAlignment.start,
           padding: const EdgeInsets.only(left: 4.0, right: 4.0),
-          indicator: const BoxDecoration(
+          indicator:  BoxDecoration(
             borderRadius: BorderRadius.only(
               topLeft: Radius.circular(3),
               topRight: Radius.circular(3),
@@ -302,7 +303,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
             ),
           ),
           indicatorPadding: const EdgeInsets.only(top: 44),
-          labelStyle: const TextStyle(
+          labelStyle:  TextStyle(
             fontWeight: FontWeight.w500,
             fontSize: 15,
             color: Palette.primary,
@@ -344,7 +345,7 @@ class _CreateChatScreen extends ConsumerState<CreateChatScreen>
                     controller: _tabController,
                     children: List.generate(tabsLength, (index) {
                       final searchState = ref.watch(homeViewModelProvider);
-                      Widget emptyResults() => const Center(
+                      Widget emptyResults() =>  Center(
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.center,

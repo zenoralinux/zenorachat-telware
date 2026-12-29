@@ -52,9 +52,9 @@ class HighlightTextWidget extends StatelessWidget {
     super.key,
     required this.text,
     required this.highlights,
-    this.normalStyle = const TextStyle(color: Palette.primaryText),
-    this.highlightStyle = const TextStyle(color: Palette.error),
-    this.linkStyle = const TextStyle(
+    this.normalStyle =  TextStyle(color: Palette.primaryText),
+    this.highlightStyle =  TextStyle(color: Palette.error),
+    this.linkStyle =  TextStyle(
       color: Palette.accent,
       decoration: TextDecoration.underline,
     ),
@@ -99,6 +99,7 @@ class HighlightTextWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     if (highlights.length == 1 && highlights[0].key != 0) {
       debugPrint(highlights.toString());
     }

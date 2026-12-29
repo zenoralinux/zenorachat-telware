@@ -16,11 +16,12 @@ class EmptyChats extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Palette.bind(context);
     return Padding(
         padding: padding ?? const EdgeInsets.all(0),
         child: SizedBox(
           height: height ?? MediaQuery.of(context).size.height,
-          child: const Center(
+          child:  Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.center,
