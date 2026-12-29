@@ -1224,11 +1224,16 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   }
 
 
-  void _openComposerPicker(BuildContext context) {
-    final currentImeInset = MediaQuery.viewInsetsOf(context).bottom;
-    _panelTransitionTargetHeight = currentImeInset > 50
-        ? currentImeInset
-        : _lastKeyboardHeight;
+  void _openComposerPicker(
+    BuildContext context, {
+    bool preserveHeight = false,
+  }) {
+    if (!preserveHeight) {
+      final currentImeInset = MediaQuery.viewInsetsOf(context).bottom;
+      _panelTransitionTargetHeight = currentImeInset > 50
+          ? currentImeInset
+          : _lastKeyboardHeight;
+    }
     setState(() {
       _emojiShowing = true;
       _isReturningToKeyboard = false;
@@ -1274,7 +1279,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   void _toggleComposerPicker(BuildContext context) {
     if (widget.notAllowedToSend) return;
     if (_isReturningToKeyboard) {
-      _openComposerPicker(context);
+      _openComposerPicker(context, preserveHeight: true);
     } else if (_emojiShowing) {
       _beginPickerCloseTransition(context, requestFocus: true);
     } else {

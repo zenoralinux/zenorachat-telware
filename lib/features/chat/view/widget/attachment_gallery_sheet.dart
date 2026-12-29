@@ -957,7 +957,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
         assets: List<AssetEntity>.unmodifiable(_selectedAssets),
         capturedMedia: List<GalleryCapturedMedia>.unmodifiable(_capturedMedia),
         localFiles: List<AttachmentLocalFile>.unmodifiable(localFiles),
-        caption: _captionController.text,
+        caption: _captionController.text.trim(),
         sendAsFile: sendAsFile,
         sendWithoutGrouping: sendWithoutGrouping,
         sendAsGif: sendAsGif,
