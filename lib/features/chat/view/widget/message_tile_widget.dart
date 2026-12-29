@@ -17,6 +17,7 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/highlight_text_widget.dart';
@@ -368,7 +369,8 @@ class MessageTileWidget extends ConsumerWidget {
     return () => callback(targetId, accent);
   }
 
-  Widget textMessage(keyValue, ref, String text) {
+  Widget textMessage(BuildContext context, keyValue, ref, String text) {
+    final themeColors = ZenoraThemeColors.of(context);
     // Sticker Bot's /start command is a link-like action, not an inline
     // keyboard payload. Reuse the chat's normal send path when tapped.
     final isBotStartCommand = chat?.accountType == 'bot' &&
@@ -378,15 +380,21 @@ class MessageTileWidget extends ConsumerWidget {
           '$keyValue${MessageKeys.messageContentPostfix.value}'),
       text: text,
       normalStyle: TextStyle(
-        color: isBotStartCommand ? Palette.accent : Palette.primaryText,
+        color: isBotStartCommand
+            ? Palette.accent
+            : (isSentByMe
+                ? themeColors.outgoingBubbleText
+                : themeColors.incomingText),
         fontSize: 16,
         decoration: isBotStartCommand ? TextDecoration.underline : null,
         decorationColor: Palette.accent,
       ),
-      highlightStyle: const TextStyle(
-        color: Palette.primaryText,
+      highlightStyle: TextStyle(
+        color: isSentByMe
+            ? themeColors.outgoingBubbleText
+            : themeColors.incomingText,
         fontSize: 16,
-        backgroundColor: Color.fromRGBO(246, 225, 2, 0.43),
+        backgroundColor: const Color.fromRGBO(246, 225, 2, 0.43),
       ),
       highlights: highlights,
     );
@@ -823,6 +831,13 @@ class MessageTileWidget extends ConsumerWidget {
         messageModel.forwardedFromMessageId > 0 &&
         messageModel.forwardedFromSourceRoomId > 0 &&
         (forwardOrigin?.canOpen ?? true);
+    final themeColors = ZenoraThemeColors.of(context);
+    final metadataColor = isSentByMe
+        ? themeColors.outgoingMetadata
+        : themeColors.incomingMetadata;
+    final bubbleTextColor = isSentByMe
+        ? themeColors.outgoingBubbleText
+        : themeColors.incomingText;
     Alignment messageAlignment =
         isSentByMe ? Alignment.centerRight : Alignment.centerLeft;
     IconData messageState = getMessageStateIcon(messageModel);
@@ -881,17 +896,8 @@ class MessageTileWidget extends ConsumerWidget {
             position: bubbleGroupPosition,
             hasTail: !noBackGround && !mediaMessage,
           );
-    final bubbleGradient = isSentByMe && !noBackGround
-        ? const LinearGradient(
-            colors: <Color>[
-              Color(0xFF8B83E9),
-              Color(0xFF607DEB),
-              Color(0xFF398FE4),
-            ],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          )
-        : null;
+    final bubbleGradient =
+        isSentByMe && !noBackGround ? themeColors.outgoingBubbleGradient : null;
 
 
     BuildContext? bubbleAnchorContext;
@@ -1517,7 +1523,7 @@ class MessageTileWidget extends ConsumerWidget {
           ),
           child: ZenoraSwipeToReplyBubble(
             child: ZenoraMessageBubbleSurface(
-            color: !isSentByMe && !noBackGround ? Palette.secondary : null,
+            color: !isSentByMe && !noBackGround ? themeColors.incomingBubble : null,
             gradient: bubbleGradient,
             repaint: bubbleRepaint,
             shape: bubbleShape,
@@ -1549,33 +1555,37 @@ class MessageTileWidget extends ConsumerWidget {
                           if (isPinned) ...[
                             Transform.rotate(
                               angle: 45 * (3.141592653589793 / 180),
-                              child: const Icon(Icons.push_pin_rounded, size: 12),
+                              child: Icon(
+                                Icons.push_pin_rounded,
+                                size: 12,
+                                color: metadataColor,
+                              ),
                             ),
                             const SizedBox(width: 2),
                           ],
                           if (isEdited) ...[
-                            const Text(
+                            Text(
                               "edited",
                               style: TextStyle(
                                 fontSize: 11,
-                                color: Palette.primaryText,
+                                color: metadataColor,
                               ),
                             ),
                             const SizedBox(width: 2),
                           ],
                           if (chat?.type == ChatType.channel ||
                               messageModel.viewCount > 0) ...[
-                            const Icon(
+                            Icon(
                               Icons.remove_red_eye_outlined,
                               size: 12,
-                              color: Palette.primaryText,
+                              color: metadataColor,
                             ),
                             const SizedBox(width: 3),
                             Text(
                               messageModel.viewCount.toString(),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 10,
-                                color: Palette.primaryText,
+                                color: metadataColor,
                               ),
                             ),
                             const SizedBox(width: 4),
@@ -1585,9 +1595,9 @@ class MessageTileWidget extends ConsumerWidget {
                               '$keyValue${MessageKeys.messageTimePostfix.value}',
                             ),
                             formatTimestamp(messageModel.timestamp),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
-                              color: Palette.primaryText,
+                              color: metadataColor,
                             ),
                           ),
                           if (isSentByMe) ...[
@@ -1600,7 +1610,7 @@ class MessageTileWidget extends ConsumerWidget {
                               size: 12,
                               color: messageModel.hasReadReceipt
                                   ? const Color(0xFF4DA3FF)
-                                  : Palette.primaryText,
+                                  : metadataColor,
                             ),
                           ],
                         ],
@@ -1660,10 +1670,10 @@ class MessageTileWidget extends ConsumerWidget {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(
+                                Icon(
                                   FontAwesomeIcons.share,
                                   size: 12,
-                                  color: Palette.icons,
+                                  color: metadataColor,
                                 ),
                                 const SizedBox(width: 6),
                                 FutureBuilder<Uint8List?>(
@@ -1680,7 +1690,7 @@ class MessageTileWidget extends ConsumerWidget {
                                         : '?';
                                     return CircleAvatar(
                                       radius: 12,
-                                      backgroundColor: Palette.trinary,
+                                      backgroundColor: themeColors.incomingBubble,
                                       backgroundImage: bytes != null
                                           ? MemoryImage(bytes)
                                           : null,
@@ -1867,16 +1877,20 @@ class MessageTileWidget extends ConsumerWidget {
                             if (isPinned) ...[
                               Transform.rotate(
                                 angle: 45 * (3.141592653589793 / 180),
-                                child: const Icon(Icons.push_pin_rounded, size: 12),
+                                child: Icon(
+                                 Icons.push_pin_rounded,
+                                 size: 12,
+                                 color: metadataColor,
+                               ),
                               ),
                               const SizedBox(width: 2),
                             ],
                             if (isEdited) ...[
-                              const Text(
+                              Text(
                                 "edited",
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: Palette.primaryText,
+                                  color: metadataColor,
                                 ),
                               ),
                               const SizedBox(width: 2),
@@ -1903,9 +1917,9 @@ class MessageTileWidget extends ConsumerWidget {
                                 '$keyValue${MessageKeys.messageTimePostfix.value}',
                               ),
                               formatTimestamp(messageModel.timestamp),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
-                                color: Palette.primaryText,
+                                color: metadataColor,
                               ),
                             ),
                             if (isSentByMe) ...[
@@ -2016,6 +2030,7 @@ class MessageTileWidget extends ConsumerWidget {
     switch (contentType) {
       case MessageContentType.text || MessageContentType.link:
         return textMessage(
+          context,
           keyValue,
           ref,
           text,
@@ -2217,6 +2232,7 @@ class MessageTileWidget extends ConsumerWidget {
               );
         return DocumentMessageWidget(
           messageKey: '$chatId:${messageModel.id ?? messageModel.localId}',
+          isSentByMe: isSentByMe,
           onDownloadTap: onDownloadTap,
           filePath: document.filePath,
           url: document.downloadUrl ?? document.mediaUrl,

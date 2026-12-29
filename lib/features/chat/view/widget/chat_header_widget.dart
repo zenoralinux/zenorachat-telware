@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_list_typing_indicator.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/saved_messages_avatar.dart';
@@ -31,6 +32,7 @@ class ChatHeaderWidget extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final themeColors = ZenoraThemeColors.of(context);
     final typingColor = Theme.of(context).colorScheme.primary;
 
     return Row(
@@ -44,13 +46,13 @@ class ChatHeaderWidget extends ConsumerWidget {
             radius: 20,
             backgroundImage:
                 imageBytes != null ? MemoryImage(imageBytes!) : null,
-            backgroundColor: imageBytes == null ? Palette.primary : null,
+            backgroundColor: imageBytes == null ? themeColors.incomingReplyAccent : null,
             child: imageBytes == null
                 ? Text(
                     getInitials(title),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w500,
-                      color: Palette.primaryText,
+                      color: themeColors.drawerText,
                     ),
                   )
                 : null,
@@ -63,10 +65,10 @@ class ChatHeaderWidget extends ConsumerWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: Palette.primaryText,
+                  color: themeColors.drawerText,
                 ),
               ),
               if (isTyping)
@@ -95,7 +97,7 @@ class ChatHeaderWidget extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: 10,
                     color: subtitleColor ??
-                        (isOnline ? Palette.active : Palette.accentText),
+                        (isOnline ? Palette.active : themeColors.drawerSecondaryText),
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

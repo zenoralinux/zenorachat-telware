@@ -4097,6 +4097,66 @@ class ZenoraApiClient {
 
 
 
+  /// Reads the current account's shared Web/Android appearance preferences.
+  Future<Map<String, dynamic>> fetchAppearancePreferences() async {
+    await _ensureCookiesLoaded();
+    final response = await dio.get('appearance_preferences.php');
+    final payload = _asStringMap(response.data);
+    if (payload['ok'] != true) {
+      throw ZenoraApiException(
+        (payload['error'] ?? 'APPEARANCE_PREFERENCES_UNAVAILABLE').toString(),
+        response.statusCode ?? 502,
+      );
+    }
+    return _asStringMap(payload['preferences']);
+  }
+
+  /// Saves the complete appearance document so mode changes do not reset
+  /// wallpaper, accent, density, font scale or other Web-side preferences.
+  Future<Map<String, dynamic>> saveAppearancePreferences(
+    Map<String, dynamic> preferences,
+  ) async {
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final csrf = await getCsrfToken(forceRefresh: attempt > 0);
+      try {
+        final response = await dio.post(
+          'appearance_preferences.php',
+          data: FormData.fromMap({
+            'preferences': jsonEncode(preferences),
+            'csrf': csrf,
+          }),
+          options: Options(
+            headers: {'X-CSRF-Token': csrf},
+            contentType: Headers.multipartFormDataContentType,
+          ),
+        );
+        final payload = _asStringMap(response.data);
+        if (payload['ok'] == true) {
+          return _asStringMap(payload['preferences']);
+        }
+        final errorCode = (payload['error'] ?? '').toString();
+        if (attempt == 0 &&
+            ((response.statusCode ?? 0) == 419 ||
+                errorCode == 'CSRF_INVALID')) {
+          continue;
+        }
+        throw ZenoraApiException(
+          errorCode.isEmpty ? 'APPEARANCE_PREFERENCES_SAVE_FAILED' : errorCode,
+          response.statusCode ?? 502,
+        );
+      } on DioException catch (error) {
+        if (attempt == 0 && error.response?.statusCode == 419) {
+          continue;
+        }
+        rethrow;
+      }
+    }
+    throw const ZenoraApiException(
+      'APPEARANCE_PREFERENCES_SAVE_FAILED',
+      502,
+    );
+  }
+
   /// Creates or returns the authenticated user's Saved Messages room.
   /// The PHP endpoint expects an empty JSON POST protected by the session CSRF token.
   Future<Map<String, dynamic>> openSavedMessagesRoom() async {

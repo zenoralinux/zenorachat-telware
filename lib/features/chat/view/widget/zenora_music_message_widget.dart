@@ -9,6 +9,7 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_music_track_row.dart';
@@ -390,6 +391,13 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
+    final foregroundColor = widget.isSentByMe
+        ? themeColors.outgoingBubbleText
+        : themeColors.incomingText;
+    final metadataColor = widget.isSentByMe
+        ? themeColors.outgoingMetadata
+        : themeColors.incomingMetadata;
     final active = _isCurrent;
     final duration = _duration;
     final position = _position;
@@ -419,22 +427,22 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
         constraints: const BoxConstraints(maxWidth: 310),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         decoration: BoxDecoration(
-          // Outgoing music cards get a subtle dark-glass tint so white metadata
-          // remains legible over the existing purple sent-message gradient.
+          // Keep the outgoing music card translucent over the selected
+          // bubble gradient while using a neutral incoming surface in Light.
           color: widget.isSentByMe
-              ? const Color(0x5521163B)
-              : Colors.transparent,
+              ? themeColors.outgoingMediaSurface
+              : themeColors.incomingMediaSurface,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: _selectionHighlightActive
-                ? Palette.accent
-                : Palette.primaryText.withOpacity(0.10),
+                ? themeColors.mediaProgressFill
+                : metadataColor.withOpacity(0.18),
             width: _selectionHighlightActive ? 2 : 1,
           ),
           boxShadow: _selectionHighlightActive
               ? <BoxShadow>[
                   BoxShadow(
-                    color: Palette.accent.withOpacity(0.22),
+                    color: themeColors.mediaProgressFill.withOpacity(0.22),
                     blurRadius: 16,
                     spreadRadius: 1,
                   ),
@@ -484,9 +492,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: widget.isSentByMe
-                              ? Colors.white
-                              : Palette.primaryText,
+                          color: foregroundColor,
                           fontSize: 12,
                           height: 1.35,
                           fontWeight: FontWeight.w700,
@@ -500,9 +506,7 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: widget.isSentByMe
-                              ? const Color(0xFFE9E2FF)
-                              : Palette.accentText,
+                          color: metadataColor,
                           fontSize: 10,
                           height: 1.3,
                         ),
@@ -521,10 +525,11 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
                       const RoundSliderThumbShape(enabledThumbRadius: 5),
                   overlayShape:
                       const RoundSliderOverlayShape(overlayRadius: 9),
-                  activeTrackColor: Palette.accent,
-                  inactiveTrackColor:
-                      Palette.primaryText.withOpacity(0.16),
-                  thumbColor: Palette.accent,
+                  activeTrackColor: themeColors.mediaProgressFill,
+                  inactiveTrackColor: widget.isSentByMe
+                      ? themeColors.outgoingMetadata.withOpacity(0.28)
+                      : themeColors.mediaProgressTrack,
+                  thumbColor: themeColors.mediaProgressFill,
                 ),
                 child: SizedBox(
                   height: 18,
@@ -541,15 +546,15 @@ class _ZenoraMusicMessageWidgetState extends State<ZenoraMusicMessageWidget> {
                 children: [
                   Text(
                     _formatTime(position),
-                    style: const TextStyle(
-                      color: Palette.accentText,
+                    style: TextStyle(
+                      color: metadataColor,
                       fontSize: 9,
                     ),
                   ),
                   Text(
                     _formatTime(duration),
-                    style: const TextStyle(
-                      color: Palette.accentText,
+                    style: TextStyle(
+                      color: metadataColor,
                       fontSize: 9,
                     ),
                   ),
@@ -619,7 +624,7 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
               color: Palette.secondary,
               borderRadius: BorderRadius.circular(13),
               border: Border.all(
-                color: Palette.primaryText.withOpacity(0.10),
+                color: metadataColor.withOpacity(0.18),
               ),
               boxShadow: [
                 BoxShadow(

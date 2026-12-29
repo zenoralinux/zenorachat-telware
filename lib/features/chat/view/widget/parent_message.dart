@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/utils/message_text_direction.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
@@ -130,6 +131,11 @@ class ParentMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
+    final foregroundColor =
+        isOutgoing ? themeColors.outgoingBubbleText : themeColors.incomingText;
+    final metadataColor =
+        isOutgoing ? themeColors.outgoingMetadata : themeColors.incomingMetadata;
     final unavailable = _status == 'unavailable';
     final previewText = (replyPreview?['text'] ?? '').toString().trim();
     final parentText = parentMessage?.content?.getContent().trim() ?? '';
@@ -147,17 +153,18 @@ class ParentMessage extends StatelessWidget {
             '')
         .toString();
 
-    // Outgoing private/group bubbles already carry a strong gradient. Keep
-    // their reply header independent from the sender identity accent and use
-    // white as the neutral foreground/stripe with a subtle white surface.
-    final accent =
-        useIdentityAccent ? (accentColor ?? Colors.white) : Colors.white;
-    final bubbleBase = isOutgoing
-        ? const Color(0xFF607DEB)
-        : Palette.secondary;
-    final replySurface = useIdentityAccent
-        ? Color.alphaBlend(accent.withOpacity(0.11), bubbleBase)
-        : Colors.white.withOpacity(0.11);
+    // The reply strip follows the same contrast tokens as the surrounding
+    // incoming/outgoing bubble instead of forcing white text in every theme.
+    final accent = useIdentityAccent
+        ? (accentColor ?? (isOutgoing
+            ? themeColors.outgoingReplyAccent
+            : themeColors.incomingReplyAccent))
+        : (isOutgoing
+            ? themeColors.outgoingReplyAccent
+            : themeColors.incomingReplyAccent);
+    final replySurface = isOutgoing
+        ? themeColors.outgoingReplySurface
+        : themeColors.incomingReplySurface;
     final showMediaSummary = !unavailable && mediaLabel.isNotEmpty;
     final showBody = !unavailable &&
         text.isNotEmpty &&
@@ -205,8 +212,8 @@ class ParentMessage extends StatelessWidget {
                     mediaLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: foregroundColor,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -216,8 +223,8 @@ class ParentMessage extends StatelessWidget {
                   const SizedBox(width: 6),
                   Text(
                     duration,
-                    style: const TextStyle(
-                      color: Colors.white70,
+                    style: TextStyle(
+                      color: metadataColor,
                       fontSize: 11,
                     ),
                   ),
@@ -234,7 +241,7 @@ class ParentMessage extends StatelessWidget {
                   Directionality.of(context),
                 ),
                 textAlign: TextAlign.start,
-                style: const TextStyle(color: Colors.white, fontSize: 12),
+                style: TextStyle(color: foregroundColor, fontSize: 12),
                 overflow: TextOverflow.ellipsis,
                 maxLines: 2,
               ),
@@ -242,7 +249,7 @@ class ParentMessage extends StatelessWidget {
           if (unavailable)
             const Text(
               'Original message is unavailable',
-              style: TextStyle(color: Colors.white70, fontSize: 12),
+              style: TextStyle(color: metadataColor, fontSize: 12),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),

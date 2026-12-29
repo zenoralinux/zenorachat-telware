@@ -23,6 +23,7 @@ import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/popup_menu_widget.dart';
@@ -3313,13 +3314,23 @@ class _ChatScreen extends ConsumerState<ChatScreen>
               Expanded(
                 child: Stack(
                   children: [
-                    // Chat content area (with background SVG)
+                    // Keep the existing Telegram pattern above a very soft
+                    // theme-specific gradient instead of tinting the whole chat
+                    // viewport with a single flat color.
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: ZenoraThemeColors.of(context)
+                              .chatWallpaperGradient,
+                        ),
+                      ),
+                    ),
                     Positioned.fill(
                       child: SvgPicture.asset(
                         'assets/svg/default_pattern.svg',
                         fit: BoxFit.cover,
-                        colorFilter: const ColorFilter.mode(
-                          Palette.trinary,
+                        colorFilter: ColorFilter.mode(
+                          ZenoraThemeColors.of(context).chatPatternTint,
                           BlendMode.srcIn,
                         ),
                       ),
@@ -3350,7 +3361,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                         Expanded(
                           child: isShowAsList
                               ? Container(
-                                  color: Palette.background,
+                                  color: Theme.of(context).scaffoldBackgroundColor,
                                   child: _buildChatSearchResultsList(),
                                 )
                               : historyPresentation == ChatHistoryPresentation.loading

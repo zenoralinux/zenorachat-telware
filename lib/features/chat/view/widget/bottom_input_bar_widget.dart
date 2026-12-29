@@ -7,6 +7,7 @@ import 'package:photo_manager/photo_manager.dart';
 import 'package:telware_cross_platform/core/constants/constant.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:telware_cross_platform/core/utils.dart';
@@ -1364,7 +1365,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         horizontal: widget.audioRecorderService.isRecordingCompleted ? 0 : 10,
         vertical: 0,
       ),
-      color: Palette.trinary,
+      color: ZenoraThemeColors.of(context).composerSurface,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

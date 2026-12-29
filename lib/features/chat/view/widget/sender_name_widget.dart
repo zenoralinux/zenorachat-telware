@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_members_repository.dart';
 
@@ -154,6 +155,7 @@ class SenderNameHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = adminTitle.trim();
+    final themeColors = ZenoraThemeColors.of(context);
     return Row(
       textDirection: TextDirection.ltr,
       mainAxisSize: MainAxisSize.max,
@@ -181,9 +183,9 @@ class SenderNameHeader extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.right,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w600,
-                color: Palette.accentText,
+                color: themeColors.incomingMetadata,
                 fontSize: 11,
               ),
             ),

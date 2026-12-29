@@ -9,6 +9,7 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_waveform_service.dart';
@@ -449,6 +450,16 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
+    final foregroundColor = widget.isSentByMe
+        ? themeColors.outgoingBubbleText
+        : themeColors.incomingText;
+    final metadataColor = widget.isSentByMe
+        ? themeColors.outgoingMetadata
+        : themeColors.incomingMetadata;
+    final waveformColor = widget.isSentByMe
+        ? themeColors.outgoingWaveform
+        : themeColors.incomingWaveform;
     final hasLocalFile =
         _localFileReady && (_localFilePath ?? '').trim().isNotEmpty;
     final hasRealWaveform = _waveform.isNotEmpty;
@@ -505,15 +516,24 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                       duration: const Duration(milliseconds: 150),
                       width: 51,
                       height: 51,
-                      decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                      decoration: BoxDecoration(
+                        color: widget.isSentByMe
+                            ? themeColors.outgoingMediaButtonSurface
+                            : themeColors.incomingMediaButtonSurface,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                     if (isBuffering)
-                      const SizedBox(
+                      SizedBox(
                         width: 19,
                         height: 19,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(Palette.secondary),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            widget.isSentByMe
+                                ? themeColors.outgoingMediaButtonIcon
+                                : themeColors.incomingMediaButtonIcon,
+                          ),
                         ),
                       )
                     else
@@ -526,9 +546,15 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                             ? (transferProgress > 0 ? transferProgress : null)
                             : (_totalBytes > 0 ? transferProgress : null),
                         strokeWidth: 2.2,
-                        iconColor: Palette.secondary,
-                        ringColor: Colors.white,
-                        trackColor: Colors.white.withOpacity(.20),
+                        iconColor: widget.isSentByMe
+                            ? themeColors.outgoingMediaButtonIcon
+                            : themeColors.incomingMediaButtonIcon,
+                        ringColor: widget.isSentByMe
+                            ? themeColors.outgoingMediaButtonSurface
+                            : themeColors.incomingMediaButtonSurface,
+                        trackColor: widget.isSentByMe
+                            ? themeColors.outgoingMetadata.withOpacity(.28)
+                            : themeColors.mediaProgressTrack,
                       ),
                   ],
                 ),
@@ -594,12 +620,12 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                                   ? _waveform
                                   : _placeholderWaveform,
                               progress: hasRealWaveform ? progress : 0,
-                              baseColor: hasRealWaveform
-                                  ? Colors.white.withOpacity(.38)
-                                  : Colors.white.withOpacity(.22),
-                              playedColor: hasRealWaveform
-                                  ? Colors.white.withOpacity(.96)
-                                  : Colors.white.withOpacity(.22),
+                              baseColor: waveformColor.withOpacity(
+                                hasRealWaveform ? .38 : .22,
+                              ),
+                              playedColor: waveformColor.withOpacity(
+                                hasRealWaveform ? .96 : .22,
+                              ),
                             ),
                           ),
                         ),
@@ -614,8 +640,8 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                   children: [
                     Text(
                       _formatTime(displayDuration),
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: foregroundColor,
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                         fontFeatures: [FontFeature.tabularFigures()],
@@ -628,21 +654,25 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                           if (widget.isPinned) ...[
                             Transform.rotate(
                               angle: 45 * (math.pi / 180),
-                              child: const Icon(Icons.push_pin_rounded, size: 11, color: Colors.white),
+                              child: Icon(
+                                Icons.push_pin_rounded,
+                                size: 11,
+                                color: metadataColor,
+                              ),
                             ),
                             const SizedBox(width: 3),
                           ],
                           if ((widget.messageTimestamp ?? '').isNotEmpty)
                             Text(
                               widget.messageTimestamp!,
-                              style: const TextStyle(color: Colors.white, fontSize: 10),
+                              style: TextStyle(color: metadataColor, fontSize: 10),
                             ),
                           if (widget.isSentByMe && widget.messageState != null) ...[
                             const SizedBox(width: 4),
                             Icon(
                               widget.messageState!,
                               size: 12,
-                              color: widget.hasReadReceipt ? const Color(0xFF4DA3FF) : Colors.white,
+                              color: widget.hasReadReceipt ? const Color(0xFF4DA3FF) : metadataColor,
                             ),
                           ],
                         ],
@@ -670,8 +700,8 @@ class _ZenoraVoiceMessageWidgetState extends State<ZenoraVoiceMessageWidget> {
                       _errorMessage!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: foregroundColor,
                         fontSize: 9,
                       ),
                     ),

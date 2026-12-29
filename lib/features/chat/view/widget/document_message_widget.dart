@@ -10,10 +10,12 @@ import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/core/utils.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 
 class DocumentMessageWidget extends StatefulWidget {
   final String messageKey;
+  final bool isSentByMe;
   final String? filePath;
   final String? fileName;
   final int? sizeBytes;
@@ -31,6 +33,7 @@ class DocumentMessageWidget extends StatefulWidget {
   const DocumentMessageWidget({
     super.key,
     required this.messageKey,
+    this.isSentByMe = false,
     this.filePath,
     this.fileName,
     this.sizeBytes,
@@ -327,6 +330,13 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
+    final fileTextColor = widget.isSentByMe
+        ? themeColors.outgoingBubbleText
+        : themeColors.incomingText;
+    final fileMetadataColor = widget.isSentByMe
+        ? themeColors.outgoingMetadata
+        : themeColors.incomingMetadata;
     final size = _formatSize(_knownSizeBytes);
     final status = widget.isUploading
         ? 'Uploading...'
@@ -356,8 +366,8 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
                   _fileName,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: fileTextColor,
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                   ),
@@ -370,7 +380,7 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
                   style: TextStyle(
                     color: (widget.uploadFailed || _downloadFailed)
                         ? Colors.redAccent.shade100
-                        : Colors.white70,
+                        : fileMetadataColor,
                     fontSize: 12,
                   ),
                 ),
@@ -380,8 +390,8 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
                     widget.uploadError!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white54,
+                    style: TextStyle(
+                      color: fileMetadataColor.withOpacity(0.76),
                       fontSize: 10,
                     ),
                   ),
@@ -391,7 +401,7 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
           IconButton(
             tooltip: 'File options',
             onPressed: widget.openOptions,
-            icon: const Icon(Icons.more_vert, color: Colors.white),
+            icon: Icon(Icons.more_vert, color: fileMetadataColor),
           ),
         ],
       ),

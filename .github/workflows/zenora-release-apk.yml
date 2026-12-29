@@ -37,6 +37,7 @@ on:
       - fix/zenora-profile-apk-install-row-reply-20261229
       - fix/zenora-telegram-message-context-menu-parity-20261229
       - feat/zenora-telegram-composer-stable-panels-downloads-20261229
+      - feat/zenora-telegram-light-dark-ripple-20261229
       - fix/zenora-outgoing-reply-header-white-20261226
       - fix/zenora-autodownload-engine-network-policy-20261227
       - fix/zenora-autodownload-central-engine-retry-20261227
@@ -702,6 +703,34 @@ jobs:
           flutter test test/features/chat/utils/zenora_media_aspect_ratio_test.dart
           flutter test test/features/chat/utils/zenora_media_preview_policy_test.dart
           flutter test test/features/chat/utils/zenora_media_thumbnail_url_test.dart
+
+      - name: Verify Zenora Light and Dark theme, appearance API and ripple
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'appearance_preferences.php' lib/core/services/zenora_api_client.dart
+          grep -Fq 'ZenoraThemeController' lib/core/theme/zenora_theme_controller.dart
+          grep -Fq 'CircularThemeRevealClipper' lib/core/theme/zenora_theme_transition.dart
+          grep -Fq 'chatWallpaperGradient' lib/features/chat/view/screens/chat_screen.dart
+          grep -Fq 'outgoingBubbleGradient' lib/features/chat/view/widget/message_tile_widget.dart
+          flutter analyze --no-fatal-warnings --no-fatal-infos \
+            lib/core/theme/zenora_theme_colors.dart \
+            lib/core/theme/zenora_theme_controller.dart \
+            lib/core/theme/zenora_theme_transition.dart \
+            lib/core/theme/app_theme.dart \
+            lib/core/services/zenora_api_client.dart \
+            lib/main.dart \
+            lib/features/home/view/widget/drawer.dart \
+            lib/features/chat/view/screens/chat_screen.dart \
+            lib/features/chat/view/widget/message_tile_widget.dart \
+            lib/features/chat/view/widget/parent_message.dart \
+            lib/features/chat/view/widget/reply_widget.dart \
+            lib/features/chat/view/widget/zenora_voice_message_widget.dart \
+            lib/features/chat/view/widget/zenora_music_message_widget.dart \
+            lib/features/chat/view/widget/document_message_widget.dart \
+            test/core/theme/zenora_theme_colors_test.dart
+          flutter test test/core/theme/zenora_theme_colors_test.dart
+          echo "Light/Dark theme tokens, Telegram Day chat bubbles, appearance sync and circular reveal verified."
 
       - name: Cache Android Gradle downloads and dependencies
         uses: actions/cache@v4
@@ -1492,6 +1521,9 @@ jobs:
           NOTES_FILE="$RUNNER_TEMP/zenora-release-notes.md"
           cat > "$NOTES_FILE" <<'NOTES'
           Zenora chat Android arm64-v8a release.
+          - Added a full Telegram-inspired Light Mode with a soft chat wallpaper gradient and Telegram Day blue-to-cyan outgoing bubbles; the existing Zenora Dark Mode gradient is preserved.
+          - Theme selection is saved locally, synchronized with the existing appearance_preferences.php API and revealed across the app with a circular ripple from the Drawer theme button.
+          - Incoming/outgoing reply previews, timestamps, read status, Voice, Music and Document bubble metadata now use theme-aware contrast colors.
           - Full-screen Back and in-bubble Reply arbitrate by direction before gesture acceptance: Back-direction swipes pop the route, Reply-direction swipes reply, and vertical scrolling remains available in LTR and RTL.
           - Message context menus now open from the exact tap/long-press/right-click point across the full message row, while media controls retain their own tap actions.
           - The menu uses compact content-sized rows and a circular reveal animation from the interaction point, with viewport-aware placement and internal scrolling for long action lists.

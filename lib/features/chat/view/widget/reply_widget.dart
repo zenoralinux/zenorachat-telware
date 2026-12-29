@@ -5,6 +5,7 @@ import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import '../../../../core/models/message_model.dart';
 import '../../../../core/models/user_model.dart';
 import '../../../../core/theme/palette.dart';
+import '../../../../core/theme/zenora_theme_colors.dart';
 import '../../enum/message_enums.dart';
 import '../../view_model/chats_view_model.dart';
 
@@ -68,6 +69,7 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
     final message = widget.message;
     final isReplyOrEdit = widget.isReplyOrEdit;
     final hydratedName = isReplyOrEdit
@@ -80,13 +82,13 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
       child: Padding(
       padding: const EdgeInsets.only(bottom: 1),
       child: Container(
-        color: Palette.trinary,
+        color: themeColors.composerSurface,
         padding: const EdgeInsets.all(10),
         child: Row(
           children: [
             isReplyOrEdit
                 ? Icon(Icons.reply, color: widget.accentColor)
-                : const Icon(Icons.edit, color: Palette.primary),
+                : Icon(Icons.edit, color: themeColors.composerText),
             const SizedBox(width: 10),
             if (isReplyOrEdit)
               Icon(Icons.person, color: widget.accentColor),
@@ -98,14 +100,14 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
                   final hasHydratedName = hydratedName?.isNotEmpty == true;
                   if (!hasHydratedName &&
                       snapshot.connectionState == ConnectionState.waiting) {
-                    return const Text(
+                    return Text(
                       "Loading...",
-                      style: TextStyle(color: Palette.primary),
+                      style: TextStyle(color: themeColors.composerText),
                     );
                   } else if (!hasHydratedName && snapshot.hasError) {
-                    return const Text(
+                    return Text(
                       "Error loading user",
-                      style: TextStyle(color: Palette.primary),
+                      style: TextStyle(color: themeColors.composerText),
                     );
                   } else if (!hasHydratedName && !snapshot.hasData) {
                     return Column(
@@ -126,10 +128,10 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
                             message.messageContentType == MessageContentType.text
                                 ? message.content?.getContent() ?? ""
                                 : message.messageContentType.content.toUpperCase(),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: Palette.accentText,
+                              color: themeColors.composerSecondaryText,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -159,10 +161,10 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
                           message.messageContentType == MessageContentType.text
                               ? message.content?.getContent() ?? ""
                               : message.messageContentType.content.toUpperCase(),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: Palette.accentText,
+                            color: themeColors.composerSecondaryText,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -174,9 +176,9 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
             ),
             GestureDetector(
               onTap: widget.onDiscard,
-              child: const Icon(
+              child: Icon(
                 Icons.close,
-                color: Palette.accentText,
+                color: themeColors.composerSecondaryText,
               ),
             ),
           ],

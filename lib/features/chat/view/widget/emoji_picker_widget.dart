@@ -10,6 +10,7 @@ import 'package:skeletonizer/skeletonizer.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/chat/models/sticker_models.dart';
 import 'package:telware_cross_platform/features/chat/models/gif_models.dart';
 import 'package:telware_cross_platform/features/chat/repository/sticker_repository.dart';
@@ -127,7 +128,7 @@ class _EmojiPickerWidgetState extends State<EmojiPickerWidget>
             const SizedBox(width: 6),
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
@@ -140,6 +141,7 @@ class _EmojiPickerWidgetState extends State<EmojiPickerWidget>
   Widget build(BuildContext context) {
     // Match the last measured soft-keyboard height. Replacing the IME with a
     // panel of the same height keeps the message composer at the same Y offset.
+    final themeColors = ZenoraThemeColors.of(context);
     final panelHeight = widget.panelHeight.isFinite
         ? widget.panelHeight.clamp(200.0, 460.0).toDouble()
         : 280.0;
@@ -158,27 +160,27 @@ class _EmojiPickerWidgetState extends State<EmojiPickerWidget>
                     key: GlobalKeyCategoryManager.addKey('emojiPicker'),
                     textEditingController: widget.textEditingController,
                     scrollController: _scrollController,
-                    config: const Config(
+                    config: Config(
                       checkPlatformCompatibility: true,
                       emojiViewConfig: EmojiViewConfig(
                         emojiSizeMax: 28,
-                        backgroundColor: Palette.trinary,
+                        backgroundColor: themeColors.composerSurface,
                       ),
                       categoryViewConfig: CategoryViewConfig(
-                        backgroundColor: Palette.trinary,
-                        dividerColor: Palette.trinary,
-                        iconColor: Palette.accentText,
+                        backgroundColor: themeColors.composerSurface,
+                        dividerColor: themeColors.composerSurface,
+                        iconColor: themeColors.composerSecondaryText,
                         extraTab: CategoryExtraTab.SEARCH,
                       ),
                       bottomActionBarConfig: BottomActionBarConfig(
-                        backgroundColor: Palette.trinary,
-                        buttonColor: Palette.trinary,
-                        buttonIconColor: Palette.accentText,
+                        backgroundColor: themeColors.composerSurface,
+                        buttonColor: themeColors.composerSurface,
+                        buttonIconColor: themeColors.composerSecondaryText,
                         showSearchViewButton: false,
                       ),
                       searchViewConfig: SearchViewConfig(
-                        backgroundColor: Palette.trinary,
-                        buttonIconColor: Palette.accentText,
+                        backgroundColor: themeColors.composerSurface,
+                        buttonIconColor: themeColors.composerSecondaryText,
                       ),
                     ),
                     onEmojiSelected: widget.onEmojiSelected,
@@ -192,18 +194,18 @@ class _EmojiPickerWidgetState extends State<EmojiPickerWidget>
             ),
             Container(
               decoration: BoxDecoration(
-                color: Palette.trinary,
+                color: ZenoraThemeColors.of(context).composerSurface,
                 border: Border(
-                  top: BorderSide(color: Palette.accentText.withOpacity(.12)),
+                  top: BorderSide(color: ZenoraThemeColors.of(context).composerSecondaryText.withOpacity(.12)),
                 ),
               ),
               child: TabBar(
                 key: GlobalKeyCategoryManager.addKey('emojiPickerTabBar'),
                 controller: _tabController,
                 dividerHeight: 0,
-                labelColor: Palette.accent,
-                unselectedLabelColor: Palette.accentText.withOpacity(.68),
-                indicatorColor: Palette.accent,
+                labelColor: Theme.of(context).colorScheme.primary,
+                unselectedLabelColor: ZenoraThemeColors.of(context).composerSecondaryText.withOpacity(.68),
+                indicatorColor: Theme.of(context).colorScheme.primary,
                 indicatorSize: TabBarIndicatorSize.label,
                 indicatorWeight: 2,
                 tabs: [
@@ -447,7 +449,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not update favorites. Please try again.')),
+          SnackBar(content: Text('Could not update favorites. Please try again.')),
         );
       }
     } finally {
@@ -472,7 +474,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
     final saved = await showModalBottomSheet<StickerPreferences>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Palette.secondary,
+      backgroundColor: ZenoraThemeColors.of(context).composerSurface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -497,7 +499,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
       child: Tooltip(
         message: section.title,
         child: Material(
-          color: active ? Palette.accent.withOpacity(.16) : Palette.secondary,
+          color: active ? Theme.of(context).colorScheme.primary.withOpacity(.16) : ZenoraThemeColors.of(context).composerSurface,
           borderRadius: BorderRadius.circular(13),
           child: InkWell(
             borderRadius: BorderRadius.circular(13),
@@ -515,7 +517,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                     )
                   : Icon(
                       section.icon,
-                      color: active ? Palette.accent : Palette.accentText,
+                      color: active ? Theme.of(context).colorScheme.primary : ZenoraThemeColors.of(context).composerSecondaryText,
                       size: 20,
                     ),
             ),
@@ -539,7 +541,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
           child: Text(
             label,
             style: TextStyle(
-              color: Palette.accentText.withOpacity(.75),
+              color: ZenoraThemeColors.of(context).composerSecondaryText.withOpacity(.75),
               fontSize: 12,
             ),
           ),
@@ -596,8 +598,8 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                         favorite ? Icons.star_rounded : Icons.star_border_rounded,
                         size: 16,
                         color: favorite
-                            ? Palette.accent
-                            : Palette.accentText.withOpacity(.75),
+                            ? Theme.of(context).colorScheme.primary
+                            : ZenoraThemeColors.of(context).composerSecondaryText.withOpacity(.75),
                       ),
                     ),
                   ),
@@ -619,7 +621,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
       _refreshSectionOrder();
     }
     return Container(
-      color: Palette.trinary,
+      color: ZenoraThemeColors.of(context).composerSurface,
       child: Column(
         children: [
           SizedBox(
@@ -640,8 +642,8 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                 IconButton(
                   tooltip: 'Manage Sticker Packs',
                   onPressed: _loading || _saving ? null : _openPackManager,
-                  icon: const Icon(Icons.add_circle_outline_rounded),
-                  color: Palette.accent,
+                  icon: Icon(Icons.add_circle_outline_rounded),
+                  color: Theme.of(context).colorScheme.primary,
                 ),
               ],
             ),
@@ -654,7 +656,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.cloud_off_outlined, color: Palette.accentText),
+                            Icon(Icons.cloud_off_outlined, color: ZenoraThemeColors.of(context).composerSecondaryText),
                             const SizedBox(height: 8),
                             const Text('Could not load sticker packs.'),
                             TextButton(onPressed: _load, child: const Text('Retry')),
@@ -677,7 +679,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                                         section.title,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w700,
                                         ),
@@ -686,7 +688,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                                     Text(
                                       section.stickers.length.toString(),
                                       style: TextStyle(
-                                        color: Palette.accentText.withOpacity(.72),
+                                        color: ZenoraThemeColors.of(context).composerSecondaryText.withOpacity(.72),
                                         fontSize: 11,
                                       ),
                                     ),
@@ -758,7 +760,7 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not update the pack. Check your connection.')),
+          SnackBar(content: Text('Could not update the pack. Check your connection.')),
         );
       }
     } finally {
@@ -779,7 +781,7 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
               width: 38,
               height: 4,
               decoration: BoxDecoration(
-                color: Palette.accentText.withOpacity(.35),
+                color: ZenoraThemeColors.of(context).composerSecondaryText.withOpacity(.35),
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
@@ -795,7 +797,7 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(_preferences),
-                    icon: const Icon(Icons.close),
+                    icon: Icon(Icons.close),
                   ),
                 ],
               ),
@@ -805,7 +807,7 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 itemCount: widget.catalog.packs.length,
                 separatorBuilder: (_, __) =>
-                    Divider(color: Palette.accentText.withOpacity(.10), height: 1),
+                    Divider(color: ZenoraThemeColors.of(context).composerSecondaryText.withOpacity(.10), height: 1),
                 itemBuilder: (context, index) {
                   final pack = widget.catalog.packs[index];
                   final isEnabled = enabled.contains(pack.slug);
@@ -816,7 +818,7 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
                       width: 48,
                       height: 48,
                       child: preview == null
-                          ? const Icon(Icons.sticky_note_2_outlined)
+                          ? Icon(Icons.sticky_note_2_outlined)
                           : StickerMediaPreview(
                               url: preview.url,
                               animated: preview.isAnimatedVideo,
@@ -835,7 +837,7 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
                             onPressed: () => _toggle(pack),
                             icon: Icon(
                               isEnabled ? Icons.remove_circle_outline : Icons.add_circle_outline,
-                              color: isEnabled ? Palette.accentText : Palette.accent,
+                              color: isEnabled ? ZenoraThemeColors.of(context).composerSecondaryText : Theme.of(context).colorScheme.primary,
                             ),
                           ),
                   );
@@ -1014,13 +1016,13 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
       if (!mounted) return;
       if (!sent) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not send this GIF. Please try again.')),
+          SnackBar(content: Text('Could not send this GIF. Please try again.')),
         );
       }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not load this GIF. Please try again.')),
+          SnackBar(content: Text('Could not load this GIF. Please try again.')),
         );
       }
       debugPrint('GIF import/send failed: ' + error.toString());
@@ -1045,7 +1047,7 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not remove this GIF. Please try again.')),
+          SnackBar(content: Text('Could not remove this GIF. Please try again.')),
         );
       }
       debugPrint('Saved GIF removal failed: ' + error.toString());
@@ -1059,11 +1061,11 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
     HapticFeedback.selectionClick();
     final remove = await showModalBottomSheet<bool>(
       context: context,
-      backgroundColor: Palette.trinary,
+      backgroundColor: ZenoraThemeColors.of(context).composerSurface,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
         child: ListTile(
-          leading: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
+          leading: Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
           title: const Text('Remove from saved GIFs'),
           onTap: () => Navigator.of(sheetContext).pop(true),
         ),
@@ -1084,14 +1086,14 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 38, color: Palette.accentText.withOpacity(.72)),
+            Icon(icon, size: 38, color: ZenoraThemeColors.of(context).composerSecondaryText.withOpacity(.72)),
             const SizedBox(height: 12),
             Text(title, textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.w600)),
+                style: TextStyle(fontWeight: FontWeight.w600)),
             if (description != null) ...[
               const SizedBox(height: 6),
               Text(description, textAlign: TextAlign.center,
-                  style: TextStyle(color: Palette.accentText.withOpacity(.72), fontSize: 12)),
+                  style: TextStyle(color: ZenoraThemeColors.of(context).composerSecondaryText.withOpacity(.72), fontSize: 12)),
             ],
             if (onRetry != null) ...[
               const SizedBox(height: 10),
@@ -1127,7 +1129,7 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(11),
             child: Material(
-              color: Palette.secondary,
+              color: ZenoraThemeColors.of(context).composerSurface,
               child: InkWell(
                 onTap: busy ? null : () => _sendGif(gif),
                 onLongPress: isSaved ? () => _showSavedGifActions(gif) : null,
@@ -1192,7 +1194,7 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
                     borderRadius: BorderRadius.circular(11),
                     child: Container(
                       height: width / ratios[index],
-                      color: Palette.secondary,
+                      color: ZenoraThemeColors.of(context).composerSurface,
                       alignment: Alignment.center,
                       child: const Text('GIF'),
                     ),
@@ -1223,7 +1225,7 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
                 child: Text(
                   'Recent',
                   style: TextStyle(
-                    color: Palette.accentText,
+                    color: ZenoraThemeColors.of(context).composerSecondaryText,
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1239,7 +1241,7 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
                 child: Text(
                   'Saved GIFs',
                   style: TextStyle(
-                    color: Palette.accentText,
+                    color: ZenoraThemeColors.of(context).composerSecondaryText,
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1284,7 +1286,7 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
     }
 
     return Container(
-      color: Palette.trinary,
+      color: ZenoraThemeColors.of(context).composerSurface,
       child: Column(
         children: [
           Padding(
@@ -1295,7 +1297,7 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
                   child: Text(
                     'GIFs',
                     style: TextStyle(
-                      color: Palette.accentText,
+                      color: ZenoraThemeColors.of(context).composerSecondaryText,
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1315,8 +1317,8 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
                     tooltip: 'Refresh GIFs',
                     visualDensity: VisualDensity.compact,
                     onPressed: _loading ? null : _loadSaved,
-                    icon: const Icon(Icons.refresh_rounded, size: 20),
-                    color: Palette.accentText,
+                    icon: Icon(Icons.refresh_rounded, size: 20),
+                    color: ZenoraThemeColors.of(context).composerSecondaryText,
                   ),
               ],
             ),
