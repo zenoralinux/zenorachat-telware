@@ -142,7 +142,7 @@ final darkTheme = ThemeData.dark().copyWith(
     contentTextStyle: TextStyle(color: Palette.primaryText, fontSize: 14),
   ),
   popupMenuTheme: PopupMenuThemeData(
-    color: Palette.background,
+    color: Palette.secondary,
     surfaceTintColor: Colors.transparent,
     elevation: 8,
     textStyle: TextStyle(color: Palette.primaryText, fontSize: 14),
