@@ -193,22 +193,6 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
     super.dispose();
   }
 
-  void _toggleMute(bool isMuted) {
-    if (!isMuted) {
-      ref.read(chattingControllerProvider).muteChat(chat, null).then((_) => {
-            setState(() {
-              chat = chat.copyWith(isMuted: true, muteUntil: null);
-            })
-          });
-    } else {
-      ref.read(chattingControllerProvider).unmuteChat(chat).then((_) => {
-            setState(() {
-              chat = chat.copyWith(isMuted: false, muteUntil: null);
-            })
-          });
-    }
-  }
-
   void _setChatMute(bool mute, DateTime? muteUntil) async {
     if (!mute) {
       ref.read(chattingControllerProvider).unmuteChat(chat).then((_) {
@@ -478,26 +462,6 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
     );
   }
 
-  void _showNotificationSettings(BuildContext context) {
-    var items = !chat.isMuted ? [
-      {'icon': Icons.music_off_outlined, 'text': 'Disable sound', 'value': 'disable-sound'},
-      {'icon': Icons.access_time_rounded, 'text': 'Mute for 30m', 'value': 'mute-30m'},
-      {'icon': Icons.notifications_paused_outlined, 'text': 'Mute for...', 'value': 'mute-custom'},
-      {'icon': Icons.tune_outlined, 'text': 'Customize', 'value': 'customize'},
-      {'icon': Icons.volume_off_outlined, 'text': 'Mute Forever', 'value': 'mute-forever', 'color': ZenoraThemeColors.of(context).error},
-    ] : [
-      {'icon': Icons.notifications_paused_outlined, 'text': 'Mute for...', 'value': 'mute-custom'},
-      {'icon': Icons.tune_outlined, 'text': 'Customize', 'value': 'customize'},
-      {'icon': Icons.volume_up_outlined, 'text': 'Unmute', 'value': 'unmute', 'color': ZenoraThemeColors.of(context).success},
-    ];
-
-    PopupMenuWidget.showPopupMenu(
-        context: context,
-        items: items,
-        onSelected: _handlePopupMenuSelection
-    );
-  }
-
   void _handlePopupMenuSelection(dynamic value) {
     switch (value) {
       case 'no-close':
@@ -757,19 +721,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                 ],
               ),
             ),
-          SliverToBoxAdapter(
-              child: Container(
-            color: ZenoraThemeColors.of(context).surface,
-            child: SettingsToggleSwitchWidget(
-              text: 'Notifications',
-              subtext: 'Custom', // TODO: Update this to be dynamic
-              isChecked: !chat.isMuted,
-              onToggle: _toggleMute,
-              onTap: _showNotificationSettings,
-              oneFunction: false,
-              showDivider: false,
-            ),
-          )),
+
           SliverToBoxAdapter(
             child: Container(
               color: ZenoraThemeColors.of(context).appBackground,
