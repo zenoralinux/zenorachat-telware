@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
@@ -42,7 +43,8 @@ void main() {
       );
       const index = '0';
       await tester.pumpWidget(
-        MaterialApp(
+        ProviderScope(
+          child: MaterialApp(
           home: Scaffold(
             body: MessageTileWidget(
               key: ValueKey("${ChatKeys.chatTilePrefix.value}$index"),
@@ -57,6 +59,7 @@ void main() {
               onEdit: (MessageModel _) {},
               chatId: '',
             ),
+          ),
           ),
         ),
       );
@@ -91,7 +94,8 @@ void main() {
       );
       const index = '0';
       await tester.pumpWidget(
-        MaterialApp(
+        ProviderScope(
+          child: MaterialApp(
           home: Scaffold(
             body: MessageTileWidget(
               key: ValueKey("${ChatKeys.chatTilePrefix.value}$index"),
@@ -105,6 +109,7 @@ void main() {
               onEdit: (MessageModel _) {},
               chatId: '',
             ),
+          ),
           ),
         ),
       );
@@ -134,7 +139,8 @@ void main() {
         messageType: MessageType.normal,
       );
       await tester.pumpWidget(
-        MaterialApp(
+        ProviderScope(
+          child: MaterialApp(
           home: Scaffold(
               body: Column(
             children: [
@@ -164,6 +170,7 @@ void main() {
               ),
             ],
           )),
+          ),
         ),
       );
 
@@ -191,7 +198,8 @@ void main() {
         messageType: MessageType.normal,
       );
       await tester.pumpWidget(
-        MaterialApp(
+        ProviderScope(
+          child: MaterialApp(
           home: Scaffold(
               body: Column(
             children: [
@@ -236,6 +244,7 @@ void main() {
               ),
             ],
           )),
+          ),
         ),
       );
 
