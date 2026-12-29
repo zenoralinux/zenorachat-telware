@@ -6,7 +6,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:telware_cross_platform/core/constants/constant.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
-import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'dart:async';
 import 'dart:io';
@@ -1309,6 +1308,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
     final isVoiceTrimActive = widget.audioRecorderService.isRecordingCompleted &&
         (widget.audioRecorderService.recordingPath ?? '').trim().isNotEmpty;
     final isVideoNoteDraftActive = (_videoNoteDraftPath ?? '').trim().isNotEmpty;
@@ -1454,8 +1454,8 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                                           key: ValueKey<IconData>(_composerButtonIcon),
                                           size: 24,
                                           color: _emojiShowing
-                                              ? Palette.accent
-                                              : Palette.accentText,
+                                              ? themeColors.primaryAccent
+                                              : themeColors.secondaryText,
                                         ),
                                       ),
                                     ),
@@ -1475,7 +1475,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                                       : 'Message',
                                   hintStyle: const TextStyle(
                                     fontSize: 18,
-                                    color: Palette.accentText,
+                                    color: themeColors.secondaryText,
                                     fontWeight: FontWeight.w400,
                                   ),
                                   border: InputBorder.none,
@@ -1484,11 +1484,11 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                                   prefixIcon: widget.notAllowedToSend
                                       ? const Icon(
                                           Icons.lock,
-                                          color: Palette.accentText,
+                                          color: themeColors.secondaryText,
                                         )
                                       : null,
                                 ),
-                                cursorColor: Palette.accent,
+                                cursorColor: themeColors.primaryAccent,
                                 onTap: () {
                                   if (widget.notAllowedToSend || !_emojiShowing) return;
                                   _requestKeyboardFromPanel();
@@ -1508,7 +1508,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                   child: IconButton(
                     key: MessageKeys.messageAttachmentButton,
                     icon: const Icon(Icons.attach_file_rounded),
-                    color: Palette.accentText,
+                    color: themeColors.secondaryText,
                     onPressed: () {
                       if (widget.notAllowedToSend) return;
                       _loadMediaFiles();
@@ -1542,7 +1542,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                     icon: widget.isEditing
                         ? const Icon(Icons.check_circle)
                         : const Icon(Icons.send),
-                    color: Palette.accent,
+                    color: themeColors.primaryAccent,
                     onPressed: _isSendingText ? null : _onSend,
                   ),
                 ),

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
 
 /// One capture button for both Voice Messages and Video Notes.
@@ -38,24 +38,24 @@ class VideoNoteModeToggle extends StatelessWidget {
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 160),
             child: isStarting
-                ? const SizedBox(
-                    key: ValueKey<String>('composer-capture-starting'),
+                ? SizedBox(
+                    key: const ValueKey<String>('composer-capture-starting'),
                     width: 22,
                     height: 22,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Palette.accent,
+                      color: ZenoraThemeColors.of(context).primaryAccent,
                     ),
                   )
                 : isVideoNoteMode
                     ? GestureDetector(
                         key: const ValueKey<String>('video-note-mode-tap'),
                         onTap: onToggleMode,
-                        child: const Icon(
+                        child: Icon(
                           Icons.videocam_rounded,
                           key: ValueKey<String>('video-note-capture-icon'),
                           size: 29,
-                          color: Palette.accent,
+                          color: ZenoraThemeColors.of(context).primaryAccent,
                         ),
                       )
                     : LottieViewer(

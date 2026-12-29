@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
-import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
 import 'package:telware_cross_platform/features/chat/services/audio_recording_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/composer_recording_overlay_controller.dart';
@@ -68,7 +68,7 @@ class MagicRecordingButton extends StatelessWidget {
                           width: 30,
                           height: 30,
                           decoration: BoxDecoration(
-                            color: Palette.quaternary,
+                            color: ZenoraThemeColors.of(context).surfaceSecondary,
                             borderRadius: BorderRadius.circular(50),
                           ),
                           child: Center(
@@ -130,7 +130,7 @@ class MagicRecordingButton extends StatelessWidget {
                       width: 90,
                       height: 90,
                       decoration: BoxDecoration(
-                        color: Palette.accent,
+                        color: ZenoraThemeColors.of(context).primaryAccent,
                         borderRadius: BorderRadius.circular(50),
                       ),
                       child: Center(

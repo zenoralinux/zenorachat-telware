@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
 
 import 'package:telware_cross_platform/core/routes/routes.dart';
-import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_media_playback_focus.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_video_note_playback_service.dart';
@@ -203,45 +203,46 @@ class _MusicMiniPlayerBar extends StatelessWidget {
   final VoidCallback onToggle;
   final VoidCallback onClose;
 
-  Widget _artwork() {
+  Widget _artwork(BuildContext context) {
     final path = (artworkPath ?? '').trim();
     if (path.isNotEmpty && File(path).existsSync()) {
       return Image.file(
         File(path),
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _artworkFallback(),
+        errorBuilder: (_, __, ___) => _artworkFallback(context),
       );
     }
     if (artworkUrl.trim().isNotEmpty) {
       return Image.network(
         artworkUrl,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _artworkFallback(),
+        errorBuilder: (_, __, ___) => _artworkFallback(context),
       );
     }
-    return _artworkFallback();
+    return _artworkFallback(context);
   }
 
-  Widget _artworkFallback() => Container(
-        color: Palette.secondary,
+  Widget _artworkFallback(BuildContext context) => Container(
+        color: ZenoraThemeColors.of(context).surfaceSecondary,
         alignment: Alignment.center,
-        child: const Icon(
+        child: Icon(
           Icons.music_note_rounded,
-          color: Palette.accent,
+          color: ZenoraThemeColors.of(context).primaryAccent,
           size: 22,
         ),
       );
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
     return Material(
-      color: Palette.trinary,
+      color: themeColors.surface,
       child: Container(
         height: 56,
         decoration: BoxDecoration(
-          color: Palette.trinary,
+          color: themeColors.surface,
           border: Border(
-            bottom: BorderSide(color: Palette.primaryText.withOpacity(0.06)),
+            bottom: BorderSide(color: themeColors.primaryText.withOpacity(0.06)),
           ),
         ),
         child: Stack(
@@ -258,7 +259,7 @@ class _MusicMiniPlayerBar extends StatelessWidget {
                         children: [
                           ClipRRect(
                             borderRadius: BorderRadius.circular(8),
-                            child: SizedBox(width: 40, height: 40, child: _artwork()),
+                            child: SizedBox(width: 40, height: 40, child: _artwork(context)),
                           ),
                           const SizedBox(width: 9),
                           Expanded(
@@ -270,8 +271,8 @@ class _MusicMiniPlayerBar extends StatelessWidget {
                                   title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Palette.primaryText,
+                                  style: TextStyle(
+                                    color: themeColors.primaryText,
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -288,8 +289,8 @@ class _MusicMiniPlayerBar extends StatelessWidget {
                                         : TextAlign.start,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Palette.accentText,
+                                    style: TextStyle(
+                                      color: themeColors.secondaryText,
                                       fontSize: 10,
                                     ),
                                   ),
@@ -304,7 +305,7 @@ class _MusicMiniPlayerBar extends StatelessWidget {
                   Tooltip(
                     message: isPlaying ? 'Pause' : 'Play',
                     child: Material(
-                      color: Palette.secondary,
+                      color: themeColors.surfaceSecondary,
                       shape: const CircleBorder(),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
@@ -320,7 +321,7 @@ class _MusicMiniPlayerBar extends StatelessWidget {
                                   File(artworkPath!).existsSync() ||
                                   artworkUrl.trim().isNotEmpty)
                                 Positioned.fill(
-                                  child: ClipOval(child: _artwork()),
+                                  child: ClipOval(child: _artwork(context)),
                                 ),
                               if ((artworkPath ?? '').trim().isNotEmpty &&
                                       File(artworkPath!).existsSync() ||
@@ -346,9 +347,9 @@ class _MusicMiniPlayerBar extends StatelessWidget {
                     constraints: const BoxConstraints.tightFor(width: 34, height: 42),
                     tooltip: 'Close player',
                     onPressed: onClose,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.close_rounded,
-                      color: Palette.accentText,
+                      color: themeColors.secondaryText,
                       size: 18,
                     ),
                   ),
@@ -362,8 +363,8 @@ class _MusicMiniPlayerBar extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: progress,
                 minHeight: 2,
-                backgroundColor: Palette.primaryText.withOpacity(.07),
-                valueColor: const AlwaysStoppedAnimation<Color>(Palette.accent),
+                backgroundColor: themeColors.primaryText.withOpacity(.07),
+                valueColor: AlwaysStoppedAnimation<Color>(themeColors.primaryAccent),
               ),
             ),
           ],
@@ -455,8 +456,9 @@ class _MiniPlayerBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
     return Material(
-      color: Palette.trinary,
+      color: themeColors.surface,
       child: InkWell(
         onTap: onTap,
         child: SizedBox(
@@ -477,12 +479,12 @@ class _MiniPlayerBar extends StatelessWidget {
                       onPressed: onToggle,
                       icon: Icon(
                         isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                        color: Palette.primaryText,
+                        color: themeColors.primaryText,
                         size: 23,
                       ),
                     ),
                     const SizedBox(width: 3),
-                    Icon(icon, size: 18, color: Palette.accent),
+                    Icon(icon, size: 18, color: themeColors.primaryAccent),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(
@@ -493,8 +495,8 @@ class _MiniPlayerBar extends StatelessWidget {
                             title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Palette.primaryText,
+                            style: TextStyle(
+                              color: themeColors.primaryText,
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                             ),
@@ -507,8 +509,8 @@ class _MiniPlayerBar extends StatelessWidget {
                               textAlign: TextAlign.left,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Palette.accentText,
+                              style: TextStyle(
+                                color: themeColors.secondaryText,
                                 fontSize: 10,
                               ),
                             ),
@@ -524,9 +526,9 @@ class _MiniPlayerBar extends StatelessWidget {
                       ),
                       tooltip: 'Close player',
                       onPressed: onClose,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.close_rounded,
-                        color: Palette.accentText,
+                        color: themeColors.secondaryText,
                         size: 18,
                       ),
                     ),
@@ -540,8 +542,8 @@ class _MiniPlayerBar extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: progress,
                   minHeight: 1.5,
-                  backgroundColor: Palette.primaryText.withOpacity(.07),
-                  valueColor: const AlwaysStoppedAnimation<Color>(Palette.accent),
+                  backgroundColor: themeColors.primaryText.withOpacity(.07),
+                  valueColor: AlwaysStoppedAnimation<Color>(themeColors.primaryAccent),
                 ),
               ),
             ],

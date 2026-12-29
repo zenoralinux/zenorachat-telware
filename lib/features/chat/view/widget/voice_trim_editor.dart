@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
-import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 
 class VoiceTrimEditor extends StatefulWidget {
   const VoiceTrimEditor({
@@ -251,7 +251,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
           width: 2.5,
           height: 22,
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(.94),
+            color: ZenoraThemeColors.of(context).primaryAccent,
             borderRadius: BorderRadius.circular(3),
             boxShadow: [
               BoxShadow(
@@ -275,6 +275,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
     final startFraction =
         (_start / _duration).clamp(0.0, 1.0).toDouble();
     final endFraction =
@@ -288,9 +289,9 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
       decoration: BoxDecoration(
-        color: Palette.secondary,
+        color: themeColors.surfaceSecondary,
         borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: Palette.accent.withOpacity(.20)),
+        border: Border.all(color: themeColors.inputBorder),
       ),
       child: Directionality(
         textDirection: TextDirection.ltr,
@@ -298,7 +299,8 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
           children: [
           _RoundTrimAction(
             key: const ValueKey('voice-trim-trash'),
-            background: Palette.primaryText.withOpacity(.10),
+            background: themeColors.selectionSurface,
+            foregroundColor: themeColors.primaryAccent,
             icon: Icons.delete_outline_rounded,
             tooltip: 'Discard voice message',
             onTap: widget.isSending ? null : widget.onDiscard,
@@ -343,7 +345,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
                       Positioned.fill(
                         child: DecoratedBox(
                           decoration: BoxDecoration(
-                            color: Palette.quaternary,
+                            color: themeColors.skeletonBase,
                             borderRadius: BorderRadius.circular(22),
                           ),
                           child: CustomPaint(
@@ -353,6 +355,10 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
                             endFraction: endFraction,
                             playbackFraction: playbackFraction,
                             isPlaying: _previewPlayer.playing,
+                            inactiveWaveformColor: themeColors.secondaryText.withOpacity(.48),
+                            activeWaveformColor: themeColors.primaryAccent,
+                            selectionColor: themeColors.primaryAccent.withOpacity(.14),
+                            playheadColor: themeColors.primaryAccent,
                           ),
                         ),
                         ),
@@ -364,7 +370,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
                         bottom: 0,
                         child: Center(
                           child: Material(
-                            color: Colors.white.withOpacity(.16),
+                            color: themeColors.primaryAccent.withOpacity(.12),
                             borderRadius: BorderRadius.circular(20),
                             child: InkWell(
                               key: const ValueKey('voice-trim-preview-button'),
@@ -387,9 +393,8 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
                                         height: 16,
                                         child: CircularProgressIndicator(
                                           strokeWidth: 2,
-                                          valueColor:
-                                              AlwaysStoppedAnimation<Color>(
-                                            Colors.white,
+                                          valueColor: AlwaysStoppedAnimation<Color>(
+                                            themeColors.primaryAccent,
                                           ),
                                         ),
                                       )
@@ -398,14 +403,14 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
                                         _previewPlayer.playing
                                             ? Icons.pause_rounded
                                             : Icons.play_arrow_rounded,
-                                        color: Colors.white,
+                                        color: themeColors.primaryAccent,
                                         size: 19,
                                       ),
                                     const SizedBox(width: 3),
                                     Text(
                                       _formatTime(_selectedDuration),
                                       style: const TextStyle(
-                                        color: Colors.white,
+                                        color: themeColors.primaryAccent,
                                         fontSize: 14,
                                         fontWeight: FontWeight.w600,
                                         fontFeatures: [
@@ -450,7 +455,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
           const SizedBox(width: 7),
           _RoundTrimAction(
             key: const ValueKey('voice-trim-send'),
-            background: Palette.accent,
+            background: themeColors.primaryAccent,
             icon: Icons.send_rounded,
             tooltip: 'Send voice message',
             onTap: widget.isSending ? null : widget.onSend,
@@ -476,6 +481,7 @@ class _RoundTrimAction extends StatelessWidget {
   const _RoundTrimAction({
     super.key,
     required this.background,
+    this.foregroundColor = Colors.white,
     required this.icon,
     required this.tooltip,
     required this.onTap,
@@ -483,6 +489,7 @@ class _RoundTrimAction extends StatelessWidget {
   });
 
   final Color background;
+  final Color foregroundColor;
   final IconData icon;
   final String tooltip;
   final VoidCallback? onTap;
@@ -505,7 +512,7 @@ class _RoundTrimAction extends StatelessWidget {
               child: child ??
                   Icon(
                     icon,
-                    color: Colors.white,
+                    color: foregroundColor,
                     size: 23,
                   ),
             ),
@@ -523,6 +530,10 @@ class _VoiceTrimWavePainter extends CustomPainter {
     required this.endFraction,
     required this.playbackFraction,
     required this.isPlaying,
+    required this.inactiveWaveformColor,
+    required this.activeWaveformColor,
+    required this.selectionColor,
+    required this.playheadColor,
   });
 
   final List<double> waveform;
@@ -530,6 +541,10 @@ class _VoiceTrimWavePainter extends CustomPainter {
   final double endFraction;
   final double playbackFraction;
   final bool isPlaying;
+  final Color inactiveWaveformColor;
+  final Color activeWaveformColor;
+  final Color selectionColor;
+  final Color playheadColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -568,13 +583,11 @@ class _VoiceTrimWavePainter extends CustomPainter {
         ),
         const Radius.circular(8),
       ),
-      Paint()..color = Colors.white.withOpacity(.055),
+      Paint()..color = selectionColor,
     );
 
-    final backgroundPaint = Paint()
-      ..color = Colors.white.withOpacity(.42);
-    final selectedPaint = Paint()
-      ..color = Colors.white.withOpacity(.96);
+    final backgroundPaint = Paint()..color = inactiveWaveformColor;
+    final selectedPaint = Paint()..color = activeWaveformColor;
 
     for (var index = 0; index < values.length; index++) {
       final amplitude = values[index].abs().clamp(0.0, 1.0).toDouble();
@@ -593,7 +606,7 @@ class _VoiceTrimWavePainter extends CustomPainter {
     }
 
     final edgePaint = Paint()
-      ..color = Colors.white.withOpacity(.88)
+      ..color = activeWaveformColor
       ..strokeWidth = 1.15;
     canvas.drawLine(
       Offset(selectedLeft, 7),
@@ -613,7 +626,7 @@ class _VoiceTrimWavePainter extends CustomPainter {
       canvas.drawCircle(
         Offset(playheadX, size.height / 2),
         2.1,
-        Paint()..color = Colors.white,
+        Paint()..color = playheadColor,
       );
     }
   }
@@ -639,6 +652,10 @@ class _VoiceTrimWavePainter extends CustomPainter {
         oldDelegate.startFraction != startFraction ||
         oldDelegate.endFraction != endFraction ||
         oldDelegate.playbackFraction != playbackFraction ||
-        oldDelegate.isPlaying != isPlaying;
+        oldDelegate.isPlaying != isPlaying ||
+        oldDelegate.inactiveWaveformColor != inactiveWaveformColor ||
+        oldDelegate.activeWaveformColor != activeWaveformColor ||
+        oldDelegate.selectionColor != selectionColor ||
+        oldDelegate.playheadColor != playheadColor;
   }
 }

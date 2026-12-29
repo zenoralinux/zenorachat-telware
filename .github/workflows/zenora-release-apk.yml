@@ -40,6 +40,7 @@ on:
       - feat/zenora-telegram-light-dark-ripple-20261229
       - fix/zenora-local-light-theme-ripple-dayclassic-20261229
       - fix/zenora-light-mode-global-ui-consistency-20261229
+      - fix/zenora-light-mode-media-panels-wallpaper
       - fix/zenora-outgoing-reply-header-white-20261226
       - fix/zenora-autodownload-engine-network-policy-20261227
       - fix/zenora-autodownload-central-engine-retry-20261227
@@ -1656,6 +1657,9 @@ jobs:
           - Telegram-style Reply now recognizes horizontal swipes across the full message row, including the empty area beside a bubble; only the bubble translates, while sender avatars stay fixed and LTR/RTL Back and vertical-scroll arbitration remain intact.
           - APK attachments use the Android Package Installer with the correct APK MIME type. Zenora chat checks and requests the per-app "Allow from this source" permission before opening the installer; installation remains explicitly user-confirmed by Android.
           - Group/channel creation stores the selected initial avatar both as rooms.avatar_path and as the current room_profile_photos gallery entry. Companion Web/API branch: fix/zenora-room-create-gallery-initial-avatar-20261229 (deploy this API branch alongside the Android release).
+          - Chat, comments and pinned-message history use the same Day Classic wallpaper gradient and pattern in light and dark modes.
+          - Voice/video-note recording and trim panels, media mini-player and expanded music player use the active theme's semantic colors; profile Music title and metadata contrast follows the selected theme.
+          - Comment message-selection toolbar foreground colors now remain readable in Light Mode.
           NOTES
 
           gh release create "$RELEASE_TAG" \

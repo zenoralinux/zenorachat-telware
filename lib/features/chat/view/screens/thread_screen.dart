@@ -1261,25 +1261,25 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                       Text(
                         selectedMessages.length.toString(),
                         style:
-                            TextStyle(color: Colors.white, fontSize: 18),
+                            TextStyle(color: ZenoraThemeColors.of(context).primaryText, fontSize: 18),
                       ),
                       const Spacer(),
                       // Copy icon
                       IconButton(
-                        icon: Icon(Icons.copy, color: Colors.white),
+                        icon: Icon(Icons.copy, color: ZenoraThemeColors.of(context).primaryText),
                         onPressed: () {},
                       ),
                       // Share icon
                       IconButton(
                         icon: Icon(FontAwesomeIcons.share,
-                            color: Colors.white),
+                            color: ZenoraThemeColors.of(context).primaryText),
                         onPressed: () {
                           context.push(CreateChatScreen.route);
                         },
                       ),
                       // Delete icon
                       IconButton(
-                        icon: Icon(Icons.delete, color: Colors.white),
+                        icon: Icon(Icons.delete, color: ZenoraThemeColors.of(context).primaryText),
                         onPressed: () {
                           // TODO call delete function
                         },
@@ -1425,7 +1425,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                             ? Text(
                                                 'Reply',
                                                 style: TextStyle(
-                                                    color: Colors.white),
+                                                    color: ZenoraThemeColors.of(context).primaryText),
                                               )
                                             : const SizedBox(),
                                       ],
@@ -1435,7 +1435,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                     onTap: () {
                                       context.push(CreateChatScreen.route);
                                     },
-                                    child: const Row(
+                                    child: Row(
                                       children: [
                                         Icon(FontAwesomeIcons.share),
                                         SizedBox(
@@ -1443,7 +1443,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                         ),
                                         Text(
                                           'Forward',
-                                          style: TextStyle(color: Colors.white),
+                                          style: TextStyle(color: ZenoraThemeColors.of(context).primaryText),
                                         ),
                                       ],
                                     ),
