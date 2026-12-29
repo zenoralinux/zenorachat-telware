@@ -131,7 +131,7 @@ final appLightTheme = ThemeData.light().copyWith(
     unselectedItemColor: _lightIcon,
     elevation: 0,
   ),
-  tabBarTheme: const TabBarTheme(
+  tabBarTheme: const TabBarThemeData(
     labelColor: _lightBlue,
     unselectedLabelColor: _lightIcon,
     indicatorColor: _lightBlue,
