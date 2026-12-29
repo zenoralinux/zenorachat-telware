@@ -1,6 +1,6 @@
 // Popup menu item widget
 import 'package:flutter/cupertino.dart';
-import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 
 class PopupMenuItemWidget extends StatelessWidget {
   final IconData icon;
@@ -20,17 +20,18 @@ class PopupMenuItemWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
     return Container(
-        color: Palette.secondary,
+        color: themeColors.elevatedSurface,
         child: Padding(
           padding: const EdgeInsets.only(left: 12.0, top: 6.0, bottom: 6, right: 2.0),
           child: Row(
             children: [
-              Icon(icon, color: color ?? Palette.accentText,),
+              Icon(icon, color: color ?? themeColors.secondaryText,),
               const SizedBox(width: 16),
               Text(text,
                 style: TextStyle(
-                  color: color ?? Palette.primaryText,
+                  color: color ?? themeColors.primaryText,
                   fontSize: 16,
                 ),
               ),
