@@ -14,7 +14,7 @@ class TelwareToast{
     Color? backgroundColor,
     Color? textColor,
     bool webShowClose = false,
-    webBgColor = "linear-gradient(to right, #00b09b, #96c93d)",
+    webBgColor = "linear-gradient(to right, #263746, #263746)",
     webPosition = "right",
   }) async {
     _message = msg;
@@ -25,8 +25,8 @@ class TelwareToast{
       fontSize: fontSize,
       fontAsset: fontAsset,
       gravity: gravity,
-      backgroundColor: backgroundColor,
-      textColor: textColor,
+      backgroundColor: backgroundColor ?? const Color(0xFF263746),
+      textColor: textColor ?? const Color(0xFFFFFFFF),
       webShowClose: webShowClose,
       webBgColor: webBgColor,
       webPosition: webPosition,

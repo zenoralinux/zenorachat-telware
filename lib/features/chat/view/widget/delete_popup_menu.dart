@@ -17,14 +17,14 @@ class DeletePopUpMenu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return AlertDialog(
-      title: const Text("Confirm Deletion"),
-      content: const Text("Are you sure you want to delete this Message?"),
+      title: Text("Confirm Deletion"),
+      content: Text("Are you sure you want to delete this Message?"),
       actions: [
         TextButton(
           onPressed: () {
             Navigator.pop(context);
           },
-          child: const Text("Cancel"),
+          child: Text("Cancel"),
         ),
         TextButton(
           onPressed: () {
@@ -33,7 +33,7 @@ class DeletePopUpMenu extends ConsumerWidget {
                 isUsingMsgLocalId: isUsingMsgLocalId);
             Navigator.pop(context);
           },
-          child: const Text(
+          child: Text(
             "Delete",
             style: TextStyle(color: Colors.white),
           ),

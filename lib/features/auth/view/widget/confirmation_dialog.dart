@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/auth/view/widget/title_element.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 
@@ -44,7 +45,7 @@ void showConfirmationDialog({
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 AlertDialog(
-                  backgroundColor: Palette.trinary,
+                  backgroundColor: ZenoraThemeColors.of(context).surfaceSecondary,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -57,14 +58,14 @@ void showConfirmationDialog({
                       children: [
                         TitleElement(
                           name: title,
-                          color: titleColor ?? Palette.accentText,
+                          color: titleColor ?? ZenoraThemeColors.of(context).secondaryText,
                           fontSize: titleFontSize ?? Sizes.secondaryText,
                           fontWeight: titleFontWeight,
                           textAlign: TextAlign.left,
                         ),
                         TitleElement(
                           name: subtitle,
-                          color: subtitleColor ?? Palette.primaryText,
+                          color: subtitleColor ?? ZenoraThemeColors.of(context).primaryText,
                           fontSize: subtitleFontSize ?? 16,
                           fontWeight: subtitleFontWeight ?? FontWeight.bold,
                           textAlign: TextAlign.left,

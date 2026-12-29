@@ -11,6 +11,7 @@ import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
@@ -239,6 +240,7 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
     final chatModel =
         this.chatModel ?? widget.chatModel ?? ref.watch(chatProvider(widget.chatId))!;
     final type = chatModel.type;
@@ -246,7 +248,7 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: Icon(Icons.arrow_back),
           onPressed: () {
             if (isShowAsList) {
               setState(() {
@@ -266,13 +268,18 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
       ),
       body: Stack(
         children: [
-          // Chat content area (with background SVG)
+          // Keep the pinned-message history on the same Day Classic wallpaper as chat.
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(gradient: themeColors.chatWallpaperGradient),
+            ),
+          ),
           Positioned.fill(
             child: SvgPicture.asset(
               'assets/svg/default_pattern.svg',
               fit: BoxFit.cover,
-              colorFilter: const ColorFilter.mode(
-                Palette.trinary,
+              colorFilter: ColorFilter.mode(
+                themeColors.chatPatternTint,
                 BlendMode.srcIn,
               ),
             ),
@@ -282,7 +289,7 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
               Expanded(
                 child: isShowAsList
                     ? Container(
-                        color: Palette.background,
+                        color: ZenoraThemeColors.of(context).appBackground,
                         child: Column(
                           children: _messageIndices.map((index) {
                             MessageModel msg = chatContent[index];
@@ -320,22 +327,22 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
-                                  const Text(
+                                  Text(
                                     'No messages here yet...',
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.bold,
-                                      color: Palette.primaryText,
+                                      color: ZenoraThemeColors.of(context).primaryText,
                                     ),
                                     textAlign: TextAlign.center,
                                   ),
                                   const SizedBox(height: 10),
-                                  const Text(
+                                  Text(
                                     'Send a message or tap the greeting below.',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       fontSize: 14,
-                                      color: Palette.primaryText,
+                                      color: ZenoraThemeColors.of(context).primaryText,
                                     ),
                                   ),
                                   const SizedBox(height: 20),
@@ -387,7 +394,7 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                                               child: selectedMessages
                                                           .contains(item) ==
                                                       true
-                                                  ? const Icon(Icons.check,
+                                                  ? Icon(Icons.check,
                                                       color: Colors.white,
                                                       size: 16)
                                                   : const SizedBox(),
@@ -458,7 +465,7 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                           if (!mounted) return;
                           if (!removed) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Some pinned messages could not be removed.')),
+                              SnackBar(content: Text('Some pinned messages could not be removed.')),
                             );
                           }
                           await _refreshPinnedMessages(roomId);
@@ -472,13 +479,13 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                       },
                 child: Container(
                     width: double.infinity,
-                    color: Palette.secondary,
+                    color: ZenoraThemeColors.of(context).surface,
                     child: const Center(
                       child: Padding(
                         padding: EdgeInsets.symmetric(vertical: 10),
                         child: Text(
                           'UNPIN ALL MESSAGES',
-                          style: TextStyle(color: Palette.primary),
+                          style: TextStyle(color: ZenoraThemeColors.of(context).primaryAccent),
                         ),
                       ),
                     )),

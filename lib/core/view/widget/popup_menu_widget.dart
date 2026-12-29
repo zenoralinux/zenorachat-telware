@@ -4,6 +4,7 @@ import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/view/widget/popup_menu_item_widget.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 class PopupMenuWidget extends StatelessWidget {
   final List<PopupMenuEntry> items;
   final Function onSelected;
@@ -25,7 +26,7 @@ class PopupMenuWidget extends StatelessWidget {
 
     showMenu(
       context: context,
-      color: Palette.secondary,
+      color: ZenoraThemeColors.of(context).surface,
       position: RelativeRect.fromLTRB(position.dx, position.dy - renderBox.size.height, position.dx + 100, position.dy),
       items: <PopupMenuEntry<dynamic>>[
         ...items.mapIndexed((index, item) {
@@ -62,7 +63,7 @@ class PopupMenuWidget extends StatelessWidget {
         key: key,
         padding: const EdgeInsets.all(20),
         color: Colors.blue,
-        child: const Text('Show Popup Menu'),
+        child: Text('Show Popup Menu'),
       ),
     );
   }

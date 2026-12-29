@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/unread_count_badge.dart';
 
 /// Telegram-style swipe action used by existing chat rows. The child keeps its
@@ -127,7 +128,7 @@ class _ChatArchiveSwipeActionState extends State<ChatArchiveSwipeAction> {
                     child: SizedBox(
                       width: _actionWidth,
                       child: Material(
-                        color: Palette.accent,
+                        color: ZenoraThemeColors.of(context).primaryAccent,
                         child: InkWell(
                           onTap: _commit,
                           child: Column(
@@ -137,7 +138,7 @@ class _ChatArchiveSwipeActionState extends State<ChatArchiveSwipeAction> {
                               const SizedBox(height: 3),
                               Text(
                                 label,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
@@ -350,7 +351,7 @@ class _ArchiveFolderTileState extends State<ArchiveFolderTile> {
               children: [
                 Positioned.fill(
                   child: Container(
-                    color: Palette.quaternary.withOpacity(0.24),
+                    color: ZenoraThemeColors.of(context).divider.withOpacity(0.24),
                     alignment: _isRtl
                         ? Alignment.centerLeft
                         : Alignment.centerRight,
@@ -358,9 +359,9 @@ class _ArchiveFolderTileState extends State<ArchiveFolderTile> {
                       start: 22,
                       end: 22,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.visibility_off_outlined,
-                      color: Palette.accentText,
+                      color: ZenoraThemeColors.of(context).secondaryText,
                       size: 22,
                     ),
                   ),
@@ -380,7 +381,7 @@ class _ArchiveFolderTileState extends State<ArchiveFolderTile> {
                     onHorizontalDragEnd: _finishDrag,
                     onHorizontalDragCancel: _cancelDrag,
                     child: Material(
-                      color: Palette.secondary,
+                      color: ZenoraThemeColors.of(context).surface,
                       child: InkWell(
                         onTap: _isHiding ? null : widget.onTap,
                         child: Semantics(
@@ -413,12 +414,12 @@ class _ArchiveFolderTileState extends State<ArchiveFolderTile> {
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            const Text(
+                                            Text(
                                               'Archived Chats',
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
-                                                color: Palette.primaryText,
+                                                color: ZenoraThemeColors.of(context).primaryText,
                                                 fontSize: 16,
                                                 fontWeight: FontWeight.w500,
                                               ),
@@ -432,8 +433,8 @@ class _ArchiveFolderTileState extends State<ArchiveFolderTile> {
                                                     maxLines: 1,
                                                     overflow:
                                                         TextOverflow.ellipsis,
-                                                    style: const TextStyle(
-                                                      color: Palette.accentText,
+                                                    style: TextStyle(
+                                                      color: ZenoraThemeColors.of(context).secondaryText,
                                                       fontSize: 14,
                                                     ),
                                                   ),
@@ -452,11 +453,11 @@ class _ArchiveFolderTileState extends State<ArchiveFolderTile> {
                                   ],
                                 ),
                               ),
-                              const Divider(
+                              Divider(
                                 height: 1,
                                 thickness: 0.6,
                                 indent: 80,
-                                color: Palette.quaternary,
+                                color: ZenoraThemeColors.of(context).divider,
                               ),
                             ],
                           ),
@@ -484,10 +485,10 @@ class _ArchiveFolderAvatar extends StatelessWidget {
       height: 56,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: Palette.accent.withOpacity(0.16),
+        color: ZenoraThemeColors.of(context).primaryAccent.withOpacity(0.16),
       ),
       child: CustomPaint(
-        painter: _ArchiveFolderGlyphPainter(Palette.accent),
+        painter: _ArchiveFolderGlyphPainter(ZenoraThemeColors.of(context).primaryAccent),
       ),
     );
   }
@@ -551,7 +552,7 @@ class ArchivePullRevealBanner extends StatelessWidget {
         height: visibleHeight,
         width: double.infinity,
         child: DecoratedBox(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: Color(0xFF788DD5),
           ),
           child: Stack(
@@ -573,11 +574,11 @@ class ArchivePullRevealBanner extends StatelessWidget {
                         child: Container(
                           width: 20,
                           height: 20,
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             color: Colors.white,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.arrow_upward_rounded,
                             color: Color(0xFF788DD5),
                             size: 14,
