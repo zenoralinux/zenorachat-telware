@@ -160,6 +160,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
   bool _cameraInitializing = false;
   bool _cameraAvailable = false;
   bool _handedOffCapturedMedia = false;
+  bool _isSubmitting = false;
 
   int get _gallerySelectionCount =>
       _selectedAssets.length + _capturedMedia.length;
@@ -934,17 +935,18 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
     bool sendAsFile = false,
     bool sendWithoutGrouping = false,
   }) async {
-    if (_selectedCount == 0) return;
-    final localFiles = <AttachmentLocalFile>[..._selectedFiles];
-    for (final asset in _selectedMusicAssets) {
-      final local = await _copyMusicForSending(asset);
-      if (local != null) localFiles.add(local);
-    }
-    if (!mounted) return;
-    _handedOffCapturedMedia = true;
-    await _musicPlayback.stopLocalPreview();
-    Navigator.of(context).pop(
-      AttachmentGalleryResult(
+    if (_selectedCount == 0 || _isSubmitting) return;
+    setState(() => _isSubmitting = true);
+    try {
+      final localFiles = <AttachmentLocalFile>[..._selectedFiles];
+      for (final asset in _selectedMusicAssets) {
+        final local = await _copyMusicForSending(asset);
+        if (local != null) localFiles.add(local);
+      }
+      if (!mounted) return;
+
+      await _musicPlayback.stopLocalPreview();
+      final result = AttachmentGalleryResult(
         assets: List<AssetEntity>.unmodifiable(_selectedAssets),
         capturedMedia: List<GalleryCapturedMedia>.unmodifiable(_capturedMedia),
         localFiles: List<AttachmentLocalFile>.unmodifiable(localFiles),
@@ -952,8 +954,18 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
         sendAsFile: sendAsFile,
         sendWithoutGrouping: sendWithoutGrouping,
         sendAsGif: sendAsGif,
-      ),
-    );
+      );
+      _handedOffCapturedMedia = true;
+      Navigator.of(context).pop(result);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not prepare the selected files: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   bool get _canSendAsGif =>
@@ -2057,7 +2069,10 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                   child: TextField(
                     controller: _captionController,
                     minLines: 1,
-                    maxLines: 3,
+                    maxLines: 4,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    textCapitalization: TextCapitalization.sentences,
                     style: const TextStyle(
                       color: Palette.primaryText,
                       fontSize: 14,
@@ -2084,29 +2099,42 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                   borderRadius: BorderRadius.circular(22),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(22),
-                    onTap: () => unawaited(_submitSelection()),
+                    onTap: _isSubmitting
+                        ? null
+                        : () => unawaited(_submitSelection()),
                     child: SizedBox(
                       width: 58,
                       height: 42,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(
-                            Icons.send_rounded,
-                            color: Palette.background,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 3),
-                          Text(
-                            '${_selectedCount}',
-                            style: const TextStyle(
-                              color: Palette.background,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
+                      child: _isSubmitting
+                          ? const Center(
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Palette.background,
+                                ),
+                              ),
+                            )
+                          : Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.send_rounded,
+                                  color: Palette.background,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 3),
+                                Text(
+                                  '${_selectedCount}',
+                                  style: const TextStyle(
+                                    color: Palette.background,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
-                      ),
                     ),
                   ),
                 ),

@@ -17,6 +17,7 @@ import android.media.MediaMuxer
 import android.graphics.Bitmap
 import android.net.Uri
 import android.media.MediaMetadataRetriever
+import android.media.MediaScannerConnection
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
@@ -159,6 +160,50 @@ class MainActivity : AudioServiceActivity() {
                 autoDownloadNetworkSink = null
             }
         })
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "zenora/downloads"
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getAndroidSdkInt" -> result.success(Build.VERSION.SDK_INT)
+                "saveFile" -> {
+                    val arguments = call.arguments as? Map<*, *>
+                    val sourcePath = arguments?.get("path") as? String
+                    val fileName = arguments?.get("fileName") as? String
+                    val mime = arguments?.get("mime") as? String
+
+                    if (sourcePath.isNullOrBlank() || fileName.isNullOrBlank()) {
+                        result.error(
+                            "DOWNLOAD_EXPORT_ARGUMENTS_INVALID",
+                            "A downloaded file and filename are required.",
+                            null
+                        )
+                        return@setMethodCallHandler
+                    }
+
+                    mediaStoreExecutor.execute {
+                        try {
+                            val savedLocation = saveFileToDownloads(
+                                sourcePath = sourcePath,
+                                fileName = fileName,
+                                mimeType = mime.orEmpty()
+                            )
+                            runOnUiThread { result.success(savedLocation) }
+                        } catch (error: Exception) {
+                            runOnUiThread {
+                                result.error(
+                                    "DOWNLOAD_EXPORT_FAILED",
+                                    error.message ?: "Unable to save this file to Downloads.",
+                                    null
+                                )
+                            }
+                        }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -403,6 +448,108 @@ class MainActivity : AudioServiceActivity() {
                 }
             }
         }
+    }
+
+    private fun saveFileToDownloads(
+        sourcePath: String,
+        fileName: String,
+        mimeType: String
+    ): String {
+        val source = File(sourcePath)
+        if (!source.isFile || source.length() <= 0L) {
+            throw IOException("The downloaded file is missing or empty.")
+        }
+
+        val cleanName = fileName
+            .substringAfterLast('/')
+            .substringAfterLast(92.toChar())
+            .filterNot { Character.isISOControl(it) }
+            .replace(Regex("[<>:\"|?*]"), "_")
+            .trim()
+            .ifBlank { "Zenora-file-${System.currentTimeMillis()}" }
+        val cleanMime = mimeType.trim().ifBlank { "application/octet-stream" }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val collection = MediaStore.Downloads.getContentUri(
+                MediaStore.VOLUME_EXTERNAL_PRIMARY
+            )
+            val relativePath = Environment.DIRECTORY_DOWNLOADS + "/ZenoraChat"
+            val dot = cleanName.lastIndexOf('.')
+            val baseName = if (dot > 0) cleanName.substring(0, dot) else cleanName
+            val extension = if (dot > 0) cleanName.substring(dot) else ""
+
+            fun alreadyExists(candidate: String): Boolean {
+                val cursor = contentResolver.query(
+                    collection,
+                    arrayOf(MediaStore.MediaColumns._ID),
+                    MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " +
+                        MediaStore.MediaColumns.DISPLAY_NAME + "=?",
+                    arrayOf(relativePath, candidate),
+                    null
+                )
+                return cursor?.use { it.moveToFirst() } ?: false
+            }
+
+            var displayName = cleanName
+            var suffix = 1
+            while (alreadyExists(displayName)) {
+                displayName = "$baseName ($suffix)$extension"
+                suffix++
+            }
+
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+                put(MediaStore.MediaColumns.MIME_TYPE, cleanMime)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val uri = contentResolver.insert(collection, values)
+                ?: throw IOException("Android could not create a Downloads item.")
+            try {
+                val output = contentResolver.openOutputStream(uri, "w")
+                    ?: throw IOException("Android could not open the Downloads item.")
+                source.inputStream().use { input ->
+                    output.use { input.copyTo(it) }
+                }
+                val ready = ContentValues().apply {
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                }
+                contentResolver.update(uri, ready, null, null)
+                return uri.toString()
+            } catch (error: Exception) {
+                try { contentResolver.delete(uri, null, null) } catch (_: Exception) {}
+                throw error
+            }
+        }
+
+        // Android 9 and earlier require the legacy WRITE_EXTERNAL_STORAGE grant.
+        val downloadsDirectory = Environment
+            .getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            .resolve("ZenoraChat")
+        if (!downloadsDirectory.exists() && !downloadsDirectory.mkdirs()) {
+            throw IOException("Unable to create the ZenoraChat Downloads folder.")
+        }
+
+        val dot = cleanName.lastIndexOf('.')
+        val baseName = if (dot > 0) cleanName.substring(0, dot) else cleanName
+        val extension = if (dot > 0) cleanName.substring(dot) else ""
+        var destination = File(downloadsDirectory, cleanName)
+        var suffix = 1
+        while (destination.exists()) {
+            destination = File(downloadsDirectory, "$baseName ($suffix)$extension")
+            suffix++
+        }
+
+        source.inputStream().use { input ->
+            destination.outputStream().use { output -> input.copyTo(output) }
+        }
+        MediaScannerConnection.scanFile(
+            this,
+            arrayOf(destination.absolutePath),
+            arrayOf(cleanMime),
+            null
+        )
+        return destination.absolutePath
     }
 
     private fun saveAudioToMusicCollection(

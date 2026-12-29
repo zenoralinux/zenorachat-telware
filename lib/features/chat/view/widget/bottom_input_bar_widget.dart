@@ -71,6 +71,7 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
   }) sendAlbum;
   final AudioRecorderService audioRecorderService;
   final ComposerRecordingOverlayController recordingOverlayController;
+  final ValueChanged<double>? onComposerPanelHeightChanged;
 
   const BottomInputBarWidget({
     super.key,
@@ -87,6 +88,7 @@ class BottomInputBarWidget extends ConsumerStatefulWidget {
     required this.recordingOverlayController,
     required this.isEditing,
     required this.notAllowedToSend,
+    this.onComposerPanelHeightChanged,
   });
 
   @override
@@ -106,6 +108,12 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   Timer? _timer;
   final FocusNode _textFieldFocusNode = FocusNode();
   bool _emojiShowing = false;
+  bool _isSwitchingToKeyboard = false;
+  int _selectedEmojiPanelIndex = 0;
+  double _lastKeyboardHeight = 280;
+  double _pendingKeyboardHeight = 280;
+  double _previousKeyboardInset = 0;
+  Orientation? _keyboardOrientation;
   final VideoNoteRecordingService _videoNoteRecorder =
       VideoNoteRecordingService();
   bool _isVideoNoteMode = false;
@@ -625,6 +633,89 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     widget.recordingOverlayController.clearVideoNote();
     unawaited(_videoNoteRecorder.dispose());
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final orientation = MediaQuery.orientationOf(context);
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    if (_keyboardOrientation != null && _keyboardOrientation != orientation) {
+      _lastKeyboardHeight = 280;
+      _previousKeyboardInset = 0;
+    }
+    _keyboardOrientation = orientation;
+
+    // Retain the largest settled IME measurement while it closes. On a
+    // subsequent open, the increasing inset records the new device/rotation
+    // keyboard height without shrinking the replacement panel mid-transition.
+    if (!_emojiShowing &&
+        !_isSwitchingToKeyboard &&
+        keyboardInset > 80 &&
+        keyboardInset > _previousKeyboardInset) {
+      _lastKeyboardHeight = keyboardInset;
+    }
+    _previousKeyboardInset = keyboardInset;
+
+    if (_emojiShowing &&
+        _isSwitchingToKeyboard &&
+        keyboardInset >= (_pendingKeyboardHeight * 0.92)) {
+      _emojiShowing = false;
+      _isSwitchingToKeyboard = false;
+      _lastKeyboardHeight = keyboardInset;
+      _notifyComposerPanelHeight(0, afterFrame: true);
+    }
+  }
+
+  void _notifyComposerPanelHeight(double height, {bool afterFrame = false}) {
+    final callback = widget.onComposerPanelHeightChanged;
+    if (callback == null) return;
+    if (afterFrame) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) callback(height);
+      });
+    } else {
+      callback(height);
+    }
+  }
+
+  void _toggleEmojiPanel() {
+    if (widget.notAllowedToSend) return;
+    if (_emojiShowing) {
+      _requestKeyboardFromPanel();
+      return;
+    }
+
+    setState(() {
+      _emojiShowing = true;
+      _isSwitchingToKeyboard = false;
+    });
+    _notifyComposerPanelHeight(_lastKeyboardHeight);
+    _textFieldFocusNode.unfocus();
+  }
+
+  void _requestKeyboardFromPanel() {
+    if (!_emojiShowing || _isSwitchingToKeyboard || widget.notAllowedToSend) {
+      return;
+    }
+    _pendingKeyboardHeight = _lastKeyboardHeight.clamp(200.0, 460.0).toDouble();
+    setState(() => _isSwitchingToKeyboard = true);
+    // Keep the panel's keyboard-sized slot in place until the system IME has
+    // actually occupied it. This prevents a one-frame collapse of the chat.
+    _textFieldFocusNode.requestFocus();
+  }
+
+  IconData get _composerButtonIcon {
+    if (_emojiShowing) return Icons.keyboard_outlined;
+    final index = _selectedEmojiPanelIndex.clamp(0, 2).toInt();
+    return EmojiPickerTab.values[index].composerIcon;
+  }
+
+  String get _composerButtonTooltip {
+    if (_emojiShowing) return 'Show keyboard';
+    final index = _selectedEmojiPanelIndex.clamp(0, 2).toInt();
+    return 'Open ${EmojiPickerTab.values[index].composerLabel}';
   }
 
   void startTimer() {
@@ -1338,25 +1429,35 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                                       setState(() {});
                                     },
                                   )
-                                : LottieViewer(
-                                    lottieKey: GlobalKeyCategoryManager.addKey(
-                                      'emojiPickerToggle',
+                                : SizedBox(
+                                    width: 40,
+                                    height: 48,
+                                    child: IconButton(
+                                      key: GlobalKeyCategoryManager.addKey(
+                                        'emojiPickerToggle',
+                                      ),
+                                      tooltip: _composerButtonTooltip,
+                                      visualDensity: VisualDensity.compact,
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints.tightFor(
+                                        width: 40,
+                                        height: 48,
+                                      ),
+                                      onPressed: _toggleEmojiPanel,
+                                      icon: AnimatedSwitcher(
+                                        duration: const Duration(milliseconds: 150),
+                                        switchInCurve: Curves.easeOutCubic,
+                                        switchOutCurve: Curves.easeInCubic,
+                                        child: Icon(
+                                          _composerButtonIcon,
+                                          key: ValueKey<IconData>(_composerButtonIcon),
+                                          size: 24,
+                                          color: _emojiShowing
+                                              ? Palette.accent
+                                              : Palette.accentText,
+                                        ),
+                                      ),
                                     ),
-                                    path: "assets/json/sticker_to_keyboard.json",
-                                    width: 30,
-                                    height: 30,
-                                    isIcon: true,
-                                    onTap: () {
-                                      if (widget.notAllowedToSend) return;
-                                      _emojiShowing = !_emojiShowing;
-                                      if (_emojiShowing) {
-                                        FocusScope.of(context).unfocus();
-                                      } else {
-                                        FocusScope.of(context)
-                                            .requestFocus(_textFieldFocusNode);
-                                      }
-                                      setState(() {});
-                                    },
                                   ),
                             Expanded(
                               child: TextField(
@@ -1389,7 +1490,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                                 cursorColor: Palette.accent,
                                 onTap: () {
                                   if (widget.notAllowedToSend || !_emojiShowing) return;
-                                  setState(() => _emojiShowing = false);
+                                  _requestKeyboardFromPanel();
                                 },
                               ),
                             ),
@@ -1450,6 +1551,12 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
             EmojiPickerWidget(
               textEditingController: widget.controller,
               emojiShowing: _emojiShowing,
+              initialTabIndex: _selectedEmojiPanelIndex,
+              panelHeight: _lastKeyboardHeight,
+              onTabChanged: (index) {
+                if (!mounted || index == _selectedEmojiPanelIndex) return;
+                setState(() => _selectedEmojiPanelIndex = index);
+              },
               onSelectedMedia: sendGifsStickers,
               onStickerSelected: (stickerName) async {
                 if (widget.notAllowedToSend || widget.isEditing) return false;
@@ -1471,7 +1578,11 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       canPop: !_emojiShowing,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop || !_emojiShowing || !mounted) return;
-        setState(() => _emojiShowing = false);
+        setState(() {
+          _emojiShowing = false;
+          _isSwitchingToKeyboard = false;
+        });
+        _notifyComposerPanelHeight(0);
       },
       child: VideoNoteFloatingPreviewLayout(
         preview: isVideoNoteCaptureActive

@@ -13,6 +13,7 @@ class FloatingMenuOverlay extends StatefulWidget {
   final VoidCallback? onSaveGif;
   final VoidCallback? onSaveToSavedMessages;
   final VoidCallback? onSaveToGallery;
+  final VoidCallback? onSaveToDownloads;
   final VoidCallback? onSaveMusic;
   final VoidCallback? onToggleFavoriteSticker;
   final VoidCallback? onViewProfile;
@@ -47,6 +48,7 @@ class FloatingMenuOverlay extends StatefulWidget {
     this.onSaveGif,
     this.onSaveToSavedMessages,
     this.onSaveToGallery,
+    this.onSaveToDownloads,
     this.onSaveMusic,
     this.onToggleFavoriteSticker,
     this.onViewProfile,
@@ -219,6 +221,7 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
           if (widget.showCopy) 'Copy',
           if (widget.onSaveToSavedMessages != null) 'Save to Saved Messages',
           if (widget.onSaveToGallery != null) 'Save to Gallery',
+          if (widget.onSaveToDownloads != null) 'Save to Downloads',
           if (widget.onSaveMusic != null) 'Save Music',
           if (widget.onSaveGif != null) 'Save GIF',
           if (widget.showForward) 'Forward',
@@ -467,6 +470,12 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                                       icon: Icons.save_alt_rounded,
                                       title: 'Save to Gallery',
                                       onTap: widget.onSaveToGallery!,
+                                    ),
+                                  if (widget.onSaveToDownloads != null)
+                                    _actionTile(
+                                      icon: Icons.download_rounded,
+                                      title: 'Save to Downloads',
+                                      onTap: widget.onSaveToDownloads!,
                                     ),
                                   if (widget.onSaveMusic != null)
                                     _actionTile(

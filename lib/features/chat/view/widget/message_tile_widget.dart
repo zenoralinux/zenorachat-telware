@@ -25,6 +25,7 @@ import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/repository/sticker_repository.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_export_service.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_downloads_export_service.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_music_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_voice_message_widget.dart';
@@ -1034,6 +1035,81 @@ class MessageTileWidget extends ConsumerWidget {
       }
     }
 
+    Future<String> resolveMessageDocumentPath() async {
+      final rawContent = messageModel.content;
+      final data = rawContent?.toJson() ?? <String, dynamic>{};
+      final document = rawContent is DocumentContent
+          ? rawContent
+          : DocumentContent(
+              filePath: data['filePath']?.toString(),
+              fileName: data['fileName']?.toString(),
+              mediaUrl: (data['fileUrl'] ?? data['mediaUrl'])?.toString(),
+              downloadUrl: data['downloadUrl']?.toString(),
+              storedName: data['storedName']?.toString(),
+              mime: data['mime']?.toString(),
+              sizeBytes: (data['sizeBytes'] as num?)?.toInt(),
+            );
+
+      final localPath = (document.filePath ?? '').trim();
+      if (localPath.isNotEmpty) {
+        final localFile = File(localPath);
+        if (await localFile.exists() && await localFile.length() > 0) {
+          return localFile.path;
+        }
+      }
+
+      final client = ZenoraApiClient.instance;
+      final rawUrl = (document.downloadUrl ?? document.mediaUrl ?? '').trim();
+      var protectedUrl = '';
+      if (rawUrl.isNotEmpty) {
+        final resolved = client.resolvePublicUrl(rawUrl);
+        final uri = Uri.tryParse(resolved);
+        protectedUrl = uri != null && uri.path.endsWith('/media_download.php')
+            ? resolved
+            : client.mediaDownloadUrlFromPublicUrl(rawUrl);
+      }
+      if (protectedUrl.isEmpty && (document.storedName ?? '').trim().isNotEmpty) {
+        protectedUrl = client.mediaDownloadUrl(document.storedName);
+      }
+      if (protectedUrl.isEmpty) {
+        throw StateError('The file download link is unavailable.');
+      }
+
+      final rawFileName = (document.fileName ?? '').trim();
+      final fileName = rawFileName.isNotEmpty
+          ? rawFileName.split('/').last
+          : (document.storedName ?? '').split('/').last;
+      final messageKey = (messageModel.id ?? messageModel.localId).trim();
+      return ZenoraMediaTransferManager.instance.download(
+        url: protectedUrl,
+        fileName: fileName.isNotEmpty ? fileName : 'Zenora-file',
+        // Share the document bubble cache key so an existing or in-flight
+        // download is reused instead of transferring the same file twice.
+        cacheKey: 'document_${chatId}:$messageKey',
+      );
+    }
+
+    Future<void> saveMessageDocumentToDownloads() async {
+      final rawContent = messageModel.content;
+      final data = rawContent?.toJson() ?? <String, dynamic>{};
+      final document = rawContent is DocumentContent
+          ? rawContent
+          : DocumentContent(
+              fileName: data['fileName']?.toString(),
+              mime: data['mime']?.toString(),
+            );
+      final path = await resolveMessageDocumentPath();
+      final rawFileName = (document.fileName ?? '').trim();
+      final fileName = rawFileName.isNotEmpty
+          ? rawFileName.split('/').last
+          : path.split('/').last;
+      await ZenoraDownloadsExportService.instance.saveFile(
+        filePath: path,
+        fileName: fileName,
+        mimeType: document.mime,
+      );
+    }
+
     Future<void> saveMessageToSavedMessages() async {
       final controller = ref.read(chattingControllerProvider);
       final savedChat = await controller.ensureSavedMessagesChat();
@@ -1185,6 +1261,26 @@ class MessageTileWidget extends ConsumerWidget {
                   }());
                 }
               : null,
+          onSaveToDownloads:
+              messageModel.messageContentType == MessageContentType.file
+                  ? () {
+                      overlayEntry.remove();
+                      unawaited(() async {
+                        try {
+                          await saveMessageDocumentToDownloads();
+                          showMenuNotice('Saved to Downloads.');
+                        } catch (error) {
+                          showMenuNotice(
+                            error is StateError
+                                ? error.message.toString()
+                                : 'Could not save this file to Downloads.',
+                            isError: true,
+                          );
+                          debugPrint('Save message file to Downloads failed: $error');
+                        }
+                      }());
+                    }
+                  : null,
           onSaveMusic: messageModel.content is AudioContent &&
                   (messageModel.content as AudioContent).isMusic == true
               ? () {

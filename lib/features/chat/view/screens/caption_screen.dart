@@ -24,6 +24,7 @@ class CaptionScreen extends ConsumerStatefulWidget {
 
 class _CaptionScreenState extends ConsumerState<CaptionScreen> {
   final TextEditingController _captionController = TextEditingController();
+  bool _isSending = false;
 
   @override
   void initState() {
@@ -61,7 +62,9 @@ class _CaptionScreenState extends ConsumerState<CaptionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
@@ -77,7 +80,7 @@ class _CaptionScreenState extends ConsumerState<CaptionScreen> {
 
           // Caption input field and send button fixed at the bottom
           Positioned(
-            bottom: 16,
+            bottom: keyboardInset + 16,
             left: 16,
             right: 16,
             child: Column(
@@ -85,15 +88,25 @@ class _CaptionScreenState extends ConsumerState<CaptionScreen> {
               children: [
                 Container(
                   decoration: boxDecoration,
-                  child: SizedBox(
-                    height: 40, // Set your desired height here
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 128),
                     child: TextField(
                       textAlign: TextAlign.start,
                       textAlignVertical: TextAlignVertical.center,
                       controller: _captionController,
+                      minLines: 1,
+                      maxLines: 4,
+                      keyboardType: TextInputType.multiline,
+                      textInputAction: TextInputAction.newline,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
                       decoration: const InputDecoration(
                         hintText: 'Add a caption...',
-                        hintStyle: TextStyle(color: Colors.white, fontSize: 13),
+                        hintStyle: TextStyle(color: Colors.white70, fontSize: 13),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 9,
+                        ),
                         border: InputBorder.none,
                         focusedBorder: InputBorder.none,
                         enabledBorder: InputBorder.none,
@@ -114,9 +127,18 @@ class _CaptionScreenState extends ConsumerState<CaptionScreen> {
                     child: IconButton(
                       key: GlobalKeyCategoryManager.addKey(
                           'sendMediaWithCaption'),
-                      onPressed: _sendCaption,
+                      onPressed: _isSending ? null : _sendCaption,
                       color: Colors.white,
-                      icon: const Icon(Icons.send),
+                      icon: _isSending
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.send),
                     ),
                   ),
                 ),
@@ -138,11 +160,21 @@ class _CaptionScreenState extends ConsumerState<CaptionScreen> {
   }
 
   void _sendCaption() {
-    String caption = _captionController.text.trim();
-    widget.sendCaptionMedia(
-      caption: caption,
-      filePath: widget.filePath,
-    );
-    context.pop();
+    if (_isSending) return;
+    setState(() => _isSending = true);
+    try {
+      final caption = _captionController.text.trim();
+      widget.sendCaptionMedia(
+        caption: caption,
+        filePath: widget.filePath,
+      );
+      context.pop();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isSending = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not send this media: $error')),
+      );
+    }
   }
 }

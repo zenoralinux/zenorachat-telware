@@ -36,6 +36,7 @@ on:
       - fix/zenora-telegram-composer-ime-panels-20261229
       - fix/zenora-profile-apk-install-row-reply-20261229
       - fix/zenora-telegram-message-context-menu-parity-20261229
+      - feat/zenora-telegram-composer-stable-panels-downloads-20261229
       - fix/zenora-outgoing-reply-header-white-20261226
       - fix/zenora-autodownload-engine-network-policy-20261227
       - fix/zenora-autodownload-central-engine-retry-20261227
@@ -1344,6 +1345,34 @@ jobs:
           echo "Duplicate Release test covered by its first execution: test/features/chat/widgets/video_note_player_widget_test.dart"
           echo "Duplicate Release test covered by its first execution: test/features/chat/utils/gif_content_test.dart"
 
+      - name: Verify Telegram composer panels, IME handoff and Downloads export
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'EmojiPickerTab.values[index].composerIcon' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'initialTabIndex: _selectedEmojiPanelIndex' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'panelHeight: _lastKeyboardHeight' lib/features/chat/view/widget/bottom_input_bar_widget.dart
+          grep -Fq 'resizeToAvoidBottomInset: false' lib/features/chat/view/screens/chat_screen.dart
+          grep -Fq 'onComposerPanelHeightChanged' lib/features/chat/view/screens/chat_screen.dart
+          grep -Fq 'TextInputAction.newline' lib/features/chat/view/widget/attachment_gallery_sheet.dart
+          grep -Fq 'TextInputAction.newline' lib/features/chat/view/screens/caption_screen.dart
+          grep -Fq 'onSaveToDownloads' lib/features/chat/view/widget/floating_menu_overlay.dart
+          grep -Fq 'ZenoraDownloadsExportService.instance.saveFile' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'MediaStore.Downloads.getContentUri' android/app/src/main/kotlin/com/example/telware_cross_platform/MainActivity.kt
+          grep -Fq 'Environment.DIRECTORY_DOWNLOADS' android/app/src/main/kotlin/com/example/telware_cross_platform/MainActivity.kt
+          flutter analyze --no-fatal-warnings --no-fatal-infos \
+            lib/features/chat/view/widget/bottom_input_bar_widget.dart \
+            lib/features/chat/view/widget/emoji_picker_widget.dart \
+            lib/features/chat/view/widget/attachment_gallery_sheet.dart \
+            lib/features/chat/view/screens/caption_screen.dart \
+            lib/features/chat/view/screens/chat_screen.dart \
+            lib/features/chat/view/widget/message_tile_widget.dart \
+            lib/features/chat/view/widget/floating_menu_overlay.dart \
+            lib/features/chat/services/zenora_downloads_export_service.dart \
+            test/features/chat/widgets/composer_panel_tab_test.dart
+          flutter test test/features/chat/widgets/composer_panel_tab_test.dart
+          echo "Composer panel switching, multiline caption handling and public Downloads export checks passed."
+
       - name: Run durable preview and swipe-to-reply cache regressions
         run: |
           flutter test test/features/chat/utils/zenora_media_preview_cache_test.dart
@@ -1466,7 +1495,11 @@ jobs:
           - Full-screen Back and in-bubble Reply arbitrate by direction before gesture acceptance: Back-direction swipes pop the route, Reply-direction swipes reply, and vertical scrolling remains available in LTR and RTL.
           - Message context menus now open from the exact tap/long-press/right-click point across the full message row, while media controls retain their own tap actions.
           - The menu uses compact content-sized rows and a circular reveal animation from the interaction point, with viewport-aware placement and internal scrolling for long action lists.
-          - Web message actions are connected to native services: Save to Saved Messages, Gallery export, Music export, Save GIF, sticker favorites, sender profile, private chat, message selection and group readers.
+          - Web message actions are connected to native services: Save to Saved Messages, Gallery export, public Downloads export for documents, Music export, Save GIF, sticker favorites, sender profile, private chat, message selection and group readers.
+          - Documents can be saved to the public Downloads/ZenoraChat folder through Android MediaStore after the existing authenticated Zenora download; an existing document cache or in-flight transfer is reused.
+          - The composer icon follows the selected Emoji, GIF or Sticker tab and switches to the keyboard glyph while a panel is open, using the active Zenora theme palette.
+          - Emoji, GIF and Sticker panels replace the IME in a keyboard-sized slot. The chat surface keeps one bottom obstruction owner during both handoff directions to avoid composer/page jumps.
+          - Attachment captions use an explicit multiline keyboard action, preserve the Send button while the keyboard opens and prevent duplicate selection submission; the legacy full-screen caption editor now grows to multiple lines and follows keyboard insets.
           - System announcements expose only their permitted Delete action; group Read by remains available even before the first reader count arrives.
           - Chat history shows an offline-independent skeleton during initial loading, a retry state on failure, and the empty greeting only after a successful empty response; cached messages remain visible.
           - Tapping the empty-chat greeting sends that exact bundled TGS as a sticker through the authenticated chunk-upload path, retaining server room permissions and upload-size limits.

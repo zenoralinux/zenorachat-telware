@@ -18,8 +18,34 @@ import 'package:telware_cross_platform/features/chat/view/widget/sticker_media_p
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_pack_sheet.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/gif_media_preview.dart';
 
+enum EmojiPickerTab { emoji, stickers, gif }
+
+extension EmojiPickerTabPresentation on EmojiPickerTab {
+  IconData get composerIcon {
+    switch (this) {
+      case EmojiPickerTab.emoji:
+        return Icons.emoji_emotions_outlined;
+      case EmojiPickerTab.stickers:
+        return Icons.sticky_note_2_outlined;
+      case EmojiPickerTab.gif:
+        return Icons.gif_box_outlined;
+    }
+  }
+
+  String get composerLabel {
+    switch (this) {
+      case EmojiPickerTab.emoji:
+        return 'Emoji';
+      case EmojiPickerTab.stickers:
+        return 'Stickers';
+      case EmojiPickerTab.gif:
+        return 'GIF';
+    }
+  }
+}
+
 class EmojiPickerWidget extends StatefulWidget {
-  EmojiPickerWidget({
+  const EmojiPickerWidget({
     super.key,
     required this.textEditingController,
     required this.emojiShowing,
@@ -28,6 +54,9 @@ class EmojiPickerWidget extends StatefulWidget {
     required this.onGifSelected,
     this.onEmojiSelected,
     this.onBackspacePressed,
+    this.initialTabIndex = 0,
+    this.panelHeight = 280,
+    this.onTabChanged,
   });
 
   final TextEditingController textEditingController;
@@ -37,16 +66,54 @@ class EmojiPickerWidget extends StatefulWidget {
   final Future<bool> Function(String stickerName) onStickerSelected;
   final Future<bool> Function(GifItem gif) onGifSelected;
   final void Function()? onBackspacePressed;
+  final int initialTabIndex;
+  final double panelHeight;
+  final ValueChanged<int>? onTabChanged;
 
   @override
   State<EmojiPickerWidget> createState() => _EmojiPickerWidgetState();
 }
 
-class _EmojiPickerWidgetState extends State<EmojiPickerWidget> {
+class _EmojiPickerWidgetState extends State<EmojiPickerWidget>
+    with SingleTickerProviderStateMixin {
   final ScrollController _scrollController = ScrollController();
+  late final TabController _tabController;
+  late int _lastReportedTab;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastReportedTab = widget.initialTabIndex.clamp(0, 2).toInt();
+    _tabController = TabController(
+      length: 3,
+      vsync: this,
+      initialIndex: _lastReportedTab,
+    )..addListener(_handleTabChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant EmojiPickerWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final requestedIndex = widget.initialTabIndex.clamp(0, 2).toInt();
+    if (requestedIndex != _tabController.index &&
+        !_tabController.indexIsChanging) {
+      _tabController.animateTo(requestedIndex);
+    }
+  }
+
+  void _handleTabChanged() {
+    if (_tabController.indexIsChanging) return;
+    final index = _tabController.index;
+    if (index == _lastReportedTab) return;
+    _lastReportedTab = index;
+    widget.onTabChanged?.call(index);
+  }
 
   @override
   void dispose() {
+    _tabController
+      ..removeListener(_handleTabChanged)
+      ..dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -58,85 +125,95 @@ class _EmojiPickerWidgetState extends State<EmojiPickerWidget> {
           children: [
             Icon(icon, size: 16),
             const SizedBox(width: 6),
-            Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ],
         ),
       );
 
   @override
   Widget build(BuildContext context) {
-    final panelHeight = (MediaQuery.of(context).size.height * .38)
-        .clamp(220.0, 340.0)
-        .toDouble();
+    // Match the last measured soft-keyboard height. Replacing the IME with a
+    // panel of the same height keeps the message composer at the same Y offset.
+    final panelHeight = widget.panelHeight.isFinite
+        ? widget.panelHeight.clamp(200.0, 460.0).toDouble()
+        : 280.0;
+
     return Offstage(
       offstage: !widget.emojiShowing,
       child: SizedBox(
         height: panelHeight,
-        child: DefaultTabController(
-          length: 3,
-          child: Column(
-            children: [
-              Expanded(
-                child: TabBarView(
-                  children: [
-                    EmojiPicker(
-                      key: GlobalKeyCategoryManager.addKey('emojiPicker'),
-                      textEditingController: widget.textEditingController,
-                      scrollController: _scrollController,
-                      config: const Config(
-                        checkPlatformCompatibility: true,
-                        emojiViewConfig: EmojiViewConfig(
-                          emojiSizeMax: 28,
-                          backgroundColor: Palette.trinary,
-                        ),
-                        categoryViewConfig: CategoryViewConfig(
-                          backgroundColor: Palette.trinary,
-                          dividerColor: Palette.trinary,
-                          iconColor: Palette.accentText,
-                          extraTab: CategoryExtraTab.SEARCH,
-                        ),
-                        bottomActionBarConfig: BottomActionBarConfig(
-                          backgroundColor: Palette.trinary,
-                          buttonColor: Palette.trinary,
-                          buttonIconColor: Palette.accentText,
-                          showSearchViewButton: false,
-                        ),
-                        searchViewConfig: SearchViewConfig(
-                          backgroundColor: Palette.trinary,
-                          buttonIconColor: Palette.accentText,
-                        ),
+        child: Column(
+          children: [
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  EmojiPicker(
+                    key: GlobalKeyCategoryManager.addKey('emojiPicker'),
+                    textEditingController: widget.textEditingController,
+                    scrollController: _scrollController,
+                    config: const Config(
+                      checkPlatformCompatibility: true,
+                      emojiViewConfig: EmojiViewConfig(
+                        emojiSizeMax: 28,
+                        backgroundColor: Palette.trinary,
                       ),
-                      onEmojiSelected: widget.onEmojiSelected,
+                      categoryViewConfig: CategoryViewConfig(
+                        backgroundColor: Palette.trinary,
+                        dividerColor: Palette.trinary,
+                        iconColor: Palette.accentText,
+                        extraTab: CategoryExtraTab.SEARCH,
+                      ),
+                      bottomActionBarConfig: BottomActionBarConfig(
+                        backgroundColor: Palette.trinary,
+                        buttonColor: Palette.trinary,
+                        buttonIconColor: Palette.accentText,
+                        showSearchViewButton: false,
+                      ),
+                      searchViewConfig: SearchViewConfig(
+                        backgroundColor: Palette.trinary,
+                        buttonIconColor: Palette.accentText,
+                      ),
                     ),
-                    _StickerPickerPanel(onStickerSelected: widget.onStickerSelected),
-                    _GifPickerPanel(onGifSelected: widget.onGifSelected),
-                  ],
-                ),
-              ),
-              Container(
-                decoration: BoxDecoration(
-                  color: Palette.trinary,
-                  border: Border(
-                    top: BorderSide(color: Palette.accentText.withOpacity(.12)),
+                    onEmojiSelected: widget.onEmojiSelected,
                   ),
-                ),
-                child: TabBar(
-                  key: GlobalKeyCategoryManager.addKey('emojiPickerTabBar'),
-                  dividerHeight: 0,
-                  labelColor: Palette.accent,
-                  unselectedLabelColor: Palette.accentText.withOpacity(.68),
-                  indicatorColor: Palette.accent,
-                  indicatorSize: TabBarIndicatorSize.label,
-                  indicatorWeight: 2,
-                  tabs: [
-                    _tab('Emoji', Icons.emoji_emotions_outlined),
-                    _tab('Stickers', Icons.sticky_note_2_outlined),
-                    _tab('GIF', Icons.gif_box_outlined),
-                  ],
+                  _StickerPickerPanel(
+                    onStickerSelected: widget.onStickerSelected,
+                  ),
+                  _GifPickerPanel(onGifSelected: widget.onGifSelected),
+                ],
+              ),
+            ),
+            Container(
+              decoration: BoxDecoration(
+                color: Palette.trinary,
+                border: Border(
+                  top: BorderSide(color: Palette.accentText.withOpacity(.12)),
                 ),
               ),
-            ],
-          ),
+              child: TabBar(
+                key: GlobalKeyCategoryManager.addKey('emojiPickerTabBar'),
+                controller: _tabController,
+                dividerHeight: 0,
+                labelColor: Palette.accent,
+                unselectedLabelColor: Palette.accentText.withOpacity(.68),
+                indicatorColor: Palette.accent,
+                indicatorSize: TabBarIndicatorSize.label,
+                indicatorWeight: 2,
+                tabs: [
+                  _tab('Emoji', Icons.emoji_emotions_outlined),
+                  _tab('Stickers', Icons.sticky_note_2_outlined),
+                  _tab('GIF', Icons.gif_box_outlined),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

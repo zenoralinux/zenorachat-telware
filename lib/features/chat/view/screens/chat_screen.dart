@@ -133,6 +133,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   bool _reactionJumpInProgress = false;
   bool _jumpToLatestInProgress = false;
   bool _showScrollToLatestButton = false;
+  double _composerPanelHeight = 0;
   int _notificationStatusGeneration = 0;
   int _lastObservedNewestMessageId = 0;
   int _unreadNewMessagesCount = 0;
@@ -3135,6 +3136,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     );
     _scheduleAutoHistoryLoadCheck();
     _scheduleVisibleReadReceiptSync();
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final activeComposerPanelHeight =
+        (isSearching || isShowAsList || _messageSelection.isActive)
+            ? 0.0
+            : _composerPanelHeight;
 
     return PopScope<void>(
       canPop: !_messageSelection.isActive && !isShowAsList && !isSearching,
@@ -3156,6 +3162,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           SystemChannels.textInput.invokeMethod('TextInput.hide');
         },
         child: Scaffold(
+          resizeToAvoidBottomInset: false,
           appBar: !_messageSelection.isActive
               ? AppBar(
                   leading: IconButton(
@@ -3483,6 +3490,13 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             unreferenceMessages: _unreferenceMessages,
                             editMessage: _editMessage,
                             notAllowedToSend: !chatModel.canSendMessages,
+                            onComposerPanelHeightChanged: (height) {
+                              if (!mounted ||
+                                  (_composerPanelHeight - height).abs() < 0.5) {
+                                return;
+                              }
+                              setState(() => _composerPanelHeight = height);
+                            },
                           )
                         else if (!_messageSelection.isActive)
                           Container(
@@ -3580,6 +3594,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                 ),
                               ],
                             ),
+                          ),
+                        if (keyboardInset > activeComposerPanelHeight)
+                          SizedBox(
+                            height: keyboardInset - activeComposerPanelHeight,
                           ),
                       ],
                     ),
