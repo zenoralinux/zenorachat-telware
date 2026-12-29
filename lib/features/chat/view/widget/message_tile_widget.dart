@@ -1,6 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:io';
+import 'package:photo_manager/photo_manager.dart';
+import 'package:telware_cross_platform/features/chat/repository/sticker_repository.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_media_transfer_manager.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_music_export_service.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
+import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
+import 'package:telware_cross_platform/features/home/repository/home_remote_repository.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -778,196 +786,509 @@ class MessageTileWidget extends ConsumerWidget {
           )
         : null;
 
+
     BuildContext? bubbleAnchorContext;
+    Offset? tapPosition;
 
-    return Align(
-      alignment: messageAlignment,
-      child: GestureDetector(
-        onDoubleTap: onPress == null &&
-                reactionPolicy.canReact &&
-                reactionPolicy.allows('❤️') &&
-                onReact != null &&
-                int.tryParse(messageModel.id ?? '') != null
-            ? () => unawaited(onReact!('❤️'))
-            : null,
-        // ChatMessagesList owns selection gestures for chat rows so a
-        // nested recognizer cannot compete with the row-level tap/long-press.
-        onLongPress: selectionGestureManagedByParent
-            ? null
-            : () => onLongPress(messageModel),
-        onTap: onTapOverride ?? (onPress == null
-            ? () {
-                SystemChannels.textInput.invokeMethod('TextInput.hide');
-                final renderObject =
-                    bubbleAnchorContext?.findRenderObject();
-                final anchorRect = renderObject is RenderBox &&
-                        renderObject.hasSize
-                    ? (renderObject.localToGlobal(Offset.zero) &
-                        renderObject.size)
-                    : null;
-                late OverlayEntry overlayEntry;
-                overlayEntry = OverlayEntry(
-                  // Keep the parent route context for sheet and navigation
-                  // actions; the overlay builder context is disposed together
-                  // with this entry when an action is selected.
-                  builder: (_) => FloatingMenuOverlay(
-                    anchorRect: anchorRect,
-                    isSentByMe: isCurrentUserAuthor,
-                    showDelete: canDeleteMessage,
-                    quickReactions: reactionPolicy.enabled &&
-                            reactionPolicy.canReact &&
-                            messageModel.id != null &&
-                            onReact != null
-                        ? reactionPolicy.quickReactionEmojis
-                        : const <String>[],
-                    onQuickReact: (emoji) {
-                      overlayEntry.remove();
-                      if (reactionPolicy.allows(emoji)) {
-                        unawaited(onReact!(emoji));
-                      }
-                    },
-                    onMoreReactions: reactionPolicy.enabled &&
-                            reactionPolicy.canReact &&
-                            onReact != null
-                        ? () {
-                            overlayEntry.remove();
-                            unawaited(_openReactionPicker(context));
-                          }
-                        : null,
-                    onDismiss: () {
-                      overlayEntry.remove();
-                    },
-                    onReply: () {
-                      overlayEntry.remove();
-                      onReply(messageModel);
-                    },
-                    onCopy: () {
-                      overlayEntry.remove();
-                      final copyText = text.trim();
-                      if (copyText.isNotEmpty) {
-                        Clipboard.setData(ClipboardData(text: copyText));
-                      }
-                    },
-                    onForward: () {
-                      overlayEntry.remove();
-                      unawaited(openForwardDestination(
-                        context: context,
-                        ref: ref,
-                        sourceRoomId: chatId,
-                        messages: <MessageModel>[messageModel],
-                      ));
-                    },
-                    onSaveGif: messageModel.content is GIFContent &&
-                            ((messageModel.content as GIFContent).uploadId ?? 0) > 0
-                        ? () {
-                            overlayEntry.remove();
-                            unawaited(() async {
-                              try {
-                                await ZenoraApiClient.instance.saveGifToLibrary(
-                                  (messageModel.content as GIFContent).uploadId!,
-                                );
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('GIF saved to your collection.')),
-                                  );
-                                }
-                              } catch (error) {
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Could not save this GIF. Please try again.')),
-                                  );
-                                }
-                                debugPrint('GIF save from message failed: $error');
-                              }
-                            }());
-                          }
-                        : null,
-                    onPin: () {
-                      overlayEntry.remove();
-                      onPin(messageModel);
-                    },
-                    onEdit: () {
-                      overlayEntry.remove();
-                      onEdit(messageModel);
-                    },
-                    onDelete: () {
-                      overlayEntry.remove();
-                      unawaited(() async {
-                        final scope = await showZenoraMessageDeleteDialog(
-                          context: context,
-                          messageCount: 1,
-                          isPrivateChat: chat?.type == ChatType.private &&
-                              chat?.isSavedMessages != true,
-                          isSavedMessages: chat?.isSavedMessages == true,
-                          counterpartName: chat?.title ?? 'this person',
-                        );
-                        if (scope == null || !context.mounted) return;
+    final currentUser = ref.read(userProvider);
+    final copyText = text.trim().isNotEmpty
+        ? text.trim()
+        : (messageModel.content?.getContent() ?? '').trim();
+    final stickerName = (messageModel.content?.toJson()['stickerName'] ?? '')
+        .toString()
+        .trim();
+    final isStickerMessage =
+        messageModel.messageContentType == MessageContentType.sticker &&
+            stickerName.isNotEmpty;
+    final canEditMessage = !isForwarded &&
+        messageModel.messageContentType != MessageContentType.sticker &&
+        (isCurrentUserAuthor ||
+            (chat?.isOwner ?? false) ||
+            (currentUser?.isAdmin ?? false));
+    final canPinMessage = chat != null &&
+        (int.tryParse(messageModel.id ?? '') ?? 0) > 0 &&
+        (chat!.type == ChatType.private ||
+            chat.isOwner ||
+            (currentUser?.isAdmin ?? false) ||
+            (chat.admins ?? const <String>[]).contains(currentUser?.id));
+    final canViewSenderProfile = !isCurrentUserAuthor &&
+        chat?.type != ChatType.channel &&
+        (int.tryParse(messageModel.senderId) ?? 0) > 0;
+    final canStartPrivateChat = !isCurrentUserAuthor &&
+        chat?.type == ChatType.group &&
+        (int.tryParse(messageModel.senderId) ?? 0) > 0;
 
-                        final serverId =
-                            int.tryParse(messageModel.id ?? '') ?? 0;
-                        if (serverId <= 0) {
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'This message is still syncing. Wait until it is sent before deleting.',
-                                ),
-                              ),
-                            );
-                          return;
-                        }
+    void showMenuNotice(String message, {bool isError = false}) {
+      if (!context.mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(message),
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: isError ? const Color(0xFF9B3535) : null,
+          ),
+        );
+    }
 
-                        try {
-                          await ref
-                              .read(chattingControllerProvider)
-                              .deleteMessages(
-                                roomId: chatId,
-                                messages: <MessageModel>[messageModel],
-                                deleteScope: scope,
-                              );
-                        } catch (error) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Could not delete message. Please try again.',
-                                ),
-                              ),
-                            );
-                          }
-                        }
-                      }());
-                    },
-                    pinned: messageModel.isPinned,
-                    showCopy: text.trim().isNotEmpty,
-                    showGroupReaders: chat?.type == ChatType.group &&
-                        isSentByMe &&
-                        (int.tryParse(messageModel.id ?? '') ?? 0) > 0 &&
-                        (messageModel.readByCount > 0 ||
-                            messageModel.isReadBySomeone),
-                    readByCount: messageModel.readByCount,
-                    onViewReaders: () {
-                      overlayEntry.remove();
-                      unawaited(_showGroupMessageReaders(
-                        context,
-                        roomId: int.tryParse(chatId) ?? 0,
-                        messageId: int.tryParse(messageModel.id ?? '') ?? 0,
-                        readByCount: messageModel.readByCount,
-                      ));
-                    },
-                  ),
+    Future<String> resolveMessageMediaPath() async {
+      String? localPath;
+      String? rawUrl;
+      String? fileName;
+      String? storedName;
+      int uploadId = 0;
+
+      final content = messageModel.content;
+      if (content is ImageContent) {
+        localPath = content.filePath;
+        rawUrl = content.downloadUrl ?? content.mediaUrl;
+        fileName = content.fileName;
+        uploadId = content.uploadId ?? 0;
+      } else if (content is VideoContent) {
+        localPath = content.filePath;
+        rawUrl = content.downloadUrl ?? content.mediaUrl;
+        fileName = content.fileName;
+        storedName = content.storedName;
+        uploadId = content.uploadId ?? 0;
+      } else {
+        throw StateError('This message does not contain a gallery item.');
+      }
+
+      final suppliedPath = (localPath ?? '').trim();
+      if (suppliedPath.isNotEmpty) {
+        final file = File(suppliedPath);
+        if (await file.exists() && await file.length() > 0) {
+          return file.path;
+        }
+      }
+
+      final client = ZenoraApiClient.instance;
+      var protectedUrl = '';
+      final raw = (rawUrl ?? '').trim();
+      if (raw.isNotEmpty) {
+        final resolved = client.resolvePublicUrl(raw);
+        final uri = Uri.tryParse(resolved);
+        protectedUrl = uri != null &&
+                uri.path.endsWith('/media_download.php')
+            ? resolved
+            : client.mediaDownloadUrlFromPublicUrl(raw);
+      }
+      if (protectedUrl.isEmpty && (storedName ?? '').trim().isNotEmpty) {
+        protectedUrl = client.mediaDownloadUrl(storedName);
+      }
+      if (protectedUrl.isEmpty) {
+        throw StateError('The media download URL is unavailable.');
+      }
+
+      final safeName = (fileName ?? '').trim().isNotEmpty
+          ? fileName!.trim().split('/').last
+          : 'zenora-media-${messageModel.id ?? messageModel.localId}';
+      final safeRoom = chatId.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_');
+      final safeMessage = (messageModel.id ?? messageModel.localId)
+          .replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_');
+      return ZenoraMediaTransferManager.instance.download(
+        url: protectedUrl,
+        fileName: safeName,
+        cacheKey:
+            'gallery-$safeRoom-$safeMessage-${uploadId > 0 ? uploadId : 0}',
+      );
+    }
+
+    Future<void> saveMessageMediaToGallery() async {
+      final permission = await PhotoManager.requestPermissionExtend();
+      if (!permission.isAuth && !permission.hasAccess) {
+        throw StateError('Allow Zenora chat to access your gallery and try again.');
+      }
+      final path = await resolveMessageMediaPath();
+      final content = messageModel.content;
+      final fileName = (content?.fileName ?? '').trim().isNotEmpty
+          ? content!.fileName!.trim().split('/').last
+          : 'Zenora media';
+      AssetEntity? saved;
+      if (content is ImageContent) {
+        saved = await PhotoManager.editor.saveImageWithPath(
+          path,
+          title: fileName,
+        );
+      } else if (content is VideoContent) {
+        saved = await PhotoManager.editor.saveVideo(
+          File(path),
+          title: fileName,
+        );
+      }
+      if (saved == null) {
+        throw StateError('The media could not be saved to your gallery.');
+      }
+    }
+
+    Future<void> saveMessageToSavedMessages() async {
+      final controller = ref.read(chattingControllerProvider);
+      final savedChat = await controller.ensureSavedMessagesChat();
+      final targetId = (savedChat?.id ?? '').trim();
+      if (targetId.isEmpty || targetId == chatId) {
+        throw StateError('Saved Messages is not available.');
+      }
+      await controller.forwardMessages(
+        sourceRoomId: chatId,
+        targetRoomId: targetId,
+        messages: <MessageModel>[messageModel],
+      );
+    }
+
+    Future<void> toggleStickerFavorite() async {
+      final repository = StickerRepository();
+      final catalog = await repository.loadCatalog();
+      final favorites = List<String>.from(catalog.preferences.favorites);
+      if (favorites.contains(stickerName)) {
+        favorites.remove(stickerName);
+      } else {
+        favorites.insert(0, stickerName);
+      }
+      await repository.savePreferences(
+        catalog.preferences.copyWith(favorites: favorites),
+      );
+    }
+
+    Future<void> openSenderPrivateChat() async {
+      final sender = await ref
+          .read(chatsViewModelProvider.notifier)
+          .getUser(messageModel.senderId);
+      if (sender == null) throw StateError('The sender profile is unavailable.');
+      final signedInUserId = (ref.read(userProvider)?.id ?? '').trim();
+      if (signedInUserId.isEmpty) {
+        throw StateError('Your account session is unavailable.');
+      }
+      final opened = await ref.read(homeRemoteRepositoryProvider).openDirectChat(
+            currentUserId: signedInUserId,
+            otherUser: sender,
+          );
+      final chats = ref.read(chatsViewModelProvider.notifier);
+      final existing = chats.getChatById(opened.id ?? '');
+      final targetChat = existing ?? opened;
+      if (existing == null) chats.addChat(opened);
+      if (!context.mounted) return;
+      context.push(
+        Routes.chatScreen,
+        extra: <dynamic>[targetChat, const <MessageModel>[]],
+      );
+    }
+
+    void openMessageMenuAt(Offset position) {
+      if (onTapOverride != null) {
+        onTapOverride!();
+        return;
+      }
+      if (onPress != null) {
+        onLongPress(messageModel);
+        return;
+      }
+      SystemChannels.textInput.invokeMethod('TextInput.hide');
+      final anchorRect = Rect.fromCenter(
+        center: position,
+        width: 1,
+        height: 1,
+      );
+      late OverlayEntry overlayEntry;
+      overlayEntry = OverlayEntry(
+        builder: (_) => FloatingMenuOverlay(
+          anchorRect: anchorRect,
+          isSentByMe: isCurrentUserAuthor,
+          showDelete: canDeleteMessage,
+          showPin: canPinMessage,
+          showEdit: canEditMessage,
+          stickerFavorite: isStickerMessage,
+          onSelectMessage: () {
+            overlayEntry.remove();
+            onLongPress(messageModel);
+          },
+          quickReactions: reactionPolicy.enabled &&
+                  reactionPolicy.canReact &&
+                  messageModel.id != null &&
+                  onReact != null
+              ? reactionPolicy.quickReactionEmojis
+              : const <String>[],
+          onQuickReact: (emoji) {
+            overlayEntry.remove();
+            if (reactionPolicy.allows(emoji)) {
+              unawaited(onReact!(emoji));
+            }
+          },
+          onMoreReactions: reactionPolicy.enabled &&
+                  reactionPolicy.canReact &&
+                  onReact != null
+              ? () {
+                  overlayEntry.remove();
+                  unawaited(_openReactionPicker(context));
+                }
+              : null,
+          onDismiss: () => overlayEntry.remove(),
+          onReply: () {
+            overlayEntry.remove();
+            onReply(messageModel);
+          },
+          onCopy: () {
+            overlayEntry.remove();
+            if (copyText.isNotEmpty) {
+              Clipboard.setData(ClipboardData(text: copyText));
+              showMenuNotice('Message copied.');
+            }
+          },
+          onSaveToSavedMessages: () {
+            overlayEntry.remove();
+            unawaited(() async {
+              try {
+                await saveMessageToSavedMessages();
+                showMenuNotice('Saved to Saved Messages.');
+              } catch (error) {
+                showMenuNotice(
+                  'Could not save this message. Please try again.',
+                  isError: true,
                 );
-                Overlay.of(context).insert(overlayEntry);
+                debugPrint('Save message to Saved Messages failed: $error');
               }
-            : () {
+            }());
+          },
+          onSaveToGallery: messageModel.content is ImageContent ||
+                  messageModel.content is VideoContent
+              ? () {
+                  overlayEntry.remove();
+                  unawaited(() async {
+                    try {
+                      await saveMessageMediaToGallery();
+                      showMenuNotice('Saved to Gallery.');
+                    } catch (error) {
+                      showMenuNotice(
+                        error is StateError
+                            ? error.message
+                            : 'Could not save this media to your gallery.',
+                        isError: true,
+                      );
+                      debugPrint('Save message media to gallery failed: $error');
+                    }
+                  }());
+                }
+              : null,
+          onSaveMusic: messageModel.content is AudioContent &&
+                  (messageModel.content as AudioContent).isMusic == true
+              ? () {
+                  overlayEntry.remove();
+                  unawaited(() async {
+                    try {
+                      final audio = messageModel.content as AudioContent;
+                      final track = ZenoraMusicTrack.fromMessage(
+                        roomId: chatId,
+                        messageId: messageModel.id ?? messageModel.localId,
+                        content: audio,
+                      );
+                      await ZenoraMusicExportService.instance.saveTrack(track);
+                      showMenuNotice('Music saved to your device.');
+                    } catch (error) {
+                      showMenuNotice(
+                        'Could not save this music. Please try again.',
+                        isError: true,
+                      );
+                      debugPrint('Save message music failed: $error');
+                    }
+                  }());
+                }
+              : null,
+          onToggleFavoriteSticker: isStickerMessage
+              ? () {
+                  overlayEntry.remove();
+                  unawaited(() async {
+                    try {
+                      await toggleStickerFavorite();
+                      showMenuNotice(
+                        'Sticker favorites updated.',
+                      );
+                    } catch (error) {
+                      showMenuNotice(
+                        'Could not update sticker favorites.',
+                        isError: true,
+                      );
+                      debugPrint('Toggle sticker favorite failed: $error');
+                    }
+                  }());
+                }
+              : null,
+          onViewProfile: canViewSenderProfile
+              ? () {
+                  overlayEntry.remove();
+                  context.push(
+                    Routes.userProfile,
+                    extra: messageModel.senderId,
+                  );
+                }
+              : null,
+          onStartPrivateChat: canStartPrivateChat
+              ? () {
+                  overlayEntry.remove();
+                  unawaited(() async {
+                    try {
+                      await openSenderPrivateChat();
+                    } catch (error) {
+                      showMenuNotice(
+                        'Could not open a private conversation.',
+                        isError: true,
+                      );
+                      debugPrint('Start private chat from message failed: $error');
+                    }
+                  }());
+                }
+              : null,
+          onForward: () {
+            overlayEntry.remove();
+            unawaited(openForwardDestination(
+              context: context,
+              ref: ref,
+              sourceRoomId: chatId,
+              messages: <MessageModel>[messageModel],
+            ));
+          },
+          onSaveGif: messageModel.content is GIFContent &&
+                  ((messageModel.content as GIFContent).uploadId ?? 0) > 0
+              ? () {
+                  overlayEntry.remove();
+                  unawaited(() async {
+                    try {
+                      await ZenoraApiClient.instance.saveGifToLibrary(
+                        (messageModel.content as GIFContent).uploadId!,
+                      );
+                      showMenuNotice('GIF saved to your collection.');
+                    } catch (error) {
+                      showMenuNotice(
+                        'Could not save this GIF. Please try again.',
+                        isError: true,
+                      );
+                      debugPrint('GIF save from message failed: $error');
+                    }
+                  }());
+                }
+              : null,
+          onPin: () {
+            overlayEntry.remove();
+            onPin(messageModel);
+          },
+          onEdit: () {
+            overlayEntry.remove();
+            onEdit(messageModel);
+          },
+          onDelete: () {
+            overlayEntry.remove();
+            unawaited(() async {
+              final scope = await showZenoraMessageDeleteDialog(
+                context: context,
+                messageCount: 1,
+                isPrivateChat: chat?.type == ChatType.private &&
+                    chat?.isSavedMessages != true,
+                isSavedMessages: chat?.isSavedMessages == true,
+                counterpartName: chat?.title ?? 'this person',
+              );
+              if (scope == null || !context.mounted) return;
+
+              final serverId = int.tryParse(messageModel.id ?? '') ?? 0;
+              if (serverId <= 0) {
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'This message is still syncing. Wait until it is sent before deleting.',
+                      ),
+                    ),
+                  );
+                return;
+              }
+
+              try {
+                await ref
+                    .read(chattingControllerProvider)
+                    .deleteMessages(
+                      roomId: chatId,
+                      messages: <MessageModel>[messageModel],
+                      deleteScope: scope,
+                    );
+              } catch (error) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Could not delete message. Please try again.',
+                      ),
+                    ),
+                  );
+                }
+                debugPrint('Delete message failed: $error');
+              }
+            }());
+          },
+          pinned: messageModel.isPinned,
+          showCopy: copyText.isNotEmpty,
+          showGroupReaders: chat?.type == ChatType.group &&
+              isSentByMe &&
+              (int.tryParse(messageModel.id ?? '') ?? 0) > 0 &&
+              (messageModel.readByCount > 0 || messageModel.isReadBySomeone),
+          readByCount: messageModel.readByCount,
+          onViewReaders: () {
+            overlayEntry.remove();
+            unawaited(_showGroupMessageReaders(
+              context,
+              roomId: int.tryParse(chatId) ?? 0,
+              messageId: int.tryParse(messageModel.id ?? '') ?? 0,
+              readByCount: messageModel.readByCount,
+            ));
+          },
+        ),
+      );
+      Overlay.of(context).insert(overlayEntry);
+    }
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (details) => tapPosition = details.globalPosition,
+      onDoubleTap: onPress == null &&
+              reactionPolicy.canReact &&
+              reactionPolicy.allows('❤️') &&
+              onReact != null &&
+              int.tryParse(messageModel.id ?? '') != null
+          ? () => unawaited(onReact!('❤️'))
+          : null,
+      onLongPressStart: selectionGestureManagedByParent
+          ? null
+          : (details) {
+              if (onPress != null) {
                 onLongPress(messageModel);
-              }),
+              } else {
+                openMessageMenuAt(details.globalPosition);
+              }
+            },
+      onTap: onTapOverride ??
+          (onPress == null
+              ? () {
+                  final fallbackPosition = bubbleAnchorContext == null
+                      ? Offset.zero
+                      : () {
+                          final renderObject =
+                              bubbleAnchorContext!.findRenderObject();
+                          return renderObject is RenderBox &&
+                                  renderObject.hasSize
+                              ? renderObject.localToGlobal(
+                                  renderObject.size.center(Offset.zero),
+                                )
+                              : Offset.zero;
+                        }();
+                  openMessageMenuAt(tapPosition ?? fallbackPosition);
+                }
+              : () => onLongPress(messageModel)),
+      child: Align(
+        alignment: messageAlignment,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment:
               isSentByMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
+
             Container(
           margin: EdgeInsets.only(
             top: isBubbleGroupStart ? 2 : 0,
