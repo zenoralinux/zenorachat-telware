@@ -30,8 +30,8 @@ class SettingsOptionWidget extends StatelessWidget {
   final double? subtextFontSize;
   final double? trailingFontSize;
   final EdgeInsets? trailingPadding;
-  final Color iconColor;
-  final Color color;
+  final Color? iconColor;
+  final Color? color;
   final Color? subtextColor;
   final Color? trailingColor;
   final bool showDivider;
@@ -39,7 +39,7 @@ class SettingsOptionWidget extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
-   SettingsOptionWidget({
+  const SettingsOptionWidget({
     super.key,
     this.trailingIconKey,
     this.tileKey,
@@ -58,14 +58,14 @@ class SettingsOptionWidget extends StatelessWidget {
     this.fontWeight = FontWeight.normal,
     this.subtextFontSize,
     this.trailingFontSize,
-    this.iconColor = Palette.accentText,
-    this.color = Palette.primaryText,
+    this.iconColor,
+    this.color,
     this.trailing = "",
     this.trailingIcon,
     this.trailingIconAction,
     this.trailingPadding,
-    this.trailingColor = Palette.primary,
-    this.subtextColor = Palette.accentText,
+    this.trailingColor,
+    this.subtextColor,
     this.showDivider = true,
     this.onTap,
     this.onLongPress,
@@ -85,7 +85,7 @@ class SettingsOptionWidget extends StatelessWidget {
                   key: key != null
                       ? ValueKey("${(key as ValueKey).value}-icon")
                       : null,
-                  color: iconColor),
+                  color: iconColor ?? Palette.accentText),
               const SizedBox(width: 16),
             ] else if (imagePath != null) ...[
               Padding(
@@ -167,7 +167,7 @@ class SettingsOptionWidget extends StatelessWidget {
                         Text(
                           text,
                           style: TextStyle(
-                            color: color,
+                            color: color ?? Palette.primaryText,
                             fontSize: fontSize,
                             fontWeight: fontWeight ?? FontWeight.normal,
                           ),
