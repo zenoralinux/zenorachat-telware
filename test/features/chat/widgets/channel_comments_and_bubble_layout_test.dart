@@ -122,11 +122,12 @@ void main() {
         );
         const tileKey = ValueKey<String>('short-forwarded-message');
         await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: Center(
-                child: MessageTileWidget(
-                  key: tileKey,
+          ProviderScope(
+            child: MaterialApp(
+              home: Scaffold(
+                body: Center(
+                  child: MessageTileWidget(
+                    key: tileKey,
                   messageModel: message,
                   chatId: '4',
                   isSentByMe: true,
@@ -135,12 +136,14 @@ void main() {
                   onEdit: (_) {},
                   onPin: (_) {},
                   onPress: () {},
-                  onDownloadTap: (_) {},
+                    onDownloadTap: (_) {},
+                  ),
                 ),
               ),
             ),
           ),
-        );
+        ),
+      );
         await tester.pumpAndSettle();
 
         final bubbleFinder = find.byKey(
@@ -182,11 +185,12 @@ void main() {
         (tester) async {
       const tileKey = ValueKey<String>('root-channel-post');
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Center(
-              child: MessageTileWidget(
-                key: tileKey,
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: MessageTileWidget(
+                  key: tileKey,
                 messageModel: _channelPost(count: 3),
                 chatId: '40',
                 isSentByMe: false,
@@ -196,12 +200,13 @@ void main() {
                 onEdit: (_) {},
                 onPin: (_) {},
                 onPress: () {},
-                onDownloadTap: (_) {},
+                  onDownloadTap: (_) {},
+                ),
               ),
             ),
           ),
         ),
-      );
+      ),
       await tester.pumpAndSettle();
 
       final metadataRect = tester.getRect(
