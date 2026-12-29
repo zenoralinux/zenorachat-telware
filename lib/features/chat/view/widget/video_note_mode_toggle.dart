@@ -39,8 +39,8 @@ class VideoNoteModeToggle extends StatelessWidget {
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 160),
             child: isStarting
-                ? const SizedBox(
-                    key: ValueKey<String>('composer-capture-starting'),
+                ? SizedBox(
+                    key: const ValueKey<String>('composer-capture-starting'),
                     width: 22,
                     height: 22,
                     child: CircularProgressIndicator(
