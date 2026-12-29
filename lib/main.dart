@@ -71,6 +71,7 @@ Future<void> init() async {
   await Hive.openBox<ContactModelBlock>('contacts-block');
   await Hive.openBox<String>('auth-token');
   await Hive.openBox<String>('zenora-session');
+  await Hive.openBox<String>('zenora-local-preferences');
   await Hive.openBox<Map>('zenora-auto-download-settings');
   await ZenoraAutoDownloadCoordinator.instance.initialize();
   await Hive.openBox<UserModel>('auth-user');

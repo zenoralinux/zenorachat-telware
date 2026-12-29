@@ -56,7 +56,7 @@ class _ZenoraThemeTransitionState extends State<ZenoraThemeTransition>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 640),
+      duration: const Duration(milliseconds: 540),
     );
   }
 

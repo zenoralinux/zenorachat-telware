@@ -14,13 +14,13 @@ class ZenoraThemeController extends StateNotifier<ThemeMode> {
 
   static const String _modeKey = 'appearance-mode';
 
-  Box<String>? get _localBox => Hive.isBoxOpen('zenora-session')
-      ? Hive.box<String>('zenora-session')
+  Box<String>? get _localBox => Hive.isBoxOpen('zenora-local-preferences')
+      ? Hive.box<String>('zenora-local-preferences')
       : null;
 
   static ThemeMode _readStoredMode() {
-    if (!Hive.isBoxOpen('zenora-session')) return ThemeMode.system;
-    return _parseMode(Hive.box<String>('zenora-session').get(_modeKey));
+    if (!Hive.isBoxOpen('zenora-local-preferences')) return ThemeMode.system;
+    return _parseMode(Hive.box<String>('zenora-local-preferences').get(_modeKey));
   }
 
   static ThemeMode _parseMode(dynamic value) {

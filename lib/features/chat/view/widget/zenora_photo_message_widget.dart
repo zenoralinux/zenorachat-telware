@@ -166,7 +166,12 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(8, 9, 8, 5),
                 child: Text(
                   content.caption!,
-                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                  style: TextStyle(
+                    color: Theme.of(context).brightness == Brightness.light
+                        ? const Color(0xFF17212B)
+                        : Colors.white,
+                    fontSize: 14,
+                  ),
                 ),
               ),
             ),
@@ -248,7 +253,12 @@ class ZenoraPhotoMessageWidget extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(8, 9, 8, 5),
             child: Text(
               content.caption!,
-              style: const TextStyle(color: Colors.white, fontSize: 14),
+              style: TextStyle(
+                    color: Theme.of(context).brightness == Brightness.light
+                        ? const Color(0xFF17212B)
+                        : Colors.white,
+                    fontSize: 14,
+                  ),
             ),
           ),
       ],
