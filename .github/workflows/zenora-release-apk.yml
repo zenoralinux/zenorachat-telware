@@ -35,6 +35,7 @@ on:
       - feat/zenora-android-background-music-media-session-20261229
       - fix/zenora-telegram-composer-ime-panels-20261229
       - fix/zenora-profile-apk-install-row-reply-20261229
+      - fix/zenora-telegram-message-context-menu-parity-20261229
       - fix/zenora-outgoing-reply-header-white-20261226
       - fix/zenora-autodownload-engine-network-policy-20261227
       - fix/zenora-autodownload-central-engine-retry-20261227
@@ -790,7 +791,7 @@ jobs:
           grep -Fq 'malformed allowlists fail closed' test/features/chat/reactions/zenora_reaction_policy_test.dart
           grep -Fq 'owner and site admin remain subject to the room allowlist' test/features/chat/reactions/zenora_reaction_policy_test.dart
           grep -Fq 'zenora_reaction_picker_sheet_test.dart' .github/workflows/flutter-test.yml
-          grep -Fq 'bubbleAnchorContext?.findRenderObject' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'bubbleAnchorContext!.findRenderObject()' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'ZenoraReactionSettingsSheet.show' lib/features/groups/view/screens/edit_group.dart
           grep -Fq 'updateRoomReactionSettings' lib/core/services/zenora_api_client.dart
           grep -Fq 'reactionEmojiAllowlistFromRoom' lib/features/groups/repository/zenora_room_profile_repository.dart
@@ -822,6 +823,27 @@ jobs:
           grep -Fq 'quick-reaction-capsule' lib/features/chat/view/widget/floating_menu_overlay.dart
           grep -Fq 'quickReactionCount' lib/features/chat/view/widget/floating_menu_overlay.dart
           grep -Fq 'take(5)' lib/features/chat/view/widget/floating_menu_overlay.dart
+
+          grep -Fq 'onTapDown:' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'onLongPressStart:' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'onSecondaryTapUp:' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'behavior: HitTestBehavior.opaque' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'selectionGestureManagedByParent: false' lib/features/chat/view/widget/chat_messages_list.dart
+          grep -Fq '_CircularRevealClipper' lib/features/chat/view/widget/floating_menu_overlay.dart
+          grep -Fq 'onSaveToSavedMessages' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'onSaveToGallery' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'onSaveMusic' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'onToggleFavoriteSticker' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'onViewProfile' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'onStartPrivateChat' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'menu is centered on the actual tap point' test/features/chat/reactions/reaction_context_menu_layout_test.dart
+          grep -Fq 'web parity actions appear only when their callbacks exist' test/features/chat/reactions/reaction_context_menu_layout_test.dart
+          flutter analyze --no-fatal-warnings --no-fatal-infos \
+            lib/features/chat/view/widget/floating_menu_overlay.dart \
+            lib/features/chat/view/widget/message_tile_widget.dart \
+            lib/features/chat/view/widget/chat_messages_list.dart \
+            test/features/chat/reactions/reaction_context_menu_layout_test.dart
+          flutter test test/features/chat/reactions/reaction_context_menu_layout_test.dart
           grep -Fq 'if (unique.length == 5) break;' lib/features/chat/models/zenora_reaction_policy.dart
           grep -Fq 'zenora_reaction_settings_sheet_test.dart' .github/workflows/flutter-test.yml
           echo "Zenora Telegram-style reaction stages 1-5 verified."
