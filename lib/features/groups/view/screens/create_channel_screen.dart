@@ -8,6 +8,7 @@ import 'package:telware_cross_platform/core/routes/routes.dart';
 import '../../../user/view/screens/zenora_profile_photo_crop_screen.dart';
 
 import '../../../../core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import '../../../../core/theme/sizes.dart';
 
 class CreateChannelScreen extends StatefulWidget {
@@ -72,12 +73,12 @@ class _CreateChannelScreenState extends State<CreateChannelScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Error'),
+        title: Text('Error'),
         content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
+            child: Text('OK'),
           ),
         ],
       ),
@@ -87,33 +88,33 @@ class _CreateChannelScreenState extends State<CreateChannelScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Palette.background,
+      backgroundColor: ZenoraThemeColors.of(context).appBackground,
       appBar: AppBar(
-        backgroundColor: Palette.secondary,
+        backgroundColor: ZenoraThemeColors.of(context).surface,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: Icon(Icons.arrow_back),
           onPressed: () {
             context.pop();
           },
         ),
-        title: const Text(
+        title: Text(
           'New Channel',
           style: TextStyle(
-            color: Palette.primaryText,
+            color: ZenoraThemeColors.of(context).primaryText,
             fontSize: Sizes.primaryText,
             fontWeight: FontWeight.w500,
           ),
         ),
         actions: [
           IconButton(
-            icon: const Icon(
+            icon: Icon(
               Icons.check,
-              color: Palette.primaryText,
+              color: ZenoraThemeColors.of(context).primaryText,
             ),
             onPressed: () {
               if (channelName.trim().isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
+                  SnackBar(
                     content: Text(
                       'Channel name cannot be empty!',
                       style: TextStyle(color: Colors.white),
@@ -140,7 +141,7 @@ class _CreateChannelScreenState extends State<CreateChannelScreen> {
           Padding(
             padding: const EdgeInsets.only(bottom: 15),
             child: Container(
-              color: Palette.background,
+              color: ZenoraThemeColors.of(context).appBackground,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 15,
@@ -155,10 +156,10 @@ class _CreateChannelScreenState extends State<CreateChannelScreen> {
                         setState(() => groupImage = image);
                       },
                       child: CircleAvatar(
-                        backgroundColor: Palette.primary,
+                        backgroundColor: ZenoraThemeColors.of(context).primaryAccent,
                         radius: 35,
                         child: groupImage == null
-                            ? const Icon(
+                            ? Icon(
                           Icons.add_a_photo,
                           size: 30,
                         )
@@ -189,7 +190,7 @@ class _CreateChannelScreenState extends State<CreateChannelScreen> {
                               border: InputBorder.none,
                               enabledBorder: InputBorder.none,
                               focusedBorder: InputBorder.none,
-                              hintStyle: const TextStyle(color: Colors.white54),
+                              hintStyle: TextStyle(color: Colors.white54),
                               contentPadding: const EdgeInsets.symmetric(
                                 vertical: 8.0,
                                 horizontal: 10.0,
@@ -199,7 +200,7 @@ class _CreateChannelScreenState extends State<CreateChannelScreen> {
                                   _isEmojiKeyboardVisible
                                       ? Icons.keyboard
                                       : Icons.emoji_emotions_outlined,
-                                  color: Palette.accentText,
+                                  color: ZenoraThemeColors.of(context).secondaryText,
                                 ),
                                 onPressed: () {
                                   setState(() {
@@ -216,7 +217,7 @@ class _CreateChannelScreenState extends State<CreateChannelScreen> {
                           Container(
                             width: double.infinity,
                             height: 2,
-                            color: Palette.primary,
+                            color: ZenoraThemeColors.of(context).primaryAccent,
                           ),
                         ],
                       ),
@@ -241,7 +242,7 @@ class _CreateChannelScreenState extends State<CreateChannelScreen> {
                   },
                   focusNode: descriptionFocusNode,
                   controller: descriptionController,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'Description',
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
@@ -256,12 +257,12 @@ class _CreateChannelScreenState extends State<CreateChannelScreen> {
                 Container(
                   width: double.infinity,
                   height: 2,
-                  color: Palette.secondary,
+                  color: ZenoraThemeColors.of(context).surface,
                 ),
                 const SizedBox(
                   height: 8,
                 ),
-                const Text(
+                Text(
                   'You can provide an optional description for your channel',
                   style: TextStyle(
                     fontSize: 13,

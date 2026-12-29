@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/user/view/screens/invites_permissions_screen.dart';
 import 'package:telware_cross_platform/features/user/view/screens/blocked_users.dart';
@@ -188,32 +189,32 @@ class _PrivacySettingsScreen extends ConsumerState<PrivacySettingsScreen> {
           {
             "text": 'Date of Birth',
             "trailing": 'Coming Soon',
-            "color": Palette.accentText,
-            "trailingColor": Palette.accentText
+            "color": ZenoraThemeColors.of(context).secondaryText,
+            "trailingColor": ZenoraThemeColors.of(context).secondaryText
           },
           {
             "text": 'Messages',
             "trailing": 'Coming Soon',
-            "color": Palette.accentText,
-            "trailingColor": Palette.accentText
+            "color": ZenoraThemeColors.of(context).secondaryText,
+            "trailingColor": ZenoraThemeColors.of(context).secondaryText
           },
           {
             "text": 'Voice Messages',
             "trailing": 'Coming Soon',
-            "color": Palette.accentText,
-            "trailingColor": Palette.accentText
+            "color": ZenoraThemeColors.of(context).secondaryText,
+            "trailingColor": ZenoraThemeColors.of(context).secondaryText
           },
           {
             "text": 'Calls',
             "trailing": 'Coming Soon',
-            "color": Palette.accentText,
-            "trailingColor": Palette.accentText
+            "color": ZenoraThemeColors.of(context).secondaryText,
+            "trailingColor": ZenoraThemeColors.of(context).secondaryText
           },
           {
             "text": 'Forwarded Messages',
             "trailing": 'Coming Soon',
-            "color": Palette.accentText,
-            "trailingColor": Palette.accentText
+            "color": ZenoraThemeColors.of(context).secondaryText,
+            "trailingColor": ZenoraThemeColors.of(context).secondaryText
           },
           {
             "text": 'Groups & Channels',

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/utils/presence_status_label.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/features/auth/view/widget/auth_floating_action_button.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/member_tile_widget.dart';
@@ -158,7 +159,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
   void _continue() {
     if (_selectedUsers.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select at least one member.')),
+        SnackBar(content: Text('Select at least one member.')),
       );
       return;
     }
@@ -179,13 +180,13 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off, color: Palette.accentText, size: 30),
+              Icon(Icons.cloud_off, color: ZenoraThemeColors.of(context).secondaryText, size: 30),
               const SizedBox(height: 10),
-              const Text('Could not load contacts.'),
+              Text('Could not load contacts.'),
               const SizedBox(height: 8),
               TextButton(
                 onPressed: () => _loadUsers(reset: true),
-                child: const Text('Retry'),
+                child: Text('Retry'),
               ),
             ],
           ),
@@ -198,7 +199,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
           searchController.text.trim().length >= 2
               ? 'No users found'
               : 'No contacts or recent chats found',
-          style: const TextStyle(color: Palette.accentText),
+          style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
         ),
       );
     }
@@ -224,7 +225,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
           subtext: presenceStatusLabel(isOnline: isOnline, lastSeenAt: user.lastSeenAt),
           imagePath: user.photo,
           isOnline: isOnline,
-          subtextColor: isOnline ? Palette.valid : Palette.accentText,
+          subtextColor: isOnline ? ZenoraThemeColors.of(context).success : ZenoraThemeColors.of(context).secondaryText,
           avatarIdentity: user.id,
           onTap: () => _toggleSelectUser(user),
           showSelected: _selectedUsers.any((selected) => selected.id == user.id),
@@ -236,20 +237,20 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Palette.background,
+      backgroundColor: ZenoraThemeColors.of(context).appBackground,
       appBar: AppBar(
-        backgroundColor: Palette.secondary,
+        backgroundColor: ZenoraThemeColors.of(context).surface,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'New Group',
               style: TextStyle(
-                color: Palette.primaryText,
+                color: ZenoraThemeColors.of(context).primaryText,
                 fontSize: Sizes.primaryText,
                 fontWeight: FontWeight.w500,
               ),
@@ -258,8 +259,8 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
               _selectedUsers.isEmpty
                   ? 'up to $_maxSelection members'
                   : '${_selectedUsers.length} of $_maxSelection selected',
-              style: const TextStyle(
-                color: Palette.accentText,
+              style: TextStyle(
+                color: ZenoraThemeColors.of(context).secondaryText,
                 fontSize: Sizes.secondaryText,
                 fontWeight: FontWeight.w500,
               ),
@@ -274,10 +275,10 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
             child: TextField(
               controller: searchController,
               onChanged: _onSearchChanged,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: 'Who would you like to add?',
-                hintStyle: TextStyle(color: Palette.accentText),
-                prefixIcon: Icon(Icons.search, color: Palette.accentText),
+                hintStyle: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
+                prefixIcon: Icon(Icons.search, color: ZenoraThemeColors.of(context).secondaryText),
                 border: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 enabledBorder: InputBorder.none,

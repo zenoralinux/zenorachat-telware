@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/features/auth/view/widget/auth_floating_action_button.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_members_repository.dart';
@@ -218,7 +219,7 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
           child: Text(
             'Enter at least 2 characters to search all users.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Palette.accentText),
+            style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
           ),
         ),
       );
@@ -236,12 +237,12 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
               Text(
                 _error!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Palette.accentText),
+                style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
               ),
               const SizedBox(height: 12),
               OutlinedButton(
                 onPressed: () => _loadCandidates(reset: true),
-                child: const Text('Try Again'),
+                child: Text('Try Again'),
               ),
             ],
           ),
@@ -252,7 +253,7 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
       return const Center(
         child: Text(
           'No people available to add.',
-          style: TextStyle(color: Palette.accentText),
+          style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
         ),
       );
     }
@@ -274,20 +275,20 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Palette.background,
+      backgroundColor: ZenoraThemeColors.of(context).appBackground,
       appBar: AppBar(
-        backgroundColor: Palette.secondary,
+        backgroundColor: ZenoraThemeColors.of(context).surface,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: Icon(Icons.arrow_back),
           onPressed: _isAdding ? null : () => context.pop(false),
         ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Add Members',
               style: TextStyle(
-                color: Palette.primaryText,
+                color: ZenoraThemeColors.of(context).primaryText,
                 fontSize: Sizes.primaryText,
                 fontWeight: FontWeight.w500,
               ),
@@ -296,8 +297,8 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
               _selectedIds.isEmpty
                   ? 'up to $_maxSelection members'
                   : '${_selectedIds.length} of $_maxSelection selected',
-              style: const TextStyle(
-                color: Palette.accentText,
+              style: TextStyle(
+                color: ZenoraThemeColors.of(context).secondaryText,
                 fontSize: Sizes.secondaryText,
                 fontWeight: FontWeight.w500,
               ),
@@ -313,10 +314,10 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
               controller: _searchController,
               onChanged: _onSearchChanged,
               enabled: !_isAdding,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: 'Who would you like to add?',
-                hintStyle: TextStyle(color: Palette.accentText),
-                prefixIcon: Icon(Icons.search, color: Palette.accentText),
+                hintStyle: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
+                prefixIcon: Icon(Icons.search, color: ZenoraThemeColors.of(context).secondaryText),
                 border: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 enabledBorder: InputBorder.none,

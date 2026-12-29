@@ -235,10 +235,10 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
                   floating: false,
                   pinned: true,
                   leading: IconButton(
-                      icon: const Icon(Icons.arrow_back),
+                      icon: Icon(Icons.arrow_back),
                       onPressed: () => context.pop()),
                   actions: [
-                    const Icon(Icons.search),
+                    Icon(Icons.search),
                     const SizedBox(width: 16),
                     IconButton(
                         onPressed: () {
@@ -246,7 +246,7 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
                           ref.read(authViewModelProvider.notifier).logOut();
                           context.go(Routes.logIn);
                         },
-                        icon: const Icon(Icons.exit_to_app_rounded)),
+                        icon: Icon(Icons.exit_to_app_rounded)),
                   ],
                   flexibleSpace: LayoutBuilder(
                     builder: (context, constraints) {
@@ -272,16 +272,16 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
                     child: Column(
                       children: [
                         SettingsSection(
-                          settingsOptions: const [],
+                          settingsOptions: [],
                           actions: [
                             GestureDetector(
                               onTap: _setProfilePhoto,
                               child: const SettingsOptionWidget(
                                 key: Keys.settingsSetProfilePhotoOptions,
                                 icon: Icons.camera_alt_outlined,
-                                iconColor: Palette.primary,
+                                iconColor: ZenoraThemeColors.of(context).primaryAccent,
                                 text: "Set Profile Photo",
-                                color: Palette.primary,
+                                color: ZenoraThemeColors.of(context).primaryAccent,
                                 showDivider: false,
                               ),
                             ),

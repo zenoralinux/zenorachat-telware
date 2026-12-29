@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_profile_repository.dart';
@@ -454,10 +455,10 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Palette.secondary,
+        color: ZenoraThemeColors.of(context).surface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: selected ? Palette.primary : Palette.trinary,
+          color: selected ? ZenoraThemeColors.of(context).primaryAccent : ZenoraThemeColors.of(context).surfaceSecondary,
           width: selected ? 1.4 : 0.7,
         ),
       ),
@@ -472,7 +473,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
               Icon(
                 icon,
                 size: 23,
-                color: selected ? Palette.primary : Palette.accentText,
+                color: selected ? ZenoraThemeColors.of(context).primaryAccent : ZenoraThemeColors.of(context).secondaryText,
               ),
               const SizedBox(width: 13),
               Expanded(
@@ -481,8 +482,8 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
-                        color: Palette.primaryText,
+                      style: TextStyle(
+                        color: ZenoraThemeColors.of(context).primaryText,
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
@@ -490,8 +491,8 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
                     const SizedBox(height: 4),
                     Text(
                       subtitle,
-                      style: const TextStyle(
-                        color: Palette.accentText,
+                      style: TextStyle(
+                        color: ZenoraThemeColors.of(context).secondaryText,
                         fontSize: 13,
                         height: 1.35,
                       ),
@@ -503,7 +504,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
               Radio<String>(
                 value: value,
                 groupValue: _selectedVisibility,
-                activeColor: Palette.primary,
+                activeColor: ZenoraThemeColors.of(context).primaryAccent,
                 onChanged: _loading || _saving
                     ? null
                     : (next) {
@@ -519,26 +520,26 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
 
   Widget _buildUsernameStatus() {
     if (_checkingUsername) {
-      return const Text(
+      return Text(
         'Checking username availability…',
-        style: TextStyle(color: Palette.accentText, fontSize: 12),
+        style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 12),
       );
     }
     if (_usernameError != null) {
       return Text(
         _usernameError!,
-        style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+        style: TextStyle(color: Colors.redAccent, fontSize: 12),
       );
     }
     if (_usernameAvailable == true) {
-      return const Text(
+      return Text(
         'This username is available.',
         style: TextStyle(color: Colors.green, fontSize: 12),
       );
     }
-    return const Text(
+    return Text(
       '4–32 characters. Use English letters, numbers and underscores. Start with a letter.',
-      style: TextStyle(color: Palette.accentText, fontSize: 12, height: 1.35),
+      style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 12, height: 1.35),
     );
   }
 
@@ -547,7 +548,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
       margin: const EdgeInsets.only(top: 6, bottom: 14),
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: Palette.secondary,
+        color: ZenoraThemeColors.of(context).surface,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -555,12 +556,12 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
         children: [
           const Row(
             children: [
-              Icon(Icons.alternate_email, color: Palette.primary, size: 20),
+              Icon(Icons.alternate_email, color: ZenoraThemeColors.of(context).primaryAccent, size: 20),
               SizedBox(width: 9),
               Text(
                 'Public username',
                 style: TextStyle(
-                  color: Palette.primaryText,
+                  color: ZenoraThemeColors.of(context).primaryText,
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),
@@ -568,10 +569,10 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
             ],
           ),
           const SizedBox(height: 7),
-          const Text(
+          Text(
             'People can find this room in search and open it using this unique username.',
             style: TextStyle(
-              color: Palette.accentText,
+              color: ZenoraThemeColors.of(context).secondaryText,
               fontSize: 13,
               height: 1.35,
             ),
@@ -589,22 +590,22 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
             decoration: InputDecoration(
               counterText: '',
               filled: true,
-              fillColor: Palette.background,
+              fillColor: ZenoraThemeColors.of(context).appBackground,
               prefixText: '@',
-              prefixStyle: const TextStyle(color: Palette.primary, fontSize: 16),
+              prefixStyle: TextStyle(color: ZenoraThemeColors.of(context).primaryAccent, fontSize: 16),
               hintText: 'your_group_name',
-              hintStyle: const TextStyle(color: Palette.accentText),
+              hintStyle: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(9),
                 borderSide: BorderSide.none,
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(9),
-                borderSide: const BorderSide(color: Palette.trinary),
+                borderSide: BorderSide(color: ZenoraThemeColors.of(context).surfaceSecondary),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(9),
-                borderSide: const BorderSide(color: Palette.primary),
+                borderSide: BorderSide(color: ZenoraThemeColors.of(context).primaryAccent),
               ),
               suffixIcon: _checkingUsername
                   ? const Padding(
@@ -616,7 +617,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
                       ),
                     )
                   : _usernameAvailable == true
-                      ? const Icon(Icons.check_circle, color: Colors.green)
+                      ? Icon(Icons.check_circle, color: Colors.green)
                       : null,
             ),
           ),
@@ -627,14 +628,14 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
             const SizedBox(height: 12),
             Row(
               children: [
-                const Icon(Icons.link, size: 17, color: Palette.accentText),
+                Icon(Icons.link, size: 17, color: ZenoraThemeColors.of(context).secondaryText),
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
                     '@$_username',
                     textDirection: TextDirection.ltr,
-                    style: const TextStyle(
-                      color: Palette.primaryText,
+                    style: TextStyle(
+                      color: ZenoraThemeColors.of(context).primaryText,
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
                     ),
@@ -642,8 +643,8 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
                 ),
                 TextButton.icon(
                   onPressed: _saving ? null : () => _copyText('@$_username'),
-                  icon: const Icon(Icons.copy, size: 16),
-                  label: const Text('Copy'),
+                  icon: Icon(Icons.copy, size: 16),
+                  label: Text('Copy'),
                 ),
               ],
             ),
@@ -662,22 +663,22 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
           margin: const EdgeInsets.only(top: 6, bottom: 12),
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
-            color: Palette.secondary,
+            color: ZenoraThemeColors.of(context).surface,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.lock_outline, color: Palette.primary, size: 23),
+              Icon(Icons.lock_outline, color: ZenoraThemeColors.of(context).primaryAccent, size: 23),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
+                  children: [
                     Text(
                       'Private access only',
                       style: TextStyle(
-                        color: Palette.primaryText,
+                        color: ZenoraThemeColors.of(context).primaryText,
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                       ),
@@ -686,7 +687,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
                     Text(
                       'This room is hidden from public search and discovery. People can join only when an admin adds them or through an active invite link.',
                       style: TextStyle(
-                        color: Palette.accentText,
+                        color: ZenoraThemeColors.of(context).secondaryText,
                         fontSize: 13,
                         height: 1.4,
                       ),
@@ -702,20 +703,20 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(13),
             decoration: BoxDecoration(
-              color: Palette.secondary,
+              color: ZenoraThemeColors.of(context).surface,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Palette.trinary),
+              border: Border.all(color: ZenoraThemeColors.of(context).surfaceSecondary),
             ),
             child: const Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.info_outline, color: Palette.accentText, size: 19),
+                Icon(Icons.info_outline, color: ZenoraThemeColors.of(context).secondaryText, size: 19),
                 SizedBox(width: 9),
                 Expanded(
                   child: Text(
                     'Saving this change permanently removes the public username. If you make the room public again later, you must choose a new available username.',
                     style: TextStyle(
-                      color: Palette.accentText,
+                      color: ZenoraThemeColors.of(context).secondaryText,
                       fontSize: 12,
                       height: 1.4,
                     ),
@@ -726,23 +727,23 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
           ),
         Container(
           decoration: BoxDecoration(
-            color: Palette.secondary,
+            color: ZenoraThemeColors.of(context).surface,
             borderRadius: BorderRadius.circular(11),
           ),
           child: ListTile(
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
-            leading: const Icon(Icons.link, color: Palette.primary),
-            title: const Text(
+            leading: Icon(Icons.link, color: ZenoraThemeColors.of(context).primaryAccent),
+            title: Text(
               'Manage Invite Links',
-              style: TextStyle(color: Palette.primaryText, fontSize: 15),
+              style: TextStyle(color: ZenoraThemeColors.of(context).primaryText, fontSize: 15),
             ),
-            subtitle: const Text(
+            subtitle: Text(
               'Create, copy and revoke links for this room',
-              style: TextStyle(color: Palette.accentText, fontSize: 12),
+              style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 12),
             ),
             trailing:
-                const Icon(Icons.chevron_right, color: Palette.accentText),
+                Icon(Icons.chevron_right, color: ZenoraThemeColors.of(context).secondaryText),
             onTap: _saving ? null : _openInviteLinks,
           ),
         ),
@@ -761,7 +762,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
             Icon(
               denied ? Icons.lock_outline : Icons.cloud_off_outlined,
               size: 42,
-              color: Palette.accentText,
+              color: ZenoraThemeColors.of(context).secondaryText,
             ),
             const SizedBox(height: 14),
             Text(
@@ -769,8 +770,8 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
                   ? 'Only the room owner or main site administrator can change its type.'
                   : 'Could not load this room type settings.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Palette.primaryText,
+              style: TextStyle(
+                color: ZenoraThemeColors.of(context).primaryText,
                 fontSize: 14,
                 height: 1.4,
               ),
@@ -779,7 +780,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
               const SizedBox(height: 14),
               OutlinedButton(
                 onPressed: _loading ? null : _loadRoomProfile,
-                child: const Text('Try Again'),
+                child: Text('Try Again'),
               ),
             ],
           ],
@@ -795,14 +796,14 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
         : 'Private';
 
     return Scaffold(
-      backgroundColor: Palette.background,
+      backgroundColor: ZenoraThemeColors.of(context).appBackground,
       appBar: AppBar(
-        backgroundColor: Palette.secondary,
+        backgroundColor: ZenoraThemeColors.of(context).surface,
         elevation: 0,
         title: Text(
           _roomTitle,
-          style: const TextStyle(
-            color: Palette.primaryText,
+          style: TextStyle(
+            color: ZenoraThemeColors.of(context).primaryText,
             fontSize: 19,
             fontWeight: FontWeight.w600,
           ),
@@ -819,7 +820,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
                 : Text(
                     'Done',
                     style: TextStyle(
-                      color: _canSave ? Palette.primary : Palette.accentText,
+                      color: _canSave ? ZenoraThemeColors.of(context).primaryAccent : ZenoraThemeColors.of(context).secondaryText,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -838,8 +839,8 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
                     children: [
                       Text(
                         'Choose whether this $_roomLabel should be public or private.',
-                        style: const TextStyle(
-                          color: Palette.accentText,
+                        style: TextStyle(
+                          color: ZenoraThemeColors.of(context).secondaryText,
                           fontSize: 13,
                           height: 1.35,
                         ),
@@ -868,7 +869,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
                           style: TextStyle(
                             color: _statusIsError
                                 ? Colors.redAccent
-                                : Palette.accentText,
+                                : ZenoraThemeColors.of(context).secondaryText,
                             fontSize: 13,
                           ),
                         ),
@@ -881,13 +882,13 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
                                 ? Icons.public
                                 : Icons.lock_outline,
                             size: 16,
-                            color: Palette.accentText,
+                            color: ZenoraThemeColors.of(context).secondaryText,
                           ),
                           const SizedBox(width: 7),
                           Text(
                             'Current server state: $currentStateLabel',
-                            style: const TextStyle(
-                              color: Palette.accentText,
+                            style: TextStyle(
+                              color: ZenoraThemeColors.of(context).secondaryText,
                               fontSize: 12,
                             ),
                           ),

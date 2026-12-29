@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_privacy_repository.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_radio_button_widget.dart';
@@ -39,14 +40,14 @@ class _PhonePrivacyScreenState extends ConsumerState<PhonePrivacyScreen> {
       if (!mounted) return;
       setState(() => _privateUsernameDraft = null);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Private username privacy updated')),
+        SnackBar(content: Text('Private username privacy updated')),
       );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Could not update private username privacy: $error'),
-          backgroundColor: Palette.error,
+          backgroundColor: ZenoraThemeColors.of(context).error,
         ),
       );
     }
@@ -94,7 +95,7 @@ class _PhonePrivacyScreenState extends ConsumerState<PhonePrivacyScreen> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.check),
+                  : Icon(Icons.check),
             ),
         ],
       ),
@@ -104,7 +105,7 @@ class _PhonePrivacyScreenState extends ConsumerState<PhonePrivacyScreen> {
             SettingsSection(
               containerKey: const ValueKey('private-username-privacy-section'),
               title: 'Who can see my private username?',
-              settingsOptions: const [],
+              settingsOptions: [],
               actions: [
                 SettingsRadioButtonWidget(
                   key: const ValueKey('private-username-privacy-everybody'),
@@ -144,7 +145,7 @@ class _PhonePrivacyScreenState extends ConsumerState<PhonePrivacyScreen> {
             const SizedBox(height: Dimensions.sectionGaps),
             SettingsSection(
               title: 'Private Username Exceptions',
-              settingsOptions: const [],
+              settingsOptions: [],
               actions: [
                 if (selectedPrivateUsername != 'everybody')
                   SettingsOptionWidget(
@@ -175,7 +176,7 @@ class _PhonePrivacyScreenState extends ConsumerState<PhonePrivacyScreen> {
                 child: Text(
                   'Could not load Private Username privacy: ' +
                       privacyState.error.toString(),
-                  style: TextStyle(color: Palette.error),
+                  style: TextStyle(color: ZenoraThemeColors.of(context).error),
                 ),
               ),
           ],

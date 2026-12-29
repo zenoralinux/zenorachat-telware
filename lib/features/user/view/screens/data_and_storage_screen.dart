@@ -8,6 +8,7 @@ import 'package:telware_cross_platform/core/services/zenora_auto_download_coordi
 import 'package:telware_cross_platform/core/services/zenora_data_usage_service.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_toggle_switch_widget.dart';
@@ -82,7 +83,7 @@ class _DataAndStorageScreenState extends ConsumerState<DataAndStorageScreen> {
           children: [
             SettingsSection(
               title: 'Disk and network usage',
-              settingsOptions: const [],
+              settingsOptions: [],
               actions: [
                 SettingsOptionWidget(
                   icon: Icons.storage_outlined,
@@ -108,7 +109,7 @@ class _DataAndStorageScreenState extends ConsumerState<DataAndStorageScreen> {
             const SizedBox(height: Dimensions.sectionGaps),
             SettingsSection(
               title: 'Automatic media download',
-              settingsOptions: const [],
+              settingsOptions: [],
               actions: [
                 SettingsToggleSwitchWidget(
                   text: 'When using mobile data',
@@ -145,7 +146,7 @@ class _DataAndStorageScreenState extends ConsumerState<DataAndStorageScreen> {
                 ),
                 SettingsOptionWidget(
                   text: 'Reset Auto-Download Settings',
-                  color: Palette.error,
+                  color: ZenoraThemeColors.of(context).error,
                   showDivider: false,
                   onTap: _resetAutoDownloadSettings,
                 ),
