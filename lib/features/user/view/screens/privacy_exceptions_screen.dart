@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/features/auth/view/widget/auth_floating_action_button.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/member_tile_widget.dart';
@@ -189,7 +190,7 @@ class _PrivacyExceptionsScreenState
     }
     if (_selected.length >= 100) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('You can select up to 100 users.')),
+        SnackBar(content: Text('You can select up to 100 users.')),
       );
       return;
     }
@@ -293,13 +294,13 @@ class _PrivacyExceptionsScreenState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off, color: Palette.accentText, size: 30),
+              Icon(Icons.cloud_off, color: ZenoraThemeColors.of(context).secondaryText, size: 30),
               const SizedBox(height: 10),
-              const Text('Could not load users.'),
+              Text('Could not load users.'),
               const SizedBox(height: 8),
               TextButton(
                 onPressed: () => _search(_searchController.text),
-                child: const Text('Retry'),
+                child: Text('Retry'),
               ),
             ],
           ),
@@ -312,7 +313,7 @@ class _PrivacyExceptionsScreenState
       return Center(
         child: Text(
           hasQuery ? 'No users found' : 'No contacts found',
-          style: const TextStyle(color: Palette.accentText),
+          style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
         ),
       );
     }
@@ -344,28 +345,28 @@ class _PrivacyExceptionsScreenState
 
   Widget _buildPickerScreen() {
     return Scaffold(
-      backgroundColor: Palette.background,
+      backgroundColor: ZenoraThemeColors.of(context).appBackground,
       appBar: AppBar(
-        backgroundColor: Palette.secondary,
+        backgroundColor: ZenoraThemeColors.of(context).surface,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: Icon(Icons.arrow_back),
           onPressed: _saving ? null : _closePicker,
         ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Add Users',
               style: TextStyle(
-                color: Palette.primaryText,
+                color: ZenoraThemeColors.of(context).primaryText,
                 fontSize: Sizes.primaryText,
                 fontWeight: FontWeight.w500,
               ),
             ),
             Text(
               '${_selected.length} selected',
-              style: const TextStyle(
-                color: Palette.accentText,
+              style: TextStyle(
+                color: ZenoraThemeColors.of(context).secondaryText,
                 fontSize: Sizes.secondaryText,
                 fontWeight: FontWeight.w500,
               ),
@@ -381,10 +382,10 @@ class _PrivacyExceptionsScreenState
               controller: _searchController,
               onChanged: _onSearchChanged,
               textInputAction: TextInputAction.search,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: 'Add contacts to your privacy list',
-                hintStyle: TextStyle(color: Palette.accentText),
-                prefixIcon: Icon(Icons.search, color: Palette.accentText),
+                hintStyle: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
+                prefixIcon: Icon(Icons.search, color: ZenoraThemeColors.of(context).secondaryText),
                 border: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 enabledBorder: InputBorder.none,
@@ -415,13 +416,13 @@ class _PrivacyExceptionsScreenState
           IconButton(
             tooltip: 'Add users',
             onPressed: _saving || _loading ? null : _openPicker,
-            icon: const Icon(Icons.person_add_alt_1_outlined),
+            icon: Icon(Icons.person_add_alt_1_outlined),
           ),
         ],
       ),
       body: Column(
         children: [
-          if (_loading) const LinearProgressIndicator(minHeight: 2),
+          if (_loading) LinearProgressIndicator(minHeight: 2),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.all(12),
@@ -443,7 +444,7 @@ class _PrivacyExceptionsScreenState
                               Icon(
                                 Icons.people_outline_rounded,
                                 size: 42,
-                                color: Palette.accentText,
+                                color: ZenoraThemeColors.of(context).secondaryText,
                               ),
                               const SizedBox(height: 12),
                               Text(
@@ -454,7 +455,7 @@ class _PrivacyExceptionsScreenState
                               Text(
                                 'Add people whose access should override this privacy setting.',
                                 textAlign: TextAlign.center,
-                                style: TextStyle(color: Palette.accentText),
+                                style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
                               ),
                             ],
                           ),
@@ -463,7 +464,7 @@ class _PrivacyExceptionsScreenState
                     : ListView.separated(
                         itemCount: _existing.length,
                         separatorBuilder: (_, __) =>
-                            const Divider(height: 1, indent: 72),
+                            Divider(height: 1, indent: 72),
                         itemBuilder: (context, index) {
                           final user = _existing[index];
                           final id = _userId(user);
@@ -482,7 +483,7 @@ class _PrivacyExceptionsScreenState
                               tooltip: 'Remove',
                               onPressed:
                                   _saving ? null : () => _removeUser(id),
-                              icon: const Icon(Icons.close),
+                              icon: Icon(Icons.close),
                             ),
                           );
                         },

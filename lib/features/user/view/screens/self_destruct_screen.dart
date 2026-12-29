@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/view/widget/animated_snack_bar_widget.dart';
 import 'package:telware_cross_platform/features/user/repository/user_local_repository.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_radio_button_widget.dart';
@@ -77,7 +78,7 @@ class _SelfDestructScreen extends ConsumerState<SelfDestructScreen> with TickerP
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: AnimatedSnackBarWidget(
-              icon: const Icon(Icons.upgrade_rounded),
+              icon: Icon(Icons.upgrade_rounded),
               text: next.message ?? 'Invite permissions updated successfully',
             ),
           ),
@@ -87,10 +88,10 @@ class _SelfDestructScreen extends ConsumerState<SelfDestructScreen> with TickerP
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: AnimatedSnackBarWidget(
-              icon: const Icon(Icons.error_outline_rounded),
+              icon: Icon(Icons.error_outline_rounded),
               text: next.message ?? 'Failed to update invite permissions',
             ),
-            backgroundColor: Palette.error,
+            backgroundColor: ZenoraThemeColors.of(context).error,
           ),
         );
       }
@@ -103,7 +104,7 @@ class _SelfDestructScreen extends ConsumerState<SelfDestructScreen> with TickerP
           if (_showSaveButton)
             IconButton(
               onPressed: _updatePrivacy,
-              icon: const Icon(Icons.check),
+              icon: Icon(Icons.check),
             ),
         ],
       ),
@@ -121,7 +122,7 @@ class _SelfDestructScreen extends ConsumerState<SelfDestructScreen> with TickerP
             SettingsSection(
               containerKey: ValueKey("self-destruct-timer${WidgetKeys.settingsSectionSuffix.value}"),
               title: "Self-Destruct Timer",
-              settingsOptions: const [],
+              settingsOptions: [],
               actions: [
                 SettingsRadioButtonWidget(
                   key: ValueKey("self-destruct-timer-off${WidgetKeys.settingsRadioOptionSuffix.value}"),
