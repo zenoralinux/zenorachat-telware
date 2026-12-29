@@ -5,10 +5,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/providers/user_provider.dart';
-import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
-import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/theme/zenora_theme_controller.dart';
 import 'package:telware_cross_platform/core/theme/zenora_theme_transition.dart';
@@ -161,7 +159,7 @@ class AppDrawer extends ConsumerWidget {
             }),
         _drawerItem(context, Icons.settings_outlined, 'Settings',
             route: Routes.settings),
-        const Divider(thickness: 0.3, color: Palette.black, height: 0),
+        Divider(thickness: 0.3, color: Theme.of(context).dividerColor, height: 0),
         _drawerItem(context, Icons.person_add_outlined, 'Invite Friends'),
         _drawerItem(context, Icons.info_outlined, 'Zenora chat Features'),
       ],

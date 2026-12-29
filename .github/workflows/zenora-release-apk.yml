@@ -728,6 +728,12 @@ jobs:
             lib/features/chat/view/widget/zenora_voice_message_widget.dart \
             lib/features/chat/view/widget/zenora_music_message_widget.dart \
             lib/features/chat/view/widget/document_message_widget.dart \
+            lib/features/chat/view/widget/emoji_picker_widget.dart \
+            lib/features/chat/view/widget/chat_tile_widget.dart \
+            lib/features/home/view/screens/inbox_screen.dart \
+            lib/features/user/view/widget/settings_section.dart \
+            lib/features/user/view/widget/profile_header_widget.dart \
+            lib/features/user/view/screens/settings_screen.dart \
             test/core/theme/zenora_theme_colors_test.dart
           flutter test test/core/theme/zenora_theme_colors_test.dart
           echo "Light/Dark theme tokens, Telegram Day chat bubbles, appearance sync and circular reveal verified."

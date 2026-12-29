@@ -610,6 +610,7 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
     return ValueListenableBuilder<ZenoraMusicTrack?>(
       valueListenable: service.currentTrackNotifier,
       builder: (context, track, _) {
+        final themeColors = ZenoraThemeColors.of(context);
         if (!zenoraMusicMiniPlayerShouldShow(roomId, track)) {
           return const SizedBox.shrink();
         }
@@ -621,10 +622,10 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
             height: 48,
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
             decoration: BoxDecoration(
-              color: Palette.secondary,
+              color: themeColors.composerSurface,
               borderRadius: BorderRadius.circular(13),
               border: Border.all(
-                color: metadataColor.withOpacity(0.18),
+                color: ZenoraThemeColors.of(context).drawerSecondaryText.withOpacity(0.18),
               ),
               boxShadow: [
                 BoxShadow(
@@ -676,7 +677,7 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  color: Palette.primaryText,
+                                  color: themeColors.composerText,
                                   fontSize: 12,
                                   height: 1.25,
                                   fontWeight: FontWeight.w700,
@@ -690,7 +691,7 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  color: Palette.accentText,
+                                  color: themeColors.composerSecondaryText,
                                   fontSize: 10,
                                   height: 1.2,
                                 ),
@@ -720,7 +721,7 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
                         playing
                             ? Icons.pause_rounded
                             : Icons.play_arrow_rounded,
-                        color: Palette.primaryText,
+                        color: themeColors.composerText,
                         size: 19,
                       ),
                     );
@@ -737,7 +738,7 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
                   onPressed: () => unawaited(service.stopPlayback()),
                   icon: Icon(
                     Icons.close_rounded,
-                    color: Palette.primaryText.withOpacity(0.72),
+                    color: themeColors.composerSecondaryText.withOpacity(0.72),
                     size: 17,
                   ),
                 ),
@@ -750,11 +751,11 @@ class ZenoraMusicMiniPlayer extends StatelessWidget {
   }
 
   Widget _miniArtworkFallback() => Container(
-        color: Palette.trinary,
+        color: themeColors.composerSurface,
         alignment: Alignment.center,
         child: const Icon(
           Icons.music_note_rounded,
-          color: Palette.accent,
+          color: Theme.of(context).colorScheme.primary,
           size: 20,
         ),
       );

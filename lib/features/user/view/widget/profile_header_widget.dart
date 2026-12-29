@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 
 class ProfileHeader extends ConsumerWidget {
   final BoxConstraints constraints;
@@ -34,6 +35,7 @@ class ProfileHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final themeColors = ZenoraThemeColors.of(context);
     final double factor = _calculateFactor(constraints);
     final identity = avatarIdentity?.trim() ?? '';
     final avatarColor = identity.isEmpty
@@ -56,9 +58,9 @@ class ProfileHeader extends ConsumerWidget {
               child: photoBytes == null
                   ? Text(
                       getInitials(displayName),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w500,
-                        color: Palette.primaryText,
+                        color: themeColors.drawerText,
                       ),
                     )
                   : null,
@@ -88,7 +90,7 @@ class ProfileHeader extends ConsumerWidget {
                           ? const Color(0xFF35C759)
                           : substring!.toLowerCase() == 'service notification'
                               ? const Color(0xFF3390EC)
-                              : Palette.accentText,
+                              : themeColors.drawerSecondaryText,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),

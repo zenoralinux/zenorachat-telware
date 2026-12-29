@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/user/view/widget/section_title_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
@@ -41,6 +42,7 @@ class SettingsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
     final ValueKey<String>? sectionKey = containerKey ??
         (title != ""
             ? ValueKey(
@@ -50,7 +52,7 @@ class SettingsSection extends StatelessWidget {
       children: [
         Container(
             key: sectionKey,
-            color: Palette.secondary,
+            color: themeColors.composerSurface,
             child: Column(
               children: [
                 if (title != "")
@@ -105,10 +107,10 @@ class SettingsSection extends StatelessWidget {
                             trailingFontSize: option["trailingFontSize"],
                             trailingPadding: option["trailingPadding"],
                             iconColor:
-                                option["iconColor"] ?? Palette.accentText,
-                            color: option["color"] ?? Palette.primaryText,
+                                option["iconColor"] ?? themeColors.composerSecondaryText,
+                            color: option["color"] ?? themeColors.composerText,
                             subtextColor:
-                                option["subtextColor"] ?? Palette.accentText,
+                                option["subtextColor"] ?? themeColors.composerSecondaryText,
                             showDivider: index != settingsOptions.length - 1,
                             onTap: onTap,
                             onLongPress: option["onLongPress"],
@@ -134,7 +136,7 @@ class SettingsSection extends StatelessWidget {
                     style: TextStyle(
                         height: trailingLineHeight,
                         fontSize: trailingFontSize ?? Dimensions.fontSizeSmall,
-                        color: Palette.accentText)),
+                        color: themeColors.composerSecondaryText)),
               ],
             ),
           ),

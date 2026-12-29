@@ -545,8 +545,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                   alignment: Alignment.center,
                   child: Text(
                     count > 99 ? '99+' : count.toString(),
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: ZenoraThemeColors.of(context).composerText,
                       fontSize: 10,
                       height: 1,
                       fontWeight: FontWeight.w700,
@@ -729,7 +729,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   Widget _buildChannelMuteBar({required bool showUnmute}) {
     return Container(
       width: double.infinity,
-      color: Palette.trinary,
+      color: ZenoraThemeColors.of(context).composerSurface,
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       child: SafeArea(
         top: false,
@@ -740,9 +740,9 @@ class _ChatScreen extends ConsumerState<ChatScreen>
             onPressed: _channelMuteActionBusy ? null : _toggleChannelMute,
             style: FilledButton.styleFrom(
               backgroundColor: Palette.quaternary,
-              foregroundColor: Palette.primaryText,
+              foregroundColor: ZenoraThemeColors.of(context).composerText,
               disabledBackgroundColor: Palette.quaternary,
-              disabledForegroundColor: Palette.accentText,
+              disabledForegroundColor: ZenoraThemeColors.of(context).composerSecondaryText,
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
@@ -825,7 +825,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   Widget _buildPrivateBlockBar({required bool showUnblock}) {
     return Container(
       width: double.infinity,
-      color: Palette.trinary,
+      color: ZenoraThemeColors.of(context).composerSurface,
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       child: SafeArea(
         top: false,
@@ -836,10 +836,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 child: FilledButton.icon(
                   onPressed: _blockActionBusy ? null : _unblockCurrentPeer,
                   style: FilledButton.styleFrom(
-                    backgroundColor: Palette.primary,
-                    foregroundColor: Colors.white,
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: ZenoraThemeColors.of(context).composerText,
                     disabledBackgroundColor: Palette.quaternary,
-                    disabledForegroundColor: Palette.accentText,
+                    disabledForegroundColor: ZenoraThemeColors.of(context).composerSecondaryText,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -851,7 +851,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.lock_open_rounded, size: 19),
+                      : Icon(Icons.lock_open_rounded, size: 19),
                   label: Text(_blockActionBusy ? 'Please wait…' : 'Unblock user'),
                 ),
               )
@@ -861,14 +861,14 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.lock_outline_rounded,
-                        size: 18, color: Palette.accentText),
+                        size: 18, color: ZenoraThemeColors.of(context).composerSecondaryText),
                     SizedBox(width: 9),
                     Flexible(
                       child: Text(
                         "You can't send messages to this user.",
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: Palette.accentText,
+                          color: ZenoraThemeColors.of(context).composerSecondaryText,
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
                         ),
@@ -884,7 +884,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   Widget _buildBotStartBar() {
     return Container(
       width: double.infinity,
-      color: Palette.trinary,
+      color: ZenoraThemeColors.of(context).composerSurface,
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       child: SafeArea(
         top: false,
@@ -899,7 +899,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.play_arrow_rounded),
+                : Icon(Icons.play_arrow_rounded),
             label: Text(_botStartBusy ? 'PLEASE WAIT…' : 'START'),
           ),
         ),
@@ -2630,13 +2630,13 @@ class _ChatScreen extends ConsumerState<ChatScreen>
               Icon(
                 _chatSearchError == null ? Icons.search_off_rounded : Icons.error_outline,
                 size: 38,
-                color: Palette.accentText,
+                color: ZenoraThemeColors.of(context).composerSecondaryText,
               ),
               const SizedBox(height: 12),
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Palette.accentText),
+                style: TextStyle(color: ZenoraThemeColors.of(context).composerSecondaryText),
               ),
             ],
           ),
@@ -2668,7 +2668,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                       )
                     : TextButton(
                         onPressed: _loadMoreChatSearchResults,
-                        child: const Text('Load older results'),
+                        child: Text('Load older results'),
                       ),
               ),
             );
@@ -2678,7 +2678,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           return ListTile(
             key: ValueKey('chat-search-result-${message.id ?? index}'),
             selected: index == _currentMatchIndex,
-            selectedTileColor: Palette.trinary,
+            selectedTileColor: ZenoraThemeColors.of(context).composerSurface,
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
             leading: SizedBox(
               width: 40,
@@ -2689,7 +2689,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
               _chatSearchSenderLabel(message),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+              style: TextStyle(fontWeight: FontWeight.w600),
             ),
             subtitle: Text(
               _chatSearchPreview(message),
@@ -2698,8 +2698,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
             ),
             trailing: Text(
               DateFormat('MMM d').format(message.timestamp),
-              style: const TextStyle(
-                color: Palette.accentText,
+              style: TextStyle(
+                color: ZenoraThemeColors.of(context).composerSecondaryText,
                 fontSize: 11,
               ),
             ),
@@ -2770,8 +2770,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, updateDialog) => AlertDialog(
-          backgroundColor: Palette.secondary,
-          title: const Text('Search filters'),
+          backgroundColor: ZenoraThemeColors.of(context).composerSurface,
+          title: Text('Search filters'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -2828,7 +2828,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                   children: [
                     Expanded(
                       child: TextButton.icon(
-                        icon: const Icon(Icons.calendar_today, size: 16),
+                        icon: Icon(Icons.calendar_today, size: 16),
                         label: Text(
                           dateFrom == null
                               ? 'From date'
@@ -2852,7 +2852,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                     ),
                     Expanded(
                       child: TextButton.icon(
-                        icon: const Icon(Icons.calendar_today, size: 16),
+                        icon: Icon(Icons.calendar_today, size: 16),
                         label: Text(
                           dateTo == null
                               ? 'To date'
@@ -2879,7 +2879,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 if (validationError != null)
                   Text(
                     validationError!,
-                    style: const TextStyle(color: Palette.error, fontSize: 12),
+                    style: TextStyle(color: Palette.error, fontSize: 12),
                   ),
               ],
             ),
@@ -2890,11 +2890,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 dialogContext,
                 <String, dynamic>{'clear': true},
               ),
-              child: const Text('Clear'),
+              child: Text('Clear'),
             ),
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
+              child: Text('Cancel'),
             ),
             TextButton(
               onPressed: () {
@@ -2916,7 +2916,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                   },
                 );
               },
-              child: const Text('Apply'),
+              child: Text('Apply'),
             ),
           ],
         ),
@@ -2951,30 +2951,30 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.cloud_off_outlined,
               size: 38,
-              color: Palette.accentText,
+              color: ZenoraThemeColors.of(context).composerSecondaryText,
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Could not load messages',
               style: TextStyle(
-                color: Palette.primaryText,
+                color: ZenoraThemeColors.of(context).composerText,
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Check your connection and try again.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Palette.accentText, fontSize: 13),
+              style: TextStyle(color: ZenoraThemeColors.of(context).composerSecondaryText, fontSize: 13),
             ),
             const SizedBox(height: 14),
             FilledButton(
               onPressed: _retryInitialHistoryLoad,
-              child: const Text('Try Again'),
+              child: Text('Try Again'),
             ),
           ],
         ),
@@ -2990,8 +2990,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
             ? 'Join Channel'
             : 'Join Group';
     return Container(
-      decoration: const BoxDecoration(
-        color: Palette.secondary,
+      decoration: BoxDecoration(
+        color: ZenoraThemeColors.of(context).composerSurface,
         border: Border(
           top: BorderSide(color: Palette.quaternary, width: 0.7),
         ),
@@ -3002,10 +3002,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         height: 46,
         child: FilledButton.icon(
           style: FilledButton.styleFrom(
-            backgroundColor: Palette.primary,
-            foregroundColor: Colors.white,
+            backgroundColor: Theme.of(context).colorScheme.primary,
+            foregroundColor: ZenoraThemeColors.of(context).composerText,
             disabledBackgroundColor: Palette.quaternary,
-            disabledForegroundColor: Palette.accentText,
+            disabledForegroundColor: ZenoraThemeColors.of(context).composerSecondaryText,
             elevation: 0,
             minimumSize: const Size.fromHeight(46),
             shape: RoundedRectangleBorder(
@@ -3167,7 +3167,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           appBar: !_messageSelection.isActive
               ? AppBar(
                   leading: IconButton(
-                    icon: const Icon(Icons.arrow_back),
+                    icon: Icon(Icons.arrow_back),
                     onPressed: () {
                       if (isShowAsList) {
                         setState(() {
@@ -3228,7 +3228,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                           decoration: const InputDecoration(
                             hintText: 'Search',
                             hintStyle: TextStyle(
-                                color: Palette.accentText,
+                                color: ZenoraThemeColors.of(context).composerSecondaryText,
                                 fontWeight: FontWeight.w400),
                             border: InputBorder.none,
                             focusedBorder: InputBorder.none,
@@ -3251,36 +3251,36 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                               ? Icons.filter_alt
                               : Icons.tune,
                           color: _hasActiveChatSearchFilters
-                              ? Palette.primary
-                              : Palette.primaryText,
+                              ? Theme.of(context).colorScheme.primary
+                              : ZenoraThemeColors.of(context).composerText,
                         ),
                         onPressed: _openChatSearchFilters,
                       )
                     else if (!_isRoomPreview)
                       IconButton(
-                        icon: const Icon(Icons.more_vert),
+                        icon: Icon(Icons.more_vert),
                         onPressed: _showMoreSettings,
                       ),
                   ],
                 )
               : AppBar(
-                  backgroundColor: Palette.secondary,
+                  backgroundColor: ZenoraThemeColors.of(context).composerSurface,
                   leading: IconButton(
                     tooltip: 'Clear selection',
                     onPressed: _clearMessageSelection,
-                    icon: const Icon(Icons.close, color: Colors.white),
+                    icon: Icon(Icons.close, color: ZenoraThemeColors.of(context).composerText),
                   ),
                   title: Text(
                     '${selectedMessages.length} selected',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 18),
+                    style: TextStyle(color: ZenoraThemeColors.of(context).composerText, fontSize: 18),
                   ),
                   actions: [
                     if (selectedMessages.length == 1)
                       IconButton(
                         tooltip: 'Reply',
-                        icon: const Icon(Icons.reply, color: Colors.white),
+                        icon: Icon(Icons.reply, color: ZenoraThemeColors.of(context).composerText),
                         onPressed: () {
                           final messages = _currentSelectedMessages();
                           if (messages.length != 1) return;
@@ -3292,18 +3292,18 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                       ),
                     IconButton(
                       tooltip: 'Copy',
-                      icon: const Icon(Icons.copy, color: Colors.white),
+                      icon: Icon(Icons.copy, color: ZenoraThemeColors.of(context).composerText),
                       onPressed: _copySelectedMessages,
                     ),
                     IconButton(
                       tooltip: 'Forward',
-                      icon: const Icon(FontAwesomeIcons.share, color: Colors.white),
+                      icon: Icon(FontAwesomeIcons.share, color: ZenoraThemeColors.of(context).composerText),
                       onPressed: _forwardSelectedMessages,
                     ),
                     if (_canDeleteSelectedMessages)
                       IconButton(
                         tooltip: 'Delete',
-                        icon: const Icon(Icons.delete_outline, color: Colors.white),
+                        icon: Icon(Icons.delete_outline, color: ZenoraThemeColors.of(context).composerText),
                         onPressed: _confirmDeleteSelectedMessages,
                       ),
                   ],
@@ -3511,7 +3511,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                           )
                         else if (!_messageSelection.isActive)
                           Container(
-                            color: Palette.trinary,
+                            color: ZenoraThemeColors.of(context).composerSurface,
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16.0, vertical: 8.0),
                             child: Row(
@@ -3519,22 +3519,22 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                               children: [
                                 IconButton(
                                   key: ChatKeys.chatSearchDatePicker,
-                                  icon: const Icon(Icons.edit_calendar),
+                                  icon: Icon(Icons.edit_calendar),
                                   onPressed: () {
                                     // Show the Cupertino Date Picker when the icon is pressed
                                     DatePicker.showDatePicker(
                                       context,
                                       pickerTheme: const DateTimePickerTheme(
-                                        backgroundColor: Palette.secondary,
+                                        backgroundColor: ZenoraThemeColors.of(context).composerSurface,
                                         itemTextStyle: TextStyle(
-                                          color: Palette.primaryText,
+                                          color: ZenoraThemeColors.of(context).composerText,
                                           fontSize: 20,
                                           fontWeight: FontWeight.w600,
                                         ),
                                         confirm: Text(
                                           'Jump to date',
                                           style: TextStyle(
-                                            color: Palette.primary,
+                                            color: Theme.of(context).colorScheme.primary,
                                             fontSize: 18,
                                             fontWeight: FontWeight.w500,
                                           ),
@@ -3564,8 +3564,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                     isShowAsList
                                         ? '$_numberOfMatches result${_numberOfMatches != 1 ? 's' : ''}'
                                         : '$_currentMatch of $_numberOfMatches',
-                                    style: const TextStyle(
-                                      color: Palette.primaryText,
+                                    style: TextStyle(
+                                      color: ZenoraThemeColors.of(context).composerText,
                                       fontWeight: FontWeight.w500,
                                     ),
                                   )
@@ -3577,8 +3577,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                       _chatSearchError ?? 'No results',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Palette.accentText,
+                                      style: TextStyle(
+                                        color: ZenoraThemeColors.of(context).composerSecondaryText,
                                         fontWeight: FontWeight.w500,
                                       ),
                                     ),
@@ -3595,8 +3595,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                         isShowAsList
                                             ? 'Show as Chat'
                                             : 'Show as List',
-                                        style: const TextStyle(
-                                          color: Palette.accent,
+                                        style: TextStyle(
+                                          color: Theme.of(context).colorScheme.primary,
                                           fontSize: 16,
                                         ),
                                       ),
@@ -3783,7 +3783,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
               'icon': Icons.volume_up_outlined,
               'text': 'Mute',
               'value': 'no-close',
-              'trailing': const Icon(Icons.arrow_forward_ios_rounded,
+              'trailing': Icon(Icons.arrow_forward_ios_rounded,
                   color: Palette.inactiveSwitch, size: 16)
             },
           ];
@@ -3830,7 +3830,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Palette.secondary,
+      backgroundColor: ZenoraThemeColors.of(context).composerSurface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -3846,7 +3846,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                   width: 38,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Palette.accentText.withOpacity(0.55),
+                    color: ZenoraThemeColors.of(context).composerSecondaryText.withOpacity(0.55),
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
@@ -3854,8 +3854,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
               const SizedBox(height: 18),
               Text(
                 clearHistory ? 'Clear chat history' : 'Delete chat',
-                style: const TextStyle(
-                  color: Palette.primaryText,
+                style: TextStyle(
+                  color: ZenoraThemeColors.of(context).composerText,
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                 ),
@@ -3865,8 +3865,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 clearHistory
                     ? 'Choose who should lose the messages in this private chat.'
                     : 'Choose whether this private conversation is removed only for you or for both participants.',
-                style: const TextStyle(
-                  color: Palette.accentText,
+                style: TextStyle(
+                  color: ZenoraThemeColors.of(context).composerSecondaryText,
                   fontSize: 13,
                   height: 1.4,
                 ),
@@ -3874,35 +3874,35 @@ class _ChatScreen extends ConsumerState<ChatScreen>
               const SizedBox(height: 14),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(
+                leading: Icon(
                   Icons.person_outline_rounded,
-                  color: Palette.primaryText,
+                  color: ZenoraThemeColors.of(context).composerText,
                 ),
-                title: const Text(
+                title: Text(
                   'Delete for me',
-                  style: TextStyle(color: Palette.primaryText),
+                  style: TextStyle(color: ZenoraThemeColors.of(context).composerText),
                 ),
                 subtitle: Text(
                   clearHistory
                       ? 'The other participant keeps their messages.'
                       : 'The chat remains available to the other participant.',
-                  style: const TextStyle(color: Palette.accentText, fontSize: 12),
+                  style: TextStyle(color: ZenoraThemeColors.of(context).composerSecondaryText, fontSize: 12),
                 ),
                 onTap: () => Navigator.of(sheetContext).pop('me'),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(
+                leading: Icon(
                   Icons.people_outline_rounded,
                   color: Palette.error,
                 ),
-                title: const Text(
+                title: Text(
                   'Delete for both participants',
-                  style: TextStyle(color: Palette.primaryText),
+                  style: TextStyle(color: ZenoraThemeColors.of(context).composerText),
                 ),
-                subtitle: const Text(
+                subtitle: Text(
                   'Remove the existing messages for both sides.',
-                  style: TextStyle(color: Palette.accentText, fontSize: 12),
+                  style: TextStyle(color: ZenoraThemeColors.of(context).composerSecondaryText, fontSize: 12),
                 ),
                 onTap: () => Navigator.of(sheetContext).pop('both'),
               ),
@@ -3911,7 +3911,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 width: double.infinity,
                 child: TextButton(
                   onPressed: () => Navigator.of(sheetContext).pop(),
-                  child: const Text('CANCEL'),
+                  child: Text('CANCEL'),
                 ),
               ),
             ],
@@ -3991,23 +3991,23 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       final isConfirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          backgroundColor: Palette.secondary,
+          backgroundColor: ZenoraThemeColors.of(context).composerSurface,
           title: Text(
             chatModel.type == ChatType.channel ? 'Leave channel?' : 'Leave group?',
-            style: const TextStyle(color: Palette.primaryText),
+            style: TextStyle(color: ZenoraThemeColors.of(context).composerText),
           ),
-          content: const Text(
+          content: Text(
             'You will leave this conversation and it will be removed from your chat list.',
-            style: TextStyle(color: Palette.accentText),
+            style: TextStyle(color: ZenoraThemeColors.of(context).composerSecondaryText),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('CANCEL'),
+              child: Text('CANCEL'),
             ),
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('LEAVE', style: TextStyle(color: Palette.error)),
+              child: Text('LEAVE', style: TextStyle(color: Palette.error)),
             ),
           ],
         ),
@@ -4062,16 +4062,16 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         DatePicker.showDatePicker(
           context,
           pickerTheme: const DateTimePickerTheme(
-            backgroundColor: Palette.secondary,
+            backgroundColor: ZenoraThemeColors.of(context).composerSurface,
             itemTextStyle: TextStyle(
-              color: Palette.primaryText,
+              color: ZenoraThemeColors.of(context).composerText,
               fontSize: 20,
               fontWeight: FontWeight.w600,
             ),
             confirm: Text(
               'Confirm',
               style: TextStyle(
-                color: Palette.primary,
+                color: Theme.of(context).colorScheme.primary,
                 fontSize: 18,
                 fontWeight: FontWeight.w500,
               ),
@@ -4159,7 +4159,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   Widget _buildPinnedMessagesBar() {
     final pinnedMessage = pinnedMessages[indexInPinnedMessage];
     return Container(
-      color: Palette.secondary,
+      color: ZenoraThemeColors.of(context).composerSurface,
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
       child: Row(
         children: [
@@ -4173,7 +4173,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                     width: 3,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: Palette.accentText,
+                      color: ZenoraThemeColors.of(context).composerSecondaryText,
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
@@ -4184,10 +4184,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Pinned Message',
                           style: TextStyle(
-                            color: Palette.primary,
+                            color: Theme.of(context).colorScheme.primary,
                             fontSize: 12,
                           ),
                         ),
@@ -4195,7 +4195,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                           _pinnedMessagePreview(pinnedMessage),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12),
+                          style: TextStyle(fontSize: 12),
                         ),
                       ],
                     ),
@@ -4205,8 +4205,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: Text(
                         '${indexInPinnedMessage + 1}/${pinnedMessages.length}',
-                        style: const TextStyle(
-                          color: Palette.accentText,
+                        style: TextStyle(
+                          color: ZenoraThemeColors.of(context).composerSecondaryText,
                           fontSize: 11,
                         ),
                       ),
@@ -4231,7 +4231,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
               padding: EdgeInsets.all(6),
               child: Icon(
                 Icons.menu_open_outlined,
-                color: Palette.accentText,
+                color: ZenoraThemeColors.of(context).composerSecondaryText,
               ),
             ),
           ),
@@ -4281,9 +4281,9 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         height: 30,
         child: url == null || url.trim().isEmpty
             ? Container(
-                color: Palette.background,
+                color: ZenoraThemeColors.of(context).appBackground,
                 alignment: Alignment.center,
-                child: Icon(fallbackIcon, size: 18, color: Palette.accentText),
+                child: Icon(fallbackIcon, size: 18, color: ZenoraThemeColors.of(context).composerSecondaryText),
               )
             : Image.network(
                 url,
@@ -4291,12 +4291,12 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 height: 30,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => Container(
-                  color: Palette.background,
+                  color: ZenoraThemeColors.of(context).appBackground,
                   alignment: Alignment.center,
                   child: Icon(
                     fallbackIcon,
                     size: 18,
-                    color: Palette.accentText,
+                    color: ZenoraThemeColors.of(context).composerSecondaryText,
                   ),
                 ),
               ),

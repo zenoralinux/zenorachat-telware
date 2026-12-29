@@ -252,6 +252,23 @@ jobs:
           test/features/chat/widgets/zenora_swipe_to_reply_test.dart
           test/features/chat/widgets/chat_list_media_preview_test.dart
           test/features/chat/selection/chat_messages_list_selection_test.dart
+          lib/core/theme/zenora_theme_colors.dart
+          lib/core/theme/zenora_theme_controller.dart
+          lib/core/theme/zenora_theme_transition.dart
+          lib/core/theme/app_theme.dart
+          lib/features/home/view/widget/drawer.dart
+          lib/features/home/view/screens/inbox_screen.dart
+          lib/features/chat/view/widget/chat_tile_widget.dart
+          lib/features/chat/view/widget/parent_message.dart
+          lib/features/chat/view/widget/reply_widget.dart
+          lib/features/chat/view/widget/zenora_voice_message_widget.dart
+          lib/features/chat/view/widget/zenora_music_message_widget.dart
+          lib/features/chat/view/widget/document_message_widget.dart
+          lib/features/chat/view/widget/emoji_picker_widget.dart
+          lib/features/user/view/widget/settings_section.dart
+          lib/features/user/view/widget/profile_header_widget.dart
+          lib/features/user/view/screens/settings_screen.dart
+          test/core/theme/zenora_theme_colors_test.dart
           test/features/chat/zenora_chat_list_preview_mapper_test.dart
           lib/features/chat/view/widget/gif_media_preview.dart
           lib/features/chat/view/widget/zenora_media_viewer.dart

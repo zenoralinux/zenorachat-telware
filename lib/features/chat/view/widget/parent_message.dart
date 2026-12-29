@@ -247,16 +247,16 @@ class ParentMessage extends StatelessWidget {
               ),
             ),
           if (unavailable)
-            const Text(
+            Text(
               'Original message is unavailable',
               style: TextStyle(color: metadataColor, fontSize: 12),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
           if (!unavailable && !showMediaSummary && !showBody)
-            const Text(
+            Text(
               'Message',
-              style: TextStyle(color: Colors.white70, fontSize: 12),
+              style: TextStyle(color: metadataColor, fontSize: 12),
             ),
         ],
       ),

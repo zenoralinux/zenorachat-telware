@@ -8,6 +8,7 @@ import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/auth/view_model/auth_state.dart';
 import 'package:telware_cross_platform/features/auth/view_model/auth_view_model.dart';
@@ -260,7 +261,7 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
                         centerTitle: true,
                         background: Container(
                           alignment: Alignment.topLeft,
-                          color: Palette.trinary,
+                          color: ZenoraThemeColors.of(context).drawerHeaderBackground,
                           padding: EdgeInsets.zero,
                         ),
                       );
