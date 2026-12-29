@@ -4159,7 +4159,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   Widget _buildPinnedMessagesBar() {
     final pinnedMessage = pinnedMessages[indexInPinnedMessage];
     return Container(
-      color: ZenoraThemeColors.of(context).composerSurface,
+      color: ZenoraThemeColors.of(context).surface.withOpacity(0.94),
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
       child: Row(
         children: [
