@@ -97,7 +97,7 @@ class ZenoraThemeColors extends ThemeExtension<ZenoraThemeColors> {
   Color get selectionSurface => primaryAccent.withOpacity(0.12);
 
   static const light = ZenoraThemeColors(
-    appBackground: Color(0xFFF4F7FA),
+    appBackground: Color(0xFFEAF3F8),
     drawerBackground: Color(0xFFFFFFFF),
     primaryAccent: Color(0xFF2D7ED5),
     drawerHeaderBackground: Color(0xFFF0F5F8),

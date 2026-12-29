@@ -37,6 +37,7 @@ void main() {
       final colors = lightTheme.extension<ZenoraThemeColors>()!;
 
       expect(colors.isLight, isTrue);
+      expect(colors.appBackground, lightTheme.scaffoldBackgroundColor);
       expect(colors.surface, const Color(0xFFFFFFFF));
       expect(colors.surfaceSecondary, const Color(0xFFF0F5F8));
       expect(colors.primaryText, const Color(0xFF17212B));
