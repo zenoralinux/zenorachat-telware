@@ -1080,10 +1080,10 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                     hintStyle: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
                     counterText: '',
                     contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                    enabledBorder: const UnderlineInputBorder(
+                    enabledBorder: UnderlineInputBorder(
                       borderSide: BorderSide(color: ZenoraThemeColors.of(context).primaryAccent),
                     ),
-                    focusedBorder: const UnderlineInputBorder(
+                    focusedBorder: UnderlineInputBorder(
                       borderSide: BorderSide(
                         color: ZenoraThemeColors.of(context).primaryAccent,
                         width: 2,
