@@ -500,7 +500,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                     child: Padding(
                       padding: const EdgeInsetsDirectional.only(start: 5),
                       child: ChatListTypingIndicator(
-                        color: ZenoraThemeColors.of(context).primaryAccent,
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
                   ),
