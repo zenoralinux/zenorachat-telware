@@ -23,6 +23,8 @@ class FloatingMenuOverlay extends StatefulWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final bool showDelete;
+  final bool showReply;
+  final bool showForward;
   final bool showPin;
   final bool showEdit;
   final bool isSentByMe;
@@ -55,6 +57,8 @@ class FloatingMenuOverlay extends StatefulWidget {
     required this.onEdit,
     required this.onDelete,
     this.showDelete = true,
+    this.showReply = true,
+    this.showForward = true,
     this.showPin = true,
     this.showEdit = true,
     required this.isSentByMe,
@@ -211,13 +215,13 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
           if (widget.showGroupReaders && widget.onViewReaders != null)
             'Read by ${widget.readByCount}',
           if (widget.onSelectMessage != null) 'Select message',
-          'Reply',
+          if (widget.showReply) 'Reply',
           if (widget.showCopy) 'Copy',
           if (widget.onSaveToSavedMessages != null) 'Save to Saved Messages',
           if (widget.onSaveToGallery != null) 'Save to Gallery',
           if (widget.onSaveMusic != null) 'Save Music',
           if (widget.onSaveGif != null) 'Save GIF',
-          'Forward',
+          if (widget.showForward) 'Forward',
           if (widget.onToggleFavoriteSticker != null)
             widget.stickerFavorite == null
                 ? 'Toggle Favorite'
@@ -441,11 +445,12 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                                       title: 'Select message',
                                       onTap: widget.onSelectMessage!,
                                     ),
-                                  _actionTile(
-                                    icon: Icons.reply_rounded,
-                                    title: 'Reply',
-                                    onTap: widget.onReply,
-                                  ),
+                                  if (widget.showReply)
+                                    _actionTile(
+                                      icon: Icons.reply_rounded,
+                                      title: 'Reply',
+                                      onTap: widget.onReply,
+                                    ),
                                   if (widget.showCopy)
                                     _actionTile(
                                       icon: Icons.copy_rounded,
@@ -476,11 +481,12 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                                       title: 'Save GIF',
                                       onTap: widget.onSaveGif!,
                                     ),
-                                  _actionTile(
-                                    icon: FontAwesomeIcons.share,
-                                    title: 'Forward',
-                                    onTap: widget.onForward,
-                                  ),
+                                  if (widget.showForward)
+                                    _actionTile(
+                                      icon: FontAwesomeIcons.share,
+                                      title: 'Forward',
+                                      onTap: widget.onForward,
+                                    ),
                                   if (widget.onToggleFavoriteSticker != null)
                                     _actionTile(
                                       icon: widget.stickerFavorite == true
