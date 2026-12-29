@@ -366,13 +366,13 @@ class SessionTile extends StatelessWidget {
   final String lastActiveAt;
   final bool isCurrent;
   final double fontSize;
-  final Color iconColor;
-  final Color color;
+  final Color? iconColor;
+  final Color? color;
   final bool showDivider;
   final bool showContainer;
   final VoidCallback onTap;
 
-   SessionTile({
+  const SessionTile({
     super.key,
     this.icon,
     required this.text,
@@ -383,8 +383,8 @@ class SessionTile extends StatelessWidget {
     this.lastActiveAt = '',
     this.isCurrent = false,
     this.fontSize = 14,
-    this.color = Palette.primaryText,
-    this.iconColor = Palette.accentText,
+    this.color,
+    this.iconColor,
     this.showDivider = true,
     this.showContainer = true,
     required this.onTap,
@@ -393,13 +393,15 @@ class SessionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Palette.bind(context);
+    final effectiveIconColor = iconColor ?? Palette.accentText;
+    final effectiveTextColor = color ?? Palette.primaryText;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Row(
         children: [
           LeadingIcon(
             icon: icon!,
-            iconColor: iconColor,
+            iconColor: effectiveIconColor,
             showContainer: showContainer,
           ),
           const SizedBox(width: 16),
@@ -416,7 +418,7 @@ class SessionTile extends StatelessWidget {
                             child: Text(
                               text,
                               style: TextStyle(
-                                color: color,
+                                color: effectiveTextColor,
                                 fontSize: fontSize,
                                 fontWeight: FontWeight.normal,
                               ),
