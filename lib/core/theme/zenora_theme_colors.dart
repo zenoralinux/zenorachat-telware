@@ -89,7 +89,7 @@ class ZenoraThemeColors extends ThemeExtension<ZenoraThemeColors> {
   Color get popupMenuSurface => elevatedSurface;
   Color get dialogSurface => elevatedSurface;
   Color get bottomSheetSurface => surface;
-  Color get success => const Color(0xFF2E9D50);
+  Color get success => Palette.valid;
   Color get warning => const Color(0xFFE39A32);
   Color get error => Palette.error;
   Color get toastSurface => isLight ? const Color(0xFF263746) : Palette.trinary;

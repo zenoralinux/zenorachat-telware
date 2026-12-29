@@ -44,6 +44,7 @@ void main() {
       expect(colors.secondaryText, const Color(0xFF71808E));
       expect(colors.divider, const Color(0xFFE2E9EF));
       expect(colors.skeletonBase, const Color(0xFFE3EBF0));
+      expect(colors.success, Palette.valid);
       expect(colors.popupMenuSurface, const Color(0xFFFFFFFF));
       expect(colors.dialogSurface, const Color(0xFFFFFFFF));
       expect(lightTheme.dialogTheme.backgroundColor, const Color(0xFFFFFFFF));
