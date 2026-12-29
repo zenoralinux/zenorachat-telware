@@ -371,7 +371,7 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
                           : widget.track.title.trim(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: themeColors.primaryText,
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -382,7 +382,7 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
                       '$artist • ${_durationLabel(widget.track.durationSeconds)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: themeColors.secondaryText,
                         fontSize: 12,
                         fontWeight: FontWeight.w400,
