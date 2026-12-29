@@ -1008,8 +1008,13 @@ class MessageTileWidget extends ConsumerWidget {
       }
       final path = await resolveMessageMediaPath();
       final content = messageModel.content;
-      final fileName = (content?.fileName ?? '').trim().isNotEmpty
-          ? content!.fileName!.trim().split('/').last
+      final rawFileName = content is ImageContent
+          ? content.fileName
+          : content is VideoContent
+              ? content.fileName
+              : null;
+      final fileName = (rawFileName ?? '').trim().isNotEmpty
+          ? rawFileName!.trim().split('/').last
           : 'Zenora media';
       AssetEntity? saved;
       if (content is ImageContent) {
