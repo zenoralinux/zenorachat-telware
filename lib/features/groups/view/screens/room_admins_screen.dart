@@ -8,6 +8,7 @@ import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/view/widget/profile_avatar_widget.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_members_repository.dart';
 
@@ -198,16 +199,16 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Dismiss administrator?'),
+        title: Text('Dismiss administrator?'),
         content: Text(name + ' will lose administrator privileges.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text('Cancel'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Remove Admin',
+            child: Text('Remove Admin',
                 style: TextStyle(color: Colors.red)),
           ),
         ],
@@ -268,7 +269,7 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
                     : title;
     final name = _displayName(item);
     return Material(
-      color: Palette.secondary,
+      color: ZenoraThemeColors.of(context).surface,
       child: ListTile(
         contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 3, 10, 3),
         leading: ProfileAvatarWidget(
@@ -283,24 +284,24 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
           name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: Palette.primaryText,
+          style: TextStyle(
+            color: ZenoraThemeColors.of(context).primaryText,
             fontSize: 15,
             fontWeight: FontWeight.w500,
           ),
         ),
         subtitle: Text(
           subtitle,
-          style: const TextStyle(color: Palette.accentText, fontSize: 12),
+          style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 12),
         ),
         trailing: candidate
             ? TextButton(
                 onPressed: () => _openRights(item),
-                child: const Text('Add'),
+                child: Text('Add'),
               )
             : canEdit
                 ? PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_vert, color: Palette.accentText),
+                    icon: Icon(Icons.more_vert, color: ZenoraThemeColors.of(context).secondaryText),
                     onSelected: (value) {
                       if (value == 'remove') {
                         _removeAdmin(item);
@@ -309,12 +310,12 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
                       }
                     },
                     itemBuilder: (ctx) => <PopupMenuEntry<String>>[
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'edit',
                         child: Text('Edit Admin Rights'),
                       ),
                       if (canDismiss)
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'remove',
                           child: Text('Dismiss Admin',
                               style: TextStyle(color: Colors.red)),
@@ -322,8 +323,8 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
                     ],
                   )
                 : (roomAdmin || owner || siteAdmin)
-                    ? const Icon(Icons.shield_outlined,
-                        color: Palette.accentText)
+                    ? Icon(Icons.shield_outlined,
+                        color: ZenoraThemeColors.of(context).secondaryText)
                     : null,
         onTap: candidate
             ? () => _openRights(item)
@@ -347,11 +348,11 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
             children: [
               Text(_error!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Palette.accentText)),
+                  style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText)),
               const SizedBox(height: 12),
               OutlinedButton(
                 onPressed: () => _load(reset: true),
-                child: const Text('Try Again'),
+                child: Text('Try Again'),
               ),
             ],
           ),
@@ -364,7 +365,7 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
           _candidateView
               ? 'No eligible members found.'
               : 'No administrators found.',
-          style: const TextStyle(color: Palette.accentText),
+          style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
         ),
       );
     }
@@ -387,13 +388,13 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Palette.background,
+      backgroundColor: ZenoraThemeColors.of(context).appBackground,
       appBar: AppBar(
-        backgroundColor: Palette.secondary,
-        title: const Text(
+        backgroundColor: ZenoraThemeColors.of(context).surface,
+        title: Text(
           'Administrators',
           style: TextStyle(
-            color: Palette.primaryText,
+            color: ZenoraThemeColors.of(context).primaryText,
             fontSize: 18,
             fontWeight: FontWeight.w500,
           ),
@@ -409,8 +410,8 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
                     'Administrators',
                     style: TextStyle(
                       color: !_candidateView
-                          ? Palette.primary
-                          : Palette.accentText,
+                          ? ZenoraThemeColors.of(context).primaryAccent
+                          : ZenoraThemeColors.of(context).secondaryText,
                     ),
                   ),
                 ),
@@ -422,8 +423,8 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
                     'Add Admin',
                     style: TextStyle(
                       color: _candidateView
-                          ? Palette.primary
-                          : Palette.accentText,
+                          ? ZenoraThemeColors.of(context).primaryAccent
+                          : ZenoraThemeColors.of(context).secondaryText,
                     ),
                   ),
                 ),
@@ -439,13 +440,13 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
             child: TextField(
               controller: _search,
               onChanged: _onQuery,
-              style: const TextStyle(color: Palette.primaryText),
+              style: TextStyle(color: ZenoraThemeColors.of(context).primaryText),
               decoration: InputDecoration(
                 hintText: _candidateView
                     ? 'Search members'
                     : 'Search administrators',
-                hintStyle: const TextStyle(color: Palette.accentText),
-                prefixIcon: const Icon(Icons.search, color: Palette.accentText),
+                hintStyle: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
+                prefixIcon: Icon(Icons.search, color: ZenoraThemeColors.of(context).secondaryText),
                 border: InputBorder.none,
               ),
             ),
@@ -457,8 +458,8 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
               child: Text(
                 _total.toString() +
                     (_candidateView ? ' members available' : ' administrators'),
-                style: const TextStyle(
-                    color: Palette.accentText, fontSize: 12),
+                style: TextStyle(
+                    color: ZenoraThemeColors.of(context).secondaryText, fontSize: 12),
               ),
             ),
           ),
@@ -570,14 +571,14 @@ class _RoomAdminRightsScreenState extends State<RoomAdminRightsScreen> {
       onChanged: _saving || !canEdit
           ? null
           : (value) => setState(() => _rights[key] = value ? 1 : 0),
-      secondary: Icon(icon, color: Palette.accentText),
+      secondary: Icon(icon, color: ZenoraThemeColors.of(context).secondaryText),
       title: Text(title,
-          style: const TextStyle(color: Palette.primaryText, fontSize: 15)),
+          style: TextStyle(color: ZenoraThemeColors.of(context).primaryText, fontSize: 15)),
       subtitle: Text(
         canEdit ? description : description + ' (not delegated to your account)',
-        style: const TextStyle(color: Palette.accentText, fontSize: 12),
+        style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 12),
       ),
-      activeColor: Palette.primary,
+      activeColor: ZenoraThemeColors.of(context).primaryAccent,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
     );
   }
@@ -590,15 +591,15 @@ class _RoomAdminRightsScreenState extends State<RoomAdminRightsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 6),
           child: Text(
             title.toUpperCase(),
-            style: const TextStyle(
-              color: Palette.accentText,
+            style: TextStyle(
+              color: ZenoraThemeColors.of(context).secondaryText,
               fontSize: 12,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.4,
             ),
           ),
         ),
-        Material(color: Palette.secondary, child: Column(children: children)),
+        Material(color: ZenoraThemeColors.of(context).surface, child: Column(children: children)),
       ],
     );
   }
@@ -656,13 +657,13 @@ class _RoomAdminRightsScreenState extends State<RoomAdminRightsScreen> {
             : 'User ' + _userId.toString();
 
     return Scaffold(
-      backgroundColor: Palette.background,
+      backgroundColor: ZenoraThemeColors.of(context).appBackground,
       appBar: AppBar(
-        backgroundColor: Palette.secondary,
+        backgroundColor: ZenoraThemeColors.of(context).surface,
         title: Text(
           _adding ? 'Add Administrator' : 'Admin Rights',
-          style: const TextStyle(
-              color: Palette.primaryText, fontWeight: FontWeight.w500),
+          style: TextStyle(
+              color: ZenoraThemeColors.of(context).primaryText, fontWeight: FontWeight.w500),
         ),
         actions: [
           TextButton(
@@ -673,14 +674,14 @@ class _RoomAdminRightsScreenState extends State<RoomAdminRightsScreen> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text('Save'),
+                : Text('Save'),
           ),
         ],
       ),
       body: ListView(
         children: [
           Material(
-            color: Palette.secondary,
+            color: ZenoraThemeColors.of(context).surface,
             child: ListTile(
               leading: ProfileAvatarWidget(
                 text: name,
@@ -691,11 +692,11 @@ class _RoomAdminRightsScreenState extends State<RoomAdminRightsScreen> {
                 imageHeight: 50,
               ),
               title: Text(name,
-                  style: const TextStyle(
-                      color: Palette.primaryText,
+                  style: TextStyle(
+                      color: ZenoraThemeColors.of(context).primaryText,
                       fontWeight: FontWeight.w600)),
-              subtitle: const Text('Administrator',
-                  style: TextStyle(color: Palette.accentText, fontSize: 12)),
+              subtitle: Text('Administrator',
+                  style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 12)),
             ),
           ),
           _section('Administrator Title', [
@@ -705,8 +706,8 @@ class _RoomAdminRightsScreenState extends State<RoomAdminRightsScreen> {
                 controller: _title,
                 enabled: !_saving,
                 maxLength: 80,
-                style: const TextStyle(color: Palette.primaryText),
-                decoration: const InputDecoration(
+                style: TextStyle(color: ZenoraThemeColors.of(context).primaryText),
+                decoration: InputDecoration(
                   labelText: 'Custom title (optional)',
                   hintText: 'For example: Moderator',
                   border: OutlineInputBorder(),
@@ -777,7 +778,7 @@ class _RoomAdminRightsScreenState extends State<RoomAdminRightsScreen> {
             padding: EdgeInsets.fromLTRB(16, 14, 16, 28),
             child: Text(
               'Only permissions supported by the ZenoraChat server are shown. Every change is checked again by the server before it is saved.',
-              style: TextStyle(color: Palette.accentText, fontSize: 12),
+              style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 12),
             ),
           ),
         ],

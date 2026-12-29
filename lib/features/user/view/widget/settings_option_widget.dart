@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 
@@ -58,14 +59,14 @@ class SettingsOptionWidget extends StatelessWidget {
     this.fontWeight = FontWeight.normal,
     this.subtextFontSize,
     this.trailingFontSize,
-    this.iconColor = Palette.accentText,
-    this.color = Palette.primaryText,
+    this.iconColor = ZenoraThemeColors.of(context).secondaryText,
+    this.color = ZenoraThemeColors.of(context).primaryText,
     this.trailing = "",
     this.trailingIcon,
     this.trailingIconAction,
     this.trailingPadding,
-    this.trailingColor = Palette.primary,
-    this.subtextColor = Palette.accentText,
+    this.trailingColor = ZenoraThemeColors.of(context).primaryAccent,
+    this.subtextColor = ZenoraThemeColors.of(context).secondaryText,
     this.showDivider = true,
     this.onTap,
     this.onLongPress,
@@ -177,7 +178,7 @@ class SettingsOptionWidget extends StatelessWidget {
                           Text(
                             subtext,
                             style: TextStyle(
-                              color: subtextColor ?? Palette.accentText,
+                              color: subtextColor ?? ZenoraThemeColors.of(context).secondaryText,
                               fontSize: subtextFontSize ?? fontSize * 0.8,
                             ),
                             overflow: TextOverflow.ellipsis,
@@ -197,7 +198,7 @@ class SettingsOptionWidget extends StatelessWidget {
                                   : null,
                               style: TextStyle(
                                 fontSize: trailingFontSize ?? fontSize * 0.9,
-                                color: trailingColor ?? Palette.primary,
+                                color: trailingColor ?? ZenoraThemeColors.of(context).primaryAccent,
                               ),
                             ),
                           )
@@ -206,7 +207,7 @@ class SettingsOptionWidget extends StatelessWidget {
                                 key: trailingIconKey,
                                 icon: Icon(
                                   trailingIcon,
-                                  color: trailingColor ?? Palette.primary,
+                                  color: trailingColor ?? ZenoraThemeColors.of(context).primaryAccent,
                                 ),
                                 onPressed: trailingIconAction,
                               )
@@ -214,7 +215,7 @@ class SettingsOptionWidget extends StatelessWidget {
                     onTap: onTap,
                     onLongPress: onLongPress,
                   ),
-                  if (showDivider) const Divider(),
+                  if (showDivider) Divider(),
                 ],
               ),
             )

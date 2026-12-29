@@ -13,6 +13,7 @@ import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/tab_bar_widget.dart';
@@ -566,16 +567,16 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
     final accepted = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete profile photo?'),
-        content: const Text('This photo will be removed from your profile.'),
+        title: Text('Delete profile photo?'),
+        content: Text('This photo will be removed from your profile.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text('Cancel'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
+            child: Text('Delete'),
           ),
         ],
       ),
@@ -660,7 +661,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
       subtext: subtitleParts.join(' · '),
       subtextFontSize: 12,
       trailingIcon: Icons.chevron_right_rounded,
-      trailingColor: Palette.accentText,
+      trailingColor: ZenoraThemeColors.of(context).secondaryText,
       showDivider: latestPost != null,
       onTap: _openPersonalChannel,
     );
@@ -708,9 +709,9 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
             errorBuilder: (_, __, ___) => Container(
               width: 52,
               height: 52,
-              color: Palette.trinary,
+              color: ZenoraThemeColors.of(context).surfaceSecondary,
               alignment: Alignment.center,
-              child: const Icon(Icons.broken_image_outlined, size: 20),
+              child: Icon(Icons.broken_image_outlined, size: 20),
             ),
           ),
         );
@@ -729,7 +730,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
           width: 52,
           height: 52,
           decoration: BoxDecoration(
-            color: Palette.trinary,
+            color: ZenoraThemeColors.of(context).surfaceSecondary,
             borderRadius: BorderRadius.circular(6),
           ),
           alignment: Alignment.center,
@@ -763,7 +764,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                       Icon(
                         Icons.message_outlined,
                         size: 14,
-                        color: Palette.accentText,
+                        color: ZenoraThemeColors.of(context).secondaryText,
                       ),
                       const SizedBox(width: 5),
                       const Expanded(
@@ -781,7 +782,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                         Text(
                           dateLabel,
                           style: TextStyle(
-                            color: Palette.accentText,
+                            color: ZenoraThemeColors.of(context).secondaryText,
                             fontSize: 10,
                           ),
                         ),
@@ -795,7 +796,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: Palette.accentText,
+                      color: ZenoraThemeColors.of(context).secondaryText,
                       fontSize: 12,
                     ),
                   ),
@@ -814,7 +815,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
       text: 'Could not load personal channel',
       subtext: 'Tap to try again',
       trailingIcon: Icons.chevron_right_rounded,
-      trailingColor: Palette.accentText,
+      trailingColor: ZenoraThemeColors.of(context).secondaryText,
       showDivider: false,
       onTap: _personalChannelLoading
           ? null
@@ -911,7 +912,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
         ),
         TitleElement(
           name: 'To be implemented',
-          color: Palette.primaryText,
+          color: ZenoraThemeColors.of(context).primaryText,
           fontSize: Sizes.primaryText - 2,
           fontWeight: FontWeight.bold,
           padding: EdgeInsets.only(bottom: 0, top: 10),
@@ -975,13 +976,13 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                 actions: [
                   if (_isCurrentUser) ...[
                     IconButton(
-                      icon: const Icon(Icons.edit),
+                      icon: Icon(Icons.edit),
                       onPressed: _editCurrentProfile,
                     ),
                   ] else ...[
                     IconButton(
                       key: CallKeys.startCallButton,
-                      icon: const Icon(Icons.call),
+                      icon: Icon(Icons.call),
                       onPressed: () {
                         if (ref.read(callStateProvider).voiceCallId != null) {
                           showToastMessage('You are already in a call');
@@ -997,8 +998,8 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                   ],
                   PopupMenuButton<String>(
                     padding: EdgeInsets.zero,
-                    color: Palette.secondary,
-                    icon: const Icon(Icons.more_vert),
+                    color: ZenoraThemeColors.of(context).surface,
+                    icon: Icon(Icons.more_vert),
                     onSelected: (String result) {
                       if (result == 'delete') {
                         _deleteCurrentPhoto();
@@ -1060,7 +1061,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                               _blockedByMe
                                   ? Icons.person_add_alt_1_outlined
                                   : Icons.block_rounded,
-                              color: _blockedByMe ? Palette.primaryText : Palette.error,
+                              color: _blockedByMe ? ZenoraThemeColors.of(context).primaryText : ZenoraThemeColors.of(context).error,
                             ),
                             title: Text(_blockedByMe ? 'Unblock user' : 'Block user'),
                           ),
@@ -1145,7 +1146,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                       centerTitle: true,
                       background: Container(
                         alignment: Alignment.topLeft,
-                        color: Palette.trinary,
+                        color: ZenoraThemeColors.of(context).surfaceSecondary,
                         padding: EdgeInsets.zero,
                       ),
                     );
@@ -1157,7 +1158,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
                   children: [
                     SettingsSection(
                       title: 'Info',
-                      settingsOptions: const [],
+                      settingsOptions: [],
                       actions: [
                         if (phone.isNotEmpty)
                           SettingsOptionWidget(
@@ -1219,17 +1220,17 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
               ),
               SliverToBoxAdapter(
                 child: Container(
-                  color: Palette.secondary,
+                  color: ZenoraThemeColors.of(context).surface,
                   child: Column(
                     children: [
                       TabBarWidget(
                         controller: _tabController,
                         tabs: _isCurrentUser
-                            ? const [
+                            ? [
                                 Tab(text: 'Posts'),
                                 Tab(text: 'Archived Posts'),
                               ]
-                            : const [
+                            : [
                                 Tab(text: 'Media'),
                                 Tab(text: 'Files'),
                                 Tab(text: 'Music'),
@@ -1246,7 +1247,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
               ),
               SliverFillRemaining(
                 child: Container(
-                  color: Palette.secondary,
+                  color: ZenoraThemeColors.of(context).surface,
                   child: TabBarView(
                     controller: _tabController,
                     children: _isCurrentUser
@@ -1306,7 +1307,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
             child: Padding(
               padding: const EdgeInsets.only(top: 155.0, right: 16.0),
               child: FloatingActionButton(
-                backgroundColor: Palette.primary,
+                backgroundColor: ZenoraThemeColors.of(context).primaryAccent,
                 shape: const CircleBorder(),
                 onPressed: () {
                   _isCurrentUser

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/groups/repository/zenora_room_profile_repository.dart';
 
 class GroupPermissionsScreen extends StatefulWidget {
@@ -162,16 +163,16 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
     final discard = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Discard changes?'),
-        content: const Text('Your permission changes have not been saved.'),
+        title: Text('Discard changes?'),
+        content: Text('Your permission changes have not been saved.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Keep editing'),
+            child: Text('Keep editing'),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Discard'),
+            child: Text('Discard'),
           ),
         ],
       ),
@@ -194,8 +195,8 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
         alignment: AlignmentDirectional.centerStart,
         child: Text(
           title.toUpperCase(),
-          style: const TextStyle(
-            color: Palette.accentText,
+          style: TextStyle(
+            color: ZenoraThemeColors.of(context).secondaryText,
             fontSize: 13,
             fontWeight: FontWeight.w500,
             letterSpacing: 0.35,
@@ -214,17 +215,17 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
   }) {
     final enabled = _permissions[permission] == 1;
     return Material(
-      color: Palette.secondary,
+      color: ZenoraThemeColors.of(context).surface,
       child: Column(
         children: [
           ListTile(
             minVerticalPadding: 7,
             contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-            leading: Icon(icon, size: 22, color: Palette.accentText),
+            leading: Icon(icon, size: 22, color: ZenoraThemeColors.of(context).secondaryText),
             title: Text(
               title,
-              style: const TextStyle(
-                color: Palette.primaryText,
+              style: TextStyle(
+                color: ZenoraThemeColors.of(context).primaryText,
                 fontSize: 16,
                 fontWeight: FontWeight.w400,
               ),
@@ -233,15 +234,15 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
               padding: const EdgeInsets.only(top: 3),
               child: Text(
                 subtitle,
-                style: const TextStyle(
-                  color: Palette.accentText,
+                style: TextStyle(
+                  color: ZenoraThemeColors.of(context).secondaryText,
                   fontSize: 12,
                 ),
               ),
             ),
             trailing: Switch.adaptive(
               value: enabled,
-              activeColor: Palette.primary,
+              activeColor: ZenoraThemeColors.of(context).primaryAccent,
               onChanged: _isSaving
                   ? null
                   : (value) => _togglePermission(permission, value),
@@ -253,7 +254,7 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
           if (showDivider)
             const Padding(
               padding: EdgeInsetsDirectional.only(start: 56),
-              child: Divider(height: 1, thickness: 0.5, color: Palette.trinary),
+              child: Divider(height: 1, thickness: 0.5, color: ZenoraThemeColors.of(context).surfaceSecondary),
             ),
         ],
       ),
@@ -268,8 +269,8 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
           child: Text(
             'Choose what regular group members are allowed to send or do. Administrator rights are managed separately.',
-            style: const TextStyle(
-              color: Palette.accentText,
+            style: TextStyle(
+              color: ZenoraThemeColors.of(context).secondaryText,
               fontSize: 13,
               height: 1.4,
             ),
@@ -351,8 +352,8 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           child: Text(
             'Changes apply to all regular members. Existing administrator rights and individual moderation actions remain separate.',
-            style: const TextStyle(
-              color: Palette.accentText,
+            style: TextStyle(
+              color: ZenoraThemeColors.of(context).secondaryText,
               fontSize: 12,
               height: 1.4,
             ),
@@ -370,13 +371,13 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
         if (!didPop && !_isSaving) _confirmDiscard();
       },
       child: Scaffold(
-        backgroundColor: Palette.background,
+        backgroundColor: ZenoraThemeColors.of(context).appBackground,
         appBar: AppBar(
-          backgroundColor: Palette.secondary,
+          backgroundColor: ZenoraThemeColors.of(context).surface,
           elevation: 0,
           leading: IconButton(
             tooltip: 'Back',
-            icon: const Icon(Icons.arrow_back),
+            icon: Icon(Icons.arrow_back),
             onPressed: _isSaving
                 ? null
                 : () {
@@ -387,10 +388,10 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
                     }
                   },
           ),
-          title: const Text(
+          title: Text(
             'Permissions',
             style: TextStyle(
-              color: Palette.primaryText,
+              color: ZenoraThemeColors.of(context).primaryText,
               fontSize: 20,
               fontWeight: FontWeight.w500,
             ),
@@ -400,7 +401,7 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
               TextButton(
                 onPressed: _isSaving ? null : _savePermissions,
                 style: TextButton.styleFrom(
-                  foregroundColor: Palette.primary,
+                  foregroundColor: ZenoraThemeColors.of(context).primaryAccent,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                 ),
                 child: _isSaving
@@ -409,7 +410,7 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text(
+                    : Text(
                         'Done',
                         style: TextStyle(
                           fontSize: 15,
@@ -421,7 +422,7 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
         ),
         body: _isLoading
             ? const Center(
-                child: CircularProgressIndicator(color: Palette.primary),
+                child: CircularProgressIndicator(color: ZenoraThemeColors.of(context).primaryAccent),
               )
             : _loadError != null
                 ? Center(
@@ -430,24 +431,24 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.error_outline,
                             size: 38,
-                            color: Palette.accentText,
+                            color: ZenoraThemeColors.of(context).secondaryText,
                           ),
                           const SizedBox(height: 12),
                           Text(
                             _loadError!,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Palette.primaryText,
+                            style: TextStyle(
+                              color: ZenoraThemeColors.of(context).primaryText,
                               fontSize: 14,
                             ),
                           ),
                           const SizedBox(height: 12),
                           TextButton(
                             onPressed: _isSaving ? null : _loadPermissions,
-                            child: const Text('Try Again'),
+                            child: Text('Try Again'),
                           ),
                         ],
                       ),

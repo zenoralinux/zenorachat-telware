@@ -8,6 +8,7 @@ import 'package:telware_cross_platform/features/groups/repository/zenora_room_co
 
 import '../../../../core/theme/palette.dart';
 
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 class ChannelSettingScreen extends StatefulWidget {
   static const String route = '/channel-setting-screen';
   final String channelName;
@@ -166,10 +167,10 @@ class _ChannelSettingScreenState extends State<ChannelSettingScreen> {
     final showPublicLink = _channelType == 'Public';
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Channel Settings'),
+        title: Text('Channel Settings'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.check, color: Palette.primaryText),
+            icon: Icon(Icons.check, color: ZenoraThemeColors.of(context).primaryText),
             onPressed: _isCheckingUsername ? null : _continue,
           ),
         ],
@@ -179,32 +180,32 @@ class _ChannelSettingScreenState extends State<ChannelSettingScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Channel type',
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
-                color: Palette.primary,
+                color: ZenoraThemeColors.of(context).primaryAccent,
               ),
             ),
             const SizedBox(height: 8),
             RadioListTile(
-              activeColor: Palette.primary,
-              title: const Text('Public Channel'),
-              subtitle: const Text(
+              activeColor: ZenoraThemeColors.of(context).primaryAccent,
+              title: Text('Public Channel'),
+              subtitle: Text(
                 'Public channels can be found in search, anyone can join them.',
-                style: TextStyle(color: Palette.accentText, fontSize: 11.5),
+                style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 11.5),
               ),
               value: 'Public',
               groupValue: _channelType,
               onChanged: (value) => _onChannelTypeChanged(value.toString()),
             ),
             RadioListTile(
-              activeColor: Palette.primary,
-              title: const Text('Private Channel'),
-              subtitle: const Text(
+              activeColor: ZenoraThemeColors.of(context).primaryAccent,
+              title: Text('Private Channel'),
+              subtitle: Text(
                 'Private channels can only be joined via an invite link.',
-                style: TextStyle(color: Palette.accentText, fontSize: 11.5),
+                style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 11.5),
               ),
               value: 'Private',
               groupValue: _channelType,
@@ -212,8 +213,8 @@ class _ChannelSettingScreenState extends State<ChannelSettingScreen> {
             ),
             if (showPublicLink) ...[
               const SizedBox(height: 16),
-              const Text('Permanent link', style: TextStyle(
-                fontSize: 15, fontWeight: FontWeight.bold, color: Palette.primary,
+              Text('Permanent link', style: TextStyle(
+                fontSize: 15, fontWeight: FontWeight.bold, color: ZenoraThemeColors.of(context).primaryAccent,
               )),
               const SizedBox(height: 8),
               TextFormField(
@@ -221,7 +222,7 @@ class _ChannelSettingScreenState extends State<ChannelSettingScreen> {
                 onChanged: _onUsernameChanged,
                 textCapitalization: TextCapitalization.none,
                 autocorrect: false,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   border: OutlineInputBorder(),
                   prefixIcon: Icon(Icons.link),
                   prefixText: '@',
@@ -235,19 +236,19 @@ class _ChannelSettingScreenState extends State<ChannelSettingScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2)),
                   SizedBox(width: 8),
                   Text('Checking availability...', style: TextStyle(
-                    color: Palette.accentText, fontSize: 11.5,
+                    color: ZenoraThemeColors.of(context).secondaryText, fontSize: 11.5,
                   )),
                 ])
               else if (_usernameAvailable == true)
-                const Text('This public link is available.',
+                Text('This public link is available.',
                   style: TextStyle(color: Colors.green, fontSize: 11.5))
               else if (_usernameError != null)
                 Text(_usernameError!,
-                  style: const TextStyle(color: Colors.red, fontSize: 11.5))
+                  style: TextStyle(color: Colors.red, fontSize: 11.5))
               else
-                const Text(
+                Text(
                   'Use 4–32 lowercase letters, numbers or underscores. The username must start with a letter and cannot end with an underscore.',
-                  style: TextStyle(color: Palette.accentText, fontSize: 11.5),
+                  style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 11.5),
                 ),
             ],
           ],

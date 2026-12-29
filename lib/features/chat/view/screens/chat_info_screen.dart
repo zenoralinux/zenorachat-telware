@@ -8,6 +8,7 @@ import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/tab_bar_widget.dart';
 import 'package:telware_cross_platform/core/view/widget/popup_menu_widget.dart';
@@ -267,26 +268,26 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: Palette.secondary,
+        backgroundColor: ZenoraThemeColors.of(context).surface,
         title: Text(
           'Leave $kind?',
-          style: const TextStyle(
-            color: Palette.primaryText,
+          style: TextStyle(
+            color: ZenoraThemeColors.of(context).primaryText,
             fontWeight: FontWeight.w600,
           ),
         ),
         content: Text(
           'You will leave this $kind and it will be removed from your chat list.',
-          style: const TextStyle(color: Palette.primaryText),
+          style: TextStyle(color: ZenoraThemeColors.of(context).primaryText),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel', style: TextStyle(color: Palette.primary)),
+            child: Text('Cancel', style: TextStyle(color: ZenoraThemeColors.of(context).primaryAccent)),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Leave', style: TextStyle(color: Colors.red)),
+            child: Text('Leave', style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -351,11 +352,11 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
         context: context,
         builder: (dialogContext) => StatefulBuilder(
           builder: (dialogContext, setDialogState) => AlertDialog(
-            backgroundColor: Palette.secondary,
+            backgroundColor: ZenoraThemeColors.of(context).surface,
             title: Text(
               'Delete $_roomKindLabel',
-              style: const TextStyle(
-                color: Palette.primaryText,
+              style: TextStyle(
+                color: ZenoraThemeColors.of(context).primaryText,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -365,24 +366,24 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
               children: [
                 Text(
                   'This permanently deletes this $_roomKindLabel and its content for everyone. This cannot be undone.',
-                  style: const TextStyle(color: Palette.primaryText),
+                  style: TextStyle(color: ZenoraThemeColors.of(context).primaryText),
                 ),
                 const SizedBox(height: 12),
                 Text(
                   'Type "$roomName" to confirm.',
-                  style: const TextStyle(color: Palette.inactiveSwitch),
+                  style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: nameController,
                   autofocus: false,
                   textCapitalization: TextCapitalization.none,
-                  style: const TextStyle(color: Palette.primaryText),
+                  style: TextStyle(color: ZenoraThemeColors.of(context).primaryText),
                   onChanged: (_) => setDialogState(() {}),
                   decoration: InputDecoration(
                     hintText: roomName,
                     filled: true,
-                    fillColor: Palette.background,
+                    fillColor: ZenoraThemeColors.of(context).appBackground,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: BorderSide.none,
@@ -394,13 +395,13 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Cancel', style: TextStyle(color: Palette.primary)),
+                child: Text('Cancel', style: TextStyle(color: ZenoraThemeColors.of(context).primaryAccent)),
               ),
               TextButton(
                 onPressed: nameController.text.trim() == roomName
                     ? () => Navigator.of(dialogContext).pop(true)
                     : null,
-                child: const Text('Delete for Everyone', style: TextStyle(color: Colors.red)),
+                child: Text('Delete for Everyone', style: TextStyle(color: Colors.red)),
               ),
             ],
           ),
@@ -445,12 +446,12 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
         {'icon': Icons.access_time_rounded, 'text': '1 week', 'value': 'auto-1w'},
         {'icon': Icons.share_arrival_time_outlined, 'text': '1 month', 'value': 'auto-1m'},
         {'icon': Icons.tune_outlined, 'text': 'Customize', 'value': 'customize'},
-        {'icon': Icons.do_disturb_alt, 'text': 'Disable', 'value': 'disable-auto', 'color': Palette.error},
+        {'icon': Icons.do_disturb_alt, 'text': 'Disable', 'value': 'disable-auto', 'color': ZenoraThemeColors.of(context).error},
       ]);
     } else {
       items.addAll([
         {'icon': Icons.more_time, 'text': 'Auto-Delete', 'value': 'no-close',
-          'trailing': const Icon(Icons.arrow_forward_ios, color: Palette.inactiveSwitch, size: 16)},
+          'trailing': Icon(Icons.arrow_forward_ios, color: ZenoraThemeColors.of(context).secondaryText, size: 16)},
         {'icon': Icons.voice_chat_outlined, 'text': 'Start Video chat', 'value': 'video-call'},
         {'icon': Icons.search, 'text': 'Search Members', 'value': 'search'},
         {'icon': Icons.add_home_outlined, 'text': 'Add to Home Screen', 'value': 'add-home'},
@@ -483,11 +484,11 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
       {'icon': Icons.access_time_rounded, 'text': 'Mute for 30m', 'value': 'mute-30m'},
       {'icon': Icons.notifications_paused_outlined, 'text': 'Mute for...', 'value': 'mute-custom'},
       {'icon': Icons.tune_outlined, 'text': 'Customize', 'value': 'customize'},
-      {'icon': Icons.volume_off_outlined, 'text': 'Mute Forever', 'value': 'mute-forever', 'color': Palette.error},
+      {'icon': Icons.volume_off_outlined, 'text': 'Mute Forever', 'value': 'mute-forever', 'color': ZenoraThemeColors.of(context).error},
     ] : [
       {'icon': Icons.notifications_paused_outlined, 'text': 'Mute for...', 'value': 'mute-custom'},
       {'icon': Icons.tune_outlined, 'text': 'Customize', 'value': 'customize'},
-      {'icon': Icons.volume_up_outlined, 'text': 'Unmute', 'value': 'unmute', 'color': Palette.valid},
+      {'icon': Icons.volume_up_outlined, 'text': 'Unmute', 'value': 'unmute', 'color': ZenoraThemeColors.of(context).success},
     ];
 
     PopupMenuWidget.showPopupMenu(
@@ -509,16 +510,16 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
         DatePicker.showDatePicker(
           context,
           pickerTheme: const DateTimePickerTheme(
-            backgroundColor: Palette.secondary,
+            backgroundColor: ZenoraThemeColors.of(context).surface,
             itemTextStyle: TextStyle(
-              color: Palette.primaryText,
+              color: ZenoraThemeColors.of(context).primaryText,
               fontSize: 20,
               fontWeight: FontWeight.w600,
             ),
             confirm: Text(
               'Confirm',
               style: TextStyle(
-                color: Palette.primary,
+                color: ZenoraThemeColors.of(context).primaryAccent,
                 fontSize: 18,
                 fontWeight: FontWeight.w500,
               ),
@@ -679,17 +680,17 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
     final hasRoomInfo =
         roomPublicUsername.isNotEmpty || roomBio.isNotEmpty;
     return Scaffold(
-      backgroundColor: Palette.background,
+      backgroundColor: ZenoraThemeColors.of(context).appBackground,
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
-            backgroundColor: Palette.trinary,
+            backgroundColor: ZenoraThemeColors.of(context).surfaceSecondary,
             expandedHeight: 145.0,
             toolbarHeight: 80,
             floating: false,
             pinned: true,
             leading: IconButton(
-                icon: const Icon(Icons.arrow_back),
+                icon: Icon(Icons.arrow_back),
                 onPressed: () => context.pop()),
             actions: [
               if (_canOpenRoomManagement) ...[
@@ -701,7 +702,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                           height: 22,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.edit),
+                      : Icon(Icons.edit),
                   onPressed:
                       _isOpeningRoomEditor ? null : _openRoomProfileEditor,
                 ),
@@ -709,7 +710,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
               ],
               IconButton(
                   onPressed: _showMoreSettings,
-                  icon: const Icon(Icons.more_vert)),
+                  icon: Icon(Icons.more_vert)),
             ],
             flexibleSpace: LayoutBuilder(
               builder: (context, constraints) {
@@ -726,7 +727,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                   centerTitle: true,
                   background: Container(
                     alignment: Alignment.topLeft,
-                    color: Palette.trinary,
+                    color: ZenoraThemeColors.of(context).surfaceSecondary,
                     padding: EdgeInsets.zero,
                   ),
                 );
@@ -737,7 +738,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
             SliverToBoxAdapter(
               child: SettingsSection(
                 title: 'Info',
-                settingsOptions: const [],
+                settingsOptions: [],
                 actions: [
                   if (roomPublicUsername.isNotEmpty)
                     SettingsOptionWidget(
@@ -758,7 +759,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
             ),
           SliverToBoxAdapter(
               child: Container(
-            color: Palette.secondary,
+            color: ZenoraThemeColors.of(context).surface,
             child: SettingsToggleSwitchWidget(
               text: 'Notifications',
               subtext: 'Custom', // TODO: Update this to be dynamic
@@ -771,34 +772,34 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
           )),
           SliverToBoxAdapter(
             child: Container(
-              color: Palette.background,
+              color: ZenoraThemeColors.of(context).appBackground,
               height: Dimensions.sectionGaps,
             ),
           ),
           SliverToBoxAdapter(
             child: Container(
-              color: Palette.secondary,
+              color: ZenoraThemeColors.of(context).surface,
               child: Column(
                 children: [
                   if (_canViewMembers)
                     ListTile(
                       contentPadding: const EdgeInsetsDirectional.fromSTEB(22, 0, 16, 0),
-                      leading: const Icon(
+                      leading: Icon(
                         Icons.people_outline,
-                        color: Palette.primary,
+                        color: ZenoraThemeColors.of(context).primaryAccent,
                       ),
-                      title: const Text(
+                      title: Text(
                         'Members',
                         style: TextStyle(
-                          color: Palette.primary,
+                          color: ZenoraThemeColors.of(context).primaryAccent,
                           fontSize: 16,
                           fontWeight: FontWeight.w400,
                         ),
                       ),
-                      subtitle: const Text(
+                      subtitle: Text(
                         'View members and administrator permissions',
                         style: TextStyle(
-                          color: Palette.accentText,
+                          color: ZenoraThemeColors.of(context).secondaryText,
                           fontSize: 12,
                         ),
                       ),
@@ -807,14 +808,14 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
                   if (_canAddMembers)
                     ListTile(
                       contentPadding: const EdgeInsetsDirectional.fromSTEB(22, 0, 16, 0),
-                      leading: const Icon(
+                      leading: Icon(
                         Icons.person_add_outlined,
-                        color: Palette.primary,
+                        color: ZenoraThemeColors.of(context).primaryAccent,
                       ),
-                      title: const Text(
+                      title: Text(
                         'Add Members',
                         style: TextStyle(
-                          color: Palette.primary,
+                          color: ZenoraThemeColors.of(context).primaryAccent,
                           fontSize: 16,
                           fontWeight: FontWeight.w400,
                         ),
@@ -828,19 +829,19 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
           SliverToBoxAdapter(
             child: Material(
               child: Container(
-                color: Palette.background,
+                color: ZenoraThemeColors.of(context).appBackground,
                 height: Dimensions.sectionGaps,
               ),
             ),
           ),
           SliverToBoxAdapter(
               child: Container(
-            color: Palette.secondary,
+            color: ZenoraThemeColors.of(context).surface,
             child: Column(children: [
               TabBarWidget(
                 controller: _tabController,
                 isScrollable: true,
-                tabs: const [
+                tabs: [
                   Tab(text: 'Media'),
                   Tab(text: 'Files'),
                   Tab(text: 'Music'),
