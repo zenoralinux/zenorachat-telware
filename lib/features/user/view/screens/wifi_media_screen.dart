@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_toggle_switch_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/toolbar_widget.dart';
@@ -96,7 +97,7 @@ class _WifiMediaScreenState extends ConsumerState<WifiMediaScreen> {
           children: [
             SettingsSection(
               title: 'Data usage',
-              settingsOptions: const [],
+              settingsOptions: [],
               actions: [
                 LowMediumHighSlider(
                   key: ValueKey<String>('auto-download-preset-' + widget.network),
@@ -113,7 +114,7 @@ class _WifiMediaScreenState extends ConsumerState<WifiMediaScreen> {
             const SizedBox(height: Dimensions.sectionGaps),
             SettingsSection(
               title: 'Types of media',
-              settingsOptions: const [],
+              settingsOptions: [],
               actions: [
                 SettingsToggleSwitchWidget(
                   text: 'Photos',
@@ -211,7 +212,7 @@ class _LowMediumHighSliderState extends State<LowMediumHighSlider> {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Row(
+        Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text("Low"),
@@ -221,21 +222,21 @@ class _LowMediumHighSliderState extends State<LowMediumHighSlider> {
         ),
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
-            activeTrackColor: Palette.primary,
-            inactiveTrackColor: Palette.primary.withOpacity(0.3),
-            thumbColor: Palette.primary,
-            overlayColor: Palette.primary.withOpacity(0.2),
-            valueIndicatorColor: Palette.primary,
-            activeTickMarkColor: Palette.primary,
-            inactiveTickMarkColor: Palette.primary.withOpacity(0.5),
+            activeTrackColor: ZenoraThemeColors.of(context).primaryAccent,
+            inactiveTrackColor: ZenoraThemeColors.of(context).primaryAccent.withOpacity(0.3),
+            thumbColor: ZenoraThemeColors.of(context).primaryAccent,
+            overlayColor: ZenoraThemeColors.of(context).primaryAccent.withOpacity(0.2),
+            valueIndicatorColor: ZenoraThemeColors.of(context).primaryAccent,
+            activeTickMarkColor: ZenoraThemeColors.of(context).primaryAccent,
+            inactiveTickMarkColor: ZenoraThemeColors.of(context).primaryAccent.withOpacity(0.5),
             trackHeight: 4.0,
             tickMarkShape: _CustomTickMarkShape(
               tickMarkRadius: 5.0,
-              borderColor: Palette.secondary,
+              borderColor: ZenoraThemeColors.of(context).surface,
             ),
             thumbShape: _CustomThumbShape(
               thumbRadius: 7.0,
-              borderColor: Palette.secondary,
+              borderColor: ZenoraThemeColors.of(context).surface,
             ),
           ),
           child: Slider(

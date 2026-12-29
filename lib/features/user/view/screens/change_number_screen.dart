@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gif/gif.dart';
 import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/auth/view/screens/change_number_form_screen.dart';
 import 'package:telware_cross_platform/features/user/repository/user_local_repository.dart';
 import 'package:telware_cross_platform/features/user/view/screens/settings_screen.dart';
@@ -38,7 +39,7 @@ class _ChangeNumberScreenState extends ConsumerState<ChangeNumberScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Palette.background, // Dark background
+      backgroundColor: ZenoraThemeColors.of(context).appBackground, // Dark background
       appBar: const ToolbarWidget(
         title: "",
       ),
@@ -55,7 +56,7 @@ class _ChangeNumberScreenState extends ConsumerState<ChangeNumberScreen>
                     image: const AssetImage("assets/gifs/change-number.gif"),
                     controller: _controller,
                     autostart: Autostart.no,
-                    placeholder: (context) => const Text('Loading...'),
+                    placeholder: (context) => Text('Loading...'),
                     onFetchCompleted: () {
                       _controller.reset();
                       _controller.forward();
@@ -63,7 +64,7 @@ class _ChangeNumberScreenState extends ConsumerState<ChangeNumberScreen>
                     height: 150, // Larger GIF size
                   ),
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     "Change Number",
                     style: TextStyle(
                       fontSize: 22,
@@ -74,13 +75,13 @@ class _ChangeNumberScreenState extends ConsumerState<ChangeNumberScreen>
                   const SizedBox(height: 8),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 280), // Constrain width for tight layout
-                    child: const Text(
+                    child: Text(
                       "You can change your TelWare number here. Your account and all your "
                           "cloud data—messages, media, contacts, etc.—will be moved to the new number.",
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 14,
-                        color: Palette.accentText,
+                        color: ZenoraThemeColors.of(context).secondaryText,
                       ),
                     ),
                   ),
@@ -97,7 +98,7 @@ class _ChangeNumberScreenState extends ConsumerState<ChangeNumberScreen>
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         elevation: 0,
-                        backgroundColor: Palette.background, // Slightly different color
+                        backgroundColor: ZenoraThemeColors.of(context).appBackground, // Slightly different color
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8.0),
                         ),
@@ -108,7 +109,7 @@ class _ChangeNumberScreenState extends ConsumerState<ChangeNumberScreen>
                       },
                       child: Text(
                         "Keep ${_user.phone}", // Example number
-                        style: const TextStyle(fontSize: 16, color: Palette.primary),
+                        style: TextStyle(fontSize: 16, color: ZenoraThemeColors.of(context).primaryAccent),
                       ),
                     ),
                   ),
@@ -120,7 +121,7 @@ class _ChangeNumberScreenState extends ConsumerState<ChangeNumberScreen>
                     width: double.infinity,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Palette.primary,
+                        backgroundColor: ZenoraThemeColors.of(context).primaryAccent,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(6.0),
                         ),
@@ -132,9 +133,9 @@ class _ChangeNumberScreenState extends ConsumerState<ChangeNumberScreen>
                           extra: ModalRoute.withName(SettingsScreen.route),
                         );
                       },
-                      child: const Text(
+                      child: Text(
                         "Change Number",
-                        style: TextStyle(fontSize: 16, color: Palette.primaryText),
+                        style: TextStyle(fontSize: 16, color: ZenoraThemeColors.of(context).primaryText),
                       ),
                     ),
                   ),

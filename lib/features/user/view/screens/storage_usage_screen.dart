@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/services/zenora_data_usage_service.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/user/view/widget/toolbar_widget.dart';
 
 class StorageUsageScreen extends StatefulWidget {
@@ -74,11 +75,11 @@ class _StorageUsageScreenState extends State<StorageUsageScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Clear selected cache?'),
+        title: Text('Clear selected cache?'),
         content: Text('Remove cached files for: ' + names + '?\nYour messages and original files stored on the Zenora server will not be deleted.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Clear cache')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text('Clear cache')),
         ],
       ),
     );
@@ -110,28 +111,28 @@ class _StorageUsageScreenState extends State<StorageUsageScreen> {
           children: [
             Container(
               padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(color: Palette.secondary, borderRadius: BorderRadius.circular(14)),
+              decoration: BoxDecoration(color: ZenoraThemeColors.of(context).surface, borderRadius: BorderRadius.circular(14)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Cached media', style: TextStyle(color: Palette.accentText, fontSize: 13)),
+                Text('Cached media', style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 13)),
                 const SizedBox(height: 6),
                 Text(
                   ZenoraDataUsageService.formatBytes(snapshot.totalBytes),
-                  style: TextStyle(color: Palette.primaryText, fontSize: 28, fontWeight: FontWeight.w700),
+                  style: TextStyle(color: ZenoraThemeColors.of(context).primaryText, fontSize: 28, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 5),
                 Text(
                   _loading ? 'Calculating…' : snapshot.fileCount.toString() + ' cached files',
-                  style: TextStyle(color: Palette.accentText, fontSize: 12),
+                  style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 12),
                 ),
               ]),
             ),
             const SizedBox(height: 20),
-            Text('Cache by type', style: TextStyle(color: Palette.primaryText, fontSize: 16, fontWeight: FontWeight.w600)),
+            Text('Cache by type', style: TextStyle(color: ZenoraThemeColors.of(context).primaryText, fontSize: 16, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             ..._icons.entries.map((entry) {
               final bytes = snapshot.bytesByCategory[entry.key] ?? 0;
               return Container(
-                color: Palette.secondary,
+                color: ZenoraThemeColors.of(context).surface,
                 child: CheckboxListTile(
                   value: _selected.contains(entry.key),
                   onChanged: _loading ? null : (value) => setState(() {
@@ -141,14 +142,14 @@ class _StorageUsageScreenState extends State<StorageUsageScreen> {
                       _selected.remove(entry.key);
                     }
                   }),
-                  secondary: Icon(entry.value, color: Palette.accentText),
+                  secondary: Icon(entry.value, color: ZenoraThemeColors.of(context).secondaryText),
                   title: Text(zenoraUsageCategoryLabels[entry.key] ?? entry.key,
-                    style: TextStyle(color: Palette.primaryText, fontSize: 14)),
+                    style: TextStyle(color: ZenoraThemeColors.of(context).primaryText, fontSize: 14)),
                   subtitle: Text(ZenoraDataUsageService.formatBytes(bytes),
-                    style: TextStyle(color: Palette.accentText, fontSize: 12)),
+                    style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 12)),
                   controlAffinity: ListTileControlAffinity.trailing,
                   dense: true,
-                  activeColor: Palette.primary,
+                  activeColor: ZenoraThemeColors.of(context).primaryAccent,
                 ),
               );
             }),
@@ -165,12 +166,12 @@ class _StorageUsageScreenState extends State<StorageUsageScreen> {
               ),
               FilledButton.tonalIcon(
                 onPressed: _selected.isEmpty || _clearing || _loading ? null : _clearSelected,
-                icon: const Icon(Icons.delete_outline),
+                icon: Icon(Icons.delete_outline),
                 label: Text(_clearing ? 'Clearing…' : 'Clear selected'),
               ),
             ]),
             const SizedBox(height: 18),
-            Text('Automatic cache management', style: TextStyle(color: Palette.primaryText, fontSize: 16, fontWeight: FontWeight.w600)),
+            Text('Automatic cache management', style: TextStyle(color: ZenoraThemeColors.of(context).primaryText, fontSize: 16, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             _policyRow(
               title: 'Keep media',
@@ -178,7 +179,7 @@ class _StorageUsageScreenState extends State<StorageUsageScreen> {
                 value: _policy.keepDays,
                 isExpanded: true,
                 underline: const SizedBox.shrink(),
-                items: const [
+                items: [
                   DropdownMenuItem(value: 0, child: Text('Forever')),
                   DropdownMenuItem(value: 3, child: Text('3 days')),
                   DropdownMenuItem(value: 7, child: Text('1 week')),
@@ -194,7 +195,7 @@ class _StorageUsageScreenState extends State<StorageUsageScreen> {
                 value: _policy.maxCacheBytes,
                 isExpanded: true,
                 underline: const SizedBox.shrink(),
-                items: const [
+                items: [
                   DropdownMenuItem(value: 0, child: Text('Unlimited')),
                   DropdownMenuItem(value: 524288000, child: Text('500 MB')),
                   DropdownMenuItem(value: 1073741824, child: Text('1 GB')),
@@ -206,7 +207,7 @@ class _StorageUsageScreenState extends State<StorageUsageScreen> {
             const SizedBox(height: 14),
             Text(
               'Only Zenora-managed media cache folders are measured. Download caches can be cleared; upload-processing derivatives are counted but retained to protect active transfers. Message history, server uploads and in-progress partial downloads are not cleared.',
-              style: TextStyle(color: Palette.accentText, fontSize: 12, height: 1.4),
+              style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 12, height: 1.4),
             ),
           ],
         ),
@@ -216,9 +217,9 @@ class _StorageUsageScreenState extends State<StorageUsageScreen> {
 
   Widget _policyRow({required String title, required Widget child}) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-    decoration: BoxDecoration(color: Palette.secondary, borderRadius: BorderRadius.circular(12)),
+    decoration: BoxDecoration(color: ZenoraThemeColors.of(context).surface, borderRadius: BorderRadius.circular(12)),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: TextStyle(color: Palette.primaryText, fontSize: 14)),
+      Text(title, style: TextStyle(color: ZenoraThemeColors.of(context).primaryText, fontSize: 14)),
       const SizedBox(height: 4),
       child,
     ]),

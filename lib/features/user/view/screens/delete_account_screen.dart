@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/auth/view_model/auth_view_model.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_security_repository.dart';
@@ -94,12 +95,12 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
           builder: (dialogContext, setDialogState) {
             final canConfirm = _confirmation.text.trim() == 'DELETE';
             return AlertDialog(
-              title: const Text('Confirm account deletion'),
+              title: Text('Confirm account deletion'),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'This action cannot be undone. Type DELETE below to confirm.',
                   ),
                   const SizedBox(height: 14),
@@ -107,7 +108,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                     controller: _confirmation,
                     autofocus: true,
                     onChanged: (_) => setDialogState(() {}),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Type DELETE',
                       border: OutlineInputBorder(),
                     ),
@@ -117,7 +118,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: const Text('Cancel'),
+                  child: Text('Cancel'),
                 ),
                 TextButton(
                   onPressed: canConfirm
@@ -126,7 +127,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                   style: TextButton.styleFrom(
                     foregroundColor: Colors.redAccent,
                   ),
-                  child: const Text('Delete account'),
+                  child: Text('Delete account'),
                 ),
               ],
             );
@@ -171,7 +172,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const ToolbarWidget(title: 'Delete Account'),
-      backgroundColor: Palette.secondary,
+      backgroundColor: ZenoraThemeColors.of(context).surface,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -185,7 +186,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: Colors.redAccent.withOpacity(0.28)),
                 ),
-                child: const Column(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
@@ -204,7 +205,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                     SizedBox(height: 10),
                     Text(
                       'Your account profile will be anonymized and all active sessions will be revoked. Previous messages may remain in conversations under a deleted-account label.',
-                      style: TextStyle(color: Palette.primaryText, height: 1.45),
+                      style: TextStyle(color: ZenoraThemeColors.of(context).primaryText, height: 1.45),
                     ),
                   ],
                 ),
@@ -213,9 +214,9 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
               if (_loadingPolicy)
                 const Center(child: CircularProgressIndicator())
               else if (!_deletionEnabled)
-                const Text(
+                Text(
                   'Account deletion is disabled by the administrator.',
-                  style: TextStyle(color: Palette.accentText, height: 1.4),
+                  style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, height: 1.4),
                 )
               else
                 Form(
@@ -227,11 +228,11 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                         controller: _password,
                         obscureText: _hidePassword,
                         textInputAction: TextInputAction.done,
-                        autofillHints: const [AutofillHints.password],
+                        autofillHints: [AutofillHints.password],
                         decoration: InputDecoration(
                           labelText: 'Current password',
                           filled: true,
-                          fillColor: Palette.background,
+                          fillColor: ZenoraThemeColors.of(context).appBackground,
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(14),
                             borderSide: BorderSide.none,
@@ -269,7 +270,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                                     color: Colors.white,
                                   ),
                                 )
-                              : const Text('Delete my account'),
+                              : Text('Delete my account'),
                         ),
                       ),
                     ],
@@ -277,11 +278,11 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                 ),
               if (_error != null) ...[
                 const SizedBox(height: 16),
-                Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+                Text(_error!, style: TextStyle(color: Colors.redAccent)),
                 if (_error!.startsWith('Could not verify'))
                   TextButton(
                     onPressed: _loadPolicy,
-                    child: const Text('Retry'),
+                    child: Text('Retry'),
                   ),
               ],
             ],

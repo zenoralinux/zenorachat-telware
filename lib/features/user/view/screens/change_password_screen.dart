@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_security_repository.dart';
 import 'package:telware_cross_platform/features/user/view/widget/toolbar_widget.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
@@ -66,11 +67,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       controller: controller,
       obscureText: obscureText,
       textInputAction: textInputAction,
-      autofillHints: const [AutofillHints.password],
+      autofillHints: [AutofillHints.password],
       decoration: InputDecoration(
         labelText: label,
         filled: true,
-        fillColor: Palette.background,
+        fillColor: ZenoraThemeColors.of(context).appBackground,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide.none,
@@ -81,7 +82,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: Palette.primary, width: 1.4),
+          borderSide: BorderSide(color: ZenoraThemeColors.of(context).primaryAccent, width: 1.4),
         ),
         suffixIcon: IconButton(
           tooltip: obscureText ? 'Show password' : 'Hide password',
@@ -112,7 +113,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       _confirmPassword.clear();
       setState(() => _error = null);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password changed successfully.')),
+        SnackBar(content: Text('Password changed successfully.')),
       );
     } catch (error) {
       if (!mounted) return;
@@ -126,7 +127,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const ToolbarWidget(title: 'Change Password'),
-      backgroundColor: Palette.secondary,
+      backgroundColor: ZenoraThemeColors.of(context).surface,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -135,9 +136,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
+                Text(
                   'Update the password used to sign in to your ZenoraChat account.',
-                  style: TextStyle(color: Palette.accentText, height: 1.45),
+                  style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, height: 1.45),
                 ),
                 const SizedBox(height: 22),
                 _passwordField(
@@ -178,15 +179,15 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       : null,
                 ),
                 const SizedBox(height: 12),
-                const Text(
+                Text(
                   'Use at least 8 characters. Your current device will remain signed in.',
-                  style: TextStyle(color: Palette.accentText, fontSize: 12),
+                  style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText, fontSize: 12),
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 14),
                   Text(
                     _error!,
-                    style: const TextStyle(color: Colors.redAccent),
+                    style: TextStyle(color: Colors.redAccent),
                   ),
                 ],
                 const SizedBox(height: 24),
@@ -195,8 +196,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   child: ElevatedButton(
                     onPressed: _saving ? null : _submit,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Palette.primary,
-                      foregroundColor: Palette.primaryText,
+                      backgroundColor: ZenoraThemeColors.of(context).primaryAccent,
+                      foregroundColor: ZenoraThemeColors.of(context).primaryText,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
@@ -207,7 +208,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                             height: 20,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Text('Save Password'),
+                        : Text('Save Password'),
                   ),
                 ),
               ],

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/routes/routes.dart';
 import '../../../../core/theme/dimensions.dart';
 import '../../../../core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import '../../../../core/view/widget/lottie_viewer.dart';
 import '../../../auth/view_model/auth_view_model.dart';
 import '../../view_model/devices_view_model.dart';
@@ -153,21 +154,21 @@ class DevicesScreen extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline, size: 36),
+                Icon(Icons.error_outline, size: 36),
                 const SizedBox(height: 12),
-                const Text('Could not load active sessions.'),
+                Text('Could not load active sessions.'),
                 const SizedBox(height: 8),
                 Text(
                   error.toString(),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Palette.accentText),
+                  style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
                 ),
                 const SizedBox(height: 12),
                 TextButton(
                   onPressed: () => ref
                       .read(devicesViewModelProvider.notifier)
                       .fetchSessions(),
-                  child: const Text('Retry'),
+                  child: Text('Retry'),
                 ),
               ],
             ),
@@ -182,8 +183,8 @@ class DevicesScreen extends ConsumerWidget {
             child: Column(
               children: [
                 Container(
-                  color: Palette.secondary,
-                  child: const Column(
+                  color: ZenoraThemeColors.of(context).surface,
+                  child: Column(
                     children: [
                       LottieViewer(
                         path: 'assets/tgs/laptop_devices_screen.tgs',
@@ -209,7 +210,7 @@ class DevicesScreen extends ConsumerWidget {
                     key: Key('section_$sectionIndex'),
                     children: [
                       Container(
-                        color: Palette.secondary,
+                        color: ZenoraThemeColors.of(context).surface,
                         child: Column(
                           children: [
                             SectionTitleWidget(
@@ -234,9 +235,9 @@ class DevicesScreen extends ConsumerWidget {
                                     lastActiveAt:
                                         _formatDate(option.lastActiveAt),
                                     isCurrent: option.isCurrent,
-                                    color: option.color ?? Palette.primaryText,
+                                    color: option.color ?? ZenoraThemeColors.of(context).primaryText,
                                     iconColor:
-                                        option.color ?? Palette.accentText,
+                                        option.color ?? ZenoraThemeColors.of(context).secondaryText,
                                     showDivider:
                                         index != section.options.length - 1,
                                     showContainer: option.color == null,
@@ -258,9 +259,9 @@ class DevicesScreen extends ConsumerWidget {
                             child: Text(
                               section.trailing,
                               key: Key('section_trailing_$sectionIndex'),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
-                                color: Palette.accentText,
+                                color: ZenoraThemeColors.of(context).secondaryText,
                               ),
                             ),
                           ),
@@ -294,13 +295,13 @@ class AlertTerminateSessionConformation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: Palette.secondary,
+      backgroundColor: ZenoraThemeColors.of(context).surface,
       title: Text(title),
       content: Text(body),
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text('Cancel'),
         ),
         TextButton(
           onPressed: () async {
@@ -309,7 +310,7 @@ class AlertTerminateSessionConformation extends StatelessWidget {
           },
           child: Text(
             conformationText,
-            style: const TextStyle(color: Colors.red),
+            style: TextStyle(color: Colors.red),
           ),
         ),
       ],
@@ -381,8 +382,8 @@ class SessionTile extends StatelessWidget {
     this.lastActiveAt = '',
     this.isCurrent = false,
     this.fontSize = 14,
-    this.color = Palette.primaryText,
-    this.iconColor = Palette.accentText,
+    this.color = ZenoraThemeColors.of(context).primaryText,
+    this.iconColor = ZenoraThemeColors.of(context).secondaryText,
     this.showDivider = true,
     this.showContainer = true,
     required this.onTap,
@@ -422,10 +423,10 @@ class SessionTile extends StatelessWidget {
                             ),
                           ),
                           if (isCurrent)
-                            const Text(
+                            Text(
                               'THIS DEVICE',
                               style: TextStyle(
-                                color: Palette.primary,
+                                color: ZenoraThemeColors.of(context).primaryAccent,
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -446,7 +447,7 @@ class SessionTile extends StatelessWidget {
                         Text(
                           'IP: $ipAddress',
                           style: TextStyle(
-                            color: Palette.accentText,
+                            color: ZenoraThemeColors.of(context).secondaryText,
                             fontSize: fontSize * 0.8,
                           ),
                           overflow: TextOverflow.ellipsis,
@@ -456,7 +457,7 @@ class SessionTile extends StatelessWidget {
                         Text(
                           'First login: $createdAt',
                           style: TextStyle(
-                            color: Palette.accentText,
+                            color: ZenoraThemeColors.of(context).secondaryText,
                             fontSize: fontSize * 0.8,
                           ),
                           overflow: TextOverflow.ellipsis,
@@ -466,7 +467,7 @@ class SessionTile extends StatelessWidget {
                         Text(
                           'Last active: $lastActiveAt',
                           style: TextStyle(
-                            color: Palette.accentText,
+                            color: ZenoraThemeColors.of(context).secondaryText,
                             fontSize: fontSize * 0.8,
                           ),
                           overflow: TextOverflow.ellipsis,
@@ -476,7 +477,7 @@ class SessionTile extends StatelessWidget {
                         Text(
                           location,
                           style: TextStyle(
-                            color: Palette.accentText,
+                            color: ZenoraThemeColors.of(context).secondaryText,
                             fontSize: fontSize * 0.8,
                           ),
                           overflow: TextOverflow.ellipsis,
@@ -486,7 +487,7 @@ class SessionTile extends StatelessWidget {
                   ),
                   onTap: onTap,
                 ),
-                if (showDivider) const Divider(),
+                if (showDivider) Divider(),
               ],
             ),
           ),

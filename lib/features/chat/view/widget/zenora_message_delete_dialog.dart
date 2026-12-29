@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:telware_cross_platform/core/theme/palette.dart';
 
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 /// Shared Zenora confirmation for single and bulk message deletion.
 ///
 /// Returns [me] when the message should be deleted only for the current user,
@@ -29,7 +30,7 @@ Future<String?> showZenoraMessageDeleteDialog({
     barrierDismissible: true,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setDialogState) => Dialog(
-        backgroundColor: Palette.secondary,
+        backgroundColor: ZenoraThemeColors.of(context).surface,
         surfaceTintColor: Colors.transparent,
         elevation: 12,
         insetPadding: const EdgeInsets.symmetric(
@@ -54,12 +55,12 @@ Future<String?> showZenoraMessageDeleteDialog({
                       width: 42,
                       height: 42,
                       decoration: BoxDecoration(
-                        color: Palette.error.withAlpha(24),
+                        color: ZenoraThemeColors.of(context).error.withAlpha(24),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.delete_outline_rounded,
-                        color: Palette.error,
+                        color: ZenoraThemeColors.of(context).error,
                         size: 22,
                       ),
                     ),
@@ -67,8 +68,8 @@ Future<String?> showZenoraMessageDeleteDialog({
                     Expanded(
                       child: Text(
                         'Delete $countLabel?',
-                        style: const TextStyle(
-                          color: Palette.primaryText,
+                        style: TextStyle(
+                          color: ZenoraThemeColors.of(context).primaryText,
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
                           height: 1.2,
@@ -78,10 +79,10 @@ Future<String?> showZenoraMessageDeleteDialog({
                   ],
                 ),
                 const SizedBox(height: 14),
-                const Text(
+                Text(
                   'This action cannot be undone.',
                   style: TextStyle(
-                    color: Palette.accentText,
+                    color: ZenoraThemeColors.of(context).secondaryText,
                     fontSize: 14,
                     height: 1.4,
                   ),
@@ -107,12 +108,12 @@ Future<String?> showZenoraMessageDeleteDialog({
                         child: Ink(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Palette.trinary,
+                            color: ZenoraThemeColors.of(context).surfaceSecondary,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: deleteForBoth
-                                  ? Palette.accent.withAlpha(150)
-                                  : Palette.quaternary,
+                                  ? ZenoraThemeColors.of(context).primaryAccent.withAlpha(150)
+                                  : ZenoraThemeColors.of(context).divider,
                               width: 1,
                             ),
                           ),
@@ -126,20 +127,20 @@ Future<String?> showZenoraMessageDeleteDialog({
                                 height: 22,
                                 decoration: BoxDecoration(
                                   color: deleteForBoth
-                                      ? Palette.accent
+                                      ? ZenoraThemeColors.of(context).primaryAccent
                                       : Colors.transparent,
                                   borderRadius: BorderRadius.circular(6),
                                   border: Border.all(
                                     color: deleteForBoth
-                                        ? Palette.accent
-                                        : Palette.accentText,
+                                        ? ZenoraThemeColors.of(context).primaryAccent
+                                        : ZenoraThemeColors.of(context).secondaryText,
                                     width: 1.5,
                                   ),
                                 ),
                                 child: AnimatedSwitcher(
                                   duration: const Duration(milliseconds: 120),
                                   child: deleteForBoth
-                                      ? const Icon(
+                                      ? Icon(
                                           Icons.check_rounded,
                                           key: ValueKey<String>('checked'),
                                           size: 16,
@@ -157,17 +158,17 @@ Future<String?> showZenoraMessageDeleteDialog({
                                   children: [
                                     Text(
                                       'Also delete for $safeCounterpartName',
-                                      style: const TextStyle(
-                                        color: Palette.primaryText,
+                                      style: TextStyle(
+                                        color: ZenoraThemeColors.of(context).primaryText,
                                         fontSize: 14,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                     const SizedBox(height: 4),
-                                    const Text(
+                                    Text(
                                       'Remove the message for both sides of this chat.',
                                       style: TextStyle(
-                                        color: Palette.accentText,
+                                        color: ZenoraThemeColors.of(context).secondaryText,
                                         fontSize: 12,
                                         height: 1.35,
                                       ),
@@ -188,18 +189,18 @@ Future<String?> showZenoraMessageDeleteDialog({
                   children: [
                     TextButton(
                       style: TextButton.styleFrom(
-                        foregroundColor: Palette.accentText,
+                        foregroundColor: ZenoraThemeColors.of(context).secondaryText,
                         minimumSize: const Size(76, 44),
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                       ),
                       onPressed: () =>
                           Navigator.of(dialogContext).pop(null),
-                      child: const Text('Cancel'),
+                      child: Text('Cancel'),
                     ),
                     const SizedBox(width: 8),
                     FilledButton(
                       style: FilledButton.styleFrom(
-                        backgroundColor: Palette.error,
+                        backgroundColor: ZenoraThemeColors.of(context).error,
                         foregroundColor: Colors.white,
                         minimumSize: const Size(92, 44),
                         padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -210,7 +211,7 @@ Future<String?> showZenoraMessageDeleteDialog({
                       onPressed: () => Navigator.of(dialogContext).pop(
                         isSavedMessages ? 'me' : (deleteForBoth ? 'both' : 'me'),
                       ),
-                      child: const Text(
+                      child: Text(
                         'Delete',
                         style: TextStyle(fontWeight: FontWeight.w600),
                       ),

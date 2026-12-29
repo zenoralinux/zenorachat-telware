@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_shakemywidget/flutter_shakemywidget.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/user/repository/user_local_repository.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
 import 'package:telware_cross_platform/features/user/view/widget/toolbar_widget.dart';
@@ -27,7 +28,7 @@ class _ChangeUsernameScreen extends ConsumerState<ChangeUsernameScreen> with Sin
   bool _showSaveButton = false;
   bool _isValid = false;
   String _validationMessage = "";
-  Color _validationMessageColor = Palette.accentText;
+  Color _validationMessageColor = ZenoraThemeColors.of(context).secondaryText;
 
   @override
   void initState() {
@@ -52,7 +53,7 @@ class _ChangeUsernameScreen extends ConsumerState<ChangeUsernameScreen> with Sin
 
 
     _showSaveButton = hasChanged;
-    _validationMessageColor = Palette.error;
+    _validationMessageColor = ZenoraThemeColors.of(context).error;
     _isValid = false;
 
     if (newUsername.isEmpty) {
@@ -66,7 +67,7 @@ class _ChangeUsernameScreen extends ConsumerState<ChangeUsernameScreen> with Sin
       _validationMessage = "Username is invalid.";
     } else {
       _validationMessage = "Checking username...";
-      _validationMessageColor = Palette.accentText;
+      _validationMessageColor = ZenoraThemeColors.of(context).secondaryText;
 
       // Check if the username is unique (remote call).
       _checkUsernameUniqueness(newUsername);
@@ -141,7 +142,7 @@ class _ChangeUsernameScreen extends ConsumerState<ChangeUsernameScreen> with Sin
           if (_showSaveButton)
             IconButton(
               onPressed: _updateUsername,
-              icon: const Icon(Icons.check),
+              icon: Icon(Icons.check),
             ),
         ],
       ),
@@ -154,7 +155,7 @@ class _ChangeUsernameScreen extends ConsumerState<ChangeUsernameScreen> with Sin
             children: [
               SettingsSection(
                 title: "Set username",
-                settingsOptions: const [],
+                settingsOptions: [],
                 actions: [
                   Row(
                     children: [
@@ -163,16 +164,16 @@ class _ChangeUsernameScreen extends ConsumerState<ChangeUsernameScreen> with Sin
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: TextField(
                             controller: _usernameController,
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               prefix: Text(
                                 "t.me/",
                                 style: TextStyle(
-                                  color: Palette.primaryText,
+                                  color: ZenoraThemeColors.of(context).primaryText,
                                   fontSize: 16,
                                 ),
                               ),
                               hintText: "username",
-                              hintStyle: TextStyle(color: Palette.accentText),
+                              hintStyle: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
                               border: InputBorder.none,
                               focusedBorder: InputBorder.none,
                               enabledBorder: InputBorder.none,
@@ -206,7 +207,7 @@ class _ChangeUsernameScreen extends ConsumerState<ChangeUsernameScreen> with Sin
                     "You can choose a username on TelWare. If you do, people will be able to "
                         "find you by this username and contact you without needing your phone number.\n\n"
                         "You can use a-z, 0-9 and underscores.\nMinimum length is 5 characters.",
-                    style: TextStyle(fontSize: 14, color: Palette.accentText),
+                    style: TextStyle(fontSize: 14, color: ZenoraThemeColors.of(context).secondaryText),
                   ),
                 ),
               ),
