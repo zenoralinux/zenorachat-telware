@@ -34,6 +34,7 @@ on:
       - fix/zenora-music-menu-voice-forward-parity-20261228
       - feat/zenora-android-background-music-media-session-20261229
       - fix/zenora-telegram-composer-ime-panels-20261229
+      - fix/zenora-profile-apk-install-row-reply-20261229
       - fix/zenora-outgoing-reply-header-white-20261226
       - fix/zenora-autodownload-engine-network-policy-20261227
       - fix/zenora-autodownload-central-engine-retry-20261227
@@ -649,6 +650,22 @@ jobs:
             lib/features/chat/view/screens/thread_screen.dart \
             lib/features/chat/utils/composer_text_policy.dart
           flutter test test/features/chat/utils/composer_text_policy_test.dart
+
+      - name: Verify APK install permission and Telegram row-reply gestures
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'android.permission.REQUEST_INSTALL_PACKAGES' android/app/src/main/AndroidManifest.xml
+          grep -Fq 'Permission.requestInstallPackages' lib/features/chat/view/widget/document_message_widget.dart
+          grep -Fq "application/vnd.android.package-archive" lib/features/chat/view/widget/document_message_widget.dart
+          flutter analyze --no-fatal-warnings --no-fatal-infos \
+            lib/features/chat/view/widget/zenora_swipe_to_reply.dart \
+            lib/features/chat/view/widget/chat_messages_list.dart \
+            lib/features/chat/view/widget/message_tile_widget.dart \
+            lib/features/chat/view/widget/document_message_widget.dart \
+            test/features/chat/widgets/zenora_swipe_to_reply_test.dart
+          flutter test test/features/chat/widgets/zenora_swipe_to_reply_test.dart
+          flutter test test/features/chat/widgets/zenora_chat_gesture_arbitration_test.dart
 
       - name: Run Zenora splash branding widget test
         run: flutter test test/core/branding/zenora_splash_screen_test.dart
@@ -1527,6 +1544,9 @@ jobs:
           - Usage counters are app-level estimates; Android-wide totals, third-party traffic and WebRTC call media are not included.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
+          - Telegram-style Reply now recognizes horizontal swipes across the full message row, including the empty area beside a bubble; only the bubble translates, while sender avatars stay fixed and LTR/RTL Back and vertical-scroll arbitration remain intact.
+          - APK attachments use the Android Package Installer with the correct APK MIME type. Zenora chat checks and requests the per-app "Allow from this source" permission before opening the installer; installation remains explicitly user-confirmed by Android.
+          - Group/channel creation stores the selected initial avatar both as rooms.avatar_path and as the current room_profile_photos gallery entry. Companion Web/API branch: fix/zenora-room-create-gallery-initial-avatar-20261229 (deploy this API branch alongside the Android release).
           NOTES
 
           gh release create "$RELEASE_TAG" \

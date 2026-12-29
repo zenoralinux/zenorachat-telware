@@ -981,9 +981,7 @@ class MessageTileWidget extends ConsumerWidget {
             // receives its server ID, so a playing GIF does not restart.
             'message-bubble-$chatId-${messageModel.localId.isNotEmpty ? messageModel.localId : (messageModel.id ?? keyValue.toString())}',
           ),
-          child: ZenoraSwipeToReply(
-            enabled: enableSwipeReply,
-            onReply: () => onReply(messageModel),
+          child: ZenoraSwipeToReplyBubble(
             child: ZenoraMessageBubbleSurface(
             color: !isSentByMe && !noBackGround ? Palette.secondary : null,
             gradient: bubbleGradient,

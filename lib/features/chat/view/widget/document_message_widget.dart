@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:open_file/open_file.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
@@ -158,7 +159,37 @@ class DocumentMessageWidgetState extends State<DocumentMessageWidget> {
   }
 
   Future<void> _openFile(String path) async {
-    final result = await OpenFile.open(path);
+    final isApk = path.toLowerCase().endsWith('.apk');
+
+    if (isApk && Platform.isAndroid) {
+      try {
+        var installPermission = await Permission.requestInstallPackages.status;
+        if (!installPermission.isGranted) {
+          // Android opens the app-specific "Allow from this source" settings.
+          // Re-check the result after the user returns; never bypass the system
+          // Package Installer or silently install an APK.
+          installPermission = await Permission.requestInstallPackages.request();
+        }
+        if (!installPermission.isGranted) {
+          if (mounted) {
+            showToastMessage(
+              'Allow Zenora chat to install apps from this source, then tap the APK again.',
+            );
+          }
+          return;
+        }
+      } catch (error) {
+        if (mounted) {
+          showToastMessage('Could not open APK install settings: $error');
+        }
+        return;
+      }
+    }
+
+    final result = await OpenFile.open(
+      path,
+      type: isApk ? 'application/vnd.android.package-archive' : null,
+    );
     if (result.type != ResultType.done && mounted) {
       showToastMessage(result.message.isEmpty
           ? 'Could not open this file.'

@@ -23,6 +23,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/message_sender_
 import 'package:telware_cross_platform/features/chat/providers/chat_provider.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/date_label_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/message_tile_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_swipe_to_reply.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/chat/utils/message_selection_state.dart';
 import 'package:telware_cross_platform/features/chat/utils/message_direction.dart';
@@ -622,7 +623,14 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                 ),
               )
             : const SizedBox();
-        return _trackAutoDownloadVisibility(item, messageRow);
+        final rowWithReplyGesture = selectionMode
+            ? messageRow
+            : ZenoraSwipeToReplyRegion(
+                enabled: !selectionMode,
+                onReply: () => widget.onReply(item),
+                child: messageRow,
+              );
+        return _trackAutoDownloadVisibility(item, rowWithReplyGesture);
       },
     );
   }
