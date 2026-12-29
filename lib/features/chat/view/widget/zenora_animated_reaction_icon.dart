@@ -35,6 +35,8 @@ class _ZenoraAnimatedReactionIconState extends State<ZenoraAnimatedReactionIcon>
     _controller = AnimationController(vsync: this, duration: _effectDuration)
       ..addStatusListener(_onAnimationStatus);
     ZenoraReactionAnimationController.event.addListener(_onReactionEvent);
+    // The chip may be inserted by the same state update that emitted the event.
+    _onReactionEvent();
   }
 
   @override
@@ -57,7 +59,8 @@ class _ZenoraAnimatedReactionIconState extends State<ZenoraAnimatedReactionIcon>
         event == null ||
         event.sequence == _lastSequence ||
         event.messageId != widget.messageId ||
-        event.emoji != widget.emoji) {
+        event.emoji != widget.emoji ||
+        !ZenoraReactionAnimationController.claim(event)) {
       return;
     }
     _lastSequence = event.sequence;

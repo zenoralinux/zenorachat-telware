@@ -22,6 +22,8 @@ void main() {
       expect(received!.messageId, 42);
       expect(received!.emoji, '🔥');
       expect(received!.source, ZenoraReactionAnimationSource.local);
+      expect(ZenoraReactionAnimationController.claim(received!), isTrue);
+      expect(ZenoraReactionAnimationController.claim(received!), isFalse);
       final firstSequence = received!.sequence;
 
       ZenoraReactionAnimationController.play(

@@ -1036,6 +1036,7 @@ class ChattingController {
                 emoji: incoming.emoji,
                 source: ZenoraReactionAnimationSource.remote,
               );
+              break;
             }
           }
         }

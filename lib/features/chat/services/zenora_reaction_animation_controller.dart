@@ -15,6 +15,7 @@ class ZenoraReactionAnimationEvent {
   final String emoji;
   final int sequence;
   final ZenoraReactionAnimationSource source;
+  final DateTime createdAt;
 }
 
 /// Transient in-process UI events; reaction state remains server-authoritative.
@@ -24,6 +25,20 @@ class ZenoraReactionAnimationController {
   static final ValueNotifier<ZenoraReactionAnimationEvent?> event =
       ValueNotifier<ZenoraReactionAnimationEvent?>(null);
   static int _sequence = 0;
+  static final Set<int> _claimedSequences = <int>{};
+
+  /// Lets exactly one matching, newly mounted reaction chip consume a recent event.
+  static bool claim(ZenoraReactionAnimationEvent candidate) {
+    if (DateTime.now().difference(candidate.createdAt) >
+        const Duration(milliseconds: 1400)) {
+      return false;
+    }
+    if (!_claimedSequences.add(candidate.sequence)) return false;
+    if (_claimedSequences.length > 128) {
+      _claimedSequences.remove(_claimedSequences.first);
+    }
+    return true;
+  }
 
   static void play({
     required int messageId,
@@ -38,6 +53,7 @@ class ZenoraReactionAnimationController {
       emoji: normalizedEmoji,
       sequence: _sequence,
       source: source,
+      createdAt: DateTime.now(),
     );
   }
 }
