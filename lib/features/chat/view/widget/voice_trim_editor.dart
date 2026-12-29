@@ -241,6 +241,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
   Widget _buildTrimHandle({
     required Key key,
     required String label,
+    required Color handleColor,
   }) {
     return Semantics(
       key: key,
@@ -251,7 +252,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
           width: 2.5,
           height: 22,
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(.94),
+            color: handleColor,
             borderRadius: BorderRadius.circular(3),
             boxShadow: [
               BoxShadow(
@@ -301,6 +302,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
             key: const ValueKey('voice-trim-trash'),
             background: themeColors.primaryText.withOpacity(.10),
             icon: Icons.delete_outline_rounded,
+            iconColor: themeColors.primaryText,
             tooltip: 'Discard voice message',
             onTap: widget.isSending ? null : widget.onDiscard,
           ),
@@ -354,6 +356,10 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
                             endFraction: endFraction,
                             playbackFraction: playbackFraction,
                             isPlaying: _previewPlayer.playing,
+                            unselectedColor: themeColors.secondaryText.withOpacity(.45),
+                            activeColor: themeColors.primaryAccent,
+                            selectionColor: themeColors.primaryAccent.withOpacity(.08),
+                            handleColor: themeColors.primaryAccent,
                           ),
                         ),
                         ),
@@ -365,7 +371,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
                         bottom: 0,
                         child: Center(
                           child: Material(
-                            color: Colors.white.withOpacity(.16),
+                            color: themeColors.primaryText.withOpacity(.06),
                             borderRadius: BorderRadius.circular(20),
                             child: InkWell(
                               key: const ValueKey('voice-trim-preview-button'),
@@ -383,14 +389,13 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
                                   children: [
                                     if (widget.waveformLoading ||
                                         (!_sourceReady && _isPreparing))
-                                      const SizedBox(
+                                      SizedBox(
                                         width: 16,
                                         height: 16,
                                         child: CircularProgressIndicator(
                                           strokeWidth: 2,
-                                          valueColor:
-                                              AlwaysStoppedAnimation<Color>(
-                                            Colors.white,
+                                          valueColor: AlwaysStoppedAnimation<Color>(
+                                            themeColors.primaryAccent,
                                           ),
                                         ),
                                       )
@@ -399,14 +404,14 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
                                         _previewPlayer.playing
                                             ? Icons.pause_rounded
                                             : Icons.play_arrow_rounded,
-                                        color: Colors.white,
+                                        color: themeColors.primaryAccent,
                                         size: 19,
                                       ),
                                     const SizedBox(width: 3),
                                     Text(
                                       _formatTime(_selectedDuration),
-                                      style: const TextStyle(
-                                        color: Colors.white,
+                                      style: TextStyle(
+                                        color: themeColors.primaryText,
                                         fontSize: 14,
                                         fontWeight: FontWeight.w600,
                                         fontFeatures: [
@@ -429,6 +434,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
                         child: _buildTrimHandle(
                           key: const ValueKey('voice-trim-start-handle'),
                           label: 'Trim start',
+                          handleColor: themeColors.primaryAccent,
                         ),
                       ),
                       Positioned(
@@ -439,6 +445,7 @@ class _VoiceTrimEditorState extends State<VoiceTrimEditor> {
                         child: _buildTrimHandle(
                           key: const ValueKey('voice-trim-end-handle'),
                           label: 'Trim end',
+                          handleColor: themeColors.primaryAccent,
                         ),
                       ),
                     ],
@@ -481,6 +488,7 @@ class _RoundTrimAction extends StatelessWidget {
     required this.tooltip,
     required this.onTap,
     this.child,
+    this.iconColor = Colors.white,
   });
 
   final Color background;
@@ -488,6 +496,7 @@ class _RoundTrimAction extends StatelessWidget {
   final String tooltip;
   final VoidCallback? onTap;
   final Widget? child;
+  final Color iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -506,7 +515,7 @@ class _RoundTrimAction extends StatelessWidget {
               child: child ??
                   Icon(
                     icon,
-                    color: Colors.white,
+                    color: iconColor,
                     size: 23,
                   ),
             ),
@@ -524,6 +533,10 @@ class _VoiceTrimWavePainter extends CustomPainter {
     required this.endFraction,
     required this.playbackFraction,
     required this.isPlaying,
+    required this.unselectedColor,
+    required this.activeColor,
+    required this.selectionColor,
+    required this.handleColor,
   });
 
   final List<double> waveform;
@@ -531,6 +544,10 @@ class _VoiceTrimWavePainter extends CustomPainter {
   final double endFraction;
   final double playbackFraction;
   final bool isPlaying;
+  final Color unselectedColor;
+  final Color activeColor;
+  final Color selectionColor;
+  final Color handleColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -569,13 +586,11 @@ class _VoiceTrimWavePainter extends CustomPainter {
         ),
         const Radius.circular(8),
       ),
-      Paint()..color = Colors.white.withOpacity(.055),
+      Paint()..color = selectionColor,
     );
 
-    final backgroundPaint = Paint()
-      ..color = Colors.white.withOpacity(.42);
-    final selectedPaint = Paint()
-      ..color = Colors.white.withOpacity(.96);
+    final backgroundPaint = Paint()..color = unselectedColor;
+    final selectedPaint = Paint()..color = activeColor;
 
     for (var index = 0; index < values.length; index++) {
       final amplitude = values[index].abs().clamp(0.0, 1.0).toDouble();
@@ -594,7 +609,7 @@ class _VoiceTrimWavePainter extends CustomPainter {
     }
 
     final edgePaint = Paint()
-      ..color = Colors.white.withOpacity(.88)
+      ..color = handleColor
       ..strokeWidth = 1.15;
     canvas.drawLine(
       Offset(selectedLeft, 7),
@@ -614,7 +629,7 @@ class _VoiceTrimWavePainter extends CustomPainter {
       canvas.drawCircle(
         Offset(playheadX, size.height / 2),
         2.1,
-        Paint()..color = Colors.white,
+        Paint()..color = handleColor,
       );
     }
   }
@@ -640,6 +655,10 @@ class _VoiceTrimWavePainter extends CustomPainter {
         oldDelegate.startFraction != startFraction ||
         oldDelegate.endFraction != endFraction ||
         oldDelegate.playbackFraction != playbackFraction ||
-        oldDelegate.isPlaying != isPlaying;
+        oldDelegate.isPlaying != isPlaying ||
+        oldDelegate.unselectedColor != unselectedColor ||
+        oldDelegate.activeColor != activeColor ||
+        oldDelegate.selectionColor != selectionColor ||
+        oldDelegate.handleColor != handleColor;
   }
 }
