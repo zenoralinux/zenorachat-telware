@@ -184,8 +184,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final first = find.byKey(_rowKey(_message('1', 'First message')));
-      await tester.longPress(first);
-      await tester.pumpAndSettle();
+      await _longPressAndSelect(tester, first);
       expect(find.text('selected:1'), findsOneWidget);
 
       await tester.tap(first);
