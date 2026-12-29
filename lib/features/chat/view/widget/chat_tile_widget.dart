@@ -411,12 +411,12 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
       isGroupChat: isGroupChat,
     );
     final previewTextColor = isTyping
-        ? Theme.of(context).colorScheme.primary
+        ? ZenoraThemeColors.of(context).primaryAccent
         : hasDraft ||
                 displayMessageContentType == MessageContentType.text ||
                 widget.highlights.isNotEmpty
             ? ZenoraThemeColors.of(context).composerSecondaryText
-            : Theme.of(context).colorScheme.primary;
+            : ZenoraThemeColors.of(context).primaryAccent;
     final mediaPreview =
         (hasDraft || isTyping) ? null : _buildMediaPreview();
     final forwardedFromName = !isTyping && displayMessage.isForward
@@ -484,7 +484,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                       fontStyle: FontStyle.normal,
                     ),
                     highlightStyle: TextStyle(
-                      color: Theme.of(context).colorScheme.primary,
+                      color: ZenoraThemeColors.of(context).primaryAccent,
                       backgroundColor: Colors.transparent,
                     ),
                     highlights: widget.highlights,
@@ -500,7 +500,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                     child: Padding(
                       padding: const EdgeInsetsDirectional.only(start: 5),
                       child: ChatListTypingIndicator(
-                        color: Theme.of(context).colorScheme.primary,
+                        color: ZenoraThemeColors.of(context).primaryAccent,
                       ),
                     ),
                   ),
@@ -523,7 +523,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                     "$keyValue${ChatKeys.chatTileMentionPostfix.value}",
                   ),
                   size: 17,
-                  color: Theme.of(context).colorScheme.primary,
+                  color: ZenoraThemeColors.of(context).primaryAccent,
                 ),
                 if (chatModel.unreadMentionsCount +
                         chatModel.unreadRepliesCount >
@@ -709,7 +709,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
       duration: const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,
       color: widget.isSelected
-          ? Theme.of(context).colorScheme.primary.withOpacity(0.10)
+          ? ZenoraThemeColors.of(context).primaryAccent.withOpacity(0.10)
           : ZenoraThemeColors.of(context).composerSurface,
       child: Column(
         children: [
@@ -744,7 +744,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                             height: 21,
                             decoration: BoxDecoration(
                               color: widget.isSelected
-                                  ? Theme.of(context).colorScheme.primary
+                                  ? ZenoraThemeColors.of(context).primaryAccent
                                   : ZenoraThemeColors.of(context).composerSurface,
                               shape: BoxShape.circle,
                               border: Border.all(
@@ -823,7 +823,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                                           fontSize: 16,
                                         ),
                                         highlightStyle: TextStyle(
-                                          color: Theme.of(context).colorScheme.primary,
+                                          color: ZenoraThemeColors.of(context).primaryAccent,
                                           fontSize: 16,
                                           fontWeight: FontWeight.w500,
                                           backgroundColor: Colors.transparent,
@@ -873,7 +873,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
                                             "$keyValue${ChatKeys.chatTileMessageStatusPostfix.value}"),
                                         getMessageStateIcon(displayMessage),
                                         size: 16,
-                                        color: Theme.of(context).colorScheme.primary,
+                                        color: ZenoraThemeColors.of(context).primaryAccent,
                                       ),
                                     ),
                                   if (chatModel.isPinned)
@@ -958,7 +958,7 @@ class _ChatTileWidget extends ConsumerState<ChatTileWidget> {
         );
       }
     }
-    return Theme.of(context).colorScheme.primary;
+    return ZenoraThemeColors.of(context).primaryAccent;
   }
 
   Widget _buildRoomAvatar(double avatarWidth) {

@@ -8,6 +8,7 @@ class ZenoraThemeColors extends ThemeExtension<ZenoraThemeColors> {
   const ZenoraThemeColors({
     required this.appBackground,
     required this.drawerBackground,
+    required this.primaryAccent,
     required this.drawerHeaderBackground,
     required this.drawerText,
     required this.drawerSecondaryText,
@@ -41,6 +42,7 @@ class ZenoraThemeColors extends ThemeExtension<ZenoraThemeColors> {
 
   final Color appBackground;
   final Color drawerBackground;
+  final Color primaryAccent;
   final Color drawerHeaderBackground;
   final Color drawerText;
   final Color drawerSecondaryText;
@@ -74,6 +76,7 @@ class ZenoraThemeColors extends ThemeExtension<ZenoraThemeColors> {
   static const light = ZenoraThemeColors(
     appBackground: Color(0xFFF4F7FA),
     drawerBackground: Color(0xFFFFFFFF),
+    primaryAccent: Color(0xFF2D7ED5),
     drawerHeaderBackground: Color(0xFFF0F5F8),
     drawerText: Color(0xFF17212B),
     drawerSecondaryText: Color(0xFF71808E),
@@ -123,6 +126,7 @@ class ZenoraThemeColors extends ThemeExtension<ZenoraThemeColors> {
   static const dark = ZenoraThemeColors(
     appBackground: Palette.background,
     drawerBackground: Palette.background,
+    primaryAccent: Palette.accent,
     drawerHeaderBackground: Palette.drawerHeader,
     drawerText: Palette.primaryText,
     drawerSecondaryText: Palette.accentText,
@@ -177,6 +181,7 @@ class ZenoraThemeColors extends ThemeExtension<ZenoraThemeColors> {
   ZenoraThemeColors copyWith({
     Color? appBackground,
     Color? drawerBackground,
+    Color? primaryAccent,
     Color? drawerHeaderBackground,
     Color? drawerText,
     Color? drawerSecondaryText,
@@ -210,6 +215,7 @@ class ZenoraThemeColors extends ThemeExtension<ZenoraThemeColors> {
     return ZenoraThemeColors(
       appBackground: appBackground ?? this.appBackground,
       drawerBackground: drawerBackground ?? this.drawerBackground,
+      primaryAccent: primaryAccent ?? this.primaryAccent,
       drawerHeaderBackground:
           drawerHeaderBackground ?? this.drawerHeaderBackground,
       drawerText: drawerText ?? this.drawerText,
@@ -259,6 +265,7 @@ class ZenoraThemeColors extends ThemeExtension<ZenoraThemeColors> {
     return ZenoraThemeColors(
       appBackground: Color.lerp(appBackground, other.appBackground, t)!,
       drawerBackground: Color.lerp(drawerBackground, other.drawerBackground, t)!,
+      primaryAccent: Color.lerp(primaryAccent, other.primaryAccent, t)!,
       drawerHeaderBackground:
           Color.lerp(drawerHeaderBackground, other.drawerHeaderBackground, t)!,
       drawerText: Color.lerp(drawerText, other.drawerText, t)!,

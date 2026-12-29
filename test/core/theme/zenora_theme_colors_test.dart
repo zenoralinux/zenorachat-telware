@@ -15,6 +15,7 @@ void main() {
           const Color(0xFF5CB6E0));
       expect(colors.outgoingBubbleText, const Color(0xFFFFFFFF));
       expect(colors.outgoingMetadata, const Color(0xFFC7E6FF));
+      expect(colors.primaryAccent, const Color(0xFF2D7ED5));
     });
 
     test('Light chat wallpaper uses a soft three-color gradient', () {
@@ -33,6 +34,7 @@ void main() {
       final colors = darkTheme.extension<ZenoraThemeColors>()!;
 
       expect(darkTheme.brightness, Brightness.dark);
+      expect(colors.primaryAccent, const Color(0xFF6EB2EF));
       expect(colors.outgoingBubbleGradient.colors, const <Color>[
         Color(0xFF8B83E9),
         Color(0xFF607DEB),
