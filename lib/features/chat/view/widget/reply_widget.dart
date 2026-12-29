@@ -13,15 +13,15 @@ class ReplyEditFieldHeader extends ConsumerStatefulWidget {
   final MessageModel message;
   final bool isReplyOrEdit;
   final VoidCallback? onTap;
-  final Color accentColor;
+  final Color? accentColor;
 
-   ReplyEditFieldHeader({
+  const ReplyEditFieldHeader({
     super.key,
     required this.message,
     required this.onDiscard,
     required this.isReplyOrEdit,
     this.onTap,
-    this.accentColor = Palette.primary,
+    this.accentColor,
   });
 
   @override
@@ -71,6 +71,7 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
     Palette.bind(context);
     final message = widget.message;
     final isReplyOrEdit = widget.isReplyOrEdit;
+    final accentColor = widget.accentColor ?? Palette.primary;
     final hydratedName = isReplyOrEdit
         ? message.searchSenderDisplayName?.trim()
         : null;
