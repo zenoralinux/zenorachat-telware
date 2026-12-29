@@ -23,6 +23,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/message_sender_
 import 'package:telware_cross_platform/features/chat/providers/chat_provider.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/date_label_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/message_tile_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_swipe_to_reply.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/chat/utils/message_selection_state.dart';
 import 'package:telware_cross_platform/features/chat/utils/message_direction.dart';
@@ -467,7 +468,6 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
           onPress: null,
           onLongPress: widget.onLongPress,
           selectionGestureManagedByParent: true,
-          enableSwipeReply: widget.selectedMessageKeys.isEmpty,
           parentMessage: parentMessage,
           thread: thread,
           showExtention: widget.showExtention,
@@ -533,7 +533,10 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                 widget.alwaysShow == true ||
                 (widget.highlightedMessageId != null &&
                     item.id == widget.highlightedMessageId))
-            ? GestureDetector(
+            ? ZenoraSwipeToReply(
+                enabled: !selectionMode,
+                onReply: () => widget.onReply(item),
+                child: GestureDetector(
                 key: ValueKey<String>(
                   'message-selection-row:${messageSelectionKey(widget.selectionRoomId, item)}',
                 ),
@@ -619,6 +622,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
                       ],
                     ),
                   ),
+                ),
                 ),
               )
             : const SizedBox();
