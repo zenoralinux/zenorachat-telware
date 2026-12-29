@@ -849,8 +849,8 @@ jobs:
           grep -Fq 'width: 34' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'width: 18' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'width: 16' lib/features/chat/view/widget/message_tile_widget.dart
-          grep -Fq 'Palette.deactivated' lib/features/groups/view/widget/zenora_reaction_settings_sheet.dart
-          grep -Fq 'Palette.error' lib/features/groups/view/widget/zenora_reaction_settings_sheet.dart
+          grep -Fq 'ZenoraThemeColors.of(context).warning' lib/features/groups/view/widget/zenora_reaction_settings_sheet.dart
+          grep -Fq 'ZenoraThemeColors.of(context).error' lib/features/groups/view/widget/zenora_reaction_settings_sheet.dart
           python3 - <<'PY'
           from pathlib import Path
           source = Path('lib/features/chat/view/widget/message_tile_widget.dart').read_text()
