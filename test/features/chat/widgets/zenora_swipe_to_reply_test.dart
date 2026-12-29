@@ -45,6 +45,45 @@ void main() {
       expect(bubble.transform!.getTranslation().x, closeTo(0, 0.001));
     });
 
+    testWidgets('swiping from whitespace opposite the bubble replies', (tester) async {
+      var replies = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 320,
+                height: 86,
+                child: ZenoraSwipeToReply(
+                  onReply: () => replies++,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      width: 170,
+                      height: 56,
+                      color: Colors.blue,
+                      alignment: Alignment.center,
+                      child: const Text('Bubble'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final row = tester.getRect(find.byType(ZenoraSwipeToReply));
+      final whitespace = Offset(row.right - 20, row.center.dy);
+      final gesture = await tester.startGesture(whitespace);
+      await gesture.moveBy(const Offset(-78, 0));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(replies, 1);
+    });
+
     testWidgets('a short gesture returns without replying', (tester) async {
       var replies = 0;
       await tester.pumpWidget(
