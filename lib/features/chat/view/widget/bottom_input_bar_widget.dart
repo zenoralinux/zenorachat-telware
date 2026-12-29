@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lottie/lottie.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mime/mime.dart';
 import 'package:path_provider/path_provider.dart';
@@ -25,6 +26,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/composer_record
 import 'package:telware_cross_platform/features/chat/models/gif_models.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/emoji_picker_widget.dart';
 import 'package:telware_cross_platform/features/chat/utils/composer_text_policy.dart';
+import 'package:telware_cross_platform/features/chat/utils/composer_panel_policy.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/attachment_gallery_sheet.dart';
 
 enum _ComposerCaptureMode { voice, videoNote }
@@ -106,6 +108,12 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
   Timer? _timer;
   final FocusNode _textFieldFocusNode = FocusNode();
   bool _emojiShowing = false;
+  bool _isReturningToKeyboard = false;
+  ComposerPickerTab _activePickerTab = ComposerPickerTab.emoji;
+  String? _pickerTransitionAsset;
+  int _pickerAnimationRevision = 0;
+  double _lastKeyboardHeight = 280;
+  double _panelTransitionTargetHeight = 280;
   final VideoNoteRecordingService _videoNoteRecorder =
       VideoNoteRecordingService();
   bool _isVideoNoteMode = false;
@@ -1215,6 +1223,103 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     }
   }
 
+
+  void _openComposerPicker(BuildContext context) {
+    final currentImeInset = MediaQuery.viewInsetsOf(context).bottom;
+    _panelTransitionTargetHeight = currentImeInset > 50
+        ? currentImeInset
+        : _lastKeyboardHeight;
+    setState(() {
+      _emojiShowing = true;
+      _isReturningToKeyboard = false;
+      _pickerTransitionAsset = composerPickerTransitionAsset(
+        _activePickerTab,
+        openingPicker: true,
+      );
+      _pickerAnimationRevision++;
+    });
+    FocusScope.of(context).unfocus();
+  }
+
+  void _beginPickerCloseTransition(
+    BuildContext context, {
+    required bool requestFocus,
+  }) {
+    if (!_emojiShowing || _isReturningToKeyboard) return;
+    setState(() {
+      _isReturningToKeyboard = true;
+      _pickerTransitionAsset = composerPickerTransitionAsset(
+        _activePickerTab,
+        openingPicker: false,
+      );
+      _pickerAnimationRevision++;
+    });
+    if (!requestFocus) return;
+
+    FocusScope.of(context).requestFocus(_textFieldFocusNode);
+    // Hardware keyboards do not produce a software IME inset. Close the
+    // reserved picker area after focus has had a chance to open the IME.
+    Future<void>.delayed(const Duration(milliseconds: 900), () {
+      if (!mounted || !_isReturningToKeyboard) return;
+      final inset = MediaQuery.maybeOf(context)?.viewInsets.bottom ?? 0;
+      if (inset < _panelTransitionTargetHeight - 1) {
+        setState(() {
+          _emojiShowing = false;
+          _isReturningToKeyboard = false;
+        });
+      }
+    });
+  }
+
+  void _toggleComposerPicker(BuildContext context) {
+    if (widget.notAllowedToSend) return;
+    if (_isReturningToKeyboard) {
+      _openComposerPicker(context);
+    } else if (_emojiShowing) {
+      _beginPickerCloseTransition(context, requestFocus: true);
+    } else {
+      _openComposerPicker(context);
+    }
+  }
+
+  void _onPickerTabChanged(ComposerPickerTab tab) {
+    if (_activePickerTab == tab) return;
+    setState(() => _activePickerTab = tab);
+  }
+
+  String get _activePickerTabLabel => switch (_activePickerTab) {
+        ComposerPickerTab.emoji => 'Emoji',
+        ComposerPickerTab.stickers => 'Stickers',
+        ComposerPickerTab.gif => 'GIF',
+      };
+
+  Widget _buildPickerToggle(BuildContext context) {
+    final animationAsset = _pickerTransitionAsset;
+    return IconButton(
+      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+      padding: EdgeInsets.zero,
+      tooltip: _emojiShowing && !_isReturningToKeyboard
+          ? 'Show keyboard'
+          : _activePickerTabLabel,
+      onPressed: () => _toggleComposerPicker(context),
+      icon: animationAsset == null
+          ? Icon(
+              composerPickerKeyboardIcon(_activePickerTab),
+              size: 25,
+              color: Palette.accentText,
+            )
+          : Lottie.asset(
+              animationAsset,
+              key: ValueKey<int>(_pickerAnimationRevision),
+              width: 30,
+              height: 30,
+              fit: BoxFit.contain,
+              repeat: false,
+              decoder: LottieComposition.decodeGZip,
+            ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isVoiceTrimActive = widget.audioRecorderService.isRecordingCompleted &&
@@ -1259,6 +1364,26 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         isSending: _isSendingVideoNoteDraft,
       );
     }
+
+    final currentImeInset = MediaQuery.viewInsetsOf(context).bottom;
+    if (!_emojiShowing && !_isReturningToKeyboard && currentImeInset > 50) {
+      _lastKeyboardHeight = currentImeInset;
+    }
+    if (_isReturningToKeyboard &&
+        currentImeInset >= _panelTransitionTargetHeight - 1) {
+      _emojiShowing = false;
+      _isReturningToKeyboard = false;
+    }
+    final panelTargetHeight = _panelTransitionTargetHeight
+        .clamp(0.0, MediaQuery.sizeOf(context).height)
+        .toDouble();
+    final panelVisibleHeight = _emojiShowing
+        ? composerPickerPanelHeight(
+            targetHeight: panelTargetHeight,
+            currentViewInsetsBottom: currentImeInset,
+            maxAvailableHeight: MediaQuery.sizeOf(context).height,
+          )
+        : 0.0;
 
     // Keep this capture button mounted in the same Row slot for idle,
     // voice-recording and video-note-recording states. Only the Expanded
@@ -1338,26 +1463,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                                       setState(() {});
                                     },
                                   )
-                                : LottieViewer(
-                                    lottieKey: GlobalKeyCategoryManager.addKey(
-                                      'emojiPickerToggle',
-                                    ),
-                                    path: "assets/json/sticker_to_keyboard.json",
-                                    width: 30,
-                                    height: 30,
-                                    isIcon: true,
-                                    onTap: () {
-                                      if (widget.notAllowedToSend) return;
-                                      _emojiShowing = !_emojiShowing;
-                                      if (_emojiShowing) {
-                                        FocusScope.of(context).unfocus();
-                                      } else {
-                                        FocusScope.of(context)
-                                            .requestFocus(_textFieldFocusNode);
-                                      }
-                                      setState(() {});
-                                    },
-                                  ),
+                                : _buildPickerToggle(context),
                             Expanded(
                               child: TextField(
                                 focusNode: _textFieldFocusNode,
@@ -1389,7 +1495,10 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                                 cursorColor: Palette.accent,
                                 onTap: () {
                                   if (widget.notAllowedToSend || !_emojiShowing) return;
-                                  setState(() => _emojiShowing = false);
+                                  _beginPickerCloseTransition(
+                                    context,
+                                    requestFocus: false,
+                                  );
                                 },
                               ),
                             ),
@@ -1450,6 +1559,10 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
             EmojiPickerWidget(
               textEditingController: widget.controller,
               emojiShowing: _emojiShowing,
+              panelHeight: panelVisibleHeight,
+              panelTargetHeight: panelTargetHeight,
+              initialTab: _activePickerTab,
+              onTabChanged: _onPickerTabChanged,
               onSelectedMedia: sendGifsStickers,
               onStickerSelected: (stickerName) async {
                 if (widget.notAllowedToSend || widget.isEditing) return false;
@@ -1471,7 +1584,15 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       canPop: !_emojiShowing,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop || !_emojiShowing || !mounted) return;
-        setState(() => _emojiShowing = false);
+        setState(() {
+          _emojiShowing = false;
+          _isReturningToKeyboard = false;
+          _pickerTransitionAsset = composerPickerTransitionAsset(
+            _activePickerTab,
+            openingPicker: false,
+          );
+          _pickerAnimationRevision++;
+        });
       },
       child: VideoNoteFloatingPreviewLayout(
         preview: isVideoNoteCaptureActive

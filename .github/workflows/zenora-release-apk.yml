@@ -34,6 +34,7 @@ on:
       - fix/zenora-music-menu-voice-forward-parity-20261228
       - feat/zenora-android-background-music-media-session-20261229
       - fix/zenora-telegram-composer-ime-panels-20261229
+      - fix/zenora-composer-ime-panel-caption-20261229
       - fix/zenora-outgoing-reply-header-white-20261226
       - fix/zenora-autodownload-engine-network-policy-20261227
       - fix/zenora-autodownload-central-engine-retry-20261227
@@ -647,8 +648,12 @@ jobs:
             lib/features/chat/view/widget/emoji_picker_widget.dart \
             lib/features/chat/view/screens/chat_screen.dart \
             lib/features/chat/view/screens/thread_screen.dart \
-            lib/features/chat/utils/composer_text_policy.dart
+            lib/features/chat/view/widget/attachment_gallery_sheet.dart \
+            lib/features/chat/view/screens/caption_screen.dart \
+            lib/features/chat/utils/composer_text_policy.dart \
+            lib/features/chat/utils/composer_panel_policy.dart
           flutter test test/features/chat/utils/composer_text_policy_test.dart
+          flutter test test/features/chat/utils/composer_panel_policy_test.dart
 
       - name: Run Zenora splash branding widget test
         run: flutter test test/core/branding/zenora_splash_screen_test.dart
@@ -1460,6 +1465,9 @@ jobs:
           - GIF Picker uses a true three-column Masonry layout with original media ratios, skeleton placeholders, automatic preview downloads and silent looping playback.
           - GIF bubbles retain the standard media-message styling and use centered download/cancel/retry controls with inline silent looping playback after download.
           - Existing media upload and message behavior remains backward compatible. Sender-extracted music tags and artwork persistence require the companion API branch feat/zenora-music-client-metadata-artwork-20261222 to be deployed; without it, music messages still upload but the new sender-supplied tags and cover are not stored for receivers. Sticker packs and Save GIF from chat messages are retained.
+          - Chat composer uses one IME-height budget for the software keyboard and Emoji / GIF / Sticker panels, preserving the chat viewport while switching.
+          - The composer toggle follows the selected Emoji / GIF / Sticker tab and plays the matching keyboard transition animation; the selected tab is retained when returning from the keyboard.
+          - Attachment captions support explicit multiline / New Line input, expand the gallery sheet while editing, and lock the Send action during file preparation to prevent duplicate submissions.
           - Voice Trim keeps the existing composer gesture with inline trim preview and native Android AAC trimming; the original draft is preserved if trim preparation fails.
           - Voice recordings now use the matching AAC-in-MPEG-4 (.m4a) container. The client sends its actual audio MIME and retains a compatibility fallback for older API revisions that incorrectly gate voice uploads on music permission.
           - Voice upload failures retain the failing API stage, HTTP status, and server error code in the bubble. Retry clears the diagnostic and reuses the original local recording and message operation ID with a fresh upload session.

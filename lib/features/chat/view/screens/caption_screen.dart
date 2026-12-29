@@ -85,15 +85,24 @@ class _CaptionScreenState extends ConsumerState<CaptionScreen> {
               children: [
                 Container(
                   decoration: boxDecoration,
-                  child: SizedBox(
-                    height: 40, // Set your desired height here
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
                     child: TextField(
                       textAlign: TextAlign.start,
                       textAlignVertical: TextAlignVertical.center,
                       controller: _captionController,
+                      keyboardType: TextInputType.multiline,
+                      textInputAction: TextInputAction.newline,
+                      minLines: 1,
+                      maxLines: 4,
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
                       decoration: const InputDecoration(
                         hintText: 'Add a caption...',
                         hintStyle: TextStyle(color: Colors.white, fontSize: 13),
+                        contentPadding: EdgeInsets.zero,
                         border: InputBorder.none,
                         focusedBorder: InputBorder.none,
                         enabledBorder: InputBorder.none,

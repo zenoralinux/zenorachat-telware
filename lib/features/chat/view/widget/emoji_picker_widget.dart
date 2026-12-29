@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:telware_cross_platform/features/chat/utils/composer_panel_policy.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -23,6 +24,10 @@ class EmojiPickerWidget extends StatefulWidget {
     super.key,
     required this.textEditingController,
     required this.emojiShowing,
+    required this.panelHeight,
+    required this.panelTargetHeight,
+    required this.initialTab,
+    required this.onTabChanged,
     required this.onSelectedMedia,
     required this.onStickerSelected,
     required this.onGifSelected,
@@ -32,6 +37,10 @@ class EmojiPickerWidget extends StatefulWidget {
 
   final TextEditingController textEditingController;
   final bool emojiShowing;
+  final double panelHeight;
+  final double panelTargetHeight;
+  final ComposerPickerTab initialTab;
+  final ValueChanged<ComposerPickerTab> onTabChanged;
   final void Function(Category? category, Emoji? emoji)? onEmojiSelected;
   final void Function(String filePath, String type) onSelectedMedia;
   final Future<bool> Function(String stickerName) onStickerSelected;
@@ -42,11 +51,44 @@ class EmojiPickerWidget extends StatefulWidget {
   State<EmojiPickerWidget> createState() => _EmojiPickerWidgetState();
 }
 
-class _EmojiPickerWidgetState extends State<EmojiPickerWidget> {
+class _EmojiPickerWidgetState extends State<EmojiPickerWidget>
+    with SingleTickerProviderStateMixin {
   final ScrollController _scrollController = ScrollController();
+  late final TabController _tabController;
+  ComposerPickerTab _lastReportedTab = ComposerPickerTab.emoji;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastReportedTab = widget.initialTab;
+    _tabController = TabController(
+      length: ComposerPickerTab.values.length,
+      initialIndex: widget.initialTab.index,
+      vsync: this,
+    )..addListener(_handleTabChanged);
+  }
+
+  void _handleTabChanged() {
+    if (_tabController.indexIsChanging) return;
+    final tab = ComposerPickerTab.values[_tabController.index];
+    if (tab == _lastReportedTab) return;
+    _lastReportedTab = tab;
+    widget.onTabChanged(tab);
+  }
+
+  @override
+  void didUpdateWidget(covariant EmojiPickerWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialTab != widget.initialTab &&
+        _tabController.index != widget.initialTab.index) {
+      _tabController.animateTo(widget.initialTab.index);
+    }
+  }
 
   @override
   void dispose() {
+    _tabController.removeListener(_handleTabChanged);
+    _tabController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -58,84 +100,99 @@ class _EmojiPickerWidgetState extends State<EmojiPickerWidget> {
           children: [
             Icon(icon, size: 16),
             const SizedBox(width: 6),
-            Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
           ],
         ),
       );
 
   @override
   Widget build(BuildContext context) {
-    final panelHeight = (MediaQuery.of(context).size.height * .38)
-        .clamp(220.0, 340.0)
-        .toDouble();
+    final targetHeight = widget.panelTargetHeight;
+    final visibleHeight = widget.panelHeight;
+    final heightFactor = targetHeight <= 0
+        ? 0.0
+        : (visibleHeight / targetHeight).clamp(0.0, 1.0).toDouble();
     return Offstage(
-      offstage: !widget.emojiShowing,
+      offstage: !widget.emojiShowing || visibleHeight <= 0,
       child: SizedBox(
-        height: panelHeight,
-        child: DefaultTabController(
-          length: 3,
-          child: Column(
-            children: [
-              Expanded(
-                child: TabBarView(
-                  children: [
-                    EmojiPicker(
-                      key: GlobalKeyCategoryManager.addKey('emojiPicker'),
-                      textEditingController: widget.textEditingController,
-                      scrollController: _scrollController,
-                      config: const Config(
-                        checkPlatformCompatibility: true,
-                        emojiViewConfig: EmojiViewConfig(
-                          emojiSizeMax: 28,
-                          backgroundColor: Palette.trinary,
+        height: visibleHeight,
+        child: ClipRect(
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            heightFactor: heightFactor,
+            child: SizedBox(
+              height: targetHeight,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: TabBarView(
+                      controller: _tabController,
+                      children: [
+                        EmojiPicker(
+                          key: GlobalKeyCategoryManager.addKey('emojiPicker'),
+                          textEditingController: widget.textEditingController,
+                          scrollController: _scrollController,
+                          config: const Config(
+                            checkPlatformCompatibility: true,
+                            emojiViewConfig: EmojiViewConfig(
+                              emojiSizeMax: 28,
+                              backgroundColor: Palette.trinary,
+                            ),
+                            categoryViewConfig: CategoryViewConfig(
+                              backgroundColor: Palette.trinary,
+                              dividerColor: Palette.trinary,
+                              iconColor: Palette.accentText,
+                              extraTab: CategoryExtraTab.SEARCH,
+                            ),
+                            bottomActionBarConfig: BottomActionBarConfig(
+                              backgroundColor: Palette.trinary,
+                              buttonColor: Palette.trinary,
+                              buttonIconColor: Palette.accentText,
+                              showSearchViewButton: false,
+                            ),
+                            searchViewConfig: SearchViewConfig(
+                              backgroundColor: Palette.trinary,
+                              buttonIconColor: Palette.accentText,
+                            ),
+                          ),
+                          onEmojiSelected: widget.onEmojiSelected,
                         ),
-                        categoryViewConfig: CategoryViewConfig(
-                          backgroundColor: Palette.trinary,
-                          dividerColor: Palette.trinary,
-                          iconColor: Palette.accentText,
-                          extraTab: CategoryExtraTab.SEARCH,
+                        _StickerPickerPanel(
+                          onStickerSelected: widget.onStickerSelected,
                         ),
-                        bottomActionBarConfig: BottomActionBarConfig(
-                          backgroundColor: Palette.trinary,
-                          buttonColor: Palette.trinary,
-                          buttonIconColor: Palette.accentText,
-                          showSearchViewButton: false,
-                        ),
-                        searchViewConfig: SearchViewConfig(
-                          backgroundColor: Palette.trinary,
-                          buttonIconColor: Palette.accentText,
-                        ),
-                      ),
-                      onEmojiSelected: widget.onEmojiSelected,
+                        _GifPickerPanel(onGifSelected: widget.onGifSelected),
+                      ],
                     ),
-                    _StickerPickerPanel(onStickerSelected: widget.onStickerSelected),
-                    _GifPickerPanel(onGifSelected: widget.onGifSelected),
-                  ],
-                ),
-              ),
-              Container(
-                decoration: BoxDecoration(
-                  color: Palette.trinary,
-                  border: Border(
-                    top: BorderSide(color: Palette.accentText.withOpacity(.12)),
                   ),
-                ),
-                child: TabBar(
-                  key: GlobalKeyCategoryManager.addKey('emojiPickerTabBar'),
-                  dividerHeight: 0,
-                  labelColor: Palette.accent,
-                  unselectedLabelColor: Palette.accentText.withOpacity(.68),
-                  indicatorColor: Palette.accent,
-                  indicatorSize: TabBarIndicatorSize.label,
-                  indicatorWeight: 2,
-                  tabs: [
-                    _tab('Emoji', Icons.emoji_emotions_outlined),
-                    _tab('Stickers', Icons.sticky_note_2_outlined),
-                    _tab('GIF', Icons.gif_box_outlined),
-                  ],
-                ),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Palette.trinary,
+                      border: Border(
+                        top: BorderSide(color: Palette.accentText.withOpacity(.12)),
+                      ),
+                    ),
+                    child: TabBar(
+                      controller: _tabController,
+                      key: GlobalKeyCategoryManager.addKey('emojiPickerTabBar'),
+                      dividerHeight: 0,
+                      labelColor: Palette.accent,
+                      unselectedLabelColor: Palette.accentText.withOpacity(.68),
+                      indicatorColor: Palette.accent,
+                      indicatorSize: TabBarIndicatorSize.label,
+                      indicatorWeight: 2,
+                      tabs: [
+                        _tab('Emoji', Icons.emoji_emotions_outlined),
+                        _tab('Stickers', Icons.sticky_note_2_outlined),
+                        _tab('GIF', Icons.gif_box_outlined),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

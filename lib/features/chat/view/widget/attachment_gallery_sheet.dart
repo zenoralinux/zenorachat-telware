@@ -123,6 +123,9 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
   static const String _previewRoomId = '__attachment_preview__';
 
   final TextEditingController _captionController = TextEditingController();
+  final FocusNode _captionFocusNode = FocusNode();
+  final DraggableScrollableController _sheetController =
+      DraggableScrollableController();
   final TextEditingController _musicSearchController = TextEditingController();
   final ZenoraMusicPlaybackService _musicPlayback =
       ZenoraMusicPlaybackService.instance;
@@ -160,6 +163,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
   bool _cameraInitializing = false;
   bool _cameraAvailable = false;
   bool _handedOffCapturedMedia = false;
+  bool _isSubmittingSelection = false;
 
   int get _gallerySelectionCount =>
       _selectedAssets.length + _capturedMedia.length;
@@ -196,6 +200,8 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
       }
     }
     _captionController.dispose();
+    _captionFocusNode.dispose();
+    _sheetController.dispose();
     _musicSearchController.dispose();
     unawaited(_musicPlayback.stopLocalPreview());
     super.dispose();
@@ -934,26 +940,40 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
     bool sendAsFile = false,
     bool sendWithoutGrouping = false,
   }) async {
-    if (_selectedCount == 0) return;
-    final localFiles = <AttachmentLocalFile>[..._selectedFiles];
-    for (final asset in _selectedMusicAssets) {
-      final local = await _copyMusicForSending(asset);
-      if (local != null) localFiles.add(local);
-    }
-    if (!mounted) return;
-    _handedOffCapturedMedia = true;
-    await _musicPlayback.stopLocalPreview();
-    Navigator.of(context).pop(
-      AttachmentGalleryResult(
+    if (_selectedCount == 0 || _isSubmittingSelection) return;
+    setState(() => _isSubmittingSelection = true);
+    try {
+      final localFiles = <AttachmentLocalFile>[..._selectedFiles];
+      for (final asset in _selectedMusicAssets) {
+        final local = await _copyMusicForSending(asset);
+        if (local != null) localFiles.add(local);
+      }
+      if (!mounted) return;
+
+      await _musicPlayback.stopLocalPreview();
+      if (!mounted) return;
+
+      final result = AttachmentGalleryResult(
         assets: List<AssetEntity>.unmodifiable(_selectedAssets),
         capturedMedia: List<GalleryCapturedMedia>.unmodifiable(_capturedMedia),
         localFiles: List<AttachmentLocalFile>.unmodifiable(localFiles),
-        caption: _captionController.text.trim(),
+        caption: _captionController.text,
         sendAsFile: sendAsFile,
         sendWithoutGrouping: sendWithoutGrouping,
         sendAsGif: sendAsGif,
-      ),
-    );
+      );
+      _handedOffCapturedMedia = true;
+      Navigator.of(context).pop(result);
+    } catch (error, stackTrace) {
+      debugPrint('Attachment selection could not be submitted: $error\n$stackTrace');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not prepare the selected files. Please try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmittingSelection = false);
+    }
   }
 
   bool get _canSendAsGif =>
@@ -2042,6 +2062,17 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
     );
   }
 
+  void _expandSheetForCaption() {
+    if (!_sheetController.isAttached) return;
+    final target = _sheetController.maxSize;
+    if (_sheetController.size >= target - 0.01) return;
+    unawaited(_sheetController.animateTo(
+      target,
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+    ));
+  }
+
   Widget _buildFooter() {
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -2056,8 +2087,13 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                 Expanded(
                   child: TextField(
                     controller: _captionController,
+                    focusNode: _captionFocusNode,
+                    enabled: !_isSubmittingSelection,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    onTap: _expandSheetForCaption,
                     minLines: 1,
-                    maxLines: 3,
+                    maxLines: 4,
                     style: const TextStyle(
                       color: Palette.primaryText,
                       fontSize: 14,
@@ -2084,27 +2120,43 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
                   borderRadius: BorderRadius.circular(22),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(22),
-                    onTap: () => unawaited(_submitSelection()),
+                    onTap: _isSubmittingSelection
+                        ? null
+                        : () => unawaited(_submitSelection()),
                     child: SizedBox(
                       width: 58,
                       height: 42,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(
-                            Icons.send_rounded,
-                            color: Palette.background,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 3),
-                          Text(
-                            '${_selectedCount}',
-                            style: const TextStyle(
+                          if (_isSubmittingSelection)
+                            const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  Palette.background,
+                                ),
+                              ),
+                            )
+                          else
+                            const Icon(
+                              Icons.send_rounded,
                               color: Palette.background,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
+                              size: 18,
                             ),
-                          ),
+                          if (!_isSubmittingSelection) ...[
+                            const SizedBox(width: 3),
+                            Text(
+                              '${_selectedCount}',
+                              style: const TextStyle(
+                                color: Palette.background,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -2243,6 +2295,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
   @override
   Widget build(BuildContext context) {
     return DraggableScrollableSheet(
+      controller: _sheetController,
       initialChildSize: 0.88,
       minChildSize: 0.54,
       maxChildSize: 0.96,
