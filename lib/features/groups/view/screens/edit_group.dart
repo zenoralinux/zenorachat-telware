@@ -1354,7 +1354,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                           TextButton.icon(
                             onPressed: _loadRoomProfile,
                             icon: Icon(Icons.refresh),
-                            label: Text('Try Again'),
+                            label: const Text('Try Again'),
                           ),
                         ],
                       ),
