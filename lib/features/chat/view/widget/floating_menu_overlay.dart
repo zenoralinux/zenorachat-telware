@@ -552,7 +552,8 @@ class _CircularRevealClipper extends CustomClipper<Path> {
       Offset(size.width, 0),
       Offset(0, size.height),
       Offset(size.width, size.height),
-    ].map((corner) => (corner - origin).distance).reduce(math.max);
+    ].map((corner) => (corner - origin).distance)
+        .reduce((a, b) => a > b ? a : b);
     return Path()
       ..addOval(
         Rect.fromCircle(
