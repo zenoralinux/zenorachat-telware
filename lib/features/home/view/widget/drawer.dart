@@ -16,6 +16,7 @@ class AppDrawer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    Palette.bind(context);
     return Drawer(
       elevation: 20,
       backgroundColor: Palette.background,
