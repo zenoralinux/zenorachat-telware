@@ -97,7 +97,7 @@ class _ZenoraReactionSettingsSheetState
                     padding: const EdgeInsets.fromLTRB(18, 12, 12, 8),
                     child: Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
                             'Select allowed reactions',
                             style: TextStyle(
@@ -160,7 +160,7 @@ class _ZenoraReactionSettingsSheetState
                           });
                         }
                       },
-                      config: const Config(
+                      config: Config(
                         checkPlatformCompatibility: true,
                         emojiViewConfig: EmojiViewConfig(
                           emojiSizeMax: 28,
@@ -254,7 +254,7 @@ class _ZenoraReactionSettingsSheetState
               padding: const EdgeInsets.fromLTRB(18, 14, 12, 8),
               child: Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Reactions',
                       style: TextStyle(
@@ -350,7 +350,7 @@ class _ZenoraReactionSettingsSheetState
                     ),
                   ),
                   if (_allEmojis)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
                       child: Text(
                         'Members can use any supported emoji reaction.',
@@ -388,7 +388,7 @@ class _ZenoraReactionSettingsSheetState
                       ),
                     ),
                     if (selected.isEmpty)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.fromLTRB(16, 8, 16, 12),
                         child: Text(
                           'Choose at least one emoji. An empty list means all emojis are allowed.',

@@ -252,7 +252,7 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
                 : () => _togglePermission(permission, !enabled),
           ),
           if (showDivider)
-            const Padding(
+            Padding(
               padding: EdgeInsetsDirectional.only(start: 56),
               child: Divider(height: 1, thickness: 0.5, color: ZenoraThemeColors.of(context).surfaceSecondary),
             ),
@@ -421,7 +421,7 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
           ],
         ),
         body: _isLoading
-            ? const Center(
+            ? Center(
                 child: CircularProgressIndicator(color: ZenoraThemeColors.of(context).primaryAccent),
               )
             : _loadError != null

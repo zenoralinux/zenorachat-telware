@@ -199,7 +199,7 @@ class _ChangeUsernameScreen extends ConsumerState<ChangeUsernameScreen> with Sin
                     ),
                   ),
                 ),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(11, 7, 11, 7),
                 child: Align(
                   alignment: Alignment.centerLeft,

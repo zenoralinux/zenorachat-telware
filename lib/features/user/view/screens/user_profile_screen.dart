@@ -901,7 +901,7 @@ class _UserProfileScreen extends ConsumerState<UserProfileScreen>
   }
 
   Widget _ownProfilePlaceholder() {
-    return const Column(
+    return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [

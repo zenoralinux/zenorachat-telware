@@ -554,7 +554,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(Icons.alternate_email, color: ZenoraThemeColors.of(context).primaryAccent, size: 20),
               SizedBox(width: 9),
@@ -707,7 +707,7 @@ class _RoomTypeScreenState extends ConsumerState<RoomTypeScreen> {
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: ZenoraThemeColors.of(context).surfaceSecondary),
             ),
-            child: const Row(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(Icons.info_outline, color: ZenoraThemeColors.of(context).secondaryText, size: 19),

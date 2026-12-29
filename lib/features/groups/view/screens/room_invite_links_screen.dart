@@ -420,7 +420,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
               color: ZenoraThemeColors.of(context).surface,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Row(
+            child: Row(
               children: [
                 Icon(Icons.check_circle_outline,
                     color: ZenoraThemeColors.of(context).secondaryText, size: 20),
@@ -677,7 +677,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(Icons.check_circle, color: Colors.green, size: 19),
               SizedBox(width: 8),
@@ -996,7 +996,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : !_canManage
               ? _buildUnavailable()
               : RefreshIndicator(
@@ -1062,7 +1062,7 @@ class _RoomInviteLinksScreenState extends State<RoomInviteLinksScreen> {
                           color: ZenoraThemeColors.of(context).surface,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Center(
+                        child: Center(
                           child: Text(
                             'No invite links have been created yet.',
                             style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),

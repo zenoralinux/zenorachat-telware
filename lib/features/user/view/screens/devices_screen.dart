@@ -371,7 +371,7 @@ class SessionTile extends StatelessWidget {
   final bool showContainer;
   final VoidCallback onTap;
 
-  const SessionTile({
+  SessionTile({
     super.key,
     this.icon,
     required this.text,

@@ -349,7 +349,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                       padding: const EdgeInsets.fromLTRB(20, 16, 16, 10),
                       child: Row(
                         children: [
-                          const Expanded(
+                          Expanded(
                             child: Text(
                               'Filter Recent Actions',
                               style: TextStyle(
@@ -410,7 +410,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
                                 allActors.length.toString(),
                           ),
                           if (_actors.isEmpty)
-                            const Padding(
+                            Padding(
                               padding: EdgeInsets.all(14),
                               child: Text(
                                 'No administrator activity was recorded for this room.',
@@ -634,7 +634,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
 
   Widget _activityList() {
     if (_isLoading && _items.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(child: CircularProgressIndicator());
     }
     if (_error != null && _items.isEmpty) {
       return Center(
@@ -678,7 +678,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
             size: 48,
           ),
           const SizedBox(height: 14),
-          const Center(
+          Center(
             child: Text(
               'No recent actions',
               style: TextStyle(
@@ -689,7 +689,7 @@ class _RoomRecentActionsScreenState extends State<RoomRecentActionsScreen> {
             ),
           ),
           const SizedBox(height: 6),
-          const Center(
+          Center(
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: 28),
               child: Text(

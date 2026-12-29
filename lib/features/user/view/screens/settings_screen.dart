@@ -276,7 +276,7 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
                           actions: [
                             GestureDetector(
                               onTap: _setProfilePhoto,
-                              child: const SettingsOptionWidget(
+                              child: SettingsOptionWidget(
                                 key: Keys.settingsSetProfilePhotoOptions,
                                 icon: Icons.camera_alt_outlined,
                                 iconColor: ZenoraThemeColors.of(context).primaryAccent,

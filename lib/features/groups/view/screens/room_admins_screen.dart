@@ -375,7 +375,7 @@ class _RoomAdminsScreenState extends ConsumerState<RoomAdminsScreen> {
       itemCount: _items.length + (_loadingMore ? 1 : 0),
       itemBuilder: (ctx, index) {
         if (index >= _items.length) {
-          return const Padding(
+          return Padding(
             padding: EdgeInsets.all(16),
             child: Center(child: CircularProgressIndicator()),
           );
@@ -774,7 +774,7 @@ class _RoomAdminRightsScreenState extends State<RoomAdminRightsScreen> {
               icon: Icons.admin_panel_settings_outlined,
             ),
           ]),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(16, 14, 16, 28),
             child: Text(
               'Only permissions supported by the ZenoraChat server are shown. Every change is checked again by the server before it is saved.',
