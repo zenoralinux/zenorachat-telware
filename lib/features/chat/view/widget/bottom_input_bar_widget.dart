@@ -1473,7 +1473,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                                   hintText: widget.notAllowedToSend
                                       ? 'Text not Allowed'
                                       : 'Message',
-                                  hintStyle: const TextStyle(
+                                  hintStyle: TextStyle(
                                     fontSize: 18,
                                     color: themeColors.secondaryText,
                                     fontWeight: FontWeight.w400,
@@ -1482,7 +1482,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                                   focusedBorder: InputBorder.none,
                                   enabledBorder: InputBorder.none,
                                   prefixIcon: widget.notAllowedToSend
-                                      ? const Icon(
+                                      ? Icon(
                                           Icons.lock,
                                           color: themeColors.secondaryText,
                                         )
