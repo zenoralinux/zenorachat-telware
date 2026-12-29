@@ -183,9 +183,21 @@ class _SelectChannelMembersState extends ConsumerState<SelectChannelMembers> {
             final userIds = members.whereType<Map>()
                 .map((member) => (member['user'] ?? '').toString())
                 .where((id) => id.isNotEmpty).toList();
+            final avatarError = (res['data']['avatar_error'] ?? '').toString().trim();
             Uint8List? imageBytes;
-            if (widget.channelImage != null) imageBytes = await widget.channelImage!.readAsBytes();
+            if (widget.channelImage != null && avatarError.isEmpty) {
+              imageBytes = await widget.channelImage!.readAsBytes();
+            }
             if (!mounted) return;
+            if (avatarError.isNotEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Channel created, but its photo could not be uploaded. Add it from Channel Info.',
+                  ),
+                ),
+              );
+            }
             final chat = ChatModel(
               title: (res['data']['name'] ?? widget.channelName).toString(),
               userIds: userIds,
