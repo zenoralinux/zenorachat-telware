@@ -4,10 +4,10 @@ import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 
 final lightTheme = ThemeData.light().copyWith(
-  scaffoldBackgroundColor: const Color(0xFFF4F7FA),
+  scaffoldBackgroundColor: const Color(0xFFEAF3F8),
   colorScheme: const ColorScheme.light(
-    primary: Color(0xFF2D7ED5),
-    secondary: Color(0xFF5CB6E0),
+    primary: Color(0xFF55AB4F),
+    secondary: Color(0xFF78C272),
     surface: Color(0xFFFFFFFF),
     onSurface: Color(0xFF17212B),
     error: Palette.error,
@@ -49,7 +49,7 @@ final lightTheme = ThemeData.light().copyWith(
       borderRadius: BorderRadius.circular(Dimensions.inputBorderRadius),
       borderSide: const BorderSide(
         width: Dimensions.inputFocusBorderWidth,
-        color: Color(0xFF2D7ED5),
+        color: Color(0xFF55AB4F),
       ),
     ),
     errorBorder: OutlineInputBorder(

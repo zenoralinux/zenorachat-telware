@@ -16,6 +16,8 @@ import 'package:telware_cross_platform/core/services/zenora_data_usage_service.d
 import 'package:telware_cross_platform/features/chat/services/zenora_audio_handler.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/core/theme/app_theme.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_controller.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_transition.dart';
 import 'package:telware_cross_platform/features/auth/view_model/auth_view_model.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
@@ -128,19 +130,27 @@ class _ZenoraChatState extends ConsumerState<ZenoraChat> {
       }
     });
 
+    final themeMode = ref.watch(zenoraThemeModeProvider);
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       title: 'Zenora chat',
-      theme: appTheme,
+      theme: lightTheme,
+      darkTheme: darkTheme,
+      themeMode: themeMode,
       routerConfig: router,
-      builder: (context, child) => Stack(
-        fit: StackFit.expand,
-        children: [
-          if (child != null) child,
-          Positioned.fill(
-            child: ZenoraVideoNotePipOverlay(router: router),
-          ),
-        ],
+      builder: (context, child) => ZenoraThemeTransition(
+        onToggle: () => unawaited(
+          ref.read(zenoraThemeModeProvider.notifier).toggle(),
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (child != null) child,
+            Positioned.fill(
+              child: ZenoraVideoNotePipOverlay(router: router),
+            ),
+          ],
+        ),
       ),
     );
   }
