@@ -70,8 +70,8 @@ class MessageTileWidget extends ConsumerWidget {
   final bool autoDownloadEligible;
   final bool isCurrentUserAuthor;
   final bool showInfo;
-  final Color nameColor;
-  final Color imageColor;
+  final Color? nameColor;
+  final Color? imageColor;
   final List<MapEntry<int, int>> highlights;
   final void Function(String?) onDownloadTap;
   final void Function(int uploadId, String filePath)? onMediaItemDownloaded;
@@ -105,8 +105,8 @@ class MessageTileWidget extends ConsumerWidget {
       this.autoDownloadEligible = false,
       this.isCurrentUserAuthor = false,
       this.showInfo = false,
-      this.nameColor = Palette.primary,
-      this.imageColor = Palette.primary,
+      this.nameColor,
+      this.imageColor,
       this.highlights = const [],
       required this.onDownloadTap,
       this.onMediaItemDownloaded,
@@ -397,7 +397,7 @@ class MessageTileWidget extends ConsumerWidget {
       children: [
         SenderNameWidget(
           keyValue,
-          nameColor,
+          nameColor ?? Palette.primary,
           showInfo: showInfo,
           isSentByMe: isSentByMe,
           userId: messageModel.senderId,
@@ -641,6 +641,7 @@ class MessageTileWidget extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    Palette.bind(context);
     String text = (messageModel.content?.toJson()['text'] ?? '').toString();
     final inlineRows = <List<Map<String, String>>>[];
     if (chat?.accountType == 'bot' && text.startsWith(':inline:')) {
@@ -1621,7 +1622,7 @@ class MessageTileWidget extends ConsumerWidget {
                     IntrinsicWidth(
                       child: SenderNameWidget(
                         keyValue,
-                        nameColor,
+          nameColor ?? Palette.primary,
                         showInfo: showInfo,
                         isSentByMe: isSentByMe,
                         userId: messageModel.senderId,
