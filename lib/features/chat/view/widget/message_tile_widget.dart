@@ -47,6 +47,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_swipe_to
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_picker_sheet.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_animated_reaction_icon.dart';
 import 'package:telware_cross_platform/features/chat/utils/forward_message_navigation.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_message_delete_policy.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_message_grouping.dart';
@@ -603,9 +604,10 @@ class MessageTileWidget extends ConsumerWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          reaction.emoji,
-                          style: const TextStyle(fontSize: 16),
+                        ZenoraAnimatedReactionIcon(
+                          messageId: int.tryParse(messageModel.id ?? '') ?? 0,
+                          emoji: reaction.emoji,
+                          fontSize: 16,
                         ),
                         const SizedBox(width: 4),
                         AnimatedSwitcher(

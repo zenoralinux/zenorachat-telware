@@ -32,6 +32,7 @@ import 'package:telware_cross_platform/features/chat/models/gif_models.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/services/audio_recording_service.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_reaction_animation_controller.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_mini_player.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:telware_cross_platform/features/chat/utils/mention_reply_visibility.dart';
@@ -1135,6 +1136,13 @@ class _ChatScreen extends ConsumerState<ChatScreen>
             messageId: messageId,
             emoji: emoji,
           );
+      if (!removingExistingReaction) {
+        ZenoraReactionAnimationController.play(
+          messageId: messageId,
+          emoji: emoji,
+          source: ZenoraReactionAnimationSource.local,
+        );
+      }
     } catch (error) {
       if (!mounted) return;
       final detail = error is ZenoraApiException

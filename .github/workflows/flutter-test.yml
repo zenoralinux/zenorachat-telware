@@ -11,6 +11,7 @@ on:
       - feat/zenora-telegram-attachment-gallery-stage1-20261220
       - fix/zenora-voice-video-shared-recording-composer-20261220
       - main
+      - feat/zenora-local-animated-reactions
       - feat/zenora-viewer-cache-send-gif-20261225
       - feat/zenora-durable-media-cache-reply-ui-20261225
       - feat/zenora-chat-cache-gestures-selection-release-20261225
@@ -193,6 +194,7 @@ jobs:
           flutter test test/features/chat/zenora_chat_list_preview_mapper_test.dart
           flutter test test/features/chat/widgets/chat_list_media_preview_test.dart
           flutter test test/features/chat/reactions/message_reaction_model_test.dart
+          flutter test test/features/chat/reactions/zenora_reaction_animation_controller_test.dart
           flutter test test/features/chat/reactions/zenora_reaction_policy_test.dart
           flutter test test/features/chat/reactions/zenora_reaction_picker_sheet_test.dart
           flutter test test/features/chat/reactions/reaction_context_menu_layout_test.dart

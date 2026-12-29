@@ -7,6 +7,7 @@ on:
   push:
     branches:
       - main
+      - feat/zenora-local-animated-reactions
       - feat/zenora-in-chat-search-api-integration-20261223
       - fix/zenora-search-presence-room-preview-20261223
       - fix/zenora-voice-video-note-reply-20261223
@@ -1670,6 +1671,7 @@ jobs:
           - Telegram-style Reply now recognizes horizontal swipes across the full message row, including the empty area beside a bubble; only the bubble translates, while sender avatars stay fixed and LTR/RTL Back and vertical-scroll arbitration remain intact.
           - APK attachments use the Android Package Installer with the correct APK MIME type. Zenora chat checks and requests the per-app "Allow from this source" permission before opening the installer; installation remains explicitly user-confirmed by Android.
           - Group/channel creation stores the selected initial avatar both as rooms.avatar_path and as the current room_profile_photos gallery entry. Companion Web/API branch: fix/zenora-room-create-gallery-initial-avatar-20261229 (deploy this API branch alongside the Android release).
+          - Added fully local Telegram-inspired reaction burst animations after successful reaction writes and for newly observed remote reaction updates. Effects run offline and preserve the existing Zenora API contract.
           NOTES
 
           gh release create "$RELEASE_TAG" \

@@ -36,6 +36,7 @@ import 'package:telware_cross_platform/features/chat/utils/zenora_channel_compos
 import 'package:telware_cross_platform/core/constants/server_constants.dart';
 import 'package:telware_cross_platform/features/chat/services/chat_mocking_service.dart';
 import 'package:telware_cross_platform/features/chat/services/encryption_service.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_reaction_animation_controller.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/chat/view_model/event_handler.dart';
 
@@ -1019,6 +1020,26 @@ class ChattingController {
                     ))
                 .toList(growable: false)
             : reactions;
+
+        // Only animate count increases against an already-known snapshot.
+        // This excludes history hydration and unchanged polling snapshots.
+        if (cachedMessage?.reactionSnapshotAvailable == true) {
+          final previousCounts = <String, int>{
+            for (final previous in cachedMessage!.reactions)
+              previous.emoji: previous.count,
+          };
+          final parsedMessageId = int.tryParse(messageId) ?? 0;
+          for (final incoming in safeReactions) {
+            if (incoming.count > (previousCounts[incoming.emoji] ?? 0)) {
+              ZenoraReactionAnimationController.play(
+                messageId: parsedMessageId,
+                emoji: incoming.emoji,
+                source: ZenoraReactionAnimationSource.remote,
+              );
+            }
+          }
+        }
+
         viewModel.setMessageReactions(
           chatId: chatId,
           messageId: messageId,
