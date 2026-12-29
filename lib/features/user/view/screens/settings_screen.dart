@@ -234,6 +234,9 @@ class _SettingsScreen extends ConsumerState<SettingsScreen> {
     debugPrint('isLoading: $isLoading');
 
     return Scaffold(
+      backgroundColor: Theme.of(context).brightness == Brightness.light
+          ? const Color(0xFFF7F7F7)
+          : Palette.background,
       body: isLoading
           ? const Center(child: CircularProgressIndicator.adaptive())
           : CustomScrollView(
