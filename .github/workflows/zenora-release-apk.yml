@@ -34,6 +34,7 @@ on:
       - fix/zenora-music-menu-voice-forward-parity-20261228
       - feat/zenora-android-background-music-media-session-20261229
       - fix/zenora-telegram-composer-ime-panels-20261229
+      - fix/zenora-room-apk-install-full-row-reply-20261229
       - fix/zenora-outgoing-reply-header-white-20261226
       - fix/zenora-autodownload-engine-network-policy-20261227
       - fix/zenora-autodownload-central-engine-retry-20261227
@@ -1420,6 +1421,10 @@ jobs:
           NOTES_FILE="$RUNNER_TEMP/zenora-release-notes.md"
           cat > "$NOTES_FILE" <<'NOTES'
           Zenora chat Android arm64-v8a release.
+          - Group and channel photo creation now reports server-side avatar upload failures instead of showing an unsaved local image as the persisted profile photo.
+          - Group and channel profile photo galleries now use one canonical current avatar plus a synchronized history. Companion Web/API branch: fix/zenora-room-profile-photo-gallery-api-20261229 (deploy this API branch to enable the gallery endpoints).
+          - APK documents open through Android's package installer with the correct APK MIME type. On Android 8+, Zenora chat checks per-app unknown-source install permission, opens the app-specific Settings page when needed and resumes the pending APK after returning.
+          - Swipe-to-reply now recognizes the full-width message row, including blank space opposite the bubble. It is disabled during selection mode and keeps directional Back-swipe and vertical-scroll arbitration, with a circular theme-aware reply indicator.
           - Full-screen Back and in-bubble Reply arbitrate by direction before gesture acceptance: Back-direction swipes pop the route, Reply-direction swipes reply, and vertical scrolling remains available in LTR and RTL.
           - Chat history shows an offline-independent skeleton during initial loading, a retry state on failure, and the empty greeting only after a successful empty response; cached messages remain visible.
           - Tapping the empty-chat greeting sends that exact bundled TGS as a sticker through the authenticated chunk-upload path, retaining server room permissions and upload-size limits.
