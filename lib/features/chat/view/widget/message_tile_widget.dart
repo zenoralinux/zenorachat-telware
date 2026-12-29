@@ -882,16 +882,26 @@ class MessageTileWidget extends ConsumerWidget {
             position: bubbleGroupPosition,
             hasTail: !noBackGround && !mediaMessage,
           );
+    final isLightTheme = Theme.of(context).brightness == Brightness.light;
     final bubbleGradient = isSentByMe && !noBackGround
-        ? const LinearGradient(
-            colors: <Color>[
-              Color(0xFF8B83E9),
-              Color(0xFF607DEB),
-              Color(0xFF398FE4),
-            ],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          )
+        ? (isLightTheme
+            ? const LinearGradient(
+                colors: <Color>[
+                  Color(0xFFE2F6D5),
+                  Color(0xFFCDEFC2),
+                ],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              )
+            : const LinearGradient(
+                colors: <Color>[
+                  Color(0xFF8B83E9),
+                  Color(0xFF607DEB),
+                  Color(0xFF398FE4),
+                ],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              ))
         : null;
 
 
