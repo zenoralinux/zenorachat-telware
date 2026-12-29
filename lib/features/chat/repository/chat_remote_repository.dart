@@ -286,6 +286,10 @@ class ChatRemoteRepository {
           accountType: accountType,
           canDeleteMessages: isAdmin || isRoomSuper ||
               _asBool(myPermissions['can_delete_messages']),
+          canEditMessages: isAdmin || isRoomSuper ||
+              _asBool(myPermissions['can_edit_messages']),
+          canPinMessages: isAdmin || isRoomSuper ||
+              _asBool(myPermissions['can_pin_messages']),
           clearedBeforeMessageId: _asInt(row['cleared_before_message_id']),
           isOwner: (chatType == ChatType.group || chatType == ChatType.channel) &&
               _asInt(row['owner_user_id']) > 0 &&
