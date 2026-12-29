@@ -10,11 +10,13 @@ void main() {
 
       expect(lightTheme.brightness, Brightness.light);
       expect(colors.outgoingBubbleGradient.colors.first,
-          const Color(0xFF2D7ED5));
+          const Color(0xFFEFFFDE));
       expect(colors.outgoingBubbleGradient.colors.last,
-          const Color(0xFF5CB6E0));
-      expect(colors.outgoingBubbleText, const Color(0xFFFFFFFF));
-      expect(colors.outgoingMetadata, const Color(0xFFC7E6FF));
+          const Color(0xFFE8F9D7));
+      expect(colors.outgoingBubbleText, const Color(0xFF17212B));
+      expect(colors.outgoingMetadata, const Color(0xFF70B15C));
+      expect(colors.outgoingReplyAccent, const Color(0xFF55AB4F));
+      expect(colors.outgoingWaveform, const Color(0xFF78C272));
       expect(colors.primaryAccent, const Color(0xFF2D7ED5));
     });
 
@@ -23,11 +25,11 @@ void main() {
 
       expect(colors.chatWallpaperGradient.colors, hasLength(3));
       expect(colors.chatWallpaperGradient.colors.first,
-          const Color(0xFFF3F8FC));
+          const Color(0xFFDCEBF5));
       expect(colors.chatWallpaperGradient.colors[1],
-          const Color(0xFFE8F3F9));
+          const Color(0xFFEAF3F8));
       expect(colors.chatWallpaperGradient.colors.last,
-          const Color(0xFFEDF6EF));
+          const Color(0xFFDDECF4));
     });
 
     test('Dark theme keeps the current Zenora outgoing gradient', () {
