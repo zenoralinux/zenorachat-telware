@@ -1412,6 +1412,21 @@ jobs:
           flutter test test/features/user/zenora_profile_photo_viewer_test.dart
           echo "New Group-matched Add Members rows, avatar selection, privacy-safe presence and viewport-fitted profile photos verified."
 
+      - name: Analyze and test Telegram-style light/dark theme system
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter analyze --no-fatal-warnings --no-fatal-infos \
+            lib/core/theme/palette.dart \
+            lib/core/theme/app_theme.dart \
+            lib/core/theme/zenora_theme_controller.dart \
+            lib/core/theme/zenora_theme_selector.dart \
+            lib/main.dart \
+            lib/features/home/view/widget/drawer.dart \
+            lib/features/user/view/screens/settings_screen.dart \
+            test/core/theme/zenora_theme_test.dart
+          flutter test test/core/theme/zenora_theme_test.dart
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45

@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -203,8 +202,8 @@ class _ThemeRevealPainter extends CustomPainter {
     ];
     final maxRadius = corners
         .map((corner) => (corner - center).distance)
-        .fold<double>(0, math.max);
-    final revealRadius = math.max(0.0, maxRadius * progress + 1.0);
+        .fold<double>(0, (maximum, value) => maximum > value ? maximum : value);
+    final revealRadius = maxRadius * progress + 1.0;
 
     final clip = Path()
       ..fillType = PathFillType.evenOdd
