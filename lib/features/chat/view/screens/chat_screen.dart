@@ -3207,6 +3207,18 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             subtitle: subtitle,
                             photo: photo,
                             imageBytes: imageBytes,
+                            avatarIdentity: chatModel.isSavedMessages
+                                ? null
+                                : chatModel.type == ChatType.private
+                                    ? chatModel.userIds.firstWhere(
+                                        (id) =>
+                                            id.isNotEmpty &&
+                                            id != (ref.read(userProvider)?.id ?? ''),
+                                        orElse: () => '',
+                                      )
+                                    : ((chatModel.id?.trim().isNotEmpty ?? false)
+                                        ? '${chatModel.type.type}:${chatModel.id!.trim()}'
+                                        : ''),
                             isSavedMessages: chatModel.isSavedMessages,
                             isTyping: typingSubtitle != null,
                             subtitleColor: chatModel.accountType == 'bot'
