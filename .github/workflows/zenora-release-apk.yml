@@ -1627,6 +1627,12 @@ jobs:
           - Telegram-style Reply now recognizes horizontal swipes across the full message row, including the empty area beside a bubble; only the bubble translates, while sender avatars stay fixed and LTR/RTL Back and vertical-scroll arbitration remain intact.
           - APK attachments use the Android Package Installer with the correct APK MIME type. Zenora chat checks and requests the per-app "Allow from this source" permission before opening the installer; installation remains explicitly user-confirmed by Android.
           - Group/channel creation stores the selected initial avatar both as rooms.avatar_path and as the current room_profile_photos gallery entry. Companion Web/API branch: fix/zenora-room-create-gallery-initial-avatar-20261229 (deploy this API branch alongside the Android release).
+          - Added a Telegram-inspired Light theme across chats, inbox, settings, profiles, contacts, groups, dialogs, bottom sheets, composer and media controls. The light palette uses white surfaces, soft gray separators and fields, Telegram blue accents, dark primary text and muted secondary text.
+          - Preserved the existing Dark theme and kept it as the default for existing installations; users can choose Light, Dark or Follow System from the new Appearance setting.
+          - Theme preference is stored locally and restored on startup. The Drawer keeps a quick Light/Dark switch, while Android status-bar and navigation-bar icon contrast follow the active appearance.
+          - Switching themes uses a full-screen circular reveal from the exact touch position, with a 520ms eased transition and a reduced-motion fallback.
+          - Light theme outgoing message bubbles use a subtle Telegram-style green gradient; the existing violet-to-blue Dark theme gradient remains unchanged. Avatar identity colors and media aspect ratios are preserved across both appearances.
+          - No Web/API endpoint or server migration is required for Light/Dark themes.
           NOTES
 
           gh release create "$RELEASE_TAG" \
