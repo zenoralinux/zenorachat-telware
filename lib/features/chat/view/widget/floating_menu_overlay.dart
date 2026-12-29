@@ -121,7 +121,7 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
         textDirection: direction,
         maxLines: 1,
       )..layout();
-      widest = math.max(widest, painter.width);
+      if (painter.width > widest) widest = painter.width;
     }
     return (widest + 22 + 10 + 26 + 18)
         .clamp(194.0, 252.0)
@@ -279,9 +279,11 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
             .clamp(12.0, math.max(12.0, size.width - quickWidth - 12.0))
             .toDouble();
         final menuTop = groupTop + (showQuick ? capsuleBlock : 0.0);
+        // Keep the true source point even when it sits just outside the
+        // popup: the reveal circle should travel from the user's tap into it.
         final revealOrigin = Offset(
-          (anchor.center.dx - menuLeft).clamp(0.0, menuWidth),
-          (anchor.center.dy - menuTop).clamp(0.0, menuHeight),
+          anchor.center.dx - menuLeft,
+          anchor.center.dy - menuTop,
         );
 
         return AnimatedBuilder(
@@ -564,7 +566,7 @@ class _CircularRevealClipper extends CustomClipper<Path> {
       ..addOval(
         Rect.fromCircle(
           center: origin,
-          radius: radius * progress.clamp(0.0, 1.0),
+          radius: radius * progress.clamp(0.0, 1.0).toDouble(),
         ),
       );
   }
