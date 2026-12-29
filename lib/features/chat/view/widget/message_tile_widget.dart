@@ -1140,7 +1140,10 @@ class MessageTileWidget extends ConsumerWidget {
               showMenuNotice('Message copied.');
             }
           },
-          onSaveToSavedMessages: () {
+          onSaveToSavedMessages:
+              chat?.isSavedMessages != true &&
+                      (int.tryParse(messageModel.id ?? '') ?? 0) > 0
+                  ? () {
             overlayEntry.remove();
             unawaited(() async {
               try {
@@ -1154,7 +1157,8 @@ class MessageTileWidget extends ConsumerWidget {
                 debugPrint('Save message to Saved Messages failed: $error');
               }
             }());
-          },
+                  }
+                  : null,
           onSaveToGallery: messageModel.content is ImageContent ||
                   messageModel.content is VideoContent
               ? () {
@@ -1333,8 +1337,7 @@ class MessageTileWidget extends ConsumerWidget {
           showCopy: copyText.isNotEmpty,
           showGroupReaders: chat?.type == ChatType.group &&
               isSentByMe &&
-              (int.tryParse(messageModel.id ?? '') ?? 0) > 0 &&
-              (messageModel.readByCount > 0 || messageModel.isReadBySomeone),
+              (int.tryParse(messageModel.id ?? '') ?? 0) > 0,
           readByCount: messageModel.readByCount,
           onViewReaders: () {
             overlayEntry.remove();
