@@ -16,6 +16,8 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.graphics.Bitmap
 import android.net.Uri
+import android.content.Intent
+import android.provider.Settings
 import android.media.MediaMetadataRetriever
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -95,6 +97,40 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "zenora/install_packages"
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "canRequestInstallPackages" -> {
+                    val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+                        packageManager.canRequestPackageInstalls()
+                    result.success(allowed)
+                }
+                "openManageUnknownAppSources" -> {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                        result.success(true)
+                    } else {
+                        try {
+                            val intent = Intent(
+                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:$packageName")
+                            )
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (error: Exception) {
+                            result.error(
+                                "UNKNOWN_SOURCES_SETTINGS_UNAVAILABLE",
+                                error.message ?: "Unable to open app install settings.",
+                                null
+                            )
+                        }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
