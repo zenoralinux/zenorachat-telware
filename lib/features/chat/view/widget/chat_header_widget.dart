@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
+import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_list_typing_indicator.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/saved_messages_avatar.dart';
@@ -13,6 +14,7 @@ class ChatHeaderWidget extends ConsumerWidget {
   final String subtitle;
   final String? photo;
   final Uint8List? imageBytes;
+  final String? avatarIdentity;
   final bool isSavedMessages;
   final bool isTyping;
   final bool isOnline;
@@ -24,6 +26,7 @@ class ChatHeaderWidget extends ConsumerWidget {
     required this.subtitle,
     this.photo,
     this.imageBytes,
+    this.avatarIdentity,
     this.isSavedMessages = false,
     this.isTyping = false,
     this.isOnline = false,
@@ -34,6 +37,10 @@ class ChatHeaderWidget extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeColors = ZenoraThemeColors.of(context);
     final typingColor = Theme.of(context).colorScheme.primary;
+    final identityKey = avatarIdentity?.trim() ?? '';
+    final avatarColor = identityKey.isEmpty
+        ? getRandomColor(title)
+        : ZenoraAvatarAccent.forIdentityKey(identityKey);
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -46,7 +53,7 @@ class ChatHeaderWidget extends ConsumerWidget {
             radius: 20,
             backgroundImage:
                 imageBytes != null ? MemoryImage(imageBytes!) : null,
-            backgroundColor: imageBytes == null ? themeColors.incomingReplyAccent : null,
+            backgroundColor: imageBytes == null ? avatarColor : null,
             child: imageBytes == null
                 ? Text(
                     getInitials(title),
