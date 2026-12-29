@@ -108,9 +108,11 @@ class ChatModel {
   /// Refreshed peer type from the Zenora rooms endpoint; not persisted in Hive.
   final String accountType;
 
-  /// Effective permission to delete other members' messages in this room.
-  /// Refreshed from rooms.php; it is deliberately not persisted in Hive.
+  /// Effective room permissions refreshed from rooms.php. These are transient
+  /// API capabilities and deliberately are not persisted in Hive.
   final bool canDeleteMessages;
+  final bool canEditMessages;
+  final bool canPinMessages;
 
   /// Server-authoritative per-viewer DM history boundary. This is transient:
   /// it is refreshed from rooms.php before cached messages are merged.
@@ -170,6 +172,8 @@ class ChatModel {
     this.isOwner = false,
     this.accountType = 'user',
     this.canDeleteMessages = false,
+    this.canEditMessages = false,
+    this.canPinMessages = false,
     this.clearedBeforeMessageId = 0,
     this.unreadMentionsCount = 0,
     this.unreadRepliesCount = 0,
@@ -245,6 +249,8 @@ class ChatModel {
         other.isOwner == isOwner &&
         other.accountType == accountType &&
         other.canDeleteMessages == canDeleteMessages &&
+        other.canEditMessages == canEditMessages &&
+        other.canPinMessages == canPinMessages &&
         other.clearedBeforeMessageId == clearedBeforeMessageId &&
         other.unreadMentionsCount == unreadMentionsCount &&
         other.unreadRepliesCount == unreadRepliesCount &&
@@ -299,6 +305,8 @@ class ChatModel {
         isOwner.hashCode ^
         accountType.hashCode ^
         canDeleteMessages.hashCode ^
+        canEditMessages.hashCode ^
+        canPinMessages.hashCode ^
         clearedBeforeMessageId.hashCode ^
         unreadMentionsCount.hashCode ^
         unreadRepliesCount.hashCode ^
@@ -386,6 +394,8 @@ class ChatModel {
       bool? isOwner,
       String? accountType,
       bool? canDeleteMessages,
+      bool? canEditMessages,
+      bool? canPinMessages,
       int? clearedBeforeMessageId,
       int? unreadMentionsCount,
       int? unreadRepliesCount,
@@ -443,6 +453,8 @@ class ChatModel {
         isOwner: isOwner ?? this.isOwner,
         accountType: accountType ?? this.accountType,
         canDeleteMessages: canDeleteMessages ?? this.canDeleteMessages,
+        canEditMessages: canEditMessages ?? this.canEditMessages,
+        canPinMessages: canPinMessages ?? this.canPinMessages,
         clearedBeforeMessageId:
             clearedBeforeMessageId ?? this.clearedBeforeMessageId,
         unreadMentionsCount: unreadMentionsCount ?? this.unreadMentionsCount,
