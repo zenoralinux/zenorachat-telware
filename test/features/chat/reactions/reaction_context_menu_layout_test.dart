@@ -314,4 +314,45 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+  testWidgets('system-message menu can expose Delete without normal actions',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 400,
+            height: 800,
+            child: FloatingMenuOverlay(
+              anchorRect: const Rect.fromLTWH(170, 350, 1, 1),
+              isSentByMe: false,
+              pinned: false,
+              showReply: false,
+              showForward: false,
+              showCopy: false,
+              showPin: false,
+              showEdit: false,
+              onDismiss: () {},
+              onReply: () {},
+              onCopy: () {},
+              onForward: () {},
+              onPin: () {},
+              onEdit: () {},
+              onDelete: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delete'), findsOneWidget);
+    expect(find.text('Reply'), findsNothing);
+    expect(find.text('Copy'), findsNothing);
+    expect(find.text('Forward'), findsNothing);
+    expect(find.text('Pin'), findsNothing);
+    expect(find.text('Edit'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
 }
