@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 
 class SlideToCancelWidget extends StatefulWidget {
   final double dragPosition;
@@ -55,6 +56,7 @@ class _SlideToCancelWidgetState extends State<SlideToCancelWidget>
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
     // Calculate opacity based on drag position
     double opacity = (_threshold - _dragPosition.abs()) / _threshold;
     opacity = opacity.clamp(0.0, 1.0);
@@ -83,10 +85,10 @@ class _SlideToCancelWidgetState extends State<SlideToCancelWidget>
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           if (showArrow)
-                            const Icon(
+                            Icon(
                               Icons.arrow_back_ios,
                               size: 20,
-                              color: Colors.white,
+                              color: themeColors.secondaryText,
                             ),
                           Flexible(
                             child: Text(
@@ -96,7 +98,7 @@ class _SlideToCancelWidgetState extends State<SlideToCancelWidget>
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                color: Colors.white,
+                                color: themeColors.secondaryText,
                                 fontSize: isCompact ? 13 : 16,
                               ),
                             ),
