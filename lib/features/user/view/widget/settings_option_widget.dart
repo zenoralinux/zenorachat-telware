@@ -31,8 +31,8 @@ class SettingsOptionWidget extends StatelessWidget {
   final double? subtextFontSize;
   final double? trailingFontSize;
   final EdgeInsets? trailingPadding;
-  final Color iconColor;
-  final Color color;
+  final Color? iconColor;
+  final Color? color;
   final Color? subtextColor;
   final Color? trailingColor;
   final bool showDivider;
@@ -59,14 +59,14 @@ class SettingsOptionWidget extends StatelessWidget {
     this.fontWeight = FontWeight.normal,
     this.subtextFontSize,
     this.trailingFontSize,
-    this.iconColor = ZenoraThemeColors.of(context).secondaryText,
-    this.color = ZenoraThemeColors.of(context).primaryText,
+    this.iconColor,
+    this.color,
     this.trailing = "",
     this.trailingIcon,
     this.trailingIconAction,
     this.trailingPadding,
-    this.trailingColor = ZenoraThemeColors.of(context).primaryAccent,
-    this.subtextColor = ZenoraThemeColors.of(context).secondaryText,
+    this.trailingColor,
+    this.subtextColor,
     this.showDivider = true,
     this.onTap,
     this.onLongPress,
@@ -74,6 +74,7 @@ class SettingsOptionWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
     return Padding(
         padding: const EdgeInsets.symmetric(
             horizontal: Dimensions.optionsHorizontalPad,
@@ -85,7 +86,7 @@ class SettingsOptionWidget extends StatelessWidget {
                   key: key != null
                       ? ValueKey("${(key as ValueKey).value}-icon")
                       : null,
-                  color: iconColor),
+                  color: iconColor ?? themeColors.secondaryIcon),
               const SizedBox(width: 16),
             ] else if (imagePath != null) ...[
               Padding(
@@ -167,7 +168,7 @@ class SettingsOptionWidget extends StatelessWidget {
                         Text(
                           text,
                           style: TextStyle(
-                            color: color,
+                            color: color ?? themeColors.primaryText,
                             fontSize: fontSize,
                             fontWeight: fontWeight ?? FontWeight.normal,
                           ),
@@ -178,7 +179,7 @@ class SettingsOptionWidget extends StatelessWidget {
                           Text(
                             subtext,
                             style: TextStyle(
-                              color: subtextColor ?? ZenoraThemeColors.of(context).secondaryText,
+                              color: subtextColor ?? themeColors.secondaryText,
                               fontSize: subtextFontSize ?? fontSize * 0.8,
                             ),
                             overflow: TextOverflow.ellipsis,
@@ -198,7 +199,7 @@ class SettingsOptionWidget extends StatelessWidget {
                                   : null,
                               style: TextStyle(
                                 fontSize: trailingFontSize ?? fontSize * 0.9,
-                                color: trailingColor ?? ZenoraThemeColors.of(context).primaryAccent,
+                                color: trailingColor ?? themeColors.primaryAccent,
                               ),
                             ),
                           )
