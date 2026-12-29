@@ -1460,6 +1460,10 @@ jobs:
           cat > "$NOTES_FILE" <<'NOTES'
           Zenora chat Android arm64-v8a release.
           - Full-screen Back and in-bubble Reply arbitrate by direction before gesture acceptance: Back-direction swipes pop the route, Reply-direction swipes reply, and vertical scrolling remains available in LTR and RTL.
+          - Message context menus now open from the exact tap/long-press/right-click point across the full message row, while media controls retain their own tap actions.
+          - The menu uses compact content-sized rows and a circular reveal animation from the interaction point, with viewport-aware placement and internal scrolling for long action lists.
+          - Web message actions are connected to native services: Save to Saved Messages, Gallery export, Music export, Save GIF, sticker favorites, sender profile, private chat, message selection and group readers.
+          - System announcements expose only their permitted Delete action; group Read by remains available even before the first reader count arrives.
           - Chat history shows an offline-independent skeleton during initial loading, a retry state on failure, and the empty greeting only after a successful empty response; cached messages remain visible.
           - Tapping the empty-chat greeting sends that exact bundled TGS as a sticker through the authenticated chunk-upload path, retaining server room permissions and upload-size limits.
           - Updated the Android launcher icon and native/Flutter splash screens to the Zenora chat brand.
