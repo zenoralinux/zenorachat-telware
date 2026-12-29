@@ -271,7 +271,7 @@ class _MusicMiniPlayerBar extends StatelessWidget {
                                   title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: themeColors.primaryText,
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
@@ -289,7 +289,7 @@ class _MusicMiniPlayerBar extends StatelessWidget {
                                         : TextAlign.start,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       color: themeColors.secondaryText,
                                       fontSize: 10,
                                     ),
@@ -495,7 +495,7 @@ class _MiniPlayerBar extends StatelessWidget {
                             title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: themeColors.primaryText,
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -509,7 +509,7 @@ class _MiniPlayerBar extends StatelessWidget {
                               textAlign: TextAlign.left,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: themeColors.secondaryText,
                                 fontSize: 10,
                               ),
