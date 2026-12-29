@@ -73,6 +73,29 @@ class ZenoraThemeColors extends ThemeExtension<ZenoraThemeColors> {
   final Color outgoingMediaSurface;
   final Color incomingMediaSurface;
 
+  /// Semantic surfaces shared by profile, chat, menu and management UI.
+  bool get isLight => appBackground.computeLuminance() > 0.5;
+  Color get surface => composerSurface;
+  Color get surfaceSecondary => drawerHeaderBackground;
+  Color get elevatedSurface => drawerBackground;
+  Color get primaryText => drawerText;
+  Color get secondaryText => drawerSecondaryText;
+  Color get primaryIcon => drawerIcon;
+  Color get secondaryIcon => drawerSecondaryText;
+  Color get divider => isLight ? const Color(0xFFE2E9EF) : Palette.quaternary;
+  Color get inputBorder => isLight ? const Color(0xFFD4DEE7) : Palette.accentText.withOpacity(0.55);
+  Color get skeletonBase => isLight ? const Color(0xFFE3EBF0) : Palette.quaternary.withOpacity(0.72);
+  Color get skeletonHighlight => isLight ? const Color(0xFFF0F4F7) : Palette.secondary;
+  Color get popupMenuSurface => elevatedSurface;
+  Color get dialogSurface => elevatedSurface;
+  Color get bottomSheetSurface => surface;
+  Color get success => const Color(0xFF2E9D50);
+  Color get warning => const Color(0xFFE39A32);
+  Color get error => Palette.error;
+  Color get toastSurface => isLight ? const Color(0xFF263746) : Palette.trinary;
+  Color get toastText => const Color(0xFFFFFFFF);
+  Color get selectionSurface => primaryAccent.withOpacity(0.12);
+
   static const light = ZenoraThemeColors(
     appBackground: Color(0xFFF4F7FA),
     drawerBackground: Color(0xFFFFFFFF),
