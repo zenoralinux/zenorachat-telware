@@ -24,9 +24,9 @@ class HighlightTextWidget extends StatelessWidget {
   final String text;
   final List<MapEntry<int, int>>
       highlights; // Each entry holds start index and length of highlight
-  final TextStyle normalStyle;
-  final TextStyle highlightStyle;
-  final TextStyle linkStyle;
+  final TextStyle? normalStyle;
+  final TextStyle? highlightStyle;
+  final TextStyle? linkStyle;
   final TextStyle mentionStyle;
   final TextOverflow overFlow;
   final int? maxLines;
@@ -52,12 +52,9 @@ class HighlightTextWidget extends StatelessWidget {
     super.key,
     required this.text,
     required this.highlights,
-    this.normalStyle =  TextStyle(color: Palette.primaryText),
-    this.highlightStyle =  TextStyle(color: Palette.error),
-    this.linkStyle =  TextStyle(
-      color: Palette.accent,
-      decoration: TextDecoration.underline,
-    ),
+    this.normalStyle,
+    this.highlightStyle,
+    this.linkStyle,
     this.mentionStyle = const TextStyle(
       color: Color.fromARGB(255, 43, 121, 255),
       fontWeight: FontWeight.bold,
@@ -100,6 +97,15 @@ class HighlightTextWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Palette.bind(context);
+    final resolvedNormalStyle =
+        normalStyle ?? TextStyle(color: Palette.primaryText);
+    final resolvedHighlightStyle =
+        highlightStyle ?? const TextStyle(color: Palette.error);
+    final resolvedLinkStyle = linkStyle ??
+        TextStyle(
+          color: Palette.accent,
+          decoration: TextDecoration.underline,
+        );
     if (highlights.length == 1 && highlights[0].key != 0) {
       debugPrint(highlights.toString());
     }
@@ -226,10 +232,10 @@ class HighlightTextWidget extends StatelessWidget {
         final segment = text.substring(segmentStart, segmentEnd);
         switch (highlight.key) {
           case 'normal':
-            spans.add(TextSpan(text: segment, style: normalStyle));
+            spans.add(TextSpan(text: segment, style: resolvedNormalStyle));
             break;
           case 'highlight':
-            spans.add(TextSpan(text: segment, style: highlightStyle));
+            spans.add(TextSpan(text: segment, style: resolvedHighlightStyle));
             break;
           case 'link':
             // Isolate URLs as LTR runs at render time. The stored message and
@@ -237,8 +243,8 @@ class HighlightTextWidget extends StatelessWidget {
             spans.add(TextSpan(
               text: '\u2066$segment\u2069',
               style: plainMatchedTextStyle
-                  ? normalStyle.copyWith(decoration: TextDecoration.none)
-                  : linkStyle,
+                  ? resolvedNormalStyle.copyWith(decoration: TextDecoration.none)
+                  : resolvedLinkStyle,
               recognizer: enableLinks
                   ? (TapGestureRecognizer()
                     ..onTap = () => _launchURL(context, segment))
@@ -249,8 +255,8 @@ class HighlightTextWidget extends StatelessWidget {
             spans.add(TextSpan(
               text: segment,
               style: plainMatchedTextStyle
-                  ? normalStyle.copyWith(decoration: TextDecoration.none)
-                  : linkStyle,
+                  ? resolvedNormalStyle.copyWith(decoration: TextDecoration.none)
+                  : resolvedLinkStyle,
               recognizer: enableLinks
                   ? (TapGestureRecognizer()
                     ..onTap = () => _openRoomUsername(context, segment))
@@ -265,7 +271,7 @@ class HighlightTextWidget extends StatelessWidget {
                 onNonMatch: (match) => match,
               )}',
               style: plainMatchedTextStyle
-                  ? normalStyle.copyWith(decoration: TextDecoration.none)
+                  ? resolvedNormalStyle.copyWith(decoration: TextDecoration.none)
                   : mentionStyle,
               recognizer: enableLinks
                   ? (TapGestureRecognizer()
@@ -276,7 +282,7 @@ class HighlightTextWidget extends StatelessWidget {
         }
       }
       if (spans.isEmpty && rangeStart == rangeEnd) {
-        spans.add(TextSpan(text: '\u200B', style: normalStyle));
+        spans.add(TextSpan(text: '\u200B', style: resolvedNormalStyle));
       }
       return spans;
     }
