@@ -142,8 +142,7 @@ void main() {
               ),
             ),
           ),
-        ),
-      );
+        );
         await tester.pumpAndSettle();
 
         final bubbleFinder = find.byKey(
@@ -206,7 +205,7 @@ void main() {
             ),
           ),
         ),
-      ),
+      );
       await tester.pumpAndSettle();
 
       final metadataRect = tester.getRect(
