@@ -87,11 +87,11 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
         child: Row(
           children: [
             isReplyOrEdit
-                ? Icon(Icons.reply, color: widget.accentColor)
+                ? Icon(Icons.reply, color: accentColor)
                 :  Icon(Icons.edit, color: Palette.primary),
             const SizedBox(width: 10),
             if (isReplyOrEdit)
-              Icon(Icons.person, color: widget.accentColor),
+              Icon(Icons.person, color: accentColor),
             if (isReplyOrEdit) const SizedBox(width: 10),
             Expanded(
               child: FutureBuilder<UserModel?>(
@@ -118,7 +118,7 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
-                            color: widget.accentColor,
+                            color: accentColor,
                           ),
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
@@ -151,7 +151,7 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: widget.accentColor,
+                          color: accentColor,
                         ),
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,
