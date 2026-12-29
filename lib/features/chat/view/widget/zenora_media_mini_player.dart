@@ -347,7 +347,7 @@ class _MusicMiniPlayerBar extends StatelessWidget {
                     constraints: const BoxConstraints.tightFor(width: 34, height: 42),
                     tooltip: 'Close player',
                     onPressed: onClose,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.close_rounded,
                       color: themeColors.secondaryText,
                       size: 18,
