@@ -247,9 +247,21 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
             final userIds = members.whereType<Map>()
                 .map((member) => (member['user'] ?? '').toString())
                 .where((id) => id.isNotEmpty).toList();
+            final avatarError = (res['data']['avatar_error'] ?? '').toString().trim();
             Uint8List? imageBytes;
-            if (groupImage != null) imageBytes = await groupImage!.readAsBytes();
+            if (groupImage != null && avatarError.isEmpty) {
+              imageBytes = await groupImage!.readAsBytes();
+            }
             if (!mounted) return;
+            if (avatarError.isNotEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Group created, but its photo could not be uploaded. Add it from Group Info.',
+                  ),
+                ),
+              );
+            }
             final chat = ChatModel(
               title: (res['data']['name'] ?? groupName).toString(),
               userIds: userIds,
