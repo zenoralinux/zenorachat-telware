@@ -1356,7 +1356,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                         if (_discussionLoading)
                           LinearProgressIndicator(minHeight: 2),
                         if (!_discussionLoading && _discussionRoomId > 0 && _threadMessages.isEmpty)
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                             child: Text(
                               'No comments yet. Be the first to comment.',
@@ -1475,7 +1475,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                     // Show the Cupertino Date Picker when the icon is pressed
                                     DatePicker.showDatePicker(
                                       context,
-                                      pickerTheme: const DateTimePickerTheme(
+                                      pickerTheme: DateTimePickerTheme(
                                         backgroundColor: ZenoraThemeColors.of(context).surface,
                                         itemTextStyle: TextStyle(
                                           color: ZenoraThemeColors.of(context).primaryText,
@@ -1553,7 +1553,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                 color: ZenoraThemeColors.of(context).divider,
                                 borderRadius: BorderRadius.circular(50),
                               ),
-                              child: const Center(
+                              child: Center(
                                 child: Icon(Icons.keyboard_arrow_up_sharp),
                               )),
                         ),
@@ -1570,7 +1570,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
                                 color: ZenoraThemeColors.of(context).divider,
                                 borderRadius: BorderRadius.circular(50),
                               ),
-                              child: const Center(
+                              child: Center(
                                 child: Icon(Icons.keyboard_arrow_down_sharp),
                               )),
                         ),
@@ -1700,7 +1700,7 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
         }
         DatePicker.showDatePicker(
           context,
-          pickerTheme: const DateTimePickerTheme(
+          pickerTheme: DateTimePickerTheme(
             backgroundColor: ZenoraThemeColors.of(context).surface,
             itemTextStyle: TextStyle(
               color: ZenoraThemeColors.of(context).primaryText,

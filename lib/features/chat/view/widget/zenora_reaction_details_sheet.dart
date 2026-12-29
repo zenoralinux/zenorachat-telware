@@ -210,7 +210,7 @@ class _ZenoraReactionDetailsSheetState
             padding: const EdgeInsets.fromLTRB(18, 14, 12, 8),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Message reactions',
                     style: TextStyle(

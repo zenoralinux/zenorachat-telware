@@ -231,7 +231,7 @@ class _ChannelSettingScreenState extends State<ChannelSettingScreen> {
               ),
               const SizedBox(height: 8),
               if (_isCheckingUsername)
-                const Row(children: [
+                Row(children: [
                   SizedBox(width: 14, height: 14,
                     child: CircularProgressIndicator(strokeWidth: 2)),
                   SizedBox(width: 8),

@@ -244,7 +244,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
 
   Widget _buildBody(List<ZenoraContact> visible) {
     if (_loading) {
-      return const Center(
+      return Center(
         child: CircularProgressIndicator(color: ZenoraThemeColors.of(context).primaryAccent),
       );
     }
@@ -258,7 +258,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
       return _ContactsEmptyView(onAddContact: _openAddContact);
     }
     if (visible.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
           'No contacts match your search.',
           style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),

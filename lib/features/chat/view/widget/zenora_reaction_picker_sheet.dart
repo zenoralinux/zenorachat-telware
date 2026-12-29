@@ -68,7 +68,7 @@ class _ZenoraReactionPickerSheetState
             padding: const EdgeInsets.fromLTRB(18, 14, 12, 8),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Choose a reaction',
                     style: TextStyle(
@@ -112,7 +112,7 @@ class _ZenoraReactionPickerSheetState
                 textEditingController: _searchController,
                 onEmojiSelected: (category, emoji) =>
                     widget.onSelected(emoji.emoji),
-                config: const Config(
+                config: Config(
                   checkPlatformCompatibility: true,
                   emojiViewConfig: EmojiViewConfig(
                     emojiSizeMax: 28,
@@ -148,7 +148,7 @@ class _ZenoraReactionPickerSheetState
         .where((emoji) => query.isEmpty || emoji.toLowerCase().contains(query))
         .toList(growable: false);
     if (values.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
           'No matching reactions',
           style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),

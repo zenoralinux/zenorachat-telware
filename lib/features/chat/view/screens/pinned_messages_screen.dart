@@ -480,7 +480,7 @@ class _PinnedMessagesScreen extends ConsumerState<PinnedMessagesScreen>
                 child: Container(
                     width: double.infinity,
                     color: ZenoraThemeColors.of(context).surface,
-                    child: const Center(
+                    child: Center(
                       child: Padding(
                         padding: EdgeInsets.symmetric(vertical: 10),
                         child: Text(

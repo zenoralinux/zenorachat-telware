@@ -213,7 +213,7 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
 
   Widget _candidateList() {
     if (_requiresQuery) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: EdgeInsets.all(28),
           child: Text(
@@ -225,7 +225,7 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
       );
     }
     if (_isLoading && _candidates.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(child: CircularProgressIndicator());
     }
     if (_error != null && _candidates.isEmpty) {
       return Center(
@@ -250,7 +250,7 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
       );
     }
     if (_candidates.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
           'No people available to add.',
           style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),

@@ -509,7 +509,7 @@ class _ChatInfoScreen extends ConsumerState<ChatInfoScreen>
       case 'mute-custom':
         DatePicker.showDatePicker(
           context,
-          pickerTheme: const DateTimePickerTheme(
+          pickerTheme: DateTimePickerTheme(
             backgroundColor: ZenoraThemeColors.of(context).surface,
             itemTextStyle: TextStyle(
               color: ZenoraThemeColors.of(context).primaryText,

@@ -165,7 +165,7 @@ class _AddContactScreenState extends State<AddContactScreen> {
 
   Widget _buildResults() {
     if (_searching) {
-      return const Center(
+      return Center(
         child: CircularProgressIndicator(color: ZenoraThemeColors.of(context).primaryAccent),
       );
     }
@@ -182,7 +182,7 @@ class _AddContactScreenState extends State<AddContactScreen> {
       );
     }
     if (_query.replaceFirst(RegExp(r'^@'), '').length < 2) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: EdgeInsets.all(28),
           child: Text(
@@ -194,7 +194,7 @@ class _AddContactScreenState extends State<AddContactScreen> {
       );
     }
     if (_results.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
           'No new users found.',
           style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
@@ -304,7 +304,7 @@ class _AddContactScreenState extends State<AddContactScreen> {
                         size: 22,
                       ),
                       const SizedBox(width: 12),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
