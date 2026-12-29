@@ -95,19 +95,30 @@ class _SelectionHostState extends State<_SelectionHost> {
   }
 }
 
+Future<void> _longPressAndSelect(WidgetTester tester, Finder row) async {
+  await tester.longPress(row);
+  await tester.pumpAndSettle();
+  expect(find.byType(FloatingMenuOverlay), findsOneWidget);
+  await tester.tap(find.text('Select message'));
+  await tester.pumpAndSettle();
+  expect(find.byType(FloatingMenuOverlay), findsNothing);
+}
+
 ValueKey<String> _rowKey(MessageModel message) => ValueKey<String>(
       'message-selection-row:${messageSelectionKey('10', message)}',
     );
 
 void main() {
   group('ChatMessagesList message selection gestures', () {
-    testWidgets('long press selects; taps add and remove individual messages',
+    testWidgets('long press opens menu; Select message enters selection mode',
         (tester) async {
       await tester.pumpWidget(const _SelectionHost());
       await tester.pumpAndSettle();
 
-      await tester.longPress(find.byKey(_rowKey(_message('1', 'First message'))));
-      await tester.pumpAndSettle();
+      await _longPressAndSelect(
+        tester,
+        find.byKey(_rowKey(_message('1', 'First message'))),
+      );
       expect(find.text('selected:1'), findsOneWidget);
 
       await tester.tap(find.byKey(_rowKey(_message('2', 'Second message'))));
@@ -128,10 +139,10 @@ void main() {
       await tester.pumpWidget(const _SelectionHost());
       await tester.pumpAndSettle();
 
-      await tester.longPress(
+      await _longPressAndSelect(
+        tester,
         find.byKey(_rowKey(_message('1', 'First message'))),
       );
-      await tester.pumpAndSettle();
       expect(find.text('selected:1'), findsOneWidget);
 
       final row = find.byKey(_rowKey(_message('3', 'Third message')));
@@ -154,8 +165,7 @@ void main() {
       await tester.pumpWidget(const _SelectionHost());
       await tester.pumpAndSettle();
       final first = find.byKey(_rowKey(_message('1', 'First message')));
-      await tester.longPress(first);
-      await tester.pumpAndSettle();
+      await _longPressAndSelect(tester, first);
 
       final rowRect = tester.getRect(first);
       final animated = tester.widgetList<AnimatedContainer>(
