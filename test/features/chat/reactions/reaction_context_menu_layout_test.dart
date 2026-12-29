@@ -218,4 +218,100 @@ void main() {
     expect(dismissed, isTrue);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('menu is centered on the actual tap point and stays compact',
+      (tester) async {
+    const tapPoint = Offset(204, 352);
+    await pumpMenu(
+      tester,
+      anchorRect: Rect.fromCenter(center: tapPoint, width: 1, height: 1),
+      quickReactions: const <String>[],
+      onQuickReact: (_) {},
+    );
+
+    final menu = find.byKey(
+      const ValueKey<String>('message-action-menu'),
+    );
+    expect(menu, findsOneWidget);
+    final rect = tester.getRect(menu);
+    expect((rect.center.dx - tapPoint.dx).abs(), lessThanOrEqualTo(1));
+    expect(rect.width, greaterThanOrEqualTo(194));
+    expect(rect.width, lessThanOrEqualTo(252));
+    expect(rect.right, lessThanOrEqualTo(392));
+    expect(rect.left, greaterThanOrEqualTo(8));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('menu keeps its bounds when opened from the screen edge',
+      (tester) async {
+    const tapPoint = Offset(394, 780);
+    await pumpMenu(
+      tester,
+      anchorRect: Rect.fromCenter(center: tapPoint, width: 1, height: 1),
+      viewportSize: const Size(400, 800),
+      quickReactions: const <String>[],
+      onQuickReact: (_) {},
+    );
+
+    final rect = tester.getRect(
+      find.byKey(const ValueKey<String>('message-action-menu')),
+    );
+    expect(rect.left, greaterThanOrEqualTo(8));
+    expect(rect.right, lessThanOrEqualTo(392));
+    expect(rect.top, greaterThanOrEqualTo(8));
+    expect(rect.bottom, lessThanOrEqualTo(792));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('web parity actions appear only when their callbacks exist',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 400,
+            height: 800,
+            child: FloatingMenuOverlay(
+              anchorRect: const Rect.fromLTWH(160, 340, 1, 1),
+              isSentByMe: false,
+              pinned: false,
+              showPin: false,
+              showEdit: false,
+              showDelete: false,
+              onDismiss: () {},
+              onReply: () {},
+              onCopy: () {},
+              onForward: () {},
+              onPin: () {},
+              onEdit: () {},
+              onDelete: () {},
+              onSaveToSavedMessages: () {},
+              onSaveToGallery: () {},
+              onSaveMusic: () {},
+              onToggleFavoriteSticker: () {},
+              onViewProfile: () {},
+              onStartPrivateChat: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    for (final label in const <String>[
+      'Save to Saved Messages',
+      'Save to Gallery',
+      'Save Music',
+      'Toggle Favorite',
+      'View Profile',
+      'Start Private Chat',
+    ]) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.text('Pin'), findsNothing);
+    expect(find.text('Edit'), findsNothing);
+    expect(find.text('Delete'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
 }
