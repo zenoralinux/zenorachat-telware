@@ -7,7 +7,7 @@ import 'package:dio/dio.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
-import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 
@@ -83,10 +83,11 @@ class ZenoraMusicArtworkActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: Palette.accent,
+        color: themeColors.primaryAccent,
         shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -315,6 +316,7 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
     final hasLocalFile = (_localFilePath ?? '').trim().isNotEmpty &&
         File(_localFilePath!).existsSync();
     final downloading = _isTransferring;
@@ -331,7 +333,7 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
 
     return Material(
       color: (widget.highlighted || _isCurrent)
-          ? Palette.accent.withOpacity(.08)
+          ? themeColors.selectionSurface
           : Colors.transparent,
       child: InkWell(
         onTap: _handleAction,
@@ -370,7 +372,7 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: Palette.primaryText,
+                        color: themeColors.primaryText,
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
@@ -381,7 +383,7 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: Palette.accentText,
+                        color: themeColors.primaryAccentText,
                         fontSize: 12,
                         fontWeight: FontWeight.w400,
                       ),
@@ -392,11 +394,12 @@ class _ZenoraMusicTrackRowState extends State<ZenoraMusicTrackRow> {
               if (widget.showOverflowMenu)
                 PopupMenuButton<String>(
                   tooltip: 'More options',
+                  color: themeColors.elevatedSurface,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(minWidth: 188),
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.more_vert_rounded,
-                    color: Palette.accentText,
+                    color: themeColors.primaryAccentText,
                     size: 20,
                   ),
                   onSelected: widget.onOverflowAction,
