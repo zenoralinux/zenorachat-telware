@@ -1,20 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 import 'dart:io';
-import 'package:photo_manager/photo_manager.dart';
-import 'package:telware_cross_platform/features/chat/repository/sticker_repository.dart';
-import 'package:telware_cross_platform/features/chat/services/zenora_media_transfer_manager.dart';
-import 'package:telware_cross_platform/features/chat/services/zenora_music_export_service.dart';
-import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
-import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
-import 'package:telware_cross_platform/features/home/repository/home_remote_repository.dart';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
+import 'package:photo_manager/photo_manager.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
 import 'package:telware_cross_platform/core/constants/keys.dart';
@@ -28,6 +22,10 @@ import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/highlight_text_widget.dart';
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
+import 'package:telware_cross_platform/features/chat/repository/sticker_repository.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_media_transfer_manager.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_music_export_service.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_music_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_voice_message_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/document_message_widget.dart';
@@ -54,6 +52,8 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_message_
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_message_delete_dialog.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/stickerbot_inline_keyboard.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
+import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
+import 'package:telware_cross_platform/features/home/repository/home_remote_repository.dart';
 
 
 import '../../../../core/models/chat_model.dart';
@@ -701,6 +701,7 @@ class MessageTileWidget extends ConsumerWidget {
       isSavedMessages: chat?.isSavedMessages ?? false,
       isRoomOwner: chat?.isOwner ?? false,
       canDeleteMessages: chat?.canDeleteMessages ?? false,
+      isSiteAdmin: ref.read(userProvider)?.isAdmin ?? false,
     );
     bool isPinned = messageModel.isPinned;
     bool isEdited = messageModel.isEdited;
@@ -997,7 +998,7 @@ class MessageTileWidget extends ConsumerWidget {
           showDelete: canDeleteMessage,
           showPin: canPinMessage,
           showEdit: canEditMessage,
-          stickerFavorite: isStickerMessage,
+          stickerFavorite: null,
           onSelectMessage: () {
             overlayEntry.remove();
             onLongPress(messageModel);
@@ -1060,7 +1061,7 @@ class MessageTileWidget extends ConsumerWidget {
                     } catch (error) {
                       showMenuNotice(
                         error is StateError
-                            ? error.message
+                            ? error.message.toString()
                             : 'Could not save this media to your gallery.',
                         isError: true,
                       );
@@ -1254,6 +1255,8 @@ class MessageTileWidget extends ConsumerWidget {
               int.tryParse(messageModel.id ?? '') != null
           ? () => unawaited(onReact!('❤️'))
           : null,
+      onSecondaryTapUp: (details) =>
+          openMessageMenuAt(details.globalPosition),
       onLongPressStart: selectionGestureManagedByParent
           ? null
           : (details) {
