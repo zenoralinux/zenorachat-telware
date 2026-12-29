@@ -506,7 +506,7 @@ void main() {
         )),
       );
 
-      expect(previewText.normalStyle.color, Palette.accent);
+      expect(previewText.normalStyle?.color, Palette.accent);
       expect(
         reactionIcon.color,
         previewText.normalStyle.color,
