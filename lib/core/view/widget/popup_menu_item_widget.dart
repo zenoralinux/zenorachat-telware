@@ -22,7 +22,7 @@ class PopupMenuItemWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final themeColors = ZenoraThemeColors.of(context);
     return Container(
-        color: themeColors.elevatedSurface,
+        color: themeColors.popupMenuSurface,
         child: Padding(
           padding: const EdgeInsets.only(left: 12.0, top: 6.0, bottom: 6, right: 2.0),
           child: Row(
