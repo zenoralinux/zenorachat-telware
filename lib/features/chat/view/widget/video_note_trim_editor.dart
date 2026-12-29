@@ -525,6 +525,7 @@ class _VideoNoteTrimBarState extends State<VideoNoteTrimBar> {
               key: const ValueKey<String>('video-note-trim-discard'),
               background: themeColors.primaryText.withOpacity(.10),
               icon: Icons.delete_outline_rounded,
+              iconColor: themeColors.primaryText,
               tooltip: 'Discard video message',
               onTap: widget.isSending ? null : widget.onDiscard,
             ),
@@ -757,6 +758,7 @@ class _TrimAction extends StatelessWidget {
     required this.tooltip,
     required this.onTap,
     this.child,
+    this.iconColor = Colors.white,
   });
 
   final Color background;
@@ -764,6 +766,7 @@ class _TrimAction extends StatelessWidget {
   final String tooltip;
   final VoidCallback? onTap;
   final Widget? child;
+  final Color iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -782,7 +785,7 @@ class _TrimAction extends StatelessWidget {
               child: child ??
                   Icon(
                     icon,
-                    color: Colors.white,
+                    color: iconColor,
                     size: 23,
                   ),
             ),
