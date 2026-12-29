@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/user/repository/zenora_privacy_repository.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_option_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_radio_button_widget.dart';
@@ -51,7 +52,7 @@ class _ZenoraPrivacyPolicyScreenState
           );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Privacy settings updated')),
+        SnackBar(content: Text('Privacy settings updated')),
       );
       context.pop();
     } catch (error) {
@@ -59,7 +60,7 @@ class _ZenoraPrivacyPolicyScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Could not update privacy settings: $error'),
-          backgroundColor: Palette.error,
+          backgroundColor: ZenoraThemeColors.of(context).error,
         ),
       );
     }
@@ -91,17 +92,17 @@ class _ZenoraPrivacyPolicyScreenState
               tooltip: 'Save',
               onPressed: state.saving ? null : _save,
               icon: state.saving
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.check),
+                  : Icon(Icons.check),
             ),
         ],
       ),
       body: state.loading && !state.loaded
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
               padding: const EdgeInsets.only(bottom: 24),
               child: Column(
@@ -113,21 +114,21 @@ class _ZenoraPrivacyPolicyScreenState
                         children: [
                           Text(
                             'Could not load your privacy settings.',
-                            style: TextStyle(color: Palette.error),
+                            style: TextStyle(color: ZenoraThemeColors.of(context).error),
                           ),
-                          const SizedBox(height: 8),
+                          SizedBox(height: 8),
                           TextButton(
                             onPressed: () => ref
                                 .read(zenoraPrivacyControllerProvider.notifier)
                                 .load(force: true),
-                            child: const Text('Try again'),
+                            child: Text('Try again'),
                           ),
                         ],
                       ),
                     ),
                   SettingsSection(
                     title: widget.question,
-                    settingsOptions: const [],
+                    settingsOptions: [],
                     actions: [
                       SettingsRadioButtonWidget(
                         text: 'Everybody',
@@ -154,10 +155,10 @@ class _ZenoraPrivacyPolicyScreenState
                     ],
                     trailing: widget.description,
                   ),
-                  const SizedBox(height: Dimensions.sectionGaps),
+                  SizedBox(height: Dimensions.sectionGaps),
                   SettingsSection(
                     title: 'Add exceptions',
-                    settingsOptions: const [],
+                    settingsOptions: [],
                     actions: [
                       if (selected != 'everybody')
                         SettingsOptionWidget(
@@ -182,17 +183,17 @@ class _ZenoraPrivacyPolicyScreenState
                         'These people override the selection above. Changes are saved to your ZenoraChat account.',
                   ),
                   if (widget.policyKey == ZenoraPrivacyPolicies.profilePhoto) ...[
-                    const SizedBox(height: Dimensions.sectionGaps),
+                    SizedBox(height: Dimensions.sectionGaps),
                     SettingsSection(
                       title: 'Public Profile',
-                      settingsOptions: const [],
+                      settingsOptions: [],
                       actions: [
                         SettingsOptionWidget(
                           icon: Icons.lock_outline_rounded,
                           text: 'Public Profile',
                           trailing: 'Coming soon...',
-                          color: Palette.accentText,
-                          iconColor: Palette.accentText,
+                          color: ZenoraThemeColors.of(context).secondaryText,
+                          iconColor: ZenoraThemeColors.of(context).secondaryText,
                           onTap: null,
                           showDivider: false,
                         ),
@@ -202,7 +203,7 @@ class _ZenoraPrivacyPolicyScreenState
                     ),
                   ],
                   if (state.saving)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(horizontal: 16),
                       child: LinearProgressIndicator(minHeight: 2),
                     ),

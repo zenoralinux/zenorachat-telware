@@ -10,6 +10,7 @@ import 'package:telware_cross_platform/core/models/chat_model.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/view_model/chatting_controller.dart';
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy_refresh.dart';
@@ -568,7 +569,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
     final result = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Palette.background,
+      backgroundColor: ZenoraThemeColors.of(context).appBackground,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
@@ -585,11 +586,11 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                       padding: const EdgeInsets.fromLTRB(20, 18, 12, 8),
                       child: Row(
                         children: [
-                          const Expanded(
+                          Expanded(
                             child: Text(
                               'Discussion Group',
                               style: TextStyle(
-                                color: Palette.primaryText,
+                                color: ZenoraThemeColors.of(context).primaryText,
                                 fontSize: 18,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -599,32 +600,32 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                             tooltip: 'Close',
                             onPressed: () =>
                                 Navigator.of(sheetContext).pop(),
-                            icon: const Icon(Icons.close),
+                            icon: Icon(Icons.close),
                           ),
                         ],
                       ),
                     ),
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
                       child: Text(
                         'Choose one of your groups to link to this channel. Channel posts can then be discussed in the linked group.',
                         style: TextStyle(
-                          color: Palette.accentText,
+                          color: ZenoraThemeColors.of(context).secondaryText,
                           fontSize: 13,
                           height: 1.4,
                         ),
                       ),
                     ),
-                    const Divider(height: 1),
+                    Divider(height: 1),
                     Expanded(
                       child: groups.isEmpty && currentId == 0
-                          ? const Center(
+                          ? Center(
                               child: Padding(
                                 padding: EdgeInsets.all(24),
                                 child: Text(
                                   'You do not have an eligible group to link yet.',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(color: Palette.accentText),
+                                  style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
                                 ),
                               ),
                             )
@@ -639,15 +640,15 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                                           () => selectedId = value);
                                     }
                                   },
-                                  title: const Text(
+                                  title: Text(
                                     'No discussion group',
                                     style: TextStyle(
-                                        color: Palette.primaryText),
+                                        color: ZenoraThemeColors.of(context).primaryText),
                                   ),
-                                  subtitle: const Text(
+                                  subtitle: Text(
                                     'Disconnect the current group',
                                     style: TextStyle(
-                                        color: Palette.accentText,
+                                        color: ZenoraThemeColors.of(context).secondaryText,
                                         fontSize: 12),
                                   ),
                                 ),
@@ -657,21 +658,21 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                                             (group['id'] ?? '').toString()) ??
                                         0) == currentId))
                                   ListTile(
-                                    leading: const Icon(
+                                    leading: Icon(
                                       Icons.warning_amber_outlined,
-                                      color: Palette.accentText,
+                                      color: ZenoraThemeColors.of(context).secondaryText,
                                     ),
                                     title: Text(
                                       (_linkedDiscussionGroup?['name'] ??
                                               'Current linked group')
                                           .toString(),
-                                      style: const TextStyle(
-                                          color: Palette.primaryText),
+                                      style: TextStyle(
+                                          color: ZenoraThemeColors.of(context).primaryText),
                                     ),
-                                    subtitle: const Text(
+                                    subtitle: Text(
                                       'This group is no longer eligible. Disconnect it to clear the link.',
                                       style: TextStyle(
-                                        color: Palette.accentText,
+                                        color: ZenoraThemeColors.of(context).secondaryText,
                                         fontSize: 12,
                                       ),
                                     ),
@@ -701,13 +702,13 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                                       name,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          color: Palette.primaryText),
+                                      style: TextStyle(
+                                          color: ZenoraThemeColors.of(context).primaryText),
                                     ),
                                     subtitle: Text(
                                       '$members members',
-                                      style: const TextStyle(
-                                        color: Palette.accentText,
+                                      style: TextStyle(
+                                        color: ZenoraThemeColors.of(context).secondaryText,
                                         fontSize: 12,
                                       ),
                                     ),
@@ -721,7 +722,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                       child: FilledButton(
                         onPressed: () =>
                             Navigator.of(sheetContext).pop(selectedId),
-                        child: const Text('Save'),
+                        child: Text('Save'),
                       ),
                     ),
                   ],
@@ -789,37 +790,37 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         return StatefulBuilder(
           builder: (dialogContext, setDialogState) {
             return AlertDialog(
-              backgroundColor: Palette.secondary,
+              backgroundColor: ZenoraThemeColors.of(context).surface,
               title: Text(
                 'Delete ${_isGroup ? 'group' : 'channel'}?',
-                style: const TextStyle(color: Palette.primaryText),
+                style: TextStyle(color: ZenoraThemeColors.of(context).primaryText),
               ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'This permanently deletes the room, its messages, members, invite links and room media. This action cannot be undone.',
                     style: TextStyle(
-                      color: Palette.accentText,
+                      color: ZenoraThemeColors.of(context).secondaryText,
                       height: 1.4,
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  SizedBox(height: 14),
                   Text(
                     'Type "$serverName" to confirm.',
-                    style: const TextStyle(
-                      color: Palette.primaryText,
+                    style: TextStyle(
+                      color: ZenoraThemeColors.of(context).primaryText,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   TextField(
                     controller: controller,
                     autofocus: true,
                     onChanged: (value) =>
                         setDialogState(() => matches = value.trim() == serverName),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       hintText: 'Room name',
                       border: OutlineInputBorder(),
                     ),
@@ -829,13 +830,13 @@ class _EditGroupState extends ConsumerState<EditGroup> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: const Text('Cancel'),
+                  child: Text('Cancel'),
                 ),
                 TextButton(
                   onPressed: matches
                       ? () => Navigator.of(dialogContext).pop(true)
                       : null,
-                  child: const Text(
+                  child: Text(
                     'Delete permanently',
                     style: TextStyle(color: Colors.redAccent),
                   ),
@@ -895,16 +896,16 @@ class _EditGroupState extends ConsumerState<EditGroup> {
     final discard = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Discard changes?'),
-        content: const Text('Your unsaved room changes will be lost.'),
+        title: Text('Discard changes?'),
+        content: Text('Your unsaved room changes will be lost.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Keep editing'),
+            child: Text('Keep editing'),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Discard'),
+            child: Text('Discard'),
           ),
         ],
       ),
@@ -929,8 +930,8 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         alignment: AlignmentDirectional.centerStart,
         child: Text(
           title.toUpperCase(),
-          style: const TextStyle(
-            color: Palette.accentText,
+          style: TextStyle(
+            color: ZenoraThemeColors.of(context).secondaryText,
             fontSize: 13,
             fontWeight: FontWeight.w500,
             letterSpacing: 0.35,
@@ -950,17 +951,17 @@ class _EditGroupState extends ConsumerState<EditGroup> {
     bool showDivider = true,
   }) {
     return Material(
-      color: Palette.secondary,
+      color: ZenoraThemeColors.of(context).surface,
       child: Column(
         children: [
           ListTile(
             minVerticalPadding: 8,
             contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-            leading: Icon(icon, size: 23, color: Palette.accentText),
+            leading: Icon(icon, size: 23, color: ZenoraThemeColors.of(context).secondaryText),
             title: Text(
               title,
-              style: const TextStyle(
-                color: Palette.primaryText,
+              style: TextStyle(
+                color: ZenoraThemeColors.of(context).primaryText,
                 fontSize: 16,
                 fontWeight: FontWeight.w400,
               ),
@@ -971,8 +972,8 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                     padding: const EdgeInsets.only(top: 3),
                     child: Text(
                       subtitle,
-                      style: const TextStyle(
-                        color: Palette.accentText,
+                      style: TextStyle(
+                        color: ZenoraThemeColors.of(context).secondaryText,
                         fontSize: 13,
                       ),
                     ),
@@ -986,25 +987,25 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                         padding: const EdgeInsetsDirectional.only(end: 8),
                         child: Text(
                           value,
-                          style: const TextStyle(
-                            color: Palette.accentText,
+                          style: TextStyle(
+                            color: ZenoraThemeColors.of(context).secondaryText,
                             fontSize: 14,
                           ),
                         ),
                       ),
                     if (onTap != null)
-                      const Icon(
+                      Icon(
                         Icons.chevron_right,
-                        color: Palette.accentText,
+                        color: ZenoraThemeColors.of(context).secondaryText,
                       ),
                   ],
                 ),
             onTap: _isSaving ? null : onTap,
           ),
           if (showDivider)
-            const Padding(
+            Padding(
               padding: EdgeInsetsDirectional.only(start: 56),
-              child: Divider(height: 1, thickness: 0.5, color: Palette.trinary),
+              child: Divider(height: 1, thickness: 0.5, color: ZenoraThemeColors.of(context).surfaceSecondary),
             ),
         ],
       ),
@@ -1014,7 +1015,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
   Widget _profileHeader() {
     final title = _isGroup ? 'Group name' : 'Channel name';
     return Container(
-      color: Palette.secondary,
+      color: ZenoraThemeColors.of(context).surface,
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
       child: Column(
         children: [
@@ -1037,8 +1038,8 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                       child: _avatarBytes == null
                           ? Text(
                               getInitials(_nameController.text),
-                              style: const TextStyle(
-                                color: Palette.primaryText,
+                              style: TextStyle(
+                                color: ZenoraThemeColors.of(context).primaryText,
                                 fontSize: 20,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -1051,8 +1052,8 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                         bottom: -2,
                         child: CircleAvatar(
                           radius: 14,
-                          backgroundColor: Palette.primary,
-                          child: const Icon(
+                          backgroundColor: ZenoraThemeColors.of(context).primaryAccent,
+                          child: Icon(
                             Icons.camera_alt,
                             size: 15,
                             color: Colors.white,
@@ -1062,29 +1063,29 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                   ],
                 ),
               ),
-              const SizedBox(width: 17),
+              SizedBox(width: 17),
               Expanded(
                 child: TextField(
                   controller: _nameController,
                   enabled: !_isSaving && _canEditInfo,
                   maxLength: 128,
                   textCapitalization: TextCapitalization.sentences,
-                  style: const TextStyle(
-                    color: Palette.primaryText,
+                  style: TextStyle(
+                    color: ZenoraThemeColors.of(context).primaryText,
                     fontSize: 18,
                     fontWeight: FontWeight.w500,
                   ),
                   decoration: InputDecoration(
                     hintText: title,
-                    hintStyle: const TextStyle(color: Palette.accentText),
+                    hintStyle: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
                     counterText: '',
                     contentPadding: const EdgeInsets.symmetric(vertical: 8),
                     enabledBorder: const UnderlineInputBorder(
-                      borderSide: BorderSide(color: Palette.primary),
+                      borderSide: BorderSide(color: ZenoraThemeColors.of(context).primaryAccent),
                     ),
                     focusedBorder: const UnderlineInputBorder(
                       borderSide: BorderSide(
-                        color: Palette.primary,
+                        color: ZenoraThemeColors.of(context).primaryAccent,
                         width: 2,
                       ),
                     ),
@@ -1093,7 +1094,7 @@ class _EditGroupState extends ConsumerState<EditGroup> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
           TextField(
             controller: _descriptionController,
             enabled: !_isSaving && _canEditInfo,
@@ -1101,16 +1102,16 @@ class _EditGroupState extends ConsumerState<EditGroup> {
             maxLines: 5,
             maxLength: 255,
             textCapitalization: TextCapitalization.sentences,
-            style: const TextStyle(
-              color: Palette.primaryText,
+            style: TextStyle(
+              color: ZenoraThemeColors.of(context).primaryText,
               fontSize: 15,
               height: 1.35,
             ),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               hintText: 'Description',
-              hintStyle: TextStyle(color: Palette.accentText),
+              hintStyle: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
               counterStyle: TextStyle(
-                color: Palette.accentText,
+                color: ZenoraThemeColors.of(context).secondaryText,
                 fontSize: 11,
               ),
               isDense: true,
@@ -1124,10 +1125,10 @@ class _EditGroupState extends ConsumerState<EditGroup> {
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
                 onPressed: (_isSaving || _deletingRoom) ? null : _pickRoomPhoto,
-                icon: const Icon(Icons.photo_camera_outlined, size: 18),
-                label: const Text('Set profile photo'),
+                icon: Icon(Icons.photo_camera_outlined, size: 18),
+                label: Text('Set profile photo'),
                 style: TextButton.styleFrom(
-                  foregroundColor: Palette.primary,
+                  foregroundColor: ZenoraThemeColors.of(context).primaryAccent,
                   padding: EdgeInsets.zero,
                 ),
               ),
@@ -1227,32 +1228,32 @@ class _EditGroupState extends ConsumerState<EditGroup> {
           Container(
             margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
             decoration: BoxDecoration(
-              color: Palette.secondary,
+              color: ZenoraThemeColors.of(context).surface,
               borderRadius: BorderRadius.circular(12),
             ),
             child: ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.delete_forever_outlined,
                 color: Colors.redAccent,
               ),
               title: Text(
                 'Delete ${_isGroup ? 'Group' : 'Channel'}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: Colors.redAccent,
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              subtitle: const Text(
+              subtitle: Text(
                 'Permanently remove this room and its content',
                 style: TextStyle(
-                  color: Palette.accentText,
+                  color: ZenoraThemeColors.of(context).secondaryText,
                   fontSize: 12,
                 ),
               ),
-              trailing: const Icon(
+              trailing: Icon(
                 Icons.chevron_right,
-                color: Palette.accentText,
+                color: ZenoraThemeColors.of(context).secondaryText,
               ),
               enabled: !_deletingRoom && !_isSaving,
               onTap: _confirmDeleteRoom,
@@ -1276,13 +1277,13 @@ class _EditGroupState extends ConsumerState<EditGroup> {
         }
       },
       child: Scaffold(
-        backgroundColor: Palette.background,
+        backgroundColor: ZenoraThemeColors.of(context).appBackground,
         appBar: AppBar(
-          backgroundColor: Palette.secondary,
+          backgroundColor: ZenoraThemeColors.of(context).surface,
           elevation: 0,
           leading: IconButton(
             tooltip: 'Back',
-            icon: const Icon(Icons.arrow_back),
+            icon: Icon(Icons.arrow_back),
             onPressed: (_isSaving || _deletingRoom)
                 ? null
                 : () {
@@ -1295,8 +1296,8 @@ class _EditGroupState extends ConsumerState<EditGroup> {
           ),
           title: Text(
             title,
-            style: const TextStyle(
-              color: Palette.primaryText,
+            style: TextStyle(
+              color: ZenoraThemeColors.of(context).primaryText,
               fontSize: 20,
               fontWeight: FontWeight.w500,
             ),
@@ -1306,16 +1307,16 @@ class _EditGroupState extends ConsumerState<EditGroup> {
               TextButton(
                 onPressed: (_isSaving || _deletingRoom) ? null : _saveProfile,
                 style: TextButton.styleFrom(
-                  foregroundColor: Palette.primary,
+                  foregroundColor: ZenoraThemeColors.of(context).primaryAccent,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                 ),
                 child: _isSaving
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 20,
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text(
+                    : Text(
                         'Save',
                         style: TextStyle(
                           fontSize: 15,
@@ -1326,8 +1327,8 @@ class _EditGroupState extends ConsumerState<EditGroup> {
           ],
         ),
         body: _isLoading
-            ? const Center(
-                child: CircularProgressIndicator(color: Palette.primary),
+            ? Center(
+                child: CircularProgressIndicator(color: ZenoraThemeColors.of(context).primaryAccent),
               )
             : _loadError != null
                 ? Center(
@@ -1336,24 +1337,24 @@ class _EditGroupState extends ConsumerState<EditGroup> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.cloud_off_outlined,
-                            color: Palette.accentText,
+                            color: ZenoraThemeColors.of(context).secondaryText,
                             size: 36,
                           ),
-                          const SizedBox(height: 12),
+                          SizedBox(height: 12),
                           Text(
                             _loadError!,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Palette.primaryText,
+                            style: TextStyle(
+                              color: ZenoraThemeColors.of(context).primaryText,
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          SizedBox(height: 12),
                           TextButton.icon(
                             onPressed: _loadRoomProfile,
-                            icon: const Icon(Icons.refresh),
-                            label: const Text('Try Again'),
+                            icon: Icon(Icons.refresh),
+                            label: Text('Try Again'),
                           ),
                         ],
                       ),

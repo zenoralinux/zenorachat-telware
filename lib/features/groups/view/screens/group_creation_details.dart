@@ -18,6 +18,7 @@ import 'package:telware_cross_platform/features/stories/view/screens/add_my_imag
 
 import '../../../../core/routes/routes.dart';
 import '../../../../core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import '../../../../core/theme/sizes.dart';
 import '../../../chat/view/screens/chat_screen.dart';
 import '../../utils/room_creation_navigation.dart';
@@ -94,7 +95,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
           child: Container(
             height: 280,
             decoration: BoxDecoration(
-              color: Palette.secondary,
+              color: ZenoraThemeColors.of(context).surface,
               borderRadius: BorderRadius.only(
                 topLeft: Radius.circular(20.0),
                 topRight: Radius.circular(20.0),
@@ -159,13 +160,13 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                       GestureDetector(
                         onTap: () {},
                         child: ListTile(
-                          title: Center(child: const Text('1 year')),
+                          title: Center(child: Text('1 year')),
                         ),
                       ),
                       GestureDetector(
                         onTap: () {},
                         child: ListTile(
-                          title: Center(child: const Text('Disable')),
+                          title: Center(child: Text('Disable')),
                         ),
                       ),
                     ],
@@ -179,7 +180,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                     padding: EdgeInsets.symmetric(vertical: 20, horizontal: 20),
                     child: Container(
                       decoration: BoxDecoration(
-                          color: Palette.primary,
+                          color: ZenoraThemeColors.of(context).primaryAccent,
                           borderRadius: BorderRadius.circular(20)),
                       width: double.infinity,
                       height: 50,
@@ -212,7 +213,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
     final groupName = searchController.text.trim();
     if (groupName.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Group name cannot be empty')),
+        SnackBar(content: Text('Group name cannot be empty')),
       );
       return;
     }
@@ -223,13 +224,13 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
         .toList();
     if (memberIds.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select at least one member.')),
+        SnackBar(content: Text('Select at least one member.')),
       );
       return;
     }
     if (memberIds.length > 50) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('A group can contain up to 50 invited members.')),
+        SnackBar(content: Text('A group can contain up to 50 invited members.')),
       );
       return;
     }
@@ -243,7 +244,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
         onEventComplete: (res) async {
           if (!mounted) return;
           if (res['success'] == true) {
-            final members = res['data']['members'] as List? ?? const [];
+            final members = res['data']['members'] as List? ?? [];
             final userIds = members.whereType<Map>()
                 .map((member) => (member['user'] ?? '').toString())
                 .where((id) => id.isNotEmpty).toList();
@@ -284,31 +285,31 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
     return Scaffold(
       floatingActionButton: FloatingActionButton(
         onPressed: _isCreating ? null : _createGroup,
-        backgroundColor: Palette.primary,
+        backgroundColor: ZenoraThemeColors.of(context).primaryAccent,
         shape: const CircleBorder(),
         child: _isCreating
-            ? const SizedBox(
+            ? SizedBox(
                 width: 23, height: 23,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.4,
                   valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                 ),
               )
-            : const Icon(Icons.check),
+            : Icon(Icons.check),
       ),
-      backgroundColor: Palette.background,
+      backgroundColor: ZenoraThemeColors.of(context).appBackground,
       appBar: AppBar(
-        backgroundColor: Palette.secondary,
+        backgroundColor: ZenoraThemeColors.of(context).surface,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: Icon(Icons.arrow_back),
           onPressed: () {
             context.pop();
           },
         ),
-        title: const Text(
+        title: Text(
           'New Group',
           style: TextStyle(
-            color: Palette.primaryText,
+            color: ZenoraThemeColors.of(context).primaryText,
             fontSize: Sizes.primaryText,
             fontWeight: FontWeight.w500,
           ),
@@ -331,7 +332,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 15),
                   child: Container(
-                    color: Palette.secondary,
+                    color: ZenoraThemeColors.of(context).surface,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 15,
@@ -346,10 +347,10 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                               setState(() => groupImage = image);
                             },
                             child: CircleAvatar(
-                              backgroundColor: Palette.primary,
+                              backgroundColor: ZenoraThemeColors.of(context).primaryAccent,
                               radius: 35,
                               child: groupImage == null
-                                  ? const Icon(
+                                  ? Icon(
                                       Icons.add_a_photo,
                                       size: 30,
                                     )
@@ -364,7 +365,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                                     ),
                             ),
                           ),
-                          const SizedBox(width: 15),
+                          SizedBox(width: 15),
                           Expanded(
                             child: Column(
                               children: [
@@ -378,7 +379,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                                     focusedBorder: InputBorder
                                         .none, // No border when focused
                                     hintStyle:
-                                        const TextStyle(color: Colors.white54),
+                                        TextStyle(color: Colors.white54),
                                     contentPadding: const EdgeInsets.symmetric(
                                         vertical: 8.0, horizontal: 10.0),
                                     suffixIcon: IconButton(
@@ -386,7 +387,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                                         _isEmojiKeyboardVisible == true
                                             ? Icons.keyboard
                                             : Icons.emoji_emotions_outlined,
-                                        color: Palette.accentText,
+                                        color: ZenoraThemeColors.of(context).secondaryText,
                                       ),
                                       onPressed: () {
                                         setState(() {
@@ -407,7 +408,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                                 Container(
                                   width: double.infinity,
                                   height: 2,
-                                  color: Palette.primary,
+                                  color: ZenoraThemeColors.of(context).primaryAccent,
                                 ),
                               ],
                             ),
@@ -420,7 +421,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 15),
                   child: Container(
-                    color: Palette.secondary,
+                    color: ZenoraThemeColors.of(context).surface,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 15,
@@ -429,11 +430,11 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Row(
+                          Row(
                             children: [
                               Icon(
                                 Icons.timer,
-                                color: Palette.accentText,
+                                color: ZenoraThemeColors.of(context).secondaryText,
                               ),
                               SizedBox(width: 15),
                               Text(
@@ -464,8 +465,8 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                             },
                             child: Text(
                               autoDelete == -1 ? 'off' : '${autoDelete}  day',
-                              style: const TextStyle(
-                                color: Palette.primary,
+                              style: TextStyle(
+                                color: ZenoraThemeColors.of(context).primaryAccent,
                               ),
                             ),
                           )
@@ -477,7 +478,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 15),
                   child: Container(
-                    child: const Padding(
+                    child: Padding(
                       padding: EdgeInsets.symmetric(
                         horizontal: 15,
                       ),
@@ -497,7 +498,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                           child: Text(
                             '${widget.members.length} members',
                             style: TextStyle(
-                                color: Palette.primary,
+                                color: ZenoraThemeColors.of(context).primaryAccent,
                                 fontWeight: FontWeight.bold),
                           ),
                         ),
@@ -551,7 +552,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                           items: [
                             PopupMenuItem<int>(
                               value: 1,
-                              child: const Text('1 day'),
+                              child: Text('1 day'),
                               onTap: () {
                                 setState(() {
                                   _quickDeleteVisible = false;
@@ -561,7 +562,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                             ),
                             PopupMenuItem<int>(
                               value: 2,
-                              child: const Text('1 week'),
+                              child: Text('1 week'),
                               onTap: () {
                                 setState(() {
                                   _quickDeleteVisible = false;
@@ -571,7 +572,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                             ),
                             PopupMenuItem<int>(
                               value: 3,
-                              child: const Text('1 month'),
+                              child: Text('1 month'),
                               onTap: () {
                                 setState(() {
                                   _quickDeleteVisible = false;
@@ -581,7 +582,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                             ),
                             PopupMenuItem<int>(
                               value: 4,
-                              child: const Text('Set custom time'),
+                              child: Text('Set custom time'),
                               onTap: () {
                                 setState(() {
                                   _quickDeleteVisible = false;
@@ -592,7 +593,7 @@ class _GroupCreationDetailsState extends ConsumerState<GroupCreationDetails> {
                             if (autoDelete != -1)
                               PopupMenuItem<int>(
                                 value: 5,
-                                child: const Text('Disable'),
+                                child: Text('Disable'),
                                 onTap: () {
                                   setState(() {
                                     _quickDeleteVisible = false;

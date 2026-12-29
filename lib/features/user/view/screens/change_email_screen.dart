@@ -7,6 +7,7 @@ import 'package:telware_cross_platform/features/user/view_model/user_view_model.
 import 'package:vibration/vibration.dart';
 
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/theme/sizes.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/responsive.dart';
@@ -94,7 +95,7 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen>
         backgroundColor: Colors.transparent,
         elevation: 0,
       ),
-      backgroundColor: Palette.secondary,
+      backgroundColor: ZenoraThemeColors.of(context).surface,
       body: SingleChildScrollView(
         child: Responsive(
           child: Form(
@@ -107,7 +108,7 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen>
                     path: 'assets/tgs/mailBox.tgs', width: 120, height: 120),
                 const TitleElement(
                   name: 'Enter New Email',
-                  color: Palette.primaryText,
+                  color: ZenoraThemeColors.of(context).primaryText,
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   padding: EdgeInsets.only(bottom: 10, top: 15),
@@ -115,7 +116,7 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen>
                 const TitleElement(
                   name:
                       'You will receive Telegram login codes via email and\nnot SMS. Please enter an email address to which you\nhave access.',
-                  color: Palette.accentText,
+                  color: ZenoraThemeColors.of(context).secondaryText,
                   fontSize: Sizes.secondaryText - 1,
                   padding: EdgeInsets.only(bottom: 30),
                 ),

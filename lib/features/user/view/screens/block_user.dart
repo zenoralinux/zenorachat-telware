@@ -12,6 +12,7 @@ import 'package:telware_cross_platform/features/user/repository/zenora_security_
 import 'package:telware_cross_platform/features/user/view_model/blocked_users_view_model.dart';
 import 'package:telware_cross_platform/features/user/view/widget/empty_chats.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/user/view/widget/user_chats.dart';
 import 'package:flexible_scrollbar/flexible_scrollbar.dart';
 import 'package:telware_cross_platform/features/auth/view/widget/confirmation_dialog.dart';
@@ -43,7 +44,7 @@ class _BlockUserScreen extends ConsumerState<BlockUserScreen>
       context: context,
       title: 'Block user',
       titleFontWeight: FontWeight.bold,
-      titleColor: Palette.primaryText,
+      titleColor: ZenoraThemeColors.of(context).primaryText,
       titleFontSize: 18.0,
       subtitle: 'Are you sure you want to block $user?',
       subtitleFontWeight: FontWeight.normal,
@@ -97,7 +98,7 @@ class _BlockUserScreen extends ConsumerState<BlockUserScreen>
         };
       }).toList();
       for (final option in userContacts[0]['options']) {
-        option['color'] = Palette.primaryText;
+        option['color'] = ZenoraThemeColors.of(context).primaryText;
         option['fontSize'] = 15.0;
         option['fontWeight'] = FontWeight.w500;
         option['subtextFontSize'] = 14.0;
@@ -231,9 +232,9 @@ class _BlockUserScreen extends ConsumerState<BlockUserScreen>
       option["avatar"] = true;
       option["trailingPadding"] = const EdgeInsets.only(bottom: 20.0);
       option["subtextColor"] =
-          option["changeColor"] ? Palette.accent : Palette.accentText;
-      option["trailingColor"] = Palette.accentText;
-      option["color"] = Palette.primaryText;
+          option["changeColor"] ? ZenoraThemeColors.of(context).primaryAccent : ZenoraThemeColors.of(context).secondaryText;
+      option["trailingColor"] = ZenoraThemeColors.of(context).secondaryText;
+      option["color"] = ZenoraThemeColors.of(context).primaryText;
       option["fontSize"] = 18.0;
       option["subtextFontSize"] = 14.0;
       option["fontWeight"] = FontWeight.w500;
@@ -260,16 +261,16 @@ class _BlockUserScreen extends ConsumerState<BlockUserScreen>
     final chats = ref.watch(chatsViewModelProvider.notifier).getPrivateChats();
     _updateBlockScreenChats(chats);
     return Scaffold(
-      backgroundColor: Palette.secondary,
+      backgroundColor: ZenoraThemeColors.of(context).surface,
       appBar: AppBar(
-        backgroundColor: Palette.tabBar,
+        backgroundColor: ZenoraThemeColors.of(context).surfaceSecondary,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: Icon(Icons.arrow_back),
           onPressed: () {
             context.pop(); // Navigate back when pressed
           },
         ),
-        title: const Text(
+        title: Text(
           "Block User",
           style: TextStyle(
             fontWeight: FontWeight.bold,
@@ -280,28 +281,28 @@ class _BlockUserScreen extends ConsumerState<BlockUserScreen>
           controller: _tabController,
           dividerHeight: 0,
           padding: const EdgeInsets.only(top: 4),
-          indicator: const BoxDecoration(
+          indicator: BoxDecoration(
             borderRadius: BorderRadius.only(
               topLeft: Radius.circular(3),
               topRight: Radius.circular(3),
             ),
             border: Border(
               top: BorderSide(
-                color: Palette.primary,
+                color: ZenoraThemeColors.of(context).primaryAccent,
                 width: 4.0,
               ),
             ),
           ),
           indicatorWeight: 0,
           indicatorPadding: const EdgeInsets.only(top: 44),
-          labelStyle: const TextStyle(
+          labelStyle: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 15,
-            color: Palette.primary,
+            color: ZenoraThemeColors.of(context).primaryAccent,
           ),
-          unselectedLabelColor: Palette.accentText,
+          unselectedLabelColor: ZenoraThemeColors.of(context).secondaryText,
           labelPadding: const EdgeInsets.only(top: 2),
-          tabs: const [
+          tabs: [
             Tab(text: 'CHATS'),
             Tab(text: 'CONTACTS'),
           ],
@@ -333,7 +334,7 @@ class _BlockUserScreen extends ConsumerState<BlockUserScreen>
                       ),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(25),
-                        color: Palette.scrollBar,
+                        color: ZenoraThemeColors.of(context).divider,
                       ),
                       duration: const Duration(milliseconds: 300),
                     );

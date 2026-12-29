@@ -11,6 +11,7 @@ import '../../../../core/models/message_model.dart';
 import '../../../../core/models/user_model.dart';
 import '../../../../core/utils/presence_status_label.dart';
 import '../../../../core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import '../../../../core/theme/sizes.dart';
 import '../../../auth/view/widget/auth_floating_action_button.dart';
 import '../../../chat/enum/chatting_enums.dart';
@@ -179,7 +180,7 @@ class _SelectChannelMembersState extends ConsumerState<SelectChannelMembers> {
         onEventComplete: (res) async {
           if (!mounted) return;
           if (res['success'] == true) {
-            final members = res['data']['members'] as List? ?? const [];
+            final members = res['data']['members'] as List? ?? [];
             final userIds = members.whereType<Map>()
                 .map((member) => (member['user'] ?? '').toString())
                 .where((id) => id.isNotEmpty).toList();
@@ -217,7 +218,7 @@ class _SelectChannelMembersState extends ConsumerState<SelectChannelMembers> {
 
   Widget _buildUsersList() {
     if (_isLoading && _availableUsers.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(child: CircularProgressIndicator());
     }
     if (_loadError != null && _availableUsers.isEmpty) {
       return Center(
@@ -226,26 +227,26 @@ class _SelectChannelMembersState extends ConsumerState<SelectChannelMembers> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off, color: Palette.accentText, size: 30),
-              const SizedBox(height: 10),
-              const Text('Could not load contacts.'),
-              const SizedBox(height: 8),
-              TextButton(onPressed: () => _loadUsers(reset: true), child: const Text('Retry')),
+              Icon(Icons.cloud_off, color: ZenoraThemeColors.of(context).secondaryText, size: 30),
+              SizedBox(height: 10),
+              Text('Could not load contacts.'),
+              SizedBox(height: 8),
+              TextButton(onPressed: () => _loadUsers(reset: true), child: Text('Retry')),
             ],
           ),
         ),
       );
     }
     if (_availableUsers.isEmpty) {
-      return const Center(child: Text('No contacts found',
-        style: TextStyle(color: Palette.accentText)));
+      return Center(child: Text('No contacts found',
+        style: TextStyle(color: ZenoraThemeColors.of(context).secondaryText)));
     }
     return ListView.builder(
       controller: _scrollController,
       itemCount: _availableUsers.length + (_isLoading ? 1 : 0),
       itemBuilder: (context, index) {
         if (index >= _availableUsers.length) {
-          return const Padding(
+          return Padding(
             padding: EdgeInsets.all(16),
             child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
           );
@@ -271,19 +272,19 @@ class _SelectChannelMembersState extends ConsumerState<SelectChannelMembers> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Palette.background,
+      backgroundColor: ZenoraThemeColors.of(context).appBackground,
       appBar: AppBar(
-        backgroundColor: Palette.secondary,
-        leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.pop()),
+        backgroundColor: ZenoraThemeColors.of(context).surface,
+        leading: IconButton(icon: Icon(Icons.arrow_back), onPressed: () => context.pop()),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Add Subscribers', style: TextStyle(
-              color: Palette.primaryText, fontSize: Sizes.primaryText,
+            Text('Add Subscribers', style: TextStyle(
+              color: ZenoraThemeColors.of(context).primaryText, fontSize: Sizes.primaryText,
               fontWeight: FontWeight.w500,
             )),
-            Text('${_selectedUsers.length} members', style: const TextStyle(
-              color: Palette.accentText, fontSize: Sizes.secondaryText,
+            Text('${_selectedUsers.length} members', style: TextStyle(
+              color: ZenoraThemeColors.of(context).secondaryText, fontSize: Sizes.secondaryText,
               fontWeight: FontWeight.w500,
             )),
           ],
@@ -296,10 +297,10 @@ class _SelectChannelMembersState extends ConsumerState<SelectChannelMembers> {
             child: TextField(
               controller: searchController,
               onChanged: _onSearchChanged,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: 'Add contacts to your channel',
-                hintStyle: TextStyle(color: Palette.accentText),
-                prefixIcon: Icon(Icons.search, color: Palette.accentText),
+                hintStyle: TextStyle(color: ZenoraThemeColors.of(context).secondaryText),
+                prefixIcon: Icon(Icons.search, color: ZenoraThemeColors.of(context).secondaryText),
                 border: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 enabledBorder: InputBorder.none,

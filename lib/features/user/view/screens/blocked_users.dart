@@ -6,6 +6,7 @@ import 'package:telware_cross_platform/core/models/user_model.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/dimensions.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/user/view/widget/settings_section.dart';
 import 'package:telware_cross_platform/features/user/view/widget/toolbar_widget.dart';
@@ -37,7 +38,7 @@ class _BlockedUsersScreenState extends ConsumerState<BlockedUsersScreen> {
             'imageHeight': 16.0,
             'imageWidth': 16.0,
             'imageRadius': 0.0,
-            'color': Palette.primary,
+            'color': ZenoraThemeColors.of(context).primaryAccent,
             'fontSize': 15.5,
             'text': 'Block user',
             'routes': Routes.blockUser,
@@ -65,7 +66,7 @@ class _BlockedUsersScreenState extends ConsumerState<BlockedUsersScreen> {
     final size = renderObject.size;
     showMenu<int>(
       context: context,
-      color: Palette.quaternary,
+      color: ZenoraThemeColors.of(context).divider,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       menuPadding: EdgeInsets.zero,
       elevation: 0,
@@ -79,7 +80,7 @@ class _BlockedUsersScreenState extends ConsumerState<BlockedUsersScreen> {
         PopupMenuItem<int>(
           key: menuKey,
           value: 0,
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.person_remove_alt_1, size: 18),
@@ -122,12 +123,12 @@ class _BlockedUsersScreenState extends ConsumerState<BlockedUsersScreen> {
         'userId': userId,
         'tileKey': tileKey,
         'iconKey': tileKey,
-        'color': Palette.primaryText,
+        'color': ZenoraThemeColors.of(context).primaryText,
         'fontSize': 18.0,
         'subtextFontSize': 14.0,
         'fontWeight': FontWeight.w500,
         'trailingIcon': Icons.more_vert_rounded,
-        'trailingColor': Palette.accentText,
+        'trailingColor': ZenoraThemeColors.of(context).secondaryText,
         'trailingIconAction': () => _showUnblockMenu(
           tileKey,
           menuKey,
@@ -197,7 +198,7 @@ class _BlockedUsersScreenState extends ConsumerState<BlockedUsersScreen> {
                         section['options'] as List<Map<String, dynamic>>,
                     trailing: section['trailing'] ?? '',
                   ),
-                  const SizedBox(height: Dimensions.sectionGaps),
+                  SizedBox(height: Dimensions.sectionGaps),
                 ],
               );
             }),
