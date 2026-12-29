@@ -961,6 +961,7 @@ jobs:
           echo "Covered by the full Flutter CI suite: test/features/chat/archive/archive_folder_tile_test.dart"
           flutter test test/core/routes/telegram_swipe_page_test.dart
           flutter test test/features/chat/utils/chat_history_presentation_test.dart
+          flutter test test/features/chat/utils/zenora_message_action_policy_test.dart
           flutter test test/features/chat/models/sticker_models_test.dart
           flutter test test/features/chat/utils/zenora_media_timeline_anchor_test.dart
           echo "Covered by the full Flutter CI suite: test/features/chat/utils/mention_reply_visibility_test.dart"
