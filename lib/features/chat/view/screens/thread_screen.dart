@@ -1293,13 +1293,20 @@ class _ThreadScreen extends ConsumerState<ThreadScreen>
               Expanded(
                 child: Stack(
                   children: [
-                    // Chat content area (with background SVG)
+                    // Use the same theme wallpaper as the main chat and pinned history.
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: ZenoraThemeColors.of(context).chatWallpaperGradient,
+                        ),
+                      ),
+                    ),
                     Positioned.fill(
                       child: SvgPicture.asset(
                         'assets/svg/default_pattern.svg',
                         fit: BoxFit.cover,
-                        colorFilter: const ColorFilter.mode(
-                          ZenoraThemeColors.of(context).surfaceSecondary,
+                        colorFilter: ColorFilter.mode(
+                          ZenoraThemeColors.of(context).chatPatternTint,
                           BlendMode.srcIn,
                         ),
                       ),
