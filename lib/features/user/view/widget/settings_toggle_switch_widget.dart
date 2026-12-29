@@ -12,15 +12,15 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
   final onTap;
   final bool oneFunction;
   final bool showDivider;
-  final Color activeColor;
-  final Color inactiveColor;
-  final Color activeToggleColor;
-  final Color inactiveToggleColor;
+  final Color? activeColor;
+  final Color? inactiveColor;
+  final Color? activeToggleColor;
+  final Color? inactiveToggleColor;
   final Icon? activeIcon;
   final Icon? inactiveIcon;
   final Color? switchBorderColor;
 
-   SettingsToggleSwitchWidget({
+  const SettingsToggleSwitchWidget({
     super.key,
     required this.text,
     this.subtext,
@@ -29,10 +29,10 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
     this.onTap,
     this.oneFunction = true,
     this.showDivider = true,
-    this.activeColor = Palette.primary,
-    this.inactiveColor = Palette.inactiveSwitch,
-    this.activeToggleColor = Palette.secondary,
-    this.inactiveToggleColor = Palette.secondary,
+    this.activeColor,
+    this.inactiveColor,
+    this.activeToggleColor,
+    this.inactiveToggleColor,
     this.activeIcon,
     this.inactiveIcon,
     this.switchBorderColor,
@@ -41,6 +41,10 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Palette.bind(context);
+    final effectiveActiveColor = activeColor ?? Palette.primary;
+    final effectiveInactiveColor = inactiveColor ?? Palette.inactiveSwitch;
+    final effectiveActiveToggleColor = activeToggleColor ?? Palette.secondary;
+    final effectiveInactiveToggleColor = inactiveToggleColor ?? Palette.secondary;
     return Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: Dimensions.optionsHorizontalPad,
@@ -98,7 +102,7 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
                         width: 35.0,
                         height: 15.0,
                         decoration: BoxDecoration(
-                          color: isChecked ? activeColor : inactiveColor,
+                          color: isChecked ? effectiveActiveColor : effectiveInactiveColor,
                           borderRadius: BorderRadius.circular(20.0),
                           border: Border.all(color: isChecked ? activeColor : inactiveColor),
                         ),
@@ -112,8 +116,8 @@ class SettingsToggleSwitchWidget extends StatelessWidget {
                         padding: 1.5,
                         activeColor: Colors.transparent,
                         inactiveColor: Colors.transparent,
-                        activeToggleColor: activeToggleColor,
-                        inactiveToggleColor: inactiveToggleColor,
+                        activeToggleColor: effectiveActiveToggleColor,
+                        inactiveToggleColor: effectiveInactiveToggleColor,
                         activeIcon: activeIcon,
                         inactiveIcon: inactiveIcon,
                         onToggle: onToggle,
