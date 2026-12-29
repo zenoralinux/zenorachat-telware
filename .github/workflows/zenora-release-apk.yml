@@ -886,7 +886,7 @@ jobs:
           grep -Fq "tooltip: 'Delete'" lib/features/chat/view/screens/chat_screen.dart
           grep -Fq 'AbsorbPointer' lib/features/chat/view/widget/chat_messages_list.dart
           grep -Fq 'HitTestBehavior.opaque' lib/features/chat/view/widget/chat_messages_list.dart
-          grep -Fq 'selectionGestureManagedByParent: true' lib/features/chat/view/widget/chat_messages_list.dart
+          grep -Fq 'selectionGestureManagedByParent: false' lib/features/chat/view/widget/chat_messages_list.dart
           grep -Fq '_messageSelection.toggle(key)' lib/features/chat/view/screens/chat_screen.dart
           grep -Fq 'messageSelectionKey' lib/features/chat/utils/message_selection_state.dart
           grep -Fq 'onTap: selectionMode ? () => widget.onLongPress(item) : null' lib/features/chat/view/widget/chat_messages_list.dart
