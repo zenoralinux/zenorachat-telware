@@ -1,3 +1,4 @@
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -10,13 +11,23 @@ class FloatingMenuOverlay extends StatefulWidget {
   final VoidCallback onReply;
   final VoidCallback onCopy;
   final VoidCallback? onSaveGif;
+  final VoidCallback? onSaveToSavedMessages;
+  final VoidCallback? onSaveToGallery;
+  final VoidCallback? onSaveMusic;
+  final VoidCallback? onToggleFavoriteSticker;
+  final VoidCallback? onViewProfile;
+  final VoidCallback? onStartPrivateChat;
+  final VoidCallback? onSelectMessage;
   final VoidCallback onForward;
   final VoidCallback onPin;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final bool showDelete;
+  final bool showPin;
+  final bool showEdit;
   final bool isSentByMe;
   final bool pinned;
+  final bool stickerFavorite;
   final bool showCopy;
   final bool showGroupReaders;
   final int readByCount;
@@ -32,13 +43,23 @@ class FloatingMenuOverlay extends StatefulWidget {
     required this.onReply,
     required this.onCopy,
     this.onSaveGif,
+    this.onSaveToSavedMessages,
+    this.onSaveToGallery,
+    this.onSaveMusic,
+    this.onToggleFavoriteSticker,
+    this.onViewProfile,
+    this.onStartPrivateChat,
+    this.onSelectMessage,
     required this.onForward,
     required this.onPin,
     required this.onEdit,
     required this.onDelete,
     this.showDelete = true,
+    this.showPin = true,
+    this.showEdit = true,
     required this.isSentByMe,
     required this.pinned,
+    this.stickerFavorite = false,
     this.showCopy = true,
     this.showGroupReaders = false,
     this.readByCount = 0,
@@ -64,8 +85,8 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 205),
-      reverseDuration: const Duration(milliseconds: 155),
+      duration: const Duration(milliseconds: 235),
+      reverseDuration: const Duration(milliseconds: 165),
     );
     _progress = CurvedAnimation(
       parent: _controller,
@@ -89,6 +110,78 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
     action();
   }
 
+  double _measureMenuWidth(BuildContext context, List<String> labels) {
+    final style = Theme.of(context).textTheme.bodyMedium ??
+        const TextStyle(fontSize: 14, fontWeight: FontWeight.w500);
+    final direction = Directionality.of(context);
+    var widest = 0.0;
+    for (final label in labels) {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: style),
+        textDirection: direction,
+        maxLines: 1,
+      )..layout();
+      widest = math.max(widest, painter.width);
+    }
+    return (widest + 22 + 10 + 26 + 18)
+        .clamp(194.0, 252.0)
+        .toDouble();
+  }
+
+  Widget _actionTile({
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+    Color? foreground,
+    Widget? trailing,
+  }) {
+    final color = foreground ?? Palette.primaryText;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => unawaited(_invoke(onTap)),
+        child: SizedBox(
+          height: 44,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 22,
+                  child: Icon(icon, size: 19, color: color),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      height: 1,
+                    ),
+                  ),
+                ),
+                if (trailing != null) ...[
+                  const SizedBox(width: 8),
+                  trailing,
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionDivider() => Container(
+        height: 1,
+        margin: const EdgeInsets.symmetric(horizontal: 12),
+        color: Palette.primaryText.withOpacity(.09),
+      );
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -110,44 +203,61 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
 
         final showQuick = widget.quickReactions.isNotEmpty &&
             widget.onQuickReact != null;
-        final capsuleHeight = showQuick ? 48.0 : 0.0;
+        const capsuleHeight = 48.0;
         const capsuleMenuGap = 8.0;
-        const messageGap = 10.0;
+        const anchorGap = 8.0;
 
-        final menuRows = 4 +
-            (widget.onSaveGif != null ? 1 : 0) +
-            (widget.showCopy ? 1 : 0) +
-            (widget.isSentByMe ? 1 : 0) +
-            (widget.showGroupReaders && widget.onViewReaders != null ? 1 : 0);
+        final menuLabels = <String>[
+          if (widget.showGroupReaders && widget.onViewReaders != null)
+            'Read by ${widget.readByCount}',
+          if (widget.onSelectMessage != null) 'Select message',
+          'Reply',
+          if (widget.showCopy) 'Copy',
+          if (widget.onSaveToSavedMessages != null) 'Save to Saved Messages',
+          if (widget.onSaveToGallery != null) 'Save to Gallery',
+          if (widget.onSaveMusic != null) 'Save Music',
+          if (widget.onSaveGif != null) 'Save GIF',
+          'Forward',
+          if (widget.onToggleFavoriteSticker != null)
+            widget.stickerFavorite ? 'Remove from Favorites' : 'Add to Favorites',
+          if (widget.onViewProfile != null) 'View Profile',
+          if (widget.onStartPrivateChat != null) 'Start Private Chat',
+          if (widget.showPin) widget.pinned ? 'Unpin' : 'Pin',
+          if (widget.showEdit) 'Edit',
+          if (widget.showDelete) 'Delete',
+        ];
+        final menuRows = menuLabels.length;
         final desiredMenuHeight =
-            (menuRows * 48.0 + 14.0).clamp(190.0, 420.0).toDouble();
-        final desiredGroupHeight =
-            capsuleHeight + (showQuick ? capsuleMenuGap : 0) + desiredMenuHeight;
+            (menuRows * 44.0 + 12.0).clamp(96.0, 560.0).toDouble();
+        final capsuleBlock = showQuick ? capsuleHeight + capsuleMenuGap : 0.0;
+        final desiredGroupHeight = desiredMenuHeight + capsuleBlock;
 
-        final spaceAbove = math.max(0.0, anchor.top - safeTop - messageGap);
+        final spaceAbove = math.max(0.0, anchor.top - safeTop - anchorGap);
         final spaceBelow =
-            math.max(0.0, safeBottom - anchor.bottom - messageGap);
-        // Keep the capsule above the action panel in both placements. Move
-        // the complete pair together when the message is close to an edge.
-        final placeAbove = spaceAbove >= desiredGroupHeight ||
-            spaceAbove >= spaceBelow;
+            math.max(0.0, safeBottom - anchor.bottom - anchorGap);
+        final canFitBelow = spaceBelow >= desiredGroupHeight;
+        final canFitAbove = spaceAbove >= desiredGroupHeight;
+        final placeAbove = !canFitBelow &&
+            (canFitAbove || spaceAbove >= spaceBelow);
         final availableSpace = placeAbove ? spaceAbove : spaceBelow;
-        final menuRoom =
-            availableSpace - capsuleHeight - (showQuick ? capsuleMenuGap : 0);
-        final menuHeight = menuRoom >= desiredMenuHeight
-            ? desiredMenuHeight
-            : menuRoom.clamp(96.0, desiredMenuHeight).toDouble();
-        final groupHeight =
-            capsuleHeight + (showQuick ? capsuleMenuGap : 0) + menuHeight;
+        final availableMenuHeight =
+            math.max(96.0, availableSpace - capsuleBlock);
+        final menuHeight = math
+            .min(desiredMenuHeight, availableMenuHeight)
+            .clamp(96.0, desiredMenuHeight)
+            .toDouble();
+        final groupHeight = menuHeight + capsuleBlock;
 
         final proposedTop = placeAbove
-            ? anchor.top - messageGap - groupHeight
-            : anchor.bottom + messageGap;
+            ? anchor.top - anchorGap - groupHeight
+            : anchor.bottom + anchorGap;
         final maxTop = math.max(safeTop, safeBottom - groupHeight);
         final groupTop = proposedTop.clamp(safeTop, maxTop).toDouble();
 
+        final maxWidth = math.max(0.0, size.width - 16.0);
         final menuWidth =
-            math.min(236.0, math.max(0.0, size.width - 24.0)).toDouble();
+            math.min(_measureMenuWidth(context, menuLabels), maxWidth)
+                .toDouble();
         final quickReactionCount = math.min(widget.quickReactions.length, 5);
         const quickHorizontalPadding = 14.0;
         const quickEmojiButtonWidth = 43.0;
@@ -155,17 +265,20 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
         final desiredQuickWidth = quickHorizontalPadding +
             (quickReactionCount * quickEmojiButtonWidth) +
             (widget.onMoreReactions != null ? quickMoreButtonWidth : 0.0);
-        final quickWidth = math
-            .min(desiredQuickWidth, math.max(0.0, size.width - 24.0))
-            .toDouble();
+        final quickWidth =
+            math.min(desiredQuickWidth, math.max(0.0, size.width - 24.0))
+                .toDouble();
         final menuLeft = (anchor.center.dx - menuWidth / 2)
             .clamp(8.0, math.max(8.0, size.width - menuWidth - 8.0))
             .toDouble();
         final quickLeft = (anchor.center.dx - quickWidth / 2)
             .clamp(12.0, math.max(12.0, size.width - quickWidth - 12.0))
             .toDouble();
-        final menuTop =
-            groupTop + capsuleHeight + (showQuick ? capsuleMenuGap : 0);
+        final menuTop = groupTop + (showQuick ? capsuleBlock : 0.0);
+        final revealOrigin = Offset(
+          (anchor.center.dx - menuLeft).clamp(0.0, menuWidth),
+          (anchor.center.dy - menuTop).clamp(0.0, menuHeight),
+        );
 
         return AnimatedBuilder(
           animation: _progress,
@@ -193,83 +306,76 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                       ignoring: value < 0.98,
                       child: Opacity(
                         opacity: value,
-                        child: Transform.translate(
-                          offset: Offset(0, -5 * (1 - value)),
-                          child: Transform.scale(
-                            scale: 0.94 + (0.06 * value),
-                            alignment: Alignment.bottomCenter,
-                            child: Material(
-                              key: const ValueKey<String>('quick-reaction-capsule'),
-                              color: Palette.secondary,
-                              elevation: 16,
-                              shadowColor: Colors.black.withOpacity(.28),
-                              borderRadius: BorderRadius.circular(26),
-                              child: Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 7),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: SingleChildScrollView(
-                                        scrollDirection: Axis.horizontal,
-                                        physics:
-                                            const BouncingScrollPhysics(),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            for (final emoji
-                                                in widget.quickReactions
-                                                    .take(5))
-                                              SizedBox(
-                                                width: 43,
-                                                height: 44,
-                                                child: Material(
-                                                  color: Colors.transparent,
-                                                  child: InkWell(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            22),
-                                                    onTap: () => unawaited(
-                                                      _invoke(() => widget
-                                                          .onQuickReact!(emoji)),
-                                                    ),
-                                                    child: Center(
-                                                      child: Text(
-                                                        emoji,
-                                                        style: const TextStyle(
-                                                          fontSize: 25,
-                                                        ),
+                        child: Transform.scale(
+                          scale: 0.94 + (0.06 * value),
+                          alignment: Alignment.bottomCenter,
+                          child: Material(
+                            key: const ValueKey<String>('quick-reaction-capsule'),
+                            color: Palette.secondary,
+                            elevation: 16,
+                            shadowColor: Colors.black.withOpacity(.28),
+                            borderRadius: BorderRadius.circular(26),
+                            child: Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 7),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      physics:
+                                          const BouncingScrollPhysics(),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          for (final emoji
+                                              in widget.quickReactions.take(5))
+                                            SizedBox(
+                                              width: 43,
+                                              height: 44,
+                                              child: Material(
+                                                color: Colors.transparent,
+                                                child: InkWell(
+                                                  borderRadius:
+                                                      BorderRadius.circular(22),
+                                                  onTap: () => unawaited(
+                                                    _invoke(() => widget
+                                                        .onQuickReact!(emoji)),
+                                                  ),
+                                                  child: Center(
+                                                    child: Text(
+                                                      emoji,
+                                                      style: const TextStyle(
+                                                        fontSize: 25,
                                                       ),
                                                     ),
                                                   ),
                                                 ),
                                               ),
-                                          ],
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  if (widget.onMoreReactions != null)
+                                    SizedBox(
+                                      width: 40,
+                                      height: 44,
+                                      child: IconButton(
+                                        tooltip: 'More reactions',
+                                        visualDensity: VisualDensity.compact,
+                                        padding: EdgeInsets.zero,
+                                        onPressed: () => unawaited(
+                                          _invoke(widget.onMoreReactions!),
+                                        ),
+                                        icon: const Icon(
+                                          Icons.add_circle_outline,
+                                          size: 22,
+                                          color: Palette.accentText,
                                         ),
                                       ),
                                     ),
-                                    if (widget.onMoreReactions != null)
-                                      SizedBox(
-                                        width: 40,
-                                        height: 44,
-                                        child: IconButton(
-                                          tooltip: 'More reactions',
-                                          visualDensity:
-                                              VisualDensity.compact,
-                                          padding: EdgeInsets.zero,
-                                          onPressed: () => unawaited(
-                                            _invoke(
-                                                widget.onMoreReactions!),
-                                          ),
-                                          icon: const Icon(
-                                            Icons.add_circle_outline,
-                                            size: 22,
-                                            color: Palette.accentText,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
+                                ],
                               ),
                             ),
                           ),
@@ -285,107 +391,132 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                     ignoring: value < 0.98,
                     child: Opacity(
                       opacity: value,
-                      child: Transform.translate(
-                        offset: Offset(0, 7 * (1 - value)),
-                        child: Transform.scale(
-                          scale: 0.96 + (0.04 * value),
-                          alignment: Alignment.topCenter,
-                          child: Material(
-                            color: Palette.secondary,
-                            elevation: 18,
-                            shadowColor: Colors.black.withOpacity(.30),
-                            borderRadius: BorderRadius.circular(16),
-                            clipBehavior: Clip.antiAlias,
-                            child: ConstrainedBox(
-                              constraints:
-                                  BoxConstraints(maxHeight: menuHeight),
-                              child: SingleChildScrollView(
-                                physics: const BouncingScrollPhysics(),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (widget.showGroupReaders &&
-                                        widget.onViewReaders != null)
-                                      ListTile(
-                                        dense: true,
-                                        minVerticalPadding: 1,
-                                        leading: const Icon(
-                                          Icons.done_all,
-                                          color: Color(0xFF4DA3FF),
-                                        ),
-                                        title: const Text('Read by'),
-                                        trailing: Text(
-                                            widget.readByCount.toString()),
-                                        onTap: () => unawaited(
-                                          _invoke(widget.onViewReaders!),
-                                        ),
-                                      ),
-                                    ListTile(
-                                      dense: true,
-                                      minVerticalPadding: 1,
-                                      leading: const Icon(Icons.reply),
-                                      title: const Text('Reply'),
-                                      onTap: () =>
-                                          unawaited(_invoke(widget.onReply)),
-                                    ),
-                                    if (widget.showCopy)
-                                      ListTile(
-                                        dense: true,
-                                        minVerticalPadding: 1,
-                                        leading: const Icon(Icons.copy),
-                                        title: const Text('Copy'),
-                                        onTap: () =>
-                                            unawaited(_invoke(widget.onCopy)),
-                                      ),
-                                    ListTile(
-                                      dense: true,
-                                      minVerticalPadding: 1,
-                                      leading: const Icon(
-                                          FontAwesomeIcons.share),
-                                      title: const Text('Forward'),
-                                      onTap: () => unawaited(
-                                          _invoke(widget.onForward)),
-                                    ),
-                                    if (widget.onSaveGif != null)
-                                      ListTile(
-                                        dense: true,
-                                        minVerticalPadding: 1,
-                                        leading: const Icon(Icons.gif_box_outlined),
-                                        title: const Text('Save GIF'),
-                                        onTap: () => unawaited(
-                                          _invoke(widget.onSaveGif!),
+                      child: ClipPath(
+                        clipper: _CircularRevealClipper(
+                          progress: value,
+                          origin: revealOrigin,
+                          size: Size(menuWidth, menuHeight),
+                        ),
+                        child: Material(
+                          key: const ValueKey<String>('message-action-menu'),
+                          color: Palette.secondary,
+                          elevation: 18,
+                          shadowColor: Colors.black.withOpacity(.30),
+                          borderRadius: BorderRadius.circular(15),
+                          clipBehavior: Clip.antiAlias,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxHeight: menuHeight),
+                            child: SingleChildScrollView(
+                              physics: const BouncingScrollPhysics(),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (widget.showGroupReaders &&
+                                      widget.onViewReaders != null) ...[
+                                    _actionTile(
+                                      icon: Icons.done_all,
+                                      title: 'Read by',
+                                      foreground: const Color(0xFF4DA3FF),
+                                      trailing: Text(
+                                        widget.readByCount.toString(),
+                                        style: const TextStyle(
+                                          color: Palette.primaryText,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
                                         ),
                                       ),
-                                    ListTile(
-                                      dense: true,
-                                      minVerticalPadding: 1,
-                                      leading: const Icon(
-                                          Icons.push_pin_outlined),
-                                      title: Text(
-                                          widget.pinned ? 'Unpin' : 'Pin'),
-                                      onTap: () =>
-                                          unawaited(_invoke(widget.onPin)),
+                                      onTap: widget.onViewReaders!,
                                     ),
-                                    if (widget.isSentByMe)
-                                      ListTile(
-                                        dense: true,
-                                        minVerticalPadding: 1,
-                                        leading: const Icon(Icons.edit),
-                                        title: const Text('Edit'),
-                                        onTap: () =>
-                                            unawaited(_invoke(widget.onEdit)),
-                                      ),
-                                    if (widget.showDelete)
-                                      ListTile(
-                                        dense: true,
-                                        minVerticalPadding: 1,
-                                        leading: const Icon(Icons.delete),
-                                        title: const Text('Delete'),
-                                        onTap: () => unawaited(
-                                            _invoke(widget.onDelete)),
-                                      ),
+                                    _sectionDivider(),
                                   ],
-                                ),
+                                  if (widget.onSelectMessage != null)
+                                    _actionTile(
+                                      icon: Icons.check_box_outlined,
+                                      title: 'Select message',
+                                      onTap: widget.onSelectMessage!,
+                                    ),
+                                  _actionTile(
+                                    icon: Icons.reply_rounded,
+                                    title: 'Reply',
+                                    onTap: widget.onReply,
+                                  ),
+                                  if (widget.showCopy)
+                                    _actionTile(
+                                      icon: Icons.copy_rounded,
+                                      title: 'Copy',
+                                      onTap: widget.onCopy,
+                                    ),
+                                  if (widget.onSaveToSavedMessages != null)
+                                    _actionTile(
+                                      icon: Icons.bookmark_border_rounded,
+                                      title: 'Save to Saved Messages',
+                                      onTap: widget.onSaveToSavedMessages!,
+                                    ),
+                                  if (widget.onSaveToGallery != null)
+                                    _actionTile(
+                                      icon: Icons.save_alt_rounded,
+                                      title: 'Save to Gallery',
+                                      onTap: widget.onSaveToGallery!,
+                                    ),
+                                  if (widget.onSaveMusic != null)
+                                    _actionTile(
+                                      icon: Icons.music_note_rounded,
+                                      title: 'Save Music',
+                                      onTap: widget.onSaveMusic!,
+                                    ),
+                                  if (widget.onSaveGif != null)
+                                    _actionTile(
+                                      icon: Icons.gif_box_outlined,
+                                      title: 'Save GIF',
+                                      onTap: widget.onSaveGif!,
+                                    ),
+                                  _actionTile(
+                                    icon: FontAwesomeIcons.share,
+                                    title: 'Forward',
+                                    onTap: widget.onForward,
+                                  ),
+                                  if (widget.onToggleFavoriteSticker != null)
+                                    _actionTile(
+                                      icon: widget.stickerFavorite
+                                          ? Icons.star_rounded
+                                          : Icons.star_border_rounded,
+                                      title: widget.stickerFavorite
+                                          ? 'Remove from Favorites'
+                                          : 'Add to Favorites',
+                                      onTap: widget.onToggleFavoriteSticker!,
+                                    ),
+                                  if (widget.onViewProfile != null)
+                                    _actionTile(
+                                      icon: Icons.person_outline_rounded,
+                                      title: 'View Profile',
+                                      onTap: widget.onViewProfile!,
+                                    ),
+                                  if (widget.onStartPrivateChat != null)
+                                    _actionTile(
+                                      icon: Icons.chat_bubble_outline_rounded,
+                                      title: 'Start Private Chat',
+                                      onTap: widget.onStartPrivateChat!,
+                                    ),
+                                  if (widget.showPin)
+                                    _actionTile(
+                                      icon: Icons.push_pin_outlined,
+                                      title: widget.pinned ? 'Unpin' : 'Pin',
+                                      onTap: widget.onPin,
+                                    ),
+                                  if (widget.showEdit)
+                                    _actionTile(
+                                      icon: Icons.edit_outlined,
+                                      title: 'Edit',
+                                      onTap: widget.onEdit,
+                                    ),
+                                  if (widget.showDelete)
+                                    _actionTile(
+                                      icon: Icons.delete_outline_rounded,
+                                      title: 'Delete',
+                                      foreground: const Color(0xFFFF6B6B),
+                                      onTap: widget.onDelete,
+                                    ),
+                                ],
                               ),
                             ),
                           ),
@@ -401,4 +532,39 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
       },
     );
   }
+}
+
+class _CircularRevealClipper extends CustomClipper<Path> {
+  const _CircularRevealClipper({
+    required this.progress,
+    required this.origin,
+    required this.size,
+  });
+
+  final double progress;
+  final Offset origin;
+  final Size size;
+
+  @override
+  Path getClip(Size _) {
+    final radius = <Offset>[
+      Offset.zero,
+      Offset(size.width, 0),
+      Offset(0, size.height),
+      Offset(size.width, size.height),
+    ].map((corner) => (corner - origin).distance).reduce(math.max);
+    return Path()
+      ..addOval(
+        Rect.fromCircle(
+          center: origin,
+          radius: radius * progress.clamp(0.0, 1.0),
+        ),
+      );
+  }
+
+  @override
+  bool shouldReclip(covariant _CircularRevealClipper oldClipper) =>
+      oldClipper.progress != progress ||
+      oldClipper.origin != origin ||
+      oldClipper.size != size;
 }
