@@ -915,18 +915,25 @@ class MessageTileWidget extends ConsumerWidget {
     final isStickerMessage =
         messageModel.messageContentType == MessageContentType.sticker &&
             stickerName.isNotEmpty;
-    final canEditMessage = !isForwarded &&
+    final canEditMessage = chat != null &&
+        !isForwarded &&
         messageModel.messageContentType != MessageContentType.sticker &&
-        (isCurrentUserAuthor ||
-            (chat?.isOwner ?? false) ||
-            (currentUser?.isAdmin ?? false));
-    final canPinMessage =
-        chat != null &&
+        canEditZenoraMessage(
+          isOwnMessage: isCurrentUserAuthor,
+          chatType: chat.type,
+          isSavedMessages: chat.isSavedMessages,
+          isSiteAdmin: currentUser?.isAdmin ?? false,
+          isRoomOwner: chat.isOwner,
+          canEditMessages: chat.canEditMessages,
+        );
+    final canPinMessage = chat != null &&
         (int.tryParse(messageModel.id ?? '') ?? 0) > 0 &&
-        (chat?.type == ChatType.private ||
-            chat?.isOwner == true ||
-            (currentUser?.isAdmin ?? false) ||
-            (chat?.admins ?? const <String>[]).contains(currentUser?.id));
+        canPinZenoraMessage(
+          chatType: chat.type,
+          isSiteAdmin: currentUser?.isAdmin ?? false,
+          isRoomOwner: chat.isOwner,
+          canPinMessages: chat.canPinMessages,
+        );
     final canViewSenderProfile = !isCurrentUserAuthor &&
         chat?.type != ChatType.channel &&
         (int.tryParse(messageModel.senderId) ?? 0) > 0;
