@@ -1254,9 +1254,9 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
       );
       _pickerAnimationRevision++;
     });
-    if (!requestFocus) return;
-
-    FocusScope.of(context).requestFocus(_textFieldFocusNode);
+    if (requestFocus) {
+      FocusScope.of(context).requestFocus(_textFieldFocusNode);
+    }
     // Hardware keyboards do not produce a software IME inset. Close the
     // reserved picker area after focus has had a chance to open the IME.
     Future<void>.delayed(const Duration(milliseconds: 900), () {

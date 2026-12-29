@@ -85,7 +85,7 @@ class _CaptionScreenState extends ConsumerState<CaptionScreen> {
               children: [
                 Container(
                   decoration: boxDecoration,
-                  Padding(
+                  child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 8,

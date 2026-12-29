@@ -2064,7 +2064,7 @@ class _AttachmentGallerySheetState extends State<AttachmentGallerySheet>
 
   void _expandSheetForCaption() {
     if (!_sheetController.isAttached) return;
-    final target = _sheetController.maxSize;
+    const target = 0.96;
     if (_sheetController.size >= target - 0.01) return;
     unawaited(_sheetController.animateTo(
       target,
