@@ -1535,8 +1535,8 @@ jobs:
           NOTES_FILE="$RUNNER_TEMP/zenora-release-notes.md"
           cat > "$NOTES_FILE" <<'NOTES'
           Zenora chat Android arm64-v8a release.
-          - Added a full Telegram-inspired Light Mode with a soft chat wallpaper gradient and Telegram Day blue-to-cyan outgoing bubbles; the existing Zenora Dark Mode gradient is preserved.
-          - Theme selection is saved locally, synchronized with the existing appearance_preferences.php API and revealed across the app with a circular ripple from the Drawer theme button.
+          - Added a Telegram Day Classic-inspired Light Mode with a soft blue-gray chat wallpaper, pale green outgoing bubbles and the existing Zenora Dark Mode gradient preserved.
+          - Theme selection is stored only in local Android preferences (Hive); it is not synchronized with the Zenora API or Web. The Drawer theme control reveals the change with a circular Material ripple.
           - Incoming/outgoing reply previews, timestamps, read status, Voice, Music and Document bubble metadata now use theme-aware contrast colors.
           - Full-screen Back and in-bubble Reply arbitrate by direction before gesture acceptance: Back-direction swipes pop the route, Reply-direction swipes reply, and vertical scrolling remains available in LTR and RTL.
           - Message context menus now open from the exact tap/long-press/right-click point across the full message row, while media controls retain their own tap actions.
