@@ -405,7 +405,6 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                         clipper: _CircularRevealClipper(
                           progress: value,
                           origin: revealOrigin,
-                          size: Size(menuWidth, menuHeight),
                         ),
                         child: Material(
                           key: const ValueKey<String>('message-action-menu'),
@@ -552,20 +551,18 @@ class _CircularRevealClipper extends CustomClipper<Path> {
   const _CircularRevealClipper({
     required this.progress,
     required this.origin,
-    required this.size,
   });
 
   final double progress;
   final Offset origin;
-  final Size size;
 
   @override
-  Path getClip(Size _) {
+  Path getClip(Size childSize) {
     final radius = <Offset>[
       Offset.zero,
-      Offset(size.width, 0),
-      Offset(0, size.height),
-      Offset(size.width, size.height),
+      Offset(childSize.width, 0),
+      Offset(0, childSize.height),
+      Offset(childSize.width, childSize.height),
     ].map((corner) => (corner - origin).distance)
         .reduce((a, b) => a > b ? a : b);
     return Path()
@@ -579,7 +576,5 @@ class _CircularRevealClipper extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(covariant _CircularRevealClipper oldClipper) =>
-      oldClipper.progress != progress ||
-      oldClipper.origin != origin ||
-      oldClipper.size != size;
+      oldClipper.progress != progress || oldClipper.origin != origin;
 }
