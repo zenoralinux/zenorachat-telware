@@ -83,7 +83,7 @@ class MagicRecordingButton extends StatelessWidget {
                                       audioRecorderService.isRecordingCompleted
                                           ? Icons.mic
                                           : Icons.pause,
-                                      color: Colors.white,
+                                      color: ZenoraThemeColors.of(context).primaryText,
                                       size: 20,
                                     ),
                                   )
