@@ -666,26 +666,131 @@ class MessageTileWidget extends ConsumerWidget {
     }
     final isSystemMessage = messageModel.isAnnouncement ||
         messageModel.messageType == MessageType.announcement;
+
     if (isSystemMessage) {
       final body = text.trim();
       if (body.isEmpty) return const SizedBox.shrink();
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Palette.secondary.withOpacity(0.72),
-              borderRadius: BorderRadius.circular(18),
+
+      final canDeleteSystemMessage = canDeleteZenoraMessage(
+        isOwnMessage: isCurrentUserAuthor,
+        chatType: chat?.type,
+        isSavedMessages: chat?.isSavedMessages ?? false,
+        isRoomOwner: chat?.isOwner ?? false,
+        canDeleteMessages: chat?.canDeleteMessages ?? false,
+        isSiteAdmin: ref.read(userProvider)?.isAdmin ?? false,
+      );
+
+      void openSystemMessageMenuAt(Offset position) {
+        if (!canDeleteSystemMessage) return;
+        late OverlayEntry overlayEntry;
+        overlayEntry = OverlayEntry(
+          builder: (_) => FloatingMenuOverlay(
+            anchorRect: Rect.fromCenter(
+              center: position,
+              width: 1,
+              height: 1,
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Text(
-                body,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Palette.primaryText,
-                  fontSize: 13,
-                  height: 1.3,
+            isSentByMe: isCurrentUserAuthor,
+            pinned: messageModel.isPinned,
+            showDelete: true,
+            showReply: false,
+            showForward: false,
+            showCopy: false,
+            showPin: false,
+            showEdit: false,
+            onDismiss: () => overlayEntry.remove(),
+            onReply: () => overlayEntry.remove(),
+            onCopy: () => overlayEntry.remove(),
+            onForward: () => overlayEntry.remove(),
+            onPin: () => overlayEntry.remove(),
+            onEdit: () => overlayEntry.remove(),
+            onDelete: () {
+              overlayEntry.remove();
+              unawaited(() async {
+                final scope = await showZenoraMessageDeleteDialog(
+                  context: context,
+                  messageCount: 1,
+                  isPrivateChat: chat?.type == ChatType.private &&
+                      chat?.isSavedMessages != true,
+                  isSavedMessages: chat?.isSavedMessages == true,
+                  counterpartName: chat?.title ?? 'this person',
+                );
+                if (scope == null || !context.mounted) return;
+
+                final serverId = int.tryParse(messageModel.id ?? '') ?? 0;
+                if (serverId <= 0) {
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'This message is still syncing. Wait until it is sent before deleting.',
+                        ),
+                      ),
+                    );
+                  return;
+                }
+
+                try {
+                  await ref
+                      .read(chattingControllerProvider)
+                      .deleteMessages(
+                        roomId: chatId,
+                        messages: <MessageModel>[messageModel],
+                        deleteScope: scope,
+                      );
+                } catch (error) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Could not delete message. Please try again.',
+                        ),
+                      ),
+                    );
+                  }
+                  debugPrint('Delete system message failed: $error');
+                }
+              }());
+            },
+          ),
+        );
+        Overlay.of(context).insert(overlayEntry);
+      }
+
+      Offset? systemTapPosition;
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (details) =>
+            systemTapPosition = details.globalPosition,
+        onTap: () => openSystemMessageMenuAt(
+          systemTapPosition ?? Offset.zero,
+        ),
+        onLongPressStart: (details) =>
+            openSystemMessageMenuAt(details.globalPosition),
+        onSecondaryTapUp: (details) =>
+            openSystemMessageMenuAt(details.globalPosition),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Palette.secondary.withOpacity(0.72),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                child: Text(
+                  body,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Palette.primaryText,
+                    fontSize: 13,
+                    height: 1.3,
+                  ),
                 ),
               ),
             ),
