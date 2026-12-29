@@ -7,17 +7,17 @@ class SettingsInputWidget extends StatefulWidget {
   final TextEditingController controller;
   final String placeholder;
   final double fontSize;
-  final Color color;
+  final Color? color;
   final bool showDivider;
   final int lettersCap;
   final shakeKey;
 
-   SettingsInputWidget({
+  const SettingsInputWidget({
     super.key,
     required this.controller,
     this.placeholder = "",
     this.fontSize = 14,
-    this.color = Palette.primaryText,
+    this.color,
     this.lettersCap = -1,
     this.showDivider = true,
     this.shakeKey,
@@ -69,6 +69,7 @@ class _SettingsInputWidgetState extends State<SettingsInputWidget> {
                   child: TextField(
                     key: widget.key != null ? ValueKey("${(widget.key as ValueKey).value}-input") : null,
                     controller: widget.controller,
+                    style: TextStyle(color: widget.color ?? Palette.primaryText),
                     decoration: InputDecoration(
                       hintText: widget.placeholder,
                       hintStyle: TextStyle(color: Palette.accentText, fontSize: widget.fontSize), // Placeholder color
