@@ -67,8 +67,8 @@ class AttachmentGalleryResult {
   const AttachmentGalleryResult({
     required this.assets,
     required this.caption,
-    this.capturedMedia = <GalleryCapturedMedia>[],
-    this.localFiles = <AttachmentLocalFile>[],
+    this.capturedMedia = const <GalleryCapturedMedia>[],
+    this.localFiles = const <AttachmentLocalFile>[],
     this.sendAsFile = false,
     this.sendWithoutGrouping = false,
     this.sendAsGif = false,

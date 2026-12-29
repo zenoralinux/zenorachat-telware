@@ -37,7 +37,7 @@ class CreateChatScreen extends ConsumerStatefulWidget {
   static const String route = '/create-chat';
   final List<MessageModel>? forwardedMessages;
 
-  const CreateChatScreen({super.key, this.forwardedMessages = []});
+  const CreateChatScreen({super.key, this.forwardedMessages = const []});
 
   @override
   ConsumerState<CreateChatScreen> createState() => _CreateChatScreen();

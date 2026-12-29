@@ -71,7 +71,7 @@ class FloatingMenuOverlay extends StatefulWidget {
     this.showGroupReaders = false,
     this.readByCount = 0,
     this.onViewReaders,
-    this.quickReactions = <String>[],
+    this.quickReactions = const <String>[],
     this.onQuickReact,
     this.onMoreReactions,
     this.anchorRect,

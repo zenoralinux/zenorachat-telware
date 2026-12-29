@@ -365,8 +365,8 @@ class SessionTile extends StatelessWidget {
   final String lastActiveAt;
   final bool isCurrent;
   final double fontSize;
-  final Color iconColor;
-  final Color color;
+  final Color? iconColor;
+  final Color? color;
   final bool showDivider;
   final bool showContainer;
   final VoidCallback onTap;
@@ -382,8 +382,8 @@ class SessionTile extends StatelessWidget {
     this.lastActiveAt = '',
     this.isCurrent = false,
     this.fontSize = 14,
-    this.color = ZenoraThemeColors.of(context).primaryText,
-    this.iconColor = ZenoraThemeColors.of(context).secondaryText,
+    this.color,
+    this.iconColor,
     this.showDivider = true,
     this.showContainer = true,
     required this.onTap,
@@ -391,13 +391,16 @@ class SessionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
+    final effectiveColor = color ?? themeColors.primaryText;
+    final effectiveIconColor = iconColor ?? themeColors.secondaryText;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Row(
         children: [
           LeadingIcon(
             icon: icon!,
-            iconColor: iconColor,
+            iconColor: effectiveIconColor,
             showContainer: showContainer,
           ),
           const SizedBox(width: 16),
@@ -414,7 +417,7 @@ class SessionTile extends StatelessWidget {
                             child: Text(
                               text,
                               style: TextStyle(
-                                color: color,
+                                color: effectiveColor,
                                 fontSize: fontSize,
                                 fontWeight: FontWeight.normal,
                               ),
@@ -437,7 +440,7 @@ class SessionTile extends StatelessWidget {
                         Text(
                           telegramPlatform,
                           style: TextStyle(
-                            color: Colors.white,
+                            color: themeColors.secondaryText,
                             fontSize: fontSize * 0.8,
                           ),
                           overflow: TextOverflow.ellipsis,

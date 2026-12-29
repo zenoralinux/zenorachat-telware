@@ -28,7 +28,7 @@ class _ChangeUsernameScreen extends ConsumerState<ChangeUsernameScreen> with Sin
   bool _showSaveButton = false;
   bool _isValid = false;
   String _validationMessage = "";
-  Color _validationMessageColor = ZenoraThemeColors.of(context).secondaryText;
+  Color? _validationMessageColor;
 
   @override
   void initState() {
@@ -194,7 +194,7 @@ class _ChangeUsernameScreen extends ConsumerState<ChangeUsernameScreen> with Sin
                       _validationMessage,
                       style: TextStyle(
                         fontSize: 14,
-                        color: _validationMessageColor,
+                        color: _validationMessageColor ?? ZenoraThemeColors.of(context).secondaryText,
                       ),
                     ),
                   ),
