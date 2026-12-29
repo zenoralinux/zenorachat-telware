@@ -470,7 +470,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
               ),
             ),
             if (_asInt(member['is_verified']) == 1)
-              const Padding(
+              Padding(
                 padding: EdgeInsetsDirectional.only(start: 4),
                 child: Icon(Icons.verified, color: ZenoraThemeColors.of(context).primaryAccent, size: 16),
               ),
@@ -616,7 +616,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
         delegate: SliverChildBuilderDelegate(
           (context, index) {
             if (index >= _members.length) {
-              return const Padding(
+              return Padding(
                 padding: EdgeInsets.all(18),
                 child: Center(child: CircularProgressIndicator()),
               );
