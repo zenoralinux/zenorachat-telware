@@ -86,6 +86,10 @@ final lightTheme = ThemeData.light().copyWith(
 );
 
 final darkTheme = ThemeData.dark().copyWith(
+  colorScheme: ThemeData.dark().colorScheme.copyWith(
+    primary: Palette.accent,
+    secondary: Palette.primary,
+  ),
   scaffoldBackgroundColor: Palette.background,
   snackBarTheme: const SnackBarThemeData(
     backgroundColor: Palette.trinary,
