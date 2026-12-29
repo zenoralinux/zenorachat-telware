@@ -40,6 +40,7 @@ on:
       - feat/zenora-telegram-light-dark-ripple-20261229
       - fix/zenora-local-light-theme-ripple-dayclassic-20261229
       - fix/zenora-light-mode-global-ui-consistency-20261229
+      - fix/zenora-light-mode-pinned-media-menus-20261229
       - fix/zenora-outgoing-reply-header-white-20261226
       - fix/zenora-autodownload-engine-network-policy-20261227
       - fix/zenora-autodownload-central-engine-retry-20261227
@@ -1074,8 +1075,8 @@ jobs:
           grep -Fq 'VoiceWaveformExtractor.extract' android/app/src/main/kotlin/com/example/telware_cross_platform/MainActivity.kt
           grep -Fq 'object VoiceWaveformExtractor' android/app/src/main/kotlin/com/example/telware_cross_platform/VoiceWaveformExtractor.kt
           grep -Fq 'MediaCodec' android/app/src/main/kotlin/com/example/telware_cross_platform/VoiceWaveformExtractor.kt
-          grep -Fq 'Palette.quaternary' lib/features/chat/view/widget/voice_trim_editor.dart
-          grep -Fq 'Palette.accent' lib/features/chat/view/widget/voice_trim_editor.dart
+          grep -Fq 'themeColors.skeletonBase' lib/features/chat/view/widget/voice_trim_editor.dart
+          grep -Fq 'themeColors.primaryAccent' lib/features/chat/view/widget/voice_trim_editor.dart
           ! grep -Fq '_wavePattern' lib/features/chat/view/widget/zenora_voice_message_widget.dart
           ! grep -Fq 'PlayerController()' lib/features/chat/view/widget/zenora_voice_message_widget.dart
           echo "Covered by the full Flutter CI suite: test/features/chat/widgets/voice_trim_editor_test.dart"
