@@ -23,7 +23,7 @@ import 'package:telware_cross_platform/core/view/widget/highlight_text_widget.da
 import 'package:telware_cross_platform/features/chat/enum/chatting_enums.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
 import 'package:telware_cross_platform/features/chat/repository/sticker_repository.dart';
-import 'package:telware_cross_platform/features/chat/services/zenora_media_transfer_manager.dart';
+import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_export_service.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_music_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_music_message_widget.dart';
