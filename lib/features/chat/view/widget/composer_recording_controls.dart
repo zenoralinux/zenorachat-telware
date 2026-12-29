@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/constants/keys.dart';
-import 'package:telware_cross_platform/core/theme/palette.dart';
+import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/view/widget/lottie_viewer.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/slide_to_cancel_widget.dart';
 
@@ -51,6 +51,7 @@ class ComposerRecordingControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeColors = ZenoraThemeColors.of(context);
     return Row(
       children: [
         const LottieViewer(
@@ -79,7 +80,7 @@ class ComposerRecordingControls extends StatelessWidget {
                 child: Text(
                   'CANCEL',
                   style: TextStyle(
-                    color: Palette.accent,
+                    color: themeColors.primaryAccent,
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
                   ),
@@ -91,15 +92,15 @@ class ComposerRecordingControls extends StatelessWidget {
             tooltip: isPaused ? 'Resume recording' : 'Pause recording',
             icon: Icon(
               isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-              color: Palette.accent,
+              color: themeColors.primaryAccent,
             ),
             onPressed: onPauseToggle,
           ),
           IconButton(
             tooltip: 'Finish recording',
-            icon: const Icon(
+            icon: Icon(
               Icons.stop_circle_outlined,
-              color: Palette.accent,
+              color: themeColors.primaryAccent,
             ),
             onPressed: onFinish,
           ),
