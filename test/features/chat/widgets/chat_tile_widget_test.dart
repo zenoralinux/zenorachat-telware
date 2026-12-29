@@ -509,7 +509,7 @@ void main() {
       expect(previewText.normalStyle?.color, Palette.accent);
       expect(
         reactionIcon.color,
-        previewText.normalStyle.color,
+        previewText.normalStyle?.color,
         reason: 'Reaction heart and the message preview text use one color.',
       );
     });
