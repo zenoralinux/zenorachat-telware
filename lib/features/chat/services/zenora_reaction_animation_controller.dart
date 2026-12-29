@@ -9,6 +9,7 @@ class ZenoraReactionAnimationEvent {
     required this.emoji,
     required this.sequence,
     required this.source,
+    required this.createdAt,
   });
 
   final int messageId;
