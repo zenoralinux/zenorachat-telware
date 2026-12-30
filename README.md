@@ -31,7 +31,7 @@ flutter run
 
 The supported production package is the Android `arm64-v8a` APK. The GitHub Actions workflow `.github/workflows/zenora-release-apk.yml` generates the launcher icon from `assets/icon/zenora_chat_icon.png`, builds the release APK, and publishes the APK and SHA-256 checksum to GitHub Releases.
 
-The APK is signed in CI with the repository's private Zenora release key. Configure the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` Actions secrets; the private keystore itself must never be committed to the repository. The workflow verifies the signing certificate fingerprint before calculating the published APK checksum.
+The APK is signed in CI with the repository's private Zenora release key. Configure the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` Actions secrets; the private keystore itself must never be committed to the repository. The workflow verifies the signing certificate fingerprint before calculating the published APK checksum. The certificate check reads the `apksigner` V3 signer output and compares its SHA-256 digest with the pinned Zenora certificate.
 
 ## Branding
 
