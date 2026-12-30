@@ -733,26 +733,7 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                               child: Row(
                                 children: [
                                   Expanded(
-                                    child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 220),
-                            switchInCurve: Curves.easeOutCubic,
-                            switchOutCurve: Curves.easeInCubic,
-                            transitionBuilder: (child, animation) {
-                              final offset = Tween<Offset>(
-                                begin: const Offset(.12, 0),
-                                end: Offset.zero,
-                              ).animate(animation);
-                              return FadeTransition(
-                                opacity: animation,
-                                child: SlideTransition(
-                                  position: offset,
-                                  child: child,
-                                ),
-                              );
-                            },
-                            child: _showingReaders
-                                ? _readerView(menuHeight)
-                                : SingleChildScrollView(
+                                    child: SingleChildScrollView(
                                       scrollDirection: Axis.horizontal,
                                       physics:
                                           const BouncingScrollPhysics(),
@@ -786,7 +767,6 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                                         ],
                                       ),
                                     ),
-                          ),
                                   ),
                                   if (widget.onMoreReactions != null)
                                     SizedBox(
@@ -836,7 +816,26 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                           clipBehavior: Clip.antiAlias,
                           child: ConstrainedBox(
                             constraints: BoxConstraints(maxHeight: menuHeight),
-                            child: SingleChildScrollView(
+                            child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 220),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            transitionBuilder: (child, animation) {
+                              final offset = Tween<Offset>(
+                                begin: const Offset(.12, 0),
+                                end: Offset.zero,
+                              ).animate(animation);
+                              return FadeTransition(
+                                opacity: animation,
+                                child: SlideTransition(
+                                  position: offset,
+                                  child: child,
+                                ),
+                              );
+                            },
+                            child: _showingReaders
+                                ? _readerView(menuHeight)
+                                : SingleChildScrollView(
                               physics: const BouncingScrollPhysics(),
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
@@ -960,6 +959,7 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                                 ],
                               ),
                             ),
+                          ),
                           ),
                         ),
                       ),
