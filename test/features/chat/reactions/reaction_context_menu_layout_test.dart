@@ -141,7 +141,7 @@ void main() {
       expect(find.descendant(of: capsule, matching: previewFor(emoji)),
           findsOneWidget);
     }
-    expect(find.descendant(of: capsule, matching: find.text('😮')),
+    expect(find.descendant(of: capsule, matching: previewFor('😮')),
         findsNothing);
     expect(tester.takeException(), isNull);
   });
