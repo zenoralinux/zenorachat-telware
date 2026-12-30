@@ -3,16 +3,23 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' show DateFormat;
+import 'package:telware_cross_platform/core/models/message_model.dart';
+import 'package:telware_cross_platform/core/providers/user_provider.dart';
+import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_overlay_avatar_loader.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_emoji_preview.dart';
+import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
+import 'package:telware_cross_platform/features/home/repository/home_remote_repository.dart';
 
 /// Telegram-inspired reaction preview. Every surface is positioned relative
 /// to the pressed emoji anchor rather than to the centre of the display.
-class ZenoraReactionPreviewOverlay extends StatefulWidget {
+class ZenoraReactionPreviewOverlay extends ConsumerStatefulWidget {
   const ZenoraReactionPreviewOverlay({
     super.key,
     required this.messageId,
@@ -75,18 +82,19 @@ class ZenoraReactionPreviewOverlay extends StatefulWidget {
   }
 
   @override
-  State<ZenoraReactionPreviewOverlay> createState() =>
+  ConsumerState<ZenoraReactionPreviewOverlay> createState() =>
       _ZenoraReactionPreviewOverlayState();
 }
 
 class _ZenoraReactionPreviewOverlayState
-    extends State<ZenoraReactionPreviewOverlay>
+    extends ConsumerState<ZenoraReactionPreviewOverlay>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _progress;
   bool _loading = true;
   bool _identitiesHidden = false;
   bool _closing = false;
+  String _openingUserId = '';
   String? _error;
   int _total = 0;
   List<Map<String, dynamic>> _users = <Map<String, dynamic>>[];
@@ -193,6 +201,60 @@ class _ZenoraReactionPreviewOverlayState
       if (source.isEmpty) return Future<Uint8List?>.value(null);
       return ZenoraApiClient.instance.downloadReactionAvatarBytes(source);
     });
+  }
+
+  Future<void> _openUserChat(Map<String, dynamic> user) async {
+    if (_closing || _openingUserId.isNotEmpty) return;
+
+    final userId =
+        (user['id'] ?? user['user_id'] ?? user['userId'] ?? '').toString().trim();
+    final currentUserId = ref.read(userProvider)?.id?.trim() ?? '';
+    if (userId.isEmpty ||
+        int.tryParse(userId) == null ||
+        currentUserId.isEmpty ||
+        userId == currentUserId) {
+      return;
+    }
+
+    _openingUserId = userId;
+    try {
+      final chatsViewModel = ref.read(chatsViewModelProvider.notifier);
+      final otherUser = await chatsViewModel.getUser(userId);
+      if (!mounted) return;
+      if (otherUser == null || otherUser.id == null) {
+        throw StateError('Could not load this user.');
+      }
+
+      final openedChat = await ref
+          .read(homeRemoteRepositoryProvider)
+          .openDirectChat(
+            currentUserId: currentUserId,
+            otherUser: otherUser,
+          );
+      if (!mounted) return;
+
+      final cachedChat = chatsViewModel.getChatById(openedChat.id ?? '');
+      final chat = cachedChat ?? openedChat;
+      if (cachedChat == null) {
+        chatsViewModel.addChat(openedChat);
+      }
+
+      // Capture the router before removing this root-overlay entry. The
+      // reaction preview closes first, then the selected private chat opens.
+      final router = GoRouter.of(context);
+      await _dismiss();
+      router.push(
+        Routes.chatScreen,
+        extra: <dynamic>[chat, const <MessageModel>[]],
+      );
+    } catch (error) {
+      if (!mounted) return;
+      _openingUserId = '';
+      debugPrint('Could not open reaction user chat: $error');
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(content: Text('Could not open private chat.')),
+      );
+    }
   }
 
   String _reactionTime(dynamic value) {
@@ -374,55 +436,62 @@ class _ZenoraReactionPreviewOverlayState
             : username.isNotEmpty
                 ? username
                 : 'ZenoraChat user';
-        return SizedBox(
-          height: 52,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 13),
-            child: Row(
-              children: [
-                _avatarCircle(user, 34),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: ZenoraThemeColors.of(context).primaryText,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Row(
+        return Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => _openUserChat(user),
+            child: SizedBox(
+              height: 52,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 13),
+                child: Row(
+                  children: [
+                    _avatarCircle(user, 34),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(
-                            Icons.favorite_border_rounded,
-                            color: ZenoraThemeColors.of(context).secondaryText,
-                            size: 12,
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              _reactionTime(user['reacted_at']),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: ZenoraThemeColors.of(context).secondaryText,
-                                fontSize: 11,
-                              ),
+                          Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: ZenoraThemeColors.of(context).primaryText,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
                             ),
+                          ),
+                          const SizedBox(height: 3),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.favorite_border_rounded,
+                                color: ZenoraThemeColors.of(context).secondaryText,
+                                size: 12,
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  _reactionTime(user['reacted_at']),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: ZenoraThemeColors.of(context).secondaryText,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         );
@@ -510,22 +579,63 @@ class _ZenoraReactionPreviewOverlayState
     final safePadding = MediaQuery.paddingOf(context);
     const desiredHeroSize = 88.0;
     const capsuleHeight = 44.0;
+    const cardGap = 10.0;
+    final safeTop = safePadding.top + 12;
     final safeBottom = screen.height - safePadding.bottom - 12;
+    final sourceCenter = widget.anchorRect.center;
+
+    // The compact reaction capsule belongs to the original message reaction.
+    // Keep its centre tied to that anchor; never derive it from the enlarged
+    // emoji's animated target rectangle.
+    final capsuleTop = (sourceCenter.dy - capsuleHeight / 2)
+        .clamp(safeTop, math.max(safeTop, safeBottom - capsuleHeight))
+        .toDouble();
+    final capsuleBottom = capsuleTop + capsuleHeight;
+    final capsuleCenter = Offset(
+      sourceCenter.dx,
+      capsuleTop + capsuleHeight / 2,
+    );
+
     final sourceSize = math.min(
       widget.anchorRect.width,
       widget.anchorRect.height,
     ).clamp(18.0, 34.0).toDouble();
-    final sourceCenter = widget.anchorRect.center;
 
-    // Preserve the exact emoji center throughout the transition. Only its
-    // size may be reduced when the source sits very close to a screen edge.
+    final cardWidth = math.min(280.0, screen.width - 24).toDouble();
+    final cardLeft = (sourceCenter.dx - cardWidth / 2)
+        .clamp(12.0, math.max(12.0, screen.width - cardWidth - 12))
+        .toDouble();
+
+    // Place the details card on the side of the anchored capsule with more
+    // usable room. This keeps the layout stable near both top and bottom edges.
+    final belowCardTop = capsuleBottom + cardGap;
+    final availableBelow = math.max(0.0, safeBottom - belowCardTop).toDouble();
+    final availableAbove =
+        math.max(0.0, capsuleTop - safeTop - cardGap).toDouble();
+    final desiredCardHeight = _cardHeight(320.0);
+    final placeCardBelow = availableBelow >= desiredCardHeight ||
+        availableBelow >= availableAbove;
+    final availableCardHeight =
+        placeCardBelow ? availableBelow : availableAbove;
+    final cardHeight =
+        _cardHeight(math.min(320.0, availableCardHeight).toDouble());
+    final cardTop = placeCardBelow
+        ? belowCardTop
+        : math.max(safeTop, capsuleTop - cardGap - cardHeight);
+
+    // The enlarged emoji is a separate decorative layer. It animates away
+    // from the fixed capsule, opposite the details card, so the two surfaces
+    // never compete for the capsule's anchor position.
+    final heroSpace = placeCardBelow
+        ? math.max(0.0, capsuleTop - safeTop)
+        : math.max(0.0, safeBottom - capsuleBottom);
     final horizontalClearance = math.min(
       sourceCenter.dx - 4,
       screen.width - sourceCenter.dx - 4,
     ).toDouble();
     final verticalClearance = math.min(
-      sourceCenter.dy - 4,
-      screen.height - sourceCenter.dy - 4,
+      sourceCenter.dy - safeTop,
+      safeBottom - sourceCenter.dy,
     ).toDouble();
     final edgeClearance = math.max(
       12.0,
@@ -533,36 +643,26 @@ class _ZenoraReactionPreviewOverlayState
     ).toDouble();
     final heroSize = math.min(
       desiredHeroSize,
-      edgeClearance * 2,
+      math.min(
+        edgeClearance * 2,
+        math.max(18.0, heroSpace - 8),
+      ),
     ).toDouble();
-
+    final heroOffset = capsuleHeight / 2 + heroSize / 2 + 8;
+    final heroCenter = Offset(
+      capsuleCenter.dx,
+      capsuleCenter.dy + (placeCardBelow ? -heroOffset : heroOffset),
+    );
     final sourceRect = Rect.fromCenter(
       center: sourceCenter,
       width: sourceSize,
       height: sourceSize,
     );
     final targetRect = Rect.fromCenter(
-      center: sourceCenter,
+      center: heroCenter,
       width: heroSize,
       height: heroSize,
     );
-
-    final cardWidth = math.min(280.0, screen.width - 24).toDouble();
-    final cardLeft = (sourceCenter.dx - cardWidth / 2)
-        .clamp(12.0, math.max(12.0, screen.width - cardWidth - 12))
-        .toDouble();
-
-    // The visual order is fixed: anchored animated emoji, user card, then
-    // the compact reaction summary. The card never jumps above the emoji.
-    final cardTop = targetRect.bottom + 12;
-    final availableCardHeight = math.max(
-      0.0,
-      safeBottom - cardTop - capsuleHeight - 8,
-    ).toDouble();
-    final maxCardHeight = math.min(320.0, availableCardHeight).toDouble();
-    final cardHeight = _cardHeight(maxCardHeight);
-    final capsuleTop = cardTop + cardHeight + 8;
-    final showCapsule = capsuleTop + capsuleHeight <= safeBottom;
 
     return WillPopScope(
       onWillPop: () async {
@@ -624,10 +724,7 @@ class _ZenoraReactionPreviewOverlayState
                   opacity: progress,
                   child: Transform.translate(
                     offset: Offset(0, 8 * (1 - progress)),
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {},
-                      child: ClipRRect(
+                    child: ClipRRect(
                         borderRadius: BorderRadius.circular(18),
                         child: BackdropFilter(
                           filter: ui.ImageFilter.blur(
@@ -655,28 +752,20 @@ class _ZenoraReactionPreviewOverlayState
                             child: _cardBody(),
                           ),
                         ),
-                      ),
                     ),
                   ),
                 ),
-              ),
-              if (showCapsule)
-                AnimatedPositioned(
+              AnimatedPositioned(
                   key: const ValueKey<String>('reaction-preview-capsule'),
                   duration: const Duration(milliseconds: 170),
                   curve: Curves.easeOutCubic,
-                  top: capsuleTop,
-                  left: cardLeft,
-                  width: cardWidth,
-                  child: Center(
-                    child: Opacity(
+                top: capsuleTop,
+                left: cardLeft,
+                width: cardWidth,
+                child: Center(
+                  child: Opacity(
                       opacity: progress,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {},
-                        child: _reactionCapsule(),
-                      ),
-                    ),
+                    child: _reactionCapsule(),
                   ),
                 ),
             ],
