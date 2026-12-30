@@ -5,11 +5,13 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_overlay_avatar_loader.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_emoji_preview.dart';
 
-/// Telegram-inspired reaction detail preview. The source reaction capsule is
-/// never removed or re-laid out; this surface is drawn in the root Overlay.
+/// Telegram-inspired reaction preview. Every surface is positioned relative
+/// to the pressed emoji anchor rather than to the centre of the display.
 class ZenoraReactionPreviewOverlay extends StatefulWidget {
   const ZenoraReactionPreviewOverlay({
     super.key,
@@ -19,6 +21,7 @@ class ZenoraReactionPreviewOverlay extends StatefulWidget {
     required this.onDismiss,
     this.identitiesHidden = false,
     this.detailsLoader,
+    this.avatarLoader,
   });
 
   final int messageId;
@@ -27,6 +30,7 @@ class ZenoraReactionPreviewOverlay extends StatefulWidget {
   final VoidCallback onDismiss;
   final bool identitiesHidden;
   final Future<Map<String, dynamic>> Function()? detailsLoader;
+  final ZenoraOverlayAvatarLoader? avatarLoader;
 
   static void show({
     required BuildContext context,
@@ -34,6 +38,7 @@ class ZenoraReactionPreviewOverlay extends StatefulWidget {
     required String emoji,
     bool identitiesHidden = false,
     Future<Map<String, dynamic>> Function()? detailsLoader,
+    ZenoraOverlayAvatarLoader? avatarLoader,
   }) {
     if (messageId <= 0 || emoji.trim().isEmpty) return;
     final overlay = Overlay.of(context, rootOverlay: true);
@@ -62,6 +67,7 @@ class ZenoraReactionPreviewOverlay extends StatefulWidget {
         anchorRect: anchorRect,
         identitiesHidden: identitiesHidden,
         detailsLoader: detailsLoader,
+        avatarLoader: avatarLoader,
         onDismiss: removeEntry,
       ),
     );
@@ -130,12 +136,10 @@ class _ZenoraReactionPreviewOverlayState
   }
 
   Future<void> _loadDetails() async {
-    if (mounted) {
-      setState(() {
-        _loading = true;
-        _error = null;
-      });
-    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final payload = await (widget.detailsLoader?.call() ??
           ZenoraApiClient.instance.fetchMessageReactionDetails(
@@ -173,13 +177,22 @@ class _ZenoraReactionPreviewOverlayState
     if (mounted) widget.onDismiss();
   }
 
-  Future<Uint8List?> _avatar(String rawUrl) {
-    final url = rawUrl.trim();
-    if (url.isEmpty) return Future<Uint8List?>.value(null);
-    return _avatarFutures.putIfAbsent(
-      url,
-      () => ZenoraApiClient.instance.downloadReactionAvatarBytes(url),
-    );
+  Future<Uint8List?> _avatar(String userId, String rawSource) {
+    final id = userId.trim();
+    final source = rawSource.trim();
+    final cacheKey = '${id.isEmpty ? 'unknown' : id}|$source';
+    return _avatarFutures.putIfAbsent(cacheKey, () {
+      final loader = widget.avatarLoader;
+      if (loader != null) {
+        return loader(
+          userId: id,
+          avatarSource: source,
+          isReactionThumbnail: true,
+        );
+      }
+      if (source.isEmpty) return Future<Uint8List?>.value(null);
+      return ZenoraApiClient.instance.downloadReactionAvatarBytes(source);
+    });
   }
 
   String _reactionTime(dynamic value) {
@@ -198,24 +211,32 @@ class _ZenoraReactionPreviewOverlayState
   }
 
   Widget _avatarCircle(Map<String, dynamic> user, double size) {
-    final name = (user['display_name'] ?? user['username'] ?? 'User')
-        .toString()
-        .trim();
+    final displayName =
+        (user['display_name'] ?? user['username'] ?? 'User').toString().trim();
+    final userId =
+        (user['id'] ?? user['user_id'] ?? user['userId'] ?? '').toString().trim();
+    final identity = userId.isNotEmpty ? 'user:$userId' : displayName;
+    final rawSource =
+        (user['avatar_url'] ?? user['avatar_path'] ?? '').toString();
+
     return FutureBuilder<Uint8List?>(
-      future: _avatar((user['avatar_url'] ?? '').toString()),
+      future: _avatar(userId, rawSource),
       builder: (context, snapshot) {
         final bytes = snapshot.data;
         return CircleAvatar(
           radius: size / 2,
-          backgroundColor: ZenoraThemeColors.of(context).surfaceSecondary,
-          backgroundImage: bytes == null ? null : MemoryImage(bytes),
-          child: bytes == null
+          backgroundColor: ZenoraAvatarAccent.forIdentityKey(identity),
+          backgroundImage:
+              bytes == null || bytes.isEmpty ? null : MemoryImage(bytes),
+          child: bytes == null || bytes.isEmpty
               ? Text(
-                  name.isNotEmpty ? name.characters.first.toUpperCase() : '?',
+                  displayName.isNotEmpty
+                      ? displayName.characters.first.toUpperCase()
+                      : '?',
                   style: TextStyle(
-                    color: ZenoraThemeColors.of(context).primaryText,
+                    color: Colors.white,
                     fontSize: size * .38,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                   ),
                 )
               : null,
@@ -229,8 +250,8 @@ class _ZenoraReactionPreviewOverlayState
     return ListView.builder(
       key: const ValueKey<String>('reaction-preview-skeleton'),
       physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      itemCount: 3,
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      itemCount: 2,
       itemBuilder: (context, index) => SizedBox(
         height: 52,
         child: Padding(
@@ -271,12 +292,27 @@ class _ZenoraReactionPreviewOverlayState
     );
   }
 
+  double _cardHeight(double maxHeight) {
+    final boundedMax = math.max(64.0, maxHeight);
+    if (_loading) return math.min(112.0, boundedMax);
+    if (_error != null) return math.min(128.0, boundedMax);
+    if (_identitiesHidden || _users.isEmpty) return math.min(64.0, boundedMax);
+
+    const rowHeight = 52.0;
+    const rowGap = 4.0;
+    const verticalPadding = 8.0;
+    final desired = verticalPadding +
+        (_users.length * rowHeight) +
+        (math.max(0, _users.length - 1) * rowGap);
+    return math.min(desired, boundedMax);
+  }
+
   Widget _cardBody() {
     if (_loading) return _skeleton();
     if (_error != null) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -326,13 +362,9 @@ class _ZenoraReactionPreviewOverlayState
     }
     return ListView.separated(
       key: const ValueKey<String>('reaction-preview-users'),
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       itemCount: _users.length,
-      separatorBuilder: (_, __) => Divider(
-        height: 1,
-        indent: 62,
-        color: ZenoraThemeColors.of(context).surfaceSecondary,
-      ),
+      separatorBuilder: (_, __) => const SizedBox(height: 4),
       itemBuilder: (context, index) {
         final user = _users[index];
         final displayName = (user['display_name'] ?? '').toString().trim();
@@ -343,7 +375,7 @@ class _ZenoraReactionPreviewOverlayState
                 ? username
                 : 'ZenoraChat user';
         return SizedBox(
-          height: 51,
+          height: 52,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 13),
             child: Row(
@@ -374,11 +406,15 @@ class _ZenoraReactionPreviewOverlayState
                             size: 12,
                           ),
                           const SizedBox(width: 4),
-                          Text(
-                            _reactionTime(user['reacted_at']),
-                            style: TextStyle(
-                              color: ZenoraThemeColors.of(context).secondaryText,
-                              fontSize: 11,
+                          Expanded(
+                            child: Text(
+                              _reactionTime(user['reacted_at']),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: ZenoraThemeColors.of(context).secondaryText,
+                                fontSize: 11,
+                              ),
                             ),
                           ),
                         ],
@@ -405,7 +441,7 @@ class _ZenoraReactionPreviewOverlayState
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: ZenoraThemeColors.of(context).surface.withOpacity(.82),
+            color: ZenoraThemeColors.of(context).surface.withOpacity(.88),
             borderRadius: BorderRadius.circular(28),
             border: Border.all(
               color: ZenoraThemeColors.of(context).primaryText.withOpacity(.10),
@@ -472,34 +508,60 @@ class _ZenoraReactionPreviewOverlayState
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
     final safePadding = MediaQuery.paddingOf(context);
+    const heroSize = 88.0;
+    const capsuleHeight = 44.0;
+    final safeTop = safePadding.top + 12;
+    final safeBottom = screen.height - safePadding.bottom - 12;
     final sourceSize = math.min(
       widget.anchorRect.width,
       widget.anchorRect.height,
-    ).clamp(20.0, 40.0).toDouble();
+    ).clamp(18.0, 34.0).toDouble();
+    final sourceCenter = widget.anchorRect.center;
+    final heroCenter = Offset(
+      sourceCenter.dx
+          .clamp(heroSize / 2 + 8, screen.width - heroSize / 2 - 8)
+          .toDouble(),
+      sourceCenter.dy
+          .clamp(safeTop + heroSize / 2, safeBottom - heroSize / 2)
+          .toDouble(),
+    );
     final sourceRect = Rect.fromCenter(
-      center: widget.anchorRect.center,
+      center: sourceCenter,
       width: sourceSize,
       height: sourceSize,
     );
-    const heroSize = 136.0;
-    final heroCenterY = math.min(
-      screen.height * .41,
-      screen.height - safePadding.bottom - 260,
-    ).clamp(136.0, math.max(136.0, screen.height - 185)).toDouble();
     final targetRect = Rect.fromCenter(
-      center: Offset(screen.width / 2, heroCenterY),
+      center: heroCenter,
       width: heroSize,
       height: heroSize,
     );
-    final cardWidth = math.min(280.0, screen.width - 40);
-    final cardHeight = math.min(190.0, screen.height * .225);
-    final cardTop = (targetRect.bottom + 20)
-        .clamp(16.0, math.max(16.0, screen.height - cardHeight - 76))
+
+    final cardWidth = math.min(280.0, screen.width - 24);
+    final cardLeft = (heroCenter.dx - cardWidth / 2)
+        .clamp(12.0, math.max(12.0, screen.width - cardWidth - 12))
         .toDouble();
-    final capsuleTop = math.min(
-      screen.height - safePadding.bottom - 46,
-      cardTop + cardHeight + 12,
-    );
+    final maxCardHeight = math.min(320.0, (safeBottom - safeTop) * .42);
+    final cardHeight = _cardHeight(maxCardHeight);
+    final belowSpace = safeBottom - targetRect.bottom - 12;
+    final aboveSpace = targetRect.top - safeTop - 12;
+    final requiredStackSpace = cardHeight + capsuleHeight + 16;
+    final placeBelow =
+        belowSpace >= requiredStackSpace || belowSpace >= aboveSpace;
+    final rawCardTop = placeBelow
+        ? targetRect.bottom + 12
+        : targetRect.top - cardHeight - 12;
+    final cardTop = rawCardTop
+        .clamp(safeTop, math.max(safeTop, safeBottom - cardHeight))
+        .toDouble();
+    final rawCapsuleTop = placeBelow
+        ? cardTop + cardHeight + 8
+        : cardTop - capsuleHeight - 8;
+    final showCapsule = placeBelow
+        ? rawCapsuleTop + capsuleHeight <= safeBottom
+        : rawCapsuleTop >= safeTop;
+    final capsuleTop = rawCapsuleTop
+        .clamp(safeTop, math.max(safeTop, safeBottom - capsuleHeight))
+        .toDouble();
 
     return WillPopScope(
       onWillPop: () async {
@@ -531,6 +593,7 @@ class _ZenoraReactionPreviewOverlayState
                 ),
               ),
               Positioned.fromRect(
+                key: const ValueKey<String>('reaction-preview-hero'),
                 rect: heroRect,
                 child: IgnorePointer(
                   child: Opacity(
@@ -543,29 +606,35 @@ class _ZenoraReactionPreviewOverlayState
                   ),
                 ),
               ),
-              Positioned(
-                top: cardTop + 10 * (1 - progress),
-                left: (screen.width - cardWidth) / 2,
+              AnimatedPositioned(
+                key: const ValueKey<String>('reaction-preview-card'),
+                duration: const Duration(milliseconds: 170),
+                curve: Curves.easeOutCubic,
+                top: cardTop + 8 * (1 - progress),
+                left: cardLeft,
                 width: cardWidth,
                 height: cardHeight,
                 child: Opacity(
                   opacity: progress,
                   child: Transform.translate(
-                    offset: Offset(0, 10 * (1 - progress)),
+                    offset: Offset(0, 8 * (1 - progress)),
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () {},
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(18),
                         child: BackdropFilter(
                           filter: ui.ImageFilter.blur(
                             sigmaX: 18,
                             sigmaY: 18,
                           ),
                           child: Container(
+                            key: const ValueKey<String>(
+                              'reaction-preview-card-surface',
+                            ),
                             decoration: BoxDecoration(
-                              color: themeColors.surface.withOpacity(.76),
-                              borderRadius: BorderRadius.circular(20),
+                              color: themeColors.surface.withOpacity(.88),
+                              borderRadius: BorderRadius.circular(18),
                               border: Border.all(
                                 color: themeColors.primaryText.withOpacity(.10),
                               ),
@@ -585,21 +654,25 @@ class _ZenoraReactionPreviewOverlayState
                   ),
                 ),
               ),
-              Positioned(
-                top: capsuleTop,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: Opacity(
-                    opacity: progress,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {},
-                      child: _reactionCapsule(),
+              if (showCapsule)
+                AnimatedPositioned(
+                  key: const ValueKey<String>('reaction-preview-capsule'),
+                  duration: const Duration(milliseconds: 170),
+                  curve: Curves.easeOutCubic,
+                  top: capsuleTop,
+                  left: cardLeft,
+                  width: cardWidth,
+                  child: Center(
+                    child: Opacity(
+                      opacity: progress,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {},
+                        child: _reactionCapsule(),
+                      ),
                     ),
                   ),
                 ),
-              ),
             ],
           );
         },
