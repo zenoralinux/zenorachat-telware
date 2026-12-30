@@ -1476,13 +1476,17 @@ jobs:
           flutter analyze --no-fatal-warnings --no-fatal-infos \
             lib/features/chat/utils/zenora_message_emoji.dart \
             lib/features/chat/utils/zenora_reaction_display_policy.dart \
+            lib/features/chat/utils/zenora_reaction_layout.dart \
             lib/features/chat/view/widget/zenora_animated_message_emoji.dart \
+            lib/features/chat/view/widget/zenora_animated_reaction_icon.dart \
             lib/features/chat/view/widget/zenora_reaction_emoji_preview.dart \
             lib/features/chat/view/widget/floating_menu_overlay.dart \
             lib/features/chat/view/widget/message_tile_widget.dart
           flutter test test/features/chat/reactions/zenora_message_emoji_test.dart
           flutter test test/features/chat/reactions/zenora_reaction_display_policy_test.dart
+          flutter test test/features/chat/reactions/zenora_reaction_layout_test.dart
           flutter test test/features/chat/reactions/reaction_context_menu_layout_test.dart
+          flutter test test/features/chat/widgets/message_tile_widget_test.dart
           echo "Reaction display rules, one-shot context previews and standalone animated emoji verified."
 
       - name: Build release APK
