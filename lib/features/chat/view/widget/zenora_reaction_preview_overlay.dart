@@ -51,6 +51,10 @@ class ZenoraReactionPreviewOverlay extends StatefulWidget {
     bool identitiesHidden = false,
     Future<Map<String, dynamic>> Function()? detailsLoader,
     ZenoraOverlayAvatarLoader? avatarLoader,
+    Future<void> Function(
+      Map<String, dynamic> user,
+      Future<void> Function() dismiss,
+    )? onUserTap,
   }) {
     if (messageId <= 0 || emoji.trim().isEmpty) return;
     final overlay = Overlay.of(context, rootOverlay: true);
@@ -88,6 +92,7 @@ class ZenoraReactionPreviewOverlay extends StatefulWidget {
         identitiesHidden: identitiesHidden,
         detailsLoader: detailsLoader,
         avatarLoader: avatarLoader,
+        onUserTap: onUserTap,
         onDismiss: removeEntry,
       ),
     );
