@@ -13,6 +13,7 @@ on:
       - feat/zenora-reaction-telegram-parity-20261230
       - fix/zenora-reaction-pill-telegram-geometry-20261230
       - feat/zenora-readby-reaction-preview-20261230
+      - fix/zenora-reaction-preview-anchor-card-avatar-cache-20261230
       - feat/zenora-in-chat-search-api-integration-20261223
       - fix/zenora-search-presence-room-preview-20261223
       - fix/zenora-voice-video-note-reply-20261223
