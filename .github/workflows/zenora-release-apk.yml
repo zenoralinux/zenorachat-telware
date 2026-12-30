@@ -854,7 +854,9 @@ jobs:
           grep -Fq 'downloadReactionAvatarBytes' lib/core/services/zenora_api_client.dart
           grep -Fq 'reactionAvatarUrl' lib/core/services/zenora_api_client.dart
           grep -Fq 'MemoryImage(bytes)' lib/features/chat/view/widget/zenora_reaction_details_sheet.dart
-          grep -Fq 'downloadReactionAvatarBytes(normalizedAvatarUrl)' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'normalizedAvatarUrl.isEmpty' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'downloadReactionAvatarBytes(' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'normalizedAvatarUrl,' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'ZenoraReactionLayout.capsuleHeight' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'ZenoraReactionLayout.avatarStackWidth' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'ZenoraReactionLayout.avatarOffset' lib/features/chat/view/widget/message_tile_widget.dart
