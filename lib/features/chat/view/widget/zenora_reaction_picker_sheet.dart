@@ -154,9 +154,9 @@ class _ZenoraReactionPickerSheetState
                       buttonIconColor: colors.secondaryText,
                       customSearchView: (config, state, showEmojiView) =>
                           ZenoraReactionPickerSearchView(
-                        config: config,
-                        state: state,
-                        onBack: showEmojiView,
+                        config,
+                        state,
+                        showEmojiView,
                       ),
                     ),
                   ),

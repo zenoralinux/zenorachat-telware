@@ -60,7 +60,8 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 80));
 
         expect(find.text('Choose a reaction'), findsOneWidget);
         expect(find.byType(ZenoraReactionEmojiPreview), findsOneWidget);
