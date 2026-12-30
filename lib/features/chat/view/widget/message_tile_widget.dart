@@ -572,7 +572,8 @@ class MessageTileWidget extends ConsumerWidget {
                         ],
                       ],
                     ),
-                  );
+                  ),
+                );
                     },
                 ),
               ),
