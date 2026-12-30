@@ -3,23 +3,17 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' show DateFormat;
-import 'package:telware_cross_platform/core/models/message_model.dart';
-import 'package:telware_cross_platform/core/providers/user_provider.dart';
-import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_overlay_avatar_loader.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_emoji_preview.dart';
-import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
-import 'package:telware_cross_platform/features/home/repository/home_remote_repository.dart';
 
 /// Telegram-inspired reaction preview with independent capsule and emoji anchors.
 /// The capsule remains at the original reaction; only the enlarged emoji moves.
-class ZenoraReactionPreviewOverlay extends ConsumerStatefulWidget {
+class ZenoraReactionPreviewOverlay extends StatefulWidget {
   const ZenoraReactionPreviewOverlay({
     super.key,
     required this.messageId,
@@ -30,6 +24,7 @@ class ZenoraReactionPreviewOverlay extends ConsumerStatefulWidget {
     this.identitiesHidden = false,
     this.detailsLoader,
     this.avatarLoader,
+    this.onUserTap,
   });
 
   final int messageId;
@@ -43,6 +38,10 @@ class ZenoraReactionPreviewOverlay extends ConsumerStatefulWidget {
   final bool identitiesHidden;
   final Future<Map<String, dynamic>> Function()? detailsLoader;
   final ZenoraOverlayAvatarLoader? avatarLoader;
+  final Future<void> Function(
+    Map<String, dynamic> user,
+    Future<void> Function() dismiss,
+  )? onUserTap;
 
   static void show({
     required BuildContext context,
@@ -96,12 +95,12 @@ class ZenoraReactionPreviewOverlay extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<ZenoraReactionPreviewOverlay> createState() =>
+  State<ZenoraReactionPreviewOverlay> createState() =>
       _ZenoraReactionPreviewOverlayState();
 }
 
 class _ZenoraReactionPreviewOverlayState
-    extends ConsumerState<ZenoraReactionPreviewOverlay>
+    extends State<ZenoraReactionPreviewOverlay>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _progress;
@@ -222,52 +221,18 @@ class _ZenoraReactionPreviewOverlayState
 
     final userId =
         (user['id'] ?? user['user_id'] ?? user['userId'] ?? '').toString().trim();
-    final currentUserId = ref.read(userProvider)?.id?.trim() ?? '';
-    if (userId.isEmpty ||
-        int.tryParse(userId) == null ||
-        currentUserId.isEmpty ||
-        userId == currentUserId) {
-      return;
-    }
+    if (userId.isEmpty || int.tryParse(userId) == null) return;
+
+    final onUserTap = widget.onUserTap;
+    if (onUserTap == null) return;
 
     _openingUserId = userId;
     try {
-      final chatsViewModel = ref.read(chatsViewModelProvider.notifier);
-      final otherUser = await chatsViewModel.getUser(userId);
-      if (!mounted) return;
-      if (otherUser == null || otherUser.id == null) {
-        throw StateError('Could not load this user.');
-      }
-
-      final openedChat = await ref
-          .read(homeRemoteRepositoryProvider)
-          .openDirectChat(
-            currentUserId: currentUserId,
-            otherUser: otherUser,
-          );
-      if (!mounted) return;
-
-      final cachedChat = chatsViewModel.getChatById(openedChat.id ?? '');
-      final chat = cachedChat ?? openedChat;
-      if (cachedChat == null) {
-        chatsViewModel.addChat(openedChat);
-      }
-
-      // Capture the router before removing this root-overlay entry. The
-      // reaction preview closes first, then the selected private chat opens.
-      final router = GoRouter.of(context);
-      await _dismiss();
-      router.push(
-        Routes.chatScreen,
-        extra: <dynamic>[chat, const <MessageModel>[]],
-      );
+      await onUserTap(user, _dismiss);
     } catch (error) {
       if (!mounted) return;
       _openingUserId = '';
       debugPrint('Could not open reaction user chat: $error');
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(content: Text('Could not open private chat.')),
-      );
     }
   }
 
