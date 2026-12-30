@@ -444,7 +444,7 @@ class MessageTileWidget extends ConsumerWidget {
     }
     return '${compact(count / 1000000, count < 10000000 ? 1 : 0)}M';
   }
-  Widget _buildReactionBar(BuildContext context) {
+  Widget _buildReactionBar(BuildContext context, WidgetRef ref) {
     if (!reactionPolicy.enabled ||
         messageModel.reactions.isEmpty ||
         int.tryParse(messageModel.id ?? '') == null) {
@@ -1858,10 +1858,10 @@ class MessageTileWidget extends ConsumerWidget {
                       alignment: isSentByMe
                           ? Alignment.centerRight
                           : Alignment.centerLeft,
-                      child: _buildReactionBar(context),
+                      child: _buildReactionBar(context, ref),
                     )
                   else
-                    _buildReactionBar(context),
+                    _buildReactionBar(context, ref),
                   if (reactionPolicy.enabled &&
                       messageModel.reactions.isNotEmpty &&
                       int.tryParse(messageModel.id ?? '') != null)
