@@ -491,7 +491,7 @@ class _ZenoraReactionPreviewOverlayState
       width: heroSize,
       height: heroSize,
     );
-    final cardWidth = math.min(300.0, screen.width - 40);
+    final cardWidth = math.min(280.0, screen.width - 40);
     final cardHeight = math.min(190.0, screen.height * .225);
     final cardTop = (targetRect.bottom + 20)
         .clamp(16.0, math.max(16.0, screen.height - cardHeight - 76))
