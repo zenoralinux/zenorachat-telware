@@ -264,5 +264,88 @@ void main() {
           findsNothing,
           reason: "Expected message sender to not render");
     });
+
+    testWidgets('uses Telegram reaction chip and avatar geometry',
+        (WidgetTester tester) async {
+      final message = MessageModel(
+        id: '101',
+        senderId: '7',
+        messageContentType: MessageContentType.text,
+        content: TextContent('Hello'),
+        userStates: <String, MessageState>{},
+        timestamp: DateTime(2026, 12, 30, 12),
+        messageType: MessageType.normal,
+        reactions: <MessageReaction>[
+          MessageReaction(
+            emoji: '🔥',
+            count: 3,
+            avatars: const <MessageReactionAvatar>[
+              MessageReactionAvatar(userId: 1, url: ''),
+              MessageReactionAvatar(userId: 2, url: ''),
+              MessageReactionAvatar(userId: 3, url: ''),
+            ],
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: MessageTileWidget(
+                  key: const ValueKey<String>('reaction-geometry-tile'),
+                  messageModel: message,
+                  isSentByMe: false,
+                  onReply: (_) {},
+                  onLongPress: (_) {},
+                  onPress: () {},
+                  onDownloadTap: (_) {},
+                  onPin: (_) {},
+                  onEdit: (_) {},
+                  onReact: (_) async {},
+                  chatId: '4',
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final pill = find.byKey(const ValueKey<String>('reaction-🔥'));
+      final emoji = find.byKey(
+        const ValueKey<String>('zenora-reaction-icon-101-🔥'),
+      );
+      final avatarStack = find.byKey(
+        const ValueKey<String>('reaction-avatar-stack-🔥'),
+      );
+      expect(pill, findsOneWidget);
+      expect(emoji, findsOneWidget);
+      expect(avatarStack, findsOneWidget);
+
+      expect(tester.getSize(pill), const Size(87, 26));
+      expect(
+        tester.getSize(emoji),
+        Size(
+          ZenoraReactionLayout.emojiSlotSize,
+          ZenoraReactionLayout.emojiSlotSize,
+        ),
+      );
+      expect(tester.getSize(avatarStack), const Size(52, 20));
+
+      final firstAvatar = tester.getRect(
+        find.byKey(const ValueKey<String>('reaction-avatar-🔥-0')),
+      );
+      final secondAvatar = tester.getRect(
+        find.byKey(const ValueKey<String>('reaction-avatar-🔥-1')),
+      );
+      final thirdAvatar = tester.getRect(
+        find.byKey(const ValueKey<String>('reaction-avatar-🔥-2')),
+      );
+      expect(secondAvatar.left - firstAvatar.left, 16);
+      expect(thirdAvatar.left - secondAvatar.left, 16);
+      expect(tester.takeException(), isNull);
+    });
   });
 }
