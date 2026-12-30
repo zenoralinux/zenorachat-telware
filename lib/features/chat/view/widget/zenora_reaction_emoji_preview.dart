@@ -12,11 +12,16 @@ class ZenoraReactionEmojiPreview extends StatefulWidget {
     required this.emoji,
     this.size = 28,
     this.semanticsLabel,
+    this.repeat = true,
   });
 
   final String emoji;
   final double size;
   final String? semanticsLabel;
+
+  /// Use false for transient surfaces (such as the message-context capsule)
+  /// that should animate once and then hold their final frame.
+  final bool repeat;
 
   @override
   State<ZenoraReactionEmojiPreview> createState() =>
@@ -48,6 +53,14 @@ class _ZenoraReactionEmojiPreviewState extends State<ZenoraReactionEmojiPreview>
   void didUpdateWidget(covariant ZenoraReactionEmojiPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.emoji != widget.emoji) {
+      _pulseController
+        ..stop()
+        ..value = 0;
+      _syncPlayback();
+    } else if (oldWidget.repeat != widget.repeat) {
+      _pulseController
+        ..stop()
+        ..value = 0;
       _syncPlayback();
     }
   }
@@ -77,12 +90,17 @@ class _ZenoraReactionEmojiPreviewState extends State<ZenoraReactionEmojiPreview>
       }
       return;
     }
-    if (_isVisible) {
+    if (!_isVisible) {
+      _pulseController.stop();
+      return;
+    }
+    if (widget.repeat) {
       if (!_pulseController.isAnimating) {
         _pulseController.repeat(reverse: true);
       }
-    } else {
-      _pulseController.stop();
+    } else if (_pulseController.value < 1 && !_pulseController.isAnimating) {
+      // Resume a one-shot pulse if it was interrupted by scrolling away.
+      _pulseController.forward();
     }
   }
 
@@ -102,7 +120,7 @@ class _ZenoraReactionEmojiPreviewState extends State<ZenoraReactionEmojiPreview>
               ? Lottie.asset(
                   asset,
                   decoder: LottieComposition.decodeGZip,
-                  repeat: true,
+                  repeat: widget.repeat,
                   animate: _isVisible,
                   fit: BoxFit.contain,
                 )

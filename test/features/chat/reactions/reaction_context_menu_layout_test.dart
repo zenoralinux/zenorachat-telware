@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/floating_menu_overlay.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_emoji_preview.dart';
 
 void main() {
   setUp(() {
@@ -71,6 +72,27 @@ void main() {
       expect(tester.getSize(capsule).height, 48);
       expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets('quick reaction capsule previews play once on menu open', (tester) async {
+    await pumpMenu(
+      tester,
+      anchorRect: const Rect.fromLTWH(120, 360, 140, 56),
+      onQuickReact: (_) {},
+    );
+
+    final capsule = find.byKey(
+      const ValueKey<String>('quick-reaction-capsule'),
+    );
+    final previews = tester.widgetList<ZenoraReactionEmojiPreview>(
+      find.descendant(
+        of: capsule,
+        matching: find.byType(ZenoraReactionEmojiPreview),
+      ),
+    );
+    expect(previews, hasLength(3));
+    expect(previews.every((preview) => !preview.repeat), isTrue);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('capsule omits the more button width when it is unavailable',

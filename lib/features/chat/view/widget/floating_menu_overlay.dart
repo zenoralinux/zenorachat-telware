@@ -7,6 +7,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 
 import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_emoji_preview.dart';
 class FloatingMenuOverlay extends StatefulWidget {
   final VoidCallback onDismiss;
   final VoidCallback onReply;
@@ -357,11 +358,10 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
                                                         .onQuickReact!(emoji)),
                                                   ),
                                                   child: Center(
-                                                    child: Text(
-                                                      emoji,
-                                                      style: TextStyle(
-                                                        fontSize: 25,
-                                                      ),
+                                                    child: ZenoraReactionEmojiPreview(
+                                                      emoji: emoji,
+                                                      size: 28,
+                                                      repeat: false,
                                                     ),
                                                   ),
                                                 ),

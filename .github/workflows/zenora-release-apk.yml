@@ -10,6 +10,7 @@ on:
       - feat/zenora-local-animated-reactions
       - feat/zenora-telegram-native-reaction-effects-20261230
       - feat/zenora-telegram-reaction-animation-parity-20261230
+      - feat/zenora-reaction-telegram-parity-20261230
       - feat/zenora-in-chat-search-api-integration-20261223
       - fix/zenora-search-presence-room-preview-20261223
       - fix/zenora-voice-video-note-reply-20261223
@@ -1467,6 +1468,22 @@ jobs:
           flutter test test/features/user/zenora_profile_photo_viewer_test.dart
           echo "New Group-matched Add Members rows, avatar selection, privacy-safe presence and viewport-fitted profile photos verified."
 
+      - name: Verify reaction capsule themes, channel-only counts and standalone emoji
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter analyze --no-fatal-warnings --no-fatal-infos \
+            lib/features/chat/utils/zenora_message_emoji.dart \
+            lib/features/chat/utils/zenora_reaction_display_policy.dart \
+            lib/features/chat/view/widget/zenora_animated_message_emoji.dart \
+            lib/features/chat/view/widget/zenora_reaction_emoji_preview.dart \
+            lib/features/chat/view/widget/floating_menu_overlay.dart \
+            lib/features/chat/view/widget/message_tile_widget.dart
+          flutter test test/features/chat/reactions/zenora_message_emoji_test.dart
+          flutter test test/features/chat/reactions/zenora_reaction_display_policy_test.dart
+          flutter test test/features/chat/reactions/reaction_context_menu_layout_test.dart
+          echo "Reaction display rules, one-shot context previews and standalone animated emoji verified."
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
@@ -1684,6 +1701,9 @@ jobs:
           - A separate compact reaction-effect overlay starts at the capsule icon and extends only slightly beyond the capsule; the main emoji no longer travels or grows in a large overlay.
           - The reaction picker renders dedicated local TGS animations for the 15 bundled reactions and a visibility-aware native animated fallback for every other emoji in the full picker catalogue. Custom room allowlists remain enforced.
           - Picker selection, remote reaction events, deletion behavior and server-authoritative reaction API contracts remain unchanged; no Web/API deployment is required.
+          - The quick-reaction capsule in the message menu plays its bundled reaction animation once when the menu opens; the full reaction picker keeps its existing visibility-aware previews.
+          - A text message containing exactly one supported emoji is rendered without a message bubble, plays its bundled TGS animation once, and replays when tapped; multi-emoji and mixed text remain normal messages.
+          - Reaction capsules use Zenora's existing incoming/outgoing Light and Dark theme surfaces and Accent color. Numeric reaction totals are hidden in private and group chats and remain visible only in channels.
           NOTES
 
           gh release create "$RELEASE_TAG" \
