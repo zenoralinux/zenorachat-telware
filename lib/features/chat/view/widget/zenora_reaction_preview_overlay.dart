@@ -479,19 +479,19 @@ class _ZenoraReactionPreviewOverlayState
       width: sourceSize,
       height: sourceSize,
     );
-    const heroSize = 112.0;
+    const heroSize = 136.0;
     final heroCenterY = math.min(
-      screen.height * .32,
-      screen.height - safePadding.bottom - 300,
-    ).clamp(112.0, math.max(112.0, screen.height - 170)).toDouble();
+      screen.height * .41,
+      screen.height - safePadding.bottom - 260,
+    ).clamp(136.0, math.max(136.0, screen.height - 185)).toDouble();
     final targetRect = Rect.fromCenter(
       center: Offset(screen.width / 2, heroCenterY),
       width: heroSize,
       height: heroSize,
     );
-    final cardWidth = math.min(320.0, screen.width - 40);
-    final cardHeight = math.min(232.0, screen.height * .28);
-    final cardTop = (targetRect.bottom + 16)
+    final cardWidth = math.min(300.0, screen.width - 40);
+    final cardHeight = math.min(190.0, screen.height * .225);
+    final cardTop = (targetRect.bottom + 20)
         .clamp(16.0, math.max(16.0, screen.height - cardHeight - 76))
         .toDouble();
     final capsuleTop = math.min(
