@@ -4,6 +4,9 @@ import 'package:telware_cross_platform/features/chat/view/widget/floating_menu_o
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_emoji_preview.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
+Finder previewFor(String emoji) => find.byWidgetPredicate(
+  (widget) => widget is ZenoraReactionEmojiPreview && widget.emoji == emoji,
+);
 void main() {
   setUp(() {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -135,7 +138,7 @@ void main() {
     );
     expect(tester.getSize(capsule).width, 269);
     for (final emoji in const <String>['👍', '❤️', '🔥', '👏', '😂']) {
-      expect(find.descendant(of: capsule, matching: find.text(emoji)),
+      expect(find.descendant(of: capsule, matching: previewFor(emoji)),
           findsOneWidget);
     }
     expect(find.descendant(of: capsule, matching: find.text('😮')),
@@ -169,7 +172,7 @@ void main() {
       onQuickReact: (emoji) => selectedEmoji = emoji,
     );
 
-    final quickEmoji = find.text('❤️');
+    final quickEmoji = previewFor('❤️');
     final replyAction = find.text('Reply');
     expect(quickEmoji, findsOneWidget);
     expect(replyAction, findsOneWidget);
@@ -193,7 +196,7 @@ void main() {
       onQuickReact: (_) {},
     );
 
-    final quickRect = tester.getRect(find.text('👍'));
+    final quickRect = tester.getRect(previewFor('👍'));
     final actionRect = tester.getRect(find.text('Reply'));
     final menuRect = tester.getRect(find.text('Delete'));
 
@@ -211,7 +214,7 @@ void main() {
       onQuickReact: (_) {},
     );
 
-    final quickRect = tester.getRect(find.text('👍'));
+    final quickRect = tester.getRect(previewFor('👍'));
     final actionRect = tester.getRect(find.text('Reply'));
     expect(quickRect.top, greaterThanOrEqualTo(messageRect.bottom));
     expect(quickRect.bottom, lessThan(actionRect.top));
