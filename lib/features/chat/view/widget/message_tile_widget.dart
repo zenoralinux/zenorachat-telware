@@ -570,8 +570,8 @@ class MessageTileWidget extends ConsumerWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Builder(
-                          builder: (emojiContext) {
+                        LayoutBuilder(
+                          builder: (emojiContext, _) {
                             reactionEmojiContext = emojiContext;
                             return ZenoraAnimatedReactionIcon(
                               messageId: int.tryParse(messageModel.id ?? '') ?? 0,
