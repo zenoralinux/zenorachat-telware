@@ -873,7 +873,7 @@ jobs:
           import re
           from pathlib import Path
           source = Path('lib/features/chat/view/widget/message_tile_widget.dart').read_text()
-          reaction_match = re.search(r'_buildReactionBar\\(context(?:,\\s*ref)?\\)', source)
+          reaction_match = re.search(r'_buildReactionBar\(context(?:,\s*ref)?\)', source)
           assert reaction_match is not None, 'ReactionBar call must remain in the message tile'
           timestamp = source.index('MessageKeys.messageTimePostfix.value', reaction_match.start())
           assert reaction_match.start() < timestamp, 'ReactionBar must render before message timestamp/read status'
