@@ -934,6 +934,9 @@ jobs:
           grep -Fq 'final placeCardBelow = availableBelow >= desiredCardHeight' lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
           grep -Fq 'onTap: () => _openUserChat(user)' lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
           grep -Fq '.openDirectChat(' lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
+          grep -Fq 'final emojiSourceCenter = emojiSourceRect.center' lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
+          grep -Fq 'emojiContext: reactionEmojiContext' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'context: reactionContext' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'separatorBuilder: (_, __) => const SizedBox(height: 4)' lib/features/chat/view/widget/floating_menu_overlay.dart
           grep -Fq 'showReply: false' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'showForward: false' lib/features/chat/view/widget/message_tile_widget.dart
