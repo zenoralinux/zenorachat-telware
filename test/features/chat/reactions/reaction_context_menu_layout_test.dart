@@ -484,7 +484,7 @@ void main() {
 
 
   testWidgets(
-      'reaction preview opens from the emoji anchor and retains capsule layout',
+      'reaction preview pins the capsule and moves the emoji independently',
       (tester) async {
     tester.view.physicalSize = const Size(600, 900);
     tester.view.devicePixelRatio = 1;
@@ -587,9 +587,6 @@ void main() {
     expect(find.byType(Divider), findsNothing);
     expect(tester.getRect(source), sourceRect);
 
-    final emojiRect = tester.getRect(
-      find.byKey(const ValueKey<String>('source-reaction-emoji')),
-    );
     final heroRect = tester.getRect(
       find.byKey(const ValueKey<String>('reaction-preview-hero-emoji')),
     );
@@ -602,6 +599,7 @@ void main() {
     // The enlarged emoji is decorative and sits independently on the
     // opposite side of the fixed reaction capsule from the details card.
     expect(heroRect.center.dx, closeTo(sourceRect.center.dx, 1));
+    expect(heroRect.center.dy, lessThan(summaryCapsuleRect.center.dy));
     expect(heroRect.bottom, lessThan(summaryCapsuleRect.top));
 
     final cardRect = tester.getRect(
