@@ -1,35 +1,23 @@
-# Local animated message reactions
-
-## Scope
-
-This feature adds Telegram-inspired, one-shot reaction animations to the existing
-Telware Flutter client. The message reaction contract, API endpoints, database
-schema, web client and room reaction policies are unchanged.
+# Telegram-style local message reaction animations
 
 ## Runtime behavior
 
-- Local animations start only after the existing reaction write succeeds.
-  Removing the current user's reaction does not play an activation effect.
-- Newly observed remote reaction count increases in update-only message deltas
-  trigger the matching visible reaction chip.
-- Initial history hydration, unchanged snapshots and failed optimistic writes
-  do not trigger effects.
-- Effects are transient in-memory UI events; they are never persisted or sent
-  to Zenora Web/API.
-- The animated glyph appears in a composited overlay above the reaction chip.
-  Flutter draws a short scale/bounce and deterministic particle burst while
-  the system emoji font renders the center glyph.
-- Custom room emojis use the same generic vector effect without asset downloads.
-- The overlay ignores input, does not alter message geometry and removes itself
-  after one animation cycle.
+- Reaction writes remain server-authoritative. The local animation is emitted only after the existing reaction callback completes successfully; removing an already-selected reaction does not play an activation animation.
+- Newly observed remote reaction count increases continue to use transient in-memory events. Initial history hydration, unchanged snapshots and failed writes do not trigger effects.
+- Picker selection records the pointer's global position. The animation travels from that point to the matching message reaction chip.
+- Local selection plays a large, one-shot TGS emoji animation with Telegram's reusable custom-emoji reaction effect as a separate visual layer.
+- Newly observed remote reactions use a smaller, compact one-shot treatment.
+- The chip retains its normal static emoji glyph, layout, count and selected-state styling. The overlay never changes message geometry and ignores input.
 
-## Offline and compatibility
+## Offline asset catalog
 
-The animation is generated locally by Flutter and has no network, CDN, Lottie
-asset, or native Android dependency. Existing message_react.php and
-message_reaction_details.php contracts remain authoritative. Channel identity
-privacy and optimistic rollback behavior are preserved.
+- A curated set of 15 common Telegram animated-emoji TGS assets is bundled under `assets/tgs/reactions/`.
+- Telegram's `custom_emoji_reaction.json` source animation is bundled as `assets/json/telegram_custom_emoji_reaction.json` and rendered as a separate effect layer.
+- `ZenoraReactionAssetCatalog` normalizes presentation variation selectors, maps emoji to local assets and keeps a safe effect-only fallback for unsupported emoji.
+- The renderer uses the existing `lottie` dependency and gzip TGS decoder already used by the sticker renderer. No additional runtime dependency or CDN request is introduced.
 
-Third-party Telegram TGS files are not bundled because the inspected asset
-collection did not declare an explicit redistribution license. Licensed
-TGS/Lottie assets can be added later without changing the API contract.
+## Compatibility
+
+- Existing `message_react.php` and `message_reaction_details.php` contracts are unchanged.
+- Reaction policy, group/channel permissions, identity privacy, optimistic rollback and polling synchronization remain unchanged.
+- No new screen, picker category or user-facing setting is introduced.
