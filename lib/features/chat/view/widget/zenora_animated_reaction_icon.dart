@@ -15,11 +15,13 @@ class ZenoraAnimatedReactionIcon extends StatefulWidget {
     required this.messageId,
     required this.emoji,
     this.fontSize = 16,
+    this.onAnchorContext,
   });
 
   final int messageId;
   final String emoji;
   final double fontSize;
+  final ValueChanged<BuildContext>? onAnchorContext;
 
   @override
   State<ZenoraAnimatedReactionIcon> createState() =>
@@ -38,6 +40,7 @@ class _ZenoraAnimatedReactionIconState extends State<ZenoraAnimatedReactionIcon>
   bool _pendingMainPlay = false;
   int _lastSequence = 0;
   OverlayEntry? _aroundEntry;
+  final GlobalKey _anchorRenderKey = GlobalKey();
 
   String? get _mainAsset =>
       ZenoraReactionAssetCatalog.centerAnimationFor(widget.emoji);
@@ -60,13 +63,27 @@ class _ZenoraAnimatedReactionIconState extends State<ZenoraAnimatedReactionIcon>
     )..addStatusListener(_onAroundStatus);
     ZenoraReactionAnimationController.event.addListener(_onReactionEvent);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _onReactionEvent();
+      if (!mounted) return;
+      _onReactionEvent();
+      _notifyAnchorContext();
+    });
+  }
+
+  void _notifyAnchorContext() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final callback = widget.onAnchorContext;
+      final anchorContext = _anchorRenderKey.currentContext;
+      if (callback != null && anchorContext != null) {
+        callback(anchorContext);
+      }
     });
   }
 
   @override
   void didUpdateWidget(covariant ZenoraAnimatedReactionIcon oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _notifyAnchorContext();
     if (oldWidget.emoji != widget.emoji ||
         oldWidget.messageId != widget.messageId) {
       _mainController
@@ -223,6 +240,7 @@ class _ZenoraAnimatedReactionIconState extends State<ZenoraAnimatedReactionIcon>
       width: ZenoraReactionLayout.emojiSlotSize,
       height: ZenoraReactionLayout.emojiSlotSize,
       child: ClipRect(
+        key: _anchorRenderKey,
         child: Center(
           child: asset != null
               ? Lottie.asset(
