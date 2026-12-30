@@ -645,9 +645,10 @@ class _ZenoraReactionPreviewOverlayState
       desiredHeroSize,
       math.min(
         edgeClearance * 2,
-        math.max(18.0, heroSpace - 8),
+        math.max(0.0, heroSpace - 8),
       ),
     ).toDouble();
+    final showHero = heroSize >= 18.0;
     final heroOffset = capsuleHeight / 2 + heroSize / 2 + 8;
     final heroCenter = Offset(
       capsuleCenter.dx,
@@ -693,7 +694,8 @@ class _ZenoraReactionPreviewOverlayState
                   ),
                 ),
               ),
-              Positioned.fromRect(
+              if (showHero)
+                Positioned.fromRect(
                 key: const ValueKey<String>('reaction-preview-hero'),
                 rect: heroRect,
                 child: IgnorePointer(
