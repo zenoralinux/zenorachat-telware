@@ -510,7 +510,6 @@ class _ZenoraReactionPreviewOverlayState
     final safePadding = MediaQuery.paddingOf(context);
     const desiredHeroSize = 88.0;
     const capsuleHeight = 44.0;
-    final safeTop = safePadding.top + 12;
     final safeBottom = screen.height - safePadding.bottom - 12;
     final sourceSize = math.min(
       widget.anchorRect.width,
