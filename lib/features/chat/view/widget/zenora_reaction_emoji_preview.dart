@@ -28,6 +28,7 @@ class _ZenoraReactionEmojiPreviewState extends State<ZenoraReactionEmojiPreview>
   late final AnimationController _pulseController;
   late final Key _visibilityKey;
   bool _isVisible = true;
+  bool _disposed = false;
 
   String? get _asset =>
       ZenoraReactionAssetCatalog.activationAnimationFor(widget.emoji);
@@ -53,11 +54,13 @@ class _ZenoraReactionEmojiPreviewState extends State<ZenoraReactionEmojiPreview>
 
   @override
   void dispose() {
+    _disposed = true;
     _pulseController.dispose();
     super.dispose();
   }
 
   void _onVisibilityChanged(VisibilityInfo info) {
+    if (!mounted || _disposed) return;
     final visible = info.visibleFraction > 0.04;
     if (visible == _isVisible) return;
     _isVisible = visible;
@@ -65,6 +68,7 @@ class _ZenoraReactionEmojiPreviewState extends State<ZenoraReactionEmojiPreview>
   }
 
   void _syncPlayback() {
+    if (!mounted || _disposed) return;
     if (_asset != null) {
       if (_isVisible) {
         _pulseController.stop();
