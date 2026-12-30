@@ -293,10 +293,10 @@ class _ZenoraReactionPreviewOverlayState
   }
 
   double _cardHeight(double maxHeight) {
-    final boundedMax = math.max(64.0, maxHeight);
-    if (_loading) return math.min(112.0, boundedMax);
-    if (_error != null) return math.min(128.0, boundedMax);
-    if (_identitiesHidden || _users.isEmpty) return math.min(64.0, boundedMax);
+    final boundedMax = math.max(64.0, maxHeight).toDouble();
+    if (_loading) return math.min(112.0, boundedMax).toDouble();
+    if (_error != null) return math.min(128.0, boundedMax).toDouble();
+    if (_identitiesHidden || _users.isEmpty) return math.min(64.0, boundedMax).toDouble();
 
     const rowHeight = 52.0;
     const rowGap = 4.0;
@@ -304,7 +304,7 @@ class _ZenoraReactionPreviewOverlayState
     final desired = verticalPadding +
         (_users.length * rowHeight) +
         (math.max(0, _users.length - 1) * rowGap);
-    return math.min(desired, boundedMax);
+    return math.min(desired, boundedMax).toDouble();
   }
 
   Widget _cardBody() {
@@ -536,11 +536,11 @@ class _ZenoraReactionPreviewOverlayState
       height: heroSize,
     );
 
-    final cardWidth = math.min(280.0, screen.width - 24);
+    final cardWidth = math.min(280.0, screen.width - 24).toDouble();
     final cardLeft = (heroCenter.dx - cardWidth / 2)
         .clamp(12.0, math.max(12.0, screen.width - cardWidth - 12))
         .toDouble();
-    final maxCardHeight = math.min(320.0, (safeBottom - safeTop) * .42);
+    final maxCardHeight = math.min(320.0, (safeBottom - safeTop) * .42).toDouble();
     final cardHeight = _cardHeight(maxCardHeight);
     final belowSpace = safeBottom - targetRect.bottom - 12;
     final aboveSpace = targetRect.top - safeTop - 12;
