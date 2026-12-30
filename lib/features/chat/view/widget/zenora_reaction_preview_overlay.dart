@@ -293,7 +293,7 @@ class _ZenoraReactionPreviewOverlayState
   }
 
   double _cardHeight(double maxHeight) {
-    final boundedMax = math.max(64.0, maxHeight).toDouble();
+    final boundedMax = math.max(0.0, maxHeight).toDouble();
     if (_loading) return math.min(112.0, boundedMax).toDouble();
     if (_error != null) return math.min(128.0, boundedMax).toDouble();
     if (_identitiesHidden || _users.isEmpty) return math.min(64.0, boundedMax).toDouble();
@@ -508,7 +508,7 @@ class _ZenoraReactionPreviewOverlayState
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
     final safePadding = MediaQuery.paddingOf(context);
-    const heroSize = 88.0;
+    const desiredHeroSize = 88.0;
     const capsuleHeight = 44.0;
     final safeTop = safePadding.top + 12;
     final safeBottom = screen.height - safePadding.bottom - 12;
@@ -517,51 +517,53 @@ class _ZenoraReactionPreviewOverlayState
       widget.anchorRect.height,
     ).clamp(18.0, 34.0).toDouble();
     final sourceCenter = widget.anchorRect.center;
-    final heroCenter = Offset(
-      sourceCenter.dx
-          .clamp(heroSize / 2 + 8, screen.width - heroSize / 2 - 8)
-          .toDouble(),
-      sourceCenter.dy
-          .clamp(safeTop + heroSize / 2, safeBottom - heroSize / 2)
-          .toDouble(),
-    );
+
+    // Preserve the exact emoji center throughout the transition. Only its
+    // size may be reduced when the source sits very close to a screen edge.
+    final horizontalClearance = math.min(
+      sourceCenter.dx - 4,
+      screen.width - sourceCenter.dx - 4,
+    ).toDouble();
+    final verticalClearance = math.min(
+      sourceCenter.dy - 4,
+      screen.height - sourceCenter.dy - 4,
+    ).toDouble();
+    final edgeClearance = math.max(
+      12.0,
+      math.min(horizontalClearance, verticalClearance),
+    ).toDouble();
+    final heroSize = math.min(
+      desiredHeroSize,
+      edgeClearance * 2,
+    ).toDouble();
+
     final sourceRect = Rect.fromCenter(
       center: sourceCenter,
       width: sourceSize,
       height: sourceSize,
     );
     final targetRect = Rect.fromCenter(
-      center: heroCenter,
+      center: sourceCenter,
       width: heroSize,
       height: heroSize,
     );
 
     final cardWidth = math.min(280.0, screen.width - 24).toDouble();
-    final cardLeft = (heroCenter.dx - cardWidth / 2)
+    final cardLeft = (sourceCenter.dx - cardWidth / 2)
         .clamp(12.0, math.max(12.0, screen.width - cardWidth - 12))
         .toDouble();
-    final maxCardHeight = math.min(320.0, (safeBottom - safeTop) * .42).toDouble();
+
+    // The visual order is fixed: anchored animated emoji, user card, then
+    // the compact reaction summary. The card never jumps above the emoji.
+    final cardTop = targetRect.bottom + 12;
+    final availableCardHeight = math.max(
+      0.0,
+      safeBottom - cardTop - capsuleHeight - 8,
+    ).toDouble();
+    final maxCardHeight = math.min(320.0, availableCardHeight).toDouble();
     final cardHeight = _cardHeight(maxCardHeight);
-    final belowSpace = safeBottom - targetRect.bottom - 12;
-    final aboveSpace = targetRect.top - safeTop - 12;
-    final requiredStackSpace = cardHeight + capsuleHeight + 16;
-    final placeBelow =
-        belowSpace >= requiredStackSpace || belowSpace >= aboveSpace;
-    final rawCardTop = placeBelow
-        ? targetRect.bottom + 12
-        : targetRect.top - cardHeight - 12;
-    final cardTop = rawCardTop
-        .clamp(safeTop, math.max(safeTop, safeBottom - cardHeight))
-        .toDouble();
-    final rawCapsuleTop = placeBelow
-        ? cardTop + cardHeight + 8
-        : cardTop - capsuleHeight - 8;
-    final showCapsule = placeBelow
-        ? rawCapsuleTop + capsuleHeight <= safeBottom
-        : rawCapsuleTop >= safeTop;
-    final capsuleTop = rawCapsuleTop
-        .clamp(safeTop, math.max(safeTop, safeBottom - capsuleHeight))
-        .toDouble();
+    final capsuleTop = cardTop + cardHeight + 8;
+    final showCapsule = capsuleTop + capsuleHeight <= safeBottom;
 
     return WillPopScope(
       onWillPop: () async {
