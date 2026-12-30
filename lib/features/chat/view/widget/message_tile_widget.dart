@@ -488,8 +488,15 @@ class MessageTileWidget extends ConsumerWidget {
   }
 
   Widget _buildReactionAvatarImage(BuildContext context, String rawAvatarUrl) {
-    final avatarFuture =
-        ZenoraApiClient.instance.downloadReactionAvatarBytes(rawAvatarUrl);
+    final normalizedAvatarUrl = rawAvatarUrl.trim();
+    // A missing avatar should render the capsule placeholder without touching
+    // the API singleton. This also keeps local/widget-only reaction layouts
+    // independent from dotenv or authenticated network initialization.
+    final Future<Uint8List?> avatarFuture = normalizedAvatarUrl.isEmpty
+        ? Future<Uint8List?>.value(null)
+        : ZenoraApiClient.instance.downloadReactionAvatarBytes(
+            normalizedAvatarUrl,
+          );
     return FutureBuilder<Uint8List?>(
       future: avatarFuture,
       builder: (context, snapshot) {
