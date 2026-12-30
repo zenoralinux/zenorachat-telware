@@ -48,6 +48,7 @@ import 'package:telware_cross_platform/features/chat/classes/message_content.dar
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_picker_sheet.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_animated_reaction_icon.dart';
+import 'package:telware_cross_platform/features/chat/services/zenora_reaction_animation_controller.dart';
 import 'package:telware_cross_platform/features/chat/utils/forward_message_navigation.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_message_delete_policy.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_message_grouping.dart';
@@ -450,11 +451,24 @@ class MessageTileWidget extends ConsumerWidget {
     return ZenoraReactionPickerSheet.show(
       context,
       policy: reactionPolicy,
-      onSelected: (emoji) {
+      onSelected: (emoji, sourceGlobalPosition) {
         final callback = onReact;
-        if (callback != null && reactionPolicy.allows(emoji)) {
-          unawaited(callback(emoji));
-        }
+        if (callback == null || !reactionPolicy.allows(emoji)) return;
+        final wasAlreadyReacted = messageModel.reactions.any(
+          (reaction) => reaction.emoji == emoji && reaction.reacted,
+        );
+        unawaited(() async {
+          // A failed server write must never produce a success animation.
+          await callback(emoji);
+          if (!wasAlreadyReacted) {
+            ZenoraReactionAnimationController.play(
+              messageId: int.tryParse(messageModel.id ?? '') ?? 0,
+              emoji: emoji,
+              source: ZenoraReactionAnimationSource.local,
+              sourceGlobalPosition: sourceGlobalPosition,
+            );
+          }
+        }());
       },
     );
   }
