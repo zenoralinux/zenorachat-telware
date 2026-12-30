@@ -933,7 +933,8 @@ jobs:
           grep -Fq 'final capsuleTop = (sourceCenter.dy - capsuleHeight / 2)' lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
           grep -Fq 'final placeCardBelow = availableBelow >= desiredCardHeight' lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
           grep -Fq 'onTap: () => _openUserChat(user)' lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
-          grep -Fq 'onUserTap: (user, dismiss)' lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
+          grep -Fq 'final onUserTap = widget.onUserTap' lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
+          grep -Fq 'onUserTap: (user, dismiss)' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq '.openDirectChat(' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'final emojiSourceCenter = emojiSourceRect.center' lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
           grep -Fq 'emojiContext: reactionEmojiContext' lib/features/chat/view/widget/message_tile_widget.dart
