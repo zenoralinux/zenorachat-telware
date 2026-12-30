@@ -652,7 +652,9 @@ class MessageTileWidget extends ConsumerWidget {
                           : reaction.reacted
                               ? selectedSurface
                               : capsuleSurface,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(
+                        ZenoraReactionLayout.capsuleHeight / 2,
+                      ),
                       border: Border.all(
                         color: highlightedReactionEmoji != null && reaction.emoji == highlightedReactionEmoji
                             ? themeColors.primaryAccent
