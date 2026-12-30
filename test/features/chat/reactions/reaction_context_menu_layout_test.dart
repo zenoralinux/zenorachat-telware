@@ -470,14 +470,13 @@ void main() {
 
 
   testWidgets(
-      'reaction preview overlays from the selected emoji without relayout',
+      'reaction preview opens from the emoji anchor and retains capsule layout',
       (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    var dismissed = false;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -489,35 +488,51 @@ void main() {
                 top: 350,
                 width: 92,
                 height: 26,
-                child: Container(
-                  key: const ValueKey<String>('source-reaction-capsule'),
-                  decoration: BoxDecoration(
-                    color: Colors.deepPurple,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                ),
-              ),
-              Positioned.fill(
-                child: ZenoraReactionPreviewOverlay(
-                  messageId: 123,
-                  emoji: '👍',
-                  anchorRect: const Rect.fromLTWH(108, 354, 20, 20),
-                  onDismiss: () => dismissed = true,
-                  detailsLoader: () async => <String, dynamic>{
-                    'ok': true,
-                    'total': 1,
-                    'filtered_total': 1,
-                    'identities_hidden': false,
-                    'users': <Map<String, dynamic>>[
-                      <String, dynamic>{
-                        'id': 25,
-                        'username': 'asa',
-                        'display_name': 'Asa',
-                        'avatar_url': '',
-                        'emoji': '👍',
-                        'reacted_at': '2026-12-30 17:00:00',
-                      },
-                    ],
+                child: Builder(
+                  builder: (capsuleContext) {
+                    BuildContext? emojiContext;
+                    return GestureDetector(
+                      key: const ValueKey<String>('source-reaction-capsule'),
+                      behavior: HitTestBehavior.opaque,
+                      onLongPress: () => ZenoraReactionPreviewOverlay.show(
+                        context: emojiContext ?? capsuleContext,
+                        messageId: 123,
+                        emoji: '👍',
+                        detailsLoader: () async => <String, dynamic>{
+                          'ok': true,
+                          'total': 1,
+                          'filtered_total': 1,
+                          'identities_hidden': false,
+                          'users': <Map<String, dynamic>>[
+                            <String, dynamic>{
+                              'id': 25,
+                              'username': 'asa',
+                              'display_name': 'Asa',
+                              'avatar_url': '',
+                              'emoji': '👍',
+                              'reacted_at': '2026-12-30 17:00:00',
+                            },
+                          ],
+                        },
+                      ),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.deepPurple,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        alignment: Alignment.centerLeft,
+                        child: Builder(
+                          builder: (context) {
+                            emojiContext = context;
+                            return const SizedBox(
+                              key: ValueKey<String>('source-reaction-emoji'),
+                              width: 20,
+                              height: 20,
+                            );
+                          },
+                        ),
+                      ),
+                    );
                   },
                 ),
               ),
@@ -531,17 +546,24 @@ void main() {
     final source = find.byKey(
       const ValueKey<String>('source-reaction-capsule'),
     );
-    expect(tester.getRect(source), const Rect.fromLTWH(100, 350, 92, 26));
+    final sourceRect = tester.getRect(source);
+    expect(sourceRect, const Rect.fromLTWH(100, 350, 92, 26));
+
+    await tester.longPress(source);
+    await tester.pumpAndSettle();
+
     expect(find.text('Asa'), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('reaction-preview-users')),
         findsOneWidget);
     expect(find.byType(BottomSheet), findsNothing);
+    expect(tester.getRect(source), sourceRect);
     expect(tester.takeException(), isNull);
 
     await tester.tapAt(const Offset(8, 780));
     await tester.pumpAndSettle();
-    expect(dismissed, isTrue);
-    expect(tester.getRect(source), const Rect.fromLTWH(100, 350, 92, 26));
+    expect(find.byKey(const ValueKey<String>('reaction-preview-users')),
+        findsNothing);
+    expect(tester.getRect(source), sourceRect);
     expect(tester.takeException(), isNull);
   });
 
