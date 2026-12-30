@@ -751,6 +751,7 @@ class _ZenoraReactionPreviewOverlayState
                 top: capsuleTop,
                 left: cardLeft,
                 width: cardWidth,
+                height: capsuleHeight,
                 child: Center(
                   child: Opacity(
                     opacity: progress,
