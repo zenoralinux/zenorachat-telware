@@ -387,4 +387,84 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+  testWidgets(
+      'Read by replaces the action list inside the same overlay and returns',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    var readerRequests = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 400,
+            height: 800,
+            child: FloatingMenuOverlay(
+              anchorRect: const Rect.fromLTWH(120, 360, 140, 56),
+              isSentByMe: true,
+              pinned: false,
+              showGroupReaders: true,
+              readByCount: 1,
+              onLoadReaders: () async {
+                readerRequests++;
+                return <String, dynamic>{
+                  'ok': true,
+                  'readers_available': true,
+                  'reader_count': 1,
+                  'readers': <Map<String, dynamic>>[
+                    <String, dynamic>{
+                      'user_id': 25,
+                      'username': 'ariana',
+                      'display_name': 'Ariana',
+                      'avatar_path': '',
+                      'read_at_unix': 1798657380,
+                      'reaction_emoji': '❤️',
+                    },
+                  ],
+                };
+              },
+              onDismiss: () {},
+              onReply: () {},
+              onCopy: () {},
+              onForward: () {},
+              onPin: () {},
+              onEdit: () {},
+              onDelete: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final menu = find.byKey(
+      const ValueKey<String>('message-action-menu'),
+    );
+    expect(menu, findsOneWidget);
+    expect(find.text('Reply'), findsOneWidget);
+
+    await tester.tap(find.text('Read by'));
+    await tester.pumpAndSettle();
+
+    expect(readerRequests, 1);
+    expect(menu, findsOneWidget);
+    expect(find.text('Ariana'), findsOneWidget);
+    expect(find.text('❤️'), findsOneWidget);
+    expect(find.text('Reply'), findsNothing);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byTooltip('Back to actions'));
+    await tester.pumpAndSettle();
+
+    expect(menu, findsOneWidget);
+    expect(find.text('Reply'), findsOneWidget);
+    expect(find.text('Ariana'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
 }
