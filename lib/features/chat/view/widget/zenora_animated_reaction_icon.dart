@@ -219,8 +219,8 @@ class _ZenoraAnimatedReactionIconState extends State<ZenoraAnimatedReactionIcon>
       key: ValueKey<String>(
         'zenora-reaction-icon-${widget.messageId}-${widget.emoji}',
       ),
-      width: widget.fontSize + 2,
-      height: widget.fontSize + 3,
+      width: 20,
+      height: 20,
       child: ClipRect(
         child: Center(
           child: asset != null
