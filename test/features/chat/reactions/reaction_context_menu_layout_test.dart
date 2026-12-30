@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/floating_menu_overlay.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_emoji_preview.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_preview_overlay.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 Finder previewFor(String emoji) => find.byWidgetPredicate(
@@ -464,6 +465,83 @@ void main() {
     expect(menu, findsOneWidget);
     expect(find.text('Reply'), findsOneWidget);
     expect(find.text('Ariana'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+
+  testWidgets(
+      'reaction preview overlays from the selected emoji without relayout',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    var dismissed = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned(
+                left: 100,
+                top: 350,
+                width: 92,
+                height: 26,
+                child: Container(
+                  key: const ValueKey<String>('source-reaction-capsule'),
+                  decoration: BoxDecoration(
+                    color: Colors.deepPurple,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: ZenoraReactionPreviewOverlay(
+                  messageId: 123,
+                  emoji: '👍',
+                  anchorRect: const Rect.fromLTWH(108, 354, 20, 20),
+                  onDismiss: () => dismissed = true,
+                  detailsLoader: () async => <String, dynamic>{
+                    'ok': true,
+                    'total': 1,
+                    'filtered_total': 1,
+                    'identities_hidden': false,
+                    'users': <Map<String, dynamic>>[
+                      <String, dynamic>{
+                        'id': 25,
+                        'username': 'asa',
+                        'display_name': 'Asa',
+                        'avatar_url': '',
+                        'emoji': '👍',
+                        'reacted_at': '2026-12-30 17:00:00',
+                      },
+                    ],
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final source = find.byKey(
+      const ValueKey<String>('source-reaction-capsule'),
+    );
+    expect(tester.getRect(source), const Rect.fromLTWH(100, 350, 92, 26));
+    expect(find.text('Asa'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('reaction-preview-users')),
+        findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await tester.tapAt(const Offset(8, 780));
+    await tester.pumpAndSettle();
+    expect(dismissed, isTrue);
+    expect(tester.getRect(source), const Rect.fromLTWH(100, 350, 92, 26));
     expect(tester.takeException(), isNull);
   });
 
