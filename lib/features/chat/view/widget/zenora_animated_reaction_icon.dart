@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_reaction_animation_controller.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_reaction_asset_catalog.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_reaction_layout.dart';
 
 /// Telegram-style reaction icon: the main emoji plays once in its exact chip
 /// slot, while the independent around/effect layer is allowed to extend just
@@ -219,8 +220,8 @@ class _ZenoraAnimatedReactionIconState extends State<ZenoraAnimatedReactionIcon>
       key: ValueKey<String>(
         'zenora-reaction-icon-${widget.messageId}-${widget.emoji}',
       ),
-      width: 20,
-      height: 20,
+      width: ZenoraReactionLayout.emojiSlotSize,
+      height: ZenoraReactionLayout.emojiSlotSize,
       child: ClipRect(
         child: Center(
           child: asset != null
