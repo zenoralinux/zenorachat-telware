@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'dart:ui' show Offset;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_reaction_animation_controller.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_animated_reaction_icon.dart';
@@ -17,11 +19,13 @@ void main() {
         messageId: 42,
         emoji: ' 🔥 ',
         source: ZenoraReactionAnimationSource.local,
+        sourceGlobalPosition: const Offset(120, 640),
       );
       expect(received, isNotNull);
       expect(received!.messageId, 42);
       expect(received!.emoji, '🔥');
       expect(received!.source, ZenoraReactionAnimationSource.local);
+      expect(received!.sourceGlobalPosition, const Offset(120, 640));
       expect(ZenoraReactionAnimationController.claim(received!), isTrue);
       expect(ZenoraReactionAnimationController.claim(received!), isFalse);
       final firstSequence = received!.sequence;
@@ -73,7 +77,7 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.pump(const Duration(milliseconds: 1000));
+      await tester.pump(const Duration(milliseconds: 1500));
       await tester.pump();
       expect(
         find.byKey(const ValueKey<String>('zenora-reaction-effect-77-👍')),
