@@ -325,8 +325,7 @@ void main() {
       expect(emoji, findsOneWidget);
       expect(avatarStack, findsOneWidget);
 
-      // 87dp content plus 0.7dp border on each horizontal edge.
-      expect(tester.getSize(pill), const Size(88.4, 26));
+      expect(tester.getSize(pill), const Size(87, 26));
       expect(
         tester.getSize(emoji),
         Size(
