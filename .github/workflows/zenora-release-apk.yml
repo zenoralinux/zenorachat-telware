@@ -1,294 +1,43 @@
 name: Build and publish Zenora chat Android APK
-# Media metadata and Telegram-style in-bubble message status parity.
-# Android music MediaSession, lock-screen, notification and Bluetooth transport controls.
-# Keep existing audio interruption behavior unchanged on non-Android Flutter targets.
+run-name: Zenora ARM64 Release - ${{ github.ref_name }}
 
 on:
   push:
     branches:
-      - main
-      - feat/zenora-local-animated-reactions
-      - feat/zenora-telegram-native-reaction-effects-20261230
-      - feat/zenora-telegram-reaction-animation-parity-20261230
-      - feat/zenora-reaction-telegram-parity-20261230
-      - fix/zenora-reaction-pill-telegram-geometry-20261230
-      - feat/zenora-readby-reaction-preview-20261230
-      - feat/zenora-in-chat-search-api-integration-20261223
-      - fix/zenora-search-presence-room-preview-20261223
-      - fix/zenora-voice-video-note-reply-20261223
-      - feat/zenora-android-branding-splash-20261224
-      - feat/zenora-client-media-derivatives-phase2-20261224
-      - fix/zenora-media-preview-200px-chatlist-30-20261224
-      - fix/zenora-media-bubble-ratio-blur-20261224
-      - fix/zenora-media-thumbnail-video-ratio-20261224
-      - fix/zenora-media-aspect-ratio-blur-state-20261224
-      - fix/zenora-preview-blur-render-paths-20261224
-      - feat/zenora-telegram-bubble-groups-gradient-20261225
-      - feat/zenora-telegram-media-action-controls-20261225
-      - fix/zenora-telegram-media-metadata-bubble-parity-20261225
-      - fix/zenora-viewer-fit-blur-gradient-videonote-20261225
-      - feat/zenora-viewer-cache-send-gif-20261225
-      - feat/zenora-durable-media-cache-reply-ui-20261225
-      - feat/zenora-chat-cache-gestures-selection-release-20261225
-      - fix/zenora-back-gesture-media-anchor-gradient-20261225
-      - fix/zenora-chat-scroll-back-skeleton-greeting-sticker-20261225
-      - fix/zenora-chat-back-reply-gesture-arbitration-20261225
-      - fix/zenora-add-members-exact-new-group-ui-20261228
-      - feat/zenora-unified-music-rows-profile-playlist-20261228
-      - fix/zenora-music-player-timer-ltr-pin-panel-order-20261228
-      - feat/zenora-music-playlist-actions-profile-voice-parity-20261228
-      - fix/zenora-music-menu-voice-forward-parity-20261228
-      - feat/zenora-android-background-music-media-session-20261229
-      - fix/zenora-telegram-composer-ime-panels-20261229
-      - fix/zenora-profile-apk-install-row-reply-20261229
-      - fix/zenora-telegram-message-context-menu-parity-20261229
-      - feat/zenora-telegram-composer-stable-panels-downloads-20261229
-      - feat/zenora-telegram-light-dark-ripple-20261229
-      - fix/zenora-local-light-theme-ripple-dayclassic-20261229
-      - fix/zenora-light-mode-global-ui-consistency-20261229
-      - fix/zenora-light-mode-pinned-media-menus-20261229
-      - fix/zenora-outgoing-reply-header-white-20261226
-      - fix/zenora-autodownload-engine-network-policy-20261227
-      - fix/zenora-autodownload-central-engine-retry-20261227
-      - fix/zenora-autodownload-visible-only-saved-private-defaults-off-20261227
-      - feat/zenora-data-storage-usage-and-outgoing-autodownload-20261227
-      - fix/zenora-room-member-profile-viewer-lazy-photos-20261228
-      - fix/zenora-profile-viewer-fit-add-members-telegram-presence-20261228
-      - fix/zenora-reply-accent-alpha-sticker-skeleton-20261226
-      - feat/zenora-attachment-files-music-picker-20261222
-      - fix/zenora-attachment-files-music-upload-polish-20261222
-      - feat/zenora-music-metadata-artwork-player-sheet-20261222
-      - fix/zenora-admin-upload-limit-sync-20261222
-      - fix/zenora-send-as-file-document-preservation-20261222
-      - feat/zenora-telegram-contacts-20261223
-      - fix/zenora-contacts-telegram-ui-presence-20261223
-      - feat/zenora-telegram-user-block-ui-20261223
-      - feat/zenora-channel-mute-read-state-20261223
-      - feat/zenora-native-auth-registration-music-legacy-fix-20261223
-      - feat/zenora-saved-messages-account-security-20261223
-      - feat/zenora-bot-inline-keyboard-service-accounts-20261223
-      - fix/zenora-system-accounts-stickerbot-chat-delete-20261223
-      - fix/zenora-chat-message-sync-stability-20261217
-      - feat/zenora-native-channel-comments-parity-20261217
-      - fix/zenora-comments-english-avatar-bubble-layout-20261217
-      - fix/zenora-telware-comment-forward-accent-diff-render-20261217
-      - fix/zenora-channel-message-rtl-ltr-layout-20261217
-      - fix/zenora-incoming-sender-left-body-bidi-alignment-20261217
-      - feat/zenora-group-admin-title-message-header-20261217
-      - fix/zenora-admin-title-gray-hide-channel-mirror-20261218
-      - feat/zenora-native-room-links-join-20261218
-      - feat/zenora-room-link-flow-polish-20261218
-      - fix/zenora-invite-preview-room-exit-20261218
-      - feat/zenora-native-sticker-packs-parity-20261218
-      - feat/zenora-native-gif-picker-sticker-scroll-20261218
-      - feat/zenora-gif-telegram-renderer-redesign-20261218
-      - feat/zenora-gif-inline-video-loop-download-picker-20261218
-      - feat/zenora-gif-telegram-download-three-column-picker-20261218
-      - feat/zenora-gif-picker-masonry-pending-bubble-parity-20261219
-      - feat/zenora-gif-masonry-autoplay-pending-release-20261219
-      - feat/zenora-telegram-voice-trim-upload-20261219
-      - feat/zenora-telegram-native-voice-ui-20261219
-      - feat/zenora-telegram-voice-trim-bubble-redesign-20261219
-      - fix/zenora-voice-waveform-trim-composer-theme-20261219
-      - fix/zenora-voice-waveform-rtl-spacing-placeholder-20261219
-      - fix/zenora-voice-upload-waveform-gap-20261219
-      - feat/zenora-telegram-video-note-trim-upload-player-20261219
-      - fix/zenora-video-note-mode-tap-routing-20261219
-      - feat/zenora-video-note-voice-recorder-trim-ui-parity-20261219
-      - feat/zenora-video-note-standalone-preview-camera-switch-20261220
-      - fix/zenora-video-note-floating-composer-parity-20261220
-      - fix/zenora-voice-video-shared-recording-composer-20261220
-      - fix/zenora-full-recording-composer-parity-20261220
-      - fix/zenora-unified-voice-video-recording-ui-20261220
-      - fix/zenora-recording-gesture-trim-preview-20261220
-      - feat/zenora-global-video-note-pip-media-miniplayer-20261220
-      - fix/zenora-video-note-miniplayer-trim-20261220
-      - fix/zenora-video-note-recording-gestures-20261220
-      - feat/zenora-telegram-attachment-gallery-stage1-20261220
-      - feat/zenora-telegram-gallery-media-upload-20261221
-      - feat/zenora-telegram-gallery-send-options-20261221
-      - feat/zenora-document-transfer-multi-upload-20261221
-      - feat/zenora-gallery-camera-document-kind-20261221
-      - fix/zenora-gallery-camera-upload-throttle-20261221
-      - fix/zenora-upload-429-orphan-session-recovery-20261221
-      - fix/zenora-upload-reconcile-heartbeat-logout-20261222
-      - fix/zenora-upload-local-policy-scheduler-20261222
-      - import/telware-cross-platform-20261204
-      - feat/zenora-auth-chatlist-phase1-20261205
-      - feat/zenora-phase2-chat-history-send-sync-20261205
-      - fix/zenora-telware-auth-chatlist-completion-20261205
-      - fix/zenora-telware-chat-open-filter-gesture-20261205
-      - feat/zenora-telware-chat-open-history-sync-20261205
-      - feat/zenora-telware-send-edit-composer-fix-20261205
-      - fix/zenora-telware-sticker-render-sync-20261205
-      - fix/zenora-telware-animated-sticker-alpha-20261205
-      - feat/zenora-telware-video-note-native-20261205
-      - feat/zenora-telware-video-note-zenora-api-20261205
-      - feat/zenora-telware-video-note-telegram-parity-20261205
-      - feat/zenora-telware-voice-message-api-20261206
-      - fix/zenora-telware-native-voice-playback-telegram-parity-20261206
-      - feat/zenora-telware-photo-album-viewer-telegram-parity-20261206
-      - feat/zenora-telware-native-video-album-unified-viewer-20261206
-      - feat/zenora-telware-native-music-player-telegram-parity-20261206
-      - fix/zenora-telware-music-classification-autoplay-20261206
-      - feat/zenora-telware-music-ui-queue-web-parity-20261207
-      - fix/zenora-telware-music-queue-backend-parity-20261207
-      - feat/zenora-telware-system-messages-group-avatars-20261207
-      - fix/zenora-telware-message-pins-api-parity-20261207
-      - fix/zenora-telware-dm-pin-scope-preview-jump-20261207
-      - feat/zenora-telware-native-chat-performance-sync-20261208
-      - feat/zenora-telware-chat-sync-pagination-phase1-2-20261208
-      - feat/zenora-native-global-search-20261208
-      - fix/zenora-native-global-search-results-20261208
-      - fix/zenora-native-global-message-search-20261208
-      - fix/zenora-telware-search-result-avatar-message-jump-20261208
-      - fix/zenora-telware-search-navigation-bidirectional-pagination-20261208
-      - fix/zenora-telware-search-full-parity-20261209
-      - feat/zenora-telware-presence-read-receipts-20261209
-      - feat/zenora-telware-telegram-swipe-back-20261209
-      - feat/zenora-telware-profile-api-photo-viewer-20261210
-      - feat/zenora-telware-profile-media-music-members-20261210
-      - fix/zenora-profile-content-phase1-20261210
-      - feat/zenora-telware-profile-backend-rebuild-20261210
-      - feat/zenora-telware-profile-crop-gestures-20261210
-      - feat/zenora-telware-native-room-creation-20261211
-      - fix/zenora-room-creation-polish-20261211
-      - fix/zenora-room-members-avatar-presence-nav-20261211
-      - fix/zenora-room-members-last-seen-navigation-20261211
-      - feat/zenora-profile-info-personal-channel-api-20261211
-      - feat/zenora-security-devices-blocked-users-20261211
-      - feat/zenora-privacy-security-counts-client-label-20261211
-      - feat/zenora-privacy-api-telegram-parity-20261212
-      - fix/zenora-privacy-settings-avatar-cache-20261212
-      - fix/zenora-private-username-add-users-telegram-ui-20261212
-      - feat/zenora-room-profile-management-api-20261213
-      - fix/zenora-room-management-editor-navigation-20261213
-      - feat/zenora-telegram-room-management-stage0-1-20261213
-      - perf/zenora-release-build-cache-20261213
-      - feat/zenora-telegram-room-type-stage2-20261213
-      - feat/zenora-telegram-group-permissions-stage3-20261213
-      - fix/zenora-telware-room-management-stage0-2-hardening-20261213
-      - feat/zenora-telware-members-admins-management-stage3-20261213
-      - feat/zenora-telware-group-recent-actions-stage6-20261213
-      - feat/zenora-telware-admin-actions-main-management-members-scroll-20261213
-      - feat/zenora-telware-admin-change-info-stage1-20261213
-      - feat/zenora-telware-management-stage3-4-invites-discussion-delete-20261213
-      - feat/zenora-telware-telegram-message-reactions-20261213
-      - fix/zenora-telware-reactions-policy-lifecycle-20261214
-      - feat/zenora-telware-telegram-reactions-stage1-2-20261214
-      - feat/zenora-telware-reactions-visual-polish-stage3-20261214
-      - feat/zenora-telware-reactions-live-sync-stage4-20261214
-      - feat/zenora-telware-reactions-bubble-menu-management-stage5-20261214
-      - fix/zenora-telware-reactions-avatar-bubble-settings-20261214
-      - fix/zenora-telware-reaction-sizing-allowlist-20261214
-      - fix/zenora-telware-quick-reaction-capsule-dynamic-width-20261214
-      - fix/zenora-message-selection-delete-bulk-20261217
-      - fix/zenora-message-selection-state-telegram-parity-20261217
-      - fix/zenora-message-delete-dialog-telegram-design-20261217
-      - fix/zenora-telware-profile-personal-channel-info-20261215
-      - fix/zenora-profile-personal-channel-display-20261215
-      - fix/zenora-global-search-instant-sender-preview-20261215
-      - fix/zenora-global-search-no-skeleton-local-remote-20261215
-      - fix/zenora-global-search-render-safe-tabs-20261215
-      - feat/zenora-chat-list-bulk-actions-20261215
-      - feat/zenora-telware-pinned-chat-order-verified-ui-20261215
-      - fix/zenora-telware-chat-list-bulk-reorder-telegram-20261215
-      - fix/zenora-telware-chat-list-pin-order-name-color-20261215
-      - fix/zenora-telware-avatar-identity-colors-bulk-actions-en-20261216
-      - fix/zenora-telware-saved-messages-telegram-avatar-drawer-20261216
-      - feat/zenora-telware-telegram-archive-inbox-20261216
-      - fix/zenora-telware-archive-telegram-parity-20261216
-      - fix/zenora-telware-archive-unread-badge-20261216
-      - fix/zenora-telware-telegram-archive-pull-gesture-20261216
-      - fix/zenora-telware-chat-list-preview-notification-contract-20261216
-      - fix/zenora-telware-chat-list-media-preview-renderer-20261216
-      - feat/zenora-chat-list-music-typing-group-alerts-20261216
-      - fix/zenora-chat-list-typing-dots-reaction-color-no-music-thumb-20261217
-      - feat/zenora-telware-chat-jump-notifications-counters-typing-20261217
-      - fix/zenora-telware-archive-back-typing-online-20261217
-      - fix/zenora-telware-archive-back-gesture-ownership-20261217
-      - feat/zenora-chat-branding-hide-stories-20261217
-      - fix/zenora-splash-hidden-group-only-mention-reply-20261217
-      - feat/zenora-native-message-forwarding-20261217
-      - fix/zenora-room-permissions-avatar-popup-menus-20261229
+      - perf/zenora-release-pipeline-20261230
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  # Isolate each commit so a stale runner cannot block the latest Release build.
-  group: telware-android-release-${{ github.ref }}
+  group: zenora-arm64-release-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  import-build-release:
-    name: Import source, build APK and publish Release
+  prepare:
+    name: Resolve locked dependencies and generate Dart sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     permissions:
       contents: write
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-
+    outputs:
+      source_sha: ${{ steps.lock.outputs.source_sha }}
+      generated_artifact_id: ${{ steps.generated.outputs.artifact-id }}
     steps:
-      - name: Checkout destination branch
-        uses: actions/checkout@v4
+      - name: Checkout the requested commit
+        uses: actions/checkout@v7
         with:
-          ref: ${{ github.ref_name }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
 
-      - name: Import upstream source once
-        id: import
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          if [[ -f .zenora-telware-imported ]]; then
-            echo "Import marker found; preserving changes already made in this repository."
-          else
-            mkdir -p "$RUNNER_TEMP/telware-import"
-            cp .github/workflows/zenora-release-apk.yml "$RUNNER_TEMP/telware-import/zenora-release-apk.yml"
-
-            git clone --depth 1 --single-branch --branch main \
-              https://github.com/TelwareSW/telware_cross_platform.git \
-              "$RUNNER_TEMP/telware-import/source"
-
-            # Keep all project files and binary assets. Workflow files are
-            # committed separately through the GitHub repository API.
-            rsync -a --delete --exclude='.git' --exclude='/.github/workflows/***' \
-              "$RUNNER_TEMP/telware-import/source/" "$GITHUB_WORKSPACE/"
-
-            mkdir -p .github/workflows
-            cp "$RUNNER_TEMP/telware-import/zenora-release-apk.yml" \
-              .github/workflows/zenora-release-apk.yml
-
-            printf '%s\n' \
-              'Imported from https://github.com/TelwareSW/telware_cross_platform (main).' \
-              > .zenora-telware-imported
-
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add -A
-
-            if ! git diff --cached --quiet; then
-              git commit -m "chore: import complete Telware cross-platform source"
-              git push origin "HEAD:${GITHUB_REF_NAME}"
-            fi
-          fi
-
-          echo "release_target=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - name: Set up Flutter SDK
+        uses: subosito/flutter-action@v2.24.0
         with:
           flutter-version: '3.29.3'
           channel: stable
           cache: true
+          pub-cache: false
 
       - name: Prepare app environment
         shell: bash
@@ -304,8 +53,6 @@ jobs:
           else
             printf '%s\n' '# Configure runtime values with the ENV_CONTENT Actions secret.' > lib/.env
           fi
-
-          # Phase 1 always uses the live ZenoraChat API, not Telware mock data.
           grep -q '^ZENORA_API_URL=' lib/.env || printf '%s\n' 'ZENORA_API_URL=https://miladalizadw.ir/telegram/api/' >> lib/.env
           grep -q '^ZENORA_WEB_URL=' lib/.env || printf '%s\n' 'ZENORA_WEB_URL=https://miladalizadw.ir/telegram/' >> lib/.env
           grep -q '^SOCKET_URL=' lib/.env || printf '%s\n' 'SOCKET_URL=https://miladalizadw.ir' >> lib/.env
@@ -314,6 +61,69 @@ jobs:
           else
             printf '%s\n' 'USE_MOCK_DATA=false' >> lib/.env
           fi
+
+      - name: Resolve and lock Flutter dependencies once
+        run: flutter pub get
+
+      - name: Commit the generated dependency lockfile
+        id: lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s pubspec.lock
+          remote_sha="$(git ls-remote origin "refs/heads/${GITHUB_REF_NAME}" | awk 'NR == 1 {print $1}')"
+          if [[ "$remote_sha" != "$GITHUB_SHA" ]]; then
+            echo "Branch moved while dependency resolution was running; refusing to publish a stale build." >&2
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pubspec.lock
+          if ! git diff --cached --quiet; then
+            git commit -m "build: lock resolved Flutter dependencies"
+            git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+          fi
+          echo "source_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Save the exact Pub dependency cache
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.pub-cache
+          key: zenora-pub-${{ runner.os }}-flutter-3.29.3-${{ hashFiles('pubspec.lock') }}
+
+      - name: Generate Riverpod and other Dart sources once
+        timeout-minutes: 10
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Package generated Dart sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          find lib test -type f -name '*.g.dart' -print0 | sort -z > "$RUNNER_TEMP/generated-files.list"
+          test -s "$RUNNER_TEMP/generated-files.list"
+          tar --null --files-from="$RUNNER_TEMP/generated-files.list" -czf "$RUNNER_TEMP/zenora-generated-sources.tar.gz"
+
+      - name: Share generated sources with parallel jobs
+        id: generated
+        uses: actions/upload-artifact@v7
+        with:
+          name: zenora-generated-dart-sources
+          path: ${{ runner.temp }}/zenora-generated-sources.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  contracts:
+    name: Verify Zenora feature and integration contracts
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout the locked source commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
+          fetch-depth: 1
 
       - name: Verify Zenora Profile Info integration
         shell: bash
@@ -601,20 +411,6 @@ jobs:
           test -s test/features/chat/utils/mention_reply_visibility_test.dart
           echo "Native launch branding suppression and group-only Mention & Reply visibility verified."
 
-      - name: Cache Pub packages
-        uses: actions/cache@v4
-        with:
-          path: ~/.pub-cache
-          key: ${{ runner.os }}-pub-flutter-3.29.3-${{ hashFiles('pubspec.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-pub-flutter-3.29.3-
-
-      - name: Resolve Flutter dependencies
-        run: flutter pub get
-
-      - name: Generate Zenora chat launcher icons
-        run: dart run flutter_launcher_icons
-
       - name: Verify Zenora Android branding and splash
         shell: bash
         run: |
@@ -625,30 +421,81 @@ jobs:
           grep -Fq '@color/zenora_splash_background' android/app/src/main/res/drawable/launch_background.xml
           test -s android/app/src/main/res/drawable/zenora_splash_icon.png
 
-      - name: Restore Dart build_runner cache
-        uses: actions/cache@v4
-        with:
-          path: .dart_tool/build
-          key: ${{ runner.os }}-dart-build-${{ hashFiles('pubspec.yaml', 'pubspec.lock', 'build.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-dart-build-${{ hashFiles('pubspec.yaml', 'pubspec.lock', 'build.yaml') }}-
-            ${{ runner.os }}-dart-build-
-
-      - name: Verify Android Gradle configuration
-        timeout-minutes: 5
+      - name: Verify Android toolchain and Maven mirror contracts
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fq 'distributionUrl=https://services.gradle.org/distributions/gradle-8.10.2-bin.zip' android/gradle/wrapper/gradle-wrapper.properties && echo 'Gradle 8.10.2 wrapper URL validated.'
-          if command -v gradle >/dev/null 2>&1; then
-            gradle --version
+          grep -Fq 'distributionUrl=https://services.gradle.org/distributions/gradle-8.10.2-bin.zip' android/gradle/wrapper/gradle-wrapper.properties
+          grep -Fq 'ndkVersion = "27.0.12077973"' android/app/build.gradle
+          grep -Fq 'compileSdk = 35' android/app/build.gradle
+          grep -Fq 'https://dl.google.com/dl/android/maven2/' android/ci-maven-mirror.init.gradle
+          grep -Fq 'https://maven-central.storage-download.googleapis.com/maven2/' android/ci-maven-mirror.init.gradle
+          ! grep -Fq 'maven.aliyun.com' android/ci-maven-mirror.init.gradle
+
+  regression-core:
+    name: Run reaction, composer, theme and core regressions
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout the locked source commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
+          fetch-depth: 1
+
+      - name: Set up Flutter SDK
+        uses: subosito/flutter-action@v2.24.0
+        with:
+          flutter-version: '3.29.3'
+          channel: stable
+          cache: true
+          pub-cache: false
+
+      - name: Restore exact Pub dependencies
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.pub-cache
+          key: zenora-pub-${{ runner.os }}-flutter-3.29.3-${{ hashFiles('pubspec.lock') }}
+          fail-on-cache-miss: true
+
+      - name: Resolve dependencies from the lockfile without network access
+        run: flutter pub get --offline
+
+      - name: Prepare app environment
+        shell: bash
+        env:
+          ENV_CONTENT: ${{ secrets.ENV_CONTENT }}
+        run: |
+          set -euo pipefail
+          mkdir -p lib
+          if [[ -n "${ENV_CONTENT:-}" ]]; then
+            printf '%s' "$ENV_CONTENT" > lib/.env
+          elif [[ -f lib/.env_example ]]; then
+            cp lib/.env_example lib/.env
           else
-            echo "No system Gradle executable; Flutter will resolve the Android build toolchain."
+            printf '%s\n' '# Configure runtime values with the ENV_CONTENT Actions secret.' > lib/.env
+          fi
+          grep -q '^ZENORA_API_URL=' lib/.env || printf '%s\n' 'ZENORA_API_URL=https://miladalizadw.ir/telegram/api/' >> lib/.env
+          grep -q '^ZENORA_WEB_URL=' lib/.env || printf '%s\n' 'ZENORA_WEB_URL=https://miladalizadw.ir/telegram/' >> lib/.env
+          grep -q '^SOCKET_URL=' lib/.env || printf '%s\n' 'SOCKET_URL=https://miladalizadw.ir' >> lib/.env
+          if grep -q '^USE_MOCK_DATA=' lib/.env; then
+            sed -i 's/^USE_MOCK_DATA=.*/USE_MOCK_DATA=false/' lib/.env
+          else
+            printf '%s\n' 'USE_MOCK_DATA=false' >> lib/.env
           fi
 
-      - name: Generate Riverpod and other Dart sources
-        timeout-minutes: 5
-        run: dart run build_runner build --delete-conflicting-outputs
+      - name: Download generated Dart sources
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.generated_artifact_id }}
+          path: ${{ runner.temp }}/generated-sources
+
+      - name: Restore generated Dart files
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf "$RUNNER_TEMP/generated-sources/zenora-generated-sources.tar.gz" -C "$GITHUB_WORKSPACE"
 
       - name: Run Telegram media action controls widget test
         run: flutter test test/features/chat/widgets/zenora_telegram_media_action_test.dart
@@ -753,28 +600,6 @@ jobs:
             test/core/theme/zenora_theme_colors_test.dart
           flutter test test/core/theme/zenora_theme_colors_test.dart
           echo "Local Light/Dark theme tokens, Telegram Day Classic chat bubbles and circular reveal verified."
-
-      - name: Cache Android Gradle downloads and dependencies
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/settings.gradle', 'android/build.gradle', 'android/ci-maven-mirror.init.gradle', 'android/gradle.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
-
-      - name: Install resilient Google Maven and Central mirrors
-        shell: bash
-        run: |
-          set -euo pipefail
-          grep -Fq 'https://dl.google.com/dl/android/maven2/' android/ci-maven-mirror.init.gradle
-          grep -Fq 'https://maven-central.storage-download.googleapis.com/maven2/' android/ci-maven-mirror.init.gradle
-          ! grep -Fq 'maven.aliyun.com' android/ci-maven-mirror.init.gradle
-          mkdir -p "$HOME/.gradle"
-          install -m 0644 android/ci-maven-mirror.init.gradle "$HOME/.gradle/init.gradle"
-          echo "Installed official Google Android Maven, Google Central mirror and Huawei fallback for root and included builds."
-          echo "The unstable Aliyun Central mirror is excluded from CI dependency resolution."
 
       - name: Verify delegated Change Info permission integration
         shell: bash
@@ -916,6 +741,71 @@ jobs:
            grep -Fq 'sourceGlobalPosition' lib/features/chat/services/zenora_reaction_animation_controller.dart
            grep -Fq 'zenora_reaction_asset_catalog_test.dart' .github/workflows/flutter-test.yml
            echo "Zenora reaction state, Telegram-style multi-layer assets verified."
+
+  regression-media:
+    name: Run media, uploads, chat and profile regressions
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout the locked source commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
+          fetch-depth: 1
+
+      - name: Set up Flutter SDK
+        uses: subosito/flutter-action@v2.24.0
+        with:
+          flutter-version: '3.29.3'
+          channel: stable
+          cache: true
+          pub-cache: false
+
+      - name: Restore exact Pub dependencies
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.pub-cache
+          key: zenora-pub-${{ runner.os }}-flutter-3.29.3-${{ hashFiles('pubspec.lock') }}
+          fail-on-cache-miss: true
+
+      - name: Resolve dependencies from the lockfile without network access
+        run: flutter pub get --offline
+
+      - name: Prepare app environment
+        shell: bash
+        env:
+          ENV_CONTENT: ${{ secrets.ENV_CONTENT }}
+        run: |
+          set -euo pipefail
+          mkdir -p lib
+          if [[ -n "${ENV_CONTENT:-}" ]]; then
+            printf '%s' "$ENV_CONTENT" > lib/.env
+          elif [[ -f lib/.env_example ]]; then
+            cp lib/.env_example lib/.env
+          else
+            printf '%s\n' '# Configure runtime values with the ENV_CONTENT Actions secret.' > lib/.env
+          fi
+          grep -q '^ZENORA_API_URL=' lib/.env || printf '%s\n' 'ZENORA_API_URL=https://miladalizadw.ir/telegram/api/' >> lib/.env
+          grep -q '^ZENORA_WEB_URL=' lib/.env || printf '%s\n' 'ZENORA_WEB_URL=https://miladalizadw.ir/telegram/' >> lib/.env
+          grep -q '^SOCKET_URL=' lib/.env || printf '%s\n' 'SOCKET_URL=https://miladalizadw.ir' >> lib/.env
+          if grep -q '^USE_MOCK_DATA=' lib/.env; then
+            sed -i 's/^USE_MOCK_DATA=.*/USE_MOCK_DATA=false/' lib/.env
+          else
+            printf '%s\n' 'USE_MOCK_DATA=false' >> lib/.env
+          fi
+
+      - name: Download generated Dart sources
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.generated_artifact_id }}
+          path: ${{ runner.temp }}/generated-sources
+
+      - name: Restore generated Dart files
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf "$RUNNER_TEMP/generated-sources/zenora-generated-sources.tar.gz" -C "$GITHUB_WORKSPACE"
 
       - name: Verify native Zenora message forwarding
         shell: bash
@@ -1496,6 +1386,104 @@ jobs:
           flutter test test/features/chat/widgets/message_tile_widget_test.dart
           echo "Reaction display rules, one-shot context previews and standalone animated emoji verified."
 
+  build:
+    name: Build Android arm64-v8a Release APK
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    outputs:
+      artifact_id: ${{ steps.apk_artifact.outputs.artifact-id }}
+      apk_name: ${{ steps.apk.outputs.apk_name }}
+      app_version: ${{ steps.apk.outputs.app_version }}
+      build_number: ${{ steps.apk.outputs.build_number }}
+      release_tag: ${{ steps.apk.outputs.release_tag }}
+    steps:
+      - name: Checkout the locked source commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
+          fetch-depth: 1
+
+      - name: Set up Java 17 and restore Gradle dependency cache
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            android/gradle/wrapper/gradle-wrapper.properties
+            android/gradle.properties
+            android/settings.gradle
+            android/build.gradle
+            android/app/build.gradle
+            android/ci-maven-mirror.init.gradle
+
+      - name: Set up Flutter SDK
+        uses: subosito/flutter-action@v2.24.0
+        with:
+          flutter-version: '3.29.3'
+          channel: stable
+          cache: true
+          pub-cache: false
+
+      - name: Restore exact Pub dependencies
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.pub-cache
+          key: zenora-pub-${{ runner.os }}-flutter-3.29.3-${{ hashFiles('pubspec.lock') }}
+          fail-on-cache-miss: true
+
+      - name: Resolve dependencies from the lockfile without network access
+        run: flutter pub get --offline
+
+      - name: Prepare app environment
+        shell: bash
+        env:
+          ENV_CONTENT: ${{ secrets.ENV_CONTENT }}
+        run: |
+          set -euo pipefail
+          mkdir -p lib
+          if [[ -n "${ENV_CONTENT:-}" ]]; then
+            printf '%s' "$ENV_CONTENT" > lib/.env
+          elif [[ -f lib/.env_example ]]; then
+            cp lib/.env_example lib/.env
+          else
+            printf '%s\n' '# Configure runtime values with the ENV_CONTENT Actions secret.' > lib/.env
+          fi
+          grep -q '^ZENORA_API_URL=' lib/.env || printf '%s\n' 'ZENORA_API_URL=https://miladalizadw.ir/telegram/api/' >> lib/.env
+          grep -q '^ZENORA_WEB_URL=' lib/.env || printf '%s\n' 'ZENORA_WEB_URL=https://miladalizadw.ir/telegram/' >> lib/.env
+          grep -q '^SOCKET_URL=' lib/.env || printf '%s\n' 'SOCKET_URL=https://miladalizadw.ir' >> lib/.env
+          if grep -q '^USE_MOCK_DATA=' lib/.env; then
+            sed -i 's/^USE_MOCK_DATA=.*/USE_MOCK_DATA=false/' lib/.env
+          else
+            printf '%s\n' 'USE_MOCK_DATA=false' >> lib/.env
+          fi
+
+      - name: Generate Zenora chat launcher icons
+        run: dart run flutter_launcher_icons
+
+      - name: Download generated Dart sources
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.generated_artifact_id }}
+          path: ${{ runner.temp }}/generated-sources
+
+      - name: Restore generated Dart files
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf "$RUNNER_TEMP/generated-sources/zenora-generated-sources.tar.gz" -C "$GITHUB_WORKSPACE"
+
+      - name: Install resilient Google Maven and Central mirrors
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'https://dl.google.com/dl/android/maven2/' android/ci-maven-mirror.init.gradle
+          grep -Fq 'https://maven-central.storage-download.googleapis.com/maven2/' android/ci-maven-mirror.init.gradle
+          ! grep -Fq 'maven.aliyun.com' android/ci-maven-mirror.init.gradle
+          mkdir -p "$HOME/.gradle"
+          install -m 0644 android/ci-maven-mirror.init.gradle "$HOME/.gradle/init.gradle"
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
@@ -1509,7 +1497,6 @@ jobs:
           fi
           APP_VERSION="${VERSION_RAW%%+*}"
           BUILD_NUMBER="$GITHUB_RUN_NUMBER"
-
           BUILD_LOG="$RUNNER_TEMP/zenora-arm64-release-build.log"
           MAX_ATTEMPTS=2
           BUILD_OK=0
@@ -1523,8 +1510,6 @@ jobs:
               BUILD_OK=1
               break
             fi
-
-            # Retry only failures that may recover without changing source.
             if grep -Eiq 'HTTP (429|5[0-9][0-9])|status code (429|5[0-9][0-9])|Too Many Requests|temporarily unavailable|UnknownHostException|ConnectException|Connection reset|Read timed out|timed out' "$BUILD_LOG"; then
               if [[ "$attempt" -lt "$MAX_ATTEMPTS" ]]; then
                 echo "Transient dependency/network failure detected; retrying once after 20 seconds."
@@ -1540,51 +1525,82 @@ jobs:
             echo "Android arm64 release build failed after $MAX_ATTEMPTS attempts." >&2
             exit 1
           fi
-
           APK_SOURCE="build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
           test -s "$APK_SOURCE"
           mkdir -p dist
           APK_NAME="zenora-chat-android-arm64-v${APP_VERSION}-build-${BUILD_NUMBER}.apk"
           cp "$APK_SOURCE" "dist/$APK_NAME"
-          sha256sum "dist/$APK_NAME" > "dist/$APK_NAME.sha256"
-
+          (cd dist && sha256sum "$APK_NAME" > "$APK_NAME.sha256")
           echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
           echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
-          echo "apk_path=dist/$APK_NAME" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
           echo "release_tag=android-v${VERSION_RAW//+/-}-build-${BUILD_NUMBER}" >> "$GITHUB_OUTPUT"
 
-      - name: Upload APK as workflow artifact
-        uses: actions/upload-artifact@v4
+      - name: Upload ARM64 APK and checksum
+        id: apk_artifact
+        uses: actions/upload-artifact@v7
         with:
-          name: zenora-chat-android-arm64-apk
+          name: zenora-chat-arm64-release-${{ github.run_id }}
           path: |
-            ${{ steps.apk.outputs.apk_path }}
-            ${{ steps.apk.outputs.apk_path }}.sha256
+            dist/${{ steps.apk.outputs.apk_name }}
+            dist/${{ steps.apk.outputs.apk_name }}.sha256
           if-no-files-found: error
-          retention-days: 30
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    name: Publish verified APK in GitHub Releases
+    needs:
+      - prepare
+      - contracts
+      - regression-core
+      - regression-media
+      - build
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout the exact locked release commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
+          fetch-depth: 1
+
+      - name: Download the exact APK artifact from this run
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          path: dist
+
+      - name: Verify branch head, APK and SHA-256 before publishing
+        shell: bash
+        env:
+          APK_NAME: ${{ needs.build.outputs.apk_name }}
+          RELEASE_TARGET: ${{ needs.prepare.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          CURRENT_BRANCH_SHA="$(git ls-remote origin "refs/heads/${GITHUB_REF_NAME}" | awk 'NR == 1 { print $1 }')"
+          if [[ -z "$CURRENT_BRANCH_SHA" || "$CURRENT_BRANCH_SHA" != "$RELEASE_TARGET" ]]; then
+            echo "Skipping stale APK release: expected $RELEASE_TARGET, branch head is $CURRENT_BRANCH_SHA." >&2
+            exit 1
+          fi
+          test -s "dist/$APK_NAME"
+          test -s "dist/$APK_NAME.sha256"
+          (cd dist && sha256sum --check "$APK_NAME.sha256")
 
       - name: Publish APK in GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ steps.apk.outputs.release_tag }}
-          APP_VERSION: ${{ steps.apk.outputs.app_version }}
-          BUILD_NUMBER: ${{ steps.apk.outputs.build_number }}
-          APK_PATH: ${{ steps.apk.outputs.apk_path }}
-          RELEASE_TARGET: ${{ steps.import.outputs.release_target }}
+          RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
+          APP_VERSION: ${{ needs.build.outputs.app_version }}
+          BUILD_NUMBER: ${{ needs.build.outputs.build_number }}
+          APK_NAME: ${{ needs.build.outputs.apk_name }}
+          RELEASE_TARGET: ${{ needs.prepare.outputs.source_sha }}
         shell: bash
         run: |
           set -euo pipefail
-
-          CURRENT_BRANCH_SHA="$(git ls-remote origin "refs/heads/${GITHUB_REF_NAME}" | awk 'NR == 1 { print $1 }')"
-          if [[ -z "$CURRENT_BRANCH_SHA" ]]; then
-            echo "Could not verify the current branch head; refusing to publish an unverified APK." >&2
-            exit 1
-          fi
-          if [[ "$CURRENT_BRANCH_SHA" != "$RELEASE_TARGET" ]]; then
-            echo "Skipping stale APK release: built commit $RELEASE_TARGET is no longer the branch head ($CURRENT_BRANCH_SHA)."
-            exit 0
-          fi
-
+          APK_PATH="dist/$APK_NAME"
           NOTES_FILE="$RUNNER_TEMP/zenora-release-notes.md"
           cat > "$NOTES_FILE" <<'NOTES'
           Zenora chat Android arm64-v8a release.
@@ -1720,9 +1736,14 @@ jobs:
           - Read by now transitions inside the same message action overlay and shows each reader's reaction emoji when present; no bottom sheet or separate reader dialog is opened.
           - Companion Web/API branch: feat/zenora-readby-reaction-preview-20261230. Deploy that branch to miladalizadw.ir/telegram to enable the optional per-reader reaction_emoji field; the existing Web UI does not need redesign.
           NOTES
-
-          gh release create "$RELEASE_TAG" \
-            "$APK_PATH" "$APK_PATH.sha256" \
-            --target "$RELEASE_TARGET" \
-            --title "Zenora chat Android v${APP_VERSION} (build ${BUILD_NUMBER})" \
-            --notes-file "$NOTES_FILE"
+          RELEASE_TITLE="Zenora chat Android v${APP_VERSION} (build ${BUILD_NUMBER})"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$APK_PATH" "$APK_PATH.sha256" --clobber
+            gh release edit "$RELEASE_TAG" --title "$RELEASE_TITLE" --notes-file "$NOTES_FILE"
+          else
+            gh release create "$RELEASE_TAG" \
+              "$APK_PATH" "$APK_PATH.sha256" \
+              --target "$RELEASE_TARGET" \
+              --title "$RELEASE_TITLE" \
+              --notes-file "$NOTES_FILE"
+          fi
