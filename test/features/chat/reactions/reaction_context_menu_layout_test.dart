@@ -470,6 +470,7 @@ void main() {
     expect(find.text('❤️'), findsOneWidget);
     expect(find.text('Reply'), findsNothing);
     expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(Divider), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.byTooltip('Back to actions'));
@@ -546,8 +547,8 @@ void main() {
                           borderRadius: BorderRadius.circular(20),
                         ),
                         alignment: Alignment.centerLeft,
-                        child: Builder(
-                          builder: (context) {
+                        child: LayoutBuilder(
+                          builder: (context, _) {
                             emojiContext = context;
                             return const SizedBox(
                               key: ValueKey<String>('source-reaction-emoji'),
@@ -598,6 +599,7 @@ void main() {
       find.byKey(const ValueKey<String>('reaction-preview-card-surface')),
     );
     expect(cardRect.center.dx, closeTo(emojiRect.center.dx, 1));
+    expect(cardRect.top, greaterThan(heroRect.bottom));
     expect(cardRect.height, lessThan(100));
     expect(cardRect.height, greaterThanOrEqualTo(58));
     expect(tester.takeException(), isNull);
@@ -688,6 +690,7 @@ void main() {
       find.byKey(const ValueKey<String>('reaction-preview-hero-emoji')),
     );
     expect(cardRect.center.dx, closeTo(heroRect.center.dx, 1));
+    expect(cardRect.top, greaterThan(heroRect.bottom));
     expect(tester.takeException(), isNull);
   });
 
