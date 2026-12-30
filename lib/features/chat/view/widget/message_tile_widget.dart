@@ -905,13 +905,16 @@ class MessageTileWidget extends ConsumerWidget {
         messageModel.messageContentType == MessageContentType.video &&
         videoContent is VideoContent &&
         videoContent.isVideoNote;
-    bool noBackGround =
-        messageModel.messageContentType == MessageContentType.sticker ||
-            messageModel.messageContentType == MessageContentType.emoji ||
-            isVideoNote;
     final bool isTextMessage =
         messageModel.messageContentType == MessageContentType.text ||
             messageModel.messageContentType == MessageContentType.link;
+    final bool isStandaloneEmojiMessage =
+        isTextMessage && isSingleEmojiMessageText(text);
+    bool noBackGround =
+        messageModel.messageContentType == MessageContentType.sticker ||
+            messageModel.messageContentType == MessageContentType.emoji ||
+            isVideoNote ||
+            isStandaloneEmojiMessage;
     bool mediaMessage =
         messageModel.messageContentType == MessageContentType.audio ||
             messageModel.messageContentType == MessageContentType.image ||
