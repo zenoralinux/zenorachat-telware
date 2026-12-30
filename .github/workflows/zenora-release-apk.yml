@@ -930,7 +930,10 @@ jobs:
           grep -Fq 'readerAvatarRequests, 1' test/features/chat/reactions/reaction_context_menu_layout_test.dart
           grep -Fq 'onAnchorContext: (anchorContext)' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq '_anchorRenderKey.currentContext' lib/features/chat/view/widget/zenora_animated_reaction_icon.dart
-          grep -Fq 'cardTop = targetRect.bottom + 12' lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
+          grep -Fq 'final capsuleTop = (sourceCenter.dy - capsuleHeight / 2)' lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
+          grep -Fq 'final placeCardBelow = availableBelow >= desiredCardHeight' lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
+          grep -Fq 'onTap: () => _openUserChat(user)' lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
+          grep -Fq '.openDirectChat(' lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
           grep -Fq 'separatorBuilder: (_, __) => const SizedBox(height: 4)' lib/features/chat/view/widget/floating_menu_overlay.dart
           grep -Fq 'showReply: false' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'showForward: false' lib/features/chat/view/widget/message_tile_widget.dart
