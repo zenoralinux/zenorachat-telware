@@ -11,7 +11,7 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 
 import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_emoji_preview.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_overlay_avatar_loader.dart';
 class FloatingMenuOverlay extends StatefulWidget {
   final VoidCallback onDismiss;
   final VoidCallback onReply;
@@ -41,6 +41,7 @@ class FloatingMenuOverlay extends StatefulWidget {
   final bool showGroupReaders;
   final int readByCount;
   final Future<Map<String, dynamic>> Function()? onLoadReaders;
+  final ZenoraOverlayAvatarLoader? onLoadReaderAvatar;
   final List<String> quickReactions;
   final ValueChanged<String>? onQuickReact;
   final VoidCallback? onMoreReactions;
@@ -76,6 +77,7 @@ class FloatingMenuOverlay extends StatefulWidget {
     this.showGroupReaders = false,
     this.readByCount = 0,
     this.onLoadReaders,
+    this.onLoadReaderAvatar,
     this.quickReactions = const <String>[],
     this.onQuickReact,
     this.onMoreReactions,
@@ -300,15 +302,22 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
     return DateFormat('MMM d, h:mm a').format(date);
   }
 
-  Future<Uint8List?> _readerAvatar(String rawPath) {
+  Future<Uint8List?> _readerAvatar(String userId, String rawPath) {
+    final id = userId.trim();
     final path = rawPath.trim();
-    if (path.isEmpty) return Future<Uint8List?>.value(null);
-    final url = ZenoraApiClient.instance.avatarThumbnailUrl(path);
-    if (url.isEmpty) return Future<Uint8List?>.value(null);
-    return _readerAvatarFutures.putIfAbsent(
-      url,
-      () => ZenoraApiClient.instance.downloadProtectedBytes(url),
-    );
+    final cacheKey = '${id.isEmpty ? 'unknown' : id}|$path';
+    return _readerAvatarFutures.putIfAbsent(cacheKey, () {
+      final loader = widget.onLoadReaderAvatar;
+      if (loader != null) {
+        return loader(
+          userId: id,
+          avatarSource: path,
+          isReactionThumbnail: false,
+        );
+      }
+      if (path.isEmpty) return Future<Uint8List?>.value(null);
+      return ZenoraApiClient.instance.downloadAvatarBytes(path);
+    });
   }
 
   Widget _readerSkeleton() {
@@ -444,7 +453,10 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
             : username.isNotEmpty
                 ? username
                 : 'ZenoraChat user';
+        final userId =
+            (user['user_id'] ?? user['id'] ?? '').toString().trim();
         final avatarFuture = _readerAvatar(
+          userId,
           (user['avatar_path'] ?? '').toString(),
         );
         final reaction = (user['reaction_emoji'] ?? '').toString().trim();
