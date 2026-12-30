@@ -398,6 +398,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     var readerRequests = 0;
+    var readerAvatarRequests = 0;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -428,6 +429,17 @@ void main() {
                   ],
                 };
               },
+              onLoadReaderAvatar: ({
+                required String userId,
+                required String avatarSource,
+                required bool isReactionThumbnail,
+              }) async {
+                readerAvatarRequests++;
+                expect(userId, '25');
+                expect(avatarSource, isEmpty);
+                expect(isReactionThumbnail, isFalse);
+                return null;
+              },
               onDismiss: () {},
               onReply: () {},
               onCopy: () {},
@@ -452,6 +464,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(readerRequests, 1);
+    expect(readerAvatarRequests, 1);
     expect(menu, findsOneWidget);
     expect(find.text('Ariana'), findsOneWidget);
     expect(find.text('❤️'), findsOneWidget);
@@ -472,11 +485,12 @@ void main() {
   testWidgets(
       'reaction preview opens from the emoji anchor and retains capsule layout',
       (tester) async {
-    tester.view.physicalSize = const Size(400, 800);
+    tester.view.physicalSize = const Size(600, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
+    var reactionAvatarRequests = 0;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -484,7 +498,7 @@ void main() {
             fit: StackFit.expand,
             children: [
               Positioned(
-                left: 100,
+                left: 380,
                 top: 350,
                 width: 92,
                 height: 26,
@@ -513,6 +527,17 @@ void main() {
                               'reacted_at': '2026-12-30 17:00:00',
                             },
                           ],
+                        },
+                        avatarLoader: ({
+                          required String userId,
+                          required String avatarSource,
+                          required bool isReactionThumbnail,
+                        }) async {
+                          reactionAvatarRequests++;
+                          expect(userId, '25');
+                          expect(avatarSource, isEmpty);
+                          expect(isReactionThumbnail, isTrue);
+                          return null;
                         },
                       ),
                       child: Container(
@@ -547,16 +572,34 @@ void main() {
       const ValueKey<String>('source-reaction-capsule'),
     );
     final sourceRect = tester.getRect(source);
-    expect(sourceRect, const Rect.fromLTWH(100, 350, 92, 26));
+    expect(sourceRect, const Rect.fromLTWH(380, 350, 92, 26));
 
     await tester.longPress(source);
     await tester.pumpAndSettle();
 
     expect(find.text('Asa'), findsOneWidget);
+    expect(reactionAvatarRequests, 1);
     expect(find.byKey(const ValueKey<String>('reaction-preview-users')),
         findsOneWidget);
     expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(Divider), findsNothing);
     expect(tester.getRect(source), sourceRect);
+
+    final emojiRect = tester.getRect(
+      find.byKey(const ValueKey<String>('source-reaction-emoji')),
+    );
+    final heroRect = tester.getRect(
+      find.byKey(const ValueKey<String>('reaction-preview-hero-emoji')),
+    );
+    expect(heroRect.center.dx, closeTo(emojiRect.center.dx, 1));
+    expect(heroRect.center.dy, closeTo(emojiRect.center.dy, 1));
+
+    final cardRect = tester.getRect(
+      find.byKey(const ValueKey<String>('reaction-preview-card-surface')),
+    );
+    expect(cardRect.center.dx, closeTo(emojiRect.center.dx, 1));
+    expect(cardRect.height, lessThan(100));
+    expect(cardRect.height, greaterThanOrEqualTo(58));
     expect(tester.takeException(), isNull);
 
     await tester.tapAt(const Offset(8, 780));
