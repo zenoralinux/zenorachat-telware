@@ -521,6 +521,64 @@ class MessageTileWidget extends ConsumerWidget {
                       avatarSource: avatarSource,
                       isReactionThumbnail: isReactionThumbnail,
                     ),
+                    onUserTap: (user, dismiss) async {
+                      final userId =
+                          (user['id'] ?? user['user_id'] ?? user['userId'] ?? '')
+                              .toString()
+                              .trim();
+                      final currentUserId =
+                          (ref.read(userProvider)?.id ?? '').trim();
+                      if (userId.isEmpty ||
+                          int.tryParse(userId) == null ||
+                          currentUserId.isEmpty ||
+                          userId == currentUserId) {
+                        return;
+                      }
+
+                      try {
+                        final chats = ref.read(chatsViewModelProvider.notifier);
+                        final otherUser = await chats.getUser(userId);
+                        if (!context.mounted) return;
+                        if (otherUser == null || otherUser.id == null) {
+                          throw StateError('Could not load this user.');
+                        }
+
+                        final openedChat = await ref
+                            .read(homeRemoteRepositoryProvider)
+                            .openDirectChat(
+                              currentUserId: currentUserId,
+                              otherUser: otherUser,
+                            );
+                        if (!context.mounted) return;
+
+                        final existing =
+                            chats.getChatById(openedChat.id ?? '');
+                        final targetChat = existing ?? openedChat;
+                        if (existing == null) chats.addChat(openedChat);
+
+                        final router = GoRouter.of(context);
+                        await dismiss();
+                        router.push(
+                          Routes.chatScreen,
+                          extra: <dynamic>[
+                            targetChat,
+                            const <MessageModel>[],
+                          ],
+                        );
+                      } catch (error) {
+                        debugPrint(
+                          'Could not open reaction user private chat: $error',
+                        );
+                        if (context.mounted) {
+                          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                            const SnackBar(
+                              content: Text('Could not open private chat.'),
+                            ),
+                          );
+                        }
+                        rethrow;
+                      }
+                    },
                   ),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
