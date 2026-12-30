@@ -25,6 +25,7 @@ class ZenoraReactionPreviewOverlay extends ConsumerStatefulWidget {
     required this.messageId,
     required this.emoji,
     required this.anchorRect,
+    this.emojiAnchorRect,
     required this.onDismiss,
     this.identitiesHidden = false,
     this.detailsLoader,
@@ -33,7 +34,11 @@ class ZenoraReactionPreviewOverlay extends ConsumerStatefulWidget {
 
   final int messageId;
   final String emoji;
+  /// Full reaction capsule bounds; this is the fixed surface anchor.
   final Rect anchorRect;
+
+  /// Original emoji slot bounds; only the enlarged emoji animation uses this.
+  final Rect? emojiAnchorRect;
   final VoidCallback onDismiss;
   final bool identitiesHidden;
   final Future<Map<String, dynamic>> Function()? detailsLoader;
@@ -43,6 +48,7 @@ class ZenoraReactionPreviewOverlay extends ConsumerStatefulWidget {
     required BuildContext context,
     required int messageId,
     required String emoji,
+    BuildContext? emojiContext,
     bool identitiesHidden = false,
     Future<Map<String, dynamic>> Function()? detailsLoader,
     ZenoraOverlayAvatarLoader? avatarLoader,
@@ -53,11 +59,20 @@ class ZenoraReactionPreviewOverlay extends ConsumerStatefulWidget {
     final anchorObject = context.findRenderObject();
     if (overlayObject is! RenderBox || anchorObject is! RenderBox) return;
 
-    final topLeft = anchorObject.localToGlobal(
+    final anchorTopLeft = anchorObject.localToGlobal(
       Offset.zero,
       ancestor: overlayObject,
     );
-    final anchorRect = topLeft & anchorObject.size;
+    final anchorRect = anchorTopLeft & anchorObject.size;
+
+    final emojiObject = emojiContext?.findRenderObject();
+    final emojiAnchorRect = emojiObject is RenderBox
+        ? emojiObject.localToGlobal(
+              Offset.zero,
+              ancestor: overlayObject,
+            ) &
+            emojiObject.size
+        : anchorRect;
     late final OverlayEntry entry;
     var removed = false;
     void removeEntry() {
@@ -72,6 +87,7 @@ class ZenoraReactionPreviewOverlay extends ConsumerStatefulWidget {
         messageId: messageId,
         emoji: emoji,
         anchorRect: anchorRect,
+        emojiAnchorRect: emojiAnchorRect,
         identitiesHidden: identitiesHidden,
         detailsLoader: detailsLoader,
         avatarLoader: avatarLoader,
@@ -596,9 +612,11 @@ class _ZenoraReactionPreviewOverlayState
       capsuleTop + capsuleHeight / 2,
     );
 
+    final emojiSourceRect = widget.emojiAnchorRect ?? widget.anchorRect;
+    final emojiSourceCenter = emojiSourceRect.center;
     final sourceSize = math.min(
-      widget.anchorRect.width,
-      widget.anchorRect.height,
+      emojiSourceRect.width,
+      emojiSourceRect.height,
     ).clamp(18.0, 34.0).toDouble();
 
     final cardWidth = math.min(280.0, screen.width - 24).toDouble();
@@ -655,7 +673,7 @@ class _ZenoraReactionPreviewOverlayState
       capsuleCenter.dy + (placeCardBelow ? -heroOffset : heroOffset),
     );
     final sourceRect = Rect.fromCenter(
-      center: sourceCenter,
+      center: emojiSourceCenter,
       width: sourceSize,
       height: sourceSize,
     );
