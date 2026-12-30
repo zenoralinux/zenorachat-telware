@@ -8,6 +8,7 @@ on:
     branches:
       - main
       - feat/zenora-local-animated-reactions
+      - feat/zenora-telegram-native-reaction-effects-20261230
       - feat/zenora-in-chat-search-api-integration-20261223
       - fix/zenora-search-presence-room-preview-20261223
       - fix/zenora-voice-video-note-reply-20261223
@@ -897,7 +898,11 @@ jobs:
           flutter test test/features/chat/reactions/reaction_context_menu_layout_test.dart
           grep -Fq 'if (unique.length == 5) break;' lib/features/chat/models/zenora_reaction_policy.dart
           grep -Fq 'zenora_reaction_settings_sheet_test.dart' .github/workflows/flutter-test.yml
-          echo "Zenora Telegram-style reaction stages 1-5 verified."
+          grep -Fq 'telegram_custom_emoji_reaction.json' lib/features/chat/services/zenora_reaction_asset_catalog.dart
+           grep -Fq 'LottieComposition.decodeGZip' lib/features/chat/view/widget/zenora_animated_reaction_icon.dart
+           grep -Fq 'sourceGlobalPosition' lib/features/chat/services/zenora_reaction_animation_controller.dart
+           grep -Fq 'zenora_reaction_asset_catalog_test.dart' .github/workflows/flutter-test.yml
+           echo "Zenora reaction state, Telegram-style multi-layer assets verified."
 
       - name: Verify native Zenora message forwarding
         shell: bash
@@ -1671,7 +1676,8 @@ jobs:
           - Telegram-style Reply now recognizes horizontal swipes across the full message row, including the empty area beside a bubble; only the bubble translates, while sender avatars stay fixed and LTR/RTL Back and vertical-scroll arbitration remain intact.
           - APK attachments use the Android Package Installer with the correct APK MIME type. Zenora chat checks and requests the per-app "Allow from this source" permission before opening the installer; installation remains explicitly user-confirmed by Android.
           - Group/channel creation stores the selected initial avatar both as rooms.avatar_path and as the current room_profile_photos gallery entry. Companion Web/API branch: fix/zenora-room-create-gallery-initial-avatar-20261229 (deploy this API branch alongside the Android release).
-          - Added fully local Telegram-inspired reaction burst animations after successful reaction writes and for newly observed remote reaction updates. Effects run offline and preserve the existing Zenora API contract.
+          - Replaced the generic particle burst with an offline layered renderer: picker-origin travel, one-shot TGS reaction emoji, Telegram's custom-emoji reaction effect layer and compact incoming-reaction playback. The existing reaction API contract is unchanged.
+           - Bundled local TGS animations for 15 common reactions; unsupported emojis retain the static glyph and Telegram effect fallback.
           NOTES
 
           gh release create "$RELEASE_TAG" \
