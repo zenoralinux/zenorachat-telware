@@ -598,10 +598,15 @@ class _ZenoraReactionPreviewOverlayState
                 child: IgnorePointer(
                   child: Opacity(
                     opacity: progress,
-                    child: ZenoraReactionEmojiPreview(
-                      emoji: widget.emoji,
-                      size: heroRect.width,
-                      repeat: false,
+                    child: SizedBox(
+                      key: const ValueKey<String>('reaction-preview-hero-emoji'),
+                      width: heroRect.width,
+                      height: heroRect.height,
+                      child: ZenoraReactionEmojiPreview(
+                        emoji: widget.emoji,
+                        size: heroRect.width,
+                        repeat: false,
+                      ),
                     ),
                   ),
                 ),
