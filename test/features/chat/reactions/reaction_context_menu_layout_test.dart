@@ -597,6 +597,7 @@ void main() {
     );
     expect(summaryCapsuleRect.center.dx, closeTo(sourceRect.center.dx, 1));
     expect(summaryCapsuleRect.center.dy, closeTo(sourceRect.center.dy, 1));
+    expect(summaryCapsuleRect.height, closeTo(44, 1));
 
     // The enlarged emoji is decorative and sits independently on the
     // opposite side of the fixed reaction capsule from the details card.
@@ -707,6 +708,7 @@ void main() {
       find.byKey(const ValueKey<String>('reaction-preview-capsule')),
     );
     expect(capsuleRect.center, const Offset(426, 372));
+    expect(capsuleRect.height, closeTo(44, 1));
     expect(cardRect.center.dx, closeTo(capsuleRect.center.dx, 1));
     expect(heroRect.bottom, lessThan(capsuleRect.top));
     expect(cardRect.top, greaterThan(capsuleRect.bottom));
