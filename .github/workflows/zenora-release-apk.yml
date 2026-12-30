@@ -12,6 +12,7 @@ on:
       - feat/zenora-telegram-reaction-animation-parity-20261230
       - feat/zenora-reaction-telegram-parity-20261230
       - fix/zenora-reaction-pill-telegram-geometry-20261230
+      - feat/zenora-readby-reaction-preview-20261230
       - feat/zenora-in-chat-search-api-integration-20261223
       - fix/zenora-search-presence-room-preview-20261223
       - fix/zenora-voice-video-note-reply-20261223
@@ -1715,6 +1716,8 @@ jobs:
           - The quick-reaction capsule in the message menu plays its bundled reaction animation once when the menu opens; the full reaction picker keeps its existing visibility-aware previews.
           - A text message containing exactly one supported emoji is rendered without a message bubble, plays its bundled TGS animation once, and replays when tapped; multi-emoji and mixed text remain normal messages.
           - Reaction capsules use Zenora's existing incoming/outgoing Light and Dark theme surfaces and Accent color. Numeric reaction totals are hidden in private and group chats and remain visible only in channels.
+- Reaction long-press opens an anchored, blurred Telegram-style preview with the selected emoji, reader avatars and a loading skeleton; the original message reaction capsule stays in place.
+          - Read by now transitions inside the same message action overlay and shows each reader's reaction emoji when present; no bottom sheet or separate reader dialog is opened.
           NOTES
 
           gh release create "$RELEASE_TAG" \
