@@ -610,4 +610,85 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+  testWidgets(
+      'reaction card grows with participants instead of keeping empty height',
+      (tester) async {
+    tester.view.physicalSize = const Size(600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(
+                child: ZenoraReactionPreviewOverlay(
+                  messageId: 123,
+                  emoji: '👍',
+                  anchorRect: const Rect.fromLTWH(380, 350, 20, 20),
+                  onDismiss: () {},
+                  detailsLoader: () async => <String, dynamic>{
+                    'ok': true,
+                    'total': 3,
+                    'filtered_total': 3,
+                    'identities_hidden': false,
+                    'users': <Map<String, dynamic>>[
+                      <String, dynamic>{
+                        'id': 25,
+                        'username': 'asa',
+                        'display_name': 'Asa',
+                        'avatar_url': '',
+                        'reacted_at': '2026-12-30 17:00:00',
+                      },
+                      <String, dynamic>{
+                        'id': 26,
+                        'username': 'bea',
+                        'display_name': 'Bea',
+                        'avatar_url': '',
+                        'reacted_at': '2026-12-30 17:01:00',
+                      },
+                      <String, dynamic>{
+                        'id': 27,
+                        'username': 'cal',
+                        'display_name': 'Cal',
+                        'avatar_url': '',
+                        'reacted_at': '2026-12-30 17:02:00',
+                      },
+                    ],
+                  },
+                  avatarLoader: ({
+                    required String userId,
+                    required String avatarSource,
+                    required bool isReactionThumbnail,
+                  }) async => null,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Asa'), findsOneWidget);
+    expect(find.text('Bea'), findsOneWidget);
+    expect(find.text('Cal'), findsOneWidget);
+    expect(find.byType(Divider), findsNothing);
+
+    final cardRect = tester.getRect(
+      find.byKey(const ValueKey<String>('reaction-preview-card-surface')),
+    );
+    expect(cardRect.height, greaterThan(160));
+    expect(cardRect.height, lessThan(180));
+    final heroRect = tester.getRect(
+      find.byKey(const ValueKey<String>('reaction-preview-hero-emoji')),
+    );
+    expect(cardRect.center.dx, closeTo(heroRect.center.dx, 1));
+    expect(tester.takeException(), isNull);
+  });
+
 }
