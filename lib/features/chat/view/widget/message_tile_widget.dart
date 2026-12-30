@@ -53,6 +53,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_animated
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_picker_sheet.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_animated_reaction_icon.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_preview_overlay.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_overlay_avatar_loader.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_reaction_animation_controller.dart';
 import 'package:telware_cross_platform/features/chat/utils/forward_message_navigation.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_message_delete_policy.dart';
@@ -140,6 +141,41 @@ class MessageTileWidget extends ConsumerWidget {
       this.bubbleRepaint,
       this.onOpenReplyPreview});
 
+
+  Future<Uint8List?> _loadOverlayAvatar(
+    WidgetRef ref, {
+    required String userId,
+    required String avatarSource,
+    required bool isReactionThumbnail,
+  }) async {
+    final id = userId.trim();
+    final currentUser = ref.read(userProvider);
+    final cachedUser = currentUser?.id?.toString() == id
+        ? currentUser
+        : ref.read(chatsViewModelProvider.notifier).getOtherUsers()[id];
+
+    // UserModel.photoBytes is restored from Hive. Use it before making another
+    // authenticated request so both overlays can render avatars offline-first.
+    final localBytes = cachedUser?.photoBytes;
+    if (localBytes != null && localBytes.isNotEmpty) return localBytes;
+
+    final cachedPhoto = cachedUser?.photo?.trim() ?? '';
+    final source = cachedPhoto.isNotEmpty ? cachedPhoto : avatarSource.trim();
+    if (source.isEmpty) return null;
+
+    try {
+      final client = ZenoraApiClient.instance;
+      if (cachedPhoto.isNotEmpty) {
+        return await client.downloadAvatarBytes(source);
+      }
+      return isReactionThumbnail
+          ? await client.downloadReactionAvatarBytes(source)
+          : await client.downloadAvatarBytes(source);
+    } catch (error) {
+      debugPrint('Zenora overlay avatar load failed for user $id: $error');
+      return null;
+    }
+  }
 
   // Function to format timestamp to "hh:mm AM/PM"
   String formatTimestamp(DateTime timestamp) {
@@ -473,6 +509,17 @@ class MessageTileWidget extends ConsumerWidget {
                     messageId: int.tryParse(messageModel.id ?? '') ?? 0,
                     emoji: reaction.emoji,
                     identitiesHidden: identitiesHidden,
+                    avatarLoader: ({
+                      required String userId,
+                      required String avatarSource,
+                      required bool isReactionThumbnail,
+                    }) =>
+                        _loadOverlayAvatar(
+                      ref,
+                      userId: userId,
+                      avatarSource: avatarSource,
+                      isReactionThumbnail: isReactionThumbnail,
+                    ),
                   ),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
@@ -1396,6 +1443,17 @@ class MessageTileWidget extends ConsumerWidget {
           onLoadReaders: () => ZenoraApiClient.instance.fetchGroupMessageReaders(
             roomId: int.tryParse(chatId) ?? 0,
             messageId: int.tryParse(messageModel.id ?? '') ?? 0,
+          ),
+          onLoadReaderAvatar: ({
+            required String userId,
+            required String avatarSource,
+            required bool isReactionThumbnail,
+          }) =>
+              _loadOverlayAvatar(
+            ref,
+            userId: userId,
+            avatarSource: avatarSource,
+            isReactionThumbnail: isReactionThumbnail,
           ),
         ),
       );
