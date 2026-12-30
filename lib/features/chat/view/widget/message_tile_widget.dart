@@ -456,7 +456,9 @@ class MessageTileWidget extends ConsumerWidget {
                   ZenoraReactionLayout.capsuleHeight / 2,
                 ),
                 child: Builder(
-                  builder: (reactionContext) => InkWell(
+                  builder: (reactionContext) {
+                    BuildContext? reactionEmojiContext;
+                    return InkWell(
                   borderRadius: BorderRadius.circular(
                     ZenoraReactionLayout.capsuleHeight / 2,
                   ),
@@ -467,7 +469,7 @@ class MessageTileWidget extends ConsumerWidget {
                       ? null
                       : () => unawaited(onReact!(reaction.emoji)),
                   onLongPress: () => ZenoraReactionPreviewOverlay.show(
-                    context: reactionContext,
+                    context: reactionEmojiContext ?? reactionContext,
                     messageId: int.tryParse(messageModel.id ?? '') ?? 0,
                     emoji: reaction.emoji,
                     identitiesHidden: identitiesHidden,
@@ -521,10 +523,15 @@ class MessageTileWidget extends ConsumerWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        ZenoraAnimatedReactionIcon(
-                          messageId: int.tryParse(messageModel.id ?? '') ?? 0,
-                          emoji: reaction.emoji,
-                          fontSize: 18,
+                        Builder(
+                          builder: (emojiContext) {
+                            reactionEmojiContext = emojiContext;
+                            return ZenoraAnimatedReactionIcon(
+                              messageId: int.tryParse(messageModel.id ?? '') ?? 0,
+                              emoji: reaction.emoji,
+                              fontSize: 18,
+                            );
+                          },
                         ),
                         if (showCounter) ...[
                           const SizedBox(
@@ -565,8 +572,8 @@ class MessageTileWidget extends ConsumerWidget {
                         ],
                       ],
                     ),
-                  ),
-                ),
+                  );
+                    },
                 ),
               ),
           ],
