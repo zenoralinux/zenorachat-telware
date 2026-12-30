@@ -5,8 +5,8 @@ import 'package:telware_cross_platform/core/constants/keys.dart';
 import 'package:telware_cross_platform/core/models/message_model.dart';
 import 'package:telware_cross_platform/features/chat/classes/message_content.dart';
 import 'package:telware_cross_platform/features/chat/enum/message_enums.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/message_tile_widget.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_reaction_layout.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/message_tile_widget.dart';
 
 String extractTextFromRichText(RichText richText) {
   final textSpan = richText.text as TextSpan;
