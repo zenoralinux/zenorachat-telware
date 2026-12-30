@@ -1718,6 +1718,7 @@ jobs:
           - Reaction capsules use Zenora's existing incoming/outgoing Light and Dark theme surfaces and Accent color. Numeric reaction totals are hidden in private and group chats and remain visible only in channels.
           - Reaction long-press opens an anchored, blurred Telegram-style preview with the selected emoji, reader avatars and a loading skeleton; the original message reaction capsule stays in place.
           - Read by now transitions inside the same message action overlay and shows each reader's reaction emoji when present; no bottom sheet or separate reader dialog is opened.
+          - Companion Web/API branch: feat/zenora-readby-reaction-preview-20261230. Deploy that branch to miladalizadw.ir/telegram to enable the optional per-reader reaction_emoji field; the existing Web UI does not need redesign.
           NOTES
 
           gh release create "$RELEASE_TAG" \
