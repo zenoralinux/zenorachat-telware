@@ -51,7 +51,10 @@ void main() {
             home: Scaffold(
               body: ZenoraReactionPickerSheet(
                 policy: policy,
-                onSelected: (emoji) => selected = emoji,
+                onSelected: (emoji, sourcePosition) {
+                  selected = emoji;
+                  expect(sourcePosition, isNotNull);
+                },
               ),
             ),
           ),
