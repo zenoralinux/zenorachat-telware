@@ -6,6 +6,7 @@ on:
       - develop
       - feat/zenora-readby-reaction-preview-20261230
       - fix/zenora-reaction-preview-anchor-card-avatar-cache-20261230
+      - fix/zenora-reaction-preview-fixed-anchor-no-dividers-20261230
       - feat/zenora-durable-media-cache-reply-ui-20261225
       - feat/zenora-chat-cache-gestures-selection-release-20261225
       - fix/zenora-back-gesture-media-anchor-gradient-20261225
