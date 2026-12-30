@@ -440,11 +440,7 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
       key: const ValueKey<String>('readers-list'),
       padding: const EdgeInsets.symmetric(vertical: 4),
       itemCount: readers.length,
-      separatorBuilder: (_, __) => Divider(
-        height: 1,
-        indent: 58,
-        color: ZenoraThemeColors.of(context).surfaceSecondary,
-      ),
+      separatorBuilder: (_, __) => const SizedBox(height: 4),
       itemBuilder: (context, index) {
         final user = readers[index];
         final display = (user['display_name'] ?? '').toString().trim();
@@ -590,10 +586,7 @@ class _FloatingMenuOverlayState extends State<FloatingMenuOverlay>
               ),
             ),
           ),
-          Divider(
-            height: 1,
-            color: ZenoraThemeColors.of(context).surfaceSecondary,
-          ),
+          const SizedBox(height: 4),
           Expanded(child: _readerBody()),
         ],
       ),
