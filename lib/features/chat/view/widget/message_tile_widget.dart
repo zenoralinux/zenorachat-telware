@@ -494,6 +494,7 @@ class MessageTileWidget extends ConsumerWidget {
                 child: Builder(
                   builder: (reactionContext) {
                     BuildContext? reactionEmojiContext;
+                    final reactionCapsuleKey = GlobalKey();
                     return InkWell(
                   borderRadius: BorderRadius.circular(
                     ZenoraReactionLayout.capsuleHeight / 2,
@@ -505,7 +506,7 @@ class MessageTileWidget extends ConsumerWidget {
                       ? null
                       : () => unawaited(onReact!(reaction.emoji)),
                   onLongPress: () => ZenoraReactionPreviewOverlay.show(
-                    context: reactionContext,
+                    context: reactionCapsuleKey.currentContext ?? reactionContext,
                     emojiContext: reactionEmojiContext,
                     messageId: int.tryParse(messageModel.id ?? '') ?? 0,
                     emoji: reaction.emoji,
@@ -581,6 +582,7 @@ class MessageTileWidget extends ConsumerWidget {
                     },
                   ),
                   child: AnimatedContainer(
+                    key: reactionCapsuleKey,
                     duration: const Duration(milliseconds: 180),
                     curve: Curves.easeOutCubic,
                     height: ZenoraReactionLayout.capsuleHeight,
