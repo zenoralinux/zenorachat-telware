@@ -213,6 +213,8 @@ on:
       - fix/zenora-splash-hidden-group-only-mention-reply-20261217
       - feat/zenora-native-message-forwarding-20261217
       - fix/zenora-room-permissions-avatar-popup-menus-20261229
+    paths-ignore:
+      - '.github/workflows/zenora-release-apk.yml'
   workflow_dispatch:
 
 permissions:
@@ -284,6 +286,21 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Restore Zenora release signing key
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${ANDROID_KEYSTORE_BASE64:-}" ]]; then
+            echo "::error::Missing repository secret ANDROID_KEYSTORE_BASE64." >&2
+            exit 1
+          fi
+          KEYSTORE_PATH="$RUNNER_TEMP/zenorachat-release.p12"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -1513,6 +1530,10 @@ jobs:
         id: apk
         timeout-minutes: 45
         shell: bash
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           VERSION_RAW="$(awk '/^version:[[:space:]]*/ {print $2; exit}' pubspec.yaml | tr -d '\r\n')"
@@ -1556,6 +1577,46 @@ jobs:
 
           APK_SOURCE="build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
           test -s "$APK_SOURCE"
+
+          : "${ANDROID_KEYSTORE_PATH:?ANDROID_KEYSTORE_PATH was not restored}"
+          : "${ANDROID_KEYSTORE_PASSWORD:?Missing ANDROID_KEYSTORE_PASSWORD secret}"
+          : "${ANDROID_KEY_ALIAS:?Missing ANDROID_KEY_ALIAS secret}"
+          : "${ANDROID_KEY_PASSWORD:?Missing ANDROID_KEY_PASSWORD secret}"
+
+          ANDROID_SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [[ -z "$ANDROID_SDK" || ! -d "$ANDROID_SDK/build-tools" ]]; then
+            echo "::error::Android SDK Build Tools directory was not found." >&2
+            exit 1
+          fi
+          APKSIGNER="$(find "$ANDROID_SDK/build-tools" -mindepth 2 -maxdepth 2 -type f -name apksigner -print | sort -V | tail -n 1)"
+          if [[ -z "$APKSIGNER" ]]; then
+            echo "::error::apksigner was not found in Android SDK Build Tools." >&2
+            exit 1
+          fi
+
+          SIGNED_APK="$RUNNER_TEMP/zenora-chat-arm64-signed.apk"
+          "$APKSIGNER" sign \
+            --ks "$ANDROID_KEYSTORE_PATH" \
+            --ks-type PKCS12 \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEY_PASSWORD \
+            --out "$SIGNED_APK" \
+            "$APK_SOURCE"
+
+          VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$SIGNED_APK")"
+          printf '%s\n' "$VERIFY_OUTPUT"
+          ACTUAL_CERT_SHA256="$(printf '%s\n' "$VERIFY_OUTPUT" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}' | tr -d '[:space:]:' | tr '[:upper:]' '[:lower:]')"
+          EXPECTED_CERT_SHA256="e7f94850f32b8bb738c39a39fc19048ac913ea811ebd4eb672e630f8fae41862"
+          if [[ "$ACTUAL_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]]; then
+            echo "::error::APK signing certificate fingerprint does not match the configured Zenora release key." >&2
+            echo "Expected: $EXPECTED_CERT_SHA256" >&2
+            echo "Actual:   ${ACTUAL_CERT_SHA256:-<not detected>}" >&2
+            exit 1
+          fi
+
+          mv "$SIGNED_APK" "$APK_SOURCE"
+          echo "Verified: arm64-v8a APK is signed with the expected Zenora release certificate."
           mkdir -p dist
           APK_NAME="zenora-chat-android-arm64-v${APP_VERSION}-build-${BUILD_NUMBER}.apk"
           cp "$APK_SOURCE" "dist/$APK_NAME"
@@ -1739,3 +1800,11 @@ jobs:
             --target "$RELEASE_TARGET" \
             --title "Zenora chat Android v${APP_VERSION} (build ${BUILD_NUMBER})" \
             --notes-file "$NOTES_FILE"
+
+      - name: Remove temporary signing key
+        if: always()
+        shell: bash
+        run: |
+          if [[ -n "${ANDROID_KEYSTORE_PATH:-}" ]]; then
+            rm -f "$ANDROID_KEYSTORE_PATH"
+          fi
