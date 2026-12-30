@@ -13,6 +13,7 @@ on:
       - main
       - feat/zenora-local-animated-reactions
       - feat/zenora-telegram-native-reaction-effects-20261230
+      - feat/zenora-telegram-reaction-animation-parity-20261230
       - feat/zenora-viewer-cache-send-gif-20261225
       - feat/zenora-durable-media-cache-reply-ui-20261225
       - feat/zenora-chat-cache-gestures-selection-release-20261225
@@ -314,6 +315,14 @@ jobs:
           lib/core/models/message_model.dart
           test/features/chat/widgets/chat_tile_widget_test.dart
           lib/features/chat/models/zenora_reaction_policy.dart
+          lib/features/chat/services/zenora_reaction_asset_catalog.dart
+          lib/features/chat/view/widget/zenora_animated_reaction_icon.dart
+          lib/features/chat/view/widget/zenora_reaction_emoji_preview.dart
+          lib/features/chat/view/widget/zenora_reaction_picker_view.dart
+          lib/features/chat/view/widget/zenora_reaction_picker_sheet.dart
+          test/features/chat/reactions/zenora_reaction_asset_catalog_test.dart
+          test/features/chat/reactions/zenora_reaction_picker_sheet_test.dart
+          test/features/chat/reactions/zenora_reaction_animation_controller_test.dart
           test/features/chat/reactions/message_reaction_model_test.dart
           test/features/chat/reactions/zenora_reaction_policy_test.dart
           lib/core/services/zenora_auto_download_coordinator.dart

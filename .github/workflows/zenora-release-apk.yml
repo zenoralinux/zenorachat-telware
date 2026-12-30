@@ -828,6 +828,9 @@ jobs:
           grep -Fq '_buildReactionAvatarStack' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'AnimatedSwitcher' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'hasLength(3)' test/features/chat/reactions/message_reaction_model_test.dart
+          flutter test test/features/chat/reactions/zenora_reaction_asset_catalog_test.dart
+          flutter test test/features/chat/reactions/zenora_reaction_picker_sheet_test.dart
+          flutter test test/features/chat/reactions/zenora_reaction_animation_controller_test.dart
           grep -Fq 'equal-count reactions use deterministic order' test/features/chat/reactions/message_reaction_model_test.dart
           grep -Fq 'partial message replacements preserve the last reaction snapshot' test/features/chat/reactions/message_reaction_model_test.dart
           grep -Fq 'reaction_snapshot_available' lib/features/chat/repository/chat_remote_repository.dart
