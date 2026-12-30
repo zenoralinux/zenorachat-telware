@@ -33,6 +33,7 @@ class ZenoraReactionPreviewOverlay extends StatefulWidget {
     required int messageId,
     required String emoji,
     bool identitiesHidden = false,
+    Future<Map<String, dynamic>> Function()? detailsLoader,
   }) {
     if (messageId <= 0 || emoji.trim().isEmpty) return;
     final overlay = Overlay.of(context, rootOverlay: true);
@@ -60,6 +61,7 @@ class ZenoraReactionPreviewOverlay extends StatefulWidget {
         emoji: emoji,
         anchorRect: anchorRect,
         identitiesHidden: identitiesHidden,
+        detailsLoader: detailsLoader,
         onDismiss: removeEntry,
       ),
     );
