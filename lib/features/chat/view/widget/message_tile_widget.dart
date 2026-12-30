@@ -48,6 +48,7 @@ import 'package:telware_cross_platform/features/chat/classes/message_content.dar
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_message_emoji.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_reaction_display_policy.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_reaction_layout.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_animated_message_emoji.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_picker_sheet.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_animated_reaction_icon.dart';
@@ -499,7 +500,7 @@ class MessageTileWidget extends ConsumerWidget {
             child: Center(
               child: Icon(
                 Icons.person,
-                size: 10,
+                size: 11,
                 color: ZenoraThemeColors.of(context).composerSecondaryText,
               ),
             ),
@@ -507,8 +508,8 @@ class MessageTileWidget extends ConsumerWidget {
         }
         return Image.memory(
           bytes,
-          width: 16,
-          height: 16,
+          width: ZenoraReactionLayout.avatarSize,
+          height: ZenoraReactionLayout.avatarSize,
           fit: BoxFit.cover,
           filterQuality: FilterQuality.medium,
           gaplessPlayback: true,
@@ -522,22 +523,28 @@ class MessageTileWidget extends ConsumerWidget {
     final avatarSurface = isSentByMe
         ? themeColors.outgoingReplySurface
         : themeColors.incomingReplySurface;
-    final avatars = reaction.avatars.take(3).toList(growable: false);
+    final avatars = reaction.avatars
+        .take(ZenoraReactionLayout.maxVisibleAvatars)
+        .toList(growable: false);
     if (avatars.isEmpty) return const SizedBox.shrink();
 
     return SizedBox(
-      width: 34,
-      height: 18,
+      key: ValueKey<String>('reaction-avatar-stack-${reaction.emoji}'),
+      width: ZenoraReactionLayout.avatarStackWidth(avatars.length),
+      height: ZenoraReactionLayout.avatarSize,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           for (var index = 0; index < avatars.length; index++)
             PositionedDirectional(
-              start: index * 8.0,
+              start: ZenoraReactionLayout.avatarOffset(index),
               top: 0,
               child: Container(
-                width: 18,
-                height: 18,
+                key: ValueKey<String>(
+                  'reaction-avatar-${reaction.emoji}-$index',
+                ),
+                width: ZenoraReactionLayout.avatarSize,
+                height: ZenoraReactionLayout.avatarSize,
                 decoration: BoxDecoration(
                   color: avatarSurface,
                   shape: BoxShape.circle,
@@ -545,7 +552,7 @@ class MessageTileWidget extends ConsumerWidget {
                     color: reaction.reacted
                         ? themeColors.primaryAccent.withOpacity(.88)
                         : themeColors.secondaryText.withOpacity(0.38),
-                    width: 1,
+                    width: 0.8,
                   ),
                 ),
                 child: ClipOval(
@@ -595,24 +602,31 @@ class MessageTileWidget extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsetsDirectional.only(
-        start: 4, end: 4, top: 3, bottom: 3,
+        start: 4,
+        end: 4,
+        top: 4,
       ),
       child: AnimatedSize(
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOutCubic,
-        alignment: AlignmentDirectional.topStart,
+        alignment: isSentByMe ? Alignment.topRight : Alignment.topLeft,
         child: Wrap(
-          spacing: 5,
-          runSpacing: 4,
+          alignment: isSentByMe ? WrapAlignment.end : WrapAlignment.start,
+          spacing: ZenoraReactionLayout.reactionSpacing,
+          runSpacing: ZenoraReactionLayout.lineSpacing,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             for (final reaction in orderedReactions)
               Material(
                 key: ValueKey<String>('reaction-${reaction.emoji}'),
                 color: Colors.transparent,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(
+                  ZenoraReactionLayout.capsuleHeight / 2,
+                ),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(
+                    ZenoraReactionLayout.capsuleHeight / 2,
+                  ),
                   onTap: onReact == null ||
                           !reactionPolicy.canReact ||
                           (!reactionPolicy.allows(reaction.emoji) && !reaction.reacted) ||
@@ -623,9 +637,14 @@ class MessageTileWidget extends ConsumerWidget {
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
                     curve: Curves.easeOutCubic,
-                    constraints: const BoxConstraints(minHeight: 28),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 4,
+                    height: ZenoraReactionLayout.capsuleHeight,
+                    padding: EdgeInsetsDirectional.only(
+                      start: ZenoraReactionLayout.leadingInset,
+                      end: ZenoraReactionLayout.trailingInset(
+                        hasAvatars: !identitiesHidden &&
+                            reaction.avatars.isNotEmpty,
+                        hasCounter: showCounter,
+                      ),
                     ),
                     decoration: BoxDecoration(
                       color: highlightedReactionEmoji != null && reaction.emoji == highlightedReactionEmoji
@@ -660,10 +679,12 @@ class MessageTileWidget extends ConsumerWidget {
                         ZenoraAnimatedReactionIcon(
                           messageId: int.tryParse(messageModel.id ?? '') ?? 0,
                           emoji: reaction.emoji,
-                          fontSize: 16,
+                          fontSize: 18,
                         ),
                         if (showCounter) ...[
-                          const SizedBox(width: 4),
+                          const SizedBox(
+                            width: ZenoraReactionLayout.emojiToCounterSpacing,
+                          ),
                           AnimatedSwitcher(
                             duration: const Duration(milliseconds: 180),
                             switchInCurve: Curves.easeOutBack,
@@ -692,7 +713,9 @@ class MessageTileWidget extends ConsumerWidget {
                           ),
                         ],
                         if (!identitiesHidden && reaction.avatars.isNotEmpty) ...[
-                          const SizedBox(width: 4),
+                          const SizedBox(
+                            width: ZenoraReactionLayout.emojiToAvatarSpacing,
+                          ),
                           _buildReactionAvatarStack(context, reaction),
                         ],
                       ],
@@ -1923,17 +1946,16 @@ class MessageTileWidget extends ConsumerWidget {
                       );
                     },
                   ),
-                  if (isTextMessage && !isForwarded)
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: _buildReactionBar(context),
-                    )
-                  else
-                    _buildReactionBar(context),
+                  Align(
+                    alignment: isSentByMe
+                        ? Alignment.centerRight
+                        : Alignment.centerLeft,
+                    child: _buildReactionBar(context),
+                  ),
                   if (reactionPolicy.enabled &&
                       messageModel.reactions.isNotEmpty &&
                       int.tryParse(messageModel.id ?? '') != null)
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 8),
                   if (isForwarded)
                     Align(
                       alignment: Alignment.centerRight,
