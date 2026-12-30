@@ -38,6 +38,8 @@ class ZenoraReactionPreviewOverlay extends StatefulWidget {
   final bool identitiesHidden;
   final Future<Map<String, dynamic>> Function()? detailsLoader;
   final ZenoraOverlayAvatarLoader? avatarLoader;
+  /// Supplied by the chat tile so a root Overlay never has to resolve
+  /// Riverpod providers outside their owning ProviderScope.
   final Future<void> Function(
     Map<String, dynamic> user,
     Future<void> Function() dismiss,
