@@ -1948,12 +1948,15 @@ class MessageTileWidget extends ConsumerWidget {
                       );
                     },
                   ),
-                  Align(
-                    alignment: isSentByMe
-                        ? Alignment.centerRight
-                        : Alignment.centerLeft,
-                    child: _buildReactionBar(context),
-                  ),
+                  if (isForwarded || isTextMessage)
+                    Align(
+                      alignment: isSentByMe
+                          ? Alignment.centerRight
+                          : Alignment.centerLeft,
+                      child: _buildReactionBar(context),
+                    )
+                  else
+                    _buildReactionBar(context),
                   if (reactionPolicy.enabled &&
                       messageModel.reactions.isNotEmpty &&
                       int.tryParse(messageModel.id ?? '') != null)
