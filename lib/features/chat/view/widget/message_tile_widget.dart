@@ -52,6 +52,7 @@ import 'package:telware_cross_platform/features/chat/utils/zenora_reaction_layou
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_animated_message_emoji.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_picker_sheet.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_animated_reaction_icon.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_preview_overlay.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_reaction_animation_controller.dart';
 import 'package:telware_cross_platform/features/chat/utils/forward_message_navigation.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_message_delete_policy.dart';
@@ -139,182 +140,6 @@ class MessageTileWidget extends ConsumerWidget {
       this.bubbleRepaint,
       this.onOpenReplyPreview});
 
-
-  Future<void> _showGroupMessageReaders(
-    BuildContext context, {
-    required int roomId,
-    required int messageId,
-    required int readByCount,
-  }) async {
-    if (roomId <= 0 || messageId <= 0) return;
-    final future = ZenoraApiClient.instance.fetchGroupMessageReaders(
-      roomId: roomId,
-      messageId: messageId,
-    );
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => Dialog(
-        backgroundColor: ZenoraThemeColors.of(dialogContext).composerSurface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: 420,
-            maxHeight: MediaQuery.of(dialogContext).size.height * 0.72,
-          ),
-          child: FutureBuilder<Map<String, dynamic>>(
-            future: future,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done) {
-                return const Padding(
-                  padding: EdgeInsets.all(28),
-                  child: Center(child: CircularProgressIndicator()),
-                );
-              }
-              if (snapshot.hasError || !snapshot.hasData) {
-                return Padding(
-                  padding: const EdgeInsets.all(22),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.error_outline, color: Colors.redAccent, size: 28),
-                      const SizedBox(height: 10),
-                      const Text('Could not load message readers'),
-                      const SizedBox(height: 12),
-                      TextButton(
-                        onPressed: () => Navigator.of(dialogContext).pop(),
-                        child: const Text('Close'),
-                      ),
-                    ],
-                  ),
-                );
-              }
-              final payload = snapshot.data!;
-              final rawCount = payload['reader_count'];
-              final serverCount = rawCount is num
-                  ? rawCount.toInt()
-                  : int.tryParse(rawCount?.toString() ?? '') ?? 0;
-              // The server's durable tick count survives the seven-day
-              // reader-detail retention window and large-group restrictions.
-              final count = readByCount > serverCount ? readByCount : serverCount;
-              if (payload['readers_available'] == false) {
-                return Padding(
-                  padding: const EdgeInsets.all(22),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.groups_outlined, size: 32),
-                      const SizedBox(height: 12),
-                      Text('Read by $count members',
-                          style: const TextStyle(fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Individual reader details are available for groups with up to 100 members.',
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 12),
-                      TextButton(
-                        onPressed: () => Navigator.of(dialogContext).pop(),
-                        child: const Text('Close'),
-                      ),
-                    ],
-                  ),
-                );
-              }
-              final readers = payload['readers'] is List
-                  ? (payload['readers'] as List)
-                      .whereType<Map>()
-                      .map((row) => row.map(
-                            (key, value) => MapEntry(key.toString(), value),
-                          ))
-                      .toList(growable: false)
-                  : const <Map<String, dynamic>>[];
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 18, 12, 12),
-                    child: Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'Read by',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        Text('$count', style: TextStyle(color: ZenoraThemeColors.of(context).composerSecondaryText)),
-                        IconButton(
-                          onPressed: () => Navigator.of(dialogContext).pop(),
-                          icon: const Icon(Icons.close),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  if (readers.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text('No reader details are currently available.'),
-                    )
-                  else
-                    Flexible(
-                      child: ListView.separated(
-                        shrinkWrap: true,
-                        itemCount: readers.length,
-                        separatorBuilder: (_, __) => const Divider(height: 1, indent: 66),
-                        itemBuilder: (context, index) {
-                          final reader = readers[index];
-                          final name = (reader['display_name'] ?? '').toString().trim().isNotEmpty
-                              ? (reader['display_name'] ?? '').toString()
-                              : (reader['username'] ?? 'ZenoraChat user').toString();
-                          final avatarUrl = ZenoraApiClient.instance.avatarThumbnailUrl(
-                            (reader['avatar_path'] ?? '').toString(),
-                          );
-                          final rawUnix = reader['read_at_unix'];
-                          final readUnix = rawUnix is num
-                              ? rawUnix.toInt()
-                              : int.tryParse(rawUnix?.toString() ?? '') ?? 0;
-                          final timeLabel = readUnix > 0
-                              ? DateFormat('MMM d, HH:mm').format(
-                                  DateTime.fromMillisecondsSinceEpoch(readUnix * 1000).toLocal(),
-                                )
-                              : '';
-                          final avatarFuture = avatarUrl.isEmpty
-                              ? Future<Uint8List?>.value(null)
-                              : ZenoraApiClient.instance.downloadProtectedBytes(avatarUrl);
-                          return ListTile(
-                            leading: FutureBuilder<Uint8List?>(
-                              future: avatarFuture,
-                              builder: (context, avatarSnapshot) {
-                                final bytes = avatarSnapshot.data;
-                                return CircleAvatar(
-                                  backgroundColor: Palette.primary,
-                                  backgroundImage:
-                                      bytes != null ? MemoryImage(bytes) : null,
-                                  child: bytes == null
-                                      ? Text(name.isNotEmpty
-                                          ? name.substring(0, 1).toUpperCase()
-                                          : '?')
-                                      : null,
-                                );
-                              },
-                            ),
-                            title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                            trailing: Text(
-                              timeLabel,
-                              style: TextStyle(fontSize: 11, color: ZenoraThemeColors.of(context).composerSecondaryText),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
 
   // Function to format timestamp to "hh:mm AM/PM"
   String formatTimestamp(DateTime timestamp) {
@@ -630,7 +455,8 @@ class MessageTileWidget extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(
                   ZenoraReactionLayout.capsuleHeight / 2,
                 ),
-                child: InkWell(
+                child: Builder(
+                  builder: (reactionContext) => InkWell(
                   borderRadius: BorderRadius.circular(
                     ZenoraReactionLayout.capsuleHeight / 2,
                   ),
@@ -640,7 +466,12 @@ class MessageTileWidget extends ConsumerWidget {
                           int.tryParse(messageModel.id ?? '') == null
                       ? null
                       : () => unawaited(onReact!(reaction.emoji)),
-                  onLongPress: onReactionDetails,
+                  onLongPress: () => ZenoraReactionPreviewOverlay.show(
+                    context: reactionContext,
+                    messageId: int.tryParse(messageModel.id ?? '') ?? 0,
+                    emoji: reaction.emoji,
+                    identitiesHidden: identitiesHidden,
+                  ),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
                     curve: Curves.easeOutCubic,
@@ -735,6 +566,7 @@ class MessageTileWidget extends ConsumerWidget {
                       ],
                     ),
                   ),
+                ),
                 ),
               ),
           ],
@@ -1553,15 +1385,10 @@ class MessageTileWidget extends ConsumerWidget {
               isSentByMe &&
               (int.tryParse(messageModel.id ?? '') ?? 0) > 0,
           readByCount: messageModel.readByCount,
-          onViewReaders: () {
-            overlayEntry.remove();
-            unawaited(_showGroupMessageReaders(
-              context,
-              roomId: int.tryParse(chatId) ?? 0,
-              messageId: int.tryParse(messageModel.id ?? '') ?? 0,
-              readByCount: messageModel.readByCount,
-            ));
-          },
+          onLoadReaders: () => ZenoraApiClient.instance.fetchGroupMessageReaders(
+            roomId: int.tryParse(chatId) ?? 0,
+            messageId: int.tryParse(messageModel.id ?? '') ?? 0,
+          ),
         ),
       );
       Overlay.of(context).insert(overlayEntry);
