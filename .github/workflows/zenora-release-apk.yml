@@ -855,10 +855,14 @@ jobs:
           grep -Fq 'reactionAvatarUrl' lib/core/services/zenora_api_client.dart
           grep -Fq 'MemoryImage(bytes)' lib/features/chat/view/widget/zenora_reaction_details_sheet.dart
           grep -Fq 'downloadReactionAvatarBytes(rawAvatarUrl)' lib/features/chat/view/widget/message_tile_widget.dart
-          grep -Fq 'minHeight: 28' lib/features/chat/view/widget/message_tile_widget.dart
-          grep -Fq 'width: 34' lib/features/chat/view/widget/message_tile_widget.dart
-          grep -Fq 'width: 18' lib/features/chat/view/widget/message_tile_widget.dart
-          grep -Fq 'width: 16' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'ZenoraReactionLayout.capsuleHeight' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'ZenoraReactionLayout.avatarStackWidth' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'ZenoraReactionLayout.avatarOffset' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'ZenoraReactionLayout.avatarSize' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'capsuleHeight = 26' lib/features/chat/utils/zenora_reaction_layout.dart
+          grep -Fq 'avatarSize = 20' lib/features/chat/utils/zenora_reaction_layout.dart
+          grep -Fq 'avatarOverlap = 4' lib/features/chat/utils/zenora_reaction_layout.dart
+          grep -Fq 'reactionSpacing = 4' lib/features/chat/utils/zenora_reaction_layout.dart
           grep -Fq 'ZenoraThemeColors.of(context).warning' lib/features/groups/view/widget/zenora_reaction_settings_sheet.dart
           grep -Fq 'ZenoraThemeColors.of(context).error' lib/features/groups/view/widget/zenora_reaction_settings_sheet.dart
           python3 - <<'PY'
