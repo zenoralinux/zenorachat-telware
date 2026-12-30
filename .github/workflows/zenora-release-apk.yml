@@ -14,6 +14,7 @@ on:
       - fix/zenora-reaction-pill-telegram-geometry-20261230
       - feat/zenora-readby-reaction-preview-20261230
       - fix/zenora-reaction-preview-anchor-card-avatar-cache-20261230
+      - fix/zenora-reaction-preview-fixed-anchor-no-dividers-20261230
       - feat/zenora-in-chat-search-api-integration-20261223
       - fix/zenora-search-presence-room-preview-20261223
       - fix/zenora-voice-video-note-reply-20261223
@@ -909,6 +910,9 @@ jobs:
           grep -Fq 'reaction card grows with participants instead of keeping empty height' test/features/chat/reactions/reaction_context_menu_layout_test.dart
           grep -Fq 'reactionAvatarRequests, 1' test/features/chat/reactions/reaction_context_menu_layout_test.dart
           grep -Fq 'readerAvatarRequests, 1' test/features/chat/reactions/reaction_context_menu_layout_test.dart
+          grep -Fq 'LayoutBuilder(' lib/features/chat/view/widget/message_tile_widget.dart
+          grep -Fq 'cardTop = targetRect.bottom + 12' lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
+          grep -Fq 'separatorBuilder: (_, __) => const SizedBox(height: 4)' lib/features/chat/view/widget/floating_menu_overlay.dart
           grep -Fq 'showReply: false' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'showForward: false' lib/features/chat/view/widget/message_tile_widget.dart
           flutter analyze --no-fatal-warnings --no-fatal-infos \
