@@ -17,8 +17,8 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction
 import 'package:telware_cross_platform/features/chat/view_model/chats_view_model.dart';
 import 'package:telware_cross_platform/features/home/repository/home_remote_repository.dart';
 
-/// Telegram-inspired reaction preview. Every surface is positioned relative
-/// to the pressed emoji anchor rather than to the centre of the display.
+/// Telegram-inspired reaction preview with independent capsule and emoji anchors.
+/// The capsule remains at the original reaction; only the enlarged emoji moves.
 class ZenoraReactionPreviewOverlay extends ConsumerStatefulWidget {
   const ZenoraReactionPreviewOverlay({
     super.key,
@@ -59,20 +59,18 @@ class ZenoraReactionPreviewOverlay extends ConsumerStatefulWidget {
     final anchorObject = context.findRenderObject();
     if (overlayObject is! RenderBox || anchorObject is! RenderBox) return;
 
-    final anchorTopLeft = anchorObject.localToGlobal(
-      Offset.zero,
-      ancestor: overlayObject,
-    );
-    final anchorRect = anchorTopLeft & anchorObject.size;
+    Rect rectFor(RenderBox box) {
+      final topLeft = box.localToGlobal(
+        Offset.zero,
+        ancestor: overlayObject,
+      );
+      return topLeft & box.size;
+    }
 
+    final anchorRect = rectFor(anchorObject);
     final emojiObject = emojiContext?.findRenderObject();
-    final emojiAnchorRect = emojiObject is RenderBox
-        ? emojiObject.localToGlobal(
-              Offset.zero,
-              ancestor: overlayObject,
-            ) &
-            emojiObject.size
-        : anchorRect;
+    final emojiAnchorRect =
+        emojiObject is RenderBox ? rectFor(emojiObject) : anchorRect;
     late final OverlayEntry entry;
     var removed = false;
     void removeEntry() {
