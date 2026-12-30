@@ -448,7 +448,7 @@ void main() {
     expect(menu, findsOneWidget);
     expect(find.text('Reply'), findsOneWidget);
 
-    await tester.tap(find.text('Read by 1'));
+    await tester.tap(find.text('Read by'));
     await tester.pumpAndSettle();
 
     expect(readerRequests, 1);
