@@ -163,6 +163,7 @@ flutter:
     - assets/icon/
     - assets/gifs/
     - assets/tgs/
+    - assets/tgs/reactions/
     - assets/json/
     - assets/webpages/
     - assets/video/
