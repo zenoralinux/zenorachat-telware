@@ -725,49 +725,49 @@ class _ZenoraReactionPreviewOverlayState
                   child: Transform.translate(
                     offset: Offset(0, 8 * (1 - progress)),
                     child: ClipRRect(
-                        borderRadius: BorderRadius.circular(18),
-                        child: BackdropFilter(
-                          filter: ui.ImageFilter.blur(
-                            sigmaX: 18,
-                            sigmaY: 18,
-                          ),
-                          child: Container(
-                            key: const ValueKey<String>(
-                              'reaction-preview-card-surface',
-                            ),
-                            decoration: BoxDecoration(
-                              color: themeColors.surface.withOpacity(.88),
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                color: themeColors.primaryText.withOpacity(.10),
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(.22),
-                                  blurRadius: 22,
-                                  offset: const Offset(0, 8),
-                                ),
-                              ],
-                            ),
-                            child: _cardBody(),
-                          ),
+                      borderRadius: BorderRadius.circular(18),
+                      child: BackdropFilter(
+                        filter: ui.ImageFilter.blur(
+                          sigmaX: 18,
+                          sigmaY: 18,
                         ),
+                        child: Container(
+                          key: const ValueKey<String>(
+                            'reaction-preview-card-surface',
+                          ),
+                          decoration: BoxDecoration(
+                            color: themeColors.surface.withOpacity(.88),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: themeColors.primaryText.withOpacity(.10),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(.22),
+                                blurRadius: 22,
+                                offset: const Offset(0, 8),
+                              ),
+                            ],
+                          ),
+                          child: _cardBody(),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              AnimatedPositioned(
-                  key: const ValueKey<String>('reaction-preview-capsule'),
-                  duration: const Duration(milliseconds: 170),
-                  curve: Curves.easeOutCubic,
+              ),
+              Positioned(
+                key: const ValueKey<String>('reaction-preview-capsule'),
                 top: capsuleTop,
                 left: cardLeft,
                 width: cardWidth,
                 child: Center(
                   child: Opacity(
-                      opacity: progress,
+                    opacity: progress,
                     child: _reactionCapsule(),
                   ),
                 ),
+              ),
             ],
           );
         },
