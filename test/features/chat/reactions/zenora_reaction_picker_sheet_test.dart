@@ -3,11 +3,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_emoji_preview.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_picker_sheet.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 void main() {
   testWidgets(
     'Choose a reaction only shows allowed animated emojis',
     (tester) async {
+      VisibilityDetectorController.instance.updateInterval = Duration.zero;
+      addTearDown(() {
+        VisibilityDetectorController.instance.updateInterval =
+            const Duration(milliseconds: 500);
+      });
+
       final scenarios = <Map<String, dynamic>>[
         <String, dynamic>{
           'profile': <String, dynamic>{
