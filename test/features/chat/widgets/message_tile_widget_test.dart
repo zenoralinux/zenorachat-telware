@@ -334,6 +334,15 @@ void main() {
         ),
       );
       expect(tester.getSize(avatarStack), const Size(52, 20));
+      // This message bubble is measured by IntrinsicWidth; the emoji anchor
+      // must not insert a LayoutBuilder that breaks dry-layout computation.
+      expect(
+        find.descendant(
+          of: pill,
+          matching: find.byType(LayoutBuilder),
+        ),
+        findsNothing,
+      );
 
       final firstAvatar = tester.getRect(
         find.byKey(const ValueKey<String>('reaction-avatar-🔥-0')),
