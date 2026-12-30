@@ -870,12 +870,16 @@ jobs:
           grep -Fq 'ZenoraThemeColors.of(context).warning' lib/features/groups/view/widget/zenora_reaction_settings_sheet.dart
           grep -Fq 'ZenoraThemeColors.of(context).error' lib/features/groups/view/widget/zenora_reaction_settings_sheet.dart
           python3 - <<'PY'
+          import re
           from pathlib import Path
           source = Path('lib/features/chat/view/widget/message_tile_widget.dart').read_text()
-          reaction = source.index('_buildReactionBar(context)')
-          timestamp = source.index('MessageKeys.messageTimePostfix.value', reaction)
-          assert reaction < timestamp, 'ReactionBar must render before message timestamp/read status'
-          print('Message bubble order verified: content -> reactions -> timestamp/read status.')
+          reaction_match = re.search(r'_buildReactionBar\\(context(?:,\\s*ref)?\\)', source)
+          assert reaction_match is not None, 'ReactionBar call must remain in the message tile'
+          timestamp = source.index('MessageKeys.messageTimePostfix.value', reaction_match.start())
+          assert reaction_match.start() < timestamp, 'ReactionBar must render before message timestamp/read status'
+          assert 'ZenoraOverlayAvatarLoader' in Path('lib/features/chat/view/widget/zenora_overlay_avatar_loader.dart').read_text()
+          assert 'UserModel.photoBytes is restored from Hive' in source
+          print('Message bubble order and local-first overlay avatar contract verified.')
           PY
 
           grep -Fq '_onReactionPolicyRevisionChanged' lib/features/chat/view/screens/chat_screen.dart
@@ -902,6 +906,9 @@ jobs:
           grep -Fq 'menu is centered on the actual tap point' test/features/chat/reactions/reaction_context_menu_layout_test.dart
           grep -Fq 'web parity actions appear only when their callbacks exist' test/features/chat/reactions/reaction_context_menu_layout_test.dart
           grep -Fq 'system-message menu can expose Delete without normal actions' test/features/chat/reactions/reaction_context_menu_layout_test.dart
+          grep -Fq 'reaction card grows with participants instead of keeping empty height' test/features/chat/reactions/reaction_context_menu_layout_test.dart
+          grep -Fq 'reactionAvatarRequests, 1' test/features/chat/reactions/reaction_context_menu_layout_test.dart
+          grep -Fq 'readerAvatarRequests, 1' test/features/chat/reactions/reaction_context_menu_layout_test.dart
           grep -Fq 'showReply: false' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'showForward: false' lib/features/chat/view/widget/message_tile_widget.dart
           flutter analyze --no-fatal-warnings --no-fatal-infos \
