@@ -510,7 +510,8 @@ void main() {
                       key: const ValueKey<String>('source-reaction-capsule'),
                       behavior: HitTestBehavior.opaque,
                       onLongPress: () => ZenoraReactionPreviewOverlay.show(
-                        context: emojiContext ?? capsuleContext,
+                        context: capsuleContext,
+                        emojiContext: emojiContext,
                         messageId: 123,
                         emoji: '👍',
                         detailsLoader: () async => <String, dynamic>{
@@ -592,14 +593,22 @@ void main() {
     final heroRect = tester.getRect(
       find.byKey(const ValueKey<String>('reaction-preview-hero-emoji')),
     );
-    expect(heroRect.center.dx, closeTo(emojiRect.center.dx, 1));
-    expect(heroRect.center.dy, closeTo(emojiRect.center.dy, 1));
+    final summaryCapsuleRect = tester.getRect(
+      find.byKey(const ValueKey<String>('reaction-preview-capsule')),
+    );
+    expect(summaryCapsuleRect.center.dx, closeTo(sourceRect.center.dx, 1));
+    expect(summaryCapsuleRect.center.dy, closeTo(sourceRect.center.dy, 1));
+
+    // The enlarged emoji is decorative and sits independently on the
+    // opposite side of the fixed reaction capsule from the details card.
+    expect(heroRect.center.dx, closeTo(sourceRect.center.dx, 1));
+    expect(heroRect.bottom, lessThan(summaryCapsuleRect.top));
 
     final cardRect = tester.getRect(
       find.byKey(const ValueKey<String>('reaction-preview-card-surface')),
     );
-    expect(cardRect.center.dx, closeTo(emojiRect.center.dx, 1));
-    expect(cardRect.top, greaterThan(heroRect.bottom));
+    expect(cardRect.center.dx, closeTo(sourceRect.center.dx, 1));
+    expect(cardRect.top, greaterThan(summaryCapsuleRect.bottom));
     expect(cardRect.height, lessThan(100));
     expect(cardRect.height, greaterThanOrEqualTo(58));
     expect(tester.takeException(), isNull);
@@ -621,6 +630,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
+    var tappedUserId = '';
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -631,8 +641,12 @@ void main() {
                 child: ZenoraReactionPreviewOverlay(
                   messageId: 123,
                   emoji: '👍',
-                  anchorRect: const Rect.fromLTWH(380, 350, 20, 20),
+                  anchorRect: const Rect.fromLTWH(380, 350, 92, 44),
+                  emojiAnchorRect: const Rect.fromLTWH(396, 362, 20, 20),
                   onDismiss: () {},
+                  onUserTap: (user, dismiss) async {
+                    tappedUserId = user['id'].toString();
+                  },
                   detailsLoader: () async => <String, dynamic>{
                     'ok': true,
                     'total': 3,
@@ -689,8 +703,17 @@ void main() {
     final heroRect = tester.getRect(
       find.byKey(const ValueKey<String>('reaction-preview-hero-emoji')),
     );
-    expect(cardRect.center.dx, closeTo(heroRect.center.dx, 1));
-    expect(cardRect.top, greaterThan(heroRect.bottom));
+    final capsuleRect = tester.getRect(
+      find.byKey(const ValueKey<String>('reaction-preview-capsule')),
+    );
+    expect(capsuleRect.center, const Offset(426, 372));
+    expect(cardRect.center.dx, closeTo(capsuleRect.center.dx, 1));
+    expect(heroRect.bottom, lessThan(capsuleRect.top));
+    expect(cardRect.top, greaterThan(capsuleRect.bottom));
+
+    await tester.tap(find.text('Asa'));
+    await tester.pumpAndSettle();
+    expect(tappedUserId, '25');
     expect(tester.takeException(), isNull);
   });
 
