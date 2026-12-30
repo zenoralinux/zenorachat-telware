@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_emoji_preview.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_picker_sheet.dart';
 
 void main() {
   testWidgets(
-    'Choose a reaction only shows allowed emojis for owners and administrators',
+    'Choose a reaction only shows allowed animated emojis',
     (tester) async {
       final scenarios = <Map<String, dynamic>>[
         <String, dynamic>{
@@ -62,11 +63,12 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Choose a reaction'), findsOneWidget);
-        expect(find.text('🔥'), findsOneWidget);
+        expect(find.byType(ZenoraReactionEmojiPreview), findsOneWidget);
+        expect(find.text('🔥'), findsNothing);
         expect(find.text('👍'), findsNothing);
         expect(policy.quickReactionEmojis, <String>['🔥']);
 
-        await tester.tap(find.text('🔥'));
+        await tester.tap(find.byType(ZenoraReactionEmojiPreview));
         expect(selected, '🔥');
       }
     },

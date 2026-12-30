@@ -9,6 +9,7 @@ on:
       - main
       - feat/zenora-local-animated-reactions
       - feat/zenora-telegram-native-reaction-effects-20261230
+      - feat/zenora-telegram-reaction-animation-parity-20261230
       - feat/zenora-in-chat-search-api-integration-20261223
       - fix/zenora-search-presence-room-preview-20261223
       - fix/zenora-voice-video-note-reply-20261223
@@ -1676,8 +1677,10 @@ jobs:
           - Telegram-style Reply now recognizes horizontal swipes across the full message row, including the empty area beside a bubble; only the bubble translates, while sender avatars stay fixed and LTR/RTL Back and vertical-scroll arbitration remain intact.
           - APK attachments use the Android Package Installer with the correct APK MIME type. Zenora chat checks and requests the per-app "Allow from this source" permission before opening the installer; installation remains explicitly user-confirmed by Android.
           - Group/channel creation stores the selected initial avatar both as rooms.avatar_path and as the current room_profile_photos gallery entry. Companion Web/API branch: fix/zenora-room-create-gallery-initial-avatar-20261229 (deploy this API branch alongside the Android release).
-          - Replaced the generic particle burst with an offline layered renderer: picker-origin travel, one-shot TGS reaction emoji, Telegram's custom-emoji reaction effect layer and compact incoming-reaction playback. The existing reaction API contract is unchanged.
-           - Bundled local TGS animations for 15 common reactions; unsupported emojis retain the static glyph and Telegram effect fallback.
+          - Reaction emoji now plays once at the exact existing icon size and position inside its message capsule, then holds its final frame without changing capsule geometry or count layout.
+          - A separate compact reaction-effect overlay starts at the capsule icon and extends only slightly beyond the capsule; the main emoji no longer travels or grows in a large overlay.
+          - The reaction picker renders dedicated local TGS animations for the 15 bundled reactions and a visibility-aware native animated fallback for every other emoji in the full picker catalogue. Custom room allowlists remain enforced.
+          - Picker selection, remote reaction events, deletion behavior and server-authoritative reaction API contracts remain unchanged; no Web/API deployment is required.
           NOTES
 
           gh release create "$RELEASE_TAG" \

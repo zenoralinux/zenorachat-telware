@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui' show Offset;
 
 import 'package:flutter/material.dart';
@@ -6,7 +5,9 @@ import 'package:lottie/lottie.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_reaction_animation_controller.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_reaction_asset_catalog.dart';
 
-/// Static reaction chip glyph with a Telegram-style, asset-backed overlay.
+/// Telegram-style reaction icon: the main emoji plays once in its exact chip
+/// slot, while the independent around/effect layer is allowed to extend just
+/// beyond the chip without enlarging or moving the in-chip emoji.
 class ZenoraAnimatedReactionIcon extends StatefulWidget {
   const ZenoraAnimatedReactionIcon({
     super.key,
@@ -25,21 +26,37 @@ class ZenoraAnimatedReactionIcon extends StatefulWidget {
 }
 
 class _ZenoraAnimatedReactionIconState extends State<ZenoraAnimatedReactionIcon>
-    with SingleTickerProviderStateMixin {
-  static const Duration _activationDuration = Duration(milliseconds: 1420);
-  static const Duration _aroundDuration = Duration(milliseconds: 860);
+    with TickerProviderStateMixin {
+  static const Duration _fallbackDuration = Duration(milliseconds: 360);
+  static const Duration _aroundDuration = Duration(milliseconds: 900);
+  static const double _aroundSize = 64;
 
-  late final AnimationController _controller;
-  OverlayEntry? _overlayEntry;
+  late final AnimationController _mainController;
+  late final AnimationController _aroundController;
+  bool _mainAssetLoaded = false;
+  bool _pendingMainPlay = false;
   int _lastSequence = 0;
+  OverlayEntry? _aroundEntry;
+
+  String? get _mainAsset =>
+      ZenoraReactionAssetCatalog.centerAnimationFor(widget.emoji);
+
+  String? get _aroundAsset =>
+      ZenoraReactionAssetCatalog.forEmoji(widget.emoji).effect;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
+    _mainAssetLoaded = _mainAsset == null;
+    _mainController = AnimationController(
       vsync: this,
-      duration: _activationDuration,
-    )..addStatusListener(_onAnimationStatus);
+      duration: _fallbackDuration,
+      value: 1,
+    );
+    _aroundController = AnimationController(
+      vsync: this,
+      duration: _aroundDuration,
+    )..addStatusListener(_onAroundStatus);
     ZenoraReactionAnimationController.event.addListener(_onReactionEvent);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _onReactionEvent();
@@ -47,23 +64,66 @@ class _ZenoraAnimatedReactionIconState extends State<ZenoraAnimatedReactionIcon>
   }
 
   @override
-  void dispose() {
-    ZenoraReactionAnimationController.event.removeListener(_onReactionEvent);
-    _removeOverlay();
-    _controller
-      ..removeStatusListener(_onAnimationStatus)
-      ..dispose();
-    super.dispose();
+  void didUpdateWidget(covariant ZenoraAnimatedReactionIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.emoji != widget.emoji ||
+        oldWidget.messageId != widget.messageId) {
+      _mainController
+        ..stop()
+        ..value = 1;
+      _lastSequence = 0;
+      _pendingMainPlay = false;
+      _mainAssetLoaded = _mainAsset == null;
+      _removeAroundEntry();
+      _aroundController.stop();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _onReactionEvent();
+      });
+    }
   }
 
-  void _onAnimationStatus(AnimationStatus status) {
-    if (status == AnimationStatus.completed) _removeOverlay();
+  @override
+  void dispose() {
+    ZenoraReactionAnimationController.event.removeListener(_onReactionEvent);
+    _removeAroundEntry();
+    _aroundController
+      ..removeStatusListener(_onAroundStatus)
+      ..dispose();
+    _mainController.dispose();
+    super.dispose();
   }
 
   RenderBox? _renderBoxOf(BuildContext context) {
     final object = context.findRenderObject();
     if (object is RenderBox && object.hasSize) return object;
     return null;
+  }
+
+  void _onMainLoaded(LottieComposition composition) {
+    if (!mounted || _mainAssetLoaded) return;
+    _mainAssetLoaded = true;
+    _mainController.duration = composition.duration;
+    if (_pendingMainPlay) {
+      _pendingMainPlay = false;
+      _mainController.forward(from: 0);
+    } else {
+      _mainController.value = 1;
+    }
+  }
+
+  void _playMainAnimation() {
+    _mainController.stop();
+    if (_mainAsset == null) {
+      _mainController.duration = _fallbackDuration;
+      _mainAssetLoaded = true;
+      _mainController.forward(from: 0);
+      return;
+    }
+    if (!_mainAssetLoaded) {
+      _pendingMainPlay = true;
+      return;
+    }
+    _mainController.forward(from: 0);
   }
 
   void _onReactionEvent() {
@@ -76,126 +136,60 @@ class _ZenoraAnimatedReactionIconState extends State<ZenoraAnimatedReactionIcon>
             ZenoraReactionAssetCatalog.normalizeEmoji(widget.emoji)) {
       return;
     }
-
-    final overlay = Overlay.maybeOf(context, rootOverlay: true);
-    if (overlay == null) return;
-    final targetBox = _renderBoxOf(context);
-    final overlayBox = _renderBoxOf(overlay.context);
-    if (targetBox == null || overlayBox == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _onReactionEvent();
-      });
-      return;
-    }
-
     if (!ZenoraReactionAnimationController.claim(event)) return;
     _lastSequence = event.sequence;
+
+    // The source pointer is intentionally not used for a large travelling
+    // emoji. The main animation always stays anchored to the capsule icon.
+    _playMainAnimation();
+    _playAroundEffect();
+  }
+
+  void _playAroundEffect() {
+    final asset = _aroundAsset;
+    if (asset == null) return;
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    final targetBox = _renderBoxOf(context);
+    if (overlay == null || targetBox == null) return;
+    final overlayBox = _renderBoxOf(overlay.context);
+    if (overlayBox == null) return;
 
     final targetGlobal = targetBox.localToGlobal(
       targetBox.size.center(Offset.zero),
     );
     final targetCenter = overlayBox.globalToLocal(targetGlobal);
-    final sourceGlobal = event.sourceGlobalPosition ?? targetGlobal;
-    final sourceCenter = overlayBox.globalToLocal(sourceGlobal);
-    final isRemote = event.source == ZenoraReactionAnimationSource.remote;
-    final hasPickerOrigin = !isRemote && event.sourceGlobalPosition != null;
-    final assetSet = ZenoraReactionAssetCatalog.forEmoji(widget.emoji);
-    final mainAsset = isRemote
-        ? assetSet.around
-        : (hasPickerOrigin ? assetSet.appear : assetSet.activate);
 
-    _removeOverlay();
-    _controller.duration = isRemote ? _aroundDuration : _activationDuration;
-    _overlayEntry = OverlayEntry(
+    _removeAroundEntry();
+    _aroundController
+      ..stop()
+      ..duration = _aroundDuration;
+    _aroundEntry = OverlayEntry(
       builder: (_) => AnimatedBuilder(
-        animation: _controller,
+        animation: _aroundController,
         builder: (context, child) {
-          final progress = _controller.value;
-          final easedTravel = Curves.easeOutCubic.transform(
-            (progress / 0.62).clamp(0.0, 1.0),
-          );
-          final center = hasPickerOrigin
-              ? Offset.lerp(sourceCenter, targetCenter, easedTravel)!
-              : targetCenter;
-
-          final double size;
-          if (isRemote) {
-            size = 76.0 * (0.94 + 0.06 * _activationScale(progress));
-          } else if (hasPickerOrigin) {
-            size = 86.0 - (30.0 * easedTravel);
-          } else {
-            size = 158.0 * _activationScale(progress);
-          }
-
-          final fade = progress < 0.78
+          final progress = _aroundController.value;
+          final eased = Curves.easeOutCubic.transform(progress);
+          final scale = 0.84 + (0.16 * eased);
+          final opacity = progress < 0.72
               ? 1.0
-              : ((1.0 - progress) / 0.22).clamp(0.0, 1.0).toDouble();
-          final effectStart = isRemote ? 0.0 : (hasPickerOrigin ? 0.38 : 0.12);
-          final effectOpacity = progress < effectStart
-              ? 0.0
-              : ((progress - effectStart) / 0.16)
-                      .clamp(0.0, 1.0)
-                      .toDouble() *
-                  fade;
-
+              : ((1.0 - progress) / 0.28).clamp(0.0, 1.0).toDouble();
           return Positioned(
-            left: center.dx - size / 2,
-            top: center.dy - size / 2,
-            width: size,
-            height: size,
+            left: targetCenter.dx - (_aroundSize / 2),
+            top: targetCenter.dy - (_aroundSize / 2),
+            width: _aroundSize,
+            height: _aroundSize,
             child: IgnorePointer(
               child: Opacity(
-                opacity: fade,
-                child: SizedBox(
-                  key: ValueKey<String>(
-                    'zenora-reaction-effect-${widget.messageId}-${widget.emoji}',
-                  ),
-                  width: size,
-                  height: size,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    alignment: Alignment.center,
-                    children: [
-                      if (assetSet.effect != null && effectOpacity > 0)
-                        Opacity(
-                          opacity: effectOpacity,
-                          child: Lottie.asset(
-                            assetSet.effect!,
-                            controller: _controller,
-                            repeat: false,
-                            fit: BoxFit.contain,
-                          ),
-                        ),
-                      if (mainAsset != null)
-                        Lottie.asset(
-                          mainAsset,
-                          controller: _controller,
-                          decoder: LottieComposition.decodeGZip,
-                          repeat: false,
-                          fit: BoxFit.contain,
-                        )
-                      else
-                        Center(
-                          child: Transform.scale(
-                            scale: _activationScale(progress),
-                            child: Text(
-                              widget.emoji,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 64,
-                                height: 1,
-                                shadows: <Shadow>[
-                                  Shadow(
-                                    color: Color(0x55000000),
-                                    blurRadius: 9,
-                                    offset: Offset(0, 3),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+                opacity: opacity,
+                child: Transform.scale(
+                  scale: scale,
+                  child: Lottie.asset(
+                    asset,
+                    key: ValueKey<String>(
+                      'zenora-reaction-around-${widget.messageId}-${widget.emoji}',
+                    ),
+                    repeat: false,
+                    fit: BoxFit.contain,
                   ),
                 ),
               ),
@@ -204,39 +198,56 @@ class _ZenoraAnimatedReactionIconState extends State<ZenoraAnimatedReactionIcon>
         },
       ),
     );
-
-    overlay.insert(_overlayEntry!);
-    _controller.forward(from: 0);
+    overlay.insert(_aroundEntry!);
+    _aroundController.forward(from: 0);
   }
 
-  double _activationScale(double progress) {
-    if (progress < 0.2) {
-      return 0.32 + (0.88 * Curves.easeOutBack.transform(progress / 0.2));
-    }
-    if (progress < 0.68) {
-      return 1.2 -
-          (0.24 * Curves.easeOutCubic.transform((progress - 0.2) / 0.48));
-    }
-    final tail = ((progress - 0.68) / 0.32).clamp(0.0, 1.0);
-    return 0.96 + (0.04 * math.sin(tail * math.pi));
+  void _onAroundStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) _removeAroundEntry();
   }
 
-  void _removeOverlay() {
-    _overlayEntry?.remove();
-    _overlayEntry?.dispose();
-    _overlayEntry = null;
+  void _removeAroundEntry() {
+    _aroundEntry?.remove();
+    _aroundEntry?.dispose();
+    _aroundEntry = null;
   }
 
   @override
   Widget build(BuildContext context) {
+    final asset = _mainAsset;
     return SizedBox(
+      key: ValueKey<String>(
+        'zenora-reaction-icon-${widget.messageId}-${widget.emoji}',
+      ),
       width: widget.fontSize + 2,
       height: widget.fontSize + 3,
-      child: Center(
-        child: Text(
-          widget.emoji,
-          maxLines: 1,
-          style: TextStyle(fontSize: widget.fontSize, height: 1),
+      child: ClipRect(
+        child: Center(
+          child: asset != null
+              ? Lottie.asset(
+                  asset,
+                  controller: _mainController,
+                  decoder: LottieComposition.decodeGZip,
+                  repeat: false,
+                  fit: BoxFit.contain,
+                  onLoaded: _onMainLoaded,
+                )
+              : AnimatedBuilder(
+                  animation: _mainController,
+                  builder: (context, child) => Transform.scale(
+                    scale: 0.84 + (_mainController.value * 0.16),
+                    child: child,
+                  ),
+                  child: Text(
+                    widget.emoji,
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: widget.fontSize,
+                      height: 1,
+                    ),
+                  ),
+                ),
         ),
       ),
     );

@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'dart:ui' show Offset;
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_reaction_animation_controller.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_animated_reaction_icon.dart';
@@ -54,7 +54,8 @@ void main() {
       expect(ZenoraReactionAnimationController.event.value, same(previous));
     });
 
-    testWidgets('renders and removes one matching local burst', (tester) async {
+    testWidgets('keeps main emoji inside the chip and around effect separate',
+        (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
@@ -64,7 +65,12 @@ void main() {
           ),
         ),
       );
-      expect(find.text('👍'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('zenora-reaction-icon-77-👍')),
+        findsOneWidget,
+      );
+      expect(find.text('👍'), findsNothing);
 
       ZenoraReactionAnimationController.play(
         messageId: 77,
@@ -73,16 +79,50 @@ void main() {
       );
       await tester.pump();
       expect(
-        find.byKey(const ValueKey<String>('zenora-reaction-effect-77-👍')),
+        find.byKey(const ValueKey<String>('zenora-reaction-around-77-👍')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('zenora-reaction-icon-77-👍')),
         findsOneWidget,
       );
 
-      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.pump(const Duration(milliseconds: 1100));
       await tester.pump();
       expect(
-        find.byKey(const ValueKey<String>('zenora-reaction-effect-77-👍')),
+        find.byKey(const ValueKey<String>('zenora-reaction-around-77-👍')),
         findsNothing,
       );
+      expect(
+        find.byKey(const ValueKey<String>('zenora-reaction-icon-77-👍')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('uses an in-slot animated fallback for unsupported reactions',
+        (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: ZenoraAnimatedReactionIcon(messageId: 88, emoji: '😮'),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('😮'), findsOneWidget);
+      ZenoraReactionAnimationController.play(
+        messageId: 88,
+        emoji: '😮',
+        source: ZenoraReactionAnimationSource.remote,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        find.byKey(const ValueKey<String>('zenora-reaction-icon-88-😮')),
+        findsOneWidget,
+      );
+      expect(find.text('😮'), findsOneWidget);
     });
   });
 }

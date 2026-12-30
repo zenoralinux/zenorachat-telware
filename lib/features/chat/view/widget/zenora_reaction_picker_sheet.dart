@@ -1,8 +1,9 @@
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:flutter/material.dart';
-import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_emoji_preview.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_picker_view.dart';
 
 typedef ZenoraReactionSelected = void Function(
   String emoji,
@@ -63,6 +64,7 @@ class _ZenoraReactionPickerSheetState
 
   @override
   Widget build(BuildContext context) {
+    final colors = ZenoraThemeColors.of(context);
     final height = (MediaQuery.of(context).size.height * 0.58)
         .clamp(340.0, 620.0)
         .toDouble();
@@ -78,7 +80,7 @@ class _ZenoraReactionPickerSheetState
                   child: Text(
                     'Choose a reaction',
                     style: TextStyle(
-                      color: ZenoraThemeColors.of(context).primaryText,
+                      color: colors.primaryText,
                       fontSize: 17,
                       fontWeight: FontWeight.w600,
                     ),
@@ -87,7 +89,7 @@ class _ZenoraReactionPickerSheetState
                 IconButton(
                   tooltip: 'Close',
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(Icons.close, color: ZenoraThemeColors.of(context).secondaryText),
+                  icon: Icon(Icons.close, color: colors.secondaryText),
                 ),
               ],
             ),
@@ -100,10 +102,10 @@ class _ZenoraReactionPickerSheetState
                 onChanged: (value) => setState(() => _query = value.trim()),
                 decoration: InputDecoration(
                   hintText: 'Search allowed reactions',
-                  prefixIcon: Icon(Icons.search),
+                  prefixIcon: const Icon(Icons.search),
                   isDense: true,
                   filled: true,
-                  fillColor: ZenoraThemeColors.of(context).surfaceSecondary,
+                  fillColor: colors.surfaceSecondary,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
                     borderSide: BorderSide.none,
@@ -119,34 +121,45 @@ class _ZenoraReactionPickerSheetState
                   _lastSelectionGlobalPosition = event.position;
                 },
                 child: EmojiPicker(
-                  textEditingController: _searchController,
                   onEmojiSelected: (category, emoji) => widget.onSelected(
                     emoji.emoji,
                     _lastSelectionGlobalPosition,
                   ),
-                config: Config(
-                  checkPlatformCompatibility: true,
-                  emojiViewConfig: EmojiViewConfig(
-                    emojiSizeMax: 28,
-                    backgroundColor: ZenoraThemeColors.of(context).surface,
+                  customWidget: (config, state, showSearchBar) =>
+                      ZenoraReactionPickerView(
+                    config,
+                    state,
+                    showSearchBar,
                   ),
-                  categoryViewConfig: CategoryViewConfig(
-                    backgroundColor: ZenoraThemeColors.of(context).surface,
-                    dividerColor: ZenoraThemeColors.of(context).surfaceSecondary,
-                    iconColor: ZenoraThemeColors.of(context).secondaryText,
-                    extraTab: CategoryExtraTab.SEARCH,
+                  config: Config(
+                    checkPlatformCompatibility: true,
+                    emojiViewConfig: EmojiViewConfig(
+                      emojiSizeMax: 28,
+                      backgroundColor: colors.surface,
+                    ),
+                    categoryViewConfig: CategoryViewConfig(
+                      backgroundColor: colors.surface,
+                      dividerColor: colors.surfaceSecondary,
+                      iconColor: colors.secondaryText,
+                      extraTab: CategoryExtraTab.SEARCH,
+                    ),
+                    bottomActionBarConfig: BottomActionBarConfig(
+                      backgroundColor: colors.surface,
+                      buttonColor: colors.surfaceSecondary,
+                      buttonIconColor: colors.secondaryText,
+                      showSearchViewButton: false,
+                    ),
+                    searchViewConfig: SearchViewConfig(
+                      backgroundColor: colors.surface,
+                      buttonIconColor: colors.secondaryText,
+                      customSearchView: (config, state, showEmojiView) =>
+                          ZenoraReactionPickerSearchView(
+                        config: config,
+                        state: state,
+                        onBack: showEmojiView,
+                      ),
+                    ),
                   ),
-                  bottomActionBarConfig: BottomActionBarConfig(
-                    backgroundColor: ZenoraThemeColors.of(context).surface,
-                    buttonColor: ZenoraThemeColors.of(context).surfaceSecondary,
-                    buttonIconColor: ZenoraThemeColors.of(context).secondaryText,
-                    showSearchViewButton: false,
-                  ),
-                  searchViewConfig: SearchViewConfig(
-                    backgroundColor: ZenoraThemeColors.of(context).surface,
-                    buttonIconColor: ZenoraThemeColors.of(context).secondaryText,
-                  ),
-                ),
                 ),
               ),
             ),
@@ -168,34 +181,39 @@ class _ZenoraReactionPickerSheetState
         ),
       );
     }
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 22),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 7,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-      ),
-      itemCount: values.length,
-      itemBuilder: (context, index) {
-        final emoji = values[index];
-        return Material(
-          color: ZenoraThemeColors.of(context).surfaceSecondary,
-          borderRadius: BorderRadius.circular(12),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTapDown: (details) {
-              _lastSelectionGlobalPosition = details.globalPosition;
-            },
-            onTap: () => widget.onSelected(
-              emoji,
-              _lastSelectionGlobalPosition,
-            ),
-            child: Center(
-              child: Text(emoji, style: TextStyle(fontSize: 27)),
-            ),
-          ),
-        );
+    return Listener(
+      onPointerDown: (event) {
+        _lastSelectionGlobalPosition = event.position;
       },
+      child: GridView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 22),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 7,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+        ),
+        itemCount: values.length,
+        itemBuilder: (context, index) {
+          final emoji = values[index];
+          return Material(
+            color: ZenoraThemeColors.of(context).surfaceSecondary,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => widget.onSelected(
+                emoji,
+                _lastSelectionGlobalPosition,
+              ),
+              child: Center(
+                child: ZenoraReactionEmojiPreview(
+                  emoji: emoji,
+                  size: 28,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }
