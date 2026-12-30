@@ -492,6 +492,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     var reactionAvatarRequests = 0;
+    final capsuleAnchorKey = GlobalKey();
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -510,7 +511,7 @@ void main() {
                       key: const ValueKey<String>('source-reaction-capsule'),
                       behavior: HitTestBehavior.opaque,
                       onLongPress: () => ZenoraReactionPreviewOverlay.show(
-                        context: capsuleContext,
+                        context: capsuleAnchorKey.currentContext ?? capsuleContext,
                         emojiContext: emojiContext,
                         messageId: 123,
                         emoji: '👍',
@@ -543,6 +544,7 @@ void main() {
                         },
                       ),
                       child: Container(
+                        key: capsuleAnchorKey,
                         decoration: BoxDecoration(
                           color: Colors.deepPurple,
                           borderRadius: BorderRadius.circular(20),
