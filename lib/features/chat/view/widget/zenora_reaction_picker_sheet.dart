@@ -4,6 +4,11 @@ import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
 
+typedef ZenoraReactionSelected = void Function(
+  String emoji,
+  Offset? sourceGlobalPosition,
+);
+
 class ZenoraReactionPickerSheet extends StatefulWidget {
   const ZenoraReactionPickerSheet({
     super.key,
@@ -12,12 +17,12 @@ class ZenoraReactionPickerSheet extends StatefulWidget {
   });
 
   final ZenoraReactionPolicy policy;
-  final ValueChanged<String> onSelected;
+  final ZenoraReactionSelected onSelected;
 
   static Future<void> show(
     BuildContext context, {
     required ZenoraReactionPolicy policy,
-    required ValueChanged<String> onSelected,
+    required ZenoraReactionSelected onSelected,
   }) {
     if (!policy.enabled || !policy.canReact) return Future<void>.value();
     return showModalBottomSheet<void>(
@@ -33,7 +38,7 @@ class ZenoraReactionPickerSheet extends StatefulWidget {
         onSelected: (emoji) {
           if (!policy.allows(emoji)) return;
           Navigator.of(sheetContext).pop();
-          onSelected(emoji);
+          onSelected(emoji, sourceGlobalPosition);
         },
       ),
     );
@@ -48,6 +53,7 @@ class _ZenoraReactionPickerSheetState
     extends State<ZenoraReactionPickerSheet> {
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
+  Offset? _lastSelectionGlobalPosition;
 
   @override
   void dispose() {
@@ -108,10 +114,16 @@ class _ZenoraReactionPickerSheetState
             Expanded(child: _buildCustomGrid()),
           ] else
             Expanded(
-              child: EmojiPicker(
-                textEditingController: _searchController,
-                onEmojiSelected: (category, emoji) =>
-                    widget.onSelected(emoji.emoji),
+              child: Listener(
+                onPointerDown: (event) {
+                  _lastSelectionGlobalPosition = event.position;
+                },
+                child: EmojiPicker(
+                  textEditingController: _searchController,
+                  onEmojiSelected: (category, emoji) => widget.onSelected(
+                    emoji.emoji,
+                    _lastSelectionGlobalPosition,
+                  ),
                 config: Config(
                   checkPlatformCompatibility: true,
                   emojiViewConfig: EmojiViewConfig(
@@ -134,6 +146,7 @@ class _ZenoraReactionPickerSheetState
                     backgroundColor: ZenoraThemeColors.of(context).surface,
                     buttonIconColor: ZenoraThemeColors.of(context).secondaryText,
                   ),
+                ),
                 ),
               ),
             ),
@@ -170,7 +183,13 @@ class _ZenoraReactionPickerSheetState
           borderRadius: BorderRadius.circular(12),
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
-            onTap: () => widget.onSelected(emoji),
+            onTapDown: (details) {
+              _lastSelectionGlobalPosition = details.globalPosition;
+            },
+            onTap: () => widget.onSelected(
+              emoji,
+              _lastSelectionGlobalPosition,
+            ),
             child: Center(
               child: Text(emoji, style: TextStyle(fontSize: 27)),
             ),
