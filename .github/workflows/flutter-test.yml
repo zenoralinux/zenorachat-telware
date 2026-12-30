@@ -253,6 +253,7 @@ jobs:
           lib/features/chat/view/widget/message_tile_widget.dart
           lib/features/chat/view/widget/floating_menu_overlay.dart
           lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
+          lib/features/chat/view/widget/zenora_overlay_avatar_loader.dart
           test/features/chat/reactions/reaction_context_menu_layout_test.dart
           lib/features/chat/view/widget/zenora_swipe_to_reply.dart
           lib/core/gestures/zenora_horizontal_gesture_policy.dart
