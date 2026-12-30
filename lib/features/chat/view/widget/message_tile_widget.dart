@@ -662,6 +662,20 @@ class MessageTileWidget extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(
                         ZenoraReactionLayout.capsuleHeight / 2,
                       ),
+                      boxShadow: highlightedReactionEmoji != null && reaction.emoji == highlightedReactionEmoji
+                          ? <BoxShadow>[
+                              BoxShadow(
+                                color: themeColors.primaryAccent.withOpacity(0.22),
+                                blurRadius: 10,
+                                spreadRadius: 0.5,
+                              ),
+                            ]
+                          : const <BoxShadow>[],
+                    ),
+                    foregroundDecoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(
+                        ZenoraReactionLayout.capsuleHeight / 2,
+                      ),
                       border: Border.all(
                         color: highlightedReactionEmoji != null && reaction.emoji == highlightedReactionEmoji
                             ? themeColors.primaryAccent
@@ -672,15 +686,6 @@ class MessageTileWidget extends ConsumerWidget {
                             ? 1.5
                             : reaction.reacted ? 1.2 : 0.7,
                       ),
-                      boxShadow: highlightedReactionEmoji != null && reaction.emoji == highlightedReactionEmoji
-                          ? <BoxShadow>[
-                              BoxShadow(
-                                color: themeColors.primaryAccent.withOpacity(0.22),
-                                blurRadius: 10,
-                                spreadRadius: 0.5,
-                              ),
-                            ]
-                          : const <BoxShadow>[],
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
