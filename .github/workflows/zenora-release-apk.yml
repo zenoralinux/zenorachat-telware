@@ -1606,7 +1606,7 @@ jobs:
 
           VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$SIGNED_APK")"
           printf '%s\n' "$VERIFY_OUTPUT"
-          ACTUAL_CERT_SHA256="$(printf '%s\n' "$VERIFY_OUTPUT" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}' | tr -d '[:space:]:' | tr '[:upper:]' '[:lower:]')"
+          ACTUAL_CERT_SHA256="$(printf '%s\n' "$VERIFY_OUTPUT" | awk -F': ' '/certificate SHA-256 digest:/ {print $NF; exit}' | tr -d '[:space:]:' | tr '[:upper:]' '[:lower:]')"
           EXPECTED_CERT_SHA256="e7f94850f32b8bb738c39a39fc19048ac913ea811ebd4eb672e630f8fae41862"
           if [[ "$ACTUAL_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]]; then
             echo "::error::APK signing certificate fingerprint does not match the configured Zenora release key." >&2
