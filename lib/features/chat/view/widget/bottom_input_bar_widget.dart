@@ -1362,7 +1362,9 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         (isAnyCaptureActive || !_hasSendableText);
 
     final Widget composerSurface = AnimatedSize(
-      duration: const Duration(milliseconds: 180),
+      duration: MediaQuery.of(context).disableAnimations
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,
       alignment: Alignment.bottomCenter,
       child: Container(
