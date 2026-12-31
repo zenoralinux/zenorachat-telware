@@ -4,6 +4,15 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_chat_gla
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_glass_icon_button.dart';
 
 void main() {
+  test('header glass strength and tint remain intentionally visible', () {
+    expect(zenoraChatHeaderBackdropBlurSigma, 28);
+    expect(zenoraChatHeaderBackdropHorizontalFeather, 0.035);
+    expect(zenoraLightChatHeaderBackdropTint.colors[0].value, 0x70DCECF6);
+    expect(zenoraLightChatHeaderBackdropTint.colors[1].value, 0x48EAF3F8);
+    expect(zenoraDarkChatHeaderBackdropTint.colors[0].value, 0x70344F68);
+    expect(zenoraDarkChatHeaderBackdropTint.colors[1].value, 0x48344F68);
+  });
+
   testWidgets('feathered glass surface uses a single backdrop filter', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -111,13 +120,9 @@ void main() {
                 height: 150,
                 child: ZenoraChatGlassBackdrop(
                   edge: ZenoraGlassFadeEdge.bottom,
-                  blurSigma: 20,
-                  horizontalFeather: 0.035,
-                  tint: const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: <Color>[Color(0x66DCECF6), Color(0x00EAF3F8)],
-                  ),
+                  blurSigma: zenoraChatHeaderBackdropBlurSigma,
+                  horizontalFeather: zenoraChatHeaderBackdropHorizontalFeather,
+                  tint: zenoraLightChatHeaderBackdropTint,
                 ),
               ),
             ],
