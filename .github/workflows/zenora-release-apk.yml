@@ -1630,13 +1630,17 @@ jobs:
             echo "Actual:   $ACTUAL_APPLICATION_ID" >&2
             exit 1
           fi
-          if [[ "$ACTUAL_VERSION_CODE" != "$BUILD_NUMBER" ]]; then
-            echo "::error::APK versionCode does not match the workflow build number." >&2
-            echo "Expected: $BUILD_NUMBER" >&2
+          # Zenora's Android versionCode keeps the established +2000 namespace
+          # above the Actions run number. This preserves update ordering for
+          # previously published releases (for example, run 1444 -> code 3444).
+          EXPECTED_VERSION_CODE="$((BUILD_NUMBER + 2000))"
+          if [[ "$ACTUAL_VERSION_CODE" != "$EXPECTED_VERSION_CODE" ]]; then
+            echo "::error::APK versionCode does not match Zenora's established monotonic version scheme." >&2
+            echo "Expected: $EXPECTED_VERSION_CODE (workflow run $BUILD_NUMBER + 2000)" >&2
             echo "Actual:   $ACTUAL_VERSION_CODE" >&2
             exit 1
           fi
-          echo "Verified: Gradle-signed arm64-v8a APK, stable application ID, and monotonic build number."
+          echo "Verified: Gradle-signed arm64-v8a APK, stable application ID, official release certificate and monotonic Android versionCode."
           mkdir -p dist
           APK_NAME="zenora-chat-android-arm64-v${APP_VERSION}-build-${BUILD_NUMBER}.apk"
           cp "$APK_SOURCE" "dist/$APK_NAME"
