@@ -1,9 +1,13 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/zenora_chat_glass_surface.dart';
 
-/// Circular iOS-style frosted-glass button for chat navigation and actions.
-class ZenoraGlassIconButton extends StatelessWidget {
+/// Circular iOS-style glass action with a lightweight press animation.
+///
+/// The shared chat backdrop supplies the blur behind the toolbar. Keeping
+/// buttons translucent (rather than adding another BackdropFilter per icon)
+/// avoids stacking several expensive blur passes over the same pixels.
+class ZenoraGlassIconButton extends StatefulWidget {
   const ZenoraGlassIconButton({
     super.key,
     required this.icon,
@@ -22,48 +26,101 @@ class ZenoraGlassIconButton extends StatelessWidget {
   final double size;
 
   @override
+  State<ZenoraGlassIconButton> createState() => _ZenoraGlassIconButtonState();
+}
+
+class _ZenoraGlassIconButtonState extends State<ZenoraGlassIconButton> {
+  bool _isPressed = false;
+
+  void _setPressed(bool pressed) {
+    if (!mounted || widget.onPressed == null || _isPressed == pressed) return;
+    setState(() => _isPressed = pressed);
+  }
+
+  @override
+  void didUpdateWidget(covariant ZenoraGlassIconButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.onPressed == null) _isPressed = false;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = ZenoraThemeColors.of(context);
-    final foreground = iconColor ?? colors.primaryText;
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
-      iconSize: iconSize,
-      padding: EdgeInsets.zero,
-      constraints: BoxConstraints.tightFor(width: size, height: size),
-      style: IconButton.styleFrom(
-        foregroundColor: foreground,
-        backgroundColor: Colors.transparent,
-        overlayColor: colors.primaryAccent.withOpacity(0.10),
-        shape: const CircleBorder(),
-        padding: EdgeInsets.zero,
-      ),
-      icon: ZenoraChatGlassSurface(
-        blurSigma: 17,
-        edgeFeather: 3,
-        borderRadius: BorderRadius.circular(size / 2),
-        tint: colors.isLight ? const Color(0xBFF5FAFE) : const Color(0x863B5875),
-        backgroundGradient: colors.isLight
-            ? const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: <Color>[Color(0xD9FFFFFF), Color(0xB7E2EDF5)],
-              )
-            : const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: <Color>[Color(0xB83D5D78), Color(0x83283F56)],
+    final foreground = widget.iconColor ?? colors.primaryText;
+    final enabled = widget.onPressed != null;
+    final iconForeground = enabled ? foreground : foreground.withOpacity(0.52);
+    final gradient = colors.isLight
+        ? const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: <Color>[Color(0xD9FFFFFF), Color(0xB7E2EDF5)],
+          )
+        : const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: <Color>[Color(0xB83D5D78), Color(0x83283F56)],
+          );
+
+    Widget button = Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: enabled ? (_) => _setPressed(true) : null,
+      onPointerUp: enabled ? (_) => _setPressed(false) : null,
+      onPointerCancel: enabled ? (_) => _setPressed(false) : null,
+      child: AnimatedScale(
+        scale: _isPressed ? 0.93 : 1,
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOutCubic,
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          child: Ink(
+            width: widget.size,
+            height: widget.size,
+            decoration: BoxDecoration(
+              gradient: gradient,
+              color: colors.isLight ? const Color(0xC8F5FAFE) : const Color(0x8C3B5875),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: colors.isLight
+                    ? const Color(0x88FFFFFF)
+                    : const Color(0x3FFFFFFF),
+                width: 1,
               ),
-        borderColor: colors.isLight ? const Color(0x88FFFFFF) : const Color(0x3FFFFFFF),
-        boxShadows: const <BoxShadow>[
-          BoxShadow(color: Color(0x1B000000), blurRadius: 12, offset: Offset(0, 3)),
-        ],
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Center(child: Icon(icon, color: foreground, size: iconSize)),
+              boxShadow: const <BoxShadow>[
+                BoxShadow(
+                  color: Color(0x1B000000),
+                  blurRadius: 10,
+                  offset: Offset(0, 3),
+                ),
+              ],
+            ),
+            child: InkWell(
+              onTap: widget.onPressed,
+              customBorder: const CircleBorder(),
+              enableFeedback: true,
+              splashColor: colors.primaryAccent.withOpacity(0.16),
+              highlightColor: colors.primaryAccent.withOpacity(0.08),
+              child: SizedBox(
+                width: widget.size,
+                height: widget.size,
+                child: Center(
+                  child: Icon(
+                    widget.icon,
+                    color: iconForeground,
+                    size: widget.iconSize,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
+
+    final tooltip = widget.tooltip;
+    if (tooltip != null && tooltip.isNotEmpty) {
+      button = Tooltip(message: tooltip, child: button);
+    }
+    return button;
   }
 }
