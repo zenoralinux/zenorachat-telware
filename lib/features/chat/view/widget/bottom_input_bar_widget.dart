@@ -1398,6 +1398,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: ZenoraChatGlassSurface(
                 blurSigma: 24,
+                edgeFeather: 14,
                 borderRadius: BorderRadius.circular(999),
                 tint: themeColors.isLight
                     ? const Color(0xB8FFFFFF)
@@ -1407,7 +1408,12 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                     : const Color(0x3DFFFFFF),
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                 boxShadows: const <BoxShadow>[
-                  BoxShadow(color: Color(0x26000000), blurRadius: 18, offset: Offset(0, 5)),
+                  BoxShadow(
+                    color: Color(0x30000000),
+                    blurRadius: 27,
+                    spreadRadius: 1,
+                    offset: Offset(0, 5),
+                  ),
                 ],
                 child: Row(
               key: const ValueKey<String>('persistent-composer-capture-row'),

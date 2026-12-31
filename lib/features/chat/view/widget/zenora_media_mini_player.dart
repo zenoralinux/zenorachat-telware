@@ -12,6 +12,7 @@ import 'package:telware_cross_platform/features/chat/services/zenora_music_playb
 import 'package:telware_cross_platform/features/chat/services/zenora_video_note_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/services/zenora_voice_playback_service.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_music_message_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_chat_glass_surface.dart';
 
 typedef ZenoraMediaMessageOpener = Future<void> Function(
   String roomId,
@@ -235,12 +236,21 @@ class _MusicMiniPlayerBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final themeColors = ZenoraThemeColors.of(context);
-    return Material(
-      color: themeColors.surface,
-      child: Container(
+    return ZenoraChatGlassSurface(
+      blurSigma: 20,
+      edgeFeather: 6,
+      borderRadius: BorderRadius.circular(18),
+      tint: themeColors.isLight
+          ? const Color(0xC7FFFFFF)
+          : const Color(0x993B5875),
+      borderColor: Colors.white.withOpacity(0.22),
+      padding: EdgeInsets.zero,
+      child: Material(
+        color: Colors.transparent,
+        child: Container(
         height: 56,
         decoration: BoxDecoration(
-          color: themeColors.surface,
+          color: Colors.transparent,
           border: Border(
             bottom: BorderSide(color: themeColors.primaryText.withOpacity(0.06)),
           ),
@@ -369,6 +379,7 @@ class _MusicMiniPlayerBar extends StatelessWidget {
             ),
           ],
         ),
+        ),
       ),
     );
   }
@@ -457,9 +468,18 @@ class _MiniPlayerBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final themeColors = ZenoraThemeColors.of(context);
-    return Material(
-      color: themeColors.surface,
-      child: InkWell(
+    return ZenoraChatGlassSurface(
+      blurSigma: 20,
+      edgeFeather: 6,
+      borderRadius: BorderRadius.circular(18),
+      tint: themeColors.isLight
+          ? const Color(0xC7FFFFFF)
+          : const Color(0x993B5875),
+      borderColor: Colors.white.withOpacity(0.22),
+      padding: EdgeInsets.zero,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
         onTap: onTap,
         child: SizedBox(
           height: 48,
@@ -548,6 +568,7 @@ class _MiniPlayerBar extends StatelessWidget {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

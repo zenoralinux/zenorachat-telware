@@ -82,7 +82,7 @@ class _ReplyEditFieldHeaderState extends ConsumerState<ReplyEditFieldHeader> {
       child: Padding(
       padding: const EdgeInsets.only(bottom: 1),
       child: Container(
-        color: themeColors.composerSurface,
+        color: Colors.transparent,
         padding: const EdgeInsets.all(10),
         child: Row(
           children: [

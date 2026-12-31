@@ -8,6 +8,7 @@ on:
     branches:
       - main
       - feat/zenora-telegram-glass-chat-ui-reference-20261231
+      - fix/zenora-glass-chat-live-backdrop-feathered-dock-20261231
       - feat/zenora-local-animated-reactions
       - feat/zenora-telegram-native-reaction-effects-20261230
       - feat/zenora-telegram-reaction-animation-parity-20261230

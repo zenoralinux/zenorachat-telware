@@ -138,6 +138,11 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   bool _jumpToLatestInProgress = false;
   bool _showScrollToLatestButton = false;
   double _composerPanelHeight = 0;
+  final GlobalKey _chatTopChromeKey = GlobalKey();
+  final GlobalKey _chatBottomChromeKey = GlobalKey();
+  double _chatTopChromeHeight = 0;
+  double _chatBottomChromeHeight = 96;
+  bool _chatChromeMeasureScheduled = false;
   int _notificationStatusGeneration = 0;
   int _lastObservedNewestMessageId = 0;
   int _unreadNewMessagesCount = 0;
@@ -2663,6 +2668,13 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         return false;
       },
       child: ListView.builder(
+        padding: EdgeInsets.only(
+          top: MediaQuery.paddingOf(context).top +
+              kToolbarHeight +
+              _chatTopChromeHeight +
+              8,
+          bottom: _chatBottomChromeHeight + 8,
+        ),
         itemCount: _chatSearchResults.length +
             ((_chatSearchHasMore || _chatSearchLoading) ? 1 : 0),
         itemBuilder: (context, index) {
@@ -3152,6 +3164,14 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         (isSearching || isShowAsList || _messageSelection.isActive)
             ? 0.0
             : _composerPanelHeight;
+    _scheduleChatChromeMeasurement();
+    final chatListContentPadding = EdgeInsets.only(
+      top: MediaQuery.paddingOf(context).top +
+          kToolbarHeight +
+          _chatTopChromeHeight +
+          8,
+      bottom: _chatBottomChromeHeight + 8,
+    );
 
     return PopScope<void>(
       canPop: !_messageSelection.isActive && !isShowAsList && !isSearching,
@@ -3184,19 +3204,37 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                   shadowColor: Colors.transparent,
                   surfaceTintColor: Colors.transparent,
                   flexibleSpace: ClipRect(
-                    child: BackdropFilter(
-                      filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: ZenoraThemeColors.of(context).isLight
-                              ? const Color(0xB8EAF3F8)
-                              : const Color(0x66324F6D),
-                          border: Border(
-                            bottom: BorderSide(
-                              color: Colors.white.withOpacity(
-                                ZenoraThemeColors.of(context).isLight ? 0.42 : 0.13,
-                              ),
-                              width: 0.7,
+                    child: ShaderMask(
+                      blendMode: BlendMode.dstIn,
+                      shaderCallback: (bounds) => const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: <Color>[
+                          Colors.white,
+                          Colors.white,
+                          Color(0x00FFFFFF),
+                        ],
+                        stops: <double>[0, 0.68, 1],
+                      ).createShader(bounds),
+                      child: BackdropFilter(
+                        filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: ZenoraThemeColors.of(context).isLight
+                                  ? const <Color>[
+                                      Color(0xC8EAF3F8),
+                                      Color(0xA8EAF3F8),
+                                      Color(0x00EAF3F8),
+                                    ]
+                                  : const <Color>[
+                                      Color(0x84324F6D),
+                                      Color(0x60324F6D),
+                                      Color(0x00324F6D),
+                                    ],
+                              stops: const <double>[0, 0.72, 1],
                             ),
                           ),
                         ),
@@ -3358,7 +3396,32 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                   ],
                 )
               : AppBar(
-                  backgroundColor: ZenoraThemeColors.of(context).composerSurface,
+                  backgroundColor: Colors.transparent,
+                  flexibleSpace: ClipRect(
+                    child: ShaderMask(
+                      blendMode: BlendMode.dstIn,
+                      shaderCallback: (bounds) => const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: <Color>[
+                          Colors.white,
+                          Colors.white,
+                          Color(0x00FFFFFF),
+                        ],
+                        stops: <double>[0, 0.68, 1],
+                      ).createShader(bounds),
+                      child: BackdropFilter(
+                        filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: ZenoraThemeColors.of(context).isLight
+                                ? const Color(0xB8EAF3F8)
+                                : const Color(0x66324F6D),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                   leading: IconButton(
                     tooltip: 'Clear selection',
                     onPressed: _clearMessageSelection,
@@ -3402,69 +3465,40 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                       ),
                   ],
                 ),
-          body: Column(
-            children: [
-              SizedBox(
-                height: MediaQuery.paddingOf(context).top + kToolbarHeight,
-              ),
-              const CallOverlay(),
-              Expanded(
+          body: Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              Positioned.fill(
                 child: Stack(
-                  children: [
+                  fit: StackFit.expand,
+                  children: <Widget>[
                     if (ZenoraThemeColors.of(context).isLight)
-                      Positioned.fill(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: ZenoraThemeColors.of(context)
-                                .chatWallpaperGradient,
-                          ),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: ZenoraThemeColors.of(context).chatWallpaperGradient,
                         ),
                       )
                     else
-                      Positioned.fill(
-                        child: SvgPicture.asset(
-                          'assets/svg/zenora_glass_chat_wallpaper.svg',
-                          fit: BoxFit.cover,
-                        ),
+                      SvgPicture.asset(
+                        'assets/svg/zenora_glass_chat_wallpaper.svg',
+                        fit: BoxFit.cover,
                       ),
                     if (ZenoraThemeColors.of(context).isLight)
-                      Positioned.fill(
-                        child: SvgPicture.asset(
-                          'assets/svg/default_pattern.svg',
-                          fit: BoxFit.cover,
-                          colorFilter: ColorFilter.mode(
-                            ZenoraThemeColors.of(context).chatPatternTint,
-                            BlendMode.srcIn,
-                          ),
+                      SvgPicture.asset(
+                        'assets/svg/default_pattern.svg',
+                        fit: BoxFit.cover,
+                        colorFilter: ColorFilter.mode(
+                          ZenoraThemeColors.of(context).chatPatternTint,
+                          BlendMode.srcIn,
                         ),
                       ),
-                    Column(
-                      children: [
-                        if (pinnedMessages.isNotEmpty) _buildPinnedMessagesBar(),
-                        if (!_messageSelection.isActive)
-                          ZenoraMediaMiniPlayer(
-                            onOpenMessage: (roomId, messageId) async {
-                              final activeRoomId = chatModel.id ?? widget.chatId;
-                              if (activeRoomId == roomId) {
-                                await _jumpToPinnedMessageId(
-                                  messageId,
-                                  forceAroundFetch: true,
-                                );
-                                return;
-                              }
-                              await context.push(
-                                Routes.chatScreen,
-                                extra: <String, Object>{
-                                  'chat_id': roomId,
-                                  'message_id': messageId,
-                                },
-                              );
-                            },
-                          ),
-                        Expanded(
+                  ],
+                ),
+              ),
+              Positioned.fill(
                           child: isShowAsList
                               ? Container(
-                                  color: Theme.of(context).scaffoldBackgroundColor,
+                                  color: Colors.transparent,
                                   child: _buildChatSearchResultsList(),
                                 )
                               : historyPresentation == ChatHistoryPresentation.loading
@@ -3490,6 +3524,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                       key: _chatMessagesListKey,
                                       messages: messages,
                                       scrollController: _scrollController,
+                                      contentPadding: chatListContentPadding,
                                       chatContent: chatContent,
                                       selectedMessageKeys: _messageSelection.keys,
                                       selectionRoomId: chatModel.id ?? widget.chatId,
@@ -3524,8 +3559,64 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                           _highlightedPinnedMessageAccentColor,
                                     ),
                         ),
+              Positioned(
+                top: MediaQuery.paddingOf(context).top + kToolbarHeight,
+                left: 0,
+                right: 0,
+                child: SizedBox(
+                  key: _chatTopChromeKey,
+                  width: double.infinity,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      const CallOverlay(),
+                        if (pinnedMessages.isNotEmpty) _buildPinnedMessagesBar(),
+                        if (!_messageSelection.isActive)
+                          ZenoraMediaMiniPlayer(
+                            onOpenMessage: (roomId, messageId) async {
+                              final activeRoomId = chatModel.id ?? widget.chatId;
+                              if (activeRoomId == roomId) {
+                                await _jumpToPinnedMessageId(
+                                  messageId,
+                                  forceAroundFetch: true,
+                                );
+                                return;
+                              }
+                              await context.push(
+                                Routes.chatScreen,
+                                extra: <String, Object>{
+                                  'chat_id': roomId,
+                                  'message_id': messageId,
+                                },
+                              );
+                            },
+                          ),
+                    ],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: SizedBox(
+                  key: _chatBottomChromeKey,
+                  width: double.infinity,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
                         if (replyMessage != null)
-                          ReplyEditFieldHeader(
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+                            child: ZenoraChatGlassSurface(
+                              blurSigma: 20,
+                              edgeFeather: 5,
+                              borderRadius: BorderRadius.circular(18),
+                              tint: ZenoraThemeColors.of(context).isLight
+                                  ? const Color(0xBFFFFFFF)
+                                  : const Color(0x883B5875),
+                              borderColor: Colors.white.withOpacity(0.22),
+                              child: ReplyEditFieldHeader(
                             message: replyMessage!,
                             isReplyOrEdit: true,
                             accentColor: _replyAccentColor(replyMessage!),
@@ -3544,9 +3635,20 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                 editMessage = null;
                               });
                             },
+                            ),
                           ),
                         if (editMessage != null)
-                          ReplyEditFieldHeader(
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+                            child: ZenoraChatGlassSurface(
+                              blurSigma: 20,
+                              edgeFeather: 5,
+                              borderRadius: BorderRadius.circular(18),
+                              tint: ZenoraThemeColors.of(context).isLight
+                                  ? const Color(0xBFFFFFFF)
+                                  : const Color(0x883B5875),
+                              borderColor: Colors.white.withOpacity(0.22),
+                              child: ReplyEditFieldHeader(
                             message: editMessage!,
                             isReplyOrEdit: false,
                             onDiscard: () {
@@ -3556,31 +3658,32 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                 _messageController.text = '';
                               });
                             },
+                            ),
                           ),
                         if (_isRoomPreview &&
                             !_messageSelection.isActive &&
                             !isSearching)
-                          _buildPublicJoinBar()
+                          _buildBottomChromeGlass(_buildPublicJoinBar())
                         else if (!_messageSelection.isActive &&
                             !isSearching &&
                             channelComposerMode == ZenoraChannelComposerMode.mute)
-                          _buildChannelMuteBar(showUnmute: false)
+                          _buildBottomChromeGlass(_buildChannelMuteBar(showUnmute: false))
                         else if (!_messageSelection.isActive &&
                             !isSearching &&
                             channelComposerMode == ZenoraChannelComposerMode.unmute)
-                          _buildChannelMuteBar(showUnmute: true)
+                          _buildBottomChromeGlass(_buildChannelMuteBar(showUnmute: true))
                         else if (!_messageSelection.isActive &&
                             !isSearching &&
                             chatModel.type == ChatType.private &&
                             !chatModel.isSavedMessages &&
                             chatModel.blockedByMe)
-                          _buildPrivateBlockBar(showUnblock: true)
+                          _buildBottomChromeGlass(_buildPrivateBlockBar(showUnblock: true))
                         else if (!_messageSelection.isActive &&
                             !isSearching &&
                             chatModel.type == ChatType.private &&
                             !chatModel.isSavedMessages &&
                             chatModel.blockedMe)
-                          _buildPrivateBlockBar(showUnblock: false)
+                          _buildBottomChromeGlass(_buildPrivateBlockBar(showUnblock: false))
                         else if (!_messageSelection.isActive &&
                             !isSearching &&
                             chatModel.type == ChatType.private &&
@@ -3588,7 +3691,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             chatContent.isEmpty &&
                             !isLoading &&
                             !_initialHistoryLoadFailed)
-                          _buildBotStartBar()
+                          _buildBottomChromeGlass(_buildBotStartBar())
                         else if (!_messageSelection.isActive && !isSearching)
                           BottomInputBarWidget(
                             isEditing: editMessage != null,
@@ -3613,8 +3716,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             },
                           )
                         else if (!_messageSelection.isActive)
-                          Container(
-                            color: ZenoraThemeColors.of(context).composerSurface,
+                          _buildBottomChromeGlass(Container(
+                            color: Colors.transparent,
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16.0, vertical: 8.0),
                             child: Row(
@@ -3708,16 +3811,18 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                 ),
                               ],
                             ),
-                          ),
+                          )),
                         if (keyboardInset > activeComposerPanelHeight)
                           SizedBox(
                             height: keyboardInset - activeComposerPanelHeight,
                           ),
-                      ],
-                    ),
+                    ],
+                  ),
+                ),
+              ),
                     if (isSearching && _numberOfMatches != 0) ...[
                       Positioned(
-                        bottom: 150,
+                        bottom: _chatBottomChromeHeight + 60,
                         right: 10,
                         child: GestureDetector(
                           onTap: _scrollToPrevMatch,
@@ -3734,7 +3839,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                         ),
                       ),
                       Positioned(
-                        bottom: 90,
+                        bottom: _chatBottomChromeHeight,
                         right: 10,
                         child: GestureDetector(
                           onTap: _scrollToNextMatch,
@@ -3773,8 +3878,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             _unreadReactionNotifications.isNotEmpty))
                       Positioned(
                         right: 12,
-                        bottom: 104 +
-                            ((replyMessage != null || editMessage != null) ? 54 : 0),
+                        bottom: _chatBottomChromeHeight + 12,
                         child: SafeArea(
                           top: false,
                           bottom: false,
@@ -3818,12 +3922,9 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                           ),
                         ),
                       ),
-                  ],
-                ),
-              )
+
             ],
-          )),
-      ),
+          ),
     );
   }
 
@@ -4259,6 +4360,60 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     return fallback.isNotEmpty ? fallback : 'Pinned message';
   }
 
+  void _scheduleChatChromeMeasurement() {
+    if (_chatChromeMeasureScheduled) return;
+    _chatChromeMeasureScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _chatChromeMeasureScheduled = false;
+      if (!mounted) return;
+
+      double measure(GlobalKey key, double fallback) {
+        final renderObject = key.currentContext?.findRenderObject();
+        if (renderObject is RenderBox && renderObject.hasSize) {
+          return renderObject.size.height;
+        }
+        return fallback;
+      }
+
+      final measuredTop = measure(_chatTopChromeKey, _chatTopChromeHeight);
+      final measuredBottom = measure(_chatBottomChromeKey, _chatBottomChromeHeight);
+      if ((measuredTop - _chatTopChromeHeight).abs() > 0.75 ||
+          (measuredBottom - _chatBottomChromeHeight).abs() > 0.75) {
+        setState(() {
+          _chatTopChromeHeight = measuredTop;
+          _chatBottomChromeHeight = measuredBottom;
+        });
+      }
+    });
+  }
+
+  Widget _buildBottomChromeGlass(Widget child) {
+    final themeColors = ZenoraThemeColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: ZenoraChatGlassSurface(
+        blurSigma: 22,
+        edgeFeather: 7,
+        borderRadius: BorderRadius.circular(20),
+        tint: themeColors.isLight
+            ? const Color(0xBFFFFFFF)
+            : const Color(0x883B5875),
+        borderColor: themeColors.isLight
+            ? const Color(0x70FFFFFF)
+            : const Color(0x2EFFFFFF),
+        padding: EdgeInsets.zero,
+        boxShadows: const <BoxShadow>[
+          BoxShadow(
+            color: Color(0x24000000),
+            blurRadius: 22,
+            offset: Offset(0, 5),
+          ),
+        ],
+        child: child,
+      ),
+    );
+  }
+
   Widget _buildPinnedMessagesBar() {
     final pinnedMessage = pinnedMessages[indexInPinnedMessage];
     final themeColors = ZenoraThemeColors.of(context);
@@ -4266,6 +4421,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: ZenoraChatGlassSurface(
         blurSigma: 20,
+        edgeFeather: 7,
         borderRadius: BorderRadius.circular(22),
         tint: themeColors.isLight
             ? const Color(0xA8FFFFFF)

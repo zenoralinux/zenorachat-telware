@@ -63,6 +63,7 @@ class ChatMessagesList extends ConsumerStatefulWidget {
     this.onBotStart,
     this.onOpenReplyPreview,
     this.highlightedMessageColor,
+    this.contentPadding,
   });
 
   final ScrollController scrollController;
@@ -95,6 +96,7 @@ class ChatMessagesList extends ConsumerStatefulWidget {
   final VoidCallback? onBotStart;
   final void Function(String messageId, Color accentColor)? onOpenReplyPreview;
   final Color? highlightedMessageColor;
+  final EdgeInsetsGeometry? contentPadding;
 
   @override
   ConsumerState<ConsumerStatefulWidget> createState() =>
@@ -339,7 +341,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
     return ListView.builder(
       reverse: true,
       controller: widget.scrollController,
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: widget.contentPadding ?? const EdgeInsets.symmetric(vertical: 10),
       // A focused pin jump asks ChatScreen to reveal a row inside an around_id
       // page. Temporarily building that bounded page keeps the existing
       // GlobalKey/Scrollable.ensureVisible path working with lazy rendering.
