@@ -9,6 +9,7 @@ on:
       - main
       - feat/zenora-telegram-glass-chat-ui-reference-20261231
       - fix/zenora-glass-chat-live-backdrop-feathered-dock-20261231
+      - fix/zenora-chat-body-stack-glass-header-visibility-20261231
       - feat/zenora-local-animated-reactions
       - feat/zenora-telegram-native-reaction-effects-20261230
       - feat/zenora-telegram-reaction-animation-parity-20261230
@@ -1820,6 +1821,8 @@ jobs:
           - Read by now transitions inside the same message action overlay and shows each reader's reaction emoji when present; no bottom sheet or separate reader dialog is opened.
           - Gradle signs the arm64 Release APK directly with the configured Zenora PKCS#12 keystore. CI verifies the release certificate fingerprint, stable application ID and workflow versionCode before publishing.
           - Companion Web/API branch: feat/zenora-readby-reaction-preview-20261230. Deploy that branch to miladalizadw.ir/telegram to enable the optional per-reader reaction_emoji field; the existing Web UI does not need redesign.
+          - Chat body layers now remain full-screen when the idle recording overlay is mounted, preventing the message list and composer from collapsing out of view.
+          - Chat AppBar keeps the backdrop blur and feathered edge without the previous opaque theme-colored tint in normal and message-selection modes.
           NOTES
 
           gh release create "$RELEASE_TAG" \

@@ -13,6 +13,7 @@ on:
       - main
       - feat/zenora-telegram-glass-chat-ui-reference-20261231
       - fix/zenora-glass-chat-live-backdrop-feathered-dock-20261231
+      - fix/zenora-chat-body-stack-glass-header-visibility-20261231
       - feat/zenora-readby-reaction-preview-20261230
       - fix/zenora-reaction-preview-anchor-card-avatar-cache-20261230
       - fix/zenora-reaction-preview-fixed-anchor-no-dividers-20261230

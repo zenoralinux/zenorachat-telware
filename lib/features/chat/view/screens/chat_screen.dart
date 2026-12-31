@@ -3223,17 +3223,13 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
-                              colors: ZenoraThemeColors.of(context).isLight
-                                  ? const <Color>[
-                                      Color(0xC8EAF3F8),
-                                      Color(0xA8EAF3F8),
-                                      Color(0x00EAF3F8),
-                                    ]
-                                  : const <Color>[
-                                      Color(0x84324F6D),
-                                      Color(0x60324F6D),
-                                      Color(0x00324F6D),
-                                    ],
+                              // Keep the AppBar tint clear; BackdropFilter supplies
+                              // the blur while the mask only feathers its lower edge.
+                              colors: const <Color>[
+                                Colors.transparent,
+                                Colors.transparent,
+                                Colors.transparent,
+                              ],
                               stops: const <double>[0, 0.72, 1],
                             ),
                           ),
@@ -3414,9 +3410,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                         filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
                         child: DecoratedBox(
                           decoration: BoxDecoration(
-                            color: ZenoraThemeColors.of(context).isLight
-                                ? const Color(0xB8EAF3F8)
-                                : const Color(0x66324F6D),
+                            color: Colors.transparent,
                           ),
                         ),
                       ),
@@ -3466,6 +3460,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                   ],
                 ),
           body: Stack(
+            fit: StackFit.expand,
             clipBehavior: Clip.none,
             children: <Widget>[
               Positioned.fill(
@@ -3858,7 +3853,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                         ),
                       ),
                     ],
-                    MagicRecordingButton(
+                    Positioned.fill(
+                      child: MagicRecordingButton(
                         audioRecorderService: _audioRecorderService,
                         overlayController: _recordingOverlayController,
                         sendMessage: ({
@@ -3873,6 +3869,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             durationSeconds: durationSeconds,
                           );
                         }),
+                      ),
+                    ),
 
                     if (!isSearching && !isShowAsList && !_messageSelection.isActive &&
                         (_showScrollToLatestButton ||
