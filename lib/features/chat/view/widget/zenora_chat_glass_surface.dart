@@ -17,6 +17,9 @@ const LinearGradient zenoraDarkGlassGradient = LinearGradient(
 enum ZenoraGlassFadeEdge { top, bottom }
 
 /// Reusable frosted-glass treatment for chat chrome only.
+///
+/// Each surface applies one backdrop filter. Edge feathering is provided by a
+/// lightweight ambient shadow rather than a second, larger BackdropFilter.
 class ZenoraChatGlassSurface extends StatelessWidget {
   const ZenoraChatGlassSurface({
     super.key,
@@ -24,7 +27,7 @@ class ZenoraChatGlassSurface extends StatelessWidget {
     required this.tint,
     this.backgroundGradient,
     this.borderColor = const Color(0x38FFFFFF),
-    this.blurSigma = 22,
+    this.blurSigma = 18,
     this.borderRadius = const BorderRadius.all(Radius.circular(24)),
     this.padding = EdgeInsets.zero,
     this.edgeFeather = 0,
@@ -43,10 +46,26 @@ class ZenoraChatGlassSurface extends StatelessWidget {
   final double edgeFeather;
   final List<BoxShadow> boxShadows;
 
+  List<BoxShadow> get _effectiveShadows {
+    if (edgeFeather <= 0) return boxShadows;
+    final feather = edgeFeather.clamp(1.0, 18.0).toDouble();
+    return <BoxShadow>[
+      ...boxShadows,
+      BoxShadow(
+        color: tint.withOpacity(0.07),
+        blurRadius: feather * 1.35,
+        spreadRadius: -feather * 0.18,
+      ),
+    ];
+  }
+
   Widget _surface() => ClipRRect(
         borderRadius: borderRadius,
         child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+          filter: ui.ImageFilter.blur(
+            sigmaX: blurSigma.clamp(0.0, 32.0).toDouble(),
+            sigmaY: blurSigma.clamp(0.0, 32.0).toDouble(),
+          ),
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: backgroundGradient == null ? tint : null,
@@ -59,63 +78,25 @@ class ZenoraChatGlassSurface extends StatelessWidget {
         ),
       );
 
-  Widget _softHalo() {
-    final feather = edgeFeather.clamp(1.0, 24.0).toDouble();
-    final radius = borderRadius.add(BorderRadius.circular(feather));
-    return Positioned.fill(
-      left: -feather,
-      top: -feather,
-      right: -feather,
-      bottom: -feather,
-      child: IgnorePointer(
-        child: ClipRRect(
-          borderRadius: radius,
-          child: ShaderMask(
-            blendMode: BlendMode.dstIn,
-            shaderCallback: (bounds) => const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: <Color>[Colors.transparent, Colors.white, Colors.white, Colors.transparent],
-              stops: <double>[0, 0.20, 0.80, 1],
-            ).createShader(bounds),
-            child: ShaderMask(
-              blendMode: BlendMode.dstIn,
-              shaderCallback: (bounds) => const LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: <Color>[Colors.transparent, Colors.white, Colors.white, Colors.transparent],
-                stops: <double>[0, 0.14, 0.86, 1],
-              ).createShader(bounds),
-              child: BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: blurSigma + 9, sigmaY: blurSigma + 9),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(color: tint.withOpacity(0.22), borderRadius: radius),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(borderRadius: borderRadius, boxShadow: boxShadows),
-        child: edgeFeather > 0
-            ? Stack(clipBehavior: Clip.none, children: <Widget>[_softHalo(), _surface()])
-            : _surface(),
+        decoration: BoxDecoration(
+          borderRadius: borderRadius,
+          boxShadow: _effectiveShadows,
+        ),
+        child: _surface(),
       );
 }
 
-/// Full-width blurred strip for the header and bottom dock. Its mask fades
-/// one horizontal edge and softly feathers the left/right sides.
+/// Full-width backdrop for the header and bottom dock. The fade reveals the
+/// conversation naturally at its inner edge while retaining a subtle glass
+/// treatment at the screen edge.
 class ZenoraChatGlassBackdrop extends StatelessWidget {
   const ZenoraChatGlassBackdrop({
     super.key,
     required this.edge,
     required this.tint,
-    this.blurSigma = 22,
+    this.blurSigma = 18,
     this.horizontalFeather = 0.045,
   });
 
@@ -154,7 +135,10 @@ class ZenoraChatGlassBackdrop extends StatelessWidget {
           blendMode: BlendMode.dstIn,
           shaderCallback: horizontalMask.createShader,
           child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+            filter: ui.ImageFilter.blur(
+              sigmaX: blurSigma.clamp(0.0, 28.0).toDouble(),
+              sigmaY: blurSigma.clamp(0.0, 28.0).toDouble(),
+            ),
             child: DecoratedBox(decoration: BoxDecoration(gradient: tint)),
           ),
         ),
@@ -168,7 +152,7 @@ SnackBar zenoraGlassSnackBar(BuildContext context, SnackBar source) {
   final colors = ZenoraThemeColors.of(context);
   return SnackBar(
     content: ZenoraChatGlassSurface(
-      blurSigma: 18,
+      blurSigma: 16,
       edgeFeather: 4,
       borderRadius: BorderRadius.circular(18),
       tint: colors.isLight ? const Color(0xD6EDF5FA) : const Color(0xB33A5872),
