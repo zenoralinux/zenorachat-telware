@@ -513,6 +513,7 @@ void main() {
                         context: emojiContext ?? capsuleContext,
                         messageId: 123,
                         emoji: '👍',
+                        pillContext: capsuleContext,
                         detailsLoader: () async => <String, dynamic>{
                           'ok': true,
                           'total': 1,
@@ -632,6 +633,7 @@ void main() {
                   messageId: 123,
                   emoji: '👍',
                   anchorRect: const Rect.fromLTWH(380, 350, 20, 20),
+                  capsuleAnchorRect: const Rect.fromLTWH(380, 350, 92, 26),
                   onDismiss: () {},
                   detailsLoader: () async => <String, dynamic>{
                     'ok': true,
