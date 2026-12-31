@@ -225,6 +225,22 @@ class _ZenoraReactionPreviewOverlayState
     widget.onUserTap?.call(userId);
   }
 
+  String _formatReactionCount(int count) {
+    if (count < 1000) return count.toString();
+
+    String compact(double value, int digits) {
+      final fixed = value.toStringAsFixed(digits);
+      return fixed.endsWith('.0')
+          ? fixed.substring(0, fixed.length - 2)
+          : fixed;
+    }
+
+    if (count < 1000000) {
+      return '${compact(count / 1000, count < 10000 ? 1 : 0)}K';
+    }
+    return '${compact(count / 1000000, count < 10000000 ? 1 : 0)}M';
+  }
+
   Future<Uint8List?> _avatar(String userId, String rawSource) {
     final id = userId.trim();
     final source = rawSource.trim();
