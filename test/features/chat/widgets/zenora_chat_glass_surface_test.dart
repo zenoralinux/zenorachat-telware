@@ -143,6 +143,10 @@ void main() {
       ),
     );
     expect(tester.getSize(find.byTooltip('Back')), const Size(48, 48));
+    expect(
+      tester.getSize(find.byKey(const ValueKey<String>('zenora-glass-icon-face'))),
+      const Size(42, 42),
+    );
     expect(find.byType(BackdropFilter), findsNothing);
     await tester.tap(find.byTooltip('Back'));
     expect(taps, 1);
