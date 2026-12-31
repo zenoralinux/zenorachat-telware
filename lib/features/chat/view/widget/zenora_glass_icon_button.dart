@@ -67,7 +67,7 @@ class _ZenoraGlassIconButtonState extends State<ZenoraGlassIconButton> {
       onPointerUp: enabled ? (_) => _setPressed(false) : null,
       onPointerCancel: enabled ? (_) => _setPressed(false) : null,
       child: AnimatedScale(
-        scale: _isPressed ? 0.93 : 1,
+        scale: disableAnimations || !_isPressed ? 1 : 0.93,
         duration: disableAnimations ? Duration.zero : const Duration(milliseconds: 140),
         curve: Curves.easeOutCubic,
         child: Material(
