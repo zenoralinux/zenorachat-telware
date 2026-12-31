@@ -10,6 +10,7 @@ on:
       - feat/zenora-telegram-glass-chat-ui-reference-20261231
       - fix/zenora-glass-chat-live-backdrop-feathered-dock-20261231
       - fix/zenora-chat-body-stack-glass-header-visibility-20261231
+      - feat/zenora-ios-glass-chat-chrome-dock-20261231
       - feat/zenora-local-animated-reactions
       - feat/zenora-telegram-native-reaction-effects-20261230
       - feat/zenora-telegram-reaction-animation-parity-20261230
@@ -688,6 +689,7 @@ jobs:
             lib/features/chat/view/screens/thread_screen.dart \
             lib/features/chat/utils/composer_text_policy.dart
           flutter test test/features/chat/utils/composer_text_policy_test.dart
+          flutter test test/features/chat/widgets/zenora_chat_glass_surface_test.dart
 
       - name: Verify APK install permission and Telegram row-reply gestures
         shell: bash
@@ -1689,6 +1691,8 @@ jobs:
           NOTES_FILE="$RUNNER_TEMP/zenora-release-notes.md"
           cat > "$NOTES_FILE" <<'NOTES'
           Zenora chat Android arm64-v8a release.
+          - Chat chrome now uses a live, edge-feathered glass backdrop across the header and bottom composer dock, with circular frosted navigation/action buttons.
+          - Light Mode composer, TextField, Emoji panel, mini player and system announcement pills share a cool blue-gray glass gradient; chat SnackBars use the matching translucent glass surface.
           - Added a Telegram Day Classic-inspired Light Mode with a soft blue-gray chat wallpaper, pale green outgoing bubbles and the existing Zenora Dark Mode gradient preserved.
           - Theme selection is stored only in local Android preferences (Hive); it is not synchronized with the Zenora API or Web. The Drawer theme control reveals the change with a circular Material ripple.
           - Incoming/outgoing reply previews, timestamps, read status, Voice, Music and Document bubble metadata now use theme-aware contrast colors.
