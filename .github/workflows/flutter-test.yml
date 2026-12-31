@@ -11,6 +11,7 @@ on:
       - feat/zenora-telegram-attachment-gallery-stage1-20261220
       - fix/zenora-voice-video-shared-recording-composer-20261220
       - main
+      - feat/zenora-telegram-glass-chat-ui-reference-20261231
       - feat/zenora-readby-reaction-preview-20261230
       - fix/zenora-reaction-preview-anchor-card-avatar-cache-20261230
       - fix/zenora-reaction-preview-fixed-anchor-no-dividers-20261230

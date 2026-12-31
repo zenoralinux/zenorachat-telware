@@ -73,8 +73,8 @@ class ChatHeaderWidget extends ConsumerWidget {
               Text(
                 title,
                 style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
                   color: themeColors.drawerText,
                 ),
               ),
@@ -86,7 +86,7 @@ class ChatHeaderWidget extends ConsumerWidget {
                       child: Text(
                         subtitle,
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 12,
                           color: typingColor,
                           fontWeight: FontWeight.w500,
                         ),
@@ -102,7 +102,7 @@ class ChatHeaderWidget extends ConsumerWidget {
                 Text(
                   subtitle,
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 12,
                     color: subtitleColor ??
                         (isOnline ? Palette.active : themeColors.drawerSecondaryText),
                   ),

@@ -27,6 +27,7 @@ import 'package:telware_cross_platform/features/chat/models/gif_models.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/emoji_picker_widget.dart';
 import 'package:telware_cross_platform/features/chat/utils/composer_text_policy.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/attachment_gallery_sheet.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_chat_glass_surface.dart';
 
 enum _ComposerCaptureMode { voice, videoNote }
 
@@ -1363,10 +1364,10 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
     final Widget composerSurface = Container(
       key: const ValueKey<String>('persistent-recording-composer-surface'),
       padding: EdgeInsets.symmetric(
-        horizontal: widget.audioRecorderService.isRecordingCompleted ? 0 : 10,
-        vertical: 0,
+        horizontal: widget.audioRecorderService.isRecordingCompleted ? 0 : 12,
+        vertical: 6,
       ),
-      color: ZenoraThemeColors.of(context).composerSurface,
+      color: Colors.transparent,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1393,7 +1394,22 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
               isSending: _isSendingVoiceDraft,
             ),
           if (!isVoiceTrimActive)
-            Row(
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: ZenoraChatGlassSurface(
+                blurSigma: 24,
+                borderRadius: BorderRadius.circular(999),
+                tint: themeColors.isLight
+                    ? const Color(0xB8FFFFFF)
+                    : const Color(0x883B5875),
+                borderColor: themeColors.isLight
+                    ? const Color(0x99FFFFFF)
+                    : const Color(0x3DFFFFFF),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                boxShadows: const <BoxShadow>[
+                  BoxShadow(color: Color(0x26000000), blurRadius: 18, offset: Offset(0, 5)),
+                ],
+                child: Row(
               key: const ValueKey<String>('persistent-composer-capture-row'),
               children: [
                 Expanded(
@@ -1548,6 +1564,8 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                   ),
                 ),
               ],
+            ),
+              ),
             ),
           if (!isVoiceTrimActive)
             EmojiPickerWidget(
