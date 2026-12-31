@@ -587,9 +587,6 @@ void main() {
     expect(find.byType(Divider), findsNothing);
     expect(tester.getRect(source), sourceRect);
 
-    final emojiRect = tester.getRect(
-      find.byKey(const ValueKey<String>('source-reaction-emoji')),
-    );
     final previewPillRect = tester.getRect(
       find.byKey(
         const ValueKey<String>('reaction-preview-capsule-surface'),
