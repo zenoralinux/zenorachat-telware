@@ -484,7 +484,7 @@ void main() {
 
 
   testWidgets(
-      'reaction preview opens from the emoji anchor and retains capsule layout',
+      'upper-half reaction preview stays on the source pill and opens card then emoji below it',
       (tester) async {
     tester.view.physicalSize = const Size(600, 900);
     tester.view.devicePixelRatio = 1;
@@ -590,17 +590,23 @@ void main() {
     final emojiRect = tester.getRect(
       find.byKey(const ValueKey<String>('source-reaction-emoji')),
     );
-    final heroRect = tester.getRect(
-      find.byKey(const ValueKey<String>('reaction-preview-hero-emoji')),
+    final previewPillRect = tester.getRect(
+      find.byKey(
+        const ValueKey<String>('reaction-preview-capsule-surface'),
+      ),
     );
-    expect(heroRect.center.dx, closeTo(emojiRect.center.dx, 1));
-    expect(heroRect.center.dy, closeTo(emojiRect.center.dy, 1));
+    expect(previewPillRect, sourceRect);
 
     final cardRect = tester.getRect(
       find.byKey(const ValueKey<String>('reaction-preview-card-surface')),
     );
-    expect(cardRect.center.dx, closeTo(emojiRect.center.dx, 1));
-    expect(cardRect.top, greaterThan(heroRect.bottom));
+    final heroRect = tester.getRect(
+      find.byKey(const ValueKey<String>('reaction-preview-hero-emoji')),
+    );
+    expect(cardRect.center.dx, closeTo(sourceRect.center.dx, 1));
+    expect(cardRect.top, greaterThanOrEqualTo(sourceRect.bottom));
+    expect(heroRect.center.dx, closeTo(sourceRect.center.dx, 1));
+    expect(heroRect.top, greaterThanOrEqualTo(cardRect.bottom));
     expect(cardRect.height, lessThan(100));
     expect(cardRect.height, greaterThanOrEqualTo(58));
     expect(tester.takeException(), isNull);
@@ -683,6 +689,11 @@ void main() {
     expect(find.text('Cal'), findsOneWidget);
     expect(find.byType(Divider), findsNothing);
 
+    final pillRect = tester.getRect(
+      find.byKey(
+        const ValueKey<String>('reaction-preview-capsule-surface'),
+      ),
+    );
     final cardRect = tester.getRect(
       find.byKey(const ValueKey<String>('reaction-preview-card-surface')),
     );
@@ -691,8 +702,79 @@ void main() {
     final heroRect = tester.getRect(
       find.byKey(const ValueKey<String>('reaction-preview-hero-emoji')),
     );
-    expect(cardRect.center.dx, closeTo(heroRect.center.dx, 1));
-    expect(cardRect.top, greaterThan(heroRect.bottom));
+    expect(cardRect.center.dx, closeTo(pillRect.center.dx, 1));
+    expect(cardRect.top, greaterThanOrEqualTo(pillRect.bottom));
+    expect(heroRect.top, greaterThanOrEqualTo(cardRect.bottom));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'lower-half reaction preview opens large emoji, card, then exact source pill',
+      (tester) async {
+    tester.view.physicalSize = const Size(600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const pillRect = Rect.fromLTWH(380, 700, 92, 26);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(
+                child: ZenoraReactionPreviewOverlay(
+                  messageId: 123,
+                  emoji: '👍',
+                  anchorRect: const Rect.fromLTWH(388, 703, 20, 20),
+                  capsuleAnchorRect: pillRect,
+                  onDismiss: () {},
+                  detailsLoader: () async => <String, dynamic>{
+                    'ok': true,
+                    'total': 1,
+                    'filtered_total': 1,
+                    'identities_hidden': false,
+                    'users': <Map<String, dynamic>>[
+                      <String, dynamic>{
+                        'id': 25,
+                        'username': 'asa',
+                        'display_name': 'Asa',
+                        'avatar_url': '',
+                        'reacted_at': '2026-12-30 17:00:00',
+                      },
+                    ],
+                  },
+                  avatarLoader: ({
+                    required String userId,
+                    required String avatarSource,
+                    required bool isReactionThumbnail,
+                  }) async => null,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final previewPillRect = tester.getRect(
+      find.byKey(
+        const ValueKey<String>('reaction-preview-capsule-surface'),
+      ),
+    );
+    final cardRect = tester.getRect(
+      find.byKey(const ValueKey<String>('reaction-preview-card-surface')),
+    );
+    final heroRect = tester.getRect(
+      find.byKey(const ValueKey<String>('reaction-preview-hero-emoji')),
+    );
+
+    expect(previewPillRect, pillRect);
+    expect(heroRect.center.dx, closeTo(pillRect.center.dx, 1));
+    expect(heroRect.bottom, lessThanOrEqualTo(cardRect.top));
+    expect(cardRect.bottom, lessThanOrEqualTo(pillRect.top));
     expect(tester.takeException(), isNull);
   });
 
