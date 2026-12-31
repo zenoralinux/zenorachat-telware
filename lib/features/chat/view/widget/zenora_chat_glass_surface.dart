@@ -18,7 +18,7 @@ enum ZenoraGlassFadeEdge { top, bottom }
 
 // Shared header-glass tuning. Keep the backdrop as one live filter pass while
 // making its rendered strength comparable to the in-bubble photo preview.
-const double zenoraChatHeaderBackdropBlurSigma = 28;
+const double zenoraChatHeaderBackdropBlurSigma = 32;
 const double zenoraChatHeaderBackdropHorizontalFeather = 0.035;
 // Keep the complete toolbar crisp in geometry but strongly blurred behind it;
 // begin the feather only below the toolbar and fade into the message list.
@@ -27,8 +27,8 @@ const LinearGradient zenoraLightChatHeaderBackdropTint = LinearGradient(
   begin: Alignment.topCenter,
   end: Alignment.bottomCenter,
   colors: <Color>[
-    Color(0x70DCECF6),
-    Color(0x48EAF3F8),
+    Color(0x80DCECF6),
+    Color(0x58EAF3F8),
     Color(0x00EAF3F8),
   ],
   stops: <double>[0, 0.58, 1],
@@ -37,8 +37,8 @@ const LinearGradient zenoraDarkChatHeaderBackdropTint = LinearGradient(
   begin: Alignment.topCenter,
   end: Alignment.bottomCenter,
   colors: <Color>[
-    Color(0x70344F68),
-    Color(0x48344F68),
+    Color(0x80344F68),
+    Color(0x58344F68),
     Color(0x00344F68),
   ],
   stops: <double>[0, 0.58, 1],
@@ -140,13 +140,13 @@ class ZenoraChatGlassBackdrop extends StatelessWidget {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: <Color>[Colors.white, Colors.white, Colors.transparent],
-            stops: <double>[0, 0.62, 1],
+            stops: <double>[0, zenoraChatHeaderBackdropFadeStart, 1],
           )
         : const LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: <Color>[Colors.white, Colors.white, Colors.transparent],
-            stops: <double>[0, zenoraChatHeaderBackdropFadeStart, 1],
+            colors: <Color>[Colors.transparent, Colors.white, Colors.white],
+            stops: <double>[0, 0.38, 1],
           );
     final side = horizontalFeather.clamp(0.0, 0.18).toDouble();
     final horizontalMask = LinearGradient(
@@ -164,8 +164,8 @@ class ZenoraChatGlassBackdrop extends StatelessWidget {
           shaderCallback: horizontalMask.createShader,
           child: BackdropFilter(
             filter: ui.ImageFilter.blur(
-              sigmaX: blurSigma.clamp(0.0, 28.0).toDouble(),
-              sigmaY: blurSigma.clamp(0.0, 28.0).toDouble(),
+              sigmaX: blurSigma.clamp(0.0, 32.0).toDouble(),
+              sigmaY: blurSigma.clamp(0.0, 32.0).toDouble(),
             ),
             child: DecoratedBox(decoration: BoxDecoration(gradient: tint)),
           ),

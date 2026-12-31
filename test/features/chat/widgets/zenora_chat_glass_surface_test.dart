@@ -5,13 +5,13 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_glass_ic
 
 void main() {
   test('header glass strength and tint remain intentionally visible', () {
-    expect(zenoraChatHeaderBackdropBlurSigma, 28);
+    expect(zenoraChatHeaderBackdropBlurSigma, 32);
     expect(zenoraChatHeaderBackdropHorizontalFeather, 0.035);
     expect(zenoraChatHeaderBackdropFadeStart, 0.62);
-    expect(zenoraLightChatHeaderBackdropTint.colors[0].value, 0x70DCECF6);
-    expect(zenoraLightChatHeaderBackdropTint.colors[1].value, 0x48EAF3F8);
-    expect(zenoraDarkChatHeaderBackdropTint.colors[0].value, 0x70344F68);
-    expect(zenoraDarkChatHeaderBackdropTint.colors[1].value, 0x48344F68);
+    expect(zenoraLightChatHeaderBackdropTint.colors[0].value, 0x80DCECF6);
+    expect(zenoraLightChatHeaderBackdropTint.colors[1].value, 0x58EAF3F8);
+    expect(zenoraDarkChatHeaderBackdropTint.colors[0].value, 0x80344F68);
+    expect(zenoraDarkChatHeaderBackdropTint.colors[1].value, 0x58344F68);
   });
 
   testWidgets('feathered glass surface uses a single backdrop filter', (tester) async {
