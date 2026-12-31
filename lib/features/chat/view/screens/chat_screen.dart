@@ -3205,22 +3205,22 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                   shadowColor: Colors.transparent,
                   surfaceTintColor: Colors.transparent,
                   leadingWidth: 56,
-                  titleSpacing: 12,
+                  titleSpacing: 8,
                   actionsPadding: const EdgeInsetsDirectional.only(end: 8),
                   flexibleSpace: const SizedBox.expand(),
                   leading: Center(
                     child: ZenoraGlassIconButton(
                       icon: Icons.arrow_back,
-                    tooltip: 'Back',
-                    onPressed: () {
-                      if (isShowAsList) {
-                        setState(() => isShowAsList = false);
-                      } else if (isSearching) {
-                        _closeChatSearch();
-                      } else {
-                        context.pop();
-                      }
-                    },
+                      tooltip: 'Back',
+                      onPressed: () {
+                        if (isShowAsList) {
+                          setState(() => isShowAsList = false);
+                        } else if (isSearching) {
+                          _closeChatSearch();
+                        } else {
+                          context.pop();
+                        }
+                      },
                     ),
                   ),
                   title: !isSearching
