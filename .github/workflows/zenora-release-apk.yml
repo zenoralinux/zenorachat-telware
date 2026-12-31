@@ -220,8 +220,6 @@ on:
       - fix/zenora-splash-hidden-group-only-mention-reply-20261217
       - feat/zenora-native-message-forwarding-20261217
       - fix/zenora-room-permissions-avatar-popup-menus-20261229
-    paths-ignore:
-      - '.github/workflows/zenora-release-apk.yml'
   workflow_dispatch:
 
 permissions:
