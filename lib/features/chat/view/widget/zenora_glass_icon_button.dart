@@ -78,7 +78,6 @@ class _ZenoraGlassIconButtonState extends State<ZenoraGlassIconButton> {
             height: widget.size,
             decoration: BoxDecoration(
               gradient: gradient,
-              color: colors.isLight ? const Color(0xC8F5FAFE) : const Color(0x8C3B5875),
               shape: BoxShape.circle,
               border: Border.all(
                 color: colors.isLight
