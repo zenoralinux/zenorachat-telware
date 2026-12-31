@@ -22,6 +22,11 @@ class ZenoraReactionPreviewOverlay extends StatefulWidget {
     required this.capsuleAnchorRect,
     required this.onDismiss,
     this.onUserTap,
+    this.initialTotal = 0,
+    this.showCounter = false,
+    this.isOutgoing = false,
+    this.isSelected = false,
+    this.isHighlighted = false,
     this.identitiesHidden = false,
     this.detailsLoader,
     this.avatarLoader,
@@ -35,6 +40,11 @@ class ZenoraReactionPreviewOverlay extends StatefulWidget {
   final Rect capsuleAnchorRect;
   final VoidCallback onDismiss;
   final ValueChanged<int>? onUserTap;
+  final int initialTotal;
+  final bool showCounter;
+  final bool isOutgoing;
+  final bool isSelected;
+  final bool isHighlighted;
   final bool identitiesHidden;
   final Future<Map<String, dynamic>> Function()? detailsLoader;
   final ZenoraOverlayAvatarLoader? avatarLoader;
@@ -46,6 +56,11 @@ class ZenoraReactionPreviewOverlay extends StatefulWidget {
     required BuildContext pillContext,
     bool identitiesHidden = false,
     ValueChanged<int>? onUserTap,
+    int initialTotal = 0,
+    bool showCounter = false,
+    bool isOutgoing = false,
+    bool isSelected = false,
+    bool isHighlighted = false,
     Future<Map<String, dynamic>> Function()? detailsLoader,
     ZenoraOverlayAvatarLoader? avatarLoader,
   }) {
@@ -84,6 +99,11 @@ class ZenoraReactionPreviewOverlay extends StatefulWidget {
         capsuleAnchorRect: capsuleAnchorRect,
         identitiesHidden: identitiesHidden,
         onUserTap: onUserTap,
+        initialTotal: initialTotal,
+        showCounter: showCounter,
+        isOutgoing: isOutgoing,
+        isSelected: isSelected,
+        isHighlighted: isHighlighted,
         detailsLoader: detailsLoader,
         avatarLoader: avatarLoader,
         onDismiss: removeEntry,
@@ -471,6 +491,22 @@ class _ZenoraReactionPreviewOverlayState
         : _users.take(ZenoraReactionLayout.maxVisibleAvatars).toList(
             growable: false,
           );
+    final themeColors = ZenoraThemeColors.of(context);
+    final baseSurface = widget.isOutgoing
+        ? themeColors.outgoingReplySurface
+        : themeColors.incomingReplySurface;
+    final capsuleSurface = widget.isHighlighted
+        ? Color.alphaBlend(
+            themeColors.primaryAccent.withOpacity(.24),
+            baseSurface,
+          )
+        : widget.isSelected
+            ? Color.alphaBlend(
+                themeColors.primaryAccent.withOpacity(.16),
+                baseSurface,
+              )
+            : baseSurface;
+    final displayTotal = _total > 0 ? _total : widget.initialTotal;
     final capsuleHeight = widget.capsuleAnchorRect.height;
     final avatarExtent = math.min(
       ZenoraReactionLayout.avatarSize.toDouble(),
@@ -494,10 +530,19 @@ class _ZenoraReactionPreviewOverlayState
             key: const ValueKey<String>('reaction-preview-capsule-surface'),
             padding: const EdgeInsets.symmetric(horizontal: 8),
             decoration: BoxDecoration(
-              color: ZenoraThemeColors.of(context).surface.withOpacity(.96),
+              color: capsuleSurface,
               borderRadius: BorderRadius.circular(capsuleHeight / 2),
               border: Border.all(
-                color: ZenoraThemeColors.of(context).primaryText.withOpacity(.12),
+                color: widget.isHighlighted
+                    ? themeColors.primaryAccent
+                    : widget.isSelected
+                        ? themeColors.primaryAccent.withOpacity(.88)
+                        : themeColors.secondaryText.withOpacity(.38),
+                width: widget.isHighlighted
+                    ? 1.5
+                    : widget.isSelected
+                        ? 1.2
+                        : .7,
               ),
               boxShadow: [
                 BoxShadow(
@@ -522,14 +567,18 @@ class _ZenoraReactionPreviewOverlayState
                     ),
                   ),
                 ),
-                if (_identitiesHidden && _total > 0) ...[
-                  const SizedBox(width: 4),
+                if (widget.showCounter && displayTotal > 0) ...[
+                  const SizedBox(width: 2),
                   Text(
-                    _total.toString(),
+                    _formatReactionCount(displayTotal),
                     style: TextStyle(
-                      color: ZenoraThemeColors.of(context).primaryText,
+                      color: widget.isSelected
+                          ? themeColors.primaryAccent
+                          : themeColors.primaryText,
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: widget.isSelected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
                     ),
                   ),
                 ],
