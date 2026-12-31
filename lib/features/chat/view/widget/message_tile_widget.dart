@@ -506,6 +506,13 @@ class MessageTileWidget extends ConsumerWidget {
                       : () => unawaited(onReact!(reaction.emoji)),
                   onLongPress: () => ZenoraReactionPreviewOverlay.show(
                     context: reactionEmojiContext ?? reactionContext,
+                    pillContext: reactionContext,
+                    onUserTap: (userId) {
+                      context.push(
+                        Routes.userProfile,
+                        extra: userId.toString(),
+                      );
+                    },
                     messageId: int.tryParse(messageModel.id ?? '') ?? 0,
                     emoji: reaction.emoji,
                     identitiesHidden: identitiesHidden,

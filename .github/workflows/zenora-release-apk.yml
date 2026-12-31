@@ -15,6 +15,7 @@ on:
       - feat/zenora-readby-reaction-preview-20261230
       - fix/zenora-reaction-preview-anchor-card-avatar-cache-20261230
       - fix/zenora-reaction-preview-fixed-anchor-no-dividers-20261230
+      - fix/zenora-reaction-pill-anchor-user-profile-20261231
       - feat/zenora-in-chat-search-api-integration-20261223
       - fix/zenora-search-presence-room-preview-20261223
       - fix/zenora-voice-video-note-reply-20261223

@@ -18,7 +18,9 @@ class ZenoraReactionPreviewOverlay extends StatefulWidget {
     required this.messageId,
     required this.emoji,
     required this.anchorRect,
+    required this.capsuleAnchorRect,
     required this.onDismiss,
+    this.onUserTap,
     this.identitiesHidden = false,
     this.detailsLoader,
     this.avatarLoader,
@@ -26,8 +28,12 @@ class ZenoraReactionPreviewOverlay extends StatefulWidget {
 
   final int messageId;
   final String emoji;
+  /// Emoji slot used only by the enlarged one-shot emoji animation.
   final Rect anchorRect;
+  /// Full reaction pill bounds; the compact preview capsule is anchored here.
+  final Rect capsuleAnchorRect;
   final VoidCallback onDismiss;
+  final ValueChanged<int>? onUserTap;
   final bool identitiesHidden;
   final Future<Map<String, dynamic>> Function()? detailsLoader;
   final ZenoraOverlayAvatarLoader? avatarLoader;
@@ -36,7 +42,9 @@ class ZenoraReactionPreviewOverlay extends StatefulWidget {
     required BuildContext context,
     required int messageId,
     required String emoji,
+    required BuildContext pillContext,
     bool identitiesHidden = false,
+    ValueChanged<int>? onUserTap,
     Future<Map<String, dynamic>> Function()? detailsLoader,
     ZenoraOverlayAvatarLoader? avatarLoader,
   }) {
@@ -51,6 +59,13 @@ class ZenoraReactionPreviewOverlay extends StatefulWidget {
       ancestor: overlayObject,
     );
     final anchorRect = topLeft & anchorObject.size;
+    final pillObject = pillContext.findRenderObject();
+    if (pillObject is! RenderBox || !pillObject.hasSize) return;
+    final pillTopLeft = pillObject.localToGlobal(
+      Offset.zero,
+      ancestor: overlayObject,
+    );
+    final capsuleAnchorRect = pillTopLeft & pillObject.size;
     late final OverlayEntry entry;
     var removed = false;
     void removeEntry() {
@@ -65,7 +80,9 @@ class ZenoraReactionPreviewOverlay extends StatefulWidget {
         messageId: messageId,
         emoji: emoji,
         anchorRect: anchorRect,
+        capsuleAnchorRect: capsuleAnchorRect,
         identitiesHidden: identitiesHidden,
+        onUserTap: onUserTap,
         detailsLoader: detailsLoader,
         avatarLoader: avatarLoader,
         onDismiss: removeEntry,
@@ -175,6 +192,16 @@ class _ZenoraReactionPreviewOverlayState
     _closing = true;
     await _controller.reverse();
     if (mounted) widget.onDismiss();
+  }
+
+  Future<void> _openUserProfile(Map<String, dynamic> user) async {
+    if (_closing) return;
+    final userId = _asInt(
+      user['id'] ?? user['user_id'] ?? user['userId'],
+    );
+    if (userId <= 0 || widget.onUserTap == null) return;
+    await _dismiss();
+    widget.onUserTap?.call(userId);
   }
 
   Future<Uint8List?> _avatar(String userId, String rawSource) {
@@ -374,11 +401,16 @@ class _ZenoraReactionPreviewOverlayState
             : username.isNotEmpty
                 ? username
                 : 'ZenoraChat user';
-        return SizedBox(
-          height: 52,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 13),
-            child: Row(
+        return Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: ValueKey<String>('reaction-preview-user-${user['id'] ?? user['user_id'] ?? index}'),
+            onTap: _closing ? null : () => _openUserProfile(user),
+            child: SizedBox(
+              height: 52,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 13),
+                child: Row(
               children: [
                 _avatarCircle(user, 34),
                 const SizedBox(width: 10),
@@ -422,7 +454,8 @@ class _ZenoraReactionPreviewOverlayState
                     ],
                   ),
                 ),
-              ],
+                ],
+              ),
             ),
           ),
         );
@@ -561,8 +594,14 @@ class _ZenoraReactionPreviewOverlayState
     ).toDouble();
     final maxCardHeight = math.min(320.0, availableCardHeight).toDouble();
     final cardHeight = _cardHeight(maxCardHeight);
-    final capsuleTop = cardTop + cardHeight + 8;
-    final showCapsule = capsuleTop + capsuleHeight <= safeBottom;
+    // Keep the compact capsule attached to the original full reaction pill.
+    // Its position is independent of the hero emoji and user-card height.
+    final capsuleLeft = (widget.capsuleAnchorRect.center.dx - cardWidth / 2)
+        .clamp(12.0, math.max(12.0, screen.width - cardWidth - 12))
+        .toDouble();
+    final capsuleTop = widget.capsuleAnchorRect.center.dy - capsuleHeight / 2;
+    final showCapsule = capsuleTop >= safePadding.top &&
+        capsuleTop + capsuleHeight <= safeBottom;
 
     return WillPopScope(
       onWillPop: () async {
@@ -666,7 +705,7 @@ class _ZenoraReactionPreviewOverlayState
                   duration: const Duration(milliseconds: 170),
                   curve: Curves.easeOutCubic,
                   top: capsuleTop,
-                  left: cardLeft,
+                  left: capsuleLeft,
                   width: cardWidth,
                   child: Center(
                     child: Opacity(
