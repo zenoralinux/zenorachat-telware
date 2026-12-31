@@ -3204,9 +3204,13 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                   scrolledUnderElevation: 0,
                   shadowColor: Colors.transparent,
                   surfaceTintColor: Colors.transparent,
+                  leadingWidth: 56,
+                  titleSpacing: 12,
+                  actionsPadding: const EdgeInsetsDirectional.only(end: 8),
                   flexibleSpace: const SizedBox.expand(),
-                  leading: ZenoraGlassIconButton(
-                    icon: Icons.arrow_back,
+                  leading: Center(
+                    child: ZenoraGlassIconButton(
+                      icon: Icons.arrow_back,
                     tooltip: 'Back',
                     onPressed: () {
                       if (isShowAsList) {
@@ -3217,6 +3221,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                         context.pop();
                       }
                     },
+                    ),
                   ),
                   title: !isSearching
                       ? GestureDetector(
@@ -3312,11 +3317,16 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 )
               : AppBar(
                   backgroundColor: Colors.transparent,
+                  leadingWidth: 56,
+                  titleSpacing: 12,
+                  actionsPadding: const EdgeInsetsDirectional.only(end: 8),
                   flexibleSpace: const SizedBox.expand(),
-                  leading: ZenoraGlassIconButton(
-                    tooltip: 'Clear selection',
-                    icon: Icons.close,
-                    onPressed: _clearMessageSelection,
+                  leading: Center(
+                    child: ZenoraGlassIconButton(
+                      tooltip: 'Clear selection',
+                      icon: Icons.close,
+                      onPressed: _clearMessageSelection,
+                    ),
                   ),
                   title: Text(
                     '${selectedMessages.length} selected',
@@ -3459,18 +3469,19 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 child: IgnorePointer(
                   child: ZenoraChatGlassBackdrop(
                     edge: ZenoraGlassFadeEdge.bottom,
-                    blurSigma: 18,
+                    blurSigma: 16,
+                    horizontalFeather: 0.06,
                     tint: ZenoraThemeColors.of(context).isLight
                         ? const LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: <Color>[Color(0x56DCECF6), Color(0x32EAF3F8), Color(0x00EAF3F8)],
+                            colors: <Color>[Color(0x42DCECF6), Color(0x24EAF3F8), Color(0x00EAF3F8)],
                             stops: <double>[0, 0.58, 1],
                           )
                         : const LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: <Color>[Color(0x56344F68), Color(0x2C344F68), Color(0x00344F68)],
+                            colors: <Color>[Color(0x44344F68), Color(0x22344F68), Color(0x00344F68)],
                             stops: <double>[0, 0.58, 1],
                           ),
                   ),
