@@ -3927,6 +3927,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
 
             ],
           ),
+        ),
+      ),
     );
   }
 
