@@ -1361,7 +1361,11 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         !widget.audioRecorderService.isRecordingCompleted &&
         (isAnyCaptureActive || !_hasSendableText);
 
-    final Widget composerSurface = Container(
+    final Widget composerSurface = AnimatedSize(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.bottomCenter,
+      child: Container(
       key: const ValueKey<String>('persistent-recording-composer-surface'),
       padding: EdgeInsets.symmetric(
         horizontal: widget.audioRecorderService.isRecordingCompleted ? 0 : 12,
@@ -1397,8 +1401,8 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: ZenoraChatGlassSurface(
-                blurSigma: 24,
-                edgeFeather: 14,
+                blurSigma: 17,
+                edgeFeather: 7,
                 borderRadius: BorderRadius.circular(999),
                 tint: themeColors.isLight
                     ? const Color(0xD0EAF3F8)
@@ -1413,9 +1417,9 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                 boxShadows: const <BoxShadow>[
                   BoxShadow(
                     color: Color(0x30000000),
-                    blurRadius: 27,
-                    spreadRadius: 1,
-                    offset: Offset(0, 5),
+                    blurRadius: 21,
+                    spreadRadius: 0.5,
+                    offset: Offset(0, 4),
                   ),
                 ],
                 child: Row(
@@ -1599,6 +1603,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
               },
             ),
         ],
+      ),
       ),
     );
 
