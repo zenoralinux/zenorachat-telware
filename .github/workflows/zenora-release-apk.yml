@@ -1828,8 +1828,8 @@ jobs:
           - Companion Web/API branch: feat/zenora-readby-reaction-preview-20261230. Deploy that branch to miladalizadw.ir/telegram to enable the optional per-reader reaction_emoji field; the existing Web UI does not need redesign.
           - Chat body layers now remain full-screen when the idle recording overlay is mounted, preventing the message list and composer from collapsing out of view.
           - Chat AppBar keeps the backdrop blur and feathered edge without the previous opaque theme-colored tint in normal and message-selection modes.
-- Chat glass surfaces now use a single backdrop-filter pass per surface; toolbar icons share the header backdrop and use a lightweight press-scale animation.
-- The composer uses a lighter glass filter and a bottom-anchored size transition; header and dock fades are softer, and Join/Mute/Block/Bot bars preserve the shared transparent glass surface.
+          - Chat glass surfaces now use a single backdrop-filter pass per surface; toolbar icons share the header backdrop and use a lightweight press-scale animation.
+          - The composer uses a lighter glass filter and a bottom-anchored size transition; header and dock fades are softer, and Join/Mute/Block/Bot bars preserve the shared transparent glass surface.
           NOTES
 
           gh release create "$RELEASE_TAG" \
