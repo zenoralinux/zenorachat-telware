@@ -12,7 +12,8 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction
 import 'package:telware_cross_platform/features/chat/utils/zenora_reaction_layout.dart';
 
 /// Telegram-inspired reaction preview. The source pill stays at its exact
-/// message position while the user card and enlarged emoji adapt above or below it.
+/// message position; its half-screen position decides whether the reader card
+/// and enlarged one-shot emoji expand upward or downward from that pill.
 class ZenoraReactionPreviewOverlay extends StatefulWidget {
   const ZenoraReactionPreviewOverlay({
     super.key,
