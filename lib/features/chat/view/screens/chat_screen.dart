@@ -3318,7 +3318,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
               : AppBar(
                   backgroundColor: Colors.transparent,
                   leadingWidth: 56,
-                  titleSpacing: 12,
+                  titleSpacing: 8,
                   actionsPadding: const EdgeInsetsDirectional.only(end: 8),
                   flexibleSpace: const SizedBox.expand(),
                   leading: Center(
@@ -3465,23 +3465,23 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 top: 0,
                 left: 0,
                 right: 0,
-                height: MediaQuery.paddingOf(context).top + kToolbarHeight + 58,
+                height: MediaQuery.paddingOf(context).top + kToolbarHeight + 76,
                 child: IgnorePointer(
                   child: ZenoraChatGlassBackdrop(
                     edge: ZenoraGlassFadeEdge.bottom,
-                    blurSigma: 16,
-                    horizontalFeather: 0.06,
+                    blurSigma: 20,
+                    horizontalFeather: 0.035,
                     tint: ZenoraThemeColors.of(context).isLight
                         ? const LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: <Color>[Color(0x42DCECF6), Color(0x24EAF3F8), Color(0x00EAF3F8)],
+                            colors: <Color>[Color(0x5ADCECF6), Color(0x35EAF3F8), Color(0x00EAF3F8)],
                             stops: <double>[0, 0.58, 1],
                           )
                         : const LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: <Color>[Color(0x44344F68), Color(0x22344F68), Color(0x00344F68)],
+                            colors: <Color>[Color(0x5A344F68), Color(0x34344F68), Color(0x00344F68)],
                             stops: <double>[0, 0.58, 1],
                           ),
                   ),
