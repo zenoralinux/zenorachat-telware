@@ -931,7 +931,12 @@ jobs:
           grep -Fq 'readerAvatarRequests, 1' test/features/chat/reactions/reaction_context_menu_layout_test.dart
           grep -Fq 'onAnchorContext: (anchorContext)' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq '_anchorRenderKey.currentContext' lib/features/chat/view/widget/zenora_animated_reaction_icon.dart
-          grep -Fq 'cardTop = targetRect.bottom + 12' lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
+          grep -Fq 'pillIsInLowerHalf = pillCenter.dy >= screen.height / 2' lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
+          grep -Fq 'final cardTop = pillIsInLowerHalf' lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
+          grep -Fq 'rect: pillRect' lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
+          grep -Fq 'reaction-preview-capsule-surface' lib/features/chat/view/widget/zenora_reaction_preview_overlay.dart
+          grep -Fq 'upper-half reaction preview stays on the source pill and opens card then emoji below it' test/features/chat/reactions/reaction_context_menu_layout_test.dart
+          grep -Fq 'lower-half reaction preview opens large emoji, card, then exact source pill' test/features/chat/reactions/reaction_context_menu_layout_test.dart
           grep -Fq 'separatorBuilder: (_, __) => const SizedBox(height: 4)' lib/features/chat/view/widget/floating_menu_overlay.dart
           grep -Fq 'showReply: false' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'showForward: false' lib/features/chat/view/widget/message_tile_widget.dart
