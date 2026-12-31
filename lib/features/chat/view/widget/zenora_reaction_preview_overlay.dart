@@ -9,9 +9,10 @@ import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_overlay_avatar_loader.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_emoji_preview.dart';
+import 'package:telware_cross_platform/features/chat/utils/zenora_reaction_layout.dart';
 
-/// Telegram-inspired reaction preview. Every surface is positioned relative
-/// to the pressed emoji anchor rather than to the centre of the display.
+/// Telegram-inspired reaction preview. The source pill stays at its exact
+/// message position while the user card and enlarged emoji adapt above or below it.
 class ZenoraReactionPreviewOverlay extends StatefulWidget {
   const ZenoraReactionPreviewOverlay({
     super.key,
@@ -467,71 +468,102 @@ class _ZenoraReactionPreviewOverlayState
   Widget _reactionCapsule() {
     final visibleUsers = _identitiesHidden
         ? const <Map<String, dynamic>>[]
-        : _users.take(3).toList(growable: false);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(28),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: ZenoraThemeColors.of(context).surface.withOpacity(.88),
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(
-              color: ZenoraThemeColors.of(context).primaryText.withOpacity(.10),
+        : _users.take(ZenoraReactionLayout.maxVisibleAvatars).toList(
+            growable: false,
+          );
+    final capsuleHeight = widget.capsuleAnchorRect.height;
+    final avatarExtent = math.min(
+      ZenoraReactionLayout.avatarSize.toDouble(),
+      math.max(0.0, capsuleHeight - 4),
+    ).toDouble();
+    final avatarAdvance = math.max(0.0, avatarExtent - 4).toDouble();
+    final avatarWidth = visibleUsers.isEmpty
+        ? 0.0
+        : avatarExtent + ((visibleUsers.length - 1) * avatarAdvance);
+    final emojiExtent = math.min(
+      ZenoraReactionLayout.emojiSlotSize.toDouble(),
+      capsuleHeight,
+    ).toDouble();
+
+    return SizedBox.expand(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(capsuleHeight / 2),
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          child: Container(
+            key: const ValueKey<String>('reaction-preview-capsule-surface'),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(
+              color: ZenoraThemeColors.of(context).surface.withOpacity(.96),
+              borderRadius: BorderRadius.circular(capsuleHeight / 2),
+              border: Border.all(
+                color: ZenoraThemeColors.of(context).primaryText.withOpacity(.12),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(.20),
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
+                ),
+              ],
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(.20),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ZenoraReactionEmojiPreview(
-                emoji: widget.emoji,
-                size: 25,
-                repeat: false,
-              ),
-              if (_identitiesHidden && _total > 0) ...[
-                const SizedBox(width: 6),
-                Text(
-                  _total.toString(),
-                  style: TextStyle(
-                    color: ZenoraThemeColors.of(context).primaryText,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-              if (visibleUsers.isNotEmpty) ...[
-                const SizedBox(width: 5),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
                 SizedBox(
-                  height: 25,
-                  width: 25 + (visibleUsers.length - 1) * 17,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      for (var index = 0; index < visibleUsers.length; index++)
-                        Positioned(
-                          left: index * 17,
-                          child: Container(
-                            padding: const EdgeInsets.all(1.5),
-                            decoration: BoxDecoration(
-                              color: ZenoraThemeColors.of(context).surface,
-                              shape: BoxShape.circle,
-                            ),
-                            child: _avatarCircle(visibleUsers[index], 22),
-                          ),
-                        ),
-                    ],
+                  width: emojiExtent,
+                  height: emojiExtent,
+                  child: Center(
+                    child: ZenoraReactionEmojiPreview(
+                      emoji: widget.emoji,
+                      size: math.min(18.0, emojiExtent),
+                      repeat: false,
+                    ),
                   ),
                 ),
+                if (_identitiesHidden && _total > 0) ...[
+                  const SizedBox(width: 4),
+                  Text(
+                    _total.toString(),
+                    style: TextStyle(
+                      color: ZenoraThemeColors.of(context).primaryText,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+                if (visibleUsers.isNotEmpty) ...[
+                  const SizedBox(width: 4),
+                  SizedBox(
+                    height: avatarExtent,
+                    width: avatarWidth,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        for (var index = 0;
+                            index < visibleUsers.length;
+                            index++)
+                          PositionedDirectional(
+                            start: index * avatarAdvance,
+                            child: Container(
+                              padding: const EdgeInsets.all(1),
+                              decoration: BoxDecoration(
+                                color: ZenoraThemeColors.of(context).surface,
+                                shape: BoxShape.circle,
+                              ),
+                              child: _avatarCircle(
+                                visibleUsers[index],
+                                math.max(1.0, avatarExtent - 2),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -543,66 +575,60 @@ class _ZenoraReactionPreviewOverlayState
     final screen = MediaQuery.sizeOf(context);
     final safePadding = MediaQuery.paddingOf(context);
     const desiredHeroSize = 88.0;
-    const capsuleHeight = 44.0;
-    final safeBottom = screen.height - safePadding.bottom - 12;
+    const verticalGap = 8.0;
+    final safeTop = safePadding.top + 8;
+    final safeBottom = screen.height - safePadding.bottom - 8;
+    final pillRect = widget.capsuleAnchorRect;
+    final pillCenter = pillRect.center;
+    final pillIsInLowerHalf = pillCenter.dy >= screen.height / 2;
+
+    // Keep the requested Telegram ordering: for a lower-half pill, the
+    // enlarged emoji and card grow upward; for an upper-half pill they grow
+    // downward. The actual pill preview never leaves the source rectangle.
+    final availableOutsideSpace = pillIsInLowerHalf
+        ? math.max(0.0, pillRect.top - safeTop).toDouble()
+        : math.max(0.0, safeBottom - pillRect.bottom).toDouble();
+    final heroSize = math.min(
+      desiredHeroSize,
+      math.max(40.0, availableOutsideSpace * .30),
+    ).toDouble();
+    final maxCardHeight = math.max(
+      0.0,
+      math.min(
+        320.0,
+        availableOutsideSpace - heroSize - (verticalGap * 2),
+      ),
+    ).toDouble();
+    final cardHeight = _cardHeight(maxCardHeight);
+    final cardWidth = math.min(280.0, screen.width - 24).toDouble();
+    final cardLeft = (pillCenter.dx - cardWidth / 2)
+        .clamp(12.0, math.max(12.0, screen.width - cardWidth - 12))
+        .toDouble();
+    final cardTop = pillIsInLowerHalf
+        ? pillRect.top - verticalGap - cardHeight
+        : pillRect.bottom + verticalGap;
+    final heroTop = pillIsInLowerHalf
+        ? cardTop - verticalGap - heroSize
+        : cardTop + cardHeight + verticalGap;
+    final heroLeft = (pillCenter.dx - heroSize / 2)
+        .clamp(4.0, math.max(4.0, screen.width - heroSize - 4))
+        .toDouble();
+
     final sourceSize = math.min(
       widget.anchorRect.width,
       widget.anchorRect.height,
-    ).clamp(18.0, 34.0).toDouble();
-    final sourceCenter = widget.anchorRect.center;
-
-    // Preserve the exact emoji center throughout the transition. Only its
-    // size may be reduced when the source sits very close to a screen edge.
-    final horizontalClearance = math.min(
-      sourceCenter.dx - 4,
-      screen.width - sourceCenter.dx - 4,
-    ).toDouble();
-    final verticalClearance = math.min(
-      sourceCenter.dy - 4,
-      screen.height - sourceCenter.dy - 4,
-    ).toDouble();
-    final edgeClearance = math.max(
-      12.0,
-      math.min(horizontalClearance, verticalClearance),
-    ).toDouble();
-    final heroSize = math.min(
-      desiredHeroSize,
-      edgeClearance * 2,
-    ).toDouble();
-
+    ).clamp(16.0, 34.0).toDouble();
     final sourceRect = Rect.fromCenter(
-      center: sourceCenter,
+      center: widget.anchorRect.center,
       width: sourceSize,
       height: sourceSize,
     );
-    final targetRect = Rect.fromCenter(
-      center: sourceCenter,
-      width: heroSize,
-      height: heroSize,
+    final targetRect = Rect.fromLTWH(
+      heroLeft,
+      heroTop,
+      heroSize,
+      heroSize,
     );
-
-    final cardWidth = math.min(280.0, screen.width - 24).toDouble();
-    final cardLeft = (sourceCenter.dx - cardWidth / 2)
-        .clamp(12.0, math.max(12.0, screen.width - cardWidth - 12))
-        .toDouble();
-
-    // The visual order is fixed: anchored animated emoji, user card, then
-    // the compact reaction summary. The card never jumps above the emoji.
-    final cardTop = targetRect.bottom + 12;
-    final availableCardHeight = math.max(
-      0.0,
-      safeBottom - cardTop - capsuleHeight - 8,
-    ).toDouble();
-    final maxCardHeight = math.min(320.0, availableCardHeight).toDouble();
-    final cardHeight = _cardHeight(maxCardHeight);
-    // Keep the compact capsule attached to the original full reaction pill.
-    // Its position is independent of the hero emoji and user-card height.
-    final capsuleLeft = (widget.capsuleAnchorRect.center.dx - cardWidth / 2)
-        .clamp(12.0, math.max(12.0, screen.width - cardWidth - 12))
-        .toDouble();
-    final capsuleTop = widget.capsuleAnchorRect.center.dy - capsuleHeight / 2;
-    final showCapsule = capsuleTop >= safePadding.top &&
-        capsuleTop + capsuleHeight <= safeBottom;
 
     return WillPopScope(
       onWillPop: () async {
@@ -633,25 +659,6 @@ class _ZenoraReactionPreviewOverlayState
                   ),
                 ),
               ),
-              Positioned.fromRect(
-                key: const ValueKey<String>('reaction-preview-hero'),
-                rect: heroRect,
-                child: IgnorePointer(
-                  child: Opacity(
-                    opacity: progress,
-                    child: SizedBox(
-                      key: const ValueKey<String>('reaction-preview-hero-emoji'),
-                      width: heroRect.width,
-                      height: heroRect.height,
-                      child: ZenoraReactionEmojiPreview(
-                        emoji: widget.emoji,
-                        size: heroRect.width,
-                        repeat: false,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
               AnimatedPositioned(
                 key: const ValueKey<String>('reaction-preview-card'),
                 duration: const Duration(milliseconds: 170),
@@ -663,7 +670,10 @@ class _ZenoraReactionPreviewOverlayState
                 child: Opacity(
                   opacity: progress,
                   child: Transform.translate(
-                    offset: Offset(0, 8 * (1 - progress)),
+                    offset: Offset(
+                      0,
+                      pillIsInLowerHalf ? -8 * (1 - progress) : 8 * (1 - progress),
+                    ),
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () {},
@@ -700,29 +710,41 @@ class _ZenoraReactionPreviewOverlayState
                   ),
                 ),
               ),
-              if (showCapsule)
-                AnimatedPositioned(
-                  key: const ValueKey<String>('reaction-preview-capsule'),
-                  duration: const Duration(milliseconds: 170),
-                  curve: Curves.easeOutCubic,
-                  top: capsuleTop,
-                  left: capsuleLeft,
-                  width: cardWidth,
-                  child: Center(
-                    child: Opacity(
-                      opacity: progress,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {},
-                        child: _reactionCapsule(),
+              Positioned.fromRect(
+                rect: heroRect,
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: progress,
+                    child: SizedBox(
+                      key: const ValueKey<String>('reaction-preview-hero-emoji'),
+                      width: heroRect.width,
+                      height: heroRect.height,
+                      child: ZenoraReactionEmojiPreview(
+                        emoji: widget.emoji,
+                        size: heroRect.width,
+                        repeat: false,
                       ),
                     ),
                   ),
                 ),
+              ),
+              Positioned.fromRect(
+                rect: pillRect,
+                child: Opacity(
+                  opacity: progress,
+                  child: GestureDetector(
+                    key: const ValueKey<String>('reaction-preview-capsule'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {},
+                    child: _reactionCapsule(),
+                  ),
+                ),
+              ),
             ],
           );
         },
       ),
     );
   }
+
 }
