@@ -14,6 +14,7 @@ on:
       - fix/zenora-ios-glass-chat-dock-performance-20261231
       - feat/zenora-diffuse-header-glass-controls-20261231
       - fix/zenora-header-blur-match-photo-preview-20261231
+      - feat/zenora-chat-header-content-pill-glass-20270101
       - feat/zenora-local-animated-reactions
       - feat/zenora-telegram-native-reaction-effects-20261230
       - feat/zenora-telegram-reaction-animation-parity-20261230
@@ -691,6 +692,7 @@ jobs:
             lib/features/chat/utils/composer_text_policy.dart
           flutter test test/features/chat/utils/composer_text_policy_test.dart
           flutter test test/features/chat/widgets/zenora_chat_glass_surface_test.dart
+          flutter test test/features/chat/widgets/chat_header_widget_test.dart
 
       - name: Verify APK install permission and Telegram row-reply gestures
         shell: bash
@@ -1829,6 +1831,7 @@ jobs:
           - Chat body layers now remain full-screen when the idle recording overlay is mounted, preventing the message list and composer from collapsing out of view.
           - Chat AppBar keeps the backdrop blur and feathered edge without the previous opaque theme-colored tint in normal and message-selection modes.
           - Chat header uses a 28-sigma single-pass BackdropFilter with stronger but translucent top/mid tint (light 0x70/0x48, dark 0x70/0x48), visually matching the strong in-bubble photo-preview treatment while retaining a feathered fade, no capsule and no hard divider. Back and overflow controls retain 42dp visual discs and 48dp touch targets.
+          - The chat header now uses a centered content-sized glass capsule with a 112dp minimum width, 48dp height, 36dp avatar and 6dp avatar-to-title gap. It grows only to the available width, keeps long titles on one ellipsized line, and retains one shared 28-sigma backdrop blur with a full-strength toolbar region and a soft fade below.
           - Chat glass surfaces now use a single backdrop-filter pass per surface; toolbar icons share the header backdrop and use a lightweight press-scale animation.
           - The composer uses a lighter glass filter and a bottom-anchored size transition; header and dock fades are softer, and Join/Mute/Block/Bot bars preserve the shared transparent glass surface.
           NOTES

@@ -7,6 +7,69 @@ import 'package:telware_cross_platform/features/chat/view/widget/chat_list_typin
 
 void main() {
   group('Chat header activity status', () {
+    testWidgets('short titles use the standard centered capsule geometry',
+        (tester) async {
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: ChatHeaderWidget(
+                  title: 'Ali',
+                  subtitle: 'online',
+                  isOnline: true,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final pillSize = tester.getSize(find.byKey(zenoraChatHeaderPillKey));
+      expect(pillSize.width, zenoraChatHeaderPillMinWidth);
+      expect(pillSize.height, zenoraChatHeaderPillHeight);
+
+      final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar));
+      expect(avatar.radius, zenoraChatHeaderAvatarSize / 2);
+      final avatarGap = tester.widget<SizedBox>(
+        find.byKey(zenoraChatHeaderAvatarGapKey),
+      );
+      expect(avatarGap.width, zenoraChatHeaderAvatarTextGap);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('long titles grow only to the available header width',
+        (tester) async {
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 180,
+                  child: ChatHeaderWidget(
+                    title: 'Zenora Official Community Support',
+                    subtitle: 'last seen a long time ago',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final pillSize = tester.getSize(find.byKey(zenoraChatHeaderPillKey));
+      expect(pillSize.width, greaterThan(zenoraChatHeaderPillMinWidth));
+      expect(pillSize.width, lessThanOrEqualTo(180));
+      final title = tester.widget<Text>(
+        find.text('Zenora Official Community Support'),
+      );
+      expect(title.maxLines, 1);
+      expect(title.overflow, TextOverflow.ellipsis);
+      expect(tester.takeException(), isNull);
+    });
+
+
     const typingColor = Color(0xFF3390EC);
 
     testWidgets('typing uses the primary color and animated dots',

@@ -7,6 +7,7 @@ void main() {
   test('header glass strength and tint remain intentionally visible', () {
     expect(zenoraChatHeaderBackdropBlurSigma, 28);
     expect(zenoraChatHeaderBackdropHorizontalFeather, 0.035);
+    expect(zenoraChatHeaderBackdropFadeStart, 0.62);
     expect(zenoraLightChatHeaderBackdropTint.colors[0].value, 0x70DCECF6);
     expect(zenoraLightChatHeaderBackdropTint.colors[1].value, 0x48EAF3F8);
     expect(zenoraDarkChatHeaderBackdropTint.colors[0].value, 0x70344F68);

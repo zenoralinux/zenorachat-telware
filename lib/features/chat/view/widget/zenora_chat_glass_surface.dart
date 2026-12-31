@@ -20,6 +20,9 @@ enum ZenoraGlassFadeEdge { top, bottom }
 // making its rendered strength comparable to the in-bubble photo preview.
 const double zenoraChatHeaderBackdropBlurSigma = 28;
 const double zenoraChatHeaderBackdropHorizontalFeather = 0.035;
+// Keep the complete toolbar crisp in geometry but strongly blurred behind it;
+// begin the feather only below the toolbar and fade into the message list.
+const double zenoraChatHeaderBackdropFadeStart = 0.62;
 const LinearGradient zenoraLightChatHeaderBackdropTint = LinearGradient(
   begin: Alignment.topCenter,
   end: Alignment.bottomCenter,
@@ -142,8 +145,8 @@ class ZenoraChatGlassBackdrop extends StatelessWidget {
         : const LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: <Color>[Colors.transparent, Colors.white, Colors.white],
-            stops: <double>[0, 0.38, 1],
+            colors: <Color>[Colors.white, Colors.white, Colors.transparent],
+            stops: <double>[0, zenoraChatHeaderBackdropFadeStart, 1],
           );
     final side = horizontalFeather.clamp(0.0, 0.18).toDouble();
     final horizontalMask = LinearGradient(

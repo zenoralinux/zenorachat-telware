@@ -3206,6 +3206,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                   surfaceTintColor: Colors.transparent,
                   leadingWidth: 56,
                   titleSpacing: 8,
+                  centerTitle: true,
                   actionsPadding: const EdgeInsetsDirectional.only(end: 8),
                   flexibleSpace: const SizedBox.expand(),
                   leading: Center(
