@@ -458,8 +458,8 @@ class _ZenoraReactionPreviewOverlayState
               ),
             ),
           ),
-        );
           ),
+        );
       },
     );
   }
