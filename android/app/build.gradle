@@ -90,7 +90,7 @@ tasks.configureEach { task ->
                                 missing.join(", ")
                 )
             }
-            if (!file(zenoraReleaseStoreFile).isFile()) {
+            if (!new File(zenoraReleaseStoreFile).isFile()) {
                 throw new GradleException(
                         "Zenora release keystore does not exist at the configured temporary path."
                 )
