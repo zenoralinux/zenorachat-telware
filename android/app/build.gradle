@@ -39,6 +39,8 @@ android {
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
+        // Keep Flutter's workflow-provided build number as the source of truth.
+        // CI verifies the established Zenora Android versionCode namespace (+2000).
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
