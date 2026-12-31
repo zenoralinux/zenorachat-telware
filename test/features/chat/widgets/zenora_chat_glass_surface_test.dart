@@ -124,6 +124,7 @@ void main() {
       ),
     );
     expect(find.byType(BackdropFilter), findsOneWidget);
+    expect(find.byType(ShaderMask), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
 
