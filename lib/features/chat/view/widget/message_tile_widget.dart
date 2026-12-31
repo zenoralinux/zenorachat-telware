@@ -513,6 +513,11 @@ class MessageTileWidget extends ConsumerWidget {
                         extra: userId.toString(),
                       );
                     },
+                    initialTotal: reaction.count,
+                    showCounter: showCounter,
+                    isOutgoing: isSentByMe,
+                    isSelected: reaction.reacted,
+                    isHighlighted: highlightedReactionEmoji == reaction.emoji,
                     messageId: int.tryParse(messageModel.id ?? '') ?? 0,
                     emoji: reaction.emoji,
                     identitiesHidden: identitiesHidden,
