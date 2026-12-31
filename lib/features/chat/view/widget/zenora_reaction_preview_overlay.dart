@@ -663,18 +663,14 @@ class _ZenoraReactionPreviewOverlayState
                 key: const ValueKey<String>('reaction-preview-card'),
                 duration: const Duration(milliseconds: 170),
                 curve: Curves.easeOutCubic,
-                top: cardTop + 8 * (1 - progress),
+                top: cardTop +
+                    (pillIsInLowerHalf ? 8 : -8) * (1 - progress),
                 left: cardLeft,
                 width: cardWidth,
                 height: cardHeight,
                 child: Opacity(
                   opacity: progress,
-                  child: Transform.translate(
-                    offset: Offset(
-                      0,
-                      pillIsInLowerHalf ? -8 * (1 - progress) : 8 * (1 - progress),
-                    ),
-                    child: GestureDetector(
+                  child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () {},
                       child: ClipRRect(
@@ -707,7 +703,6 @@ class _ZenoraReactionPreviewOverlayState
                         ),
                       ),
                     ),
-                  ),
                 ),
               ),
               Positioned.fromRect(
