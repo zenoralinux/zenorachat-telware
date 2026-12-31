@@ -88,7 +88,6 @@ class ZenoraReactionPreviewOverlay extends StatefulWidget {
         onDismiss: removeEntry,
       ),
     );
-          ),
     overlay.insert(entry);
   }
 
@@ -460,6 +459,7 @@ class _ZenoraReactionPreviewOverlayState
             ),
           ),
         );
+          ),
       },
     );
   }
