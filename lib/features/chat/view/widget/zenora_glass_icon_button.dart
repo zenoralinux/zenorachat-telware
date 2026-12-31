@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 
@@ -46,6 +45,7 @@ class _ZenoraGlassIconButtonState extends State<ZenoraGlassIconButton> {
   @override
   Widget build(BuildContext context) {
     final colors = ZenoraThemeColors.of(context);
+    final disableAnimations = MediaQuery.of(context).disableAnimations;
     final foreground = widget.iconColor ?? colors.primaryText;
     final enabled = widget.onPressed != null;
     final iconForeground = enabled ? foreground : foreground.withOpacity(0.52);
@@ -68,7 +68,7 @@ class _ZenoraGlassIconButtonState extends State<ZenoraGlassIconButton> {
       onPointerCancel: enabled ? (_) => _setPressed(false) : null,
       child: AnimatedScale(
         scale: _isPressed ? 0.93 : 1,
-        duration: const Duration(milliseconds: 140),
+        duration: disableAnimations ? Duration.zero : const Duration(milliseconds: 140),
         curve: Curves.easeOutCubic,
         child: Material(
           color: Colors.transparent,
