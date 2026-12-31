@@ -16,6 +16,31 @@ const LinearGradient zenoraDarkGlassGradient = LinearGradient(
 
 enum ZenoraGlassFadeEdge { top, bottom }
 
+// Shared header-glass tuning. Keep the backdrop as one live filter pass while
+// making its rendered strength comparable to the in-bubble photo preview.
+const double zenoraChatHeaderBackdropBlurSigma = 28;
+const double zenoraChatHeaderBackdropHorizontalFeather = 0.035;
+const LinearGradient zenoraLightChatHeaderBackdropTint = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: <Color>[
+    Color(0x70DCECF6),
+    Color(0x48EAF3F8),
+    Color(0x00EAF3F8),
+  ],
+  stops: <double>[0, 0.58, 1],
+);
+const LinearGradient zenoraDarkChatHeaderBackdropTint = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: <Color>[
+    Color(0x70344F68),
+    Color(0x48344F68),
+    Color(0x00344F68),
+  ],
+  stops: <double>[0, 0.58, 1],
+);
+
 /// Reusable frosted-glass treatment for chat chrome only.
 ///
 /// Each surface applies one backdrop filter. Edge feathering is provided by a
