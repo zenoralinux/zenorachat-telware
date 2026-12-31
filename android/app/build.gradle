@@ -10,6 +10,14 @@ dependencies {
     implementation "androidx.media3:media3-transformer:1.6.1"
 }
 
+// The release keystore is restored by GitHub Actions into the runner's
+// temporary directory. Keep credentials out of source control and let Gradle
+// sign the release variant itself, so every published APK uses one identity.
+def zenoraReleaseStoreFile = System.getenv("ANDROID_KEYSTORE_PATH")
+def zenoraReleaseStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+def zenoraReleaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+def zenoraReleaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+
 android {
     namespace = "com.example.telware_cross_platform"
     compileSdk = 35
@@ -35,15 +43,58 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        release {
+            if (zenoraReleaseStoreFile != null && !zenoraReleaseStoreFile.trim().isEmpty()) {
+                storeFile file(zenoraReleaseStoreFile)
+                storePassword zenoraReleaseStorePassword
+                keyAlias zenoraReleaseKeyAlias
+                keyPassword zenoraReleaseKeyPassword
+                storeType "PKCS12"
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.debug
+            signingConfig = signingConfigs.release
         }
     }
 }
 
 flutter {
     source = "../.."
+}
+
+
+// Fail release packaging early if the configured Zenora release key is absent.
+// Debug and profile builds remain available without the private release key.
+tasks.configureEach { task ->
+    def releasePackagingTask = task.name.startsWith("assemble") ||
+            task.name.startsWith("package") ||
+            task.name.startsWith("bundle")
+    if (releasePackagingTask && task.name.toLowerCase().contains("release")) {
+        task.doFirst {
+            def requiredReleaseValues = [
+                    "ANDROID_KEYSTORE_PATH": zenoraReleaseStoreFile,
+                    "ANDROID_KEYSTORE_PASSWORD": zenoraReleaseStorePassword,
+                    "ANDROID_KEY_ALIAS": zenoraReleaseKeyAlias,
+                    "ANDROID_KEY_PASSWORD": zenoraReleaseKeyPassword
+            ]
+            def missing = requiredReleaseValues.findAll { name, value ->
+                value == null || value.trim().isEmpty()
+            }.keySet()
+            if (!missing.isEmpty()) {
+                throw new GradleException(
+                        "Cannot package Zenora release APK; missing environment values: " +
+                                missing.join(", ")
+                )
+            }
+            if (!file(zenoraReleaseStoreFile).isFile()) {
+                throw new GradleException(
+                        "Zenora release keystore does not exist at the configured temporary path."
+                )
+            }
+        }
+    }
 }
