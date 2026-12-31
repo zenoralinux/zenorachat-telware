@@ -3869,7 +3869,6 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                             durationSeconds: durationSeconds,
                           );
                         }),
-                      ),
                     ),
 
                     if (!isSearching && !isShowAsList && !_messageSelection.isActive &&
