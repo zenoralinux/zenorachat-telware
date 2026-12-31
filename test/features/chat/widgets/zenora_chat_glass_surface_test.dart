@@ -111,6 +111,8 @@ void main() {
                 height: 150,
                 child: ZenoraChatGlassBackdrop(
                   edge: ZenoraGlassFadeEdge.bottom,
+                  blurSigma: 20,
+                  horizontalFeather: 0.035,
                   tint: const LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
