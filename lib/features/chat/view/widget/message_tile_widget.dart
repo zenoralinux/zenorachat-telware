@@ -18,6 +18,7 @@ import 'package:telware_cross_platform/core/providers/user_provider.dart';
 import 'package:telware_cross_platform/core/routes/routes.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_chat_glass_surface.dart';
 import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/core/view/widget/highlight_text_widget.dart';
@@ -723,13 +724,13 @@ class MessageTileWidget extends ConsumerWidget {
                 if (serverId <= 0) {
                   ScaffoldMessenger.of(context)
                     ..hideCurrentSnackBar()
-                    ..showSnackBar(
+                    ..showSnackBar(zenoraGlassSnackBar(context, 
                       const SnackBar(
                         content: Text(
                           'This message is still syncing. Wait until it is sent before deleting.',
                         ),
                       ),
-                    );
+                    ));
                   return;
                 }
 
@@ -743,13 +744,13 @@ class MessageTileWidget extends ConsumerWidget {
                       );
                 } catch (error) {
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    ScaffoldMessenger.of(context).showSnackBar(zenoraGlassSnackBar(context, 
                       const SnackBar(
                         content: Text(
                           'Could not delete message. Please try again.',
                         ),
                       ),
-                    );
+                    ));
                   }
                   debugPrint('Delete system message failed: $error');
                 }
@@ -775,24 +776,30 @@ class MessageTileWidget extends ConsumerWidget {
         child: Center(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: ZenoraThemeColors.of(context).incomingReplySurface,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                child: Text(
-                  body,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: ZenoraThemeColors.of(context).incomingText,
-                    fontSize: 13,
-                    height: 1.3,
-                  ),
+            child: ZenoraChatGlassSurface(
+              blurSigma: 16,
+              edgeFeather: 4,
+              borderRadius: BorderRadius.circular(18),
+              tint: ZenoraThemeColors.of(context).isLight
+                  ? const Color(0xD4EAF3F8)
+                  : const Color(0xB238526B),
+              backgroundGradient: ZenoraThemeColors.of(context).isLight
+                  ? zenoraLightGlassGradient
+                  : zenoraDarkGlassGradient,
+              borderColor: ZenoraThemeColors.of(context).isLight
+                  ? const Color(0x80FFFFFF)
+                  : const Color(0x35FFFFFF),
+              boxShadows: const <BoxShadow>[
+                BoxShadow(color: Color(0x18000000), blurRadius: 12, offset: Offset(0, 3)),
+              ],
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Text(
+                body,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: ZenoraThemeColors.of(context).incomingText,
+                  fontSize: 13,
+                  height: 1.3,
                 ),
               ),
             ),
@@ -940,13 +947,13 @@ class MessageTileWidget extends ConsumerWidget {
       final messenger = ScaffoldMessenger.of(context);
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(
+        ..showSnackBar(zenoraGlassSnackBar(context, 
           SnackBar(
             content: Text(message),
             behavior: SnackBarBehavior.floating,
             backgroundColor: isError ? const Color(0xFF9B3535) : null,
           ),
-        );
+        ));
     }
 
     Future<String> resolveMessageMediaPath() async {
@@ -1412,13 +1419,13 @@ class MessageTileWidget extends ConsumerWidget {
               if (serverId <= 0) {
                 ScaffoldMessenger.of(context)
                   ..hideCurrentSnackBar()
-                  ..showSnackBar(
+                  ..showSnackBar(zenoraGlassSnackBar(context, 
                     const SnackBar(
                       content: Text(
                         'This message is still syncing. Wait until it is sent before deleting.',
                       ),
                     ),
-                  );
+                  ));
                 return;
               }
 
@@ -1432,13 +1439,13 @@ class MessageTileWidget extends ConsumerWidget {
                     );
               } catch (error) {
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  ScaffoldMessenger.of(context).showSnackBar(zenoraGlassSnackBar(context, 
                     const SnackBar(
                       content: Text(
                         'Could not delete message. Please try again.',
                       ),
                     ),
-                  );
+                  ));
                 }
                 debugPrint('Delete message failed: $error');
               }

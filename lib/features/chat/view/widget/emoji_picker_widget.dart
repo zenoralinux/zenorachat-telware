@@ -153,8 +153,11 @@ class _EmojiPickerWidgetState extends State<EmojiPickerWidget>
         edgeFeather: 8,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
         tint: themeColors.isLight
-            ? const Color(0xC7F7FBFF)
+            ? const Color(0xD0EAF3F8)
             : const Color(0xAA29435D),
+        backgroundGradient: themeColors.isLight
+            ? zenoraLightGlassGradient
+            : zenoraDarkGlassGradient,
         borderColor: themeColors.isLight
             ? const Color(0x88FFFFFF)
             : const Color(0x2EFFFFFF),
@@ -182,22 +185,30 @@ class _EmojiPickerWidgetState extends State<EmojiPickerWidget>
                       checkPlatformCompatibility: true,
                       emojiViewConfig: EmojiViewConfig(
                         emojiSizeMax: 28,
-                        backgroundColor: themeColors.composerSurface.withOpacity(0.72),
+                        backgroundColor: themeColors.isLight
+                            ? const Color(0xD8EAF3F8)
+                            : themeColors.composerSurface.withOpacity(0.72),
                       ),
                       categoryViewConfig: CategoryViewConfig(
-                        backgroundColor: themeColors.composerSurface.withOpacity(0.72),
+                        backgroundColor: themeColors.isLight
+                            ? const Color(0xD8EAF3F8)
+                            : themeColors.composerSurface.withOpacity(0.72),
                         dividerColor: themeColors.composerSurface.withOpacity(0.32),
                         iconColor: themeColors.composerSecondaryText,
                         extraTab: CategoryExtraTab.SEARCH,
                       ),
                       bottomActionBarConfig: BottomActionBarConfig(
-                        backgroundColor: themeColors.composerSurface.withOpacity(0.72),
+                        backgroundColor: themeColors.isLight
+                            ? const Color(0xD8EAF3F8)
+                            : themeColors.composerSurface.withOpacity(0.72),
                         buttonColor: themeColors.composerSurface.withOpacity(0.62),
                         buttonIconColor: themeColors.composerSecondaryText,
                         showSearchViewButton: false,
                       ),
                       searchViewConfig: SearchViewConfig(
-                        backgroundColor: themeColors.composerSurface.withOpacity(0.72),
+                        backgroundColor: themeColors.isLight
+                            ? const Color(0xD8EAF3F8)
+                            : themeColors.composerSurface.withOpacity(0.72),
                         buttonIconColor: themeColors.composerSecondaryText,
                       ),
                     ),
@@ -212,7 +223,9 @@ class _EmojiPickerWidgetState extends State<EmojiPickerWidget>
             ),
             Container(
               decoration: BoxDecoration(
-                color: ZenoraThemeColors.of(context).composerSurface.withOpacity(0.72),
+                color: ZenoraThemeColors.of(context).isLight
+                    ? const Color(0xCDEAF2F8)
+                    : ZenoraThemeColors.of(context).composerSurface.withOpacity(0.72),
                 border: Border(
                   top: BorderSide(color: ZenoraThemeColors.of(context).composerSecondaryText.withOpacity(.12)),
                 ),
@@ -640,7 +653,9 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
       _refreshSectionOrder();
     }
     return Container(
-      color: ZenoraThemeColors.of(context).composerSurface.withOpacity(0.72),
+      color: ZenoraThemeColors.of(context).isLight
+                    ? const Color(0xCDEAF2F8)
+                    : ZenoraThemeColors.of(context).composerSurface.withOpacity(0.72),
       child: Column(
         children: [
           SizedBox(
@@ -1148,7 +1163,9 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(11),
             child: Material(
-              color: ZenoraThemeColors.of(context).composerSurface.withOpacity(0.72),
+              color: ZenoraThemeColors.of(context).isLight
+                    ? const Color(0xCDEAF2F8)
+                    : ZenoraThemeColors.of(context).composerSurface.withOpacity(0.72),
               child: InkWell(
                 onTap: busy ? null : () => _sendGif(gif),
                 onLongPress: isSaved ? () => _showSavedGifActions(gif) : null,
@@ -1213,7 +1230,9 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
                     borderRadius: BorderRadius.circular(11),
                     child: Container(
                       height: width / ratios[index],
-                      color: ZenoraThemeColors.of(context).composerSurface.withOpacity(0.72),
+                      color: ZenoraThemeColors.of(context).isLight
+                    ? const Color(0xCDEAF2F8)
+                    : ZenoraThemeColors.of(context).composerSurface.withOpacity(0.72),
                       alignment: Alignment.center,
                       child: const Text('GIF'),
                     ),
@@ -1305,7 +1324,9 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
     }
 
     return Container(
-      color: ZenoraThemeColors.of(context).composerSurface.withOpacity(0.72),
+      color: ZenoraThemeColors.of(context).isLight
+                    ? const Color(0xCDEAF2F8)
+                    : ZenoraThemeColors.of(context).composerSurface.withOpacity(0.72),
       child: Column(
         children: [
           Padding(

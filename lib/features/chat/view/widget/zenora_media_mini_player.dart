@@ -241,8 +241,11 @@ class _MusicMiniPlayerBar extends StatelessWidget {
       edgeFeather: 6,
       borderRadius: BorderRadius.circular(18),
       tint: themeColors.isLight
-          ? const Color(0xC7FFFFFF)
-          : const Color(0x993B5875),
+          ? const Color(0xD0EAF3F8)
+          : const Color(0xB03B5875),
+      backgroundGradient: themeColors.isLight
+          ? zenoraLightGlassGradient
+          : zenoraDarkGlassGradient,
       borderColor: Colors.white.withOpacity(0.22),
       padding: EdgeInsets.zero,
       child: Material(
@@ -473,8 +476,11 @@ class _MiniPlayerBar extends StatelessWidget {
       edgeFeather: 6,
       borderRadius: BorderRadius.circular(18),
       tint: themeColors.isLight
-          ? const Color(0xC7FFFFFF)
-          : const Color(0x993B5875),
+          ? const Color(0xD0EAF3F8)
+          : const Color(0xB03B5875),
+      backgroundGradient: themeColors.isLight
+          ? zenoraLightGlassGradient
+          : zenoraDarkGlassGradient,
       borderColor: Colors.white.withOpacity(0.22),
       padding: EdgeInsets.zero,
       child: Material(

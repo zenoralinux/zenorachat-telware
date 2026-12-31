@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_chat_glass_surface.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_glass_icon_button.dart';
 
 void main() {
   testWidgets('soft glass surface composes a feathered backdrop halo', (tester) async {
@@ -91,6 +92,60 @@ void main() {
     expect(tester.getSize(find.byKey(bodyKey)), viewport);
     expect(tester.getSize(find.byKey(recordingOverlayKey)), viewport);
     expect(find.text('Chat messages'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+
+  testWidgets('wide glass backdrop applies one live backdrop blur', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              const ColoredBox(color: Color(0xFF456789)),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: 150,
+                child: ZenoraChatGlassBackdrop(
+                  edge: ZenoraGlassFadeEdge.bottom,
+                  tint: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: <Color>[Color(0x66DCECF6), Color(0x00EAF3F8)],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('glass icon button keeps a 48dp touch target and responds', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: ZenoraGlassIconButton(
+              tooltip: 'Back',
+              icon: Icons.arrow_back,
+              onPressed: () => taps++,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byTooltip('Back')), const Size(48, 48));
+    expect(find.byType(BackdropFilter), findsNWidgets(2));
+    await tester.tap(find.byTooltip('Back'));
+    expect(taps, 1);
     expect(tester.takeException(), isNull);
   });
 

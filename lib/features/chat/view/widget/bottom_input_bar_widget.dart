@@ -1401,8 +1401,11 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                 edgeFeather: 14,
                 borderRadius: BorderRadius.circular(999),
                 tint: themeColors.isLight
-                    ? const Color(0xB8FFFFFF)
-                    : const Color(0x883B5875),
+                    ? const Color(0xD0EAF3F8)
+                    : const Color(0xB03B5875),
+                backgroundGradient: themeColors.isLight
+                    ? zenoraLightGlassGradient
+                    : zenoraDarkGlassGradient,
                 borderColor: themeColors.isLight
                     ? const Color(0x99FFFFFF)
                     : const Color(0x3DFFFFFF),
@@ -1493,6 +1496,8 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                                 keyboardType: TextInputType.multiline,
                                 textInputAction: TextInputAction.newline,
                                 decoration: InputDecoration(
+                                  filled: false,
+                                  fillColor: Colors.transparent,
                                   hintText: widget.notAllowedToSend
                                       ? 'Text not Allowed'
                                       : 'Message',
