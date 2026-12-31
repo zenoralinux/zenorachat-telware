@@ -3636,6 +3636,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                               });
                             },
                             ),
+                            ),
                           ),
                         if (editMessage != null)
                           Padding(
@@ -3658,6 +3659,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                 _messageController.text = '';
                               });
                             },
+                            ),
                             ),
                           ),
                         if (_isRoomPreview &&
