@@ -738,7 +738,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   Widget _buildChannelMuteBar({required bool showUnmute}) {
     return Container(
       width: double.infinity,
-      color: ZenoraThemeColors.of(context).composerSurface,
+      color: Colors.transparent,
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       child: SafeArea(
         top: false,
@@ -834,7 +834,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   Widget _buildPrivateBlockBar({required bool showUnblock}) {
     return Container(
       width: double.infinity,
-      color: ZenoraThemeColors.of(context).composerSurface,
+      color: Colors.transparent,
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       child: SafeArea(
         top: false,
@@ -893,7 +893,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   Widget _buildBotStartBar() {
     return Container(
       width: double.infinity,
-      color: ZenoraThemeColors.of(context).composerSurface,
+      color: Colors.transparent,
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       child: SafeArea(
         top: false,
@@ -3014,9 +3014,9 @@ class _ChatScreen extends ConsumerState<ChatScreen>
             : 'Join Group';
     return Container(
       decoration: BoxDecoration(
-        color: ZenoraThemeColors.of(context).composerSurface,
+        color: Colors.transparent,
         border: Border(
-          top: BorderSide(color: Theme.of(context).dividerColor, width: 0.7),
+          top: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.24), width: 0.7),
         ),
       ),
       padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 10),
@@ -3459,18 +3459,18 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 child: IgnorePointer(
                   child: ZenoraChatGlassBackdrop(
                     edge: ZenoraGlassFadeEdge.bottom,
-                    blurSigma: 23,
+                    blurSigma: 18,
                     tint: ZenoraThemeColors.of(context).isLight
                         ? const LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: <Color>[Color(0x64DCECF6), Color(0x40EAF3F8), Color(0x00EAF3F8)],
+                            colors: <Color>[Color(0x56DCECF6), Color(0x32EAF3F8), Color(0x00EAF3F8)],
                             stops: <double>[0, 0.58, 1],
                           )
                         : const LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: <Color>[Color(0x68344F68), Color(0x38344F68), Color(0x00344F68)],
+                            colors: <Color>[Color(0x56344F68), Color(0x2C344F68), Color(0x00344F68)],
                             stops: <double>[0, 0.58, 1],
                           ),
                   ),
@@ -3484,18 +3484,18 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 child: IgnorePointer(
                   child: ZenoraChatGlassBackdrop(
                     edge: ZenoraGlassFadeEdge.top,
-                    blurSigma: 25,
+                    blurSigma: 14,
                     tint: ZenoraThemeColors.of(context).isLight
                         ? const LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: <Color>[Color(0x00EAF3F8), Color(0x38E3EEF6), Color(0x6ADDEAF4)],
+                            colors: <Color>[Color(0x00EAF3F8), Color(0x26E3EEF6), Color(0x4CDDEAF4)],
                             stops: <double>[0, 0.48, 1],
                           )
                         : const LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: <Color>[Color(0x00344F68), Color(0x38344F68), Color(0x62344F68)],
+                            colors: <Color>[Color(0x00344F68), Color(0x26344F68), Color(0x48344F68)],
                             stops: <double>[0, 0.48, 1],
                           ),
                   ),
@@ -3551,8 +3551,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
                             child: ZenoraChatGlassSurface(
-                              blurSigma: 20,
-                              edgeFeather: 5,
+                              blurSigma: 16,
+                              edgeFeather: 3,
                               borderRadius: BorderRadius.circular(18),
                               tint: ZenoraThemeColors.of(context).isLight
                                   ? const Color(0xBFFFFFFF)
@@ -3584,8 +3584,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
                             child: ZenoraChatGlassSurface(
-                              blurSigma: 20,
-                              edgeFeather: 5,
+                              blurSigma: 16,
+                              edgeFeather: 3,
                               borderRadius: BorderRadius.circular(18),
                               tint: ZenoraThemeColors.of(context).isLight
                                   ? const Color(0xBFFFFFFF)
@@ -4340,8 +4340,8 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: ZenoraChatGlassSurface(
-        blurSigma: 22,
-        edgeFeather: 7,
+        blurSigma: 16,
+        edgeFeather: 4,
         borderRadius: BorderRadius.circular(20),
         tint: themeColors.isLight
             ? const Color(0xD0EAF3F8)
@@ -4356,7 +4356,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         boxShadows: const <BoxShadow>[
           BoxShadow(
             color: Color(0x24000000),
-            blurRadius: 22,
+            blurRadius: 18,
             offset: Offset(0, 5),
           ),
         ],
